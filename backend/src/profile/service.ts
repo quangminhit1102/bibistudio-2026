@@ -3,6 +3,7 @@ import type { Clock } from "../config";
 import type { AuthPrincipal } from "../auth/service";
 import type { UserRow } from "../auth/repository";
 import { hashPassword, verifyPassword } from "../auth/password";
+import { assertPasswordPolicy } from "../auth/password-policy";
 import { withTransaction } from "../db/transaction";
 import { withRbacWrite, lockAuthorizedUsers } from "../authorization/transaction";
 import { ApiError } from "../http/errors";
@@ -81,17 +82,19 @@ export function createProfileService({
       actor: AuthPrincipal,
     ): Promise<ProfileDto> {
       // bcrypt runs before the write lock is taken; the hash is compared again under it.
-      const verified = (await withTransaction(pool, (connection) => current(connection, actor)))
-        .password_hash;
-      if (!(await verifyPassword(input.currentPassword, verified)))
+      const before = await withTransaction(pool, (connection) => current(connection, actor));
+      if (!(await verifyPassword(input.currentPassword, before.password_hash)))
         throw new ApiError(400, "INVALID_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng");
-      if (await verifyPassword(input.newPassword, verified))
+      assertPasswordPolicy(input.newPassword, before.username, "newPassword");
+      if (await verifyPassword(input.newPassword, before.password_hash))
         throw new ApiError(400, "PASSWORD_UNCHANGED", "Mật khẩu mới phải khác mật khẩu hiện tại");
       const hash = await hashPassword(input.newPassword);
       return withRbacWrite(pool, async (connection) => {
         const user = await current(connection, actor);
-        if (user.password_hash !== verified)
+        if (user.password_hash !== before.password_hash)
           throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
+        if (user.username !== before.username)
+          assertPasswordPolicy(input.newPassword, user.username, "newPassword");
         await connection.execute(
           "UPDATE users SET password_hash=?,revision=revision+1,updated_at=? WHERE id=?",
           [hash, clock.now(), user.id],

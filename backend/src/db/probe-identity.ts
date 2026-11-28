@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { hashPassword } from "../auth/password";
+import { assertPasswordPolicy } from "../auth/password-policy";
 import { withTransaction } from "./transaction";
 export const PROBE_USERNAME = "bibi_release_probe";
 
@@ -22,6 +23,7 @@ export async function seedProbeIdentity(pool: Pool, password: string): Promise<v
       [PROBE_USERNAME],
     );
     if (rows.length) return;
+    assertPasswordPolicy(password, PROBE_USERNAME);
     const id = randomUUID();
     await connection.execute(
       "INSERT INTO users(id,username,display_name,password_hash) VALUES (?,?,?,?)",

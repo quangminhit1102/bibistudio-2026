@@ -135,7 +135,11 @@ test("first bootstrap without both explicit secrets creates no partial/default i
   await migrate(pool, directory);
   await assert.rejects(
     seedIdentity(pool, { masterPassword: "Only-test-Seed!99", userPassword: "" }),
-    /72/,
+    { code: "INVALID_INPUT" },
+  );
+  await assert.rejects(
+    seedIdentity(pool, { masterPassword: "Only-test-Seed!99", userPassword: "Strong-user01!55" }),
+    { code: "INVALID_INPUT" },
   );
   const [[users]] = await pool.query("SELECT COUNT(*) n FROM users");
   const [[roles]] = await pool.query("SELECT COUNT(*) n FROM roles");

@@ -21,6 +21,11 @@ import { root, isMain } from "./runtime.mjs";
 import { prepareCountryDataset } from "./prepare-geoip.mjs";
 const execute = promisify(execFile);
 const require = createRequire(import.meta.url);
+
+export function generateLocalSeedPassword() {
+  return randomBytes(18).toString("hex") + "Aa7!";
+}
+
 export async function prepareLocalAccessLogs(
   baseDirectory = join(root, ".superpowers/local-access-logs"),
 ) {
@@ -187,11 +192,11 @@ export async function setupLocalDatabase() {
     MASTER_ADMIN_PASSWORD:
       beforeMigration.values.MASTER_ADMIN_PASSWORD ||
       configured.MASTER_ADMIN_PASSWORD ||
-      randomBytes(18).toString("hex"),
+      generateLocalSeedPassword(),
     SEED_USER_PASSWORD:
       beforeMigration.values.SEED_USER_PASSWORD ||
       configured.SEED_USER_PASSWORD ||
-      randomBytes(18).toString("hex"),
+      generateLocalSeedPassword(),
   };
   await mkdir(join(root, ".superpowers"), { recursive: true });
   const rootPath = join(root, ".superpowers/local-db-root.env");

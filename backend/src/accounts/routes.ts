@@ -23,10 +23,7 @@ export function accountRoutes(
     .min(3)
     .max(64)
     .regex(/^[a-zA-Z0-9_.-]+$/);
-  const password = z
-    .string()
-    .min(8)
-    .refine((value) => Buffer.byteLength(value, "utf8") <= 72);
+  const password = z.string();
   const displayName = z.string().trim().min(1).max(160);
   const email = z.email().max(254).nullable().optional();
   const roleIds = z

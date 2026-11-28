@@ -6,6 +6,7 @@ import type { AuthPrincipal } from "../auth/service";
 import { resolvePrincipal, type UserRow } from "../auth/repository";
 import { lockAuthorizedUsers, withRbacWrite } from "../authorization/transaction";
 import { hashPassword } from "../auth/password";
+import { assertPasswordPolicy } from "../auth/password-policy";
 import { ApiError } from "../http/errors";
 import { withTransaction } from "../db/transaction";
 import { assertPermission } from "../authorization/permissions";
@@ -152,6 +153,8 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
       duplicateSafe(() =>
         authorized(actor, "account.create", undefined, async (connection, principal) => {
           if (input.roleIds.length) await checkRoles(connection, principal, input.roleIds);
+          const username = input.username.trim().toLowerCase();
+          assertPasswordPolicy(input.password, username);
           const id = randomUUID();
           const hash = await hashPassword(input.password);
           if (input.phone !== undefined) await assertProfileSchemaReady(connection);
@@ -161,7 +164,7 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
               : "INSERT INTO users(id,username,display_name,email,password_hash,phone) VALUES (?,?,?,?,?,?)",
             [
               id,
-              input.username.trim().toLowerCase(),
+              username,
               input.displayName,
               input.email ?? null,
               hash,
@@ -220,6 +223,7 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
                 "TARGET_EXCEEDS_AUTHORITY",
                 "Không thể đổi mật khẩu tài khoản có quyền cao hơn",
               );
+            assertPasswordPolicy(input.password, input.username ?? target!.username);
             columns.push("password_hash=?");
             values.push(await hashPassword(input.password));
           }

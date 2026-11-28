@@ -6,6 +6,15 @@ import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { createApp } from "../dist/app.js";
 import { createCatalogue } from "../dist/visitors/catalogue.js";
+
+test("fresh release probes require a compliant password", async (t) => {
+  const { seedProbeIdentity } = await import("../dist/db/probe-identity.js");
+  const { pool } = await createAuthFixture(t);
+  await assert.rejects(seedProbeIdentity(pool, "only-test-probe-777"), { code: "INVALID_INPUT" });
+  const [[row]] = await pool.query("SELECT COUNT(*) n FROM users WHERE username='bibi_release_probe'");
+  assert.equal(row.n, 0);
+});
+
 test("release-only identity is idempotent, unprivileged and refuses changed grants", async (t) => {
   const { seedProbeIdentity } = await import("../dist/db/probe-identity.js");
   const f = await createAuthFixture(t);

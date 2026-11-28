@@ -95,12 +95,12 @@ test("User-only and no-role users edit only their own metadata with stable autho
   assert.equal(auditCount.n, 1);
   const created = await f.request("/api/accounts", "POST", {
     username: "norole",
-    password: "Only-test-NoRole!88",
+    password: "Only-test-Lime!88",
     displayName: "Không vai trò",
     roleIds: [],
   });
   assert.equal(created.status, 201);
-  const noRole = await f.auth.login({ username: "norole", password: "Only-test-NoRole!88" });
+  const noRole = await f.auth.login({ username: "norole", password: "Only-test-Lime!88" });
   const self = await f.request(
     "/api/profile",
     "PATCH",

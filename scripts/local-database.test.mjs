@@ -6,6 +6,17 @@ import { mkdtemp, readdir, rm, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { gunzipSync } from "node:zlib";
+
+test("generated local bootstrap passwords are distinct and compliant for both users", async () => {
+  const { generateLocalSeedPassword } = await import("./local-database.mjs");
+  const { validatePasswordPolicy } = await import("../backend/dist/auth/password-policy.js");
+  const master = generateLocalSeedPassword();
+  const user = generateLocalSeedPassword();
+  assert.notEqual(master, user);
+  assert.deepEqual(validatePasswordPolicy(master, "admin"), { valid: true, violations: [] });
+  assert.deepEqual(validatePasswordPolicy(user, "user01"), { valid: true, violations: [] });
+});
+
 test("local setup creates synthetic access archives without hosting data or extra daily commands", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "bibi-local-logs-"));
   t.after(() => rm(root, { recursive: true }));

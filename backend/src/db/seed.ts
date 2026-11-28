@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { hashPassword } from "../auth/password";
+import { assertPasswordPolicy } from "../auth/password-policy";
 import { permissionDefinitions } from "../authorization/registry";
 
 export interface SeedSecrets {
@@ -63,6 +64,7 @@ export async function seedIdentity(pool: Pool, secrets: SeedSecrets): Promise<vo
           throw new Error("Master username collision; explicit recovery required");
         continue;
       }
+      assertPasswordPolicy(item.password, item.username);
       const id = randomUUID();
       const hash = await hashPassword(item.password);
       await connection.execute(

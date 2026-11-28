@@ -3,7 +3,7 @@ const test = (name, fn) => nodeTest(name, { timeout: 60000 }, fn);
 import assert from "node:assert/strict";
 import { createProfileFixture } from "./helpers/profiles.mjs";
 
-const strong = "Mật khẩu mới 88";
+const strong = "Mật khẩu mới 88!";
 async function fixture(t) {
   const f = await createProfileFixture(t);
   const change = (body, token = f.user.accessToken, origin = f.config.allowedOrigins[0]) =>
@@ -94,18 +94,31 @@ test("a wrong current password changes nothing", async (t) => {
   assert.ok((await f.login("user01", f.secrets.userPassword)).accessToken);
 });
 
-test("the new password follows the account rule, is kept as typed and differs from the current one", async (t) => {
+test("the new password follows the account rule and is kept as typed", async (t) => {
   const f = await fixture(t),
     current = f.secrets.userPassword,
     before = await f.row();
-  for (const newPassword of ["short", "ấ".repeat(25), 12345678, null])
+  for (const newPassword of ["A7!short", "Ấ7!" + "ấ".repeat(24), "Mật khẩu mới 88", null])
     assert.equal((await f.change({ currentPassword: current, newPassword })).status, 400);
   assert.deepEqual(await f.row(), before);
-  const spaced = " mật khẩu ";
-  assert.equal(spaced.length, 10);
+  const spaced = " Mật khẩu 88! ";
   assert.equal((await f.change({ currentPassword: current, newPassword: spaced })).status, 200);
   await assert.rejects(f.login("user01", spaced.trim()));
   assert.ok((await f.login("user01", spaced)).accessToken);
+});
+
+test("self-change rejects a new password containing the account username", async (t) => {
+  const f = await fixture(t);
+  const before = await f.row();
+  const response = await f.change({
+    currentPassword: f.secrets.userPassword,
+    newPassword: "Sapphire-UsEr01!7",
+  });
+  assert.equal(response.status, 400);
+  const { error } = await response.json();
+  assert.equal(error.code, "INVALID_INPUT");
+  assert.equal(error.details[0].field, "newPassword");
+  assert.deepEqual(await f.row(), before);
 });
 
 test("the current password again, or an extra field, is refused", async (t) => {
@@ -163,7 +176,7 @@ test("the sixth attempt in 15 minutes is refused, also with the right password",
 test("two changes at the same moment: one wins, the other is refused", async (t) => {
   const f = await fixture(t),
     current = f.secrets.userPassword,
-    candidates = ["Lần thứ nhất 11", "Lần thứ hai 22"];
+    candidates = ["Lần thứ nhất 11!", "Lần thứ hai 22!"];
   const results = await Promise.all(
     candidates.map((newPassword) => f.change({ currentPassword: current, newPassword })),
   );
