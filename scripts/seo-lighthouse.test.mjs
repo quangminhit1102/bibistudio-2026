@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { summarizeLighthouse, auditEvidence } from "./seo-lighthouse.mjs";
+import { summarizeLighthouse, auditEvidence, assertLighthouseSettings } from "./seo-lighthouse.mjs";
 import { SEO_ROUTES } from "./seo-evidence.mjs";
 
 const categories = ["performance", "accessibility", "best-practices", "seo", "agentic-browsing"];
@@ -29,6 +29,57 @@ const complete = () =>
       })),
     ),
   );
+
+test("seven product-mobile runs are mandatory when requested", () => {
+  const reports = complete(),
+    product = reports.find(
+      (r) => r.path === "/products/bun-bo-hue-notebook" && r.device === "mobile",
+    );
+  assert.ok(summarizeLighthouse(reports, { productRuns: 7 }).failed.length);
+  for (let run = 4; run <= 7; run++) reports.push({ ...product, run });
+  assert.deepEqual(summarizeLighthouse(reports, { productRuns: 7 }).failed, []);
+});
+test("each run matches pinned device settings and bounded comparable benchmarkIndex", () => {
+  const mobile = {
+    configSettings: {
+      formFactor: "mobile",
+      throttlingMethod: "simulate",
+      throttling: {
+        rttMs: 150,
+        throughputKbps: 1638.4,
+        requestLatencyMs: 562.5,
+        downloadThroughputKbps: 1474.5600000000002,
+        uploadThroughputKbps: 675,
+        cpuSlowdownMultiplier: 4,
+      },
+      screenEmulation: {
+        mobile: true,
+        width: 412,
+        height: 823,
+        deviceScaleFactor: 1.75,
+        disabled: false,
+      },
+    },
+    environment: { benchmarkIndex: 2200 },
+  };
+  assert.equal(assertLighthouseSettings(mobile, "mobile", mobile).pairedBenchmarkRatio, 1);
+  for (const change of [
+    (r) => delete r.configSettings,
+    (r) => (r.configSettings.formFactor = "desktop"),
+    (r) => (r.configSettings.throttling.cpuSlowdownMultiplier = 1),
+    (r) => (r.configSettings.screenEmulation.width = 390),
+    (r) => (r.environment.benchmarkIndex = 0),
+    (r) => delete r.environment.benchmarkIndex,
+  ]) {
+    const r = structuredClone(mobile);
+    change(r);
+    assert.throws(() => assertLighthouseSettings(r, "mobile"));
+  }
+  assert.throws(
+    () => assertLighthouseSettings(mobile, "mobile", { environment: { benchmarkIndex: 1700 } }),
+    /Paired benchmark/,
+  );
+});
 
 test("all emitted categories above 0.95 and three complete runs pass", () => {
   const reports = complete();
