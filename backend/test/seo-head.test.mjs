@@ -47,7 +47,11 @@ test("canonical-and-truthful-schemas", () => {
   assert.equal(schema(head, "Product").category, "Paper");
   assert.equal(schema(head, "Product").sku, "001");
   assert.deepEqual(schema(head, "Product").image, ["https://example.test/a.webp"]);
-  assert.deepEqual(schema(head, "Organization").contactPoint, site.contactPoint);
+  assert.deepEqual(schema(head, "Organization").contactPoint, {
+    ...site.contactPoint,
+    "@type": "ContactPoint",
+  });
+  assert.equal(schema(head, "Organization").contactPoint["@type"], "ContactPoint");
   assert.deepEqual(schema(head, "Organization").sameAs, site.sameAs);
   assert.equal(schema(head, "Organization").logo, "https://example.test/logo.svg");
   assert.equal(schema(head, "Product").brand.name, site.name);

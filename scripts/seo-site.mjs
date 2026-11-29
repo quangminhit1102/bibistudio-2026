@@ -25,6 +25,7 @@ export function makeSeoSite(siteConfig, messages, imageOverrides) {
     messages: texts,
     ...(siteConfig.seo.logo ? { logo: siteConfig.seo.logo } : {}),
     contactPoint: {
+      "@type": "ContactPoint",
       telephone: siteConfig.contact.phoneInternational ?? siteConfig.contact.phone,
       contactType: "customer service",
       email: siteConfig.contact.email,

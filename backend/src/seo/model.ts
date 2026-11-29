@@ -162,7 +162,9 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
       name: site.name,
       url: origin + "/",
       ...(logo ? { logo } : {}),
-      ...(site.contactPoint ? { contactPoint: structuredClone(site.contactPoint) } : {}),
+      ...(site.contactPoint
+        ? { contactPoint: { ...structuredClone(site.contactPoint), "@type": "ContactPoint" } }
+        : {}),
       ...(site.sameAs?.length ? { sameAs: [...site.sameAs] } : {}),
     },
   ];

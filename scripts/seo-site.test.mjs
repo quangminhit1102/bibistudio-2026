@@ -67,6 +67,7 @@ test("makeSeoSite preserves optional configured contact, verification and image 
   const snapshot = makeSeoSite(custom, messages, overrides);
   assert.equal(snapshot.googleSiteVerification, "owner-token");
   assert.equal(snapshot.logo, custom.seo.logo);
+  assert.equal(snapshot.contactPoint["@type"], "ContactPoint");
   assert.equal(
     snapshot.contactPoint.telephone,
     config.contact.phoneInternational ?? config.contact.phone,
