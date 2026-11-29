@@ -342,7 +342,7 @@ test(
       );
       assert.equal(masterRow.display_name, "Quản trị mới");
       await shot("master-own-profile");
-      // Changing the password signs the account out on other devices and keeps this one.
+      // Changing the password revokes every session, including this one, so both must sign in again.
       const elsewhere = await browser.newContext({ viewport: { width: 1440, height: 1000 } }),
         second = await elsewhere.newPage();
       second.setDefaultTimeout(20000);
@@ -357,8 +357,7 @@ test(
       await second.goto(base + "/admin/settings/profile");
       await signIn(f.secrets.masterPassword);
       await second.getByRole("heading", { name: "Hồ sơ", exact: true }).waitFor();
-      const newPassword = "Mật khẩu mới 2026";
-      await page.getByLabel("Tên hiển thị", { exact: true }).fill("Nháp qua đổi mật khẩu");
+      const newPassword = "Mật khẩu mới 2026!";
       await page.getByLabel("Mật khẩu hiện tại", { exact: true }).fill(f.secrets.masterPassword);
       await page.getByLabel("Mật khẩu mới", { exact: true }).fill(newPassword);
       await page.getByLabel("Nhập lại mật khẩu mới", { exact: true }).fill(newPassword);
@@ -367,27 +366,11 @@ test(
       );
       await page.getByRole("button", { name: "Đổi mật khẩu", exact: true }).click();
       assert.equal((await passwordChanged).status(), 200);
-      await page
-        .getByText("Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.", { exact: true })
-        .waitFor();
-      assert.equal(await page.getByLabel("Mật khẩu hiện tại", { exact: true }).inputValue(), "");
-      // An edit not yet saved survives the password change and still saves.
-      assert.equal(
-        await page.getByLabel("Tên hiển thị", { exact: true }).inputValue(),
-        "Nháp qua đổi mật khẩu",
-      );
+      await page.getByText("Đã đổi mật khẩu. Vui lòng đăng nhập lại.", { exact: true }).waitFor();
       await shot("password-changed");
-      const draftSaved = page.waitForResponse(
-        (r) => r.request().method() === "PATCH" && r.url().endsWith("/api/profile"),
-      );
-      await page.getByRole("button", { name: "Lưu thông tin", exact: true }).click();
-      assert.equal((await draftSaved).status(), 200);
+      // This session is signed out too; the old password no longer works.
       await page.reload();
-      await page.getByRole("heading", { name: "Hồ sơ", exact: true }).waitFor();
-      assert.equal(
-        await page.getByLabel("Tên hiển thị", { exact: true }).inputValue(),
-        "Nháp qua đổi mật khẩu",
-      );
+      await page.getByRole("button", { name: "Đăng nhập", exact: true }).waitFor();
       await second.reload();
       await second.getByRole("button", { name: "Đăng nhập", exact: true }).waitFor();
       await signIn(f.secrets.masterPassword);
