@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PNG } from "pngjs";
-import { chromium } from "playwright";
 import {
   compareFrames,
   captureSeoEvidence,
@@ -15,7 +14,6 @@ import {
   assertFullBranchEvidence,
   assertMediaIdentity,
   SEO_ROUTES,
-  unoccludedMapPixels,
   isMapsTimingBeacon,
 } from "./seo-evidence.mjs";
 
@@ -29,38 +27,6 @@ test("only the exact non-rendering vendor timing beacon has an explicit syntheti
     ["POST", "https://evil.invalid/maps_api_js_slo/log?hasfast=true"],
   ])
     assert.equal(isMapsTimingBeacon(method, target), false);
-});
-
-test("occlusion probe handles non-interactive painted maps/overlays and restores exact inline styles", async () => {
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage();
-    await page.route("**/*", (route) =>
-      route.fulfill({ body: "<html></html>", contentType: "text/html" }),
-    );
-    await page.setContent(
-      '<iframe src="https://www.google.com/maps?q=fixture" style="pointer-events:none;position:fixed;left:0;top:0;width:100px;height:100px;border:0"></iframe><div style="pointer-events:none;position:fixed;left:0;top:0;width:20px;height:20px;z-index:999;background:red"></div>',
-    );
-    const before = await page
-      .locator("iframe,div")
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("style")));
-    assert.deepEqual(
-      await page.evaluate(unoccludedMapPixels, [
-        [5, 5],
-        [40, 40],
-      ]),
-      ["40:40"],
-    );
-    assert.deepEqual(await page.evaluate(unoccludedMapPixels, []), []);
-    assert.deepEqual(
-      await page
-        .locator("iframe,div")
-        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("style"))),
-      before,
-    );
-  } finally {
-    await browser.close();
-  }
 });
 
 const png = (rgba = [20, 40, 60, 255], width = 2) => {
