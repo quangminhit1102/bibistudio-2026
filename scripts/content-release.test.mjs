@@ -101,6 +101,14 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
   let rendererStatus = 200;
   let rendererType = "text/html";
   let rendererThrows = false;
+  const outgoingWorkers = [
+    { status: 404, type: "application/json", releaseId: "outgoing-legacy" },
+    { status: 200, type: "text/html", releaseId: "outgoing-seo" },
+  ];
+  const setTimeout = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (callback, _delay, ...args) =>
+    setTimeout(callback, 0, ...args),
+  );
   let frontendStatus = 200;
   let now = Date.now();
   t.mock.method(Date, "now", () => (now += 61000));
@@ -111,9 +119,13 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
       rendererProbes.push(manifest.releaseId);
       assert.equal(restartedRelease, manifest.releaseId);
       if (rendererThrows) throw new Error("Renderer unavailable");
+      const worker = outgoingWorkers.shift();
       return new Response("renderer", {
-        status: rendererStatus,
-        headers: { "content-type": rendererType },
+        status: worker?.status ?? rendererStatus,
+        headers: {
+          "content-type": worker?.type ?? rendererType,
+          "X-Bibi-SEO-Release": worker?.releaseId ?? manifest.releaseId,
+        },
       });
     }
     if (["/api/version", "/version.json"].includes(path)) return Response.json(manifest);
@@ -139,6 +151,7 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
   };
   const rules = () => readFile(join(config.site, ".htaccess"), "utf8");
   await deploy.activateRelease(config, manifests[0].releaseId, hooks);
+  assert.equal(rendererProbes.length, 3);
   const a = await rules();
   assert.match(a, /https:\/\/a.example.test%1/);
   await deploy.activateRelease(config, manifests[1].releaseId, hooks);
@@ -153,7 +166,7 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
   assert.deepEqual(pages, ["/", "/", "/", "/products/ca-phe-voi-nguoi-thuong-notebook", "/"]);
   assert.deepEqual(
     rendererProbes,
-    [0, 1, 0, 0].map((index) => manifests[index].releaseId),
+    [0, 0, 0, 1, 0, 0].map((index) => manifests[index].releaseId),
   );
   for (const [status, type, throws] of [
     [404, "application/json", false],
@@ -161,10 +174,20 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
     [503, "text/html", false],
     [200, "text/html", true],
   ]) {
+    await deploy.rollbackRelease(config, manifests[2].releaseId, hooks);
+    const probesBeforeFailure = rendererProbes.length;
     rendererStatus = status;
     rendererType = type;
     rendererThrows = throws;
-    await deploy.rollbackRelease(config, manifests[0].releaseId, hooks);
+    await assert.rejects(
+      deploy.rollbackRelease(config, manifests[0].releaseId, hooks),
+      /Routing mode mismatch/,
+    );
+    assert.equal(rendererProbes.length - probesBeforeFailure, 5);
+    assert.equal(
+      JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8")).releaseId,
+      manifests[2].releaseId,
+    );
     assert.doesNotMatch(await rules(), /api\/seo/);
   }
   rendererStatus = 200;

@@ -117,12 +117,18 @@ for (const [environment, enabled] of [
       { setHeader: (key, value) => (headers[key] = value) },
     );
     const diagnostic = enabled && environment === "staging";
-    assert.equal(headers["X-Bibi-SEO-Release"], diagnostic ? "release" : undefined);
+    assert.equal(headers["X-Bibi-SEO-Release"], enabled ? "release" : undefined);
     assert.equal(headers["X-Bibi-SEO-Shell"], diagnostic ? pinned.shellSha256 : undefined);
     assert.equal(
       headers["X-Bibi-SEO-Target-SHA256"],
       diagnostic ? createHash("sha256").update(target).digest("hex") : undefined,
     );
+    const publicHeaders = {};
+    httpHandler(
+      { url: "/api/version" },
+      { setHeader: (key, value) => (publicHeaders[key] = value) },
+    );
+    assert.equal(publicHeaders["X-Bibi-SEO-Release"], undefined);
     await events.SIGTERM();
     await events.SIGINT();
     assert.equal(closed, 1);

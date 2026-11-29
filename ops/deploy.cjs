@@ -166,6 +166,15 @@ async function restart(config) {
   await fs.writeFile(path.join(config.root, "app/tmp/restart.txt"), String(Date.now()));
 }
 async function verify(config, m) {
+  if (!m.isBaseline) {
+    const seo = readSeoRelease(path.join(config.root, "releases", m.releaseId), m);
+    const template = await fs.readFile(path.join(__dirname, "frontend.htaccess.template"), "utf8");
+    if (
+      (await fs.readFile(path.join(config.site, ".htaccess"), "utf8")) !==
+      frontendRouting(config, template, seo)
+    )
+      throw new Error("Routing mode mismatch for selected release capability");
+  }
   const pagePath =
     !m.isBaseline && readSeoRelease(path.join(config.root, "releases", m.releaseId), m)
       ? "/"
@@ -216,6 +225,13 @@ const ASSET_RULES =
   "<IfModule mod_headers.c>\n" +
   '  Header set Cache-Control "public, max-age=31536000, immutable"\n' +
   "</IfModule>\n";
+function frontendRouting(config, template, seo) {
+  let rules = renderSeoRouting(template, seo);
+  if (config.environment === "staging")
+    rules +=
+      '\n<IfModule mod_headers.c>\nHeader set X-Robots-Tag "noindex, nofollow"\n</IfModule>\n';
+  return rules;
+}
 async function applyRouting(config, m) {
   const assetRules = path.join(config.site, "assets", ".htaccess");
   if (m.isBaseline) {
@@ -243,22 +259,25 @@ async function applyRouting(config, m) {
   const seo = readSeoRelease(await fs.realpath(path.join(config.root, "current")), m);
   let seoReady = false;
   if (seo) {
-    try {
-      const response = await fetch(config.baseUrl + "/api/seo/render?path=%2F", {
-        signal: AbortSignal.timeout(5000),
-        cache: "no-store",
-      });
-      seoReady =
-        response.status === 200 && !!response.headers.get("content-type")?.includes("text/html");
-      await response.body?.cancel();
-    } catch {
-      seoReady = false;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const response = await fetch(config.baseUrl + "/api/seo/render?path=%2F", {
+          signal: AbortSignal.timeout(5000),
+          cache: "no-store",
+        });
+        seoReady =
+          response.status === 200 &&
+          response.headers.get("content-type")?.includes("text/html") &&
+          response.headers.get("X-Bibi-SEO-Release") === m.releaseId;
+        await response.body?.cancel();
+      } catch {
+        seoReady = false;
+      }
+      if (seoReady) break;
+      if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt));
     }
   }
-  rules = renderSeoRouting(rules, seoReady ? seo : null);
-  if (config.environment === "staging")
-    rules +=
-      '\n<IfModule mod_headers.c>\nHeader set X-Robots-Tag "noindex, nofollow"\n</IfModule>\n';
+  rules = frontendRouting(config, rules, seoReady ? seo : null);
   await atomicWrite(path.join(config.site, ".htaccess"), rules, 0o644);
 }
 async function currentTarget(config) {

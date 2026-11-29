@@ -104,12 +104,18 @@ restart Passenger. The new app imports `tools/seo-routing.cjs` even for legacy
 releases, so new app + old tools can fail at boot. Pause concurrent receiver/jobs
 throughout; application release archives do not update these stable files.
 After each activation/rollback restart, deploy probes
-`/api/seo/render?path=%2F` before enabling SEO routing. A non-200, non-HTML or
-failed/timed-out probe writes the byte-identical legacy routing instead, keeping
-the SPA available during partial tools/new-app installation. Retry activation or
-rollback after completing the owner-approved bootstrap to enable SEO; fallback
-is not a passing host/SEO receipt. Root HTML, version and static-image health
-checks still run, and a broken root still fails verification.
+`/api/seo/render?path=%2F` before enabling SEO routing. It requires HTTP200 HTML
+**and** the pinned worker's `X-Bibi-SEO-Release` matching the selected release ID
+(this identity header is available in production too; extended diagnostic
+headers remain staging-only). Outgoing workers, non-200, non-HTML and failed or
+timed-out requests are retried at most five times, with 250/500/1000/2000ms
+backoff and a 5s timeout per request. Exhaustion writes byte-identical legacy
+routing for temporary SPA availability, but verification then rejects the
+capability/routing mismatch and triggers the normal restore/rollback path; it
+cannot report a successful SEO deployment in SPA mode. Complete the owner-
+approved bootstrap before retrying. Verification compares the complete written
+rules to those generated for the selected capability, in addition to root HTML,
+version and static-image health. Fallback is not a passing host/SEO receipt.
 
 **Minh-only bootstrap restore, in the isolated canary:** keep canary jobs paused;
 set BACKUP to the exact printed backup directory (not a guessed timestamp), retain

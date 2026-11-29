@@ -45,8 +45,9 @@ if (manifest.isBaseline) {
     { ...runtime?.appOptions, ...(seo ? { seo: { shell: seo.shell, site: seo.site } } : {}) },
   );
   const server = http.createServer((req, res) => {
-    if (seo && staging && req.url.startsWith("/api/seo/")) {
+    if (seo && req.url.startsWith("/api/seo/"))
       res.setHeader("X-Bibi-SEO-Release", manifest.releaseId);
+    if (seo && staging && req.url.startsWith("/api/seo/")) {
       res.setHeader("X-Bibi-SEO-Shell", seo.shellSha256);
       res.setHeader("X-Bibi-SEO-Site", seo.siteSha256);
       res.setHeader("X-Bibi-SEO-Started", started);
