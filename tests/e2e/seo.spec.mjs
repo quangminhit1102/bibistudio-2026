@@ -139,7 +139,8 @@ test(
         "/blog?page=2",
       ];
       const richPost = seed.posts.find((post) => post.content.includes("data-media-id"));
-      if (richPost) paths.push("/blog/" + richPost.slug);
+      assert.ok(richPost, "seed must contain a real rich post with inline media");
+      paths.push("/blog/" + richPost.slug);
       browser = await chromium.launch({ headless: true });
       const errors = [];
       const consoleErrors = [];
@@ -200,6 +201,11 @@ test(
         assert.match(await raw.text(), /data-seo="ssr"/);
         await page.goto(server.baseUrl + path, { waitUntil: "domcontentloaded" });
         await check(path);
+        if (path === "/blog/" + richPost.slug) {
+          const captions = await page.locator("article figcaption").count();
+          assert.ok(captions > 0, "the seeded rich article body must render its captions");
+          console.log("SANITIZER_RICH_POST_CAPTIONS:", captions);
+        }
       }
       phase = "sanitizer fixtures";
       const probeUrl = server.baseUrl + "/__seo-sanitizer-probe.js";
