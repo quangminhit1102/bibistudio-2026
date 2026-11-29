@@ -35,6 +35,32 @@ as destination. Raw escaped public path/query survive 301 redirects. Public
 before static fallback; other public GET/HEAD targets go to `/api/seo/render`.
 API/admin/api-test/node-test/ACME/assets/`_bibi` retain their boundaries.
 
+### Post-merge release-tool inventory (host/deployment gate OPEN)
+
+Minh's owner-run receipt is pending. No local check/build authorizes production
+activation. At candidate `a39000db65f91982f51aef2c0e2191c531689b56`, the
+hash-pinned bundle must include every tracked file below, not just the new SEO
+helper. Regenerate from the **actual reviewed merge SHA**; if that tree adds tools,
+the generator's complete `git ls-tree` inventory takes precedence.
+
+| Group                    | Files pinned from the merge commit                                                                                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Receiver/release/routing | `ops/deploy.cjs`, `ops/receiver.cjs`, `ops/release.cjs`, `ops/seo-routing.cjs`, `ops/frontend.htaccess.template`, `ops/deploy-config.example.json`                                                                                                                            |
+| Dependency lock          | `ops/package.json`, `ops/package-lock.json`                                                                                                                                                                                                                                   |
+| Database/content/profile | `ops/database-lifecycle.cjs`, `ops/database-metadata.cjs`, `ops/content-lifecycle.cjs`, `ops/content-metadata.cjs`, `ops/profile-lifecycle.cjs`, `ops/profile-metadata.cjs`                                                                                                   |
+| Visitor/context/control  | `ops/visitor-lifecycle.cjs`, `ops/visitor-metadata.cjs`, `ops/visitor-context-lifecycle.cjs`, `ops/visitor-context-metadata.cjs`, `ops/visitor-context-routing.cjs`, `ops/visitor-controls-lifecycle.cjs`, `ops/visitor-controls-metadata.cjs`, `ops/visitor-cron-policy.cjs` |
+| Access logs              | `ops/access-log-cron.cjs`, `ops/access-log-metadata.cjs`                                                                                                                                                                                                                      |
+| Passenger/PHP            | `ops/passenger/app.cjs`, `ops/php/loader.php`, `ops/php/relay.htaccess`                                                                                                                                                                                                       |
+| Offline proof/generator  | `scripts/seo-host-proof.mjs`, `scripts/runtime.mjs`, `scripts/seo-bootstrap.mjs`                                                                                                                                                                                              |
+
+The generator also emits `SOURCE_SHA`, `bootstrap.sh` and `SHA256SUMS`; compare
+the independently delivered `checksumsSha256` and verify every entry. The ops
+tree is copied into `TOOLS`; Passenger is additionally copied to
+`ROOT/app/app.cjs` **last**. Proof scripts stay in the verified bundle. Neither
+an application archive nor a successful CI build updates the stable host tools.
+Retain the installer's backup and follow the restore procedure below on failure.
+Do not invent the future merge SHA/checksums or substitute candidate hashes.
+
 **After merge**, on the reviewed non-shallow checkout, set `MERGE_SHA` to its real
 40-character SHA and `BUNDLE` to a new directory below an existing persistent parent:
 

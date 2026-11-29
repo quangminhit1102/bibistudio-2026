@@ -2,6 +2,12 @@
 
 ## Scope and controller ruling
 
+Subsequent Task 8 [structure re-review hardening](2026-11-29-seo-structure-review.md)
+is committed at `97bf37d5188bbe10bfb2a9dc2d81263e0841366d`: twelve unit tests and
+all ten artifact routes pass exterior/meta/main-source checks. The compact
+structure/parity indexes now pin that stronger harness; the original hash below
+is retained as historical evidence. Minh must review the controller's pre-JS ruling.
+
 Compare main `a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f` with the unchanged
 branch application artifact `ac29dd5e62b410b76502b64c844955162265c236`.
 Subsequent changes are measurement tooling, tests and evidence only. No optional
@@ -157,6 +163,14 @@ for an invalid cell. All 186 collected audits remain available historically.
 Category medians /100, **main → branch**. P = Performance, A = Accessibility,
 BP = Best Practices, AG = agentic-browsing. Validity means the settings and
 benchmark gate passed; **the >95-every-category target is still NOT MET**.
+
+**Task 9 re-review Important 1:** mobile Performance deltas are dominated by
+Lantern's bimodal simulated FCP mode (approximately **1.4s versus 3.1s**), not
+isolated application improvements. **No mobile Performance delta is presented
+as a gain**, including product **63→68**. **Blog mobile −6**,
+**explore-vietnam mobile −3** and **contact desktop −1** are observed regressions,
+not waived or dismissed as noise. This explanation does not clear those deltas
+or establish a safe performance candidate.
 
 | Route                                       | Device  | Validity | Valid pairs |     P |       A |      BP |     SEO |     AG |
 | ------------------------------------------- | ------- | -------- | ----------: | ----: | ------: | ------: | ------: | -----: |
