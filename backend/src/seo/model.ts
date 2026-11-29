@@ -144,6 +144,8 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
   ];
   if (image)
     meta.push({ property: "og:image", content: image }, { name: "twitter:image", content: image });
+  if (page.kind === "article" && page.article?.author)
+    meta.push({ name: "author", content: page.article.author });
   if (site.googleSiteVerification?.trim())
     meta.push({ name: "google-site-verification", content: site.googleSiteVerification });
   if (page.kind === "notFound") meta.push({ name: "robots", content: "noindex, follow" });

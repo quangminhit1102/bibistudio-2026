@@ -47,7 +47,7 @@ function seoTag(tag: Tag): boolean {
   return [tag.attributes.get("name"), tag.attributes.get("property")].some((value) => {
     const key = value?.toLowerCase() ?? "";
     return (
-      ["description", "robots", "google-site-verification"].includes(key) ||
+      ["description", "robots", "author", "google-site-verification"].includes(key) ||
       key.startsWith("og:") ||
       key.startsWith("twitter:")
     );

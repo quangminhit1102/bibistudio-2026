@@ -41,6 +41,23 @@ const appOptions = (f, patch = {}) => ({
   ...patch,
 });
 
+test("SSR article author replaces stale shell author metadata without touching the body", () => {
+  const author = 'Staff "Writer" & <Editor>';
+  const head = {
+    title: "Story",
+    canonical: "https://example.test/blog/story",
+    meta: [{ name: "author", content: author }],
+    jsonLd: [],
+  };
+  const source = shell.replace("</head><body", '<meta name="author" content="Brand"></head><body');
+  const rendered = renderSeoShell(source, head);
+  const doc = documentOf(rendered);
+  assert.equal(doc.querySelectorAll('meta[name="author"]').length, 1);
+  assert.equal(doc.querySelector('meta[name="author"]').content, author);
+  assert.equal(doc.querySelector('meta[name="author"]').dataset.seo, "ssr");
+  assert.equal(bodyOf(rendered), bodyOf(source));
+});
+
 test("missing detail titles retain the client's original route-specific keys", async (t) => {
   const f = await createSeoFixture(t);
   const base = await serve(t, createApp(release, appOptions(f)));

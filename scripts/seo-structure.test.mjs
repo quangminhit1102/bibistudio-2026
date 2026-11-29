@@ -66,6 +66,18 @@ test("approved metadata and SSR markers alone preserve structure", () => {
     "PASS",
   );
 });
+
+test("article author is inert SEO metadata, never a refresh or viewport exemption", () => {
+  assert.equal(
+    compareHtml(shell(), shell('<meta name="author" content="Staff Writer">')).status,
+    "PASS",
+  );
+  for (const tag of [
+    '<meta name="author" http-equiv="refresh" content="0;url=/other">',
+    '<meta name="author viewport" content="width=500">',
+  ])
+    assert.equal(compareHtml(shell(), shell(tag)).status, "FAIL");
+});
 test("body bytes, viewport, theme and CSS content/order cannot be normalized away", () => {
   const base = shell(
     '<style>@font-face{font-family:x}</style><meta name="theme-color" content="red">',

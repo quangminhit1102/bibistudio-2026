@@ -256,6 +256,24 @@ test("Article carries only supplied author, dates and cover; empty listings stay
   assert.equal(empty.mainEntity.numberOfItems, 0);
 });
 
+test("article author metadata overrides the root brand only when an author is supplied", () => {
+  const article = {
+    ...page,
+    kind: "article",
+    article: { headline: "Story", author: "Staff Writer" },
+  };
+  assert.equal(meta(buildSeoHead(site, article), "author"), "Staff Writer");
+  assert.equal(
+    meta(buildSeoHead(site, { ...article, article: { headline: "Story" } }), "author"),
+    undefined,
+  );
+  assert.equal(
+    meta(buildSeoHead(site, { ...article, article: { headline: "Story", author: "" } }), "author"),
+    undefined,
+  );
+  assert.equal(meta(buildSeoHead(site, page), "author"), undefined);
+});
+
 test("optional verification appears once, and building never mutates inputs", () => {
   assert.equal(meta(buildSeoHead(site, page), "google-site-verification"), undefined);
   const original = structuredClone({ site, page });

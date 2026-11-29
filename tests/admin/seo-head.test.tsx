@@ -72,6 +72,15 @@ it("normalizes the active site exactly like the server snapshot, without image o
   expect(seoSite).toEqual(makeSeoSite(site, messages, {}));
 });
 
+it("keeps the article's staff author rather than the root brand metadata", async () => {
+  const post = { ...staticPostToView(getAllBlogPosts()[0]), author: "Staff Writer" };
+  const head = await Post.options.head!({
+    params: { slug: post.slug },
+    loaderData: { post },
+  } as never);
+  expect(head?.meta).toContainEqual({ name: "author", content: "Staff Writer" });
+});
+
 it("adapts raw shared metadata without HTML escaping and safely serializes inert JSON-LD", () => {
   const title = 'A "quoted" & <title>';
   const schema = { text: "</script><script>bad</script>\u2028\u2029&" };

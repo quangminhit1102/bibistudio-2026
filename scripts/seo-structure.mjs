@@ -31,7 +31,9 @@ function allowed(node) {
   if (tag === "LINK") return node.getAttribute("rel") === "canonical";
   if (tag !== "META" || node.hasAttribute("http-equiv")) return false;
   const key = node.getAttribute("name") ?? node.getAttribute("property") ?? "";
-  return ["description", "robots"].includes(key) || /^(?:og|twitter):[a-z0-9:_-]+$/.test(key);
+  return (
+    ["description", "robots", "author"].includes(key) || /^(?:og|twitter):[a-z0-9:_-]+$/.test(key)
+  );
 }
 
 function signature(node) {

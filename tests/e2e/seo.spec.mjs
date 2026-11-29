@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import { build } from "vite";
 import { buildRelease } from "../../scripts/build.mjs";
 import { createAuthFixture } from "../../backend/test/helpers/auth.mjs";
-import { seedContent } from "../../backend/dist/content/seed.js";
+import { seedContent, SYSTEM_AUTHOR_ID } from "../../backend/dist/content/seed.js";
 import { migrateContent } from "../../backend/dist/content/schema.js";
 import { startSeoArtifactServer } from "./helpers/seo-server.mjs";
 import { unoccludedMapPixels } from "../../scripts/seo-evidence.mjs";
@@ -134,6 +134,10 @@ test(
           })),
         ],
       });
+      await f.pool.query("UPDATE users SET display_name=? WHERE id=?", [
+        "SEO Staff Writer",
+        SYSTEM_AUTHOR_ID,
+      ]);
       server = await startSeoArtifactServer({
         artifactDir,
         dbEnv: {
@@ -231,9 +235,21 @@ test(
         phase = path;
         const raw = await fetch(server.baseUrl + path);
         assert.equal(raw.status, 200, path);
-        assert.match(await raw.text(), /data-seo="ssr"/);
+        const rawHtml = await raw.text();
+        assert.match(rawHtml, /data-seo="ssr"/);
+        if (path.startsWith("/blog/")) {
+          assert.match(rawHtml, /name="author" content="SEO Staff Writer"/);
+          assert.equal(rawHtml.match(/name="author"/g)?.length, 1);
+        }
         await page.goto(server.baseUrl + path, { waitUntil: "domcontentloaded" });
         await check(path);
+        if (path.startsWith("/blog/")) {
+          assert.equal(await page.locator('head meta[name="author"]').count(), 1);
+          assert.equal(
+            await page.locator('head meta[name="author"]').getAttribute("content"),
+            "SEO Staff Writer",
+          );
+        }
         if (path === "/blog/" + richPost.slug) {
           const captions = await page.locator("article figcaption").count();
           assert.ok(captions > 0, "the seeded rich article body must render its captions");
@@ -346,6 +362,12 @@ test(
       assert.equal(
         await rawPage.locator('link[rel="canonical"]').getAttribute("href"),
         site.origin + "/products/" + products[0].slug,
+      );
+      await rawPage.goto(server.baseUrl + "/blog/seo-fixture-0", { waitUntil: "domcontentloaded" });
+      assert.equal(await rawPage.locator('head meta[name="author"]').count(), 1);
+      assert.equal(
+        await rawPage.locator('head meta[name="author"]').getAttribute("content"),
+        "SEO Staff Writer",
       );
       const missing = await rawPage.goto(server.baseUrl + "/unknown", {
         waitUntil: "domcontentloaded",
