@@ -165,34 +165,43 @@ async function restart(config) {
   await fs.mkdir(path.join(config.root, "app/tmp"), { recursive: true });
   await fs.writeFile(path.join(config.root, "app/tmp/restart.txt"), String(Date.now()));
 }
-async function verify(config, m) {
-  if (!m.isBaseline) {
-    const seo = readSeoRelease(path.join(config.root, "releases", m.releaseId), m);
-    const template = await fs.readFile(path.join(__dirname, "frontend.htaccess.template"), "utf8");
-    if (
-      (await fs.readFile(path.join(config.site, ".htaccess"), "utf8")) !==
-      frontendRouting(config, template, seo)
-    )
-      throw new Error("Routing mode mismatch for selected release capability");
-  }
+async function restartAndVerify(config, m, hooks) {
+  await (hooks.restart ?? restart)(config);
+  const deadline = Date.now() + 60000;
+  await applyRouting(config, m, deadline);
+  await (hooks.verify ?? verify)(config, m, deadline);
+}
+function healthSignal(deadline) {
+  return AbortSignal.timeout(Math.max(1, Math.min(5000, deadline - Date.now())));
+}
+async function verify(config, m, deadline = Date.now() + 60000) {
   const pagePath =
     !m.isBaseline && readSeoRelease(path.join(config.root, "releases", m.releaseId), m)
       ? "/"
       : "/products/ca-phe-voi-nguoi-thuong-notebook";
-  const deadline = Date.now() + 60000;
   let last;
   do {
     try {
       if (!m.isBaseline) {
+        const seo = readSeoRelease(path.join(config.root, "releases", m.releaseId), m);
+        const template = await fs.readFile(
+          path.join(__dirname, "frontend.htaccess.template"),
+          "utf8",
+        );
+        if (
+          (await fs.readFile(path.join(config.site, ".htaccess"), "utf8")) !==
+          frontendRouting(config, template, seo)
+        )
+          throw new Error("Routing mode mismatch for selected release capability");
         const api = await fetch(config.baseUrl + "/api/version", {
-          signal: AbortSignal.timeout(5000),
+          signal: healthSignal(deadline),
           cache: "no-store",
         });
         const v = await api.json();
         if (!api.ok || v.releaseId !== m.releaseId || v.sourceSha !== m.sourceSha)
           throw new Error("Backend release mismatch");
         const fe = await fetch(config.baseUrl + "/version.json", {
-          signal: AbortSignal.timeout(5000),
+          signal: healthSignal(deadline),
           cache: "no-store",
         });
         const f = await fe.json();
@@ -200,12 +209,12 @@ async function verify(config, m) {
           throw new Error("Frontend release mismatch");
       }
       const page = await fetch(config.baseUrl + pagePath, {
-        signal: AbortSignal.timeout(5000),
+        signal: healthSignal(deadline),
       });
       if (!page.ok || !page.headers.get("content-type")?.includes("text/html"))
         throw new Error("Frontend HTTP check failed");
       const image = await fetch(config.baseUrl + "/catalogue/motivation-ca-phe-nguoi-thuong.jpeg", {
-        signal: AbortSignal.timeout(5000),
+        signal: healthSignal(deadline),
       });
       if (!image.ok || !image.headers.get("content-type")?.startsWith("image/"))
         throw new Error("Catalogue image check failed");
@@ -213,7 +222,8 @@ async function verify(config, m) {
       return;
     } catch (e) {
       last = e;
-      await new Promise((r) => setTimeout(r, 1000));
+      const remaining = deadline - Date.now();
+      if (remaining > 0) await new Promise((r) => setTimeout(r, Math.min(1000, remaining)));
     }
   } while (Date.now() < deadline);
   throw last ?? new Error("Health check timed out");
@@ -232,7 +242,7 @@ function frontendRouting(config, template, seo) {
       '\n<IfModule mod_headers.c>\nHeader set X-Robots-Tag "noindex, nofollow"\n</IfModule>\n';
   return rules;
 }
-async function applyRouting(config, m) {
+async function applyRouting(config, m, deadline = Date.now() + 60000) {
   const assetRules = path.join(config.site, "assets", ".htaccess");
   if (m.isBaseline) {
     await fs.rm(assetRules, { force: true });
@@ -259,10 +269,11 @@ async function applyRouting(config, m) {
   const seo = readSeoRelease(await fs.realpath(path.join(config.root, "current")), m);
   let seoReady = false;
   if (seo) {
-    for (let attempt = 0; attempt < 5; attempt++) {
+    let attempt = 0;
+    while (Date.now() < deadline) {
       try {
         const response = await fetch(config.baseUrl + "/api/seo/render?path=%2F", {
-          signal: AbortSignal.timeout(5000),
+          signal: healthSignal(deadline),
           cache: "no-store",
         });
         seoReady =
@@ -274,7 +285,11 @@ async function applyRouting(config, m) {
         seoReady = false;
       }
       if (seoReady) break;
-      if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt));
+      const remaining = deadline - Date.now();
+      if (remaining > 0)
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(250 * 2 ** Math.min(attempt++, 3), remaining)),
+        );
     }
   }
   rules = frontendRouting(config, rules, seoReady ? seo : null);
@@ -397,9 +412,7 @@ async function activateRelease(config, id, hooks = {}) {
   await mergeAssets(config, dir);
   try {
     await point(config, dir);
-    await (hooks.restart ?? restart)(config);
-    await applyRouting(config, manifest);
-    await (hooks.verify ?? verify)(config, manifest);
+    await restartAndVerify(config, manifest, hooks);
     if (manifest.database) {
       const crossingLoginSecurity =
         !!oldManifest?.database &&
@@ -448,9 +461,7 @@ async function activateRelease(config, id, hooks = {}) {
           { run: hooks.profileRun },
         );
         await point(config, old);
-        await (hooks.restart ?? restart)(config);
-        await applyRouting(config, oldManifest);
-        await (hooks.verify ?? verify)(config, oldManifest);
+        await restartAndVerify(config, oldManifest, hooks);
         if (oldManifest.database)
           await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
             dir: old,
@@ -546,9 +557,7 @@ async function rollbackRelease(config, id, hooks = {}) {
   });
   try {
     await point(config, dir);
-    await (hooks.restart ?? restart)(config);
-    await applyRouting(config, manifest);
-    await (hooks.verify ?? verify)(config, manifest);
+    await restartAndVerify(config, manifest, hooks);
     if (manifest.database)
       await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
         dir,
@@ -564,9 +573,7 @@ async function rollbackRelease(config, id, hooks = {}) {
           { run: hooks.profileRun },
         );
         await point(config, current);
-        await (hooks.restart ?? restart)(config);
-        await applyRouting(config, active);
-        await (hooks.verify ?? verify)(config, active);
+        await restartAndVerify(config, active, hooks);
         if (active.database)
           await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
             dir: current,

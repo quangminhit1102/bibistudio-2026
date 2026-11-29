@@ -63,7 +63,7 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
   await mkdir(config.site);
   await writeFile(join(config.site, ".htaccess"), "initial");
   const manifests = [];
-  for (const [index, key] of ["a", "b", "c"].entries()) {
+  for (const [index, key] of ["a", "b", "c", "d"].entries()) {
     const manifest = release.makeManifest(key.repeat(40), String(index + 1));
     manifests.push(manifest);
     const dir = join(root, "releases", manifest.releaseId);
@@ -106,12 +106,14 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
     { status: 200, type: "text/html", releaseId: "outgoing-seo" },
   ];
   const setTimeout = globalThis.setTimeout;
-  t.mock.method(globalThis, "setTimeout", (callback, _delay, ...args) =>
-    setTimeout(callback, 0, ...args),
-  );
-  let frontendStatus = 200;
   let now = Date.now();
-  t.mock.method(Date, "now", () => (now += 61000));
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) => {
+    now += delay;
+    return setTimeout(callback, 0, ...args);
+  });
+  let frontendStatus = 200;
+  let failedRelease;
+  t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "fetch", async (url) => {
     const manifest = JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8"));
     const path = new URL(url).pathname;
@@ -137,7 +139,8 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
         ? "/products/ca-phe-voi-nguoi-thuong-notebook"
         : "/";
     return new Response("page", {
-      status: path === expected ? frontendStatus : 404,
+      status:
+        path === expected ? (manifest.releaseId === failedRelease ? 503 : frontendStatus) : 404,
       headers: { "content-type": "text/html" },
     });
   });
@@ -168,6 +171,39 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
     rendererProbes,
     [0, 0, 0, 1, 0, 0].map((index) => manifests[index].releaseId),
   );
+  let recoveryStarted;
+  const recoveryHooks = {
+    ...hooks,
+    restart: async () => {
+      await hooks.restart();
+      if (restartedRelease === manifests[0].releaseId) {
+        recoveryStarted = now;
+        outgoingWorkers.push(
+          ...Array.from({ length: 25 }, () => ({
+            status: 200,
+            type: "text/html",
+            releaseId: failedRelease,
+          })),
+        );
+      }
+    },
+  };
+  for (const operation of [deploy.activateRelease, deploy.rollbackRelease]) {
+    failedRelease = manifests[operation === deploy.activateRelease ? 3 : 1].releaseId;
+    await assert.rejects(operation(config, failedRelease, recoveryHooks), (error) => {
+      assert.match(error.message, /Frontend HTTP check failed/);
+      assert.doesNotMatch(error.message, /(?:ROLLBACK|RECOVERY) FAILED/);
+      return true;
+    });
+    assert.equal(await rules(), a);
+    assert.ok(now - recoveryStarted >= 45000);
+    assert.ok(now - recoveryStarted < 60000);
+    assert.equal(
+      JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8")).releaseId,
+      manifests[0].releaseId,
+    );
+  }
+  failedRelease = undefined;
   for (const [status, type, throws] of [
     [404, "application/json", false],
     [200, "application/json", false],
@@ -176,6 +212,7 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
   ]) {
     await deploy.rollbackRelease(config, manifests[2].releaseId, hooks);
     const probesBeforeFailure = rendererProbes.length;
+    const failureStarted = now;
     rendererStatus = status;
     rendererType = type;
     rendererThrows = throws;
@@ -183,7 +220,8 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
       deploy.rollbackRelease(config, manifests[0].releaseId, hooks),
       /Routing mode mismatch/,
     );
-    assert.equal(rendererProbes.length - probesBeforeFailure, 5);
+    assert.ok(rendererProbes.length - probesBeforeFailure > 5);
+    assert.ok(now - failureStarted >= 60000);
     assert.equal(
       JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8")).releaseId,
       manifests[2].releaseId,
