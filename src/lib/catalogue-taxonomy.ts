@@ -73,7 +73,7 @@ export function loadTaxonomy(): Promise<void> {
         return;
       }
       loadedAt = Date.now();
-      if (types?.length)
+      if (types)
         productTypeSeoImages = new Map(types.map((type) => [type.code, type.image ?? null]));
       current = {
         productTypes: types?.length ? types.map(toType) : current.productTypes,
@@ -117,9 +117,7 @@ export const getProductType = (id: string): TypeView =>
 export const getProductTypeBySlug = (slug: string) =>
   current.productTypes.find((t) => t.slug === slug);
 export const getProductTypeSeoImage = (id: string): string | undefined =>
-  productTypeSeoImages.has(id)
-    ? (productTypeSeoImages.get(id) ?? undefined)
-    : getProductType(id).image;
+  productTypeSeoImages.get(id) ?? undefined;
 export const getCollection = (id: string): CollectionView =>
   current.collections.find((c) => c.id === id) ?? {
     id,

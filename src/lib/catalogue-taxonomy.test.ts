@@ -34,6 +34,7 @@ describe("catalogue taxonomy", () => {
     expect(taxonomy().productTypes).toBe(productTypes);
     expect(taxonomy().collections).toBe(collections);
     expect(getProductTypeBySlug("notebooks")?.id).toBe("notebook");
+    expect(getProductTypeSeoImage(productTypes[0].id)).toBeUndefined();
   });
 
   it("shows the types and collections the API lists, in its order", async () => {
@@ -133,7 +134,7 @@ describe("catalogue taxonomy", () => {
     expect(getProductType(bundled.id).image).toBe(bundled.image);
     expect(getProductTypeSeoImage(bundled.id)).toBeUndefined();
     resetTaxonomy();
-    expect(getProductTypeSeoImage(bundled.id)).toBe(bundled.image);
+    expect(getProductTypeSeoImage(bundled.id)).toBeUndefined();
     expect(getProductTypeSeoImage("unknown-type")).toBeUndefined();
   });
 
@@ -142,6 +143,34 @@ describe("catalogue taxonomy", () => {
     await loadTaxonomy();
     expect(taxonomy().productTypes).toBe(productTypes);
     expect(taxonomy().collections).toBe(collections);
+  });
+
+  it("clears head images on an empty DB list but keeps the visible cached image", async () => {
+    vi.useFakeTimers();
+    const bundled = productTypes[0];
+    api({
+      types: [
+        {
+          code: bundled.id,
+          slug: "head-image-parity",
+          name: "Type",
+          tagline: "",
+          image: "/db-type.webp",
+        },
+      ],
+      collections: [],
+    });
+    await loadTaxonomy();
+    expect(getProductTypeSeoImage(bundled.id)).toBe("/db-type.webp");
+    vi.advanceTimersByTime(61_000);
+    api({});
+    await loadTaxonomy();
+    expect(getProductTypeSeoImage(bundled.id)).toBe("/db-type.webp");
+    vi.advanceTimersByTime(61_000);
+    api({ types: [], collections: [] });
+    await loadTaxonomy();
+    expect(getProductType(bundled.id).image).toBe("/db-type.webp");
+    expect(getProductTypeSeoImage(bundled.id)).toBeUndefined();
   });
 
   it("reads the API once for calls within a minute, then again", async () => {
