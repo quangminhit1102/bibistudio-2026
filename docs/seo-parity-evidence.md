@@ -57,7 +57,10 @@ warm-cache certification is not claimed while cache is disabled.
   reproduced them on both sides. The article's exact unknown-scheme console error
   is allowed only with a `bibi-media:` resource URL and only on main (both copies
   for a main→main control). All real branch browser errors fail, including any
-  branch unknown-scheme request. Other main errors remain unapproved.
+  branch unknown-scheme request, except the three exact home view-transition
+  messages when their individual counts match both main control roles exactly.
+  The main side of a comparison must also match the control's counts. Other
+  main errors remain unapproved.
 
 Zero still pixels do not constitute human animation approval. Specific effects
 that cannot be sampled deterministically must retain their nonzero counts, be
@@ -81,8 +84,26 @@ the current run additionally captures fresh exact-geometry controls.
 the left and the candidate on the right. Native recording PTS is retained with
 equal playback starts and no speed changes. These are recordings of the stepped
 sampling protocol, not proof of live-network or normal-wall-clock performance.
-The CLI returns exit 2 for evidence still requiring video review, even if its
-sampled pixels are all zero; exit 1 means capture/resource/pixel blockers.
+The CLI returns exit 0 for a complete accepted automated branch matrix; exit 1
+means capture/resource/pixel/error blockers. This is not human video approval.
+It requires `--main-sha` and `--branch-sha` source pins. The registered E2E gate
+pins main and uses the actual checked-out branch HEAD, rejects control-only and
+route-subset overrides, and requires all ten routes on both devices. Candidate
+images come from the candidate server, not main. All build image/font hashes
+must match and every requested image is byte-compared between both origins.
+Only changed Map pixels passing hit tests on both sides may be excluded; pointer-
+events eligibility is restored synchronously after the probe, with no screenshot
+or event-loop turn while overridden. Focus decoration disables the exclusion.
+The exact Maps SLO timing collector POST/OPTIONS has an explicitly synthetic
+local CORS 204 fixture, recorded in the manifest; it was absent from the archive.
+This is not a claim of vendor telemetry acceptance. Rendering endpoints still
+require archived bytes and all other unknown requests block the run.
+
+Deferred review coverage: the first sample remains after load and fonts; this
+does not certify first-paint/FOUC or every intermediate loading frame. Animation
+start times are still quantized to 50ms and long pages have three scroll samples.
+These limitations are not evidence of full loading-waterfall or effect-timing
+parity and do not authorize new delivery optimizations without further evidence.
 
 ## Evidence storage
 
@@ -94,25 +115,27 @@ Do not publish raw vendor headers or private test configuration in git.
 ## Task 8 populated/cold result
 
 Pinned locally built sources: main `a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f`,
-branch application `4e3c29746973ef0a1ba1498b24d7060ef97b8984`.
+branch HEAD under test `bb92ada8e99c379f143dbbdfbaa53f372cebd59d`.
 The fresh main→main control passes: 20 cases / 180 pairs, zero gated differences.
 The complete main→branch capture also has zero gated differences in all 180
-pairs, but the browser-error gate rejects both home cases. The other 18 cases
-pass. Each matrix retains seven raw differing pairs inside the authorized Maps
-boxes. No capture/resource blockers. No production UI or effects were changed.
+pairs and passes the count-matched error gate: **Task 8 PASS for this sampled
+protocol**, with the deferred coverage above. Control retains six raw differing
+pairs and branch retains three, entirely in authorized Map pixels. No capture/
+resource blockers. All 109 image/font hashes and all CSS assets match. No
+production UI or effects were changed.
 
-| Page type         | Desktop              | Mobile               |
-| ----------------- | -------------------- | -------------------- |
-| Home              | FAIL: browser errors | FAIL: browser errors |
-| Products          | PASS                 | PASS                 |
-| Product type      | PASS                 | PASS                 |
-| Product detail    | PASS                 | PASS                 |
-| Collections       | PASS                 | PASS                 |
-| Collection detail | PASS                 | PASS                 |
-| Blog              | PASS                 | PASS                 |
-| Article           | PASS                 | PASS                 |
-| About             | PASS                 | PASS                 |
-| Contact           | PASS                 | PASS                 |
+| Page type         | Desktop | Mobile |
+| ----------------- | ------- | ------ |
+| Home              | PASS    | PASS   |
+| Products          | PASS    | PASS   |
+| Product type      | PASS    | PASS   |
+| Product detail    | PASS    | PASS   |
+| Collections       | PASS    | PASS   |
+| Collection detail | PASS    | PASS   |
+| Blog              | PASS    | PASS   |
+| Article           | PASS    | PASS   |
+| About             | PASS    | PASS   |
+| Contact           | PASS    | PASS   |
 
 The branch article has **zero** unknown-scheme errors. Twelve main-only article
 `bibi-media:` errors are allowed in the branch comparison (24 in the two-copy
@@ -128,23 +151,21 @@ Transition was aborted because of invalid state. Animation start failed
 Transition was aborted because of invalid state. Snapshot capture failed
 ```
 
-The latest instruction “any branch error fails” is applied literally, including
-these previously known transition errors; no branch exception was silently
-retained. Thus this is **not full acceptance**, despite every gated pixel pair
-matching. Controller clarification is needed on whether the earlier exact
-transition exception should still apply to the branch. No effect was modified
-to suppress the errors. Human animation approval is not claimed.
+The controller explicitly approved these errors on the branch only when their
+per-message counts match both main control roles exactly. The comparison's main
+role must also match those counts. Every other branch error still fails. No
+effect was modified to suppress errors. Human animation approval is not claimed.
 
 Evidence index and checksums: [seo-parity-task-8.json](seo-parity-task-8.json).
 Raw evidence lives under the persistent SDD workspace at
-`task-8-approved-map-matrix-v2/populated/`: `control/manifest.json`,
+`task-8-review-matrix-v3/populated/`: `control/manifest.json`,
 `candidate/manifest.json`, `candidate/review.html` and
 `candidate/side-by-side-manifest.json` (20 paired videos). The full run log is
-`task-8-approved-map-matrix-v2.log` in the workspace. Empty/warm was not run:
+`task-8-review-matrix-v3.log` in the workspace. Empty/warm was not run:
 the full cold run took about 15 minutes and this protocol explicitly disables
 cache; no warm-cache certification is implied.
 
-Checks: comparator/policy and stage-selection tests passed (`16` tests, `0`
-failures); scoped ESLint and whitespace passed. `node scripts/check.mjs e2e
-seo-parity` completed both full matrices and failed its final assertion because
-of the 12 known home branch errors, not a pixel or sanitizer regression.
+Checks: comparator/policy and stage-selection tests passed (`21` tests, `0`
+failures); scoped ESLint passed. The registered suite was invoked directly with
+`node --test tests/e2e/seo-parity.spec.mjs` using the rebuilt artifacts; both full
+matrices and the final assertion pass (`1` test, `0` failures).

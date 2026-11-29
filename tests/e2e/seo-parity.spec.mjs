@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
 import { readFile, readdir, symlink, realpath, mkdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import express from "../../backend/node_modules/express/index.js";
 import { createAuthFixture } from "../../backend/test/helpers/auth.mjs";
 import { migrateContent } from "../../backend/dist/content/schema.js";
 import { seedContent } from "../../backend/dist/content/seed.js";
-import { captureSeoEvidence } from "../../scripts/seo-evidence.mjs";
+import { captureSeoEvidence, assertFullBranchEvidence } from "../../scripts/seo-evidence.mjs";
 import { ensureTestDatabase } from "../../scripts/test-database.mjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -53,6 +54,16 @@ async function artifactServer({ artifactDir, fixture, fixtureId, seo }) {
       ]),
     ),
   );
+  const media = {};
+  async function collectMedia(directory, prefix = "") {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const name = prefix + entry.name;
+      if (entry.isDirectory()) await collectMedia(join(directory, entry.name), name + "/");
+      else if (/\.(?:png|jpe?g|webp|avif|svg|woff2?)$/i.test(name))
+        media[name] = hash(await readFile(join(directory, entry.name)));
+    }
+  }
+  await collectMedia(frontend);
   const app = express(),
     server = createServer(app);
   const api = createApp(release, {
@@ -66,6 +77,7 @@ async function artifactServer({ artifactDir, fixture, fixtureId, seo }) {
       releaseId: release.releaseId,
       shellSha256: hash(shell),
       assets,
+      media,
       fixtureId,
       routes,
     }),
@@ -95,6 +107,14 @@ test(
   "PR 1 exact public loading and motion parity against pinned main; no tolerance or effect disabling",
   { timeout: 1800000 },
   async (t) => {
+    assert.ok(
+      !process.env.BIBI_SEO_PARITY_CONTROL && !process.env.BIBI_SEO_PARITY_ROUTES,
+      "Control-only or route-subset runs cannot satisfy the branch gate",
+    );
+    const expectedSources = {
+      baselineSha: "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      candidateSha: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+    };
     const baseline = process.env.BIBI_SEO_BASELINE_ARTIFACT;
     const candidate = process.env.BIBI_SEO_CANDIDATE_ARTIFACT;
     assert.ok(
@@ -135,6 +155,7 @@ test(
         const options = {
           baselineUrl: servers[0].baseUrl,
           resourceManifest: resolve(resourceManifest),
+          expectedSources,
           onlyRoutes: process.env.BIBI_SEO_PARITY_ROUTES
             ? JSON.parse(process.env.BIBI_SEO_PARITY_ROUTES)
             : undefined,
@@ -144,6 +165,7 @@ test(
           candidateUrl: servers[0].baseUrl,
           output: join(datasetOutput, "control"),
           stopOnFailure: true,
+          controlRun: true,
         });
         assert.equal(
           control.status,
@@ -160,6 +182,7 @@ test(
                 control,
               });
         manifests.push(evidence);
+        assertFullBranchEvidence(evidence);
       } finally {
         await Promise.all(servers.map((server) => server.close()));
       }

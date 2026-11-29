@@ -14,6 +14,106 @@ const duplicate = "Unexpected duplicate view-transition-name: product-sai-gon-ma
 const aborted = "Transition was aborted because of invalid state. Animation start failed";
 const snapshot = "Transition was aborted because of invalid state. Snapshot capture failed";
 
+export const SEO_ROUTES = [
+  "/",
+  "/products",
+  "/products/notebooks",
+  "/products/bun-bo-hue-notebook",
+  "/collections",
+  "/collections/explore-vietnam",
+  "/blog",
+  "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+  "/about",
+  "/contact",
+];
+
+export function assertSourceIdentity(sources, { baselineSha, candidateSha, controlRun = false }) {
+  if (
+    ![baselineSha, candidateSha].every((sha) => /^[a-f0-9]{40}$/.test(sha)) ||
+    baselineSha === candidateSha ||
+    sources[0]?.sourceSha !== baselineSha ||
+    sources[1]?.sourceSha !== (controlRun ? baselineSha : candidateSha)
+  )
+    throw new Error("Evidence sources do not match pinned main and branch HEAD under test");
+}
+
+export function assertMediaIdentity(before, after) {
+  const canonical = (value) =>
+    JSON.stringify(Object.entries(value ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+  if (!before || !after || canonical(before) !== canonical(after))
+    throw new Error("Unapproved candidate media bytes differ from main");
+}
+
+export function assertFullBranchEvidence(manifest) {
+  const expected = SEO_ROUTES.flatMap((path) =>
+    ["desktop", "mobile"].map((device) => path + ":" + device),
+  ).sort();
+  const actual = manifest.cases.map((entry) => entry.path + ":" + entry.device).sort();
+  if (
+    manifest.comparisonRole !== "branch" ||
+    manifest.sources[0].sourceSha === manifest.sources[1].sourceSha ||
+    manifest.status !== "ZERO_PIXELS_VIDEO_REVIEW_REQUIRED" ||
+    JSON.stringify(expected) !== JSON.stringify(actual) ||
+    manifest.cases.some((entry) => entry.verdict !== "PIXELS_MATCH_VIDEO_REVIEW_REQUIRED")
+  )
+    throw new Error("Full ten-route, two-device branch comparison required");
+}
+
+export function unoccludedMapPixels(points) {
+  if (!points.length) return [];
+  const active = document.activeElement;
+  if (active && !["BODY", "IFRAME"].includes(active.tagName)) {
+    const style = getComputedStyle(active);
+    if (style.outlineStyle !== "none" || style.boxShadow !== "none") return [];
+  }
+  const restored = [];
+  try {
+    for (const node of document.querySelectorAll("*")) {
+      if (getComputedStyle(node).pointerEvents !== "none") continue;
+      let visible = true;
+      for (let parent = node; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          Number(style.opacity) === 0
+        ) {
+          visible = false;
+          break;
+        }
+      }
+      if (!visible) continue;
+      restored.push([node, node.getAttribute("style")]);
+      node.style.setProperty("pointer-events", "auto", "important");
+    }
+    return points
+      .filter(([x, y]) => {
+        const node = document.elementFromPoint(x + 0.5, y + 0.5);
+        if (node?.tagName !== "IFRAME") return false;
+        const url = new URL(node.src);
+        return (
+          url.origin !== location.origin &&
+          url.protocol === "https:" &&
+          ["www.google.com", "maps.google.com", "google.com"].includes(url.hostname) &&
+          (url.pathname === "/maps" || url.pathname.startsWith("/maps/"))
+        );
+      })
+      .map(([x, y]) => x + ":" + y);
+  } finally {
+    for (const [node, style] of restored) {
+      if (style === null) node.removeAttribute("style");
+      else node.setAttribute("style", style);
+    }
+  }
+}
+
+export function isMapsTimingBeacon(method, url) {
+  return (
+    ["POST", "OPTIONS"].includes(method) &&
+    url === "https://maps.googleapis.com/maps_api_js_slo/log?hasfast=true"
+  );
+}
+
 export function classifyBaselineErrors(path, errors, snapshotReproduced = false) {
   const result = errors.map((error) => ({ ...error, knownBaseline: false }));
   if (path !== "/") return result;
@@ -33,9 +133,46 @@ export function classifyBaselineErrors(path, errors, snapshotReproduced = false)
   return result;
 }
 
-export function classifyCaptureErrors(path, errors, sameMain = false, snapshotReproduced = false) {
+export function classifyCaptureErrors(
+  path,
+  errors,
+  sameMain = false,
+  snapshotReproduced = false,
+  mainErrors = [],
+) {
+  const reference = sameMain ? errors : mainErrors;
+  const signatures = [
+    ["console", duplicate],
+    ["pageerror", aborted],
+    ["pageerror", snapshot],
+  ];
+  const counts = (items, role) =>
+    signatures.map(
+      ([type, message]) =>
+        items.filter(
+          (error) => error.role === role && error.type === type && error.message === message,
+        ).length,
+    );
+  const baselineCounts = counts(reference, "baseline");
+  const reproduced =
+    path === "/" &&
+    baselineCounts.some(Boolean) &&
+    JSON.stringify(baselineCounts) === JSON.stringify(counts(reference, "candidate"));
   return classifyBaselineErrors(path, errors, snapshotReproduced).map((error) => {
-    if (!sameMain && error.role === "candidate") return { ...error, knownBaseline: false };
+    if (
+      path === "/" &&
+      signatures.some(([type, message]) => error.type === type && error.message === message)
+    )
+      return {
+        ...error,
+        knownBaseline:
+          error.knownBaseline &&
+          reproduced &&
+          JSON.stringify(baselineCounts) === JSON.stringify(counts(errors, error.role)),
+      };
+    if (sameMain || error.role === "candidate") {
+      if (!sameMain && error.role === "candidate") return { ...error, knownBaseline: false };
+    }
     if (
       path.startsWith("/blog/") &&
       error.type === "console" &&
@@ -47,7 +184,7 @@ export function classifyCaptureErrors(path, errors, sameMain = false, snapshotRe
   });
 }
 
-export function compareGatedFrames(beforePng, afterPng, beforeMaps, afterMaps) {
+export function compareGatedFrames(beforePng, afterPng, beforeMaps, afterMaps, unoccluded) {
   const maps = (items) =>
     items
       .filter((box) => {
@@ -97,6 +234,7 @@ export function compareGatedFrames(beforePng, afterPng, beforeMaps, afterMaps) {
   for (let y = 0; y < a.height; y++)
     for (let x = 0; x < a.width; x++) {
       if (
+        (!unoccluded || unoccluded.has(x + ":" + y)) &&
         boxes.some(
           ({ interior: box }) =>
             x + 0.5 > box.left && y + 0.5 > box.top && x + 0.5 < box.right && y + 0.5 < box.bottom,
@@ -264,6 +402,8 @@ export async function captureSeoEvidence({
   control,
   deterministic = true,
   stopOnFailure = false,
+  expectedSources,
+  controlRun = false,
 }) {
   const origins = [localOrigin(baselineUrl), localOrigin(candidateUrl)];
   if (!resourceManifest)
@@ -275,6 +415,8 @@ export async function captureSeoEvidence({
       return response.json();
     }),
   );
+  assertSourceIdentity(sources, { ...expectedSources, controlRun });
+  assertMediaIdentity(sources[0].media, sources[1].media);
   if (
     sources.some(
       (source) =>
@@ -302,6 +444,7 @@ export async function captureSeoEvidence({
   const browser = await chromium.launch({ headless: true });
   const manifest = {
     version: 3,
+    comparisonRole: controlRun ? "control" : "branch",
     sources,
     measuredAt: new Date().toISOString(),
     settings: {
@@ -318,8 +461,12 @@ export async function captureSeoEvidence({
       masks: [],
       gateExclusion:
         "pixel centers strictly inside exact-matched cross-origin Google Maps iframe content boxes only",
-      branchErrors: "all fail; bibi-media article errors allowed on main only",
+      branchErrors:
+        "only exact home transition errors with matching per-message counts on both main controls allowed; all others fail; bibi-media article errors main-only",
       tolerance: 0,
+      syntheticFixtures: [
+        "Google Maps SLO timing beacon POST/OPTIONS returns local CORS 204; non-rendering telemetry only, not vendor telemetry acceptance",
+      ],
     },
     resources: [],
     cases: [],
@@ -384,6 +531,19 @@ export async function captureSeoEvidence({
             return { file, observed, sha256: hash(bytes), bytes };
           });
           const bounds = differenceBounds(frames[0].bytes, frames[1].bytes);
+          const a = PNG.sync.read(frames[0].bytes),
+            b = PNG.sync.read(frames[1].bytes);
+          const changed = [];
+          for (let offset = 0; offset < a.data.length; offset += 4)
+            if (
+              [0, 1, 2, 3].some((channel) => a.data[offset + channel] !== b.data[offset + channel])
+            ) {
+              const pixel = offset / 4;
+              changed.push([pixel % a.width, Math.floor(pixel / a.width)]);
+            }
+          const exposed = await together((page) => page.evaluate(unoccludedMapPixels, changed));
+          const rightExposed = new Set(exposed[1]);
+          const unoccluded = new Set(exposed[0].filter((pixel) => rightExposed.has(pixel)));
           entry.frames.push({
             label,
             bounds,
@@ -392,6 +552,7 @@ export async function captureSeoEvidence({
               frames[1].bytes,
               frames[0].observed.maps,
               frames[1].observed.maps,
+              unoccluded,
             ),
             screenshots: frames.map(({ bytes: _bytes, ...frame }) => frame),
           });
@@ -418,6 +579,19 @@ export async function captureSeoEvidence({
               try {
                 const request = route.request(),
                   url = new URL(request.url());
+                if (isMapsTimingBeacon(request.method(), url.href)) {
+                  const headers = request.headers();
+                  return route.fulfill({
+                    status: 204,
+                    headers: {
+                      "access-control-allow-origin": headers.origin ?? "*",
+                      "access-control-allow-credentials": "true",
+                      "access-control-allow-methods": "POST, OPTIONS",
+                      "access-control-allow-headers":
+                        headers["access-control-request-headers"] ?? "content-type",
+                    },
+                  });
+                }
                 if (url.origin === origins[index]) {
                   if (request.resourceType() !== "image") return route.continue();
                   const key = url.pathname + url.search;
@@ -425,28 +599,40 @@ export async function captureSeoEvidence({
                     images.set(
                       key,
                       (async () => {
-                        const response = await fetch(origins[0] + key, { redirect: "error" });
-                        if (!response.ok) throw new Error("Missing shared image fixture: " + key);
-                        const body = Buffer.from(await response.arrayBuffer());
+                        const responses = await Promise.all(
+                          origins.map((origin) => fetch(origin + key, { redirect: "error" })),
+                        );
+                        if (responses.some((response) => !response.ok))
+                          throw new Error("Missing source image: " + key);
+                        const bodies = await Promise.all(
+                          responses.map(async (response) =>
+                            Buffer.from(await response.arrayBuffer()),
+                          ),
+                        );
+                        if (hash(bodies[0]) !== hash(bodies[1]))
+                          throw new Error("Unapproved candidate image differs: " + key);
                         manifest.resources.push({
                           key,
-                          sha256: hash(body),
-                          status: response.status,
+                          sha256: hash(bodies[0]),
+                          candidateSha256: hash(bodies[1]),
+                          status: responses[0].status,
                         });
-                        return {
+                        return responses.map((response, roleIndex) => ({
                           status: response.status,
                           contentType:
                             response.headers.get("content-type") ?? "application/octet-stream",
-                          body,
-                        };
+                          body: bodies[roleIndex],
+                        }));
                       })(),
                     );
-                  return await route.fulfill(await images.get(key));
+                  return await route.fulfill((await images.get(key))[index]);
                 }
                 const key = request.method() + " " + url.href + " " + (request.postData() ?? "");
                 const resource = rpcFixtures.get(url.href) ?? resources.get(key);
                 if (!resource || !/^[a-f0-9]{64}$/.test(resource.sha256))
-                  throw new Error("No offline fixture for " + url.origin + url.pathname);
+                  throw new Error(
+                    "No offline fixture for " + request.method() + " " + url.origin + url.pathname,
+                  );
                 const body = await readFile(
                   join(dirname(resourceManifest), "resources", resource.sha256),
                 );
@@ -624,6 +810,7 @@ export async function captureSeoEvidence({
             entry.errors,
             sources[0].sourceSha === sources[1].sourceSha,
             snapshotReproduced,
+            mainControl?.errors,
           );
           entry.snapshotReproducedOnMain = snapshotReproduced;
           entry.pixelVerdict =
@@ -653,7 +840,8 @@ export async function captureSeoEvidence({
     await persist();
   }
   manifest.status =
-    manifest.cases.length &&
+    !onlyRoutes &&
+    manifest.cases.length === SEO_ROUTES.length * 2 &&
     manifest.cases.every((entry) => entry.verdict === "PIXELS_MATCH_VIDEO_REVIEW_REQUIRED")
       ? "ZERO_PIXELS_VIDEO_REVIEW_REQUIRED"
       : "BLOCKED";
@@ -705,6 +893,8 @@ if (isMain(import.meta.url)) {
       "candidate-url": { type: "string" },
       output: { type: "string" },
       "resource-manifest": { type: "string" },
+      "main-sha": { type: "string" },
+      "branch-sha": { type: "string" },
     },
   });
   if (
@@ -721,7 +911,9 @@ if (isMain(import.meta.url)) {
     candidateUrl: values["candidate-url"],
     output: resolve(values.output),
     resourceManifest: resolve(values["resource-manifest"]),
+    expectedSources: { baselineSha: values["main-sha"], candidateSha: values["branch-sha"] },
   });
   console.log("SEO_PARITY_" + result.status);
-  process.exitCode = result.status === "BLOCKED" ? 1 : 2;
+  if (result.status !== "BLOCKED") assertFullBranchEvidence(result);
+  process.exitCode = result.status === "BLOCKED" ? 1 : 0;
 }

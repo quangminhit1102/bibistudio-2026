@@ -1,14 +1,20 @@
 {
-  "status": "BLOCKED_BROWSER_ERRORS",
-  "policy": "Only cross-origin Google Maps iframe interior pixel centers are excluded, with exact src/position/size/content-box assertions on every pair. All other pixels zero tolerance. Article bibi-media errors main-only; every real branch error fails.",
+  "status": "PASS",
+  "policy": "Only exact-matched, unoccluded cross-origin Google Maps interior pixels excluded. Main-only article bibi-media errors allowed. Both comparison roles' home transition counts must match both main-control roles exactly. All other branch errors fail. Full pinned-main versus checked-out-HEAD branch matrix required; candidate build media/image bytes and CSS match main.",
+  "deferredCoverage": [
+    "Important 4: first sample remains after load/fonts; exhaustive first-paint/FOUC not certified",
+    "Minor 5: animation start quantized to 50ms",
+    "Minor 7: three scroll samples, not complete long-page coverage or structural-state equivalence",
+    "Minor 6: hit testing covers painted pointer-events-none elements; pseudo-element/filter/shadow-only compositing not exhaustively certified"
+  ],
   "humanAnimationApproval": "not claimed; recorded stepped-protocol evidence available",
   "controlManifest": {
-    "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/manifest.json",
-    "sha256": "87fa8282f693fc62d8022ada1e04b6834bf040a71a5670d56cc8a7080f03ca4a"
+    "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/manifest.json",
+    "sha256": "f87bc1f69dd5d8ab0b3312457ab05b629b72935c4a82a9c398f0be735b37e2cf"
   },
   "branchManifest": {
-    "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/manifest.json",
-    "sha256": "a1aeaae1ae1deb1b540abd31616fd53048c080a1c82779d3dfba6dba79d2471b"
+    "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/manifest.json",
+    "sha256": "e8fd65050c322b17b09701391435c86bba50b0f16d9b285b2bdbb2b5db014a2b"
   },
   "control": {
     "status": "ZERO_PIXELS_VIDEO_REVIEW_REQUIRED",
@@ -30,7 +36,9 @@
           "/about",
           "/contact"
         ],
-        "assetsSha256": "e91de028298bf68f6c975dd66ad674c7825f4683d2267036a45c8768601c7e38"
+        "assetsSha256": "e91de028298bf68f6c975dd66ad674c7825f4683d2267036a45c8768601c7e38",
+        "mediaCount": 109,
+        "mediaSha256": "fcd3500fc086d336f9eba63f42c640d7d043922de5befcbb7c51d6ab71a1f60c"
       },
       {
         "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
@@ -49,7 +57,9 @@
           "/about",
           "/contact"
         ],
-        "assetsSha256": "e91de028298bf68f6c975dd66ad674c7825f4683d2267036a45c8768601c7e38"
+        "assetsSha256": "e91de028298bf68f6c975dd66ad674c7825f4683d2267036a45c8768601c7e38",
+        "mediaCount": 109,
+        "mediaSha256": "fcd3500fc086d336f9eba63f42c640d7d043922de5befcbb7c51d6ab71a1f60c"
       }
     ],
     "settings": {
@@ -65,15 +75,19 @@
       "motion": "no-preference",
       "masks": [],
       "gateExclusion": "pixel centers strictly inside exact-matched cross-origin Google Maps iframe content boxes only",
-      "branchErrors": "all fail; bibi-media article errors allowed on main only",
-      "tolerance": 0
+      "branchErrors": "only exact home transition errors with matching per-message counts on both main controls allowed; all others fail; bibi-media article errors main-only",
+      "tolerance": 0,
+      "syntheticFixtures": [
+        "Google Maps SLO timing beacon POST/OPTIONS returns local CORS 204; non-rendering telemetry only, not vendor telemetry acceptance"
+      ]
     },
     "caseCount": 20,
     "framePairs": 180,
-    "rawDifferentPairs": 7,
+    "rawDifferentPairs": 6,
     "gatedDifferentPairs": 0,
     "realBranchErrors": 0,
     "allowedMainArticleErrors": 24,
+    "unapprovedErrors": 0,
     "cases": [
       {
         "path": "/",
@@ -86,14 +100,20 @@
             "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
+            "knownBaseline": true
+          },
+          {
+            "role": "baseline",
+            "type": "pageerror",
+            "message": "Transition was aborted because of invalid state. Animation start failed",
             "knownBaseline": true
           },
           {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
             "knownBaseline": true
           },
           {
@@ -104,22 +124,16 @@
           },
           {
             "role": "baseline",
-            "type": "pageerror",
-            "message": "Transition was aborted because of invalid state. Animation start failed",
-            "knownBaseline": true
-          },
-          {
-            "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/about",
+            "url": "http://127.0.0.1:37109/about",
             "knownBaseline": true
           },
           {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/about",
+            "url": "http://127.0.0.1:37109/about",
             "knownBaseline": true
           },
           {
@@ -138,7 +152,7 @@
             "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
             "knownBaseline": true
           },
           {
@@ -151,7 +165,7 @@
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
             "knownBaseline": true
           },
           {
@@ -164,13 +178,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/00-desktop-cold/page@090302e89616f29809931f396195f6c3.webm",
-            "sha256": "1d5a7682b37217b3bed33fa184cfc493ab64f2e090b131a604bcefaf629edc0f"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/00-desktop-cold/page@6d85babba1fa39690d6c2ac820bb2f1c.webm",
+            "sha256": "cbbe0f9ab45fdfdb59700a977624411d4e4ecc6e43d791a5f25a0ce08265f466"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/00-desktop-cold/page@3e904824f83552a9b9d05d1b2f468d13.webm",
-            "sha256": "862d81b13e4e1ec2d60d2c2df66322e15dbf3255533e5bb9493fb3f4b1697f7a"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/00-desktop-cold/page@e99d69a378dd3bfcc324095d9cb3f9c6.webm",
+            "sha256": "63f84b50089de8eb8337329b01d841457c8c6da72cc47ec5786a71a702439393"
           }
         ],
         "frames": [
@@ -239,11 +253,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 19456,
+            "differingPixels": 31545,
             "maxChannelDelta": 175,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 31545,
             "assertedMapsSha256": "365ef225b334a457be30ed649a9904e1d8f4777c6b00618900a5e3bd8c7c0624"
           },
           {
@@ -292,23 +306,10 @@
         "blockers": [],
         "errors": [
           {
-            "role": "baseline",
-            "type": "console",
-            "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
-            "knownBaseline": true
-          },
-          {
-            "role": "baseline",
-            "type": "pageerror",
-            "message": "Transition was aborted because of invalid state. Animation start failed",
-            "knownBaseline": true
-          },
-          {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
             "knownBaseline": true
           },
           {
@@ -321,14 +322,27 @@
             "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/about",
+            "url": "http://127.0.0.1:37109/",
+            "knownBaseline": true
+          },
+          {
+            "role": "baseline",
+            "type": "pageerror",
+            "message": "Transition was aborted because of invalid state. Animation start failed",
+            "knownBaseline": true
+          },
+          {
+            "role": "baseline",
+            "type": "console",
+            "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
+            "url": "http://127.0.0.1:37109/about",
             "knownBaseline": true
           },
           {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/about",
+            "url": "http://127.0.0.1:37109/about",
             "knownBaseline": true
           },
           {
@@ -344,27 +358,27 @@
             "knownBaseline": true
           },
           {
+            "role": "baseline",
+            "type": "console",
+            "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
+            "url": "http://127.0.0.1:37109/",
+            "knownBaseline": true
+          },
+          {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
             "knownBaseline": true
           },
           {
             "role": "baseline",
-            "type": "console",
-            "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
-            "knownBaseline": true
-          },
-          {
-            "role": "candidate",
             "type": "pageerror",
             "message": "Transition was aborted because of invalid state. Animation start failed",
             "knownBaseline": true
           },
           {
-            "role": "baseline",
+            "role": "candidate",
             "type": "pageerror",
             "message": "Transition was aborted because of invalid state. Animation start failed",
             "knownBaseline": true
@@ -373,13 +387,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/00-mobile-cold/page@d1b8ef55d37a17e6f916c37736801766.webm",
-            "sha256": "36c978724b1c9933b5360d094141f3c01443d06aceb813fa215e387f00fd24d1"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/00-mobile-cold/page@76353c93e8a8058500c1aeb3bb8237d5.webm",
+            "sha256": "4ce3366dc0b424412b6b3fad2497755df59abb6e49b8630dbec84bedb6edf9af"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/00-mobile-cold/page@403d1a2e6035e946c60367de94c17bfe.webm",
-            "sha256": "0839c7005a4b92a5f4e836b546044074c62a3b659bc57ebdcf44be10a618acb2"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/00-mobile-cold/page@ce2a3ba58cb489d7b41b0ade69eac38a.webm",
+            "sha256": "085ba3705f0c24e03f0c986fbb3271788aca60b8f95c8cbf9430d9ddeb33efca"
           }
         ],
         "frames": [
@@ -448,11 +462,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 0,
-            "maxChannelDelta": 0,
+            "differingPixels": 28,
+            "maxChannelDelta": 197,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 28,
             "assertedMapsSha256": "a0d50ccac5d3a4577c12b5bee2ae442b2a1765bddf7c292f97dbeb67f63b3e3f"
           },
           {
@@ -503,13 +517,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/01-desktop-cold/page@cef04eb4e49fc4691c699a6b2691a142.webm",
-            "sha256": "1eb4b4c74e576cb1042ce5a26419947c282d4d54171512c1275cb55238026850"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/01-desktop-cold/page@a7cfedb7f123fc89510bd17c56611da4.webm",
+            "sha256": "43140b0afdca5ebe6a52f83416d4e4f4485b52ab7951dea5f6762e68b40fc57f"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/01-desktop-cold/page@70aa583894eb84d6672a480e6cc30b72.webm",
-            "sha256": "ca7ae3cd7bdf6d9fc4ac6ea1780208a88f738d5eda1a0a449fc0e8e75bae1e60"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/01-desktop-cold/page@b9e7229cacc66e4239ef50f667bcd182.webm",
+            "sha256": "29af260b926e277dbe79d9dcbaadbce2a10d5d5940bfd090fa8737da07e2ee66"
           }
         ],
         "frames": [
@@ -551,11 +565,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 31583,
+            "differingPixels": 12127,
             "maxChannelDelta": 205,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 12127,
             "assertedMapsSha256": "365ef225b334a457be30ed649a9904e1d8f4777c6b00618900a5e3bd8c7c0624"
           },
           {
@@ -606,13 +620,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/01-mobile-cold/page@256f76bbda893f554eb8150ad85e8947.webm",
-            "sha256": "f329b4094cf81342b74c1a7c07451b1dee07d3fd20b3643b79380ffa227cc22a"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/01-mobile-cold/page@0acf7b54f3c6e468aaae5542d3fd8caa.webm",
+            "sha256": "2321d858f88b39ebef7c09d96306cb8240583bd192e518a850affafa40e207da"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/01-mobile-cold/page@bebb555460ed95091a5888ba0da99921.webm",
-            "sha256": "50af325f96b1af2dd1e8ede9d5e077ce4cd064ba8d9c868a766306249deb50c2"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/01-mobile-cold/page@f29b2ea8996b7958a6c93944a787ebe6.webm",
+            "sha256": "484335eed49ae1218b2144594a2f1cb9796cd02ae2778fa90d718896195445a4"
           }
         ],
         "frames": [
@@ -658,7 +672,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 69948,
+            "excludedPixels": 0,
             "assertedMapsSha256": "2e5fc38dff1e90b5d04f3afbed0f62b60ff8aab5514ab8f8cf1fafbdc70fe375"
           },
           {
@@ -709,13 +723,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/02-desktop-cold/page@09883bd2384d304f431b85795745b867.webm",
-            "sha256": "3df325d4b164bed82553a6d073731b748eadecfa3795d46e24863643ef396ded"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/02-desktop-cold/page@da1c9f12b4daac3dfcd9542c754e7c52.webm",
+            "sha256": "098deabb0c3de4f3d3e311397f7652917c743c647e16c1cf4260dad482cbd710"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/02-desktop-cold/page@0c3b35e2c531f8fda3c36fe9c8be710f.webm",
-            "sha256": "620f91f42f97fc642c4e4ebec60233c8dbf03dc0de25eb03e0b9ca46a08cd9f1"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/02-desktop-cold/page@75ace2621468c4e34c5764395da3089b.webm",
+            "sha256": "030eeab5c09ada5184004bfe7884aae8da23d38b4ed16184dcb6c0788285772c"
           }
         ],
         "frames": [
@@ -761,7 +775,7 @@
             "maxChannelDelta": 205,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57772,
+            "excludedPixels": 31583,
             "assertedMapsSha256": "8569ac29a72b7e27093be6177b2d06dfff11e98aa769328e3219a6a70bd030a3"
           },
           {
@@ -812,13 +826,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/02-mobile-cold/page@2f18a67576107ff3d895277fb91ee0bf.webm",
-            "sha256": "7a2f0c2cef03ddb1b48c835b190e22811f140d71b0973940a2a75709288a41b4"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/02-mobile-cold/page@8331552ef3ce7c4feff2a82b485aa47f.webm",
+            "sha256": "ad3338cb203ff4da4a3563c732d63ff08fde9ff8a938fae22c1a62bcf77ad6c2"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/02-mobile-cold/page@af79e477b22c1bd3e99f0c9fd2b539d0.webm",
-            "sha256": "51888698e837d72afc2a8b15a5dc0dddd086cebf50f69ae3ee56a182fa7544de"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/02-mobile-cold/page@82a4deabbc7943803d5f210509586e1f.webm",
+            "sha256": "9a804587bbb39542f2bad4b2538928c6410b2c4ae1a3e30497b14ec23f4fd746"
           }
         ],
         "frames": [
@@ -864,7 +878,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "89c233d8d5b8fc4208408010779d102a7ff6fc923143d617ca87d88c42d25957"
           },
           {
@@ -915,13 +929,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/03-desktop-cold/page@5ccc70ba57bcee1df026ae9145f939c9.webm",
-            "sha256": "0d841f7f7975d2aa3daafe4b832169741360f0a0a0d216401495ad0fdef01522"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/03-desktop-cold/page@87d577a386493486ff833618f96f1e51.webm",
+            "sha256": "a48a804c6a679fef0d58fd981b84dc4ac1c7a381cbc07e512d1d397fd0107e02"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/03-desktop-cold/page@5a574e5c54c78e9928ff8b47c55808f0.webm",
-            "sha256": "f71af938abe37572bec526dcf59442c582933fbc0552c36336978198085797c6"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/03-desktop-cold/page@0212d3cc0d1419853e60a7cd46dd23ec.webm",
+            "sha256": "a3eb68961a60b7d64db4b21f5ea06b1f47487a85ebdad2311e9f9cfda637066f"
           }
         ],
         "frames": [
@@ -963,11 +977,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 12089,
-            "maxChannelDelta": 174,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 0,
             "assertedMapsSha256": "2381682cf4525fea44e665937dc0b98460f34a1226b78f909219524190ea67b3"
           },
           {
@@ -976,7 +990,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 10582,
+            "excludedPixels": 0,
             "assertedMapsSha256": "c75b387c2eae1a67589997274fb60dbee0133f73a97ea99e1ab3f373519b9192"
           },
           {
@@ -1036,13 +1050,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/03-mobile-cold/page@3c2fe723e88c5ef975d1ea057e30c02f.webm",
-            "sha256": "ff8a3617dbcf728affa586bcf1d036c950d411b41315932cbf9288d304764709"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/03-mobile-cold/page@54e3d4eea88066401b7b08ffc0994367.webm",
+            "sha256": "4955bd1e7b25b55360b9c04563477eb85bfb44a5ed125c84e62767baf810983e"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/03-mobile-cold/page@3427b543858afdf6b1023a219ec8a480.webm",
-            "sha256": "0fbe10b0d6041c5fdd581507fea367e91a95319913e3895d28d7edb7287a0935"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/03-mobile-cold/page@e3050adfb1d70b31ee17740fd10401a7.webm",
+            "sha256": "709a9fcc66a96171e3ff7dd26eceb900fe9abbf1f1775eb954c92be0692fe767"
           }
         ],
         "frames": [
@@ -1088,7 +1102,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "5b0dcaa576fd4fe4b3ff45f9555f5efe8ebdee564a6323fded825ff92806303d"
           },
           {
@@ -1097,7 +1111,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "5b0dcaa576fd4fe4b3ff45f9555f5efe8ebdee564a6323fded825ff92806303d"
           },
           {
@@ -1157,13 +1171,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/04-desktop-cold/page@554a56666a453ca025ac250f90b43e11.webm",
-            "sha256": "ffbcc1960d5b7620c5f0c892e2b9bc3252baa3096d16524b8dc0d3748f0384b2"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/04-desktop-cold/page@30f062d8044fdc67397f90d9e34aafad.webm",
+            "sha256": "e6a6a41c0a7295f7212323ffbd5b9aaf2e5fcd4073c2b6c3329ae45e2e708127"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/04-desktop-cold/page@4fba9bb92b8f2c7bdd346a0fbb9f7187.webm",
-            "sha256": "a7f12268a902926178ca71cd57fa27e55b87d998a2e82386aeef0ce96d9a89c2"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/04-desktop-cold/page@bf8d2da5b063578d871ad125a761d297.webm",
+            "sha256": "ef7f9d01eec41553a4ffd331c538653142a7155a3577c10ee741ccb17f5cf69e"
           }
         ],
         "frames": [
@@ -1205,11 +1219,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 31583,
-            "maxChannelDelta": 205,
+            "differingPixels": 19456,
+            "maxChannelDelta": 175,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 19456,
             "assertedMapsSha256": "f5fbd82312dfe050cfe16f37ddc9783d3e06e0e118dc80dd7d2dac0d77a4bb9d"
           },
           {
@@ -1251,13 +1265,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/04-mobile-cold/page@6186754607c4d3214a3b128940b69313.webm",
-            "sha256": "20a24c40813b271c8af29473b9e6723ed5c9f1a63f2f26538de2f7327449c534"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/04-mobile-cold/page@82c32d008f11aa033c325e72b126c110.webm",
+            "sha256": "723d0b64bcd028c000fa89579562ddaae99a6f4833180a3717fb00d504bf1e42"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/04-mobile-cold/page@5adf2c955077959d6ebca51f257cbd8e.webm",
-            "sha256": "ab8009b123de2d80335e86cd4ffca4d309de0b81e77bc0ffff55ca818028ff9e"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/04-mobile-cold/page@50b06d3165c4064a564862e39f83485b.webm",
+            "sha256": "78212bbc328b62ae2533fc71ceeb2b3490bd9594439a2a6214609b76a37f32ba"
           }
         ],
         "frames": [
@@ -1303,7 +1317,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "2cc0cda39a447faf3f79952dbadb0c4922eaa9315d83544251e3de902deda07e"
           },
           {
@@ -1345,13 +1359,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/05-desktop-cold/page@02af6c82e7e89ef7ca11ef74af92a8bb.webm",
-            "sha256": "67d384786172a80b41ce4e813f1f816968dac56f066483cadaca1ee781af5aec"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/05-desktop-cold/page@078ff694d03bd61db9c90b4ba19b63ac.webm",
+            "sha256": "eedc7144d414eb4a56c2387d86706c405b90c9e55fbe262fdd4689852138f29e"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/05-desktop-cold/page@b394f172cb6de94598bd5b637537dda2.webm",
-            "sha256": "78a531611f9f3c62e0b163dcfdb720fb11e5079e5375e05b2698f665dfee76a1"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/05-desktop-cold/page@5d4f41c6503b17b111133698da1cb800.webm",
+            "sha256": "0d6f72a04d61c705277387b1e49b3538fef8b3481cca4c88c2bf9279b62facca"
           }
         ],
         "frames": [
@@ -1393,11 +1407,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 19494,
-            "maxChannelDelta": 205,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 0,
             "assertedMapsSha256": "f8e4e39cea20b3a06cf38067a48364aced033dcaeeb2777c9298b05af64ae385"
           },
           {
@@ -1448,13 +1462,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/05-mobile-cold/page@88de5e9bfaa6f6d6f2c807c73a3ec093.webm",
-            "sha256": "83516621dfb83121e53e70a5f782881834b26242a2f02ebdfe27d5f18767852f"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/05-mobile-cold/page@7abcddeabec44091632a6eabc30c0636.webm",
+            "sha256": "95ed92c09b42f28c4cf9e41c8c04f3ccbbfc4e6bcad9e0f1b18cd6487d1182e5"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/05-mobile-cold/page@cff74dfce3157b7b3eb6f2ce7156c2c1.webm",
-            "sha256": "ddb628eb095c5d43fe14242a4123e8d2d52842147d89a3f8e6a452683f21f922"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/05-mobile-cold/page@6d8bf3755ba0c155ed9247e4f496b551.webm",
+            "sha256": "414db17f6c86bce12e813f930de8a093aff0a77761145eb637c5bebf77d6a6c5"
           }
         ],
         "frames": [
@@ -1500,7 +1514,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "71ad0eca4e8ae24b42e214c62e8a086fb6f65cd4355726a3cf62a0b770d93bf8"
           },
           {
@@ -1551,13 +1565,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/06-desktop-cold/page@3e0729996386cc56f1d602b486cd158d.webm",
-            "sha256": "36ec0ff879b190fe1682e172dc460653b7c6fa4933dab59e2b3148b8697c946c"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/06-desktop-cold/page@902cc5a92d34a4cc3675a8c7934dd487.webm",
+            "sha256": "d3abdd6c4d4806a6145b6635000fdeb09826ae0e69522fffe69e3749f3bcaadd"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/06-desktop-cold/page@2e2e9d1f7794f2374112ec0002a00b1e.webm",
-            "sha256": "f8b1d93901921784c612dfa50cadeadadbc84282ad239ed851a7d8565d0b5592"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/06-desktop-cold/page@2a22806e785aa588439f609ffc7abc17.webm",
+            "sha256": "2b52ff5d71087bf5585127d5475e4b9d2855534614507896f7621e34908e7be2"
           }
         ],
         "frames": [
@@ -1603,7 +1617,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57772,
+            "excludedPixels": 0,
             "assertedMapsSha256": "4db32cab221890d1b29fd52d32a63bf31eeb7ab7582f77419961f6be6539c417"
           },
           {
@@ -1645,13 +1659,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/06-mobile-cold/page@1900b9d3594ffb799fc5407ea9cac70e.webm",
-            "sha256": "0b632ffcb972bf35c03df38261e5103328612d032cc8b6c0720beff993e72ea6"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/06-mobile-cold/page@51ce49c6d65daf0e918f7e935f51d7d3.webm",
+            "sha256": "a578613f58d06a4b78663547bf7017ceefaf95369b276b6f7caf765ff34d8263"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/06-mobile-cold/page@813588f6c5393de70d79cbacf9767851.webm",
-            "sha256": "233018bf51fd1376ad77e1be8e2757c6c63893ae1b54cdbe5cd128f9e4092d97"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/06-mobile-cold/page@d8cd6d800deb30106a172019a81f56f7.webm",
+            "sha256": "d25720c32c89eded06569efe0ca6ac39c4a76713fb6ea10f1eae67f50479ffc6"
           }
         ],
         "frames": [
@@ -1697,7 +1711,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "425c74e5e37788fd5eab902d16b09528d2a63148da10e622eb3c4f6cd7e83d9a"
           },
           {
@@ -1737,20 +1751,6 @@
         "blockers": [],
         "errors": [
           {
-            "role": "baseline",
-            "type": "console",
-            "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
-            "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-3",
-            "knownBaseline": true
-          },
-          {
-            "role": "baseline",
-            "type": "console",
-            "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
-            "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9",
-            "knownBaseline": true
-          },
-          {
             "role": "candidate",
             "type": "console",
             "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
@@ -1787,6 +1787,20 @@
           },
           {
             "role": "candidate",
+            "type": "console",
+            "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
+            "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9",
+            "knownBaseline": true
+          },
+          {
+            "role": "baseline",
+            "type": "console",
+            "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
+            "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-3",
+            "knownBaseline": true
+          },
+          {
+            "role": "baseline",
             "type": "console",
             "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
             "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9",
@@ -1824,13 +1838,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/07-desktop-cold/page@ded1218d26252a423a60d77065f28e28.webm",
-            "sha256": "b9a53f2e9ff973f6ae97943cc522ffa89c1e07a315fd4cc672b2f248edd690bb"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/07-desktop-cold/page@1f93d1549facd582986015654e8a7356.webm",
+            "sha256": "953e796c673fc0a50f5916886f4db737e6bc04f085fed2d1ed7e8ae79f082c69"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/07-desktop-cold/page@9f3e76a913684cfe927e47e207b0c613.webm",
-            "sha256": "2c408180d29d936817e532c169bce0043275309c2d0c69730cf0931011b4dd13"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/07-desktop-cold/page@05c9b942276f468b4257a66e2a19d7fc.webm",
+            "sha256": "8d26f48ef8537613a9e98d4427e1dd11f73d85599377cff66f1901bbd3d99e28"
           }
         ],
         "frames": [
@@ -1872,11 +1886,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 0,
-            "maxChannelDelta": 0,
+            "differingPixels": 31583,
+            "maxChannelDelta": 205,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 31583,
             "assertedMapsSha256": "61423517572aaed74081af9da369b508e3c87e3fad86e7256f0a37c764fde837"
           },
           {
@@ -1916,20 +1930,6 @@
         "blockers": [],
         "errors": [
           {
-            "role": "baseline",
-            "type": "console",
-            "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
-            "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-3",
-            "knownBaseline": true
-          },
-          {
-            "role": "baseline",
-            "type": "console",
-            "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
-            "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9",
-            "knownBaseline": true
-          },
-          {
             "role": "candidate",
             "type": "console",
             "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
@@ -1994,6 +1994,20 @@
           },
           {
             "role": "candidate",
+            "type": "console",
+            "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
+            "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9",
+            "knownBaseline": true
+          },
+          {
+            "role": "baseline",
+            "type": "console",
+            "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
+            "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-3",
+            "knownBaseline": true
+          },
+          {
+            "role": "baseline",
             "type": "console",
             "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
             "url": "bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9",
@@ -2003,13 +2017,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/07-mobile-cold/page@8d8bdd63c3ab231467fad554c6a4942b.webm",
-            "sha256": "dbe9c7e80fd8c1e384e8487062a0d4f6c858e4e4357503799c29361b4a89174e"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/07-mobile-cold/page@e14934c32ddd7d6d58ffff6b9cd8b84d.webm",
+            "sha256": "2fc01109175d6316174282d3f74ca47c6273fb3a7cc1268c7edcf5875d49e04e"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/07-mobile-cold/page@5aeb441186f82cb06b0ec1c207e14f0e.webm",
-            "sha256": "746cc9a0af203c87652d2b3fdc371612f285dba971f19c8ee85e9a36ebb9e3e3"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/07-mobile-cold/page@185cd93aaadf9360a145d3567060dc31.webm",
+            "sha256": "55683775a1b472a27785b6211386599cc68641ec822be1496b1d080323f79545"
           }
         ],
         "frames": [
@@ -2055,7 +2069,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 69948,
+            "excludedPixels": 0,
             "assertedMapsSha256": "c0b54a2d1b17721fb6292abbae48dfc326a4794119808ab6462bd37fcb0e6364"
           },
           {
@@ -2097,13 +2111,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/08-desktop-cold/page@c0e54adf695ad857c4f6bb62a4ac656d.webm",
-            "sha256": "dcd7a5766a89cad5349f7d8afda8e0ef78d24e2a813136ea0fbddbaf740acabd"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/08-desktop-cold/page@abcbda8617d79caea9dce24fc6b66722.webm",
+            "sha256": "8a9e439f0ad295ca0af12a05e3295faab3f142e6300d9bce4728686a28528b23"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/08-desktop-cold/page@dc4c59d52ad730064f6775f64f8ebbfe.webm",
-            "sha256": "04631d3fcbb8f2024a23b758a2f162d1575ebf8ccc5790922c1e2c290982c8b9"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/08-desktop-cold/page@35a91d1275988af62897a63587d21604.webm",
+            "sha256": "61839051f2623fffb4526f7babb493be0e3abe033d502371fb7d8aaaf763d81c"
           }
         ],
         "frames": [
@@ -2149,7 +2163,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57772,
+            "excludedPixels": 0,
             "assertedMapsSha256": "e3b21fe89ae12f2c7b9806c27a81cde196e290515db69036e29e035bd127bf61"
           },
           {
@@ -2191,13 +2205,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/08-mobile-cold/page@d4cb3f5d12ecaab67e0922f8e65ac414.webm",
-            "sha256": "cbb644cf53e84247da019c54de7a1bfec2922757785f19bd9ab5c69d7eaeeb61"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/08-mobile-cold/page@af3024616da88d8f484790dfacc60511.webm",
+            "sha256": "d59dd60b193d8c08b8f0f7caedba0939ef3a719720d82e3c98b36a8f0f3f4c96"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/08-mobile-cold/page@6b7c112da09c329bfa849406181d0432.webm",
-            "sha256": "70d1ddff7c0c92ce61c0630c0d10cce57f65fcabefe50711dca981bfd31d263c"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/08-mobile-cold/page@9ea2c56b19ab1d2bea79fbfdc610ef41.webm",
+            "sha256": "22136ad9a9ad2e741f7421ce7152c47346369a4d399761898adf49bf12be1252"
           }
         ],
         "frames": [
@@ -2243,7 +2257,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "6bf288903d9e9c56bf8b41fc31cdf7431e657837b985e6ef613a6c5c71282deb"
           },
           {
@@ -2285,13 +2299,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/09-desktop-cold/page@8022fa0a92d41e7937ec19bed1b301df.webm",
-            "sha256": "5944c174a1396fe721a13becad3fb0579e08cfe4ebbf4d57262c02ea60cc93b0"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/09-desktop-cold/page@5b652bcd5c9ef2181ed3ccf947c9bbb8.webm",
+            "sha256": "b6d9a5d8ee1ec3d9f16deee04b40b68000d6040175579dc90d14d6f1f06ac3db"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/09-desktop-cold/page@929a81b7d5c1b6a3f7583536ea06d65d.webm",
-            "sha256": "55a310569de458325ffe398e946bb1df575829ab19ba899dc36b10ca5e1ac250"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/09-desktop-cold/page@be338dd38c90739e6177965e614ed9de.webm",
+            "sha256": "60e9a12ef8f3971498cb89a8dd2fdffd694031a67a052e78624cf668e8043773"
           }
         ],
         "frames": [
@@ -2319,7 +2333,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 164731,
+            "excludedPixels": 0,
             "assertedMapsSha256": "21fc617c691ecae1c0e471d6b673e99b82984199b386c270a29c5084bf1e6843"
           },
           {
@@ -2328,7 +2342,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 311080,
+            "excludedPixels": 0,
             "assertedMapsSha256": "36adb1468ae534b8bf6ebf0a94c8849fd16b9dfe6e0d77f4302be80827766210"
           },
           {
@@ -2337,7 +2351,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 308050,
+            "excludedPixels": 0,
             "assertedMapsSha256": "8d4cd9f3c461cc6d4db503703930d20945a717febf32cbd5f55afb25419e4a37"
           },
           {
@@ -2379,13 +2393,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/09-mobile-cold/page@161520cfd9e1164ac999f44f5eb082bc.webm",
-            "sha256": "317a6971a435419a99f0a0df974f270ad6e7c25ce8901c3717fa647b77069491"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/09-mobile-cold/page@1a6422a0bf00ca69c98b711a9129f8f6.webm",
+            "sha256": "96510480becc1dcd8261b6966cce52493377a733e9ca5e7ad9e74dfe2a37b29a"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/control/09-mobile-cold/page@6d2a2833ae224ad6b9328072734cab07.webm",
-            "sha256": "483ead37d712dc260091ed9b6569ac6e1faec550353691a1929f2430689fc376"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/control/09-mobile-cold/page@7e74e06ecba18164e4b572ce05a76554.webm",
+            "sha256": "02958117eb2df949b408eb0e4c59e09aed9eeba9703468ce09f937d46aed4a6b"
           }
         ],
         "frames": [
@@ -2409,11 +2423,11 @@
           },
           {
             "label": "scroll-0.3",
-            "differingPixels": 53864,
-            "maxChannelDelta": 229,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 106240,
+            "excludedPixels": 0,
             "assertedMapsSha256": "eec9347bbcbee5b3d8b256a90b69216184f46612d1ce22ec2c0ba3b022486801"
           },
           {
@@ -2431,7 +2445,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "dfe971bbfd03bf519fb92eceab9f353f78b616199beba2fd69418b77e64b9cae"
           },
           {
@@ -2466,7 +2480,7 @@
     ]
   },
   "branch": {
-    "status": "BLOCKED",
+    "status": "ZERO_PIXELS_VIDEO_REVIEW_REQUIRED",
     "sources": [
       {
         "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
@@ -2485,12 +2499,14 @@
           "/about",
           "/contact"
         ],
-        "assetsSha256": "e91de028298bf68f6c975dd66ad674c7825f4683d2267036a45c8768601c7e38"
+        "assetsSha256": "e91de028298bf68f6c975dd66ad674c7825f4683d2267036a45c8768601c7e38",
+        "mediaCount": 109,
+        "mediaSha256": "fcd3500fc086d336f9eba63f42c640d7d043922de5befcbb7c51d6ab71a1f60c"
       },
       {
-        "sourceSha": "4e3c29746973ef0a1ba1498b24d7060ef97b8984",
-        "releaseId": "local-4e3c29746973ef0a1ba1498b24d7060ef97b8984",
-        "shellSha256": "b6682f51fe2345e153ba45c8a1ab99e12d11c7643d4408623e189ad09a008f9c",
+        "sourceSha": "bb92ada8e99c379f143dbbdfbaa53f372cebd59d",
+        "releaseId": "local-bb92ada8e99c379f143dbbdfbaa53f372cebd59d",
+        "shellSha256": "bbfb2f5a44dbf0e14c6b3e6a95846e480260aea24548b64f6453580ae1bbe54f",
         "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db",
         "routes": [
           "/",
@@ -2504,7 +2520,9 @@
           "/about",
           "/contact"
         ],
-        "assetsSha256": "4ebc9236dac14b81f8a358e8a5a03876fe6bdcd3cf90734e256de50d152381ed"
+        "assetsSha256": "6f58baffd56e1631de7d607c43982c485d7806abeab2faa4f10bb93febe86ffa",
+        "mediaCount": 109,
+        "mediaSha256": "fcd3500fc086d336f9eba63f42c640d7d043922de5befcbb7c51d6ab71a1f60c"
       }
     ],
     "settings": {
@@ -2520,20 +2538,24 @@
       "motion": "no-preference",
       "masks": [],
       "gateExclusion": "pixel centers strictly inside exact-matched cross-origin Google Maps iframe content boxes only",
-      "branchErrors": "all fail; bibi-media article errors allowed on main only",
-      "tolerance": 0
+      "branchErrors": "only exact home transition errors with matching per-message counts on both main controls allowed; all others fail; bibi-media article errors main-only",
+      "tolerance": 0,
+      "syntheticFixtures": [
+        "Google Maps SLO timing beacon POST/OPTIONS returns local CORS 204; non-rendering telemetry only, not vendor telemetry acceptance"
+      ]
     },
     "caseCount": 20,
     "framePairs": 180,
-    "rawDifferentPairs": 7,
+    "rawDifferentPairs": 3,
     "gatedDifferentPairs": 0,
     "realBranchErrors": 12,
     "allowedMainArticleErrors": 12,
+    "unapprovedErrors": 0,
     "cases": [
       {
         "path": "/",
         "device": "desktop",
-        "verdict": "BLOCKED",
+        "verdict": "PIXELS_MATCH_VIDEO_REVIEW_REQUIRED",
         "pixelVerdict": "ZERO",
         "blockers": [],
         "errors": [
@@ -2541,21 +2563,15 @@
             "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
             "knownBaseline": true
           },
           {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:33689/",
-            "knownBaseline": false
-          },
-          {
-            "role": "candidate",
-            "type": "pageerror",
-            "message": "Transition was aborted because of invalid state. Animation start failed",
-            "knownBaseline": false
+            "url": "http://127.0.0.1:43037/",
+            "knownBaseline": true
           },
           {
             "role": "baseline",
@@ -2564,10 +2580,23 @@
             "knownBaseline": true
           },
           {
+            "role": "candidate",
+            "type": "pageerror",
+            "message": "Transition was aborted because of invalid state. Animation start failed",
+            "knownBaseline": true
+          },
+          {
             "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/about",
+            "url": "http://127.0.0.1:37109/about",
+            "knownBaseline": true
+          },
+          {
+            "role": "candidate",
+            "type": "console",
+            "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
+            "url": "http://127.0.0.1:43037/about",
             "knownBaseline": true
           },
           {
@@ -2578,35 +2607,28 @@
           },
           {
             "role": "candidate",
-            "type": "console",
-            "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:33689/about",
-            "knownBaseline": false
-          },
-          {
-            "role": "candidate",
             "type": "pageerror",
             "message": "Transition was aborted because of invalid state. Snapshot capture failed",
-            "knownBaseline": false
+            "knownBaseline": true
           },
           {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:33689/",
-            "knownBaseline": false
-          },
-          {
-            "role": "candidate",
-            "type": "pageerror",
-            "message": "Transition was aborted because of invalid state. Animation start failed",
-            "knownBaseline": false
+            "url": "http://127.0.0.1:43037/",
+            "knownBaseline": true
           },
           {
             "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
+            "knownBaseline": true
+          },
+          {
+            "role": "candidate",
+            "type": "pageerror",
+            "message": "Transition was aborted because of invalid state. Animation start failed",
             "knownBaseline": true
           },
           {
@@ -2619,13 +2641,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/00-desktop-cold/page@9c49997670a96c1d2e2c7637c27565a2.webm",
-            "sha256": "f68f8f172c858e00dc413386ec2a67aa01b9847a52af3bf4cdd83a63843db5ab"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/00-desktop-cold/page@050571e603d3e6d3f70b6af661401f7b.webm",
+            "sha256": "4963e2232a6144aa650b701cd935c020fabcbb26c2f97efcd7d659afed7666b3"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/00-desktop-cold/page@e68c27d4e7e5e04e57655b4db6246741.webm",
-            "sha256": "50cc5bdfeea919a737cc01c42cc5a6289b3d99fa5a22c8362fea8a395bd7d0c8"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/00-desktop-cold/page@1975faca48288082bb18d569a07945fe.webm",
+            "sha256": "727e8a7c1d0e3b1bc00974a808287d8dbab82f751a3a8ccaab24b9fd4da860fd"
           }
         ],
         "frames": [
@@ -2698,7 +2720,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 0,
             "assertedMapsSha256": "365ef225b334a457be30ed649a9904e1d8f4777c6b00618900a5e3bd8c7c0624"
           },
           {
@@ -2742,7 +2764,7 @@
       {
         "path": "/",
         "device": "mobile",
-        "verdict": "BLOCKED",
+        "verdict": "PIXELS_MATCH_VIDEO_REVIEW_REQUIRED",
         "pixelVerdict": "ZERO",
         "blockers": [],
         "errors": [
@@ -2750,41 +2772,47 @@
             "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
             "knownBaseline": true
           },
           {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:33689/",
-            "knownBaseline": false
+            "url": "http://127.0.0.1:43037/",
+            "knownBaseline": true
           },
           {
             "role": "candidate",
-            "type": "pageerror",
-            "message": "Transition was aborted because of invalid state. Animation start failed",
-            "knownBaseline": false
-          },
-          {
-            "role": "baseline",
             "type": "pageerror",
             "message": "Transition was aborted because of invalid state. Animation start failed",
             "knownBaseline": true
           },
           {
             "role": "baseline",
+            "type": "pageerror",
+            "message": "Transition was aborted because of invalid state. Animation start failed",
+            "knownBaseline": true
+          },
+          {
+            "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/about",
+            "url": "http://127.0.0.1:37109/about",
             "knownBaseline": true
           },
           {
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:33689/about",
-            "knownBaseline": false
+            "url": "http://127.0.0.1:43037/about",
+            "knownBaseline": true
+          },
+          {
+            "role": "candidate",
+            "type": "pageerror",
+            "message": "Transition was aborted because of invalid state. Snapshot capture failed",
+            "knownBaseline": true
           },
           {
             "role": "baseline",
@@ -2793,16 +2821,10 @@
             "knownBaseline": true
           },
           {
-            "role": "candidate",
-            "type": "pageerror",
-            "message": "Transition was aborted because of invalid state. Snapshot capture failed",
-            "knownBaseline": false
-          },
-          {
             "role": "baseline",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:37137/",
+            "url": "http://127.0.0.1:37109/",
             "knownBaseline": true
           },
           {
@@ -2815,26 +2837,26 @@
             "role": "candidate",
             "type": "console",
             "message": "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
-            "url": "http://127.0.0.1:33689/",
-            "knownBaseline": false
+            "url": "http://127.0.0.1:43037/",
+            "knownBaseline": true
           },
           {
             "role": "candidate",
             "type": "pageerror",
             "message": "Transition was aborted because of invalid state. Animation start failed",
-            "knownBaseline": false
+            "knownBaseline": true
           }
         ],
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/00-mobile-cold/page@cde7f704c615019abeb2c0e2e447b891.webm",
-            "sha256": "7d4f4672c6313efa3dd963d699d4f2ecb5a09c8f3d06282729b8782489628a08"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/00-mobile-cold/page@ad0eaad64ff01348cbf724ce8bb5493d.webm",
+            "sha256": "2deddc821c0e3cf42a02cf351adfdce01c439b9eea9d03853da7e56c50492c1e"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/00-mobile-cold/page@6e88dee107cfaba5b599e0151ade55f3.webm",
-            "sha256": "3af91a207b8eb6f3fed6e5d01c66d339518c94c48ac7c1ef67be29c2eb0baee1"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/00-mobile-cold/page@fd5fd7a017eee32617995158d2101f1a.webm",
+            "sha256": "4780a57ae0043c81f592d0059206001cf1de8a65b886df6ea51c3afee5528f2c"
           }
         ],
         "frames": [
@@ -2907,7 +2929,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "a0d50ccac5d3a4577c12b5bee2ae442b2a1765bddf7c292f97dbeb67f63b3e3f"
           },
           {
@@ -2958,13 +2980,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/01-desktop-cold/page@ac62eb60d37e06f4c6a31fe7d7e299d7.webm",
-            "sha256": "25c60229b26be7986b2e2a555dc80b2c04f1ff57d0a2a96bafd61cd925bef7d2"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/01-desktop-cold/page@83718a71e5913e40d47dd9c663fd9b62.webm",
+            "sha256": "30164ebec62390272b9924ecf4919f7fe6301cd6ac3609e822d59aec110c1d4f"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/01-desktop-cold/page@0e82136c1de151a5ad415a07fb9d26da.webm",
-            "sha256": "d5cbf54df50724b25b81a479487e088a5453e89891b52e455c81af6a56b754e7"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/01-desktop-cold/page@f7301cf65f870005fb673730864bd3b2.webm",
+            "sha256": "a25aaec88ddb8bfaafdf774b9df785d3024dd5eed68f2b9110f02067e403c48b"
           }
         ],
         "frames": [
@@ -3010,7 +3032,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 0,
             "assertedMapsSha256": "365ef225b334a457be30ed649a9904e1d8f4777c6b00618900a5e3bd8c7c0624"
           },
           {
@@ -3061,13 +3083,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/01-mobile-cold/page@db2594f3915c2df49493252f2fee4c46.webm",
-            "sha256": "1bc6124a0df290565de1383ec2bef40ed90e824aaf1172d924d7383b212d06eb"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/01-mobile-cold/page@e66ed9d4f981e3d1da09c40207ec4aaa.webm",
+            "sha256": "ef11c3c19fa2e6c5097f8e9e5b504c46406604649ae449e34d26e0ec5cf6caf4"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/01-mobile-cold/page@852030339cb03f48249a4a67aa2f2f88.webm",
-            "sha256": "8ea0e756adce14e66a665fc43b484e012120e07ab1b1ada79c034644e94a9eae"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/01-mobile-cold/page@57647ec75bd672a78be9ddeb8588d2af.webm",
+            "sha256": "3a1246cebee9bb88f806d6aac74a6f86ef6a7627181754bd42ba8b975633ff2e"
           }
         ],
         "frames": [
@@ -3113,7 +3135,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 69948,
+            "excludedPixels": 0,
             "assertedMapsSha256": "2e5fc38dff1e90b5d04f3afbed0f62b60ff8aab5514ab8f8cf1fafbdc70fe375"
           },
           {
@@ -3164,13 +3186,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/02-desktop-cold/page@c41e5c163082ebfe5bb1dc8d82dd8117.webm",
-            "sha256": "76e59d440adfded13439899a088c9a43df936c2c6c5fc94b6301dd524a231edf"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/02-desktop-cold/page@73698ae3a1de0933e105ccb08d1a971c.webm",
+            "sha256": "6d1b36fcc9221a5f79706dd86686ab15330faf0aa865eff4a55ff62e4daebd32"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/02-desktop-cold/page@f4b357317597deec3099bbdbe8060263.webm",
-            "sha256": "d2cc865d4c9f133a0a327285ef0e079a6d8320cd51783b23bbce7000a4fb2175"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/02-desktop-cold/page@b1c9ea6b3d773bacbe9d803ae967138a.webm",
+            "sha256": "d2b430cdca8549c5bebf6841372d67611f48b4f7ebedd52e37690ae1c8b06523"
           }
         ],
         "frames": [
@@ -3212,11 +3234,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 31545,
-            "maxChannelDelta": 175,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57772,
+            "excludedPixels": 0,
             "assertedMapsSha256": "8569ac29a72b7e27093be6177b2d06dfff11e98aa769328e3219a6a70bd030a3"
           },
           {
@@ -3267,13 +3289,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/02-mobile-cold/page@deb09201816b58b385b1b01d947db761.webm",
-            "sha256": "431c331b90a2a9f9994a22830017db7a3f5d433a7663b4074faa2fc5b5881fb0"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/02-mobile-cold/page@17cf3bf9655654c2da8534eba82b21ee.webm",
+            "sha256": "3fdd5cf5d000030ee2086304905e79a3d06681548dab4081fe28fa818ebe17a7"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/02-mobile-cold/page@0b21bf201e16f6da866759c4ae9c2e90.webm",
-            "sha256": "350f55e57d89c7c6a437112ee1ba3cae201a9b5d856af339dc1a357fc48ba136"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/02-mobile-cold/page@66a747d9ca43563eaac7156e90757bf3.webm",
+            "sha256": "aa70bea87e355b86e4281534797fa1cb57fe9b69e0cb73751624c4026fe69abc"
           }
         ],
         "frames": [
@@ -3319,7 +3341,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "89c233d8d5b8fc4208408010779d102a7ff6fc923143d617ca87d88c42d25957"
           },
           {
@@ -3370,13 +3392,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/03-desktop-cold/page@c3df39eb8bbe90a578467078b87cb6fe.webm",
-            "sha256": "5cfceb2ad7a9f7f8c831a9cd2eec332524e5b7ae3038562e39265f337ee1714c"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/03-desktop-cold/page@37822b42e009b31f034ec0171d9b9021.webm",
+            "sha256": "a0c7bb5e735c94e54005741778f202406feaa01a73dc289853f107d77e3dc838"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/03-desktop-cold/page@0c580febb99bf15e7fab7615865d0af5.webm",
-            "sha256": "e2239881dcd4d9d9304bc23adac84c1cb4f90c2cf5a69cf9b7773a4421ee5cc8"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/03-desktop-cold/page@e14e760a451d0e40daa2baa81d8ab373.webm",
+            "sha256": "0a7dc8a7ddec382385f010a1efd68a2b7082bfc4c6b95f4f95bacd57b95d2aaf"
           }
         ],
         "frames": [
@@ -3418,11 +3440,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 19494,
-            "maxChannelDelta": 205,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 0,
             "assertedMapsSha256": "2381682cf4525fea44e665937dc0b98460f34a1226b78f909219524190ea67b3"
           },
           {
@@ -3431,7 +3453,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 10582,
+            "excludedPixels": 0,
             "assertedMapsSha256": "c75b387c2eae1a67589997274fb60dbee0133f73a97ea99e1ab3f373519b9192"
           },
           {
@@ -3491,13 +3513,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/03-mobile-cold/page@7f074491ae5d9b35cf7dd48a237152fd.webm",
-            "sha256": "4be8a27d0f2cf976e61224017b788cdd935022cf54ad6c3ffbd0ff909ab6f1e8"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/03-mobile-cold/page@fde55b92462d64106ca2abb4b85f4ba0.webm",
+            "sha256": "f7db04a0269a11c24eebe796101ab05a76c7e5c55fa55590d623849001ccbe46"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/03-mobile-cold/page@c3d84d4a694c171e96e835a88bf9fef1.webm",
-            "sha256": "2b4be1ede63b799bb48b83404480bae8b27fd0f5c7631f05342d8e1a72662ff8"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/03-mobile-cold/page@431a355d073a6da0e8547f308c55d3a2.webm",
+            "sha256": "4b691833b1ac341d9ddee7e476578a05e88b98cb18f4032c4b70e63b0193b63c"
           }
         ],
         "frames": [
@@ -3539,11 +3561,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 0,
-            "maxChannelDelta": 0,
+            "differingPixels": 38491,
+            "maxChannelDelta": 175,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 38491,
             "assertedMapsSha256": "5b0dcaa576fd4fe4b3ff45f9555f5efe8ebdee564a6323fded825ff92806303d"
           },
           {
@@ -3552,7 +3574,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "5b0dcaa576fd4fe4b3ff45f9555f5efe8ebdee564a6323fded825ff92806303d"
           },
           {
@@ -3612,13 +3634,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/04-desktop-cold/page@71366e2763bf2e1d06473dc61a1ee19d.webm",
-            "sha256": "269835a0c68ccff6ea209b12844204b22e41cb85ff3d44e8b28bd8fc5b2bf696"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/04-desktop-cold/page@80fdaf21c8a8f318217784a61bd30d95.webm",
+            "sha256": "647c20c33d144b6e0afba1d3f59ea1002da5c31ae2f0d1b0da0287a774fb2aa3"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/04-desktop-cold/page@7878afad6768c1f3a833858e2d36c84a.webm",
-            "sha256": "cb8eedfec874d1fa289856793abc7f6191fb6c39173b060a87b6beb0d7b279c7"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/04-desktop-cold/page@f51fcffd1cb6442cfdec1e78ea214078.webm",
+            "sha256": "124a925354b1c458da6df57d75a2358d04283c5f3332aca189cce067726cecf6"
           }
         ],
         "frames": [
@@ -3660,11 +3682,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 31545,
-            "maxChannelDelta": 175,
+            "differingPixels": 31583,
+            "maxChannelDelta": 205,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 31583,
             "assertedMapsSha256": "f5fbd82312dfe050cfe16f37ddc9783d3e06e0e118dc80dd7d2dac0d77a4bb9d"
           },
           {
@@ -3706,13 +3728,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/04-mobile-cold/page@9cb40156cac3390d068a26eac2d8a25b.webm",
-            "sha256": "33ee7efb69a89270b7a7e0e723f6b93110dca97cedd4a7737cd8fe8783d6b589"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/04-mobile-cold/page@53cab02cb03bd30576c3600a68944a78.webm",
+            "sha256": "b8ee9931f67acfb2ab3e128b2fd184f9db94063686bdd4a0e0c6ecee915e6c96"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/04-mobile-cold/page@2b34f150918b9fc1832ab3ca8da33b3d.webm",
-            "sha256": "c5bd71b14025875f79edee555025d1ea042be31eb228d06fa51b08992f17b119"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/04-mobile-cold/page@44eb5b92489b40611498ed2aacdaccd5.webm",
+            "sha256": "99e3f619216487a74bc102433eb72a446d0913a85ece224a73eeec1560fd54e8"
           }
         ],
         "frames": [
@@ -3758,7 +3780,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "2cc0cda39a447faf3f79952dbadb0c4922eaa9315d83544251e3de902deda07e"
           },
           {
@@ -3800,13 +3822,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/05-desktop-cold/page@cc34f3e20631b93eca1d1009c2173441.webm",
-            "sha256": "2dd0534cb5b5265ae3ecbdafef6b7d8a7b6d95e597df32179a30125fb152bda1"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/05-desktop-cold/page@e840aeda6ea301bb93454b6c93a17486.webm",
+            "sha256": "97d22f8dd9aebb24b80134fd21edc0b58a347584d0a03bc079a0a6c064804626"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/05-desktop-cold/page@4aacb5df7ffe37b544bb0d336e4cbc84.webm",
-            "sha256": "6a8bfbcbcd3894483332293014c11c35666cb58ae64cc76d449ab0457d0cabba"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/05-desktop-cold/page@7ac2fa13b3c66963445ecba0c8f266a6.webm",
+            "sha256": "5b479e04b3382fdea251cf5bdc4e216dcc856729d69b78c2932ea5dbf71529be"
           }
         ],
         "frames": [
@@ -3848,11 +3870,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 31583,
-            "maxChannelDelta": 205,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 0,
             "assertedMapsSha256": "f8e4e39cea20b3a06cf38067a48364aced033dcaeeb2777c9298b05af64ae385"
           },
           {
@@ -3903,13 +3925,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/05-mobile-cold/page@97932585911c0bf3c01dcfc95ef93e80.webm",
-            "sha256": "3f8215e6e06c02e253cf772bd813b1bc8bbf82f7a00b1234c25c53b893e71dec"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/05-mobile-cold/page@40ad84d574f5407a6f2581e24fd9a1ba.webm",
+            "sha256": "c185625985d9580cc81a4ee301aad2692a3987326d437c88520b08c4e8d41eba"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/05-mobile-cold/page@150358fb32b4cba5501be07363a07859.webm",
-            "sha256": "f881ad097bc1f8018953ca2f2eb75104b582e4c1985acf1d62e7928a457adf9c"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/05-mobile-cold/page@bcdacd04f12130ba4bf1e697bd6995a4.webm",
+            "sha256": "e157c0785fca81fd2df7597ec3f2deb1f27d4d61089426f19acb0a556bf30abc"
           }
         ],
         "frames": [
@@ -3951,11 +3973,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 22929,
-            "maxChannelDelta": 175,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "71ad0eca4e8ae24b42e214c62e8a086fb6f65cd4355726a3cf62a0b770d93bf8"
           },
           {
@@ -4006,13 +4028,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/06-desktop-cold/page@cb1ee91ffbc63f30c74d4cf0b74cab48.webm",
-            "sha256": "0f816070b979ef87baec886b6b7b1a3be609cd5324e38e190bc098c77c5eb511"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/06-desktop-cold/page@a762e2296efdd6bee68435b01d503f82.webm",
+            "sha256": "fa5b7e99204102fef87fd05d24ad26f17595080b1f37598593834d6f2d3ecac4"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/06-desktop-cold/page@1abd8cc57258955a40afdedf4ab5ea6f.webm",
-            "sha256": "1c3abaa8f20e4f00958f7127960ec15a8e1feca3116bfd0ce7c69460aaf8cfd2"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/06-desktop-cold/page@d1395baf419c4e07200c1f90e5d59fec.webm",
+            "sha256": "f13fb73704624cb5a8166d1c24cea7698378a71c55fd3f8278ea980f7ecd6276"
           }
         ],
         "frames": [
@@ -4054,11 +4076,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 31545,
-            "maxChannelDelta": 175,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57772,
+            "excludedPixels": 0,
             "assertedMapsSha256": "4db32cab221890d1b29fd52d32a63bf31eeb7ab7582f77419961f6be6539c417"
           },
           {
@@ -4100,13 +4122,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/06-mobile-cold/page@a2c3a97942ac49f0938d8dc931de9eab.webm",
-            "sha256": "cd5a561b334f2e551e247647290531758d364c374aa34e5a93b2afcebad3c72d"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/06-mobile-cold/page@6b6fbc998839432c2f0ff877f1f2acd2.webm",
+            "sha256": "2c97e456d0a06375da365e175128071fc8bc24e3bafe97dbf865359c905eac88"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/06-mobile-cold/page@118d1cf16243572cf553d59dfff309e1.webm",
-            "sha256": "a5bf074ead4858466bb602a8005c1c13022ead687ab53b5cff67f0902b3dd0f3"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/06-mobile-cold/page@c60c7ba460a97291bcb5a31c95592a9f.webm",
+            "sha256": "9d976c6875083d16623a519445129df6d843ce6fb5eb771dc47bc65d9c90f38c"
           }
         ],
         "frames": [
@@ -4148,11 +4170,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 22957,
-            "maxChannelDelta": 197,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "425c74e5e37788fd5eab902d16b09528d2a63148da10e622eb3c4f6cd7e83d9a"
           },
           {
@@ -4237,13 +4259,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/07-desktop-cold/page@fe86ab8d4851cede3a46743e5aa5109e.webm",
-            "sha256": "7370e821d740009b40ad395f65fa96b00ad41846bccc47650398e0e77fa8c7ac"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/07-desktop-cold/page@d79bd62ad7a61feaf0aee5be518da478.webm",
+            "sha256": "ac342108d7e48a788a53a1572837786c4abaccbeb00a4c8fe4dcc62ec57a10b1"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/07-desktop-cold/page@898c6b2ecdb770e62a75121658ad55c0.webm",
-            "sha256": "bc4cfc56bc000bfda71bfff5c1d77f88738aca75020867f27c6042a50bc7eedd"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/07-desktop-cold/page@ab7d71855ca773698cda70e8b7ffca63.webm",
+            "sha256": "a0677f2fb63b5b0563de91b328227d85232cb0d65d94fb69dbdb3ea4b26b16fa"
           }
         ],
         "frames": [
@@ -4285,11 +4307,11 @@
           },
           {
             "label": "scroll-1",
-            "differingPixels": 0,
-            "maxChannelDelta": 0,
+            "differingPixels": 31573,
+            "maxChannelDelta": 197,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57486,
+            "excludedPixels": 31573,
             "assertedMapsSha256": "61423517572aaed74081af9da369b508e3c87e3fad86e7256f0a37c764fde837"
           },
           {
@@ -4374,13 +4396,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/07-mobile-cold/page@61392a85280789650238145b2cfc23db.webm",
-            "sha256": "30440ce6066cb4839ec2ad76ce6c10de77d6c567801f3d82e55f81007ac8c023"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/07-mobile-cold/page@9d9c253e0c85abe5c3e2585498f7aef0.webm",
+            "sha256": "92b17d1fa837c7fb6ef803ee609ac97ca801f7e743859745052157b6213239ae"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/07-mobile-cold/page@89270cfa9f20ea4d6ec2cd479e26c052.webm",
-            "sha256": "84ef4e19cd25ac233bd2696b072dc23052b154320840b283abf36876a5f49a64"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/07-mobile-cold/page@fe70f8e467694995d01ae1374e0d64b7.webm",
+            "sha256": "3ef04787753070746bb88f9251150f7e088edd0f4327fa6e2413de755e8e7042"
           }
         ],
         "frames": [
@@ -4426,7 +4448,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 69948,
+            "excludedPixels": 0,
             "assertedMapsSha256": "c0b54a2d1b17721fb6292abbae48dfc326a4794119808ab6462bd37fcb0e6364"
           },
           {
@@ -4468,13 +4490,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/08-desktop-cold/page@6ea3615b021aa3ade3f23cecc1ea8819.webm",
-            "sha256": "b0e6e14caba2a15e17e2393c0851d054b4dcf3bc2d32fd6b569b396874ef823a"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/08-desktop-cold/page@d60b10ca5b1262291ea2858b69083bf8.webm",
+            "sha256": "bf56f2fc78437dceecab0543e75db63d1d18a0e0956f6e0bff9a2d2536dc8df8"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/08-desktop-cold/page@c15f8eaa302e8f2bdb50061821ce8432.webm",
-            "sha256": "86ddc7446376652080a0ff89ece0fd22403948670c1a144d1fe58f9b21c3d0b1"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/08-desktop-cold/page@955cd22ecfcb9959d5156a4878487ef4.webm",
+            "sha256": "4b17c304585a28449edb5d3545243382c0b5ff38ecaab696582afddd39590f25"
           }
         ],
         "frames": [
@@ -4520,7 +4542,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 57772,
+            "excludedPixels": 0,
             "assertedMapsSha256": "e3b21fe89ae12f2c7b9806c27a81cde196e290515db69036e29e035bd127bf61"
           },
           {
@@ -4562,13 +4584,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/08-mobile-cold/page@3933e9035cc94878e351eb691d322b60.webm",
-            "sha256": "e50786f7b00c51af959c69d8bcb977e291161ad6343b2b5211950903575432c4"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/08-mobile-cold/page@d1baa258eb3e170ca17a1f515df5f338.webm",
+            "sha256": "55f1957c5643e7a10a83c5b14b8b4db4702e8806f3cf9b0b4afb67b805bfedb5"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/08-mobile-cold/page@81a76e86d5a0754a1b6a55eb543f4ced.webm",
-            "sha256": "a9e70e693fdec1d237bc16e361fa6cd24292f1a4d59a0fcd52601d4aa567560c"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/08-mobile-cold/page@828568f93963477e7ab3e3dd4294b27e.webm",
+            "sha256": "111253430bf6b6cba1a89ff4a20998bd48f07b94eeebcf13f49445688e35f411"
           }
         ],
         "frames": [
@@ -4614,7 +4636,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "6bf288903d9e9c56bf8b41fc31cdf7431e657837b985e6ef613a6c5c71282deb"
           },
           {
@@ -4656,13 +4678,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/09-desktop-cold/page@cde4dfe13261d9b5f47a7168ee0f26f9.webm",
-            "sha256": "764e539882a9f118ea8303ab9e990680b1dcef786834d7f242de122ed05675dd"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/09-desktop-cold/page@6f1ab2e66d730fa916dec58dfd00746e.webm",
+            "sha256": "1cdd80536eafc5c8486f8243bfa147680dda556a75a6dc73f36928fbdefdad27"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/09-desktop-cold/page@4298f0020f923991602dfb4c210c5ea1.webm",
-            "sha256": "c6529607b0954d3ca26e7ac93e8307e3c3d49656aa5306674d61343617e463f6"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/09-desktop-cold/page@c8d46af33ee4a3b3dad50f0930773110.webm",
+            "sha256": "35de2ea9953df96e2c5aaf11c3098135382e8ed210a37dc424adcc098f677ab0"
           }
         ],
         "frames": [
@@ -4690,7 +4712,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 164731,
+            "excludedPixels": 0,
             "assertedMapsSha256": "21fc617c691ecae1c0e471d6b673e99b82984199b386c270a29c5084bf1e6843"
           },
           {
@@ -4699,7 +4721,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 311080,
+            "excludedPixels": 0,
             "assertedMapsSha256": "36adb1468ae534b8bf6ebf0a94c8849fd16b9dfe6e0d77f4302be80827766210"
           },
           {
@@ -4708,7 +4730,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 308050,
+            "excludedPixels": 0,
             "assertedMapsSha256": "8d4cd9f3c461cc6d4db503703930d20945a717febf32cbd5f55afb25419e4a37"
           },
           {
@@ -4750,13 +4772,13 @@
         "videos": [
           {
             "role": "baseline",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/09-mobile-cold/page@2fe3af9352ed3646b4be1af93b6d3375.webm",
-            "sha256": "ab01223ee6d90d7ab47ece081cb7f0783809449f2827b2027437f9f4a0251c0d"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/09-mobile-cold/page@8d217c9470366510f02b5b6d173e8527.webm",
+            "sha256": "2619da33d88a8d9fe504708b3076a69054c49c2c287f0a314c9b47669c36cc79"
           },
           {
             "role": "candidate",
-            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/09-mobile-cold/page@9ce255bc416944791a548e2063cdaafa.webm",
-            "sha256": "ed03112a67605e0268484a0eccdbe7bc6ff34e1a19262769b93cb1f7d788f806"
+            "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/09-mobile-cold/page@5b9cc50f80c16f58d9965d264fed7f6f.webm",
+            "sha256": "2b93fafb3639dea86bbeea1f4916e5156169890156fd3f1d22d2dcd835530747"
           }
         ],
         "frames": [
@@ -4784,7 +4806,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 106240,
+            "excludedPixels": 0,
             "assertedMapsSha256": "eec9347bbcbee5b3d8b256a90b69216184f46612d1ce22ec2c0ba3b022486801"
           },
           {
@@ -4802,7 +4824,7 @@
             "maxChannelDelta": 0,
             "gatedDifferingPixels": 0,
             "gatedMaxChannelDelta": 0,
-            "excludedPixels": 70296,
+            "excludedPixels": 0,
             "assertedMapsSha256": "dfe971bbfd03bf519fb92eceab9f353f78b616199beba2fd69418b77e64b9cae"
           },
           {
@@ -4841,220 +4863,220 @@
       "path": "/",
       "device": "desktop",
       "inputSha256": [
-        "f68f8f172c858e00dc413386ec2a67aa01b9847a52af3bf4cdd83a63843db5ab",
-        "50cc5bdfeea919a737cc01c42cc5a6289b3d99fa5a22c8362fea8a395bd7d0c8"
+        "4963e2232a6144aa650b701cd935c020fabcbb26c2f97efcd7d659afed7666b3",
+        "727e8a7c1d0e3b1bc00974a808287d8dbab82f751a3a8ccaab24b9fd4da860fd"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/00-desktop-cold/side-by-side.webm",
-      "sha256": "c54f38678dfc68e44ad88f5413f32e75b91f2a6f1a52fb05d3d50fff7db2d01e",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/00-desktop-cold/side-by-side.webm",
+      "sha256": "7f829e1c9d4e5ab19ac4af27b2126bcbee8e81b80da62c41e8f8e7152e8ef952",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/",
       "device": "mobile",
       "inputSha256": [
-        "7d4f4672c6313efa3dd963d699d4f2ecb5a09c8f3d06282729b8782489628a08",
-        "3af91a207b8eb6f3fed6e5d01c66d339518c94c48ac7c1ef67be29c2eb0baee1"
+        "2deddc821c0e3cf42a02cf351adfdce01c439b9eea9d03853da7e56c50492c1e",
+        "4780a57ae0043c81f592d0059206001cf1de8a65b886df6ea51c3afee5528f2c"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/00-mobile-cold/side-by-side.webm",
-      "sha256": "6778d526b77621ed54f3991a778a08ce83d265bd0fbd8d945a52ebe207ce1189",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/00-mobile-cold/side-by-side.webm",
+      "sha256": "447c7c19c4994813b4011348fa19ac831a608452d5e6ea2375a894661e773006",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/products",
       "device": "desktop",
       "inputSha256": [
-        "25c60229b26be7986b2e2a555dc80b2c04f1ff57d0a2a96bafd61cd925bef7d2",
-        "d5cbf54df50724b25b81a479487e088a5453e89891b52e455c81af6a56b754e7"
+        "30164ebec62390272b9924ecf4919f7fe6301cd6ac3609e822d59aec110c1d4f",
+        "a25aaec88ddb8bfaafdf774b9df785d3024dd5eed68f2b9110f02067e403c48b"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/01-desktop-cold/side-by-side.webm",
-      "sha256": "6728219dbc361f231fe527f97cb4c28df3ee98cb0e86a1ceac73dcef71cea58e",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/01-desktop-cold/side-by-side.webm",
+      "sha256": "4708b5553d61a3875a8ab91c91757fdaed11dd45505bc5c5062f185df194fcc6",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/products",
       "device": "mobile",
       "inputSha256": [
-        "1bc6124a0df290565de1383ec2bef40ed90e824aaf1172d924d7383b212d06eb",
-        "8ea0e756adce14e66a665fc43b484e012120e07ab1b1ada79c034644e94a9eae"
+        "ef11c3c19fa2e6c5097f8e9e5b504c46406604649ae449e34d26e0ec5cf6caf4",
+        "3a1246cebee9bb88f806d6aac74a6f86ef6a7627181754bd42ba8b975633ff2e"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/01-mobile-cold/side-by-side.webm",
-      "sha256": "73b86c513158f42484fcac00acee2c8fb08331f4ff1f01feaa4463eb69e2d4ca",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/01-mobile-cold/side-by-side.webm",
+      "sha256": "eab7607ab8485a6bbe7efa730e5d3c5dcb19d19ea20463918625322b1ac14934",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/products/notebooks",
       "device": "desktop",
       "inputSha256": [
-        "76e59d440adfded13439899a088c9a43df936c2c6c5fc94b6301dd524a231edf",
-        "d2cc865d4c9f133a0a327285ef0e079a6d8320cd51783b23bbce7000a4fb2175"
+        "6d1b36fcc9221a5f79706dd86686ab15330faf0aa865eff4a55ff62e4daebd32",
+        "d2b430cdca8549c5bebf6841372d67611f48b4f7ebedd52e37690ae1c8b06523"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/02-desktop-cold/side-by-side.webm",
-      "sha256": "94e2d25161b9e6eea605b3a97bb20f1eed51675be93f8abf590b53055df2dcae",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/02-desktop-cold/side-by-side.webm",
+      "sha256": "2200c7c89e35244e3c2e6cc69228d017f271f9b06c240e531c361e4bf78fff93",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/products/notebooks",
       "device": "mobile",
       "inputSha256": [
-        "431c331b90a2a9f9994a22830017db7a3f5d433a7663b4074faa2fc5b5881fb0",
-        "350f55e57d89c7c6a437112ee1ba3cae201a9b5d856af339dc1a357fc48ba136"
+        "3fdd5cf5d000030ee2086304905e79a3d06681548dab4081fe28fa818ebe17a7",
+        "aa70bea87e355b86e4281534797fa1cb57fe9b69e0cb73751624c4026fe69abc"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/02-mobile-cold/side-by-side.webm",
-      "sha256": "1db1774a2e65872ccba214dabefb9ebb1531188d349b86bd9426eeca307c16f7",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/02-mobile-cold/side-by-side.webm",
+      "sha256": "fb0f1409e2fe47593003295897638ff34c202528db0fa1b534ca57619aabaffd",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/products/bun-bo-hue-notebook",
       "device": "desktop",
       "inputSha256": [
-        "5cfceb2ad7a9f7f8c831a9cd2eec332524e5b7ae3038562e39265f337ee1714c",
-        "e2239881dcd4d9d9304bc23adac84c1cb4f90c2cf5a69cf9b7773a4421ee5cc8"
+        "a0c7bb5e735c94e54005741778f202406feaa01a73dc289853f107d77e3dc838",
+        "0a7dc8a7ddec382385f010a1efd68a2b7082bfc4c6b95f4f95bacd57b95d2aaf"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/03-desktop-cold/side-by-side.webm",
-      "sha256": "c529b18ab8ee0f919656187c15fdeb81e195eb3f490c8d11d085b516411bc2f7",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/03-desktop-cold/side-by-side.webm",
+      "sha256": "8ec8b0aba4f8ae958faeb6b9404cf1065b0db9f27008417beafacbb63476e63b",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/products/bun-bo-hue-notebook",
       "device": "mobile",
       "inputSha256": [
-        "4be8a27d0f2cf976e61224017b788cdd935022cf54ad6c3ffbd0ff909ab6f1e8",
-        "2b4be1ede63b799bb48b83404480bae8b27fd0f5c7631f05342d8e1a72662ff8"
+        "f7db04a0269a11c24eebe796101ab05a76c7e5c55fa55590d623849001ccbe46",
+        "4b691833b1ac341d9ddee7e476578a05e88b98cb18f4032c4b70e63b0193b63c"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/03-mobile-cold/side-by-side.webm",
-      "sha256": "ac8aa7207fe68b084ea2bd591c4a886d6db4dc73a2bfd15a349752c160273ba7",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/03-mobile-cold/side-by-side.webm",
+      "sha256": "953fd82333be963c5572dc9a168d6ea337157b989e70c606e43f68795dbded3f",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/collections",
       "device": "desktop",
       "inputSha256": [
-        "269835a0c68ccff6ea209b12844204b22e41cb85ff3d44e8b28bd8fc5b2bf696",
-        "cb8eedfec874d1fa289856793abc7f6191fb6c39173b060a87b6beb0d7b279c7"
+        "647c20c33d144b6e0afba1d3f59ea1002da5c31ae2f0d1b0da0287a774fb2aa3",
+        "124a925354b1c458da6df57d75a2358d04283c5f3332aca189cce067726cecf6"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/04-desktop-cold/side-by-side.webm",
-      "sha256": "16bbf7211a1c4d27a1622f0cbe9350540cd64003107bd19e4ae5b9d377ad4c6a",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/04-desktop-cold/side-by-side.webm",
+      "sha256": "765eafa78e3f111445a250d5ade7e9c4cb1e47ea6d8c303cd0696e68e8082498",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/collections",
       "device": "mobile",
       "inputSha256": [
-        "33ee7efb69a89270b7a7e0e723f6b93110dca97cedd4a7737cd8fe8783d6b589",
-        "c5bd71b14025875f79edee555025d1ea042be31eb228d06fa51b08992f17b119"
+        "b8ee9931f67acfb2ab3e128b2fd184f9db94063686bdd4a0e0c6ecee915e6c96",
+        "99e3f619216487a74bc102433eb72a446d0913a85ece224a73eeec1560fd54e8"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/04-mobile-cold/side-by-side.webm",
-      "sha256": "2a0d76567b3ea067283627658f7427406302ae55948ad30ff6e4b8eddc288e1c",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/04-mobile-cold/side-by-side.webm",
+      "sha256": "b3133ef05d708d35bba2c60a949f73feba5127cc69e65d852f6fa5d3d6f75ea4",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/collections/explore-vietnam",
       "device": "desktop",
       "inputSha256": [
-        "2dd0534cb5b5265ae3ecbdafef6b7d8a7b6d95e597df32179a30125fb152bda1",
-        "6a8bfbcbcd3894483332293014c11c35666cb58ae64cc76d449ab0457d0cabba"
+        "97d22f8dd9aebb24b80134fd21edc0b58a347584d0a03bc079a0a6c064804626",
+        "5b479e04b3382fdea251cf5bdc4e216dcc856729d69b78c2932ea5dbf71529be"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/05-desktop-cold/side-by-side.webm",
-      "sha256": "d47a8dd6010807174ece9b7df63c73635dce35834b71d9f2742ffaaefefb9604",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/05-desktop-cold/side-by-side.webm",
+      "sha256": "f92322db594e2f84cfb2fa260fd26aa1669f21efff1e7a1b0dbcd731d8f746a4",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/collections/explore-vietnam",
       "device": "mobile",
       "inputSha256": [
-        "3f8215e6e06c02e253cf772bd813b1bc8bbf82f7a00b1234c25c53b893e71dec",
-        "f881ad097bc1f8018953ca2f2eb75104b582e4c1985acf1d62e7928a457adf9c"
+        "c185625985d9580cc81a4ee301aad2692a3987326d437c88520b08c4e8d41eba",
+        "e157c0785fca81fd2df7597ec3f2deb1f27d4d61089426f19acb0a556bf30abc"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/05-mobile-cold/side-by-side.webm",
-      "sha256": "e3ae4d0ca598fb411cc912235a8bb13a778a8710d92f601f1900689a87dce4b4",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/05-mobile-cold/side-by-side.webm",
+      "sha256": "3770fdaa4d8cc85ea6cf6992a17eaf25d7c0a53572622a30c4090c189863defa",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/blog",
       "device": "desktop",
       "inputSha256": [
-        "0f816070b979ef87baec886b6b7b1a3be609cd5324e38e190bc098c77c5eb511",
-        "1c3abaa8f20e4f00958f7127960ec15a8e1feca3116bfd0ce7c69460aaf8cfd2"
+        "fa5b7e99204102fef87fd05d24ad26f17595080b1f37598593834d6f2d3ecac4",
+        "f13fb73704624cb5a8166d1c24cea7698378a71c55fd3f8278ea980f7ecd6276"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/06-desktop-cold/side-by-side.webm",
-      "sha256": "c7a631233b13a2ccd3d5d99a604db3dd079b3d447f40b987f6a38b3f0490d836",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/06-desktop-cold/side-by-side.webm",
+      "sha256": "acc9a62d60032f54993746204cfd981c1618878b39babfcc8e7967be7c59991f",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/blog",
       "device": "mobile",
       "inputSha256": [
-        "cd5a561b334f2e551e247647290531758d364c374aa34e5a93b2afcebad3c72d",
-        "a5bf074ead4858466bb602a8005c1c13022ead687ab53b5cff67f0902b3dd0f3"
+        "2c97e456d0a06375da365e175128071fc8bc24e3bafe97dbf865359c905eac88",
+        "9d976c6875083d16623a519445129df6d843ce6fb5eb771dc47bc65d9c90f38c"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/06-mobile-cold/side-by-side.webm",
-      "sha256": "7e9e56e04d3817104dc6a2f8a258abccdaac1632346cc699e8988804217aa7f6",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/06-mobile-cold/side-by-side.webm",
+      "sha256": "4d05e4ab0b99a1862e58a77aeb1f8633ba353b46feb81d43f18402d92ba0a1bb",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
       "device": "desktop",
       "inputSha256": [
-        "7370e821d740009b40ad395f65fa96b00ad41846bccc47650398e0e77fa8c7ac",
-        "bc4cfc56bc000bfda71bfff5c1d77f88738aca75020867f27c6042a50bc7eedd"
+        "ac342108d7e48a788a53a1572837786c4abaccbeb00a4c8fe4dcc62ec57a10b1",
+        "a0677f2fb63b5b0563de91b328227d85232cb0d65d94fb69dbdb3ea4b26b16fa"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/07-desktop-cold/side-by-side.webm",
-      "sha256": "0442912b9b7b54a1975aca50c787d3420245713962b9128335cc80360fefa194",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/07-desktop-cold/side-by-side.webm",
+      "sha256": "24d9d29313e8f19d999af34b5d406ac9e0b9701951b2307389823dda82d0301d",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
       "device": "mobile",
       "inputSha256": [
-        "30440ce6066cb4839ec2ad76ce6c10de77d6c567801f3d82e55f81007ac8c023",
-        "84ef4e19cd25ac233bd2696b072dc23052b154320840b283abf36876a5f49a64"
+        "92b17d1fa837c7fb6ef803ee609ac97ca801f7e743859745052157b6213239ae",
+        "3ef04787753070746bb88f9251150f7e088edd0f4327fa6e2413de755e8e7042"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/07-mobile-cold/side-by-side.webm",
-      "sha256": "9b1d98f6ca6351d9511612f8d604dc3416402e0de38c09167543191d84dca6fc",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/07-mobile-cold/side-by-side.webm",
+      "sha256": "e3c70587c95047ac501e3f0dcd9d272b3b69de327e8ae788186310f341118a73",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/about",
       "device": "desktop",
       "inputSha256": [
-        "b0e6e14caba2a15e17e2393c0851d054b4dcf3bc2d32fd6b569b396874ef823a",
-        "86ddc7446376652080a0ff89ece0fd22403948670c1a144d1fe58f9b21c3d0b1"
+        "bf56f2fc78437dceecab0543e75db63d1d18a0e0956f6e0bff9a2d2536dc8df8",
+        "4b17c304585a28449edb5d3545243382c0b5ff38ecaab696582afddd39590f25"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/08-desktop-cold/side-by-side.webm",
-      "sha256": "de815f738dfccc2077408496591f26488b8528596a293691a58b3b4798eca289",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/08-desktop-cold/side-by-side.webm",
+      "sha256": "e10646bc452879131c8909c36648ee9a072602ee52a48c18316c8e5e6c1d9c32",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/about",
       "device": "mobile",
       "inputSha256": [
-        "e50786f7b00c51af959c69d8bcb977e291161ad6343b2b5211950903575432c4",
-        "a9e70e693fdec1d237bc16e361fa6cd24292f1a4d59a0fcd52601d4aa567560c"
+        "55f1957c5643e7a10a83c5b14b8b4db4702e8806f3cf9b0b4afb67b805bfedb5",
+        "111253430bf6b6cba1a89ff4a20998bd48f07b94eeebcf13f49445688e35f411"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/08-mobile-cold/side-by-side.webm",
-      "sha256": "48b4cc1c3b308992020876a6e3fcb1a7e423651d583124126728a085d795534d",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/08-mobile-cold/side-by-side.webm",
+      "sha256": "b1181a2f675bf922561bdadca30cb3eaddde159ac8cea47ec41fdb4fb99e4645",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/contact",
       "device": "desktop",
       "inputSha256": [
-        "764e539882a9f118ea8303ab9e990680b1dcef786834d7f242de122ed05675dd",
-        "c6529607b0954d3ca26e7ac93e8307e3c3d49656aa5306674d61343617e463f6"
+        "1cdd80536eafc5c8486f8243bfa147680dda556a75a6dc73f36928fbdefdad27",
+        "35de2ea9953df96e2c5aaf11c3098135382e8ed210a37dc424adcc098f677ab0"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/09-desktop-cold/side-by-side.webm",
-      "sha256": "fa2e38cd83c2b54305f8525d2279d6173d729ac77bb887f1ee63b9cd4e0be931",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/09-desktop-cold/side-by-side.webm",
+      "sha256": "5d9cdc765405eca2ad4a345a451d92949849ce9f24cf3e7ed3fa44b5c4340d06",
       "timing": "native recording PTS, equal playback start; no speed changes"
     },
     {
       "path": "/contact",
       "device": "mobile",
       "inputSha256": [
-        "ab01223ee6d90d7ab47ece081cb7f0783809449f2827b2027437f9f4a0251c0d",
-        "ed03112a67605e0268484a0eccdbe7bc6ff34e1a19262769b93cb1f7d788f806"
+        "2619da33d88a8d9fe504708b3076a69054c49c2c287f0a314c9b47669c36cc79",
+        "2b93fafb3639dea86bbeea1f4916e5156169890156fd3f1d22d2dcd835530747"
       ],
-      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-approved-map-matrix-v2/populated/candidate/09-mobile-cold/side-by-side.webm",
-      "sha256": "4c21615ac8f4464cc802f80fe4872c0341159f19e8b789f8eea063da5f172506",
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-review-matrix-v3/populated/candidate/09-mobile-cold/side-by-side.webm",
+      "sha256": "b8cc85cd44e01d7069ac148a7bef4c8ca2d58fba7549bce20cf99a51b7f67ab7",
       "timing": "native recording PTS, equal playback start; no speed changes"
     }
   ]

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PNG } from "pngjs";
+import { chromium } from "playwright";
 import {
   compareFrames,
   captureSeoEvidence,
@@ -10,13 +11,119 @@ import {
   pairEvidenceVideos,
   compareGatedFrames,
   classifyCaptureErrors,
+  assertSourceIdentity,
+  assertFullBranchEvidence,
+  assertMediaIdentity,
+  SEO_ROUTES,
+  unoccludedMapPixels,
+  isMapsTimingBeacon,
 } from "./seo-evidence.mjs";
+
+test("only the exact non-rendering vendor timing beacon has an explicit synthetic response", () => {
+  const url = "https://maps.googleapis.com/maps_api_js_slo/log?hasfast=true";
+  assert.equal(isMapsTimingBeacon("POST", url), true);
+  assert.equal(isMapsTimingBeacon("OPTIONS", url), true);
+  for (const [method, target] of [
+    ["GET", url],
+    ["POST", url + "&other=1"],
+    ["POST", "https://evil.invalid/maps_api_js_slo/log?hasfast=true"],
+  ])
+    assert.equal(isMapsTimingBeacon(method, target), false);
+});
+
+test("occlusion probe handles non-interactive painted maps/overlays and restores exact inline styles", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.route("**/*", (route) =>
+      route.fulfill({ body: "<html></html>", contentType: "text/html" }),
+    );
+    await page.setContent(
+      '<iframe src="https://www.google.com/maps?q=fixture" style="pointer-events:none;position:fixed;left:0;top:0;width:100px;height:100px;border:0"></iframe><div style="pointer-events:none;position:fixed;left:0;top:0;width:20px;height:20px;z-index:999;background:red"></div>',
+    );
+    const before = await page
+      .locator("iframe,div")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("style")));
+    assert.deepEqual(
+      await page.evaluate(unoccludedMapPixels, [
+        [5, 5],
+        [40, 40],
+      ]),
+      ["40:40"],
+    );
+    assert.deepEqual(await page.evaluate(unoccludedMapPixels, []), []);
+    assert.deepEqual(
+      await page
+        .locator("iframe,div")
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("style"))),
+      before,
+    );
+  } finally {
+    await browser.close();
+  }
+});
 
 const png = (rgba = [20, 40, 60, 255], width = 2) => {
   const image = new PNG({ width, height: 2 });
   for (let i = 0; i < image.data.length; i += 4) image.data.set(rgba, i);
   return PNG.sync.write(image);
 };
+
+test("home transition exception requires identical per-message counts on both main controls", () => {
+  const events = [
+    ...Array(3).fill({
+      type: "console",
+      message: "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
+    }),
+    ...Array(2).fill({
+      type: "pageerror",
+      message: "Transition was aborted because of invalid state. Animation start failed",
+    }),
+    {
+      type: "pageerror",
+      message: "Transition was aborted because of invalid state. Snapshot capture failed",
+    },
+  ];
+  const branch = events.map((error) => ({ ...error, role: "candidate" }));
+  const main = ["baseline", "candidate"].flatMap((role) =>
+    events.map((error) => ({ ...error, role })),
+  );
+  assert.ok(
+    classifyCaptureErrors("/", branch, false, true, main).every((error) => error.knownBaseline),
+  );
+  for (const reference of [[], main.slice(1), [...main, main[0]]])
+    assert.ok(
+      classifyCaptureErrors("/", branch, false, true, reference).every(
+        (error) => !error.knownBaseline,
+      ),
+    );
+  for (const errors of [branch.slice(1), [...branch, branch[0]]])
+    assert.ok(
+      classifyCaptureErrors("/", errors, false, true, main).every((error) => !error.knownBaseline),
+    );
+  assert.ok(
+    classifyCaptureErrors("/about", branch, false, true, main).every(
+      (error) => !error.knownBaseline,
+    ),
+  );
+  const mainSide = main.filter((error) => error.role === "baseline");
+  for (const baseline of [mainSide.slice(1), [...mainSide, mainSide[0]]])
+    assert.ok(
+      classifyCaptureErrors("/", [...baseline, ...branch], false, true, main)
+        .filter((error) => error.role === "baseline")
+        .every((error) => !error.knownBaseline),
+    );
+  assert.equal(
+    classifyCaptureErrors(
+      "/",
+      [{ role: "candidate", type: "pageerror", message: "other" }],
+      false,
+      true,
+      main,
+    )[0].knownBaseline,
+    false,
+  );
+});
 
 test("Maps exclusion asserts exact cross-origin identity and excludes interior pixels only", () => {
   const a = png(),
@@ -35,6 +142,10 @@ test("Maps exclusion asserts exact cross-origin identity and excludes interior p
   assert.equal(result.differingPixels, 1);
   assert.equal(result.gatedDifferingPixels, 0);
   assert.equal(result.excludedPixels, 1);
+  assert.equal(
+    compareGatedFrames(a, PNG.sync.write(b), [map], [map], new Set()).gatedDifferingPixels,
+    1,
+  );
   const fractionalEdge = {
     ...map,
     width: 0.75,
@@ -249,4 +360,51 @@ test("empty, malformed, truncated or dimension-mismatched frames cannot pass", (
   for (const bad of [Buffer.alloc(0), Buffer.from("not PNG"), png().subarray(0, 30)])
     assert.throws(() => compareFrames(png(), bad));
   assert.throws(() => compareFrames(png(), png(undefined, 3)), /dimensions/i);
+});
+
+test("acceptance rejects control-only, partial, duplicate and incorrectly pinned sources", () => {
+  const baselineSha = "a".repeat(40),
+    candidateSha = "b".repeat(40);
+  const sources = [{ sourceSha: baselineSha }, { sourceSha: candidateSha }];
+  const expected = { baselineSha, candidateSha };
+  assertSourceIdentity(sources, expected);
+  assertSourceIdentity([sources[0], sources[0]], { ...expected, controlRun: true });
+  for (const bad of [
+    [sources[1], sources[1]],
+    [sources[0], sources[0]],
+    [sources[0], { sourceSha: "c".repeat(40) }],
+  ])
+    assert.throws(() => assertSourceIdentity(bad, expected), /source/i);
+  assert.throws(() => assertSourceIdentity(sources, {}), /source/i);
+  const manifest = {
+    comparisonRole: "branch",
+    status: "ZERO_PIXELS_VIDEO_REVIEW_REQUIRED",
+    sources,
+    cases: SEO_ROUTES.flatMap((path) =>
+      ["desktop", "mobile"].map((device) => ({
+        path,
+        device,
+        verdict: "PIXELS_MATCH_VIDEO_REVIEW_REQUIRED",
+      })),
+    ),
+  };
+  assertFullBranchEvidence(manifest);
+  for (const change of [
+    { comparisonRole: "control" },
+    { cases: manifest.cases.slice(1) },
+    { cases: [...manifest.cases.slice(1), manifest.cases[1]] },
+    { sources: [sources[0], sources[0]] },
+  ])
+    assert.throws(() => assertFullBranchEvidence({ ...manifest, ...change }), /full|branch/i);
+});
+
+test("all candidate media bytes must equal main, including unrequested media", () => {
+  const media = { "catalogue/one.webp": "a".repeat(64) };
+  assertMediaIdentity(media, { ...media });
+  for (const value of [
+    {},
+    { "catalogue/one.webp": "b".repeat(64) },
+    { ...media, "new.png": "a".repeat(64) },
+  ])
+    assert.throws(() => assertMediaIdentity(media, value), /media/i);
 });
