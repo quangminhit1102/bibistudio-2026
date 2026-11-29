@@ -4,7 +4,7 @@
   "loadingStructure": {
     "status": "PASS",
     "index": "docs/seo-structure-task8.json",
-    "harnessSha256": "a9a8191f23da4dfc8251d24b7f752224c3dda5668bce03f3470e2d7dff91e6f6",
+    "harnessSha256": "0a1d5479f828ce8e3771f12bb301d25049e01a3c68bc7c1a9642980cd6f59417",
     "policy": "Ruled pre-JS gate: exact body/CSS/inline style/fonts/non-JS preloads/viewport/theme; scripts nonblocking; Vite-named JS membership changes require explicit SEO explanations. Task6 inert parsing permitted."
   },
   "policy": "Only exact-matched, unoccluded cross-origin Google Maps interior pixels excluded. Main-only article bibi-media errors allowed. Both comparison roles' home transition counts must match both main-control roles exactly. All other branch errors fail. Full pinned-main versus checked-out-HEAD branch matrix required; candidate build media/image bytes and CSS match main.",

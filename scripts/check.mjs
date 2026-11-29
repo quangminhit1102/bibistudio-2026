@@ -103,7 +103,9 @@ const stageRunners = {
   async backend() {
     await countryDataset();
     await backendBuild();
-    const scripts = (await readdir(join(root, "scripts")))
+    const scripts = [
+      ...new Set(["seo-structure.test.mjs", ...(await readdir(join(root, "scripts")))]),
+    ]
       .filter((n) => n.endsWith(".test.mjs") && !["dev.test.mjs", "dev-relay.test.mjs"].includes(n))
       .map((n) => `scripts/${n}`);
     const backend = (await readdir(join(root, "backend/test")))

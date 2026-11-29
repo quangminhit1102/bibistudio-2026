@@ -2,7 +2,7 @@
   "status": "PASS",
   "literalComparison": false,
   "policy": "Ruled pre-JS gate: exact body/CSS/inline style/fonts/non-JS preloads/viewport/theme; scripts nonblocking; Vite-named JS membership changes require explicit SEO explanations. Task6 inert parsing permitted.",
-  "head": "1a739e1adcbc908f5e3625e72077865ee602d42f",
+  "head": "a39000db65f91982f51aef2c0e2191c531689b56",
   "sourcePins": [
     {
       "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
@@ -251,7 +251,7 @@
   ],
   "harness": {
     "file": "/home/ubuntu/repos/wt-seo-audit/scripts/seo-structure.mjs",
-    "sha256": "a9a8191f23da4dfc8251d24b7f752224c3dda5668bce03f3470e2d7dff91e6f6"
+    "sha256": "0a1d5479f828ce8e3771f12bb301d25049e01a3c68bc7c1a9642980cd6f59417"
   },
   "dirtyAppCheck": "PASS",
   "cases": [
@@ -261,6 +261,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -303,6 +308,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -345,6 +355,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -387,6 +402,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -429,6 +449,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -471,6 +496,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -513,6 +543,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -555,6 +590,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -597,6 +637,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -639,6 +684,11 @@
       "bodyIdentical": true,
       "renderHeadIdentical": true,
       "onlyApprovedHeadDifferences": true,
+      "exteriorIdentical": true,
+      "exteriorSha256": [
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878",
+        "d92ce98592116fc32778cb9af5f99bd5a153e4eb6c8e5e11271101dabb534878"
+      ],
       "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
@@ -750,6 +800,15 @@
       "nonHeadRuntimeIdentical": true
     }
   ],
+  "mainSourceAudit": {
+    "status": "PASS",
+    "nonHandoffRuntimeIdentical": true,
+    "positionValid": true,
+    "sourceSha256": [
+      "6ecfc94b8ad7891e6dbea5d2efbd07c541b03fa21b2fa2fa3a5de9adb36c7e35",
+      "c6f72d866de9536055ed955cafcd4b9c2ddff54c322ba51cd8f73ca1f8c6a94f"
+    ]
+  },
   "note": "JS chunk bytes/URLs/order are reported, not render-head failures. Unresolved or unexplained membership changes fail; source audit rejects runtime changes outside SEO/head/handoff and the two Task6 helpers.",
   "chunkMembershipSets": {
     "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339": {
@@ -1411,7 +1470,7 @@
   "jsFiles": [224, 222],
   "raw": {
     "path": ".superpowers/sdd/2026-11-29-seo-performance/task-8-structure-ruled.json",
-    "sha256": "ac9b18f7bf88c1603563ecdf87c8be04fe5289a77ecb48f9521c9e49b231470b"
+    "sha256": "b158149f3613b6d17d8598e42fa8bbf5ccd0c6f4d1405774fe1c46d37b8e36b4"
   },
   "historicalLiteralFailure": {
     "path": ".superpowers/sdd/2026-11-29-seo-performance/task-8-structure-merged.json",

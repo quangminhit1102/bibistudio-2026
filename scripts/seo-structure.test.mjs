@@ -5,9 +5,56 @@ import {
   compareChunkMembership,
   assertCleanAppTree,
   routeRuntime,
+  compareMainHandoff,
 } from "./seo-structure.mjs";
 const shell = (head = "", body = '<div id="root"></div>') =>
   `<!doctype html><html><head><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/a.css"><script type="module" src="/a.js"></script>${head}</head><body>${body}</body></html>`;
+test("all document bytes outside head/body content are preserved, including trailing stylesheets", () => {
+  const base = shell();
+  for (const next of [
+    base.replace("<html>", '<html class="changed">'),
+    base.replace("</head><body>", "</head> <body>"),
+    base.replace("</body>", '</body><link rel="stylesheet" href="/late.css">'),
+    base + "<style>body{display:none}</style>",
+    base.replace("<head>", '<head data-changed="yes">'),
+  ])
+    assert.equal(compareHtml(base, next).status, "FAIL");
+  assert.equal(compareHtml(base, base).status, "PASS");
+  assert.throws(() => compareHtml("<html><body></body></html>", base), /Explicit head/);
+});
+test("canonical and SEO meta exemptions require exact values and no http-equiv", () => {
+  for (const tag of [
+    '<link rel="canonical stylesheet" href="/extra.css">',
+    '<link rel="canonical preload" as="style" href="/extra.css">',
+    '<link rel="Canonical" href="/changed">',
+    '<meta name="description" http-equiv="refresh" content="0;url=/other">',
+    '<meta property="og:title" http-equiv="Content-Security-Policy" content="default-src none">',
+    '<meta name="DESCRIPTION" content="changed">',
+    '<meta name="og:title viewport" content="changed">',
+  ])
+    assert.equal(compareHtml(shell(), shell(tag)).status, "FAIL");
+});
+test("main entry permits exactly the imported handoff immediately before createRoot", () => {
+  const before =
+    'import ReactDOM from "react-dom/client"; const rootElement=document.getElementById("root");ReactDOM.createRoot(rootElement).render(App);';
+  const after =
+    'import {removeServerSeoTags} from "./lib/seo-handoff";' +
+    before.replace("ReactDOM.createRoot", "removeServerSeoTags(document);ReactDOM.createRoot");
+  assert.equal(compareMainHandoff(before, after).status, "PASS");
+  for (const next of [
+    before,
+    after.replace("(document);", "(window);"),
+    after.replace("render(App)", "render(Other)"),
+    after.replace("removeServerSeoTags(document);", "") + "removeServerSeoTags(document);",
+    after.replace("{removeServerSeoTags}", "{removeServerSeoTags, other}"),
+    after.replace(
+      "removeServerSeoTags(document);",
+      "removeServerSeoTags(document);removeServerSeoTags(document);",
+    ),
+  ])
+    assert.equal(compareMainHandoff(before, next).status, "FAIL");
+  assert.equal(compareMainHandoff("", "").status, "FAIL");
+});
 test("approved metadata and SSR markers alone preserve structure", () => {
   assert.equal(
     compareHtml(

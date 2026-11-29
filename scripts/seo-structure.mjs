@@ -28,12 +28,10 @@ function allowed(node) {
   const tag = node.tagName;
   if (tag === "TITLE") return true;
   if (tag === "SCRIPT") return node.getAttribute("type")?.toLowerCase() === "application/ld+json";
-  if (tag === "LINK") return node.rel.toLowerCase().split(/\s+/).includes("canonical");
-  if (tag !== "META") return false;
-  const key = (node.getAttribute("name") ?? node.getAttribute("property") ?? "").toLowerCase();
-  return (
-    ["description", "robots"].includes(key) || key.startsWith("og:") || key.startsWith("twitter:")
-  );
+  if (tag === "LINK") return node.getAttribute("rel") === "canonical";
+  if (tag !== "META" || node.hasAttribute("http-equiv")) return false;
+  const key = node.getAttribute("name") ?? node.getAttribute("property") ?? "";
+  return ["description", "robots"].includes(key) || /^(?:og|twitter):[a-z0-9:_-]+$/.test(key);
 }
 
 function signature(node) {
@@ -122,8 +120,10 @@ export function inspectHtml(html) {
   const dom = new JSDOM(html, { includeNodeLocations: true, runScripts: "outside-only" });
   try {
     const doc = dom.window.document,
-      body = dom.nodeLocation(doc.body);
+      body = dom.nodeLocation(doc.body),
+      head = dom.nodeLocation(doc.head);
     if (!body?.startTag || !body.endTag) throw new Error("Explicit body boundaries required");
+    if (!head?.startTag || !head.endTag) throw new Error("Explicit head boundaries required");
     const all = [...doc.head.children];
     const scriptsNonBlocking =
       [...doc.querySelectorAll("script")]
@@ -155,6 +155,13 @@ export function inspectHtml(html) {
     );
     return {
       body: html.slice(body.startOffset, body.endOffset),
+      exterior: [
+        html.slice(0, head.startTag.startOffset),
+        html.slice(head.startTag.startOffset, head.startTag.endOffset),
+        html.slice(head.endTag.startOffset, head.endTag.endOffset),
+        html.slice(head.endTag.endOffset, body.startTag.startOffset),
+        html.slice(body.endTag.endOffset),
+      ],
       headBytes: Buffer.byteLength(
         html.slice(dom.nodeLocation(doc.head).startOffset, dom.nodeLocation(doc.head).endOffset),
       ),
@@ -173,12 +180,14 @@ export function compareHtml(before, after) {
     b = inspectHtml(after);
   const bodyIdentical = a.body === b.body,
     renderHeadIdentical = JSON.stringify(a.render) === JSON.stringify(b.render),
-    onlyApprovedHeadDifferences = JSON.stringify(a.retained) === JSON.stringify(b.retained);
+    onlyApprovedHeadDifferences = JSON.stringify(a.retained) === JSON.stringify(b.retained),
+    exteriorIdentical = JSON.stringify(a.exterior) === JSON.stringify(b.exterior);
   return {
     status:
       bodyIdentical &&
       renderHeadIdentical &&
       onlyApprovedHeadDifferences &&
+      exteriorIdentical &&
       a.scriptsNonBlocking &&
       b.scriptsNonBlocking
         ? "PASS"
@@ -186,6 +195,8 @@ export function compareHtml(before, after) {
     bodyIdentical,
     renderHeadIdentical,
     onlyApprovedHeadDifferences,
+    exteriorIdentical,
+    exteriorSha256: [hash(JSON.stringify(a.exterior)), hash(JSON.stringify(b.exterior))],
     scriptsNonBlocking: [a.scriptsNonBlocking, b.scriptsNonBlocking],
     bodySha256: [hash(a.body), hash(b.body)],
     headBytes: [a.headBytes, b.headBytes],
@@ -300,6 +311,75 @@ export function routeRuntime(source, file = "route.tsx") {
   }
 }
 
+export function compareMainHandoff(before, after) {
+  const parse = (source) =>
+    ts.createSourceFile("main.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const a = parse(before),
+    b = parse(after);
+  const imports = b.statements.filter(
+    (node) =>
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.moduleSpecifier.text === "./lib/seo-handoff",
+  );
+  const calls = b.statements.filter(
+    (node) =>
+      ts.isExpressionStatement(node) &&
+      ts.isCallExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === "removeServerSeoTags",
+  );
+  const clause = imports[0]?.importClause,
+    bindings = clause?.namedBindings;
+  const importValid =
+    imports.length === 1 &&
+    !clause?.isTypeOnly &&
+    !clause?.name &&
+    bindings &&
+    ts.isNamedImports(bindings) &&
+    bindings.elements.length === 1 &&
+    !bindings.elements[0].propertyName &&
+    !bindings.elements[0].isTypeOnly &&
+    bindings.elements[0].name.text === "removeServerSeoTags";
+  const call = calls[0]?.expression;
+  const callValid =
+    calls.length === 1 &&
+    call.arguments.length === 1 &&
+    ts.isIdentifier(call.arguments[0]) &&
+    call.arguments[0].text === "document";
+  const containsCreateRoot = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "createRoot"
+    )
+      return true;
+    return ts.forEachChild(node, containsCreateRoot) ?? false;
+  };
+  const rootIndex = b.statements.findIndex(containsCreateRoot);
+  const positionValid = rootIndex > 0 && b.statements[rootIndex - 1] === calls[0];
+  const printer = ts.createPrinter({ removeComments: true });
+  const stripped = ts.factory.updateSourceFile(
+    b,
+    b.statements.filter((node) => !imports.includes(node) && !calls.includes(node)),
+  );
+  const nonHandoffRuntimeIdentical = printer.printFile(a) === printer.printFile(stripped);
+  return {
+    status:
+      !a.parseDiagnostics.length &&
+      !b.parseDiagnostics.length &&
+      importValid &&
+      callValid &&
+      positionValid &&
+      nonHandoffRuntimeIdentical
+        ? "PASS"
+        : "FAIL",
+    nonHandoffRuntimeIdentical,
+    positionValid,
+    sourceSha256: [hash(before), hash(after)],
+  };
+}
+
 export async function main(args = process.argv.slice(2)) {
   const { values: v } = parseArgs({
     args,
@@ -407,6 +487,10 @@ export async function main(args = process.argv.slice(2)) {
           a !== null && b !== null && routeRuntime(a, path) === routeRuntime(b, path),
       };
     });
+  const mainSourceAudit = compareMainHandoff(
+    source(v["baseline-sha"], "src/main.tsx") ?? "",
+    source(v["candidate-sha"], "src/main.tsx") ?? "",
+  );
   const outsideRuntimeChanges = outsideSourceBoundary
     .filter((path) => /\.[cm]?[jt]sx?$/.test(path))
     .filter((path) => {
@@ -423,6 +507,7 @@ export async function main(args = process.argv.slice(2)) {
     status:
       cases.every((c) => c.status === "PASS" && c.candidateShellPreserved) &&
       cssIdentical &&
+      mainSourceAudit.status === "PASS" &&
       outsideRuntimeChanges.every((path) =>
         ["src/features/admin/content/rich-content.ts", "src/lib/content-html.ts"].includes(path),
       ) &&
@@ -452,6 +537,7 @@ export async function main(args = process.argv.slice(2)) {
     outsideSourceBoundary,
     outsideRuntimeChanges,
     routeRuntimeChecks,
+    mainSourceAudit,
     note: "JS chunk bytes/URLs/order are reported, not render-head failures. Unresolved or unexplained membership changes fail; source audit rejects runtime changes outside SEO/head/handoff and the two Task6 helpers.",
   };
   await writeFile(resolve(v.output), JSON.stringify(evidence, null, 2) + "\n");
