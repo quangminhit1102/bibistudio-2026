@@ -62,7 +62,7 @@ Escape HTML attributes/text; JSON-LD escapes less-than/closing-script sequences.
 
 Public paths: /, /products, /products/:slug, /collections, /collections/:slug, /blog, /blog/:slug, /about, /contact. Product-type slug wins over product slug; products store type code and collection slug.
 Use existing public-service reads and publication/active filters. Public lists cap at 500: sitemap needs separate deterministic batched enumeration, not those capped endpoints. Static page metadata comes from generated site/messages configuration; no DB pages table is invented.
-Canonical pagination follows current routes (12 products, 9 posts); normalize page=1 and irrelevant search parameters without changing the visible listing. Do not index admin/API utilities or invent hreflang URLs.
+Mirror the actual routes: ignore page on products, types and collections. The products index describes the first 12 newest products; type and collection pages describe all matches. Only blog paginates, at 9 posts per page with normalized/clamped page values. Canonical preserves page only on blog (omitting page=1); remove irrelevant search parameters without changing the visible listing. Do not index admin/API utilities or invent hreflang URLs.
 Generate a build-time mapping for existing bundled image/cover overrides so server OG/schema agree with current client imagery; namespace product/article/collection keys to prevent cross-kind slug collisions.
 
 Use one dependency-free head model/builder in backend/src/seo, imported by the frontend adapter without Node, React, browser or site-alias dependencies. Supply normalized site/route data at the boundary; do not import TSX route modules into Node.

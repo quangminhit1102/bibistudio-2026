@@ -120,11 +120,7 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
   const pageNumber = /^\d+$/.test(requestedPage) ? Number(requestedPage) : 1;
   url.search = "";
   url.hash = "";
-  if (
-    ["products", "productType", "collections", "collection", "blog"].includes(page.kind) &&
-    Number.isSafeInteger(pageNumber) &&
-    pageNumber > 1
-  )
+  if (page.kind === "blog" && Number.isSafeInteger(pageNumber) && pageNumber > 1)
     url.searchParams.set("page", String(pageNumber));
   const canonical = url.href;
   const title = page.title.trim() ? page.title : site.name;

@@ -93,10 +93,10 @@ Task 1 owns these exports in backend/src/seo/model.ts:
 
 ### Task 2: DB-authoritative public route resolution
 
-**Files:** Create backend/src/seo/resolve.ts, backend/test/seo-resolve.test.mjs, backend/test/helpers/seo.mjs. Reuse backend/src/content/public-service.ts without altering its public API/fallback behavior.
+**Files:** Create backend/src/seo/resolve.ts, backend/test/seo-resolve.test.mjs, backend/test/helpers/seo.mjs. Modify backend/src/seo/model.ts and backend/test/seo-head.test.mjs only for the approved blog-only canonical pagination rule. Reuse backend/src/content/public-service.ts without altering its public API/fallback behavior.
 **Interfaces:** Consumes Task 1 DTOs; exports resolveSeoPage(pool: Pool, requestPath: string, site: SeoSite, clock: Clock): Promise<SeoPage | null>. Throws DB errors; null means missing/inactive/unpublished. Test helper createSeoFixture(t, { productCount?: number, postCount?: number }): Promise<{ pool: Pool; site: SeoSite; clock: Clock }> wraps existing auth fixture/migrations and deterministic public content seeds.
 
-- [ ] **Step 1: Write failing tests** for all ten routes; seed colliding product/type slugs, inactive records, draft/future/due posts, empty DB and fallback-only slugs. Pin type-code versus slug and current list pagination (12 products, 9 posts; clamp invalid/out-of-range page like paginate()):
+- [ ] **Step 1: Write failing tests** for all ten routes; seed colliding product/type slugs, inactive records, draft/future/due posts, empty DB and fallback-only slugs. Pin type-code versus slug and actual listing behavior: ignore page for products/types/collections; products index describes the first 12 newest, type/collection pages all matches. Only blog paginates at 9 posts; clamp invalid/out-of-range blog pages like the current route/paginate():
 
   ```javascript
   assert.equal(
@@ -107,12 +107,12 @@ Task 1 owns these exports in backend/src/seo/model.ts:
   assert.equal(await resolveSeoPage(pool, "/products/bundled-only", site, clock), null);
   ```
 
-  Assert unknown paths return null; static routes exist with empty DB; reject malformed escapes, dot traversal, encoded slash/backslash and external URL inputs. DB rejection remains a rejection, not null. Canonical removes tracking parameters and preserves normalized page only.
+  Assert unknown paths return null; static routes exist with empty DB; reject malformed escapes, dot traversal, encoded slash/backslash and external URL inputs. DB rejection remains a rejection, not null. Canonical removes tracking parameters and preserves normalized page only for blog. Invalid paths return null before querying the DB. If a rejected raw path reaches the later HTTP 404 branch, that branch must still render its 404 shell, not call the canonical builder on the invalid path and become a 500; malformed-request 400 handling remains Task 3's separate boundary check.
 
 - [ ] **Step 2: Run red:** npm --prefix backend run build && node --test backend/test/seo-resolve.test.mjs with the existing BIBI_TEST_DB_* fixture environment. Expect absent resolver failure.
 - [ ] **Step 3: Implement** resolver through existing published/active service predicates; no imported src/data fallback and no mutation. Build DTOs with the snapshot override map and localized templates; use safe parameterized lookups.
 - [ ] **Step 4: Run green:** Step 2 plus backend/test/content-public-http.test.mjs; expect all pass and unchanged public JSON.
-- [ ] **Step 5: Commit:** git add backend/src/seo/resolve.ts backend/test/seo-resolve.test.mjs backend/test/helpers/seo.mjs && git commit -m "feat: resolve public SEO routes from authoritative content".
+- [ ] **Step 5: Commit:** git add backend/src/seo/resolve.ts backend/test/seo-resolve.test.mjs backend/test/helpers/seo.mjs backend/src/seo/model.ts backend/test/seo-head.test.mjs && git commit -m "feat: resolve public SEO routes from authoritative content".
 
 ### Task 3: Escaped head-only renderer and HTTP contract
 

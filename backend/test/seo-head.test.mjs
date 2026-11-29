@@ -108,6 +108,12 @@ test("all ten public page kinds and 404 have appropriate schemas and metadata", 
 });
 
 test("canonical removes tracking/page=1 and normalizes only listing pagination", () => {
+  for (const kind of ["products", "productType", "collections", "collection"]) {
+    assert.equal(
+      buildSeoHead(site, { ...page, kind, path: "/products?page=2" }).canonical,
+      "https://example.test/products",
+    );
+  }
   for (const query of [
     "?page=1&utm_source=test",
     "?page=0",
