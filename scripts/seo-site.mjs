@@ -10,10 +10,9 @@ import { root } from "./runtime.mjs";
 const { seoOrigin } = await import(
   "data:text/javascript;base64," +
     Buffer.from(
-      ts.transpileModule(
-        await readFile(join(root, "backend/src/seo/model.ts"), "utf8"),
-        { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
-      ).outputText,
+      ts.transpileModule(await readFile(join(root, "backend/src/seo/model.ts"), "utf8"), {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      }).outputText,
     ).toString("base64")
 );
 
