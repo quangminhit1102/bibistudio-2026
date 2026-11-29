@@ -88,6 +88,13 @@ test(
     await writeFile(join(dir, "site/_bibi/.htaccess"), await readFile("public/.htaccess"));
     await writeFile(join(dir, "site/assets/old.js"), "old-asset");
     await writeFile(join(dir, "site/.well-known/token"), "challenge");
+    for (const file of ["error_log", "x.php", ".user.ini"])
+      await writeFile(join(dir, "site", file), "docroot-secret");
+    await mkdir(join(dir, "site/_bibi/catalogue"));
+    await writeFile(join(dir, "site/_bibi/catalogue/test.webp"), "release-image");
+    await writeFile(join(dir, "site/_bibi/favicon.svg"), "release-icon");
+    await writeFile(join(dir, "site/_bibi/robots.txt"), "release-robots");
+    await writeFile(join(dir, "site/_bibi/version.json"), "release-version");
     const template = await readFile("ops/frontend.htaccess.template", "utf8");
     await writeFile(
       join(dir, "site/.htaccess"),
@@ -226,6 +233,18 @@ ProxyPassReverse /api http://127.0.0.1:${upstream.address().port}/api
       assert.equal(r.headers.location, undefined);
     }
     assert.equal((await request("/", { host: "example.test:443" })).status, 200);
+    for (const path of ["/error_log", "/x.php", "/.user.ini"]) {
+      const r = await request(path);
+      assert.doesNotMatch(r.body, /docroot-secret/);
+      assert.equal(JSON.parse(r.body).target, path);
+    }
+    for (const [path, body] of [
+      ["/catalogue/test.webp", "release-image"],
+      ["/favicon.svg", "release-icon"],
+      ["/robots.txt", "release-robots"],
+      ["/version.json", "release-version"],
+    ])
+      assert.equal((await request(path)).body, body);
     for (const path of ["/%zz", "/%2e%2e/%2e%2e/etc/passwd"])
       assert.ok([400, 403, 404].includes((await request(path)).status));
     for (const path of ["/sitemap.xml", "/sitemap-1.xml"]) {
@@ -255,6 +274,8 @@ ProxyPassReverse /api http://127.0.0.1:${upstream.address().port}/api
     assert.doesNotMatch(node.body, /target/);
     await writeFile(join(dir, "site/.htaccess"), seo.renderSeoRouting(template, null));
     assert.equal((await request(raw)).body, "legacy-shell");
+    for (const path of ["/error_log", "/x.php", "/.user.ini"])
+      assert.equal((await request(path)).body, "legacy-shell");
     await writeFile(
       join(dir, "site/.htaccess"),
       seo.renderSeoRouting(template, { site: { origin: "https://example.test" } }),

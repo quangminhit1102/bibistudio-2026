@@ -7,8 +7,6 @@ Options -Indexes
   # __SEO_EXCLUSIONS__
   # __SEO_SITEMAPS__
   # __SEO_FILES__
-  RewriteCond %{DOCUMENT_ROOT}/_bibi/$1 -f
-  RewriteRule ^(.+)$ _bibi/$1 [L]
   # __SEO_RENDER__
   RewriteRule ^ _bibi/index.html [L]
 </IfModule>
