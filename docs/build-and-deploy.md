@@ -98,6 +98,19 @@ multi-file upgrade: no concurrent receiver/job may run. Any failure means stop
 and restore the backup under owner control. Future production bootstrap requires
 separate Minh approval; it is neither authorized nor performed by this task.
 
+**Bootstrap order is mandatory:** install the hash-matched stable tools (including
+`seo-routing.cjs` and `deploy.cjs`) before replacing `app/app.cjs`; only then
+restart Passenger. The new app imports `tools/seo-routing.cjs` even for legacy
+releases, so new app + old tools can fail at boot. Pause concurrent receiver/jobs
+throughout; application release archives do not update these stable files.
+After each activation/rollback restart, deploy probes
+`/api/seo/render?path=%2F` before enabling SEO routing. A non-200, non-HTML or
+failed/timed-out probe writes the byte-identical legacy routing instead, keeping
+the SPA available during partial tools/new-app installation. Retry activation or
+rollback after completing the owner-approved bootstrap to enable SEO; fallback
+is not a passing host/SEO receipt. Root HTML, version and static-image health
+checks still run, and a broken root still fails verification.
+
 **Minh-only bootstrap restore, in the isolated canary:** keep canary jobs paused;
 set BACKUP to the exact printed backup directory (not a guessed timestamp), retain
 the same verified BUNDLE/TOOLS/ROOT, and inspect those paths before copying. Restore

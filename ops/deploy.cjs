@@ -240,10 +240,22 @@ async function applyRouting(config, m) {
     await fs.symlink(target, publicLink, process.platform === "win32" ? "junction" : "dir");
   }
   let rules = await fs.readFile(path.join(__dirname, "frontend.htaccess.template"), "utf8");
-  rules = renderSeoRouting(
-    rules,
-    readSeoRelease(await fs.realpath(path.join(config.root, "current")), m),
-  );
+  const seo = readSeoRelease(await fs.realpath(path.join(config.root, "current")), m);
+  let seoReady = false;
+  if (seo) {
+    try {
+      const response = await fetch(config.baseUrl + "/api/seo/render?path=%2F", {
+        signal: AbortSignal.timeout(5000),
+        cache: "no-store",
+      });
+      seoReady =
+        response.status === 200 && !!response.headers.get("content-type")?.includes("text/html");
+      await response.body?.cancel();
+    } catch {
+      seoReady = false;
+    }
+  }
+  rules = renderSeoRouting(rules, seoReady ? seo : null);
   if (config.environment === "staging")
     rules +=
       '\n<IfModule mod_headers.c>\nHeader set X-Robots-Tag "noindex, nofollow"\n</IfModule>\n';
@@ -366,8 +378,8 @@ async function activateRelease(config, id, hooks = {}) {
   await mergeAssets(config, dir);
   try {
     await point(config, dir);
-    await applyRouting(config, manifest);
     await (hooks.restart ?? restart)(config);
+    await applyRouting(config, manifest);
     await (hooks.verify ?? verify)(config, manifest);
     if (manifest.database) {
       const crossingLoginSecurity =
@@ -417,8 +429,8 @@ async function activateRelease(config, id, hooks = {}) {
           { run: hooks.profileRun },
         );
         await point(config, old);
-        await applyRouting(config, oldManifest);
         await (hooks.restart ?? restart)(config);
+        await applyRouting(config, oldManifest);
         await (hooks.verify ?? verify)(config, oldManifest);
         if (oldManifest.database)
           await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
@@ -515,8 +527,8 @@ async function rollbackRelease(config, id, hooks = {}) {
   });
   try {
     await point(config, dir);
-    await applyRouting(config, manifest);
     await (hooks.restart ?? restart)(config);
+    await applyRouting(config, manifest);
     await (hooks.verify ?? verify)(config, manifest);
     if (manifest.database)
       await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
@@ -533,8 +545,8 @@ async function rollbackRelease(config, id, hooks = {}) {
           { run: hooks.profileRun },
         );
         await point(config, current);
-        await applyRouting(config, active);
         await (hooks.restart ?? restart)(config);
+        await applyRouting(config, active);
         await (hooks.verify ?? verify)(config, active);
         if (active.database)
           await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {

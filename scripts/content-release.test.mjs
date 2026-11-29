@@ -97,12 +97,25 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
     await writeFile(join(dir, "backend/dist/seo/model.js"), "exports.seoOrigin=value=>value;");
   }
   const pages = [];
+  const rendererProbes = [];
+  let rendererStatus = 200;
+  let rendererType = "text/html";
+  let rendererThrows = false;
   let frontendStatus = 200;
   let now = Date.now();
   t.mock.method(Date, "now", () => (now += 61000));
   t.mock.method(globalThis, "fetch", async (url) => {
     const manifest = JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8"));
     const path = new URL(url).pathname;
+    if (path === "/api/seo/render") {
+      rendererProbes.push(manifest.releaseId);
+      assert.equal(restartedRelease, manifest.releaseId);
+      if (rendererThrows) throw new Error("Renderer unavailable");
+      return new Response("renderer", {
+        status: rendererStatus,
+        headers: { "content-type": rendererType },
+      });
+    }
     if (["/api/version", "/version.json"].includes(path)) return Response.json(manifest);
     if (path === "/catalogue/motivation-ca-phe-nguoi-thuong.jpeg")
       return new Response("image", { headers: { "content-type": "image/jpeg" } });
@@ -116,7 +129,14 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
       headers: { "content-type": "text/html" },
     });
   });
-  const hooks = { install: async () => {}, restart: async () => {} };
+  let restartedRelease;
+  const hooks = {
+    install: async () => {},
+    restart: async () => {
+      const manifest = JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8"));
+      restartedRelease = manifest.releaseId;
+    },
+  };
   const rules = () => readFile(join(config.site, ".htaccess"), "utf8");
   await deploy.activateRelease(config, manifests[0].releaseId, hooks);
   const a = await rules();
@@ -131,6 +151,27 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
   await deploy.rollbackRelease(config, manifests[0].releaseId, hooks);
   assert.equal(await rules(), a);
   assert.deepEqual(pages, ["/", "/", "/", "/products/ca-phe-voi-nguoi-thuong-notebook", "/"]);
+  assert.deepEqual(
+    rendererProbes,
+    [0, 1, 0, 0].map((index) => manifests[index].releaseId),
+  );
+  for (const [status, type, throws] of [
+    [404, "application/json", false],
+    [200, "application/json", false],
+    [503, "text/html", false],
+    [200, "text/html", true],
+  ]) {
+    rendererStatus = status;
+    rendererType = type;
+    rendererThrows = throws;
+    await deploy.rollbackRelease(config, manifests[0].releaseId, hooks);
+    assert.doesNotMatch(await rules(), /api\/seo/);
+  }
+  rendererStatus = 200;
+  rendererType = "text/html";
+  rendererThrows = false;
+  await deploy.rollbackRelease(config, manifests[0].releaseId, hooks);
+  assert.equal(await rules(), a);
   frontendStatus = 503;
   await assert.rejects(
     deploy.rollbackRelease(config, manifests[0].releaseId, hooks),
