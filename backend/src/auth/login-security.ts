@@ -1,5 +1,6 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { sqlDate } from "./repository";
+import { PASSWORD_POLICY_VERSION } from "./password-policy";
 
 export interface LoginSecurityState {
   failedAttempts: number;
@@ -34,11 +35,32 @@ export async function readLoginSecurity(
   connection: PoolConnection,
   userId: string,
 ): Promise<LoginSecurityState> {
-  const [[row]] = await connection.execute<RowDataPacket[]>(
-    "SELECT * FROM user_login_security WHERE user_id=? FOR UPDATE",
-    [userId],
-  );
-  if (!row) {
+  let first: RowDataPacket | undefined;
+  try {
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      "SELECT * FROM user_login_security WHERE user_id=? FOR UPDATE",
+      [userId],
+    );
+    first = rows[0];
+  } catch (error) {
+    // Pre-login-security schema has no table yet; treat it as compliant so legacy
+    // rollback/identity flows continue without enforcing the new policy.
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "ER_NO_SUCH_TABLE"
+    )
+      return {
+        failedAttempts: 0,
+        lockLevel: 0,
+        lockedUntil: null,
+        adminUnlockRequired: false,
+        passwordPolicyVersion: PASSWORD_POLICY_VERSION,
+      };
+    throw error;
+  }
+  if (!first) {
     await connection.execute("INSERT INTO user_login_security(user_id) VALUES (?)", [userId]);
     return {
       failedAttempts: 0,
@@ -49,11 +71,11 @@ export async function readLoginSecurity(
     };
   }
   return {
-    failedAttempts: row.failed_attempts,
-    lockLevel: row.lock_level,
-    lockedUntil: row.locked_until ? sqlDate(row.locked_until) : null,
-    adminUnlockRequired: Boolean(row.admin_unlock_required),
-    passwordPolicyVersion: row.password_policy_version,
+    failedAttempts: first.failed_attempts,
+    lockLevel: first.lock_level,
+    lockedUntil: first.locked_until ? sqlDate(first.locked_until) : null,
+    adminUnlockRequired: Boolean(first.admin_unlock_required),
+    passwordPolicyVersion: first.password_policy_version,
   };
 }
 
