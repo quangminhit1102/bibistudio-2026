@@ -108,8 +108,12 @@ After each activation/rollback restart, deploy probes
 **and** the pinned worker's `X-Bibi-SEO-Release` matching the selected release ID
 (this identity header is available in production too; extended diagnostic
 headers remain staging-only). Outgoing workers, non-200, non-HTML and failed or
-timed-out requests are retried at most five times, with 250/500/1000/2000ms
-backoff and a 5s timeout per request. Exhaustion writes byte-identical legacy
+timed-out requests retry within the same **60-second deadline** used for health
+verification, with 250/500/1000ms backoff capped at 2000ms and each request capped
+at 5s or the remaining budget, whichever is smaller. There is no five-attempt
+cutoff. Each restarted activation/rollback target and each restored worker gets
+its own shared routing-and-health window. Routing mismatches are retried within
+that window, never rejected before its deadline. Exhaustion writes byte-identical legacy
 routing for temporary SPA availability, but verification then rejects the
 capability/routing mismatch and triggers the normal restore/rollback path; it
 cannot report a successful SEO deployment in SPA mode. Complete the owner-
