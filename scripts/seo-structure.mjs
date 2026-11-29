@@ -1,0 +1,359 @@
+import { JSDOM } from "jsdom";
+import ts from "typescript";
+import { createHash } from "node:crypto";
+import { readFile, writeFile, readdir } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { resolve, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { SEO_ROUTES, assertSourceIdentity } from "./seo-evidence.mjs";
+
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const appPath = (path) =>
+  /^(?:src\/|site\/|public\/|backend\/(?:src\/|.*migrations\/|package)|ops\/|vite[^/]*\.|(?:tsconfig|tailwind|postcss)[^/]*\.|package(?:-lock)?\.json$|index\.html$|scripts\/(?:build|site-html|seo-site|generate-content-seed)\.mjs$)/.test(
+    path,
+  );
+
+export function assertCleanAppTree(status) {
+  const dirty = status
+    .split(status.includes("\0") ? "\0" : "\n")
+    .filter(Boolean)
+    .filter((line) =>
+      (/^[ MARCUD?!]{2} /.test(line) ? line.slice(3) : line).split(" -> ").some(appPath),
+    );
+  if (dirty.length) throw new Error("Uncommitted application changes: " + dirty.join("; "));
+}
+
+function allowed(node) {
+  const tag = node.tagName;
+  if (tag === "TITLE") return true;
+  if (tag === "SCRIPT") return node.getAttribute("type")?.toLowerCase() === "application/ld+json";
+  if (tag === "LINK") return node.rel.toLowerCase().split(/\s+/).includes("canonical");
+  if (tag !== "META") return false;
+  const key = (node.getAttribute("name") ?? node.getAttribute("property") ?? "").toLowerCase();
+  return (
+    ["description", "robots"].includes(key) || key.startsWith("og:") || key.startsWith("twitter:")
+  );
+}
+
+function signature(node) {
+  return {
+    tag: node.tagName.toLowerCase(),
+    attributes: Object.fromEntries(
+      [...node.attributes]
+        .filter(
+          (a) => !a.name.startsWith("data-ssr") && !(a.name === "data-seo" && a.value === "ssr"),
+        )
+        .map((a) => [a.name, a.value])
+        .sort(([a], [b]) => a.localeCompare(b)),
+    ),
+    text: node.textContent,
+  };
+}
+
+export function inspectHtml(html) {
+  const dom = new JSDOM(html, { includeNodeLocations: true, runScripts: "outside-only" });
+  try {
+    const doc = dom.window.document,
+      body = dom.nodeLocation(doc.body);
+    if (!body?.startTag || !body.endTag) throw new Error("Explicit body boundaries required");
+    const retained = [...doc.head.children].filter((node) => !allowed(node));
+    const render = retained.filter(
+      (node) =>
+        ["SCRIPT", "STYLE"].includes(node.tagName) ||
+        (node.tagName === "LINK" &&
+          node.rel
+            .toLowerCase()
+            .split(/\s+/)
+            .some((rel) => ["stylesheet", "preload", "modulepreload"].includes(rel))) ||
+        (node.tagName === "META" &&
+          ["viewport", "theme-color"].includes((node.getAttribute("name") ?? "").toLowerCase())),
+    );
+    return {
+      body: html.slice(body.startOffset, body.endOffset),
+      headBytes: Buffer.byteLength(
+        html.slice(dom.nodeLocation(doc.head).startOffset, dom.nodeLocation(doc.head).endOffset),
+      ),
+      retained: retained.map(signature),
+      render: render.map(signature),
+    };
+  } finally {
+    dom.window.close();
+  }
+}
+
+export function compareHtml(before, after) {
+  const a = inspectHtml(before),
+    b = inspectHtml(after);
+  const bodyIdentical = a.body === b.body,
+    renderHeadIdentical = JSON.stringify(a.render) === JSON.stringify(b.render),
+    onlyApprovedHeadDifferences = JSON.stringify(a.retained) === JSON.stringify(b.retained);
+  return {
+    status: bodyIdentical && renderHeadIdentical && onlyApprovedHeadDifferences ? "PASS" : "FAIL",
+    bodyIdentical,
+    renderHeadIdentical,
+    onlyApprovedHeadDifferences,
+    bodySha256: [hash(a.body), hash(b.body)],
+    headBytes: [a.headBytes, b.headBytes],
+    render: [a.render, b.render],
+    retained: [a.retained, b.retained],
+  };
+}
+
+export async function buildInventory(frontend) {
+  const css = {},
+    js = {};
+  async function visit(dir, prefix = "") {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const name = prefix + e.name;
+      if (e.isDirectory()) await visit(join(dir, e.name), name + "/");
+      else if (/\.(css|js)$/.test(name))
+        (name.endsWith(".css") ? css : js)[name] = hash(await readFile(join(dir, e.name)));
+    }
+  }
+  await visit(frontend);
+  return { css, js };
+}
+
+export function routeRuntime(source, file = "route.tsx") {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const transformed = ts.transform(sf, [
+    (context) => (root) =>
+      ts.visitNode(root, function visit(node) {
+        if (
+          ts.isObjectLiteralExpression(node) &&
+          ts.isCallExpression(node.parent) &&
+          /create(?:File|Root)Route/.test(node.parent.expression.getText(sf))
+        )
+          return ts.factory.updateObjectLiteralExpression(
+            node,
+            node.properties.filter(
+              (p) => !(ts.isPropertyAssignment(p) && p.name.getText(sf) === "head"),
+            ),
+          );
+        return ts.visitEachChild(node, visit, context);
+      }),
+  ]);
+  try {
+    const root = transformed.transformed[0],
+      used = new Set(),
+      counts = new Map();
+    function collect(node) {
+      if (ts.isImportDeclaration(node)) return;
+      if (ts.isIdentifier(node)) {
+        used.add(node.text);
+        counts.set(node.text, (counts.get(node.text) ?? 0) + 1);
+      }
+      ts.forEachChild(node, collect);
+    }
+    collect(root);
+    const metadataOnly = (node) =>
+      ts.isVariableStatement(node) &&
+      node.declarationList.declarations.length === 1 &&
+      node.declarationList.declarations.every(
+        (d) =>
+          ts.isIdentifier(d.name) &&
+          counts.get(d.name.text) === 1 &&
+          d.initializer &&
+          ts.isCallExpression(d.initializer) &&
+          d.initializer.expression.getText(sf) === "t" &&
+          d.initializer.arguments.length === 1 &&
+          ts.isStringLiteral(d.initializer.arguments[0]) &&
+          /\.(?:metaTitle|metaDescription)$/.test(d.initializer.arguments[0].text),
+      );
+    const statements = root.statements
+      .filter((node) => !metadataOnly(node))
+      .map((node) => {
+        if (!ts.isImportDeclaration(node) || !node.importClause) return node;
+        const clause = node.importClause,
+          name = clause.name && used.has(clause.name.text) ? clause.name : undefined;
+        let bindings = clause.namedBindings;
+        if (bindings && ts.isNamedImports(bindings)) {
+          const elements = bindings.elements.filter((e) => used.has(e.name.text));
+          bindings = elements.length
+            ? ts.factory.updateNamedImports(bindings, elements)
+            : undefined;
+        } else if (bindings && !used.has(bindings.name.text)) bindings = undefined;
+        if (!name && !bindings) return undefined;
+        return ts.factory.updateImportDeclaration(
+          node,
+          node.modifiers,
+          ts.factory.updateImportClause(clause, clause.isTypeOnly, name, bindings),
+          node.moduleSpecifier,
+          node.attributes,
+        );
+      })
+      .filter(Boolean);
+    return ts.transpileModule(
+      ts
+        .createPrinter({ removeComments: true })
+        .printFile(ts.factory.updateSourceFile(root, statements)),
+      {
+        compilerOptions: {
+          target: ts.ScriptTarget.ES2022,
+          module: ts.ModuleKind.ESNext,
+          jsx: ts.JsxEmit.Preserve,
+        },
+      },
+    ).outputText;
+  } finally {
+    transformed.dispose();
+  }
+}
+
+export async function main(args = process.argv.slice(2)) {
+  const { values: v } = parseArgs({
+    args,
+    options: Object.fromEntries(
+      [
+        "baseline-url",
+        "candidate-url",
+        "baseline-sha",
+        "candidate-sha",
+        "baseline-artifact",
+        "candidate-artifact",
+        "output",
+      ].map((key) => [key, { type: "string" }]),
+    ),
+  });
+  const status = execFileSync("git", ["status", "--porcelain=v1", "-z"], { encoding: "utf8" });
+  assertCleanAppTree(status);
+  const urls = [v["baseline-url"], v["candidate-url"]];
+  for (const url of urls) if (new URL(url).hostname !== "127.0.0.1") throw Error("Loopback only");
+  const sources = await Promise.all(
+    urls.map(async (url) => (await fetch(url + "/__seo-evidence.json")).json()),
+  );
+  assertSourceIdentity(sources, {
+    baselineSha: v["baseline-sha"],
+    candidateSha: v["candidate-sha"],
+  });
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const changedSinceArtifact = execFileSync(
+    "git",
+    ["diff", "--name-only", v["candidate-sha"], head],
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split("\n")
+    .filter(appPath);
+  if (changedSinceArtifact.length)
+    throw Error(
+      "Branch application differs from candidate artifact: " + changedSinceArtifact.join(","),
+    );
+  const cases = [];
+  const template = await readFile(join(v["candidate-artifact"], "frontend/index.html"), "utf8");
+  for (const path of SEO_ROUTES) {
+    const html = await Promise.all(
+      urls.map(async (origin) => {
+        const r = await fetch(origin + path);
+        if (r.status !== 200) throw Error("Unexpected HTML status " + path);
+        return r.text();
+      }),
+    );
+    cases.push({
+      path,
+      ...compareHtml(...html),
+      candidateShellPreserved: compareHtml(template, html[1]).status === "PASS",
+      htmlSha256: html.map(hash),
+    });
+  }
+  const inventories = await Promise.all(
+    [v["baseline-artifact"], v["candidate-artifact"]].map((dir) =>
+      buildInventory(join(dir, "frontend")),
+    ),
+  );
+  const cssIdentical =
+    JSON.stringify(Object.entries(inventories[0].css).sort()) ===
+    JSON.stringify(Object.entries(inventories[1].css).sort());
+  const changes = execFileSync(
+    "git",
+    ["diff", "--name-only", v["baseline-sha"], v["candidate-sha"], "--", "src", "site", "public"],
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split("\n")
+    .filter(Boolean);
+  const outsideSourceBoundary = changes.filter(
+    (path) =>
+      !path.startsWith("src/lib/seo") && path !== "src/main.tsx" && !path.startsWith("src/routes/"),
+  );
+  const source = (sha, path) => {
+    try {
+      return execFileSync("git", ["show", sha + ":" + path], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      return null;
+    }
+  };
+  const routeRuntimeChecks = changes
+    .filter((path) => path.startsWith("src/routes/"))
+    .map((path) => {
+      const a = source(v["baseline-sha"], path),
+        b = source(v["candidate-sha"], path);
+      return {
+        path,
+        nonHeadRuntimeIdentical:
+          a !== null && b !== null && routeRuntime(a, path) === routeRuntime(b, path),
+      };
+    });
+  const outsideRuntimeChanges = outsideSourceBoundary
+    .filter((path) => /\.[cm]?[jt]sx?$/.test(path))
+    .filter((path) => {
+      const a = source(v["baseline-sha"], path),
+        b = source(v["candidate-sha"], path);
+      return (
+        a === null ||
+        b === null ||
+        ts.transpileModule(a, { compilerOptions: { jsx: ts.JsxEmit.Preserve } }).outputText !==
+          ts.transpileModule(b, { compilerOptions: { jsx: ts.JsxEmit.Preserve } }).outputText
+      );
+    });
+  const evidence = {
+    status:
+      cases.every((c) => c.status === "PASS" && c.candidateShellPreserved) &&
+      cssIdentical &&
+      outsideRuntimeChanges.length === 0 &&
+      routeRuntimeChecks.every((c) => c.nonHeadRuntimeIdentical)
+        ? "PASS"
+        : "FAIL",
+    literalComparison: true,
+    head,
+    sourcePins: sources,
+    harness: {
+      file: fileURLToPath(import.meta.url),
+      sha256: hash(await readFile(fileURLToPath(import.meta.url))),
+    },
+    dirtyAppCheck: "PASS",
+    cases,
+    cssIdentical,
+    inventories,
+    changedSourceFiles: changes,
+    outsideSourceBoundary,
+    outsideRuntimeChanges,
+    routeRuntimeChecks,
+    note: "No hashed URL normalization: different script/modulepreload URLs fail literal render-head equality. Route source differences still require head-only AST review; listed outside-boundary files are not silently approved.",
+  };
+  await writeFile(resolve(v.output), JSON.stringify(evidence, null, 2) + "\n");
+  console.log(
+    "SEO_STRUCTURE",
+    evidence.status,
+    JSON.stringify({
+      cases: cases.map((c) => [c.path, c.status, c.bodyIdentical, c.renderHeadIdentical]),
+      cssIdentical,
+      outsideSourceBoundary,
+      harness: evidence.harness,
+    }),
+  );
+  return evidence.status === "PASS" ? 0 : 1;
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main()
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch((error) => {
+      console.error(error);
+      process.exitCode = 1;
+    });
