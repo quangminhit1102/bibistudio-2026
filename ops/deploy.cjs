@@ -10,6 +10,7 @@ const {
   assertRollbackCompatible,
   runDatabaseTool,
   verifyReleaseProbe,
+  rotateLegacyReleaseProbe,
 } = require("./database-lifecycle.cjs");
 const { verifyDatabaseAssets, LOGIN_SECURITY_SCHEMA_VERSION } = require("./database-metadata.cjs");
 const { verifyAccessLogAssets, checkAccessLogCompatibility } = require("./access-log-metadata.cjs");
@@ -269,11 +270,21 @@ async function activateRelease(config, id, hooks = {}) {
   if (config.environment === "staging" && BigInt(manifest.ciRunId) < BigInt(highest))
     throw new Error("Refusing older staging release");
   if (manifest.database && oldManifest?.database) {
-    assertRollbackCompatible(oldManifest, {
-      state: "complete",
-      version: manifest.database.requiredMin,
-      migrationChecksums: manifest.database.migrationChecksums,
-    });
+    const crossingLoginSecurity =
+      oldManifest.database.compatibleMax < LOGIN_SECURITY_SCHEMA_VERSION &&
+      manifest.database.requiredMin >= LOGIN_SECURITY_SCHEMA_VERSION;
+    if (crossingLoginSecurity) {
+      if (!config.loginSecurityMigration)
+        throw new Error(
+          "Login security migration is one-way; set loginSecurityMigration to acknowledge no rollback before activating",
+        );
+    } else {
+      assertRollbackCompatible(oldManifest, {
+        state: "complete",
+        version: manifest.database.requiredMin,
+        migrationChecksums: manifest.database.migrationChecksums,
+      });
+    }
   } else if (
     manifest.database?.requiredMin >= LOGIN_SECURITY_SCHEMA_VERSION &&
     oldManifest
@@ -343,6 +354,15 @@ async function activateRelease(config, id, hooks = {}) {
     await (hooks.restart ?? restart)(config);
     await (hooks.verify ?? verify)(config, manifest);
     if (manifest.database) {
+      const crossingLoginSecurity =
+        !!oldManifest?.database &&
+        oldManifest.database.compatibleMax < LOGIN_SECURITY_SCHEMA_VERSION &&
+        manifest.database.requiredMin >= LOGIN_SECURITY_SCHEMA_VERSION;
+      if (crossingLoginSecurity)
+        await (hooks.rotateLegacyReleaseProbe ?? rotateLegacyReleaseProbe)(config, {
+          dir,
+          manifest,
+        });
       const probe = await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
         dir,
         manifest,

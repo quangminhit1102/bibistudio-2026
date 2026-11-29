@@ -38,7 +38,7 @@ test("first v5 activation refuses a v4 recovery target before any lifecycle writ
   await symlink(join(root, "releases", ids[0]), current, process.platform === "win32" ? "junction" : "dir");
   await assert.rejects(
     deploy.activateRelease(config, ids[1], { install: () => assert.fail("preflight must run before install") }),
-    /Incompatible database schema/,
+    /login security migration is one-way/i,
   );
   assert.ok((await readlink(current)).endsWith(ids[0]));
 
@@ -54,6 +54,73 @@ test("first v5 activation refuses a v4 recovery target before any lifecycle writ
     /login security/,
   );
   assert.ok((await readlink(current)).endsWith(ids[0]));
+});
+
+test("crossing the login security boundary rotates the probe after activation and before verification", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "bibi-login-security-rotate-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const config = {
+    root,
+    site: join(root, "site"),
+    environment: "production",
+    loginSecurityMigration: true,
+  };
+  await mkdir(config.site);
+  const v5 = await createDatabaseMetadata(resolve("backend"));
+  const v4 = {
+    ...v5,
+    requiredMin: 4,
+    compatibleMax: 4,
+    migrationChecksums: Object.fromEntries(Object.entries(v5.migrationChecksums).slice(0, 4)),
+  };
+  const ids = ["a".repeat(40) + "-1", "b".repeat(40) + "-2"];
+  for (const [index, database] of [v4, v5].entries()) {
+    const releaseId = ids[index];
+    const dir = join(root, "releases", releaseId);
+    await mkdir(join(dir, "frontend/assets"), { recursive: true });
+    await cp("backend/migrations", join(dir, "backend/migrations"), { recursive: true });
+    await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
+    await writeFile(join(dir, "frontend/index.html"), "test");
+    await writeFile(join(dir, ".successful"), "verified");
+    await writeFile(
+      join(dir, "manifest.json"),
+      JSON.stringify({
+        schemaVersion: 2,
+        releaseId,
+        sourceSha: releaseId.slice(0, 40),
+        ciRunId: String(index + 1),
+        database,
+      }),
+    );
+  }
+  await symlink(
+    join(root, "releases", ids[0]),
+    join(root, "current"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  const order = [];
+  const hooks = {
+    install: async () => {},
+    restart: async () => {},
+    verify: async () => {},
+    prepareDatabase: async () => ({
+      verified: true,
+      sha256: "a".repeat(64),
+      bytes: 1,
+      schemaVersion: 5,
+    }),
+    rotateLegacyReleaseProbe: async () => {
+      order.push("rotate");
+      return { probeCredentialChanged: true };
+    },
+    verifyReleaseProbe: async () => {
+      order.push("verify");
+      return { ok: true };
+    },
+  };
+  await deploy.activateRelease(config, ids[1], hooks);
+  assert.deepEqual(order, ["rotate", "verify"]);
+  assert.ok((await readlink(join(root, "current"))).endsWith(ids[1]));
 });
 
 test("failed post-activation probe rolls app back while keeping DB writes and logout after actual verified backup", async (t) => {
