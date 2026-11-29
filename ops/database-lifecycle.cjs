@@ -2,7 +2,13 @@
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { verifyDatabaseAssets, checkDatabaseCompatibility } = require("./database-metadata.cjs");
+const { randomBytes } = require("node:crypto");
+const fs = require("node:fs/promises");
+const {
+  verifyDatabaseAssets,
+  checkDatabaseCompatibility,
+  LOGIN_SECURITY_SCHEMA_VERSION,
+} = require("./database-metadata.cjs");
 const execute = promisify(execFile);
 const { verifyProfileAssets, checkProfileCompatibility } = require("./profile-metadata.cjs");
 const { verifyAccessLogAssets, checkAccessLogCompatibility } = require("./access-log-metadata.cjs");
@@ -197,8 +203,97 @@ async function verifyReleaseProbe(config, { dir, manifest }, { run = runDatabase
   }
   return receipt;
 }
+/** A password that satisfies the login security policy (≥12 code points, upper/lower/number/special). */
+function probePassword() {
+  return randomBytes(18).toString("hex") + "Aa7!";
+}
+async function persistProbePassword(config, nextPassword) {
+  const line = `RELEASE_PROBE_PASSWORD=${JSON.stringify(nextPassword)}`;
+  for (const name of ["runtime.env", "maintenance.env"]) {
+    const file = path.join(config.root, "private", name);
+    try {
+      let text = await fs.readFile(file, "utf8");
+      text = /^RELEASE_PROBE_PASSWORD=/m.test(text)
+        ? text.replace(/^RELEASE_PROBE_PASSWORD=.*$/m, line)
+        : `${text.trimEnd()}\n${line}\n`;
+      await fs.writeFile(file, text, { mode: 0o600 });
+    } catch (error) {
+      if (error.code === "ENOENT") continue;
+      throw error;
+    }
+  }
+}
+/**
+ * Rotates the legacy release-probe credential in place: the new code refuses the probe's
+ * old password with a password-change challenge, so this is required before the release
+ * probe can verify the activated release. Runs only when crossing the login security
+ * boundary; the generated password is staged, applied, then persisted to the private env.
+ */
+async function rotateLegacyReleaseProbe(config, { dir, manifest }) {
+  const nextPassword = probePassword();
+  const privateDir = path.join(config.root, "private");
+  await fs.mkdir(privateDir, { recursive: true, mode: 0o700 });
+  const staged = path.join(privateDir, ".probe-password-staged.env");
+  await fs.writeFile(staged, `RELEASE_PROBE_PASSWORD=${JSON.stringify(nextPassword)}\n`, {
+    mode: 0o600,
+    flag: "wx",
+  });
+  try {
+    const { stdout } = await execute(
+      path.join(config.runtimeBin, "node"),
+      [
+        path.join(dir, "backend/dist/db/probe-cli.js"),
+        manifest.releaseId,
+        manifest.sourceSha,
+        config.baseUrl,
+        "rotate-legacy",
+        staged,
+      ],
+      {
+        cwd: path.join(dir, "backend"),
+        env: {
+          PATH: config.runtimeBin + path.delimiter + "/usr/bin:/bin",
+          NODE_ENV: "production",
+          BIBI_MAINTENANCE_ENV_FILE: path.join(config.root, "private", "maintenance.env"),
+        },
+        timeout: 120000,
+        maxBuffer: 65536,
+        windowsHide: true,
+      },
+    );
+    let receipt;
+    try {
+      receipt = JSON.parse(stdout.trim());
+    } catch {
+      receipt = {};
+    }
+    if (
+      receipt?.ok !== true ||
+      receipt.releaseId !== manifest.releaseId ||
+      receipt.credentialChanged !== true
+    )
+      throw new Error("Release probe credential rotation returned an unexpected receipt");
+    await persistProbePassword(config, nextPassword);
+    return { probeCredentialChanged: true };
+  } catch (error) {
+    throw new Error(
+      `Release probe credential rotation failed${failureDetail(error)}; activation forbidden`,
+    );
+  } finally {
+    await fs.rm(staged, { force: true });
+  }
+}
 function assertRollbackCompatible(manifest, schema, options = {}) {
-  if (!manifest.database && options.allowPreAuth === true) return { degradedAdmin: true };
+  if (!manifest.database && options.allowPreAuth === true) {
+    if (
+      schema?.state !== "complete" ||
+      !Number.isInteger(schema.version) ||
+      schema.version < 1 ||
+      schema.version >= LOGIN_SECURITY_SCHEMA_VERSION
+    )
+      throw new Error("Cannot verify that pre-auth rollback preserves the login security boundary");
+    return { degradedAdmin: true };
+  }
   checkDatabaseCompatibility(manifest, schema);
   return { degradedAdmin: false };
 }
@@ -278,5 +373,6 @@ module.exports = {
   assertRollbackCompatible,
   runDatabaseTool,
   verifyReleaseProbe,
+  rotateLegacyReleaseProbe,
   failureDetail,
 };

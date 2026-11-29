@@ -41,12 +41,24 @@ export interface AppOptions {
   config?: SecurityConfig | AuthConfig;
   clock?: Clock;
   analytics?: AnalyticsOptions;
-  accessLogs?: { pool: Pool; schemaDirectory: string; currentEnabled?: boolean };
+  accessLogs?: {
+    pool: Pool;
+    schemaDirectory: string;
+    currentEnabled?: boolean;
+  };
   visitorHistory?: { schemaDirectory: string };
   visitorContext?: { schemaDirectory: string };
   visitorControls?: { schemaDirectory: string };
-  content?: { schemaDirectory: string; mediaDirectory?: string; media?: MediaStore };
-  profiles?: { schemaDirectory: string; assetDirectory: string; assets?: AvatarStore };
+  content?: {
+    schemaDirectory: string;
+    mediaDirectory?: string;
+    media?: MediaStore;
+  };
+  profiles?: {
+    schemaDirectory: string;
+    assetDirectory: string;
+    assets?: AvatarStore;
+  };
 }
 
 export function createApp(release: ReleaseInfo, options: AppOptions = {}): Express {
@@ -144,7 +156,7 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
       "SELECT COUNT(*) n FROM users WHERE is_master=1 AND active=1 AND deleted_at IS NULL",
     );
     if (
-      schema.length !== 4 ||
+      schema.length !== 5 ||
       schema.some((row, index) => row.version !== index + 1 || row.state !== "complete") ||
       master.n !== 1
     )
@@ -265,7 +277,10 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
     app.use(
       "/api/accounts",
       accountRoutes(
-        createAccountService({ pool: options.db, clock: options.clock ?? systemClock }),
+        createAccountService({
+          pool: options.db,
+          clock: options.clock ?? systemClock,
+        }),
         auth,
         authConfig,
       ),
@@ -275,7 +290,10 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
       throw new ApiError(503, "NOT_READY", "Dịch vụ chưa sẵn sàng");
     });
   if (auth && authConfig && options.db) {
-    const roles = createRoleService({ pool: options.db, clock: options.clock ?? systemClock });
+    const roles = createRoleService({
+      pool: options.db,
+      clock: options.clock ?? systemClock,
+    });
     app.use("/api/roles", roleRoutes(roles, auth, authConfig));
     app.get(
       "/api/permissions",

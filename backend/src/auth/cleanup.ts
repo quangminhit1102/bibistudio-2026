@@ -44,5 +44,9 @@ export async function cleanupAuthSessions(pool: Pool, now: Date, limit = 100) {
     sessions += removed.sessions;
     tokens += removed.tokens;
   }
+  await pool.query(
+    "DELETE FROM password_change_challenges WHERE expires_at<=? ORDER BY expires_at,token_hash LIMIT ?",
+    [now, limit],
+  );
   return { sessions, tokens };
 }

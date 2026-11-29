@@ -11,8 +11,9 @@ const {
   assertRollbackCompatible,
   runDatabaseTool,
   verifyReleaseProbe,
+  rotateLegacyReleaseProbe,
 } = require("./database-lifecycle.cjs");
-const { verifyDatabaseAssets } = require("./database-metadata.cjs");
+const { verifyDatabaseAssets, LOGIN_SECURITY_SCHEMA_VERSION } = require("./database-metadata.cjs");
 const { verifyAccessLogAssets, checkAccessLogCompatibility } = require("./access-log-metadata.cjs");
 const execute = promisify(execFile);
 const { prepareProfileLifecycle } = require("./profile-lifecycle.cjs");
@@ -149,7 +150,12 @@ async function install(config, dir, { timeout = 180000 } = {}) {
     await execute(
       config.npmBin,
       ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=verbose"],
-      { cwd: path.join(dir, "backend"), env, maxBuffer: 8 * 1024 * 1024, timeout },
+      {
+        cwd: path.join(dir, "backend"),
+        env,
+        maxBuffer: 8 * 1024 * 1024,
+        timeout,
+      },
     );
   } catch (error) {
     throw new Error(commandFailure("npm ci", error, timeout));
@@ -274,6 +280,38 @@ async function activateRelease(config, id, hooks = {}) {
   }
   if (config.environment === "staging" && BigInt(manifest.ciRunId) < BigInt(highest))
     throw new Error("Refusing older staging release");
+  if (manifest.database && oldManifest?.database) {
+    const crossingLoginSecurity =
+      oldManifest.database.compatibleMax < LOGIN_SECURITY_SCHEMA_VERSION &&
+      manifest.database.requiredMin >= LOGIN_SECURITY_SCHEMA_VERSION;
+    if (crossingLoginSecurity) {
+      if (!config.loginSecurityMigration)
+        throw new Error(
+          "Login security migration is one-way; set loginSecurityMigration to acknowledge no rollback before activating",
+        );
+    } else {
+      assertRollbackCompatible(oldManifest, {
+        state: "complete",
+        version: manifest.database.requiredMin,
+        migrationChecksums: manifest.database.migrationChecksums,
+      });
+    }
+  } else if (manifest.database?.requiredMin >= LOGIN_SECURITY_SCHEMA_VERSION && oldManifest) {
+    throw new Error("A login security compatible rollback target is required before activation");
+  } else if (manifest.database && config.environment === "production") {
+    if (config.preAuthRollbackReleaseId !== oldManifest?.releaseId)
+      throw new Error("Explicit pre-auth degraded-admin rollback target required");
+  } else if (oldManifest?.database) {
+    const schema = await (hooks.databaseStatus ?? runDatabaseTool)(
+      config,
+      old,
+      "status",
+      oldManifest,
+    );
+    assertRollbackCompatible(manifest, schema, {
+      allowPreAuth: true,
+    });
+  }
   if (manifest.accessLogs)
     await verifyAccessLogAssets(path.join(dir, "backend"), manifest.accessLogs);
   if (manifest.visitorContext) await validateRelayConfiguration(config);
@@ -288,20 +326,13 @@ async function activateRelease(config, id, hooks = {}) {
     config,
     old ? { dir: old, manifest: oldManifest } : null,
     { dir, manifest },
-    { run: hooks.visitorRun, retire: hooks.retireVisitorCrons, backupReceipt: profileBackup },
+    {
+      run: hooks.visitorRun,
+      retire: hooks.retireVisitorCrons,
+      backupReceipt: profileBackup,
+    },
   );
   if (manifest.database) {
-    if (oldManifest?.database)
-      assertRollbackCompatible(oldManifest, {
-        state: "complete",
-        version: manifest.database.requiredMin,
-        migrationChecksums: manifest.database.migrationChecksums,
-      });
-    else if (
-      config.environment === "production" &&
-      config.preAuthRollbackReleaseId !== oldManifest?.releaseId
-    )
-      throw new Error("Explicit pre-auth degraded-admin rollback target required");
     const receipt = await (hooks.prepareDatabase ?? prepareDatabase)(
       config,
       { dir, manifest },
@@ -335,6 +366,15 @@ async function activateRelease(config, id, hooks = {}) {
     await (hooks.restart ?? restart)(config);
     await (hooks.verify ?? verify)(config, manifest);
     if (manifest.database) {
+      const crossingLoginSecurity =
+        !!oldManifest?.database &&
+        oldManifest.database.compatibleMax < LOGIN_SECURITY_SCHEMA_VERSION &&
+        manifest.database.requiredMin >= LOGIN_SECURITY_SCHEMA_VERSION;
+      if (crossingLoginSecurity)
+        await (hooks.rotateLegacyReleaseProbe ?? rotateLegacyReleaseProbe)(config, {
+          dir,
+          manifest,
+        });
       const probe = await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
         dir,
         manifest,
@@ -405,6 +445,18 @@ async function rollbackRelease(config, id, hooks = {}) {
   const active = current
     ? JSON.parse(await fs.readFile(path.join(current, "manifest.json"), "utf8"))
     : null;
+  let degradedAdmin = false;
+  if (!manifest.database && active?.database) {
+    const schema = await (hooks.databaseStatus ?? runDatabaseTool)(
+      config,
+      current,
+      "status",
+      active,
+    );
+    degradedAdmin = assertRollbackCompatible(manifest, schema, {
+      allowPreAuth: config.preAuthRollbackReleaseId === id,
+    }).degradedAdmin;
+  }
   const profileBackup = await prepareProfileLifecycle(
     config,
     current ? { dir: current, manifest: active } : null,
@@ -415,7 +467,11 @@ async function rollbackRelease(config, id, hooks = {}) {
     config,
     current ? { dir: current, manifest: active } : null,
     { dir, manifest },
-    { run: hooks.visitorRun, retire: hooks.retireVisitorCrons, backupReceipt: profileBackup },
+    {
+      run: hooks.visitorRun,
+      retire: hooks.retireVisitorCrons,
+      backupReceipt: profileBackup,
+    },
   );
   if (manifest.visitorContext) await validateRelayConfiguration(config);
   await prepareVisitorContext(
@@ -425,7 +481,6 @@ async function rollbackRelease(config, id, hooks = {}) {
     { backupReceipt: profileBackup, run: hooks.contextRun },
   );
   if (manifest.visitorContext) await installRelayRouting(config);
-  let degradedAdmin = false;
   await prepareVisitorControls(
     config,
     current ? { dir: current, manifest: active } : null,
@@ -438,32 +493,16 @@ async function rollbackRelease(config, id, hooks = {}) {
     { dir, manifest },
     { backupReceipt: profileBackup, run: hooks.contentRun },
   );
-  if (manifest.database || active?.database) {
-    if (manifest.database) {
-      await verifyDatabaseAssets(path.join(dir, "backend"), manifest.database);
-      const schema = await (hooks.databaseStatus ?? runDatabaseTool)(
-        config,
-        dir,
-        "status",
-        manifest,
+  if (manifest.database) {
+    await verifyDatabaseAssets(path.join(dir, "backend"), manifest.database);
+    const schema = await (hooks.databaseStatus ?? runDatabaseTool)(config, dir, "status", manifest);
+    assertRollbackCompatible(manifest, schema);
+    if (manifest.accessLogs) {
+      await verifyAccessLogAssets(path.join(dir, "backend"), manifest.accessLogs);
+      checkAccessLogCompatibility(
+        manifest.accessLogs,
+        await (hooks.databaseStatus ?? runDatabaseTool)(config, dir, "access-log-status", manifest),
       );
-      assertRollbackCompatible(manifest, schema);
-      if (manifest.accessLogs) {
-        await verifyAccessLogAssets(path.join(dir, "backend"), manifest.accessLogs);
-        checkAccessLogCompatibility(
-          manifest.accessLogs,
-          await (hooks.databaseStatus ?? runDatabaseTool)(
-            config,
-            dir,
-            "access-log-status",
-            manifest,
-          ),
-        );
-      }
-    } else {
-      degradedAdmin = assertRollbackCompatible(manifest, null, {
-        allowPreAuth: config.preAuthRollbackReleaseId === id,
-      }).degradedAdmin;
     }
   }
   const originalRules = await fs.readFile(path.join(config.site, ".htaccess")).catch((e) => {
@@ -476,7 +515,10 @@ async function rollbackRelease(config, id, hooks = {}) {
     await (hooks.restart ?? restart)(config);
     await (hooks.verify ?? verify)(config, manifest);
     if (manifest.database)
-      await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, { dir, manifest });
+      await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
+        dir,
+        manifest,
+      });
   } catch (error) {
     try {
       if (current) {

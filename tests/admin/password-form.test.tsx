@@ -24,32 +24,26 @@ test("the three fields are password inputs the browser can fill, and all are nee
     "new-password",
   ]);
   expect(screen.getByRole("button", { name: "Đổi mật khẩu" })).toBeDisabled();
-  fill("old-pass-1", "new-pass-22", "");
+  fill("old-pass-1", "Có-Gió-Trên-Đồi27", "");
   expect(screen.getByRole("button", { name: "Đổi mật khẩu" })).toBeDisabled();
-  fill("old-pass-1", "new-pass-22");
+  fill("old-pass-1", "Có-Gió-Trên-Đồi27");
   expect(screen.getByRole("button", { name: "Đổi mật khẩu" })).toBeEnabled();
 });
 
 test.each([
-  [
-    "a new password under 8 characters",
-    "old-pass-1",
-    "1234567",
-    "1234567",
-    "Mật khẩu mới cần ít nhất 8 ký tự",
-  ],
+  ["a new password under 12 characters", "old-pass-1", "1234567", "1234567", "Ít nhất 12 ký tự"],
   [
     "a new password over 72 bytes",
     "old-pass-1",
     "ấ".repeat(25),
     "ấ".repeat(25),
-    "Mật khẩu mới quá dài",
+    "Tối đa 72 byte UTF-8",
   ],
   [
     "a different confirmation",
     "old-pass-1",
-    "new-pass-22",
-    "new-pass-23",
+    "Có-Gió-Trên-Đồi27",
+    "Có-Gió-Trên-Đồi28",
     "Hai ô mật khẩu mới không khớp",
   ],
   [
@@ -72,21 +66,21 @@ test.each([
 test("the password is sent as typed, spaces included, and the fields are emptied after success", async () => {
   const onChange = vi.fn(async () => {});
   render(<PasswordForm onChange={onChange} />);
-  fill(" old pass 1 ", " mật khẩu ");
+  fill(" old pass 1 ", " Mùa-Xuân-2026! ");
   submit();
   await waitFor(() => expect(values()).toEqual(["", "", ""]));
   expect(onChange).toHaveBeenCalledTimes(1);
-  expect(onChange).toHaveBeenCalledWith(" old pass 1 ", " mật khẩu ");
+  expect(onChange).toHaveBeenCalledWith(" old pass 1 ", " Mùa-Xuân-2026! ");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 test("a refusal from the server is shown and the fields keep what was typed", async () => {
   const onChange = vi.fn().mockRejectedValue(new Error("Vui lòng thử lại sau"));
   render(<PasswordForm onChange={onChange} />);
-  fill("old-pass-1", "new-pass-22");
+  fill("old-pass-1", "Có-Gió-Trên-Đồi27");
   submit();
   expect(await screen.findByRole("alert")).toHaveTextContent("Vui lòng thử lại sau");
-  expect(values()).toEqual(["old-pass-1", "new-pass-22", "new-pass-22"]);
+  expect(values()).toEqual(["old-pass-1", "Có-Gió-Trên-Đồi27", "Có-Gió-Trên-Đồi27"]);
   expect(screen.getByRole("button", { name: "Đổi mật khẩu" })).toBeEnabled();
 });
 
@@ -94,7 +88,7 @@ test("a second click while the change is being saved sends nothing more", async 
   let finish = () => {};
   const onChange = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
   render(<PasswordForm onChange={onChange} />);
-  fill("old-pass-1", "new-pass-22");
+  fill("old-pass-1", "Có-Gió-Trên-Đồi27");
   submit();
   submit();
   expect(onChange).toHaveBeenCalledTimes(1);

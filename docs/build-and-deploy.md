@@ -315,6 +315,16 @@ Deploy (tự động lẫn tay) và rollback dùng chung concurrency group `depl
 
 Không cố tình đưa fixture hỏng lên production. Mọi diễn tập rollback gây chuyển website thật phải thuộc phạm vi người dùng duyệt. Release pre-auth được duyệt riêng báo `degradedAdmin:true`; không dùng để khẳng định auth vẫn hoạt động. Xem biên bản auth05/11 ở trên.
 
+### Điều kiện phát hành auth schema 5
+
+Migration `005_login_security.sql` bổ sung trạng thái khóa đăng nhập và đổi mật khẩu bắt buộc. Receiver kiểm tra bản hiện tại trước khi chuẩn bị DB. Bản schema 4 và baseline pre-auth không đủ điều kiện phục hồi cho schema 5. Khi DB đã lên schema 5, receiver từ chối rollback về bản schema 4 hoặc baseline, kể cả baseline được cấu hình cho rollback suy giảm. Giữ nguyên DB khi rollback giữa hai bản schema 5 tương thích.
+
+Giữ `AUTO_DEPLOY=false` hoặc dùng `[skip deploy]` cho lần publish trước khi duyệt phát hành. Trước khi approve, diễn tập một lần chuyển tiếp riêng trên hosting thử nghiệm với bản phục hồi đã xác minh enforcement khóa và đổi mật khẩu, bao gồm lỗi probe phía receiver và lỗi smoke phía runner. Luồng phát hành hiện tại không tự chuyển được từ bản schema 4 sang schema 5 vì thiếu bản phục hồi đáp ứng cả hai trạng thái. Bootstrap và kiểm tra checksum của receiver mới trước đợt chuyển tiếp đã được duyệt.
+
+Trong lần diễn tập, chuẩn bị bản sao đầy đủ của `private/maintenance.env` cùng thư mục với file đang dùng, quyền `0600`, giữ nguyên cấu hình ngoại trừ `RELEASE_PROBE_PASSWORD`. Lưu file kế tiếp trước khi mở backend schema 5 cho người vận hành. Giữ tài khoản `bibi_release_probe` hoạt động và không cấp role. Chỉ chạy thao tác đổi mật khẩu trong cửa sổ bảo trì có phối hợp với deploy/rollback, trên backend schema 5 đang chạy tại origin HTTPS đã xác minh, trước khi probe tự động thực hiện login. Hiện receiver tự chạy probe ngay sau restart, nên lần chuyển tiếp cần bố trí backend và cửa sổ thao tác riêng.
+
+Từ artifact chính xác, chạy `BIBI_MAINTENANCE_ENV_FILE=<maintenance.env tuyệt đối> node backend/dist/db/probe-cli.js <release-id> <source-sha> <https-origin> rotate-legacy <maintenance.next.env tuyệt đối>`. CLI dùng credential cũ để nhận challenge và đổi sang credential trong file kế tiếp. Sau đó chạy lại CLI với `BIBI_MAINTENANCE_ENV_FILE` trỏ vào file kế tiếp và bỏ hai đối số cuối. Probe phải qua login, RBAC, refresh/logout và analytics trước khi đổi tên file kế tiếp đè lên `maintenance.env` trong cùng thư mục. Giữ nguyên `RELEASE_PROBE_SECRET`. Nếu bước đổi mật khẩu bị gián đoạn, kiểm tra file kế tiếp bằng probe đầy đủ trước khi thử lại credential cũ để tránh khóa probe.
+
 ## 5. Hosting và những thứ phải giữ
 
 | Thành phần           | Giá trị                                                                   |

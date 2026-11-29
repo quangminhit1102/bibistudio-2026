@@ -6,6 +6,8 @@ import type { AuthPrincipal } from "../auth/service";
 import { resolvePrincipal, type UserRow } from "../auth/repository";
 import { lockAuthorizedUsers, withRbacWrite } from "../authorization/transaction";
 import { hashPassword } from "../auth/password";
+import { setPolicyVersion } from "../auth/password-change";
+import { assertPasswordPolicy } from "../auth/password-policy";
 import { ApiError } from "../http/errors";
 import { withTransaction } from "../db/transaction";
 import { assertPermission } from "../authorization/permissions";
@@ -144,7 +146,12 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
         );
         const items: AccountDto[] = [];
         for (const row of rows) items.push(await accountDto(connection, row));
-        return { items, total: Number(count.n), page: query.page, pageSize: query.pageSize };
+        return {
+          items,
+          total: Number(count.n),
+          page: query.page,
+          pageSize: query.pageSize,
+        };
       }),
     get: (id: string, actor: AuthPrincipal): Promise<AccountDto> =>
       authorized(actor, "account.view", id, async (connection) => read(connection, id)),
@@ -152,6 +159,8 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
       duplicateSafe(() =>
         authorized(actor, "account.create", undefined, async (connection, principal) => {
           if (input.roleIds.length) await checkRoles(connection, principal, input.roleIds);
+          const username = input.username.trim().toLowerCase();
+          assertPasswordPolicy(input.password, username);
           const id = randomUUID();
           const hash = await hashPassword(input.password);
           if (input.phone !== undefined) await assertProfileSchemaReady(connection);
@@ -161,13 +170,14 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
               : "INSERT INTO users(id,username,display_name,email,password_hash,phone) VALUES (?,?,?,?,?,?)",
             [
               id,
-              input.username.trim().toLowerCase(),
+              username,
               input.displayName,
               input.email ?? null,
               hash,
               ...(input.phone === undefined ? [] : [input.phone]),
             ],
           );
+          await setPolicyVersion(connection, id);
           for (const roleId of input.roleIds)
             await connection.execute("INSERT INTO user_roles(user_id,role_id) VALUES (?,?)", [
               id,
@@ -220,6 +230,7 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
                 "TARGET_EXCEEDS_AUTHORITY",
                 "Không thể đổi mật khẩu tài khoản có quyền cao hơn",
               );
+            assertPasswordPolicy(input.password, input.username ?? target!.username);
             columns.push("password_hash=?");
             values.push(await hashPassword(input.password));
           }
@@ -227,7 +238,10 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
             `UPDATE users SET ${columns.length ? columns.join(",") + "," : ""}revision=revision+1,updated_at=? WHERE id=?`,
             [...values, clock.now(), id],
           );
-          if (input.password !== undefined) await revoke(connection, target!, "password_changed");
+          if (input.password !== undefined) {
+            await setPolicyVersion(connection, id, 0);
+            await revoke(connection, target!, "password_changed");
+          }
           await writeAudit(connection, {
             actorId: principal.id,
             action: "account.update",
@@ -238,6 +252,27 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
           return read(connection, id);
         }),
       ),
+    unlock: (id: string, revision: number, actor: AuthPrincipal): Promise<AccountDto> =>
+      authorized(actor, "account.unlock", id, async (connection, principal, target) => {
+        mutable(target!, revision);
+        const [result] = await connection.execute<import("mysql2/promise").ResultSetHeader>(
+          "UPDATE user_login_security SET failed_attempts=0,lock_level=0,locked_until=NULL,admin_unlock_required=0 WHERE user_id=? AND admin_unlock_required=1",
+          [id],
+        );
+        if (result.affectedRows) {
+          await connection.execute("UPDATE users SET revision=revision+1,updated_at=? WHERE id=?", [
+            clock.now(),
+            id,
+          ]);
+          await writeAudit(connection, {
+            actorId: principal.id,
+            action: "account.unlock",
+            targetType: "account",
+            targetId: id,
+          });
+        }
+        return read(connection, id);
+      }),
     setActive: (
       id: string,
       active: boolean,

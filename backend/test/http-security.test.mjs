@@ -155,7 +155,7 @@ test("readiness refuses a complete but unsupported schema history", async (t) =>
     "INSERT INTO schema_migrations(version,checksum,state) VALUES (9,?,'complete')",
     ["0".repeat(64)],
   );
-  await fixture.pool.execute("DELETE FROM schema_migration_steps WHERE version=4");
-  await fixture.pool.execute("DELETE FROM schema_migrations WHERE version=4");
+  await fixture.pool.execute("DELETE FROM schema_migration_steps WHERE version=5");
+  await fixture.pool.execute("DELETE FROM schema_migrations WHERE version=5");
   assert.equal((await fetch(base + "/api/ready")).status, 503);
 });

@@ -10,6 +10,7 @@ import vm from "node:vm";
 import { gunzipSync } from "node:zlib";
 import mysql from "mysql2/promise";
 import { createDatabaseFixture } from "./helpers/database.mjs";
+import { legacyProfileBackend } from "./helpers/legacy-profile-backend.mjs";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { readSchemaStatus } from "../dist/db/status.js";
@@ -75,13 +76,10 @@ test("changed packaged asset is detected before modification", async (t) => {
   await assert.rejects(migrateAccessLogs(f.pool, copy), /checksum/i);
 });
 test("actual pre-log e725 factory keeps auth readiness with additive log tables", async (t) => {
-  const f = await createAuthFixture(t);
+  const { legacyIdentity } = await legacyProfileBackend(t);
+  const f = await createAuthFixture(t, { legacyIdentity });
   await migrateAccessLogs(f.pool, directory);
-  assert.equal(
-    (await readSchemaStatus(f.pool, fileURLToPath(new URL("../migrations", import.meta.url))))
-      .version,
-    4,
-  );
+  assert.equal((await readSchemaStatus(f.pool, f.identityMigrations)).version, 4);
   const fixture = gunzipSync(
     await readFile(new URL("./fixtures/pre-log-app.cjs.gz", import.meta.url)),
   ).toString("utf8");

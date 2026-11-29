@@ -12,16 +12,23 @@ export function createProfileApi(http: AdminHttpClient, targetId?: string) {
   return {
     get: (signal?: AbortSignal) => http.request<ProfileDto>("/api/profile", { signal }),
     update: (draft: ProfileDraft, revision: number) =>
-      http.request<ProfileDto>("/api/profile", { method: "PATCH", body: { ...draft, revision } }),
+      http.request<ProfileDto>("/api/profile", {
+        method: "PATCH",
+        body: { ...draft, revision },
+      }),
     changePassword: (currentPassword: string, newPassword: string) =>
-      http.request<ProfileDto>("/api/profile/password", {
+      http.request<{ changed: true }>("/api/profile/password", {
         method: "POST",
         body: { currentPassword, newPassword },
       }),
     upload: (blob: Blob, revision: number, signal?: AbortSignal) =>
       http.upload<ProfileDto>(avatar, blob, { revision, signal }),
     remove: (revision: number) =>
-      http.request<ProfileDto>(avatar, { method: "DELETE", body: {}, ifMatch: revision }),
+      http.request<ProfileDto>(avatar, {
+        method: "DELETE",
+        body: {},
+        ifMatch: revision,
+      }),
     avatarBlob: (id: string, signal?: AbortSignal) =>
       http.requestBlob(`${avatar}/${encodeURIComponent(id)}`, { signal }),
   };

@@ -10,15 +10,20 @@ import { legacyProfileBackend } from "../backend/test/helpers/legacy-profile-bac
 import { serve } from "../backend/test/helpers/http.mjs";
 const require = createRequire(import.meta.url);
 test("actual old backend rollback preserves phone/image through account edit, new backend reads unchanged image", async (t) => {
-  const f = await createProfileFixture(t);
+  const { createApp, legacyIdentity } = await legacyProfileBackend(t);
+  const f = await createProfileFixture(t, { legacyIdentity });
   const a = await (await f.upload(pngImage(), 1)).json();
   await f.request(
     "/api/profile",
     "PATCH",
-    { revision: a.revision, displayName: "Before rollback", email: null, phone: "0392969000" },
+    {
+      revision: a.revision,
+      displayName: "Before rollback",
+      email: null,
+      phone: "0392969000",
+    },
     f.user.accessToken,
   );
-  const { createApp } = await legacyProfileBackend(t);
   const old = await serve(
     t,
     createApp(
@@ -35,12 +40,17 @@ test("actual old backend rollback preserves phone/image through account edit, ne
   const login = await fetch(old + "/api/auth/login", {
     method: "POST",
     headers,
-    body: JSON.stringify({ username: "admin", password: f.secrets.masterPassword }),
+    body: JSON.stringify({
+      username: "admin",
+      password: f.secrets.masterPassword,
+    }),
   });
   assert.equal(login.status, 200);
   const grant = await login.json();
   headers.Authorization = "Bearer " + grant.accessToken;
-  const read = await fetch(old + "/api/accounts/" + f.user.profile.id, { headers });
+  const read = await fetch(old + "/api/accounts/" + f.user.profile.id, {
+    headers,
+  });
   const account = await read.json();
   const edit = await fetch(old + "/api/accounts/" + account.id, {
     method: "PUT",
@@ -77,7 +87,9 @@ test("receiver chooses profile-aware tools for legacy rollback and refuses DB-on
   await cp(resolve("backend/profile-migrations"), join(dir, "backend/profile-migrations"), {
     recursive: true,
   });
-  await cp(resolve("backend/dist/profile"), join(dir, "backend/dist/profile"), { recursive: true });
+  await cp(resolve("backend/dist/profile"), join(dir, "backend/dist/profile"), {
+    recursive: true,
+  });
   await writeFile(
     join(dir, "backend/profile-runtime.json"),
     JSON.stringify(
@@ -88,7 +100,10 @@ test("receiver chooses profile-aware tools for legacy rollback and refuses DB-on
   );
   const profiles = await createProfileMetadata(join(dir, "backend")),
     capable = { dir, manifest: { profiles, releaseId: "a".repeat(40) + "-1" } },
-    legacy = { dir: join(root, "old"), manifest: { releaseId: "b".repeat(40) + "-2" } };
+    legacy = {
+      dir: join(root, "old"),
+      manifest: { releaseId: "b".repeat(40) + "-2" },
+    };
   await mkdir(join(root, "private"), { mode: 0o700 });
   for (const name of ["runtime.env", "maintenance.env"])
     await writeFile(
@@ -108,7 +123,11 @@ test("receiver chooses profile-aware tools for legacy rollback and refuses DB-on
   const run = async (_c, tool, command) => {
     calls.push([tool, command]);
     return command === "profile-status"
-      ? { state: "complete", version: 1, migrationChecksums: profiles.migrationChecksums }
+      ? {
+          state: "complete",
+          version: 1,
+          migrationChecksums: profiles.migrationChecksums,
+        }
       : receipt;
   };
   await prepareProfileLifecycle({ root }, capable, legacy, { run });
@@ -125,7 +144,11 @@ test("receiver chooses profile-aware tools for legacy rollback and refuses DB-on
     prepareProfileLifecycle({ root }, capable, legacy, {
       run: async (...args) =>
         args[2] === "profile-status"
-          ? { state: "complete", version: 1, migrationChecksums: profiles.migrationChecksums }
+          ? {
+              state: "complete",
+              version: 1,
+              migrationChecksums: profiles.migrationChecksums,
+            }
           : { verified: true },
     }),
     /paired/i,

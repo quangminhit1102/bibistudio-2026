@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { hashPassword } from "../auth/password";
+import { setPolicyVersion } from "../auth/password-change";
+import { assertPasswordPolicy } from "../auth/password-policy";
 import { permissionDefinitions } from "../authorization/registry";
 
 export interface SeedSecrets {
@@ -63,12 +65,14 @@ export async function seedIdentity(pool: Pool, secrets: SeedSecrets): Promise<vo
           throw new Error("Master username collision; explicit recovery required");
         continue;
       }
+      assertPasswordPolicy(item.password, item.username);
       const id = randomUUID();
       const hash = await hashPassword(item.password);
       await connection.execute(
         "INSERT INTO users(id,username,display_name,password_hash,is_master) VALUES (?,?,?,?,?)",
         [id, item.username, item.displayName, hash, item.master ? 1 : null],
       );
+      await setPolicyVersion(connection, id);
       await connection.execute("INSERT INTO user_roles(user_id,role_id) VALUES (?,?)", [
         id,
         item.role,

@@ -53,7 +53,9 @@ test("v5 preparation checks visitor state and migrates after backup without runn
     "visitor-migrations",
     "dist/profile",
   ])
-    await cp(join("backend", name), join(dir, "backend", name), { recursive: true });
+    await cp(join("backend", name), join(dir, "backend", name), {
+      recursive: true,
+    });
   await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
   const profile = require("../ops/profile-metadata.cjs");
   await writeFile(
@@ -76,9 +78,17 @@ test("v5 preparation checks visitor state and migrates after backup without runn
     calls.push(command);
     if (command.startsWith("access-log-")) throw new Error("Retired importer must not run");
     if (command === "status")
-      return { state: "complete", version: 4, migrationChecksums: database.migrationChecksums };
+      return {
+        state: "complete",
+        version: database.requiredMin,
+        migrationChecksums: database.migrationChecksums,
+      };
     if (command === "profile-status")
-      return { state: "complete", version: 1, migrationChecksums: profiles.migrationChecksums };
+      return {
+        state: "complete",
+        version: 1,
+        migrationChecksums: profiles.migrationChecksums,
+      };
     if (command === "visitor-migrate") migrated = true;
     if (command === "visitor-status")
       return {
@@ -89,7 +99,12 @@ test("v5 preparation checks visitor state and migrates after backup without runn
     return { ok: true };
   };
   const { prepareDatabase } = require("../ops/database-lifecycle.cjs");
-  const backup = { verified: true, profiles: true, sha256: "c".repeat(64), bytes: 100 };
+  const backup = {
+    verified: true,
+    profiles: true,
+    sha256: "c".repeat(64),
+    bytes: 100,
+  };
   await prepareDatabase({ root: dir }, release, { run, backupReceipt: backup });
   assert.ok(calls.indexOf("visitor-status") < calls.indexOf("visitor-migrate"));
   assert.ok(calls.includes("profile-migrate"));

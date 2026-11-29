@@ -3,7 +3,7 @@ const test = (name, fn) => nodeTest(name, { timeout: 60000 }, fn);
 import assert from "node:assert/strict";
 import { createProfileFixture } from "./helpers/profiles.mjs";
 
-const strong = "Mật khẩu mới 88";
+const strong = "Mật khẩu mới 88!";
 async function fixture(t) {
   const f = await createProfileFixture(t);
   const change = (body, token = f.user.accessToken, origin = f.config.allowedOrigins[0]) =>
@@ -29,31 +29,30 @@ async function fixture(t) {
   return { ...f, change, self, login, row };
 }
 
-test("a user changes the password, keeps this session and loses the others", async (t) => {
+test("a user changes the password, revokes every session", async (t) => {
   const f = await fixture(t),
     other = await f.login("user01", f.secrets.userPassword),
     before = await f.row();
   const changed = await f.change({ currentPassword: f.secrets.userPassword, newPassword: strong });
   assert.equal(changed.status, 200);
   const body = await changed.json();
-  assert.equal(body.username, "user01");
-  assert.equal(body.revision, before.revision + 1);
+  assert.deepEqual(body, { changed: true });
   assert.doesNotMatch(JSON.stringify(body), /password|hash/i);
-  assert.equal((await f.self(f.user.accessToken)).status, 200);
+  assert.equal((await f.self(f.user.accessToken)).status, 401);
   assert.equal((await f.self(other.accessToken)).status, 401);
   await assert.rejects(f.login("user01", f.secrets.userPassword));
   assert.ok((await f.login("user01", strong)).accessToken);
   const after = await f.row();
   assert.notEqual(after.password_hash, before.password_hash);
   assert.match(after.password_hash, /^\$2[aby]\$12\$/);
-  assert.equal(after.auth_version, before.auth_version);
+  assert.equal(after.auth_version, before.auth_version + 1);
   const [sessions] = await f.pool.query(
     "SELECT revoked_at,revoke_reason FROM refresh_token_sessions WHERE user_id=? ORDER BY created_at",
     [before.id],
   );
   assert.deepEqual(
     sessions.filter((s) => s.revoked_at).map((s) => s.revoke_reason),
-    ["password_changed"],
+    ["password_changed", "password_changed"],
   );
   const [audit] = await f.pool.query("SELECT * FROM audit_logs");
   const event = audit.filter((a) => a.action === "profile.password_change");
@@ -62,7 +61,7 @@ test("a user changes the password, keeps this session and loses the others", asy
   assert.equal(event[0].target_id, before.id);
   const metadata =
     typeof event[0].metadata === "string" ? JSON.parse(event[0].metadata) : event[0].metadata;
-  assert.deepEqual(metadata, { sessionCount: 1 });
+  assert.deepEqual(metadata, { sessionCount: 2 });
   const log = JSON.stringify(audit);
   for (const secret of [f.secrets.userPassword, strong, before.password_hash, after.password_hash])
     assert.ok(!log.includes(secret));
@@ -75,8 +74,8 @@ test("the master account changes its own password", async (t) => {
     f.master.accessToken,
   );
   assert.equal(changed.status, 200);
-  assert.equal((await changed.json()).isMaster, true);
-  assert.equal((await f.self(f.master.accessToken)).status, 200);
+  assert.deepEqual(await changed.json(), { changed: true });
+  assert.equal((await f.self(f.master.accessToken)).status, 401);
   await assert.rejects(f.login("admin", f.secrets.masterPassword));
   assert.ok((await f.login("admin", strong)).accessToken);
 });
@@ -94,18 +93,31 @@ test("a wrong current password changes nothing", async (t) => {
   assert.ok((await f.login("user01", f.secrets.userPassword)).accessToken);
 });
 
-test("the new password follows the account rule, is kept as typed and differs from the current one", async (t) => {
+test("the new password follows the account rule and is kept as typed", async (t) => {
   const f = await fixture(t),
     current = f.secrets.userPassword,
     before = await f.row();
-  for (const newPassword of ["short", "ấ".repeat(25), 12345678, null])
+  for (const newPassword of ["A7!short", "Ấ7!" + "ấ".repeat(24), "Mật khẩu mới 88", null])
     assert.equal((await f.change({ currentPassword: current, newPassword })).status, 400);
   assert.deepEqual(await f.row(), before);
-  const spaced = " mật khẩu ";
-  assert.equal(spaced.length, 10);
+  const spaced = " Mật khẩu 88! ";
   assert.equal((await f.change({ currentPassword: current, newPassword: spaced })).status, 200);
   await assert.rejects(f.login("user01", spaced.trim()));
   assert.ok((await f.login("user01", spaced)).accessToken);
+});
+
+test("self-change rejects a new password containing the account username", async (t) => {
+  const f = await fixture(t);
+  const before = await f.row();
+  const response = await f.change({
+    currentPassword: f.secrets.userPassword,
+    newPassword: "Sapphire-UsEr01!7",
+  });
+  assert.equal(response.status, 400);
+  const { error } = await response.json();
+  assert.equal(error.code, "INVALID_INPUT");
+  assert.equal(error.details[0].field, "newPassword");
+  assert.deepEqual(await f.row(), before);
 });
 
 test("the current password again, or an extra field, is refused", async (t) => {
@@ -163,7 +175,7 @@ test("the sixth attempt in 15 minutes is refused, also with the right password",
 test("two changes at the same moment: one wins, the other is refused", async (t) => {
   const f = await fixture(t),
     current = f.secrets.userPassword,
-    candidates = ["Lần thứ nhất 11", "Lần thứ hai 22"];
+    candidates = ["Lần thứ nhất 11!", "Lần thứ hai 22!"];
   const results = await Promise.all(
     candidates.map((newPassword) => f.change({ currentPassword: current, newPassword })),
   );
@@ -171,7 +183,7 @@ test("two changes at the same moment: one wins, the other is refused", async (t)
   const refused = results.find((r) => r.status !== 200);
   assert.equal(results.filter((r) => r.status === 200).length, 1);
   assert.ok(
-    ["409 REVISION_CONFLICT", "400 INVALID_CURRENT_PASSWORD"].includes(
+    ["409 REVISION_CONFLICT", "400 INVALID_CURRENT_PASSWORD", "401 UNAUTHENTICATED"].includes(
       `${refused.status} ${(await refused.json()).error.code}`,
     ),
   );

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AdminProvider } from "../../src/features/admin/services/context";
 import { createHttpAuthService } from "../../src/features/admin/accounts/auth/http-service";
@@ -57,27 +57,20 @@ test("the master account's own profile has the edit and avatar controls of any u
   query.clear();
 });
 
-test("a password change keeps unsaved profile edits and the next save uses the new revision", async () => {
+test("a password change posts credentials, signs out and shows the relogin notice", async () => {
   localStorage.clear();
   const sent: { path: string; method: string; body: unknown }[] = [];
-  let current = { ...profile, phone: null, avatarId: null };
   const client = createAdminHttp({
     origin: "http://localhost",
     refreshLock: immediateLock,
     fetch: async (input, init) => {
       const path = new URL(String(input)).pathname,
         method = init?.method ?? "GET";
-      if (path.endsWith("refresh")) return json({ ...grant("memory-user"), profile: current });
+      if (path.endsWith("refresh")) return json({ ...grant("memory-user"), profile });
       if (method !== "GET") {
         sent.push({ path, method, body: JSON.parse(String(init?.body ?? "null")) });
-        const body = sent[sent.length - 1].body as { displayName?: string };
-        current = {
-          ...current,
-          ...(path === "/api/profile" ? { displayName: body.displayName! } : {}),
-          revision: current.revision + 1,
-        };
       }
-      return json(current);
+      return json(profile);
     },
   });
   const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -91,33 +84,18 @@ test("a password change keeps unsaved profile edits and the next save uses the n
     </QueryClientProvider>,
   );
   expect(await screen.findByRole("heading", { name: "Đổi mật khẩu" })).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Tên hiển thị"), { target: { value: "Tên đang sửa" } });
   fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "old-pass-1" } });
-  fireEvent.change(screen.getByLabelText("Mật khẩu mới"), { target: { value: "new-pass-22" } });
+  fireEvent.change(screen.getByLabelText("Mật khẩu mới"), { target: { value: "AnToan123!@#" } });
   fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu mới"), {
-    target: { value: "new-pass-22" },
+    target: { value: "AnToan123!@#" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Đổi mật khẩu" }));
-  expect(
-    await screen.findByText("Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất."),
-  ).toBeInTheDocument();
-  expect(sent).toEqual([
-    {
-      path: "/api/profile/password",
-      method: "POST",
-      body: { currentPassword: "old-pass-1", newPassword: "new-pass-22" },
-    },
-  ]);
-  expect(screen.getByLabelText("Tên hiển thị")).toHaveValue("Tên đang sửa");
-  expect(screen.getByLabelText("Mật khẩu hiện tại")).toHaveValue("");
-  fireEvent.click(screen.getByRole("button", { name: "Lưu thông tin" }));
-  await waitFor(() => expect(sent).toHaveLength(2));
-  expect(sent[1]).toMatchObject({
-    path: "/api/profile",
-    method: "PATCH",
-    body: { displayName: "Tên đang sửa", revision: 2 },
+  expect(await screen.findByText("Đã đổi mật khẩu. Vui lòng đăng nhập lại.")).toBeInTheDocument();
+  expect(sent[0]).toEqual({
+    path: "/api/profile/password",
+    method: "POST",
+    body: { currentPassword: "old-pass-1", newPassword: "AnToan123!@#" },
   });
-  expect(await screen.findByText("Đã lưu hồ sơ")).toBeInTheDocument();
   view.unmount();
   query.clear();
 });

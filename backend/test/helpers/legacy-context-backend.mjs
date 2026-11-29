@@ -39,6 +39,10 @@ export async function legacyContextBackend(t) {
   return {
     sourceSha,
     createApp: require(join(dir, "dist/app.js")).createApp,
+    legacyIdentity: {
+      createAuthService: require(join(dir, "dist/auth/service.js")).createAuthService,
+      seedIdentity: require(join(dir, "dist/db/seed.js")).seedIdentity,
+    },
     collectVisitor: require(join(dir, "dist/visitors/collector.js")).collectVisitor,
   };
 }

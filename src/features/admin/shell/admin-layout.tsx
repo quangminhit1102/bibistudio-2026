@@ -71,8 +71,8 @@ export function AdminLayout() {
   );
   const home = allowed[0]?.items[0]?.path ?? "/admin/settings/profile";
   useEffect(() => {
-    if (session && ["/admin", "/admin/"].includes(pathname)) {
-      void navigate({ to: home as "/admin" });
+    if (session && ["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname)) {
+      void navigate({ to: home as "/admin", replace: true });
       return;
     }
     if (

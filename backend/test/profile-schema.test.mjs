@@ -11,7 +11,8 @@ import { migrateProfiles, profileSchemaStatus } from "../dist/profile/schema.js"
 const directory = resolve("backend/profile-migrations");
 
 test("profile migration preserves identity schema4, credentials/roles and old compiled backend behavior", async (t) => {
-  const f = await createAuthFixture(t);
+  const { createApp, legacyIdentity } = await legacyProfileBackend(t);
+  const f = await createAuthFixture(t, { legacyIdentity });
   const [[before]] = await f.pool.query("SELECT * FROM users WHERE username='user01'");
   await migrateProfiles(f.pool, directory);
   await migrateProfiles(f.pool, directory);
@@ -29,7 +30,6 @@ test("profile migration preserves identity schema4, credentials/roles and old co
     before.id,
   ]);
   await seedIdentity(f.pool, f.secrets);
-  const { createApp } = await legacyProfileBackend(t);
   const base = await serve(
     t,
     createApp(
@@ -109,9 +109,11 @@ test("profile migration fails closed on checksum/dirty history and explicitly re
 });
 
 test("legacy rollback fixture builds from pinned git history without a local artifact", async (t) => {
-  const f = await createAuthFixture(t);
+  const { createApp, legacyIdentity } = await legacyProfileBackend(t, {
+    fresh: true,
+  });
+  const f = await createAuthFixture(t, { legacyIdentity });
   await migrateProfiles(f.pool, directory);
-  const { createApp } = await legacyProfileBackend(t, { fresh: true });
   const base = await serve(
     t,
     createApp(

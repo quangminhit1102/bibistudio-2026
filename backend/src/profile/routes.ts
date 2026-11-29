@@ -18,7 +18,6 @@ export function profileRoutes(
   { pool, clock }: { pool: Pool; clock: Clock },
 ): Router {
   const router = Router();
-  const bytes = (max: number) => (value: string) => Buffer.byteLength(value, "utf8") <= max;
   router.use(authenticate(auth));
   router.get("/", async (req, res) => res.json(await service.getSelf(req.auth!)));
   router.patch("/", requireBrowserOrigin(config), async (req, res) => {
@@ -58,8 +57,11 @@ export function profileRoutes(
     const input = validate(
       z
         .object({
-          currentPassword: z.string().min(1).refine(bytes(72)),
-          newPassword: z.string().min(8).refine(bytes(72)),
+          currentPassword: z
+            .string()
+            .min(1)
+            .refine((value) => Buffer.byteLength(value, "utf8") <= 72),
+          newPassword: z.string(),
         })
         .strict(),
       req.body,

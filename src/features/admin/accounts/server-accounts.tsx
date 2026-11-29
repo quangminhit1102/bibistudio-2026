@@ -38,9 +38,10 @@ export function ServerAccounts() {
   const [dirty, setDirty] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [action, setAction] = useState<{ kind: "status" | "delete"; account: AccountDto } | null>(
-    null,
-  );
+  const [action, setAction] = useState<{
+    kind: "status" | "delete" | "unlock";
+    account: AccountDto;
+  } | null>(null);
   const allowed = (code: string) => canCode(runtime.session, code);
   const accounts = useQuery({
     queryKey: [
@@ -71,7 +72,11 @@ export function ServerAccounts() {
           </Link>
         ),
       },
-      { accessorKey: "displayName", header: "Tên hiển thị", enableSorting: false },
+      {
+        accessorKey: "displayName",
+        header: "Tên hiển thị",
+        enableSorting: false,
+      },
       {
         accessorKey: "email",
         header: "Email",
@@ -90,9 +95,15 @@ export function ServerAccounts() {
         header: "Trạng thái",
         enableSorting: false,
         cell: ({ row }) => (
-          <Badge tone={row.original.active ? "success" : "neutral"}>
-            {row.original.active ? "Hoạt động" : "Ngừng hoạt động"}
-          </Badge>
+          <>
+            <Badge tone={row.original.active ? "success" : "neutral"}>
+              {row.original.active ? "Hoạt động" : "Ngừng hoạt động"}
+            </Badge>
+            {(row.original.loginLock?.adminUnlockRequired ||
+              Date.parse(row.original.loginLock?.retryAt ?? "") > Date.now()) && (
+              <Badge tone="warning">Đã khóa đăng nhập</Badge>
+            )}
+          </>
         ),
       },
       {
@@ -109,6 +120,14 @@ export function ServerAccounts() {
               </Badge>
             );
           const items = [
+            ...(account.loginLock?.adminUnlockRequired && canCode(runtime.session, "account.unlock")
+              ? [
+                  {
+                    label: "Mở khóa đăng nhập",
+                    onSelect: () => setAction({ kind: "unlock", account }),
+                  },
+                ]
+              : []),
             ...(canCode(runtime.session, account.active ? "account.deactivate" : "account.activate")
               ? [
                   {
@@ -118,7 +137,12 @@ export function ServerAccounts() {
                 ]
               : []),
             ...(canCode(runtime.session, "account.delete")
-              ? [{ label: "Xóa tài khoản", onSelect: () => setAction({ kind: "delete", account }) }]
+              ? [
+                  {
+                    label: "Xóa tài khoản",
+                    onSelect: () => setAction({ kind: "delete", account }),
+                  },
+                ]
               : []),
           ];
           return items.length ? (
@@ -151,7 +175,12 @@ export function ServerAccounts() {
       <DataTable
         columns={columns}
         result={
-          accounts.data ?? { items: [], total: 0, page: state.page, pageSize: state.pageSize }
+          accounts.data ?? {
+            items: [],
+            total: 0,
+            page: state.page,
+            pageSize: state.pageSize,
+          }
         }
         state={state}
         onStateChange={setState}
@@ -184,7 +213,9 @@ export function ServerAccounts() {
                 setBusy(true);
                 try {
                   const saved = await api.create(draft);
-                  await cache.invalidateQueries({ queryKey: ["bibi-admin", "http-accounts"] });
+                  await cache.invalidateQueries({
+                    queryKey: ["bibi-admin", "http-accounts"],
+                  });
                   setDirty(false);
                   setOpen(false);
                   notice("Đã tạo tài khoản");
@@ -212,25 +243,32 @@ export function ServerAccounts() {
       <ConfirmDialog
         open={!!action}
         title={
-          action?.kind === "delete"
-            ? "Xóa tài khoản?"
-            : action?.account.active
-              ? "Ngừng hoạt động tài khoản?"
-              : "Kích hoạt tài khoản?"
+          action?.kind === "unlock"
+            ? "Mở khóa đăng nhập?"
+            : action?.kind === "delete"
+              ? "Xóa tài khoản?"
+              : action?.account.active
+                ? "Ngừng hoạt động tài khoản?"
+                : "Kích hoạt tài khoản?"
         }
         description={
-          action?.account.active
-            ? "Các phiên hiện tại sẽ được thu hồi nếu tài khoản bị xóa hoặc ngừng hoạt động."
-            : "Xác nhận thay đổi trạng thái tài khoản này."
+          action?.kind === "unlock"
+            ? `Đặt lại số lần đăng nhập sai cho ${action.account.username}.`
+            : action?.account.active
+              ? "Các phiên hiện tại sẽ được thu hồi nếu tài khoản bị xóa hoặc ngừng hoạt động."
+              : "Xác nhận thay đổi trạng thái tài khoản này."
         }
         onCancel={() => setAction(null)}
         onConfirm={async () => {
           if (!action) return;
           try {
             if (action.kind === "delete") await api.remove(action.account);
+            else if (action.kind === "unlock") await api.unlock(action.account);
             else await api.setActive(action.account, !action.account.active);
             setAction(null);
-            await cache.invalidateQueries({ queryKey: ["bibi-admin", "http-accounts"] });
+            await cache.invalidateQueries({
+              queryKey: ["bibi-admin", "http-accounts"],
+            });
             notice("Đã cập nhật tài khoản");
           } catch (error) {
             void accounts.refetch();

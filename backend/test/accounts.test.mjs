@@ -2,6 +2,39 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAccountFixture } from "./helpers/accounts.mjs";
 
+test("account creation rejects a password containing the normalized username", async (t) => {
+  const { request } = await createAccountFixture(t);
+  const created = await request("/api/accounts", "POST", {
+    username: " NewMember ",
+    displayName: "Khách kiểm thử",
+    password: "Strong-newmember!99",
+  });
+  assert.equal(created.status, 400);
+  assert.equal(created.body.error.code, "INVALID_INPUT");
+  assert.equal(created.body.error.details[0].field, "password");
+  const users = await request("/api/accounts?search=newmember");
+  assert.equal(users.body.total, 0);
+});
+
+test("admin resets validate against the existing or simultaneously assigned username", async (t) => {
+  const { request, auth, pool, secrets } = await createAccountFixture(t);
+  const [[user]] = await pool.query("SELECT id FROM users WHERE username='user01'");
+  const grant = await auth.login({ username: "user01", password: secrets.userPassword });
+  for (const patch of [
+    { password: "Sapphire-uSeR01!7" },
+    { username: "newmember", password: "Sapphire-NeWMeMBeR!7" },
+  ]) {
+    const reset = await request(`/api/accounts/${user.id}`, "PUT", { revision: 1, ...patch });
+    assert.equal(reset.status, 400);
+    assert.equal(reset.body.error.code, "INVALID_INPUT");
+    assert.equal(reset.body.error.details[0].field, "password");
+  }
+  const current = await request(`/api/accounts/${user.id}`);
+  assert.equal(current.body.revision, 1);
+  assert.equal(current.body.username, "user01");
+  await auth.authenticate(grant.accessToken);
+});
+
 test("account CRUD, revisions, activation and normalized username uniqueness use safe DTOs", async (t) => {
   const { request, auth } = await createAccountFixture(t);
   const created = await request("/api/accounts", "POST", {

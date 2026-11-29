@@ -21,6 +21,11 @@ import { root, isMain } from "./runtime.mjs";
 import { prepareCountryDataset } from "./prepare-geoip.mjs";
 const execute = promisify(execFile);
 const require = createRequire(import.meta.url);
+
+export function generateLocalSeedPassword() {
+  return randomBytes(18).toString("hex") + "Aa7!";
+}
+
 export async function prepareLocalAccessLogs(
   baseDirectory = join(root, ".superpowers/local-access-logs"),
 ) {
@@ -34,7 +39,10 @@ export async function prepareLocalAccessLogs(
   const example =
     '203.0.113.10 - - [01/Jan/2026:07:00:00 +0700] "GET /products/local-example HTTP/1.1" 200 123 "-" "LocalExampleBrowser/1.0"\n';
   try {
-    await writeFile(file, gzipSync(Buffer.from(example)), { flag: "wx", mode: 0o600 });
+    await writeFile(file, gzipSync(Buffer.from(example)), {
+      flag: "wx",
+      mode: 0o600,
+    });
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
   }
@@ -43,7 +51,10 @@ export async function prepareLocalAccessLogs(
     [domainAlias + "-ssl_log", example],
   ]) {
     try {
-      await writeFile(join(currentDirectory, name), text, { flag: "wx", mode: 0o600 });
+      await writeFile(join(currentDirectory, name), text, {
+        flag: "wx",
+        mode: 0o600,
+      });
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
     }
@@ -69,7 +80,9 @@ async function saveEnv(path, before, values) {
     .filter(([key, value]) => before.values[key] !== value)
     .map(([key, value]) => `${key}=${JSON.stringify(value)}`);
   if (added.length)
-    await writeFile(path, `${before.text.trimEnd()}\n${added.join("\n")}\n`, { mode: 0o600 });
+    await writeFile(path, `${before.text.trimEnd()}\n${added.join("\n")}\n`, {
+      mode: 0o600,
+    });
 }
 export async function ensureLocalMysql({ create = false } = {}) {
   const executable =
@@ -187,11 +200,11 @@ export async function setupLocalDatabase() {
     MASTER_ADMIN_PASSWORD:
       beforeMigration.values.MASTER_ADMIN_PASSWORD ||
       configured.MASTER_ADMIN_PASSWORD ||
-      randomBytes(18).toString("hex"),
+      generateLocalSeedPassword(),
     SEED_USER_PASSWORD:
       beforeMigration.values.SEED_USER_PASSWORD ||
       configured.SEED_USER_PASSWORD ||
-      randomBytes(18).toString("hex"),
+      generateLocalSeedPassword(),
   };
   await mkdir(join(root, ".superpowers"), { recursive: true });
   const rootPath = join(root, ".superpowers/local-db-root.env");
@@ -279,7 +292,10 @@ export async function setupLocalDatabase() {
   const { readDbConfig } = require("../backend/dist/config.js");
   const { readAccessLogConfig } = require("../backend/dist/access-logs/config.js");
   const { syncAccessLogs } = require("../backend/dist/access-logs/sync-service.js");
-  const runtimePool = createDbPool({ ...readDbConfig(runtimeEnv), connectionLimit: 1 });
+  const runtimePool = createDbPool({
+    ...readDbConfig(runtimeEnv),
+    connectionLimit: 1,
+  });
   try {
     const receipt = await syncAccessLogs({
       pool: runtimePool,

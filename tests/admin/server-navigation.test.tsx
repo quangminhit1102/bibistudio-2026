@@ -95,7 +95,10 @@ test("no-role session can open its own profile and gets a usable home destinatio
     </QueryClientProvider>,
   );
   await vi.waitFor(() =>
-    expect(router.navigate).toHaveBeenCalledWith({ to: "/admin/settings/profile" }),
+    expect(router.navigate).toHaveBeenCalledWith({
+      to: "/admin/settings/profile",
+      replace: true,
+    }),
   );
   router.pathname = "/admin/settings/profile";
   view.rerender(

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { hashPassword } from "../auth/password";
+import { setPolicyVersion } from "../auth/password-change";
+import { assertPasswordPolicy } from "../auth/password-policy";
 import { withTransaction } from "./transaction";
 export const PROBE_USERNAME = "bibi_release_probe";
 
@@ -22,11 +24,13 @@ export async function seedProbeIdentity(pool: Pool, password: string): Promise<v
       [PROBE_USERNAME],
     );
     if (rows.length) return;
+    assertPasswordPolicy(password, PROBE_USERNAME);
     const id = randomUUID();
     await connection.execute(
       "INSERT INTO users(id,username,display_name,password_hash) VALUES (?,?,?,?)",
       [id, PROBE_USERNAME, "Kiểm tra phát hành", await hashPassword(password)],
     );
+    await setPolicyVersion(connection, id);
     await connection.execute(
       "INSERT INTO audit_logs(action,target_type,target_id) VALUES ('identity.probe_bootstrap','account',?)",
       [id],
