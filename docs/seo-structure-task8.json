@@ -1,7 +1,7 @@
 {
   "status": "FAIL",
   "literalComparison": true,
-  "head": "77137a714a73fd9c3255a7e13974f362d4b5951b",
+  "head": "ac29dd5e62b410b76502b64c844955162265c236",
   "sourcePins": [
     {
       "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
@@ -121,9 +121,9 @@
       "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db"
     },
     {
-      "sourceSha": "77137a714a73fd9c3255a7e13974f362d4b5951b",
-      "releaseId": "local-77137a714a73fd9c3255a7e13974f362d4b5951b",
-      "shellSha256": "0fabd6bcda70aa1d01890ee3c86bcd1263ee782929010ae8faa1d4584750ae01",
+      "sourceSha": "ac29dd5e62b410b76502b64c844955162265c236",
+      "releaseId": "local-ac29dd5e62b410b76502b64c844955162265c236",
+      "shellSha256": "72c16ab3fd186207a871d21b5eaac9d94f8559ad69fabb8a30c8201565136944",
       "media": {
         "assets/hero-desk-BbNxhM52.jpg": "18ff6588c120c84484d3d99af7ffaa023130acb46149954175ca6dc4177f3441",
         "assets/illustrated-postcard-collection-Bd6UHtwJ.webp": "1c580ec32b02699383b740ad2c969308b80878ce845f927b0534edc7e32ae500",
@@ -258,7 +258,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "d05ce017abb6eb875ca8f6e227b9f5816230d111e0941c2f59239e4589bdc0e5"
+        "2b94410f18c1d54e52457f0a0741e8ab457361e1029d513a8708ae8f790c663d"
       ]
     },
     {
@@ -275,7 +275,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "c62d457fbe2e143d734b453dec126a4491957a7968847036dbac88ffafcf0730"
+        "d876f171bf42e9be8448e1bb5d7a26e0fd6742acb386b884a0a025b0af73f854"
       ]
     },
     {
@@ -292,7 +292,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "37adf9aad588efe75a08a1f0270fb6717c9b50e83f3c0a01b05937e9de54480e"
+        "4bbe3b183c42f6e4036dde2fdef64957026f03446b020df40a9b0244e54a7620"
       ]
     },
     {
@@ -309,7 +309,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "8178cf96f89f42b026778045967421b60988949da1f03f62a5039d0081a430e2"
+        "1e8802d8a50a1cb474870ff64889eeded94e20105a10745273f1540f74c6a86f"
       ]
     },
     {
@@ -326,7 +326,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "bf7581c9c804b7ca212373e242c975f6ae30bbfedb662d8cf9b15bf5a691825f"
+        "f3a5361e4c12ed1ff10ab303a64c248f8dd4a2703329c66a4ff8cdf93271b594"
       ]
     },
     {
@@ -343,7 +343,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "a3cd0c61834ffd872d2969b8452bc41d24385e5293e5da351b1b5b79d2a46e35"
+        "0aef930eebb27e3cacaffa07ab9153977348316a556d001d4c9727e03d0a7e9a"
       ]
     },
     {
@@ -360,7 +360,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "d3482024d03f36ade9515b700e040cca800c3cf2f4384e0bd7c6fbb0a19edf9a"
+        "160815d7906f92953dff19bcf2e87d278cfbea4158fa75e41713666c4ab1d8d7"
       ]
     },
     {
@@ -377,7 +377,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "16aadcadf941ee83294f977022a62ad53d8d01c249244efccf75f3d9579823c6"
+        "8768e1182fc54102c70e18266edf0072ba149da48a2c6a24f01f4a383444571e"
       ]
     },
     {
@@ -394,7 +394,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "7705b5f48be6f3cd7e7919d19ed713ff43fd770852c3d7a51b068a71b8e8c9cf"
+        "adba5e8a81ac79c26e4e5c3090a94f2aa40a5369f4bb6ba2c79bdeef24dac48c"
       ]
     },
     {
@@ -411,7 +411,7 @@
       "candidateShellPreserved": true,
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
-        "19ec250fcbf7a80c73fd9ff8d76f87e8d78298be0fd8de928248f2ca4ee34043"
+        "3118a88a48bf6d675020f6c09aee667f09bfb9c25a14655bdc7af8b7f37092c7"
       ]
     }
   ],
@@ -419,23 +419,12 @@
   "changedSourceFiles": [
     "public/.htaccess",
     "public/robots.txt",
-    "src/features/admin/accounts/account-form.tsx",
-    "src/features/admin/accounts/http-api.ts",
-    "src/features/admin/accounts/pages/login.tsx",
-    "src/features/admin/accounts/password-form.tsx",
-    "src/features/admin/accounts/password-requirements.ts",
-    "src/features/admin/accounts/profile-api.ts",
-    "src/features/admin/accounts/server-accounts.tsx",
-    "src/features/admin/accounts/server-profile.tsx",
     "src/features/admin/content/rich-content.ts",
-    "src/features/admin/shell/admin-layout.tsx",
-    "src/lib/admin-http.ts",
     "src/lib/content-html.ts",
     "src/lib/seo-handoff.ts",
     "src/lib/seo.ts",
     "src/main.tsx",
     "src/platform/site-contract.ts",
-    "src/routeTree.gen.ts",
     "src/routes/__root.tsx",
     "src/routes/about.tsx",
     "src/routes/blog.$slug.tsx",
@@ -450,33 +439,12 @@
   "outsideSourceBoundary": [
     "public/.htaccess",
     "public/robots.txt",
-    "src/features/admin/accounts/account-form.tsx",
-    "src/features/admin/accounts/http-api.ts",
-    "src/features/admin/accounts/pages/login.tsx",
-    "src/features/admin/accounts/password-form.tsx",
-    "src/features/admin/accounts/password-requirements.ts",
-    "src/features/admin/accounts/profile-api.ts",
-    "src/features/admin/accounts/server-accounts.tsx",
-    "src/features/admin/accounts/server-profile.tsx",
     "src/features/admin/content/rich-content.ts",
-    "src/features/admin/shell/admin-layout.tsx",
-    "src/lib/admin-http.ts",
     "src/lib/content-html.ts",
-    "src/platform/site-contract.ts",
-    "src/routeTree.gen.ts"
+    "src/platform/site-contract.ts"
   ],
   "outsideRuntimeChanges": [
-    "src/features/admin/accounts/account-form.tsx",
-    "src/features/admin/accounts/http-api.ts",
-    "src/features/admin/accounts/pages/login.tsx",
-    "src/features/admin/accounts/password-form.tsx",
-    "src/features/admin/accounts/password-requirements.ts",
-    "src/features/admin/accounts/profile-api.ts",
-    "src/features/admin/accounts/server-accounts.tsx",
-    "src/features/admin/accounts/server-profile.tsx",
     "src/features/admin/content/rich-content.ts",
-    "src/features/admin/shell/admin-layout.tsx",
-    "src/lib/admin-http.ts",
     "src/lib/content-html.ts"
   ],
   "routeRuntimeChecks": [
@@ -523,8 +491,8 @@
   ],
   "note": "No hashed URL normalization: different script/modulepreload URLs fail literal render-head equality. Route source differences still require head-only AST review; listed outside-boundary files are not silently approved.",
   "raw": {
-    "path": ".superpowers/sdd/2026-11-29-seo-performance/task-8-structure-before.json",
-    "sha256": "30a55a2d7556c36d5cb0f1f454aece8f152174c11951a13d5a279aa52225b621"
+    "path": ".superpowers/sdd/2026-11-29-seo-performance/task-8-structure-merged.json",
+    "sha256": "55270ca6dbecb51c3571c4a77ead3d94fe513f0b9967432d37bcd4b91495ec53"
   },
   "headResources": [
     [
@@ -836,7 +804,7 @@
         "tag": "script",
         "attributes": {
           "crossorigin": "",
-          "src": "/assets/cpanel-3WTYWRqv.js",
+          "src": "/assets/cpanel-_HIZMlQC.js",
           "type": "module"
         },
         "text": ""
@@ -1087,5 +1055,22 @@
     ]
   ],
   "cssFiles": 9,
-  "jsFiles": [224, 221]
+  "jsFiles": [224, 222],
+  "conservativeRouteFlagAdjudication": [
+    {
+      "path": "src/routes/blog.index.tsx",
+      "onlyRemovedHeadMetadataBindings": true,
+      "note": "The conservative identifier counter includes property-name uses. Removing exactly the old title/description t(*.metaTitle/metaDescription) bindings from normalized baseline makes it identical to normalized candidate; components/loaders are unchanged."
+    },
+    {
+      "path": "src/routes/collections.index.tsx",
+      "onlyRemovedHeadMetadataBindings": true,
+      "note": "The conservative identifier counter includes property-name uses. Removing exactly the old title/description t(*.metaTitle/metaDescription) bindings from normalized baseline makes it identical to normalized candidate; components/loaders are unchanged."
+    },
+    {
+      "path": "src/routes/products.index.tsx",
+      "onlyRemovedHeadMetadataBindings": true,
+      "note": "The conservative identifier counter includes property-name uses. Removing exactly the old title/description t(*.metaTitle/metaDescription) bindings from normalized baseline makes it identical to normalized candidate; components/loaders are unchanged."
+    }
+  ]
 }

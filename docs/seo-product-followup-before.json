@@ -643,5 +643,22 @@
       "sha256": "4cc2a67f4bcb30a82f25c53414ddcdf1125f56873d9472d5632e17e51a7ee376"
     }
   ],
-  "conclusion": "Gap not reproduced; no app/head/server fix. Exact Lantern graph discontinuity trigger remains unverified."
+  "conclusion": "Initial capture: gap not reproduced; no app/head/server fix. Subsequent offline model diagnosis is in docs/seo-product-lantern-cause.json; the physical event-coalescence trigger remains unisolated.",
+  "laterPolicyAudit": {
+    "capturePredatesGuard": true,
+    "rejected": [
+      {
+        "role": "baseline",
+        "run": 4,
+        "benchmarkIndex": 1658,
+        "failure": "benchmarkIndex outside perf-research reference ±25%: 1658"
+      },
+      {
+        "role": "candidate",
+        "run": 4,
+        "benchmarkIndex": 2015,
+        "failure": "Paired benchmarkIndex differs by >20%: 1.215319662243667"
+      }
+    ]
+  }
 }

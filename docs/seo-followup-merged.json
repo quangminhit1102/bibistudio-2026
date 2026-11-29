@@ -1,0 +1,2588 @@
+{
+  "status": "INCOMPLETE_BENCHMARK_VALIDATION",
+  "sources": [
+    {
+      "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      "releaseId": "local-a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db"
+    },
+    {
+      "sourceSha": "ac29dd5e62b410b76502b64c844955162265c236",
+      "releaseId": "local-ac29dd5e62b410b76502b64c844955162265c236",
+      "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db"
+    }
+  ],
+  "audits": 128,
+  "rejectedRuns": 8,
+  "fullyValidatedCells": 12,
+  "benchmarkReference": {
+    "mobile": 2219,
+    "desktop": 2221.5,
+    "referenceWindowPercent": 25,
+    "maxPairRatio": 1.2,
+    "changedAfterCollection": false
+  },
+  "settings": {
+    "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d": {
+      "formFactor": "mobile",
+      "throttling": {
+        "rttMs": 150,
+        "throughputKbps": 1638.4,
+        "requestLatencyMs": 562.5,
+        "downloadThroughputKbps": 1474.5600000000002,
+        "uploadThroughputKbps": 675,
+        "cpuSlowdownMultiplier": 4
+      },
+      "screenEmulation": {
+        "mobile": true,
+        "width": 412,
+        "height": 823,
+        "deviceScaleFactor": 1.75,
+        "disabled": false
+      },
+      "throttlingMethod": "simulate"
+    },
+    "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae": {
+      "formFactor": "desktop",
+      "throttling": {
+        "rttMs": 40,
+        "throughputKbps": 10240,
+        "requestLatencyMs": 0,
+        "downloadThroughputKbps": 0,
+        "uploadThroughputKbps": 0,
+        "cpuSlowdownMultiplier": 1
+      },
+      "screenEmulation": {
+        "mobile": false,
+        "width": 1350,
+        "height": 940,
+        "deviceScaleFactor": 1,
+        "disabled": false
+      },
+      "throttlingMethod": "simulate"
+    }
+  },
+  "attempts": [
+    {
+      "path": "/",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1821,
+      "pairedBenchmarkIndex": 1860.5,
+      "pairedBenchmarkRatio": 1.0216913783635366,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-mobile-baseline-r1-a1.json",
+        "sha256": "931c8d6f583c2809261fc38fdb74f073386c0446cb36216689eaf3eabcead8df"
+      }
+    },
+    {
+      "path": "/",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1860.5,
+      "pairedBenchmarkIndex": 1821,
+      "pairedBenchmarkRatio": 1.0216913783635366,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-mobile-candidate-r1-a1.json",
+        "sha256": "cab1aa166db50c1f806bf068c51f78e2d401574ee4a76b8bc7b4cab0ebeae80a"
+      }
+    },
+    {
+      "path": "/",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1847.5,
+      "pairedBenchmarkIndex": 1979,
+      "pairedBenchmarkRatio": 1.0711772665764547,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-mobile-candidate-r2-a1.json",
+        "sha256": "a5cf25cd3c521e9a2284c14727d4fc4cd1311e814bdec108341e7c3a2f050d6d"
+      }
+    },
+    {
+      "path": "/",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1979,
+      "pairedBenchmarkIndex": 1847.5,
+      "pairedBenchmarkRatio": 1.0711772665764547,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-mobile-baseline-r2-a1.json",
+        "sha256": "1c3b36dcb55353bad7754b6e0d45f4c8264ef7364b1824c4e044388944bc0da9"
+      }
+    },
+    {
+      "path": "/",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1997,
+      "pairedBenchmarkIndex": 1849,
+      "pairedBenchmarkRatio": 1.0800432666306112,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-mobile-baseline-r3-a1.json",
+        "sha256": "d172d48226dfb80b0ff3d138373d17ceb32f80a64dcbc78a5beff9126f9b7455"
+      }
+    },
+    {
+      "path": "/",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1849,
+      "pairedBenchmarkIndex": 1997,
+      "pairedBenchmarkRatio": 1.0800432666306112,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-mobile-candidate-r3-a1.json",
+        "sha256": "762921608e1e383a49217bdd61a41c74da999478eb910a8f9c7a7200a1f311f9"
+      }
+    },
+    {
+      "path": "/",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1664.5,
+      "pairedBenchmarkIndex": 1937.5,
+      "pairedBenchmarkRatio": 1.164013217182337,
+      "ownCheckPassed": false,
+      "pairValidated": false,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1664.5",
+      "rawReport": {
+        "file": "0-desktop-baseline-r1-a1.json",
+        "sha256": "3eb330186aa75d7d0d70853fba61cd33b31a14e1fa728d11e699347ece037ff9"
+      }
+    },
+    {
+      "path": "/",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1937.5,
+      "pairedBenchmarkIndex": 1664.5,
+      "pairedBenchmarkRatio": 1.164013217182337,
+      "ownCheckPassed": true,
+      "pairValidated": false,
+      "failure": null,
+      "rawReport": {
+        "file": "0-desktop-candidate-r1-a1.json",
+        "sha256": "ffe4ed52c4513a71da30746671e0745de3e42655321f24a5bd6f851870d923da"
+      }
+    },
+    {
+      "path": "/",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1902.5,
+      "pairedBenchmarkIndex": 1728,
+      "pairedBenchmarkRatio": 1.1009837962962963,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-desktop-candidate-r2-a1.json",
+        "sha256": "7d387025516e3341e6d1be20636b5f0ecd1ec35b76e4f8610b61996a5cb62469"
+      }
+    },
+    {
+      "path": "/",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1728,
+      "pairedBenchmarkIndex": 1902.5,
+      "pairedBenchmarkRatio": 1.1009837962962963,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-desktop-baseline-r2-a1.json",
+        "sha256": "e3eb05b103c673a12f1725fe6b0230d0605dcb66d4341354fed70a2b5755bcaa"
+      }
+    },
+    {
+      "path": "/",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1854.5,
+      "pairedBenchmarkIndex": 1904.5,
+      "pairedBenchmarkRatio": 1.0269614451334592,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-desktop-baseline-r3-a1.json",
+        "sha256": "3066499a6d63a33d6292fced886b3796a8c6c601e9d2750e78640d41886478f7"
+      }
+    },
+    {
+      "path": "/",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1904.5,
+      "pairedBenchmarkIndex": 1854.5,
+      "pairedBenchmarkRatio": 1.0269614451334592,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "0-desktop-candidate-r3-a1.json",
+        "sha256": "76176d0c101dead41ca9ecd91500cd40e8ee9c09eb5f7ca0e9d95a555abac0f8"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1800,
+      "pairedBenchmarkIndex": 1739.5,
+      "pairedBenchmarkRatio": 1.0347801092267892,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-mobile-baseline-r1-a1.json",
+        "sha256": "6ec6344e2c9e21d1d7fdc9d04ae85a64bffa96777d763ccef8063033b23048dd"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1739.5,
+      "pairedBenchmarkIndex": 1800,
+      "pairedBenchmarkRatio": 1.0347801092267892,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-mobile-candidate-r1-a1.json",
+        "sha256": "e857fac374b17140fd4f83a7554680a338cf0429c145c853f7bc3da76c06c916"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2000.5,
+      "pairedBenchmarkIndex": 1767.5,
+      "pairedBenchmarkRatio": 1.1318246110325318,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-mobile-candidate-r2-a1.json",
+        "sha256": "ecf4af56078b1f6f90d6f104ccc00524c6edd52897863f4a1b4ad04a6a053647"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1767.5,
+      "pairedBenchmarkIndex": 2000.5,
+      "pairedBenchmarkRatio": 1.1318246110325318,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-mobile-baseline-r2-a1.json",
+        "sha256": "38d6e419eeefe361f744c7e74544e44a9d0fd4984ebbd46009cb3dfadfc2d849"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1973,
+      "pairedBenchmarkIndex": 1826,
+      "pairedBenchmarkRatio": 1.0805038335158816,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-mobile-baseline-r3-a1.json",
+        "sha256": "e1bbad376731fd8196586bc91a481a6d58c9d7995c6c6e8f1b9b17120a42c229"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1826,
+      "pairedBenchmarkIndex": 1973,
+      "pairedBenchmarkRatio": 1.0805038335158816,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-mobile-candidate-r3-a1.json",
+        "sha256": "8023720bf8b2d0e6077961366b7958e597f435c7d96b705a6107f78930a67b75"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1871,
+      "pairedBenchmarkIndex": 1965.5,
+      "pairedBenchmarkRatio": 1.0505077498663815,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-desktop-baseline-r1-a1.json",
+        "sha256": "db7625942a0f09893762ada088f733d9ef0f04848e10f583a24436eef4bce1c3"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1965.5,
+      "pairedBenchmarkIndex": 1871,
+      "pairedBenchmarkRatio": 1.0505077498663815,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-desktop-candidate-r1-a1.json",
+        "sha256": "32563fb37e5ada76ebed7a150452fd7a15f448db6562be0e9b05510c980e5e6e"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2027,
+      "pairedBenchmarkIndex": 1880,
+      "pairedBenchmarkRatio": 1.0781914893617022,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-desktop-candidate-r2-a1.json",
+        "sha256": "bbb91e0e858c44daecd2ea34890fcb93b0f00e5b220c9eb0924176239543e0ba"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1880,
+      "pairedBenchmarkIndex": 2027,
+      "pairedBenchmarkRatio": 1.0781914893617022,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-desktop-baseline-r2-a1.json",
+        "sha256": "c4db2f85d41f24e3ee8b9e851da00d780406982b6b396df0b9d8b1133f72426d"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1699.5,
+      "pairedBenchmarkIndex": 1753.5,
+      "pairedBenchmarkRatio": 1.031774051191527,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-desktop-baseline-r3-a1.json",
+        "sha256": "244315af8ef1d73f1a4f2096ab2872e4a1c27388453f0fa1866b4c0fc1ba36f4"
+      }
+    },
+    {
+      "path": "/products",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1753.5,
+      "pairedBenchmarkIndex": 1699.5,
+      "pairedBenchmarkRatio": 1.031774051191527,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "1-desktop-candidate-r3-a1.json",
+        "sha256": "3f1c3115da640e74830c061c8e741f7ab7efe888d9027558fc20fc56ceccd5b9"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1943.5,
+      "pairedBenchmarkIndex": 1960.5,
+      "pairedBenchmarkRatio": 1.0087471057370723,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-mobile-baseline-r1-a1.json",
+        "sha256": "69bb4da539baf05cd6d981f3a50f335fc8f05dfad48d6076313a25d5a32da5d7"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1960.5,
+      "pairedBenchmarkIndex": 1943.5,
+      "pairedBenchmarkRatio": 1.0087471057370723,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-mobile-candidate-r1-a1.json",
+        "sha256": "7f1b8b7e0fb38ae190d4c6f73e0629abb3f380e46fb224fd4bfb96d5bd9432cc"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1959.5,
+      "pairedBenchmarkIndex": 1933.5,
+      "pairedBenchmarkRatio": 1.013447116627877,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-mobile-candidate-r2-a1.json",
+        "sha256": "32ea67bc9bb9a2710b542cc9509ed6a6a13a67857aa298c491185a6f171cf473"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1933.5,
+      "pairedBenchmarkIndex": 1959.5,
+      "pairedBenchmarkRatio": 1.013447116627877,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-mobile-baseline-r2-a1.json",
+        "sha256": "c241aa00852c30777c227214eac0e837c9089938daa8c86dedcaa5d78d9e5f5b"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1720.5,
+      "pairedBenchmarkIndex": 2015.5,
+      "pairedBenchmarkRatio": 1.1714617843650101,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-mobile-baseline-r3-a1.json",
+        "sha256": "cb9ce8a92c37553d9ada392272ecb473d9f4e8e78ba4a8e1fe5974fa8e303f3a"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2015.5,
+      "pairedBenchmarkIndex": 1720.5,
+      "pairedBenchmarkRatio": 1.1714617843650101,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-mobile-candidate-r3-a1.json",
+        "sha256": "73a9a683b65399b851c0bb5371336d8f08ee32a274032e254cb2ee180eb5d8cb"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1893.5,
+      "pairedBenchmarkIndex": 1746,
+      "pairedBenchmarkRatio": 1.0844788087056128,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-desktop-baseline-r1-a1.json",
+        "sha256": "f0e6be466031c262c086aec3b7c3d25393e2c0ed291f8dd2afbec1aa4d710e1c"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1746,
+      "pairedBenchmarkIndex": 1893.5,
+      "pairedBenchmarkRatio": 1.0844788087056128,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-desktop-candidate-r1-a1.json",
+        "sha256": "adbe3329d261d4775e782967eac436615e4d4fb093d25a290d50e49e0771a14d"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2016.5,
+      "pairedBenchmarkIndex": 1911,
+      "pairedBenchmarkRatio": 1.0552066980638408,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-desktop-candidate-r2-a1.json",
+        "sha256": "a17edb0b41bee114d367f37a6613c47b5bf64142bf7ea3b3e5676ea84b2b2eba"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1911,
+      "pairedBenchmarkIndex": 2016.5,
+      "pairedBenchmarkRatio": 1.0552066980638408,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-desktop-baseline-r2-a1.json",
+        "sha256": "333496028e991ba7d16dc194a815a23d8327870f08e6b9c97e9c80e08b96b6bb"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1939,
+      "pairedBenchmarkIndex": 2024.5,
+      "pairedBenchmarkRatio": 1.0440948942753996,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-desktop-baseline-r3-a1.json",
+        "sha256": "36a1dda72f77052bd6597ee7e6ea2fc4cecf305f6b88c9f603eb746218f63a91"
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2024.5,
+      "pairedBenchmarkIndex": 1939,
+      "pairedBenchmarkRatio": 1.0440948942753996,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "2-desktop-candidate-r3-a1.json",
+        "sha256": "3c923695ca8d996662dccb548e60ae670a60f44497818c43e2bb1f5f3566dcc8"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1719.5,
+      "pairedBenchmarkIndex": 1845.5,
+      "pairedBenchmarkRatio": 1.073277115440535,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-baseline-r1-a1.json",
+        "sha256": "4f4d48810708d07c5131704976dbea61563c22fb0887e51ca5e5a5b603e83771"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1845.5,
+      "pairedBenchmarkIndex": 1719.5,
+      "pairedBenchmarkRatio": 1.073277115440535,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-candidate-r1-a1.json",
+        "sha256": "fbf0faa44bf78a8f235d00a48d35ec1ecc5d24fdfd37b6762893b7653b131116"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1956.5,
+      "pairedBenchmarkIndex": 2010.5,
+      "pairedBenchmarkRatio": 1.027600306670074,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-candidate-r2-a1.json",
+        "sha256": "e30911c205738596916927b21b6b87f928e7c56f7993fcb7a3d129310aebad08"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2010.5,
+      "pairedBenchmarkIndex": 1956.5,
+      "pairedBenchmarkRatio": 1.027600306670074,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-baseline-r2-a1.json",
+        "sha256": "bb4b952408b14821ab2e00eea3a4cd2e666cf6a0fa7b6ac1dc22b2265bc042a5"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1969,
+      "pairedBenchmarkIndex": 1804.5,
+      "pairedBenchmarkRatio": 1.0911609864228318,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-baseline-r3-a1.json",
+        "sha256": "7e6bae258023d46b5cc989b8242d7fccb65345c649ac7813232337d9da2b666c"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1804.5,
+      "pairedBenchmarkIndex": 1969,
+      "pairedBenchmarkRatio": 1.0911609864228318,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-candidate-r3-a1.json",
+        "sha256": "e42012c95fb4acd9bf1f6f7e9b9c7a1937519baf35577d4ed892edacda286694"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 4,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1711,
+      "pairedBenchmarkIndex": 1854.5,
+      "pairedBenchmarkRatio": 1.0838690824079487,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-candidate-r4-a1.json",
+        "sha256": "a840f776c82ea00211dc2131910638cc850b25234f5df1b4b7efcc16a4af5489"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 4,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1854.5,
+      "pairedBenchmarkIndex": 1711,
+      "pairedBenchmarkRatio": 1.0838690824079487,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-baseline-r4-a1.json",
+        "sha256": "f8ec14f52eddbcf1a2d87ccf7fbf9f9dc6915811977e7199083afb587af894ac"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 5,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1545,
+      "pairedBenchmarkIndex": 1718.5,
+      "pairedBenchmarkRatio": 1.1122977346278318,
+      "ownCheckPassed": false,
+      "pairValidated": false,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1545",
+      "rawReport": {
+        "file": "3-mobile-baseline-r5-a1.json",
+        "sha256": "42688c37178b5be5e640b337eefc3e957c25485c255566bb2a53fb9f45b2db34"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 5,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1718.5,
+      "pairedBenchmarkIndex": 1545,
+      "pairedBenchmarkRatio": 1.1122977346278318,
+      "ownCheckPassed": true,
+      "pairValidated": false,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-candidate-r5-a1.json",
+        "sha256": "1760a67195fabbd80dc77552db47fea1cdb1cc010bf247638d98688eeeefe534"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 6,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1935,
+      "pairedBenchmarkIndex": 1790,
+      "pairedBenchmarkRatio": 1.0810055865921788,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-candidate-r6-a1.json",
+        "sha256": "527488b0b65c1cdbb75e1b18d86e7902fccc645b939adfa6cd77e97efe5bbe77"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 6,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1790,
+      "pairedBenchmarkIndex": 1935,
+      "pairedBenchmarkRatio": 1.0810055865921788,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-baseline-r6-a1.json",
+        "sha256": "484f84531dcefa8858a7584c2b83223878c85249b3e2b29f9dfa11436c352524"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 7,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1778,
+      "pairedBenchmarkIndex": 1945,
+      "pairedBenchmarkRatio": 1.09392575928009,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-baseline-r7-a1.json",
+        "sha256": "becf7359585c74c862ebf0179d4f3392fb5ff9f90369ee2e1f98ec2c3ddc1082"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 7,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1945,
+      "pairedBenchmarkIndex": 1778,
+      "pairedBenchmarkRatio": 1.09392575928009,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-mobile-candidate-r7-a1.json",
+        "sha256": "e1a7b1cddd9096c0eb4ce1bc5b705f763c03099b354cae0904c34faf412bbb7f"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1867,
+      "pairedBenchmarkIndex": 2067,
+      "pairedBenchmarkRatio": 1.107123727905731,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-desktop-baseline-r1-a1.json",
+        "sha256": "8a3b27766a2cf20e7941d76e335f09f53cc677fbb3c627dccb60416611d510d7"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2067,
+      "pairedBenchmarkIndex": 1867,
+      "pairedBenchmarkRatio": 1.107123727905731,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-desktop-candidate-r1-a1.json",
+        "sha256": "0e23c52ff78caf7f9dfc1682ce7327c8027ee130e50c1600cfea02b9759361a4"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2048,
+      "pairedBenchmarkIndex": 2026.5,
+      "pairedBenchmarkRatio": 1.010609425117197,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-desktop-candidate-r2-a1.json",
+        "sha256": "f06c2bde7d5aab5503dcf883aa98edb733b568165d743d06adac5f2b778bb26d"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2026.5,
+      "pairedBenchmarkIndex": 2048,
+      "pairedBenchmarkRatio": 1.010609425117197,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "3-desktop-baseline-r2-a1.json",
+        "sha256": "465390779d0e4154d6ed8a2f7cbfe1b51328eaf20fd31b496d1ad4b2c5fb9ea6"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1572.5,
+      "pairedBenchmarkIndex": 2008.5,
+      "pairedBenchmarkRatio": 1.2772655007949125,
+      "ownCheckPassed": false,
+      "pairValidated": false,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1572.5",
+      "rawReport": {
+        "file": "3-desktop-baseline-r3-a1.json",
+        "sha256": "a8bc73f28cee579436464f7b04386a72f697ff32250d19445b55540ed26d0168"
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2008.5,
+      "pairedBenchmarkIndex": 1572.5,
+      "pairedBenchmarkRatio": 1.2772655007949125,
+      "ownCheckPassed": true,
+      "pairValidated": false,
+      "failure": null,
+      "rawReport": {
+        "file": "3-desktop-candidate-r3-a1.json",
+        "sha256": "0b02ee5f84f85f2fd847c8d7f4a9f71e4297f70ec59727193a7391a1a40a3760"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1904.5,
+      "pairedBenchmarkIndex": 1930,
+      "pairedBenchmarkRatio": 1.0133893410343922,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-mobile-baseline-r1-a1.json",
+        "sha256": "7b871cf29757163850c10dd90709da195d98d00be7a8f9e12203c9ef437cac25"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1930,
+      "pairedBenchmarkIndex": 1904.5,
+      "pairedBenchmarkRatio": 1.0133893410343922,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-mobile-candidate-r1-a1.json",
+        "sha256": "973267880245204167bc121e2b32e193fec4b8031adae345b77f6905ae610392"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1637,
+      "pairedBenchmarkIndex": 1896.5,
+      "pairedBenchmarkRatio": 1.1585216860109957,
+      "ownCheckPassed": false,
+      "pairValidated": false,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1637",
+      "rawReport": {
+        "file": "4-mobile-candidate-r2-a1.json",
+        "sha256": "ca2143952c17bed5224af35e73f2192b6dcf3d0b465afaac67f93e19af9bf593"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1896.5,
+      "pairedBenchmarkIndex": 1637,
+      "pairedBenchmarkRatio": 1.1585216860109957,
+      "ownCheckPassed": true,
+      "pairValidated": false,
+      "failure": null,
+      "rawReport": {
+        "file": "4-mobile-baseline-r2-a1.json",
+        "sha256": "6c11ac631410f0af8d96d3b88e5fed1bf8c3821c353aaeebdb17647e26d2a374"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1919.5,
+      "pairedBenchmarkIndex": 1877,
+      "pairedBenchmarkRatio": 1.022642514651039,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-mobile-baseline-r3-a1.json",
+        "sha256": "576fe22889c028d3ccd58a2f3bc7509281b458fec7e505a6fc9cb9cafacb90a0"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1877,
+      "pairedBenchmarkIndex": 1919.5,
+      "pairedBenchmarkRatio": 1.022642514651039,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-mobile-candidate-r3-a1.json",
+        "sha256": "bbbca79cc923d56362dddaf9f250d75b5362a7706583955ca454688c55196f50"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2043.5,
+      "pairedBenchmarkIndex": 1770,
+      "pairedBenchmarkRatio": 1.1545197740112993,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-desktop-baseline-r1-a1.json",
+        "sha256": "0dbe8d6daa6e3ecc71675faa853b7bc7ad6e508cbd0aabb514e5dd4024da6f48"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1770,
+      "pairedBenchmarkIndex": 2043.5,
+      "pairedBenchmarkRatio": 1.1545197740112993,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-desktop-candidate-r1-a1.json",
+        "sha256": "95345e06e617d63a0bc4c960bdd7c5731ae031778a0fbbea0448edb688610cad"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1908.5,
+      "pairedBenchmarkIndex": 1851,
+      "pairedBenchmarkRatio": 1.0310642895732036,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-desktop-candidate-r2-a1.json",
+        "sha256": "e5a6089cf606badf7a47a4b71136f653bd43dd0a11d131fbc01d232b21d6cb0e"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1851,
+      "pairedBenchmarkIndex": 1908.5,
+      "pairedBenchmarkRatio": 1.0310642895732036,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-desktop-baseline-r2-a1.json",
+        "sha256": "099fc9677e2a5a34ff14eae4e1316ab633961e96cf870e3c73a04e2a8008fec4"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1860,
+      "pairedBenchmarkIndex": 1896,
+      "pairedBenchmarkRatio": 1.0193548387096774,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-desktop-baseline-r3-a1.json",
+        "sha256": "3e89a281168051d9dd78ddcfdaf9eef6d4f5de058e313b386c0a87200726b6dd"
+      }
+    },
+    {
+      "path": "/collections",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1896,
+      "pairedBenchmarkIndex": 1860,
+      "pairedBenchmarkRatio": 1.0193548387096774,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "4-desktop-candidate-r3-a1.json",
+        "sha256": "4f32d11280500543ae892f035cd2a89222624f2119dfbbb1445668b07f9c1214"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1934.5,
+      "pairedBenchmarkIndex": 1915.5,
+      "pairedBenchmarkRatio": 1.0099190811798486,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-mobile-baseline-r1-a1.json",
+        "sha256": "e55ec7a26aca803689895c48d6cb32579e9837e9705382763e8f45b8ad6b0ac5"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1915.5,
+      "pairedBenchmarkIndex": 1934.5,
+      "pairedBenchmarkRatio": 1.0099190811798486,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-mobile-candidate-r1-a1.json",
+        "sha256": "10c4904a9c9b43d1bdd2b7f90b793db73e054762ae0c5301b9dff0e9b1294c5d"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2028,
+      "pairedBenchmarkIndex": 2128,
+      "pairedBenchmarkRatio": 1.04930966469428,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-mobile-candidate-r2-a1.json",
+        "sha256": "d75f18350b396d1cfc784e5ce9b8738403ec831394421c7dca5efeeaacc0a1bb"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2128,
+      "pairedBenchmarkIndex": 2028,
+      "pairedBenchmarkRatio": 1.04930966469428,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-mobile-baseline-r2-a1.json",
+        "sha256": "7d8292787c6a41cdd7c7404e9645b52cf4cae7cbb9c6f959945960735d90e3d7"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2055,
+      "pairedBenchmarkIndex": 2034.5,
+      "pairedBenchmarkRatio": 1.0100761857950356,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-mobile-baseline-r3-a1.json",
+        "sha256": "3612a80527527772f683546cc4b36063b843b8fd86093f4d70c7bc9cf3372d36"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2034.5,
+      "pairedBenchmarkIndex": 2055,
+      "pairedBenchmarkRatio": 1.0100761857950356,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-mobile-candidate-r3-a1.json",
+        "sha256": "d880231043bc17c607bd425f76403b83b336a40b43e9031dfe4c3f9b26398f03"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2103.5,
+      "pairedBenchmarkIndex": 1928,
+      "pairedBenchmarkRatio": 1.0910269709543567,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-desktop-baseline-r1-a1.json",
+        "sha256": "2acf4dfc0ce96b7fd634a182a3145a6ae7108d981d65415aa4db37585b001a7d"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1928,
+      "pairedBenchmarkIndex": 2103.5,
+      "pairedBenchmarkRatio": 1.0910269709543567,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-desktop-candidate-r1-a1.json",
+        "sha256": "92b6fda9ec73f39d6195146c86cafb89747e020cddcc99d5742b0688db9bfab7"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1655,
+      "pairedBenchmarkIndex": 1671.5,
+      "pairedBenchmarkRatio": 1.0099697885196375,
+      "ownCheckPassed": false,
+      "pairValidated": false,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1655",
+      "rawReport": {
+        "file": "5-desktop-candidate-r2-a1.json",
+        "sha256": "0890837c3d828a08381d065e8f77ff709023b0962b1b3b6b2736dff3385aaec7"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1671.5,
+      "pairedBenchmarkIndex": 1655,
+      "pairedBenchmarkRatio": 1.0099697885196375,
+      "ownCheckPassed": true,
+      "pairValidated": false,
+      "failure": null,
+      "rawReport": {
+        "file": "5-desktop-baseline-r2-a1.json",
+        "sha256": "1e5132762b5e2da647fd1d804ebe009af1b9496f11431f75a1043a72a48669cb"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1778,
+      "pairedBenchmarkIndex": 1962.5,
+      "pairedBenchmarkRatio": 1.1037682789651293,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-desktop-baseline-r3-a1.json",
+        "sha256": "780a1b10ab1eb09c077c60254c31c90fc5f6626f0880064726e6a4eb15552224"
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1962.5,
+      "pairedBenchmarkIndex": 1778,
+      "pairedBenchmarkRatio": 1.1037682789651293,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "5-desktop-candidate-r3-a1.json",
+        "sha256": "336b151e4324bd349fca87fa4097336cea4a68c549e0405622e15fa8a624cc72"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1728,
+      "pairedBenchmarkIndex": 2065,
+      "pairedBenchmarkRatio": 1.1950231481481481,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-mobile-baseline-r1-a1.json",
+        "sha256": "228595ab5bf7dbc0508f4765dff4341f7b7bb4dde0979b88a7c7f31609c7c459"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2065,
+      "pairedBenchmarkIndex": 1728,
+      "pairedBenchmarkRatio": 1.1950231481481481,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-mobile-candidate-r1-a1.json",
+        "sha256": "6b3e36d7c5994560baaad6be18e0b209a2c74191c3b893c803229ec1e39dd7a9"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2013,
+      "pairedBenchmarkIndex": 1768.5,
+      "pairedBenchmarkRatio": 1.1382527565733673,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-mobile-candidate-r2-a1.json",
+        "sha256": "64905ebeffe653fb7878d6527a927548e641690863221731f619541edcb72c3a"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1768.5,
+      "pairedBenchmarkIndex": 2013,
+      "pairedBenchmarkRatio": 1.1382527565733673,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-mobile-baseline-r2-a1.json",
+        "sha256": "6d5317cd87902829e39ec28c5254d11ca50ba521b52b85895c86905cbdadc115"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2089.5,
+      "pairedBenchmarkIndex": 1931,
+      "pairedBenchmarkRatio": 1.0820818228896945,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-mobile-baseline-r3-a1.json",
+        "sha256": "493eb61c9e5d7a50ef12d713d08a9024e313e93f6e147d8aac6f8e8a195251e2"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1931,
+      "pairedBenchmarkIndex": 2089.5,
+      "pairedBenchmarkRatio": 1.0820818228896945,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-mobile-candidate-r3-a1.json",
+        "sha256": "69d69ab917435cbf958b21cdb81009c583dcb1033503af9a8ca89d3954fddf79"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1746.5,
+      "pairedBenchmarkIndex": 1961,
+      "pairedBenchmarkRatio": 1.1228170626968221,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-desktop-baseline-r1-a1.json",
+        "sha256": "b7e509618f9037d660541ad2bd3d73d9403c6b3a827833777c3cda26cf361197"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1961,
+      "pairedBenchmarkIndex": 1746.5,
+      "pairedBenchmarkRatio": 1.1228170626968221,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-desktop-candidate-r1-a1.json",
+        "sha256": "a8cfe32b6e8aa3f08fa2e29215d5e38776668dc9139c5e9ef18caa8a75d6af62"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1964.5,
+      "pairedBenchmarkIndex": 2039,
+      "pairedBenchmarkRatio": 1.0379231356579282,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-desktop-candidate-r2-a1.json",
+        "sha256": "ffbff8136eb174457db0c261e89f3bc76f4a6c456ab51ac1209ad33a0862f81b"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2039,
+      "pairedBenchmarkIndex": 1964.5,
+      "pairedBenchmarkRatio": 1.0379231356579282,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-desktop-baseline-r2-a1.json",
+        "sha256": "571094fd1a49045bbecf65484e0daecadae4508a19859b142372b2ded3aaa56f"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2047,
+      "pairedBenchmarkIndex": 1855,
+      "pairedBenchmarkRatio": 1.1035040431266847,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-desktop-baseline-r3-a1.json",
+        "sha256": "3ef6fe782d926941d43f2c14621fc7c9c9d3aea85851c1411085ab8e588497c1"
+      }
+    },
+    {
+      "path": "/blog",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1855,
+      "pairedBenchmarkIndex": 2047,
+      "pairedBenchmarkRatio": 1.1035040431266847,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "6-desktop-candidate-r3-a1.json",
+        "sha256": "ec5dad08e8c5857115c0f2f1f05d288a5480f03e9c67e6fef1def69410d4470d"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2000.5,
+      "pairedBenchmarkIndex": 1927,
+      "pairedBenchmarkRatio": 1.0381421899325376,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-mobile-baseline-r1-a1.json",
+        "sha256": "e88dc028a485e3eb55599de858b0895f05b61faaee268c2b41907a23a1fb0e8a"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1927,
+      "pairedBenchmarkIndex": 2000.5,
+      "pairedBenchmarkRatio": 1.0381421899325376,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-mobile-candidate-r1-a1.json",
+        "sha256": "503cfe064532d0bd42821bce30feaf93d0f77c307fc12ecb028407c338c6c3ff"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2104.5,
+      "pairedBenchmarkIndex": 1929,
+      "pairedBenchmarkRatio": 1.0909797822706064,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-mobile-candidate-r2-a1.json",
+        "sha256": "fe6dcde13ce43efe852b5a530a4e64ed7e931084152fb78bfa0b7d38fef279bf"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1929,
+      "pairedBenchmarkIndex": 2104.5,
+      "pairedBenchmarkRatio": 1.0909797822706064,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-mobile-baseline-r2-a1.json",
+        "sha256": "59863b5cdfed4e6e3433420347f51ca628f43421bf32ea7d7518ee9d27ce73e5"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1912.5,
+      "pairedBenchmarkIndex": 1645,
+      "pairedBenchmarkRatio": 1.162613981762918,
+      "ownCheckPassed": true,
+      "pairValidated": false,
+      "failure": null,
+      "rawReport": {
+        "file": "7-mobile-baseline-r3-a1.json",
+        "sha256": "f6324500b3a821d083249053a4063a6a8ce81fdd757de1e55cc0ec8af0853ff9"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1645,
+      "pairedBenchmarkIndex": 1912.5,
+      "pairedBenchmarkRatio": 1.162613981762918,
+      "ownCheckPassed": false,
+      "pairValidated": false,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1645",
+      "rawReport": {
+        "file": "7-mobile-candidate-r3-a1.json",
+        "sha256": "a9a61b5db3d3c632334e355ec78145868eae1df0e218b0891b802664c53a34d1"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1774.5,
+      "pairedBenchmarkIndex": 1715,
+      "pairedBenchmarkRatio": 1.0346938775510204,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-desktop-baseline-r1-a1.json",
+        "sha256": "4e8d6cc9678c45224d0781d91179901de6562218bd70804af4c8a2bf6ad21b9c"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1715,
+      "pairedBenchmarkIndex": 1774.5,
+      "pairedBenchmarkRatio": 1.0346938775510204,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-desktop-candidate-r1-a1.json",
+        "sha256": "5987072145b94a4d87afbacc4c7e554394201b4219d03f94fe09a619c70fed68"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1901.5,
+      "pairedBenchmarkIndex": 1918,
+      "pairedBenchmarkRatio": 1.008677359978964,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-desktop-candidate-r2-a1.json",
+        "sha256": "a80b4be8b57e94f863597232b1869c76843a370a8e507795ea6804fa888bee77"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1918,
+      "pairedBenchmarkIndex": 1901.5,
+      "pairedBenchmarkRatio": 1.008677359978964,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-desktop-baseline-r2-a1.json",
+        "sha256": "04a623610af3a64ca5ead0bcdc9485e9ea77c1d49de0a6b2731ac17f0c339a3a"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1867,
+      "pairedBenchmarkIndex": 1909,
+      "pairedBenchmarkRatio": 1.0224959828602036,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-desktop-baseline-r3-a1.json",
+        "sha256": "ce5c6cdc2dea55347a7acdf0efce84e959a3ea7a9f085595395edb592223c964"
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1909,
+      "pairedBenchmarkIndex": 1867,
+      "pairedBenchmarkRatio": 1.0224959828602036,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "7-desktop-candidate-r3-a1.json",
+        "sha256": "e465f9f031cad862ab3c2a1056e0cb87d7695be24e03ab21fec193ef01d39fec"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2092.5,
+      "pairedBenchmarkIndex": 2091,
+      "pairedBenchmarkRatio": 1.0007173601147776,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-mobile-baseline-r1-a1.json",
+        "sha256": "f16d0a57f1a86f6396e474e90565162750b61cc0d99f5d164224c02883e85d5d"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2091,
+      "pairedBenchmarkIndex": 2092.5,
+      "pairedBenchmarkRatio": 1.0007173601147776,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-mobile-candidate-r1-a1.json",
+        "sha256": "a39e0f8df5d7b66c3e53a490d6ff043575c57b18210f549d8bd76da765d98b8f"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2106.5,
+      "pairedBenchmarkIndex": 1826.5,
+      "pairedBenchmarkRatio": 1.1532986586367369,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-mobile-candidate-r2-a1.json",
+        "sha256": "d9d75d9bac12e13af4ea5dc5d994ff50ee30d57f1481c79a35055158797ef150"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1826.5,
+      "pairedBenchmarkIndex": 2106.5,
+      "pairedBenchmarkRatio": 1.1532986586367369,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-mobile-baseline-r2-a1.json",
+        "sha256": "9ee2b889313bd480955cb27b8f1be093836d0f08acb153d6f7f2d48b390cad06"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1847,
+      "pairedBenchmarkIndex": 1812,
+      "pairedBenchmarkRatio": 1.0193156732891833,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-mobile-baseline-r3-a1.json",
+        "sha256": "bc04e5fbd53a4c51a33dd344bd0a28833583d0fddef72cd730e5ae0b34ef56ed"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1812,
+      "pairedBenchmarkIndex": 1847,
+      "pairedBenchmarkRatio": 1.0193156732891833,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-mobile-candidate-r3-a1.json",
+        "sha256": "a13f24129f9aa011cbbd7eae006eeeab4763c3b3a8a0a7beb6e6ecfe03fbd094"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1913.5,
+      "pairedBenchmarkIndex": 2077,
+      "pairedBenchmarkRatio": 1.0854455186830416,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-desktop-baseline-r1-a1.json",
+        "sha256": "5731955104460bb961bf2273b5cfd48c680670039f8bdeaf3f7b058c253628f6"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2077,
+      "pairedBenchmarkIndex": 1913.5,
+      "pairedBenchmarkRatio": 1.0854455186830416,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-desktop-candidate-r1-a1.json",
+        "sha256": "7ae7e0711c90e18294a5ee4a6fb1967746fd8dbac4902f9df4632194526c0d70"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2088,
+      "pairedBenchmarkIndex": 2029.5,
+      "pairedBenchmarkRatio": 1.0288248337028825,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-desktop-candidate-r2-a1.json",
+        "sha256": "25da90979f51c32d059eb4e1d01e78b11df5220395078984cbe93ca035c68fac"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2029.5,
+      "pairedBenchmarkIndex": 2088,
+      "pairedBenchmarkRatio": 1.0288248337028825,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-desktop-baseline-r2-a1.json",
+        "sha256": "11cc5a6a068578f7490315411b5693a66d83ae1629647bcc9e6ef6bd300d5436"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2020,
+      "pairedBenchmarkIndex": 2102,
+      "pairedBenchmarkRatio": 1.0405940594059406,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-desktop-baseline-r3-a1.json",
+        "sha256": "06935051990697de5919339518de0d42b8f2d014f3ccd44000d1ed57173f375f"
+      }
+    },
+    {
+      "path": "/about",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2102,
+      "pairedBenchmarkIndex": 2020,
+      "pairedBenchmarkRatio": 1.0405940594059406,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "8-desktop-candidate-r3-a1.json",
+        "sha256": "14ffa5eca54a6d219db4b27cb23336bed99fec909f1943571c7881adf17362ee"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1991,
+      "pairedBenchmarkIndex": 2047,
+      "pairedBenchmarkRatio": 1.0281265695630337,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "9-mobile-baseline-r1-a1.json",
+        "sha256": "b0b8d8daf4541f9884c43cad6d723790e84bd4d203fb41aad34adc4467d8b3da"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2047,
+      "pairedBenchmarkIndex": 1991,
+      "pairedBenchmarkRatio": 1.0281265695630337,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "9-mobile-candidate-r1-a1.json",
+        "sha256": "83e9bb92ba1b9bbf02fa200de942288f78824cbc2032a86337eeea938f3cff35"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 2057.5,
+      "pairedBenchmarkIndex": 1692.5,
+      "pairedBenchmarkRatio": 1.2156573116691285,
+      "ownCheckPassed": true,
+      "pairValidated": false,
+      "failure": null,
+      "rawReport": {
+        "file": "9-mobile-candidate-r2-a1.json",
+        "sha256": "102094120144cba5b601996263518fe16bdfff46f2b7a47995eaced7f6c9ce2b"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1692.5,
+      "pairedBenchmarkIndex": 2057.5,
+      "pairedBenchmarkRatio": 1.2156573116691285,
+      "ownCheckPassed": false,
+      "pairValidated": false,
+      "failure": "Settings validation: Paired benchmarkIndex differs by >20%: 1.2156573116691285",
+      "rawReport": {
+        "file": "9-mobile-baseline-r2-a1.json",
+        "sha256": "70c12fd7087d8a6e7ee5f82c3ce3b0d861838da9e33afde04f74c8a21b43d149"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1891,
+      "pairedBenchmarkIndex": 1979,
+      "pairedBenchmarkRatio": 1.0465362242199894,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "9-mobile-baseline-r3-a1.json",
+        "sha256": "57eaff5ab4fc98fc2a9b1be36a7724660bc8b1fb95b3b2d357b5af78e96ff582"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "16e8df38e910512d5d6163bc763d894efcab570e62d6cdbaa471b3ae8cbcde2d",
+      "benchmarkIndex": 1979,
+      "pairedBenchmarkIndex": 1891,
+      "pairedBenchmarkRatio": 1.0465362242199894,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "9-mobile-candidate-r3-a1.json",
+        "sha256": "530888f319a65d08a7c70872f5c451c59471f2eff3d5e65ada16217c4c8ed103"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1964.5,
+      "pairedBenchmarkIndex": 1612.5,
+      "pairedBenchmarkRatio": 1.2182945736434108,
+      "ownCheckPassed": true,
+      "pairValidated": false,
+      "failure": null,
+      "rawReport": {
+        "file": "9-desktop-baseline-r1-a1.json",
+        "sha256": "6ac49fe2b1f4a3edbef606e7a6a93709722483f0bda96310ec5d576ea9a7f9d9"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1612.5,
+      "pairedBenchmarkIndex": 1964.5,
+      "pairedBenchmarkRatio": 1.2182945736434108,
+      "ownCheckPassed": false,
+      "pairValidated": false,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1612.5",
+      "rawReport": {
+        "file": "9-desktop-candidate-r1-a1.json",
+        "sha256": "8ff28baff3f88c898f4e202797ffc8cd5cfc6fe02b80bf5b4792f012578360ef"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1928.5,
+      "pairedBenchmarkIndex": 1783,
+      "pairedBenchmarkRatio": 1.0816040381379697,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "9-desktop-candidate-r2-a1.json",
+        "sha256": "972090d4b10b2fb4e257b2a4ca56ac873c62dd830e06b5122a8d3a519a45cd94"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 2,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 1783,
+      "pairedBenchmarkIndex": 1928.5,
+      "pairedBenchmarkRatio": 1.0816040381379697,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "9-desktop-baseline-r2-a1.json",
+        "sha256": "8d9f30756afc6be891084a75f4f23eeb885f8e2b08edd2e342ceaed5ef266a95"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2190.5,
+      "pairedBenchmarkIndex": 2078.5,
+      "pairedBenchmarkRatio": 1.0538850132306952,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "9-desktop-baseline-r3-a1.json",
+        "sha256": "c3da78fd1c606d3bcefadc5753bddc55dc67e7880b8c3154e84dda8283b76565"
+      }
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 3,
+      "configSha256": "ddd38f108cb08060fc85a987f687f224b8f8ef2a961685f62e0b799ce0263bae",
+      "benchmarkIndex": 2078.5,
+      "pairedBenchmarkIndex": 2190.5,
+      "pairedBenchmarkRatio": 1.0538850132306952,
+      "ownCheckPassed": true,
+      "pairValidated": true,
+      "failure": null,
+      "rawReport": {
+        "file": "9-desktop-candidate-r3-a1.json",
+        "sha256": "9e4c3fd81bcd1b181619043bcf88d36e8a321d48891df2d339fa52109e2584fc"
+      }
+    }
+  ],
+  "cells": [
+    {
+      "path": "/",
+      "device": "mobile",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.61, 0.63],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [0.96, 0.96],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [3104.0160000000005, 3098.4952000000008]
+    },
+    {
+      "path": "/",
+      "device": "desktop",
+      "status": "BENCHMARK_INVALID",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.82, 0.82],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [0.96, 0.96],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [408.05445, 410.85220000000004]
+    },
+    {
+      "path": "/products",
+      "device": "mobile",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.64, 0.66],
+        "accessibility": [0.98, 0.98],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [3104.4476000000004, 3101.3448000000003]
+    },
+    {
+      "path": "/products",
+      "device": "desktop",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.99, 0.99],
+        "accessibility": [0.98, 0.98],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [584.33925, 560.05215]
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "mobile",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.66, 0.65],
+        "accessibility": [0.98, 0.98],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [3167.5984, 3152.4984000000004]
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.85, 0.87],
+        "accessibility": [0.98, 0.98],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [408.16655000000003, 406.8064499999999]
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "status": "BENCHMARK_INVALID",
+      "runsPerRole": 7,
+      "unfilteredCategories": {
+        "performance": [0.62, 0.67],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [3405.8764, 1655.5373000000002]
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "status": "BENCHMARK_INVALID",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.86, 0.86],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [562.8864000000001, 571.6061500000001]
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "status": "BENCHMARK_INVALID",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.66, 0.66],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [1398.0263499999999, 1397.5271]
+    },
+    {
+      "path": "/collections",
+      "device": "desktop",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.89, 0.9],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [412.1634, 406.86709999999994]
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "mobile",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.66, 0.63],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [3100.1376, 3138.0704]
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "status": "BENCHMARK_INVALID",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.88, 0.87],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [406.36125, 408.93755]
+    },
+    {
+      "path": "/blog",
+      "device": "mobile",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.72, 0.66],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [1395.7083, 3096.8064]
+    },
+    {
+      "path": "/blog",
+      "device": "desktop",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.87, 0.88],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [562.25065, 565.1371999999999]
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "status": "BENCHMARK_INVALID",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.69, 0.67],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [0.77, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [1398.9585, 1401.5733999999998]
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "desktop",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.94, 0.95],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [0.77, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [564.331, 566.1195]
+    },
+    {
+      "path": "/about",
+      "device": "mobile",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.72, 0.71],
+        "accessibility": [1, 1],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [1396.84865, 1399.9338999999998]
+    },
+    {
+      "path": "/about",
+      "device": "desktop",
+      "status": "VALIDATED",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.9, 0.9],
+        "accessibility": [1, 1],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [408.73215, 408.20084999999995]
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "status": "BENCHMARK_INVALID",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.72, 0.72],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [1399.7660999999998, 1396.84425]
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "status": "BENCHMARK_INVALID",
+      "runsPerRole": 3,
+      "unfilteredCategories": {
+        "performance": [0.96, 0.96],
+        "accessibility": [0.96, 0.96],
+        "best-practices": [1, 1],
+        "seo": [1, 1],
+        "agentic-browsing": [0.5, 1]
+      },
+      "unfilteredFcp": [553.4054, 562.3939999999999]
+    }
+  ],
+  "violations": [
+    {
+      "path": "/",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 1,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1664.5"
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 5,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1545"
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "role": "baseline",
+      "run": 3,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1572.5"
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 2,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1637"
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 2,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1655"
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "role": "candidate",
+      "run": 3,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1645"
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "role": "baseline",
+      "run": 2,
+      "failure": "Settings validation: Paired benchmarkIndex differs by >20%: 1.2156573116691285"
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "role": "candidate",
+      "run": 1,
+      "failure": "Settings validation: benchmarkIndex outside perf-research reference ±25%: 1612.5"
+    }
+  ],
+  "productionRequests": 0,
+  "rawManifest": {
+    "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-lighthouse-merged/manifest.json",
+    "sha256": "61b1fda6760f0ad303d67fc8dc597ae0112778abbb3267ea7bb20f10237a112d"
+  }
+}
