@@ -356,6 +356,38 @@ export async function readCatalogueAssets(catalogue, directory = root) {
   return assets;
 }
 
+export function buildContentImageOverrides(catalogue, blog, assets = {}) {
+  const imports = collectImports(catalogue);
+  const overrides = {};
+  for (const node of array(catalogue, "products")) {
+    if (
+      !ts.isCallExpression(node) ||
+      !ts.isIdentifier(node.expression) ||
+      node.expression.text !== "p"
+    )
+      throw new Error("Unsupported product source shape");
+    const images = node.arguments[7];
+    if (!images || !ts.isArrayLiteralExpression(images))
+      throw new Error("Product images must be a literal array");
+    overrides[`product:${slug(node.arguments[0])}`] = images.elements.length
+      ? productImageUrl(images.elements[0], imports, assets)
+      : "";
+  }
+  const constants = journalImages(blog);
+  for (const node of array(blog, "blogPosts"))
+    overrides[`article:${slug(required(node, "slug"))}`] = coverImageUrl(node, constants) ?? "";
+  for (const node of array(catalogue, "collections")) {
+    const image = property(node, "image");
+    if (image)
+      overrides[`collection:${slug(required(node, "slug"))}`] = productImageUrl(
+        image,
+        imports,
+        assets,
+      );
+  }
+  return overrides;
+}
+
 export async function writeContentSeed(directory = root) {
   const [catalogue, blog] = await Promise.all([
     readFile(join(directory, "src/data/catalogue.ts"), "utf8"),

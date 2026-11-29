@@ -38,6 +38,11 @@ export function renderSiteHtml(html, site) {
 /** Files the core imports from every site, besides its two configs. */
 const siteFiles = ["messages/vi.ts", "pages/home.tsx", "pages/about.tsx", "pages/contact.tsx"];
 
+export async function loadSiteMessages(siteDir = process.env.SITE_DIR ?? "site") {
+  const module = await import(pathToFileURL(resolve(siteDir, "messages/vi.ts")).href);
+  return defineMessages(module.default);
+}
+
 export async function loadSiteConfig(siteDir = process.env.SITE_DIR ?? "site") {
   const file = resolve(siteDir, "site.config.ts");
   if (!existsSync(file)) throw new Error(`Site config not found: ${file}`);
@@ -49,7 +54,7 @@ export async function loadSiteConfig(siteDir = process.env.SITE_DIR ?? "site") {
   }
   const load = async (path) => (await import(pathToFileURL(path).href)).default;
   // The cPanel build does not type-check the site, so its texts are checked here.
-  defineMessages(await load(resolve(siteDir, "messages/vi.ts")));
+  await loadSiteMessages(siteDir);
   return load(file);
 }
 

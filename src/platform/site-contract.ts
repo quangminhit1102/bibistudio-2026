@@ -60,6 +60,7 @@ export type SiteConfig = {
     /** Public paths, resolved against `url`. */
     logo?: string;
     ogImage?: string;
+    googleSiteVerification?: string;
   };
   fonts: { href: string }[];
   preconnect?: { href: string; crossOrigin?: boolean }[];

@@ -1,0 +1,245 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildSeoHead } from "../dist/seo/model.js";
+
+const site = {
+  origin: "https://example.test",
+  name: "Example",
+  description: "Default description",
+  locale: "vi",
+  titleSuffix: " — Example",
+  messages: {},
+  staticPages: {},
+  notFound: { title: "Missing", description: "Default description" },
+  imageOverrides: {},
+  logo: "/logo.svg",
+  contactPoint: { telephone: "+84000000000", availableLanguage: ["vi", "en"] },
+  sameAs: ["https://social.example/profile"],
+};
+const page = {
+  kind: "product",
+  path: "/products/a",
+  title: "Product A",
+  description: "A description",
+  image: "/a.webp",
+  breadcrumbs: [
+    { name: "Products", url: "/products" },
+    { name: "A", url: "/products/a" },
+  ],
+  product: {
+    name: "A",
+    sku: "001",
+    category: "Paper",
+    images: ["/a.webp"],
+    description: "Paper A",
+  },
+};
+const schema = (head, type) => head.jsonLd.find((value) => value["@type"] === type);
+const meta = (head, key) =>
+  head.meta.find((value) => value.name === key || value.property === key)?.content;
+
+test("canonical-and-truthful-schemas", () => {
+  const head = buildSeoHead(site, page);
+  assert.equal(head.canonical, "https://example.test/products/a");
+  assert.equal(head.title, page.title);
+  assert.equal(schema(head, "Product").offers, undefined);
+  assert.equal(head.jsonLd.filter((value) => value["@type"] === "Organization").length, 1);
+  assert.equal(schema(head, "Product").category, "Paper");
+  assert.equal(schema(head, "Product").sku, "001");
+  assert.deepEqual(schema(head, "Product").image, ["https://example.test/a.webp"]);
+  assert.deepEqual(schema(head, "Organization").contactPoint, site.contactPoint);
+  assert.deepEqual(schema(head, "Organization").sameAs, site.sameAs);
+  assert.equal(schema(head, "Organization").logo, "https://example.test/logo.svg");
+  assert.equal(schema(head, "Product").brand.name, site.name);
+  assert.equal(meta(head, "og:image"), "https://example.test/a.webp");
+  assert.equal(meta(head, "twitter:image"), meta(head, "og:image"));
+  assert.equal(meta(head, "description"), page.description);
+  assert.equal(meta(head, "og:title"), head.title);
+  assert.equal(meta(head, "og:url"), head.canonical);
+  assert.deepEqual(
+    schema(head, "BreadcrumbList").itemListElement.map((value) => [value.position, value.item]),
+    [
+      [1, "https://example.test/products"],
+      [2, "https://example.test/products/a"],
+    ],
+  );
+});
+
+test("all ten public page kinds and 404 have appropriate schemas and metadata", () => {
+  for (const kind of [
+    "home",
+    "products",
+    "productType",
+    "product",
+    "collections",
+    "collection",
+    "blog",
+    "article",
+    "about",
+    "contact",
+    "notFound",
+  ]) {
+    const head = buildSeoHead(site, {
+      ...page,
+      kind,
+      article: { headline: "Story" },
+      items: [{ name: "A", url: "/products/a" }],
+    });
+    assert.ok(schema(head, "Organization"), kind);
+    assert.equal(
+      new Set(head.meta.map((value) => value.name ?? value.property)).size,
+      head.meta.length,
+      kind,
+    );
+    if (kind === "home") assert.equal(schema(head, "WebSite").url, "https://example.test/");
+    if (["products", "productType", "collections", "collection", "blog"].includes(kind)) {
+      const collection = schema(head, "CollectionPage");
+      assert.equal(collection.mainEntity["@type"], "ItemList");
+      assert.equal(collection.mainEntity.itemListElement[0].url, "https://example.test/products/a");
+    }
+    if (kind === "article") assert.equal(meta(head, "og:type"), "article");
+    if (kind === "notFound") assert.equal(meta(head, "robots"), "noindex, follow");
+    else assert.equal(meta(head, "robots"), undefined);
+  }
+});
+
+test("canonical removes tracking/page=1 and normalizes only listing pagination", () => {
+  for (const query of [
+    "?page=1&utm_source=test",
+    "?page=0",
+    "?page=-1",
+    "?page=x",
+    "?page=1.5",
+    "?page=99999999999999999999999",
+  ]) {
+    assert.equal(
+      buildSeoHead(site, { ...page, kind: "blog", path: "/blog" + query }).canonical,
+      "https://example.test/blog",
+    );
+  }
+  assert.equal(
+    buildSeoHead(site, { ...page, kind: "blog", path: "/blog?utm_source=x&page=02#anchor" })
+      .canonical,
+    "https://example.test/blog?page=2",
+  );
+  assert.equal(
+    buildSeoHead(site, { ...page, path: "/products/a?page=2" }).canonical,
+    "https://example.test/products/a",
+  );
+  assert.equal(
+    buildSeoHead(site, { ...page, path: "/products/s%E1%BB%95" }).canonical,
+    "https://example.test/products/s%E1%BB%95",
+  );
+});
+
+test("escapes-untrusted-metadata: raw data stays inert, URL destinations are validated", () => {
+  const title = '</script><script>alert("title")</script> & <b>';
+  const head = buildSeoHead(site, {
+    ...page,
+    title,
+    description: title,
+    image: "javascript:alert(1)",
+    product: { ...page.product, images: ["data:image/png;base64,invalid", "/ok.webp"] },
+  });
+  assert.equal(head.title, title);
+  assert.equal(meta(head, "description"), title);
+  assert.equal(meta(head, "og:image"), undefined);
+  assert.equal(typeof head.jsonLd[0], "object");
+  assert.deepEqual(schema(head, "Product").image, ["https://example.test/ok.webp"]);
+  for (const path of [
+    "javascript:alert(1)",
+    "https://attacker.test/a",
+    "//attacker.test/a",
+    "/../private",
+    "/%2e%2e/private",
+    "/p/%2Fprivate",
+    "/p/%5cprivate",
+    "/p/%E0%A4%A",
+    "/p/\nprivate",
+    "/p/\\private",
+  ]) {
+    assert.throws(() => buildSeoHead(site, { ...page, path }), /Invalid SEO path/, path);
+  }
+  for (const origin of [
+    "http://example.test",
+    "https://user:pass@example.test",
+    "https://example.test/nested",
+    "https://example.test?x=y",
+  ]) {
+    assert.throws(() => buildSeoHead({ ...site, origin }, page), /Invalid SEO origin/, origin);
+  }
+  assert.throws(
+    () =>
+      buildSeoHead(site, {
+        ...page,
+        breadcrumbs: [{ name: "Bad", url: "https://attacker.test/path" }],
+      }),
+    /Invalid SEO path/,
+  );
+});
+
+test("missing optional fields and empty descriptions do not invent facts", () => {
+  const minimal = { ...site, logo: undefined, sameAs: undefined, contactPoint: undefined };
+  const head = buildSeoHead(minimal, {
+    ...page,
+    title: "",
+    description: "",
+    image: undefined,
+    breadcrumbs: [],
+    product: { name: "A", images: [], description: "" },
+  });
+  assert.equal(head.title, site.name);
+  assert.equal(meta(head, "description"), site.description);
+  assert.equal(meta(head, "og:image"), undefined);
+  assert.equal(schema(head, "Organization").logo, undefined);
+  assert.equal(schema(head, "Organization").sameAs, undefined);
+  assert.equal(schema(head, "Organization").contactPoint, undefined);
+  assert.equal(schema(head, "Product").sku, undefined);
+  assert.equal(schema(head, "Product").image, undefined);
+  assert.equal(schema(head, "BreadcrumbList"), undefined);
+  const article = schema(
+    buildSeoHead(minimal, { ...page, kind: "article", article: { headline: "Story" } }),
+    "Article",
+  );
+  assert.equal(article.author, undefined);
+  assert.equal(article.datePublished, undefined);
+  assert.equal(article.dateModified, undefined);
+});
+
+test("Article carries only supplied author, dates and cover; empty listings stay valid", () => {
+  const article = schema(
+    buildSeoHead(site, {
+      ...page,
+      kind: "article",
+      article: {
+        headline: "Story",
+        author: "Writer",
+        datePublished: "2026-01-01",
+        dateModified: "2026-02-01T12:00:00Z",
+      },
+    }),
+    "Article",
+  );
+  assert.equal(article.headline, "Story");
+  assert.deepEqual(article.author, { "@type": "Person", name: "Writer" });
+  assert.equal(article.datePublished, "2026-01-01");
+  assert.equal(article.dateModified, "2026-02-01T12:00:00Z");
+  assert.equal(article.image, "https://example.test/a.webp");
+  const empty = schema(
+    buildSeoHead(site, { ...page, kind: "collection", items: [] }),
+    "CollectionPage",
+  );
+  assert.deepEqual(empty.mainEntity.itemListElement, []);
+  assert.equal(empty.mainEntity.numberOfItems, 0);
+});
+
+test("optional verification appears once, and building never mutates inputs", () => {
+  assert.equal(meta(buildSeoHead(site, page), "google-site-verification"), undefined);
+  const original = structuredClone({ site, page });
+  const head = buildSeoHead({ ...site, googleSiteVerification: "owner-token" }, page);
+  assert.equal(head.meta.filter((value) => value.name === "google-site-verification").length, 1);
+  assert.equal(meta(head, "google-site-verification"), "owner-token");
+  assert.deepEqual({ site, page }, original);
+  schema(head, "Organization").contactPoint.availableLanguage.push("fr");
+  assert.deepEqual(site.contactPoint.availableLanguage, ["vi", "en"]);
+});
