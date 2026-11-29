@@ -16,7 +16,8 @@ import { createVisitorService } from "../backend/dist/visitors/service.js";
 import { createVerifiedBackup, runNativeTool } from "../backend/dist/db/backup.js";
 
 test("pinned v5 rollback after context DDL preserves snapshots and auth, forward recovers observed status", async (t) => {
-  const f = await createProfileFixture(t);
+  const old = await legacyContextBackend(t);
+  const f = await createProfileFixture(t, { legacyIdentity: old.legacyIdentity });
   await migrateVisitorContext(f.pool, resolve("backend/visitor-context-migrations"));
   const catalogue = createCatalogue({
     version: 1,
@@ -53,7 +54,6 @@ test("pinned v5 rollback after context DDL preserves snapshots and auth, forward
       close() {},
     },
   });
-  const old = await legacyContextBackend(t);
   assert.equal(old.sourceSha, "ee12307cf68f45484d59c3b77c2f6f7f83a07f47");
   const base = await serve(
     t,

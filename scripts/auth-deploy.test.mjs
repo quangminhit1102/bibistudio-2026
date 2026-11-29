@@ -17,7 +17,7 @@ test("database preparation verifies assets, backup/restore, migration, seed and 
   const release = { dir, manifest: { releaseId: "a".repeat(40) + "-123", database } };
   const config = { root, runtimeBin: "/opt/alt/alt-nodejs24/root/usr/bin" };
   const complete = {
-    version: 4,
+    version: database.requiredMin,
     state: "complete",
     ready: true,
     migrationChecksums: database.migrationChecksums,
@@ -36,7 +36,7 @@ test("database preparation verifies assets, backup/restore, migration, seed and 
   assert.deepEqual(calls, ["status", "backup", "migrate", "seed", "status"]);
   calls.length = 0;
   await assert.rejects(
-    prepareDatabase(config, release, { run: async () => ({ state: "dirty", version: 4 }) }),
+    prepareDatabase(config, release, { run: async () => ({ state: "dirty", version: database.requiredMin }) }),
     /dirty/i,
   );
   await assert.rejects(
@@ -46,9 +46,9 @@ test("database preparation verifies assets, backup/restore, migration, seed and 
     /backup/i,
   );
   assert.doesNotThrow(() => assertRollbackCompatible(release.manifest, complete));
-  assert.throws(() => assertRollbackCompatible(release.manifest, { ...complete, version: 5 }));
+  assert.throws(() => assertRollbackCompatible(release.manifest, { ...complete, version: database.compatibleMax + 1 }));
   assert.throws(() => assertRollbackCompatible({}, complete), /degraded/i);
-  assert.deepEqual(assertRollbackCompatible({}, complete, { allowPreAuth: true }), {
+  assert.deepEqual(assertRollbackCompatible({}, { ...complete, version: 4 }, { allowPreAuth: true }), {
     degradedAdmin: true,
   });
   await writeFile(join(dir, "backend/migrations/001_identity.sql"), "tampered");

@@ -10,6 +10,8 @@ erDiagram
   roles ||--o{ user_roles : assigned
   roles ||--o{ role_permissions : grants
   permissions ||--o{ role_permissions : contains
+  users ||--o| user_login_security : policy
+  users ||--o{ password_change_challenges : rotates
   users ||--o{ refresh_token_sessions : owns
   refresh_token_sessions ||--o{ refresh_tokens : rotates
   users ||--o{ audit_logs : acts
@@ -42,15 +44,19 @@ Lỗi có dạng:
 
 | API | Nội dung |
 | --- | --- |
-| POST `/api/auth/login` | `{username,password}` → `{accessToken,expiresAt,profile}` và refresh cookie |
+| POST `/api/auth/login` | `{username,password}` → `{accessToken,expiresAt,profile}` và refresh cookie, hoặc `{status:"password_change_required"}` và cookie đổi mật khẩu |
+| GET `/api/auth/password-change-status` | Trả `{status:"password_change_required"}` khi cookie đổi mật khẩu còn hiệu lực, 401 khi cần đăng nhập lại |
+| POST `/api/auth/change-password` | `{newPassword,confirmPassword}` và cookie đổi mật khẩu. Thành công trả 204, yêu cầu đăng nhập lại |
 | POST `/api/auth/refresh` | `{}`; dùng refresh cookie, rotation và trả grant mới |
-| POST `/api/auth/logout` | `{}`; revoke phiên hiện tại, xóa refresh cookie,204 |
+| POST `/api/auth/logout` | `{}`; thu hồi phiên và yêu cầu đổi mật khẩu đang dùng, xóa cookie, 204 |
 | POST `/api/auth/revoke` | `{}` cho phiên hiện tại; `{all:true}` cho tất cả phiên của mình; `{userId,all:true}` cần `account.revoke_session`, không được nhắm Master của người khác |
 | GET `/api/auth/profile` | Principal hiện tại gồm danh sách role và permission |
 
 Access JWT HS256 có issuer/audience cố định từ cấu hình, sống15 phút; chỉ nằm trong memory. Refresh cookie host-only, HttpOnly, SameSite=Lax, Path=`/api/auth`, Secure ở production. DB chỉ có SHA256 của refresh token, giữ token đã dùng để phát hiện reuse. Rotation trong transaction; reuse revoke cả session và ghi audit. Idle7 ngày được gia hạn khi hoạt động, tối đa30 ngày từ login.
 
 Nếu response refresh bị mất, frontend không thử lại cùng refresh token vô hạn: lần dùng lại có thể revoke phiên và cần đăng nhập lại. Nhiều401 đồng thời dùng một refresh trong tab, Web Locks tuần tự hóa giữa các tab. Nếu không có Web Locks, reload/expiry yêu cầu login lại. Logout/đổi account hủy hiệu lực các response đang chờ bằng epoch; localStorage chỉ chứa tín hiệu invalidation/opt-out, không chứa token.
+
+Tài khoản từ trước migration 005 phải đổi mật khẩu trong lần đăng nhập kế tiếp, kể cả Master. Cookie `bibi_password_change` có thuộc tính bảo vệ như refresh cookie, hết hạn sau 10 phút. DB lưu hash của mã ngẫu nhiên và phiên bản xác thực để thu hồi khi tài khoản thay đổi. Đăng nhập lại cấp mã mới. Đặt lại mật khẩu qua trang quản lý tài khoản cũng yêu cầu chủ tài khoản tự đổi.
 
 ## Account, role và audit
 
@@ -99,14 +105,14 @@ Identity schema vẫn4. Feature migration tại `backend/profile-migrations/001_
 | `PATCH /api/profile` | Mọi active session, kể cả Master, chỉ chính mình; strict body `{revision, displayName?, email?, phone?}`; không username/password/role/active/targetId |
 | `PUT /api/profile/avatar` | JSON `{mimeType, data}` (base64 chuẩn) cho JPEG/PNG; binary cũ vẫn nhận nếu hosting cho phép; Bearer + Origin + X-Bibi-Request; `If-Match: "<revision>"` bắt buộc |
 | `DELETE /api/profile/avatar` | Gỡ ảnh chính mình, cùng header/revision; ảnh cũ được retire, không xóa file ngay |
-| `POST /api/profile/password` | Mọi active session, kể cả Master, chỉ chính mình; strict body `{currentPassword, newPassword}`; Bearer + Origin + X-Bibi-Request; trả PrincipalDto với `revision` mới |
+| `POST /api/profile/password` | Mọi active session, kể cả Master, chỉ chính mình; strict body `{currentPassword, newPassword}`; Bearer + Origin + X-Bibi-Request; trả `{changed:true}` và thu hồi toàn bộ phiên |
 | `GET /api/profile/avatar/:assetId` | Bearer; chỉ ảnh hiện tại; `private, no-store` |
 | `PUT/DELETE /api/accounts/:id/avatar` | `account.update`, non-Master target, cùng revision/Origin |
 | `GET /api/accounts/:id/avatar/:assetId` | `account.view`; không trả path nội bộ |
 
 Account create/update thêm `phone?: string|null`. Nếu client không gửi phone, các trường cũ giữ hợp đồng tương thích. Session/profile refresh phản ánh phone/avatar metadata; avatar bytes không nằm trong JWT/DB/localStorage. Access token vẫn chỉ trong memory; private image dùng fetch Blob và ObjectURL được thu hồi khi đổi ảnh/logout/unmount. Upload và JSON dùng chung refresh-singleflight/epoch guard; không replay mutation từ phiên cũ sang user khác.
 
-Đổi mật khẩu: mật khẩu mới ít nhất8 ký tự, tối đa72 byte UTF-8, giữ nguyên khoảng trắng đầu/cuối, phải khác mật khẩu hiện tại; hash bcrypt cost12. Thành công thì tăng `revision`, thu hồi mọi phiên khác của tài khoản (`revoke_reason='password_changed'`), giữ phiên đang gọi và không tăng `auth_version`. Mọi lần gọi đều tính vào giới hạn5 lần/15 phút mỗi tài khoản và30 lần/15 phút mỗi dải mạng;429 kèm `Retry-After`. Lỗi:400 `INVALID_INPUT`,400 `INVALID_CURRENT_PASSWORD`,400 `PASSWORD_UNCHANGED`,409 `REVISION_CONFLICT` khi hai lần đổi chạy cùng lúc. Audit `profile.password_change` chỉ ghi `sessionCount` (số phiên bị thu hồi), không ghi mật khẩu hay hash. Sau khi Master đổi mật khẩu, mật khẩu bootstrap trong biến môi trường không còn dùng được; quên mật khẩu mới thì chỉ khôi phục bằng thao tác trên DB.
+Mật khẩu mới dài ít nhất 12 ký tự và tối đa 72 byte UTF-8, có chữ hoa, chữ thường, số và ký tự đặc biệt. Máy chủ từ chối mật khẩu phổ biến, mật khẩu chứa username hoặc trùng mật khẩu hiện tại. Khi đổi thành công, máy chủ tăng `revision` và `auth_version`, thu hồi mọi phiên và yêu cầu đổi mật khẩu đang mở. Người dùng đăng nhập lại bằng mật khẩu mới. Luồng tự đổi trong hồ sơ giới hạn 5 lần mỗi 15 phút cho một tài khoản và 30 lần mỗi 15 phút cho một dải mạng. Audit `profile.password_change` ghi số phiên đã thu hồi.
 
 Lỗi chính:400 input,401 phiên,403 permission/Master (route quản lý)/Origin,404 ảnh không còn hiện tại,409 revision,413>2MiB,415 định dạng,428 thiếu If-Match,429 worker/rate/quota,503 schema/storage/commit không rõ kết quả. Khi mất phản hồi commit, tải lại hồ sơ để biết trạng thái trước khi thử lại; không tự xóa file có thể đã được DB tham chiếu. Audit chỉ ghi changedFields/assetIds, không email/phone/bytes/token.
 

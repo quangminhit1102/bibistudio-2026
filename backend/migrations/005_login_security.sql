@@ -1,0 +1,20 @@
+CREATE TABLE user_login_security (
+ user_id VARCHAR(36) PRIMARY KEY,
+ failed_attempts INT UNSIGNED NOT NULL DEFAULT 0,
+ lock_level TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ locked_until DATETIME(3) NULL,
+ admin_unlock_required BOOLEAN NOT NULL DEFAULT FALSE,
+ password_policy_version INT UNSIGNED NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE password_change_challenges (
+ token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ user_id VARCHAR(36) NOT NULL,
+ auth_version INT UNSIGNED NOT NULL,
+ expires_at DATETIME(3) NOT NULL,
+ consumed_at DATETIME(3) NULL,
+ INDEX challenge_expiry(expires_at),
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

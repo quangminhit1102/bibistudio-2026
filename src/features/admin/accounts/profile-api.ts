@@ -14,7 +14,7 @@ export function createProfileApi(http: AdminHttpClient, targetId?: string) {
     update: (draft: ProfileDraft, revision: number) =>
       http.request<ProfileDto>("/api/profile", { method: "PATCH", body: { ...draft, revision } }),
     changePassword: (currentPassword: string, newPassword: string) =>
-      http.request<ProfileDto>("/api/profile/password", {
+      http.request<{ changed: true }>("/api/profile/password", {
         method: "POST",
         body: { currentPassword, newPassword },
       }),

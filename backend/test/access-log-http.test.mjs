@@ -10,8 +10,8 @@ import { syncAccessLogArchives } from "../dist/access-logs/importer.js";
 
 const directory = fileURLToPath(new URL("../access-log-migrations", import.meta.url));
 async function setup(t, migrate = true) {
-  const { createApp } = await legacyVisitorBackend(t);
-  const f = await createAuthFixture(t);
+  const { createApp, legacyIdentity } = await legacyVisitorBackend(t);
+  const f = await createAuthFixture(t, { legacyIdentity });
   if (migrate) await migrateAccessLogs(f.pool, directory);
   const base = await serve(
     t,

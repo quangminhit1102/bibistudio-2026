@@ -8,9 +8,9 @@ import { createAvatarStore } from "../../dist/profile/avatar-store.js";
 import { createApp } from "../../dist/app.js";
 export async function createProfileFixture(
   t,
-  { wrapStore = (store) => store, observe = () => {}, visitorHistory = true } = {},
+  { wrapStore = (store) => store, observe = () => {}, visitorHistory = true, legacyIdentity } = {},
 ) {
-  const f = await createAuthFixture(t, { visitorHistory }),
+  const f = await createAuthFixture(t, { visitorHistory, legacyIdentity }),
     assetDirectory = await mkdtemp(join(tmpdir(), "bibi-profile-images-"));
   t.after(() => rm(assetDirectory, { recursive: true, force: true }));
   const schemaDirectory = resolve("backend/profile-migrations");

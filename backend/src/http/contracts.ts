@@ -24,6 +24,7 @@ export interface PrincipalDto {
   revision: number;
 }
 export interface AccountDto extends PrincipalDto {
+  loginLock?: { adminUnlockRequired: boolean; retryAt: string | null };
   active: boolean;
   createdAt: string;
   updatedAt: string;

@@ -10,6 +10,9 @@ import { consumeRateLimit } from "./throttle";
 import { hashRefresh } from "./tokens";
 import type { AuthGrant, AuthService } from "./service";
 
+import { challengeLifetime } from "./password-change";
+
+const challengeCookie = "bibi_password_change";
 const cookieName = "bibi_refresh";
 export function authRoutes({
   auth,
@@ -53,7 +56,7 @@ export function authRoutes({
     });
   };
   const throttle =
-    (kind: "login" | "refresh"): RequestHandler =>
+    (kind: "login" | "refresh" | "change"): RequestHandler =>
     async (req, res, next) => {
       try {
         const key =
@@ -61,10 +64,12 @@ export function authRoutes({
             ? String(req.body?.username ?? "")
                 .trim()
                 .toLowerCase()
-            : hashRefresh(String(req.cookies?.[cookieName] ?? ""));
+            : hashRefresh(
+                String(req.cookies?.[kind === "change" ? challengeCookie : cookieName] ?? ""),
+              );
         for (const [bucket, limit] of [
           [`${kind}:network:${networkPrefix(req.ip ?? "")}`, kind === "login" ? 30 : 120],
-          [`${kind}:identity:${key}`, kind === "login" ? 10 : 30],
+          [`${kind}:identity:${key}`, kind === "change" ? 5 : kind === "login" ? 10 : 30],
         ] as const) {
           const decision = await consumeRateLimit(
             pool,
@@ -83,7 +88,47 @@ export function authRoutes({
       }
     };
   router.post("/login", browser, throttle("login"), async (req, res) => {
-    grant(res, await auth.login(validate(credentials, req.body)));
+    const result = await auth.login(validate(credentials, req.body));
+    res.setHeader("Cache-Control", "no-store");
+    if ("challengeToken" in result) {
+      res.clearCookie(cookieName, cookieOptions);
+      res.cookie(challengeCookie, result.challengeToken, {
+        ...cookieOptions,
+        maxAge: challengeLifetime,
+      });
+      res.json({ status: result.status });
+    } else {
+      if (req.cookies?.[challengeCookie]) {
+        await auth.discardChallenge(String(req.cookies[challengeCookie]));
+        res.clearCookie(challengeCookie, cookieOptions);
+      }
+      grant(res, result);
+    }
+  });
+  router.get("/password-change-status", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    await auth.checkChallenge(String(req.cookies?.[challengeCookie] ?? ""));
+    res.json({ status: "password_change_required" });
+  });
+  router.post("/change-password", browser, throttle("change"), async (req, res) => {
+    const input = validate(
+      z
+        .object({ newPassword: z.string().max(256), confirmPassword: z.string().max(256) })
+        .strict()
+        .refine((data) => data.newPassword === data.confirmPassword, {
+          path: ["confirmPassword"],
+          message: "Mật khẩu xác nhận không khớp",
+        }),
+      req.body,
+    );
+    await auth.changeRequiredPassword(
+      String(req.cookies?.[challengeCookie] ?? ""),
+      input.newPassword,
+    );
+    res
+      .clearCookie(challengeCookie, cookieOptions)
+      .clearCookie(cookieName, cookieOptions)
+      .sendStatus(204);
   });
   router.post("/refresh", browser, throttle("refresh"), async (req, res) => {
     validate(z.object({}).strict(), req.body);
@@ -97,6 +142,10 @@ export function authRoutes({
   });
   router.post("/logout", browser, async (req, res) => {
     validate(z.object({}).strict(), req.body);
+    if (req.cookies?.[challengeCookie]) {
+      await auth.discardChallenge(String(req.cookies[challengeCookie]));
+      res.clearCookie(challengeCookie, cookieOptions);
+    }
     await auth.logout(String(req.cookies?.[cookieName] ?? ""));
     res.clearCookie(cookieName, cookieOptions).sendStatus(204);
   });

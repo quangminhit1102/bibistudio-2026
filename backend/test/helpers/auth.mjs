@@ -1,16 +1,30 @@
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createDatabaseFixture } from "./database.mjs";
 
 export async function createAuthFixture(
   t,
-  { visitorHistory = true, visitorControls = false, content = false } = {},
+  { visitorHistory = true, visitorControls = false, content = false, legacyIdentity } = {},
 ) {
   const fixture = await createDatabaseFixture(t);
   const { migrate } = await import("../../dist/db/migrate.js");
   const { seedIdentity } = await import("../../dist/db/seed.js");
   const { createAuthService } = await import("../../dist/auth/service.js");
-  await migrate(fixture.pool, fileURLToPath(new URL("../../migrations", import.meta.url)));
+  const currentMigrations = fileURLToPath(new URL("../../migrations", import.meta.url));
+  let migrations = currentMigrations;
+  if (legacyIdentity) {
+    migrations = await mkdtemp(join(tmpdir(), "bibi-auth-v4-"));
+    t.after(() => rm(migrations, { recursive: true, force: true }));
+    await cp(currentMigrations, migrations, {
+      recursive: true,
+      filter: (source) =>
+        !/^\d{3}_/.test(basename(source)) || Number(basename(source).slice(0, 3)) <= 4,
+    });
+  }
+  await migrate(fixture.pool, migrations);
   if (visitorHistory) {
     const { migrateVisitorHistory } = await import("../../dist/visitors/schema.js");
     await migrateVisitorHistory(
@@ -19,7 +33,7 @@ export async function createAuthFixture(
     );
   }
   const secrets = { masterPassword: "Only-test-Auth!99", userPassword: "Only-test-Auth!88" };
-  await seedIdentity(fixture.pool, secrets);
+  await (legacyIdentity?.seedIdentity ?? seedIdentity)(fixture.pool, secrets);
   if (visitorControls) {
     const { migrateVisitorControls } = await import("../../dist/visitors/controls-schema.js");
     await migrateVisitorControls(
@@ -50,9 +64,14 @@ export async function createAuthFixture(
   };
   return {
     ...fixture,
+    identityMigrations: migrations,
     dbConfig: fixture.config,
     secrets,
     config,
-    auth: createAuthService({ pool: fixture.pool, clock: fixture.clock, config }),
+    auth: (legacyIdentity?.createAuthService ?? createAuthService)({
+      pool: fixture.pool,
+      clock: fixture.clock,
+      config,
+    }),
   };
 }

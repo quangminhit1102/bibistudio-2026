@@ -13,7 +13,7 @@ test("empty real database migrates all identity/session/analytics tables and rep
   const { pool } = await createDatabaseFixture(t);
   const { migrate } = await import(migrationModule);
   const first = await migrate(pool, directory);
-  assert.equal(first.version, 4);
+  assert.equal(first.version, 5);
   const [rows] = await pool.query("SHOW TABLES");
   const tables = rows.map((row) => Object.values(row)[0]);
   for (const name of [
@@ -31,9 +31,11 @@ test("empty real database migrates all identity/session/analytics tables and rep
     "visitor_viewed_products",
     "rate_limit_counters",
     "release_probes",
+    "user_login_security",
+    "password_change_challenges",
   ])
     assert.ok(tables.includes(name), name);
-  assert.deepEqual(await migrate(pool, directory), { version: 4, applied: [] });
+  assert.deepEqual(await migrate(pool, directory), { version: 5, applied: [] });
   await pool.execute(
     "INSERT INTO users (id,username,display_name,password_hash) VALUES ('u','test','Test','hash')",
   );
@@ -105,7 +107,7 @@ test("explicit recovery verifies completed DDL before completing a known dirty m
   const { migrate } = await import(migrationModule);
   await migrate(pool, directory);
   await pool.execute("UPDATE schema_migrations SET state='dirty' WHERE version=4");
-  assert.equal((await migrate(pool, directory, { resumeDirty: true })).version, 4);
+  assert.equal((await migrate(pool, directory, { resumeDirty: true })).version, 5);
   await pool.execute("ALTER TABLE release_probes ADD unexpected_column INT NULL");
   await pool.execute("UPDATE schema_migrations SET state='dirty' WHERE version=4");
   await assert.rejects(migrate(pool, directory, { resumeDirty: true }), /DDL verification/i);
@@ -125,7 +127,7 @@ test("failed DDL stays dirty and explicit recovery resumes only recorded complet
   assert.equal(record.completed_steps, 1);
   await assert.rejects(migrate(pool, directory), /dirty/i);
   await pool.query("DROP TABLE roles");
-  assert.equal((await migrate(pool, directory, { resumeDirty: true })).version, 4);
+  assert.equal((await migrate(pool, directory, { resumeDirty: true })).version, 5);
 });
 
 test("first bootstrap without both explicit secrets creates no partial/default identities", async (t) => {

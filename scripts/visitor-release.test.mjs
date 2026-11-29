@@ -76,7 +76,7 @@ test("v5 preparation checks visitor state and migrates after backup without runn
     calls.push(command);
     if (command.startsWith("access-log-")) throw new Error("Retired importer must not run");
     if (command === "status")
-      return { state: "complete", version: 4, migrationChecksums: database.migrationChecksums };
+      return { state: "complete", version: database.requiredMin, migrationChecksums: database.migrationChecksums };
     if (command === "profile-status")
       return { state: "complete", version: 1, migrationChecksums: profiles.migrationChecksums };
     if (command === "visitor-migrate") migrated = true;

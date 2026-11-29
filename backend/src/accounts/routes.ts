@@ -80,6 +80,10 @@ export function accountRoutes(
     );
     res.json(await accounts.update(id(req.params.id), input, version, req.auth!));
   });
+  router.patch("/:id/unlock", browser, requirePermission("account.unlock"), async (req, res) => {
+    const input = validate(z.object({ revision }).strict(), req.body);
+    res.json(await accounts.unlock(id(req.params.id), input.revision, req.auth!));
+  });
   for (const active of [true, false])
     router.patch(
       `/:id/${active ? "activate" : "deactivate"}`,

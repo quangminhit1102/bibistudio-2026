@@ -1,8 +1,9 @@
-import type { Pool, PoolConnection, ResultSetHeader } from "mysql2/promise";
+import type { Pool, PoolConnection } from "mysql2/promise";
 import type { Clock } from "../config";
 import type { AuthPrincipal } from "../auth/service";
 import type { UserRow } from "../auth/repository";
 import { hashPassword, verifyPassword } from "../auth/password";
+import { completePasswordChange } from "../auth/password-change";
 import { assertPasswordPolicy } from "../auth/password-policy";
 import { withTransaction } from "../db/transaction";
 import { withRbacWrite, lockAuthorizedUsers } from "../authorization/transaction";
@@ -76,11 +77,10 @@ export function createProfileService({
         },
         { profileAssets: true },
       ),
-    /** Keeps the session that asked and signs the account out everywhere else. */
     async changePassword(
       input: { currentPassword: string; newPassword: string },
       actor: AuthPrincipal,
-    ): Promise<ProfileDto> {
+    ) {
       // bcrypt runs before the write lock is taken; the hash is compared again under it.
       const before = await withTransaction(pool, (connection) => current(connection, actor));
       if (!(await verifyPassword(input.currentPassword, before.password_hash)))
@@ -95,25 +95,7 @@ export function createProfileService({
           throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
         if (user.username !== before.username)
           assertPasswordPolicy(input.newPassword, user.username, "newPassword");
-        await connection.execute(
-          "UPDATE users SET password_hash=?,revision=revision+1,updated_at=? WHERE id=?",
-          [hash, clock.now(), user.id],
-        );
-        const [revoked] = await connection.execute<ResultSetHeader>(
-          "UPDATE refresh_token_sessions SET revoked_at=?,revoke_reason='password_changed' WHERE user_id=? AND id<>? AND revoked_at IS NULL",
-          [clock.now(), user.id, actor.sid],
-        );
-        await writeAudit(connection, {
-          actorId: user.id,
-          action: "profile.password_change",
-          targetType: "account",
-          targetId: user.id,
-          metadata: { sessionCount: revoked.affectedRows },
-        });
-        const [[updated]] = await connection.execute<UserRow[]>("SELECT * FROM users WHERE id=?", [
-          user.id,
-        ]);
-        return profileDto(connection, updated);
+        return completePasswordChange(connection, user, hash, clock.now());
       });
     },
   };

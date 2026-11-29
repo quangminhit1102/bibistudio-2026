@@ -5,6 +5,7 @@ import type { ReleaseInfo } from "../release";
 import type { PrincipalDto } from "../http/contracts";
 import { createProbeMarker } from "../visitors/probe";
 import { PROBE_USERNAME, assertProbeIdentity } from "./probe-identity";
+import { assertPasswordPolicy } from "../auth/password-policy";
 
 interface ProbeOptions {
   pool: Pool;
@@ -38,11 +39,10 @@ export function errorKind(error: unknown) {
   return code ? `${name} ${code}` : name;
 }
 class AssertionFailure extends Error {}
-export async function verifyReleaseProbe(options: ProbeOptions) {
-  const { pool, baseUrl, origin, secret, password, release, catalogue } = options;
-  const url = new URL(baseUrl);
+function probeUrl(options: Pick<ProbeOptions, "baseUrl" | "allowLocal">) {
+  const url = new URL(options.baseUrl);
   if (
-    url.origin !== baseUrl ||
+    url.origin !== options.baseUrl ||
     (url.protocol !== "https:" &&
       !(
         options.allowLocal &&
@@ -51,6 +51,90 @@ export async function verifyReleaseProbe(options: ProbeOptions) {
       ))
   )
     throw new Error("Release probe requires an exact HTTPS origin");
+  return url;
+}
+
+/** Explicit credential change through the same challenge used by other legacy accounts. */
+export async function rotateLegacyReleaseProbe(
+  options: Pick<ProbeOptions, "pool" | "baseUrl" | "origin" | "password" | "allowLocal" | "release">,
+  nextPassword: string,
+): Promise<void> {
+  const url = probeUrl(options);
+  let step = "rotation policy";
+  let detail = "no request sent";
+  try {
+    assertPasswordPolicy(nextPassword, PROBE_USERNAME);
+    if (!options.password || options.password === nextPassword) throw new AssertionFailure();
+    step = "probe account";
+    await assertProbeIdentity(options.pool);
+    step = "rotation version";
+    detail = "GET /api/version got no response";
+    const version = await fetch(options.baseUrl + "/api/version", {
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    detail = `after GET /api/version HTTP ${version.status}`;
+    const identity = (await version.json()) as ReleaseInfo;
+    if (
+      !version.ok ||
+      identity.releaseId !== options.release.releaseId ||
+      identity.sourceSha !== options.release.sourceSha
+    )
+      throw new AssertionFailure();
+    const post = async (path: string, body: unknown, extra: Record<string, string> = {}) => {
+      detail = `POST ${path} got no response`;
+      const response = await fetch(options.baseUrl + path, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+        headers: {
+          Origin: options.origin,
+          "Content-Type": "application/json",
+          "X-Bibi-Request": "1",
+          ...extra,
+        },
+        body: JSON.stringify(body),
+      });
+      detail = `after POST ${path} HTTP ${response.status}`;
+      return response;
+    };
+    step = "rotation login";
+    const login = await post("/api/auth/login", {
+      username: PROBE_USERNAME,
+      password: options.password,
+    });
+    const cookieName = "bibi_password_change=";
+    const cookies = login.headers.getSetCookie();
+    const challenge = cookies.find((value) => value.startsWith(cookieName));
+    const refresh = cookies.find((value) => value.startsWith("bibi_refresh="));
+    if (refresh && refresh.split(";", 1)[0] !== "bibi_refresh=") {
+      await post("/api/auth/logout", {}, { Cookie: refresh.split(";", 1)[0] });
+      throw new AssertionFailure();
+    }
+    if (
+      login.status !== 200 ||
+      ((await login.json()) as { status?: string }).status !== "password_change_required" ||
+      !challenge ||
+      !/;\s*HttpOnly/i.test(challenge) ||
+      (url.protocol === "https:" && !/;\s*Secure/i.test(challenge))
+    )
+      throw new AssertionFailure();
+    step = "rotation change password";
+    const changed = await post(
+      "/api/auth/change-password",
+      { newPassword: nextPassword, confirmPassword: nextPassword },
+      { Cookie: challenge.split(";", 1)[0] },
+    );
+    if (changed.status !== 204) throw new AssertionFailure();
+  } catch (error) {
+    const reason = error instanceof AssertionFailure ? "unexpected result" : errorKind(error);
+    throw new ReleaseProbeError(step, `${reason}, ${detail}`);
+  }
+}
+
+export async function verifyReleaseProbe(options: ProbeOptions) {
+  const { pool, baseUrl, origin, secret, password, release, catalogue } = options;
+  const url = probeUrl(options);
   let step = "probe account";
   let last = "no request sent";
   const failure = (error: unknown) =>

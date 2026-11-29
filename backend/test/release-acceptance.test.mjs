@@ -2,10 +2,61 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
+import { mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { createApp } from "../dist/app.js";
 import { createCatalogue } from "../dist/visitors/catalogue.js";
+
+test("legacy probe changes its own password before using the updated maintenance secret", async (t) => {
+  const { hashPassword } = await import("../dist/auth/password.js");
+  const { readPrivateEnvironment } = await import("../dist/db/private-env.js");
+  const { rotateLegacyReleaseProbe, verifyReleaseProbe } = await import("../dist/db/release-probe.js");
+  const f = await createAuthFixture(t);
+  f.clock.set(new Date());
+  const id = "adf92109-e744-4078-9c1e-e7714e0841b1";
+  const oldPassword = "legacy-only";
+  const nextPassword = "T3st-only-next!password";
+  await f.pool.execute(
+    "INSERT INTO users(id,username,display_name,password_hash) VALUES (?,'bibi_release_probe','Release probe',?)",
+    [id, await hashPassword(oldPassword)],
+  );
+  const secret = randomBytes(32).toString("hex");
+  const catalogue = createCatalogue({
+    version: 1,
+    routes: [{ path: "/products/test-notebook", label: "Test" }],
+    products: [{ slug: "test-notebook", name: "Test" }],
+  });
+  const release = { releaseId: "a".repeat(40) + "-123", sourceSha: "a".repeat(40) };
+  const baseUrl = await serve(t, createApp(release, {
+    db: f.pool, config: f.config, clock: { now: () => new Date() },
+    analytics: { pool: f.pool, catalogue, cookieSecure: false, idSecret: randomBytes(32).toString("hex"), probeSecret: secret },
+  }));
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "bibi-probe-rotation-")));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const maintenance = join(dir, "maintenance.env");
+  const staged = join(dir, "maintenance.next.env");
+  const writeConfig = (path, password) =>
+    writeFile(path, `RELEASE_PROBE_PASSWORD=${password}\nRELEASE_PROBE_SECRET=${secret}\n`, { mode: 0o600, flag: "wx" });
+  await writeConfig(maintenance, oldPassword);
+  await writeConfig(staged, nextPassword);
+  const options = {
+    pool: f.pool, baseUrl, origin: f.config.allowedOrigins[0], release, catalogue, allowLocal: true,
+  };
+  const fromConfig = () => ({
+    ...options,
+    password: readPrivateEnvironment(maintenance).RELEASE_PROBE_PASSWORD,
+    secret: readPrivateEnvironment(maintenance).RELEASE_PROBE_SECRET,
+  });
+  await assert.rejects(verifyReleaseProbe(fromConfig()), { step: "login" });
+  await rotateLegacyReleaseProbe(fromConfig(), readPrivateEnvironment(staged).RELEASE_PROBE_PASSWORD);
+  await rename(staged, maintenance);
+  assert.equal((await verifyReleaseProbe(fromConfig())).ok, true);
+  assert.equal((await f.auth.login({ username: "bibi_release_probe", password: nextPassword })).profile.id, id);
+  await assert.rejects(f.auth.login({ username: "bibi_release_probe", password: oldPassword }));
+});
 
 test("fresh release probes require a compliant password", async (t) => {
   const { seedProbeIdentity } = await import("../dist/db/probe-identity.js");

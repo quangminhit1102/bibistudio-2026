@@ -1,3 +1,4 @@
+import { passwordRequirements } from "./password-requirements";
 import { useEffect, useState } from "react";
 import type { AccountDto, RoleOptionDto } from "../../../../backend/src/http/contracts";
 import type { AccountDraft } from "./http-api";
@@ -64,9 +65,12 @@ export function AccountForm({
         if (
           (!initial && !values.password) ||
           (values.password &&
-            (values.password.length < 8 || new TextEncoder().encode(values.password).length > 72))
+            passwordRequirements(values.password, values.username).some((rule) => !rule.met))
         ) {
-          setError("Mật khẩu cần ít nhất 8 ký tự và không quá 72 byte UTF-8");
+          setError(
+            passwordRequirements(values.password, values.username).find((rule) => !rule.met)
+              ?.text ?? "Vui lòng nhập mật khẩu",
+          );
           return;
         }
         const phone = values.phone.trim().replace(/[ ()-]/g, "");

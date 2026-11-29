@@ -208,13 +208,37 @@ export function createAdminHttp(options: Options = {}) {
       const ticket = epoch;
       const work = async () => {
         assertEpoch(ticket);
-        return accept(
-          await raw<Grant>("/api/auth/login", { method: "POST", body: credentials }),
-          ticket,
-        ).profile;
+        const result = await raw<Grant | { status: "password_change_required" }>(
+          "/api/auth/login",
+          { method: "POST", body: credentials },
+        );
+        assertEpoch(ticket);
+        if ("status" in result && result.status === "password_change_required")
+          throw new AdminHttpError(
+            428,
+            "PASSWORD_CHANGE_REQUIRED",
+            "Vui lòng đổi mật khẩu để tiếp tục",
+          );
+        return accept(result as Grant, ticket).profile;
       };
       return lock ? lock(work) : work();
     },
+    async passwordChangePending(signal?: AbortSignal): Promise<boolean> {
+      try {
+        const result = await raw<{ status: string }>("/api/auth/password-change-status", {
+          signal,
+        });
+        return result.status === "password_change_required";
+      } catch (error) {
+        if (error instanceof AdminHttpError && error.status === 401) return false;
+        throw error;
+      }
+    },
+    changeRequiredPassword: (newPassword: string, confirmPassword: string) =>
+      raw<void>("/api/auth/change-password", {
+        method: "POST",
+        body: { newPassword, confirmPassword },
+      }),
     async restore(): Promise<PrincipalDto | null> {
       if (!lock) return null;
       const ticket = epoch;

@@ -2,7 +2,11 @@
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { verifyDatabaseAssets, checkDatabaseCompatibility } = require("./database-metadata.cjs");
+const {
+  verifyDatabaseAssets,
+  checkDatabaseCompatibility,
+  LOGIN_SECURITY_SCHEMA_VERSION,
+} = require("./database-metadata.cjs");
 const execute = promisify(execFile);
 const { verifyProfileAssets, checkProfileCompatibility } = require("./profile-metadata.cjs");
 const { verifyAccessLogAssets, checkAccessLogCompatibility } = require("./access-log-metadata.cjs");
@@ -198,7 +202,16 @@ async function verifyReleaseProbe(config, { dir, manifest }, { run = runDatabase
   return receipt;
 }
 function assertRollbackCompatible(manifest, schema, options = {}) {
-  if (!manifest.database && options.allowPreAuth === true) return { degradedAdmin: true };
+  if (!manifest.database && options.allowPreAuth === true) {
+    if (
+      schema?.state !== "complete" ||
+      !Number.isInteger(schema.version) ||
+      schema.version < 1 ||
+      schema.version >= LOGIN_SECURITY_SCHEMA_VERSION
+    )
+      throw new Error("Cannot verify that pre-auth rollback preserves the login security boundary");
+    return { degradedAdmin: true };
+  }
   checkDatabaseCompatibility(manifest, schema);
   return { degradedAdmin: false };
 }

@@ -3,6 +3,7 @@ const { createHash } = require("node:crypto");
 const { readFile, readdir } = require("node:fs/promises");
 const { join } = require("node:path");
 const checksum = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const LOGIN_SECURITY_SCHEMA_VERSION = 5;
 function validateDatabaseMetadata(data) {
   const invalid = () => new Error("Invalid database release metadata");
   if (
@@ -11,6 +12,8 @@ function validateDatabaseMetadata(data) {
     data.requiredMin < 1 ||
     !Number.isInteger(data.compatibleMax) ||
     data.compatibleMax < data.requiredMin ||
+    (data.requiredMin < LOGIN_SECURITY_SCHEMA_VERSION &&
+      data.compatibleMax >= LOGIN_SECURITY_SCHEMA_VERSION) ||
     data.compatibleMax > 10000 ||
     !/^[a-f0-9]{64}$/.test(data.catalogueChecksum ?? "") ||
     !data.migrationChecksums ||
@@ -82,6 +85,7 @@ function checkDatabaseCompatibility(release, schema) {
       throw new Error("Database history checksum mismatch");
 }
 module.exports = {
+  LOGIN_SECURITY_SCHEMA_VERSION,
   createDatabaseMetadata,
   validateDatabaseMetadata,
   verifyDatabaseAssets,

@@ -111,7 +111,7 @@ test("feature preparation requires verified backup and complete bootstrap before
     calls.push(command);
     if (command === "backup") return { verified: true, sha256: "a".repeat(64), bytes: 200 };
     if (command === "status")
-      return { state: "complete", version: 4, migrationChecksums: database.migrationChecksums };
+      return { state: "complete", version: database.requiredMin, migrationChecksums: database.migrationChecksums };
     if (command === "access-log-status")
       return { state: "complete", version: 2, checksums: accessLogs.migrationChecksums };
     if (command === "access-log-sync")

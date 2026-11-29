@@ -56,6 +56,15 @@ test("wrong, missing and inactive users return the same generic login error", as
   assert.equal(errors[0][0], 401);
   assert.deepEqual(errors[1], errors[0]);
   assert.deepEqual(errors[2], errors[0]);
+  const [events] = await pool.query(
+    "SELECT metadata FROM audit_logs WHERE action='auth.login_failure'",
+  );
+  assert.equal(events.length, 3);
+  for (const event of events)
+    assert.deepEqual(
+      typeof event.metadata === "string" ? JSON.parse(event.metadata) : event.metadata,
+      { reason: "credentials" },
+    );
 });
 
 test("access expiry can refresh, token rotation rejects old token and commits family revocation", async (t) => {

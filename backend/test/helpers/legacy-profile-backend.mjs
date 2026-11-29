@@ -55,6 +55,10 @@ export async function legacyProfileBackend(t, { fresh = false } = {}) {
   const require = createRequire(join(directory, "package.json"));
   return {
     createApp: require(join(directory, "dist/app.js")).createApp,
+    legacyIdentity: {
+      createAuthService: require(join(directory, "dist/auth/service.js")).createAuthService,
+      seedIdentity: require(join(directory, "dist/db/seed.js")).seedIdentity,
+    },
     directory,
     sourceSha: sha,
   };

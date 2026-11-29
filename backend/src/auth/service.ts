@@ -10,6 +10,16 @@ import { hashPassword, verifyPassword } from "./password";
 import { hashRefresh, newRefreshToken, signAccess, verifyAccess } from "./tokens";
 import { resolvePrincipal, sqlDate, type UserRow, type SessionRow } from "./repository";
 
+import {
+  isLoginLocked,
+  nextLoginFailure,
+  readLoginSecurity,
+  writeLoginAttempts,
+} from "./login-security";
+
+import { issueChallenge, passwordChanges } from "./password-change";
+import { PASSWORD_POLICY_VERSION } from "./password-policy";
+
 const day = 86400000;
 export interface AuthPrincipal {
   principal: PrincipalDto;
@@ -74,7 +84,8 @@ export function createAuthService({
       !user ||
       !user.active ||
       user.deleted_at ||
-      (version !== undefined && user.auth_version !== version)
+      (version !== undefined && user.auth_version !== version) ||
+      (await readLoginSecurity(connection, user.id)).passwordPolicyVersion < PASSWORD_POLICY_VERSION
     )
       return undefined;
     const [rows] = await connection.execute<SessionRow[]>(
@@ -113,7 +124,8 @@ export function createAuthService({
     return rows[0] ? { sid: String(rows[0].id), userId: String(rows[0].user_id), hash } : undefined;
   }
   return {
-    async login(credentials: { username: string; password: string }): Promise<AuthGrant> {
+    ...passwordChanges(pool, clock),
+    async login(credentials: { username: string; password: string }) {
       const username = credentials.username.trim().toLowerCase();
       const [rows] = await pool.execute<UserRow[]>("SELECT * FROM users WHERE username=?", [
         username,
@@ -126,20 +138,53 @@ export function createAuthService({
       );
       const result = await withTransaction(pool, async (connection) => {
         const user = snapshot ? await lockedUser(connection, snapshot.id) : undefined;
+        const now = clock.now();
         if (
-          !valid ||
           !user ||
           !user.active ||
           user.deleted_at ||
-          user.password_hash !== snapshot?.password_hash
+          user.password_hash !== snapshot?.password_hash ||
+          user.username.toLowerCase() !== username
         ) {
           await writeAudit(connection, {
             action: "auth.login_failure",
             metadata: { reason: "credentials" },
           });
-          return undefined;
+          return loginFailure();
         }
-        const now = clock.now();
+        const security = await readLoginSecurity(connection, user.id);
+        const locked = isLoginLocked(security, now);
+        if (!valid || locked) {
+          if (!valid && !locked)
+            await writeLoginAttempts(
+              connection,
+              user.id,
+              nextLoginFailure(security, Boolean(user.is_master), now),
+            );
+          await writeAudit(connection, {
+            action: "auth.login_failure",
+            metadata: { reason: "credentials" },
+          });
+          if (!valid) return loginFailure();
+          return new ApiError(
+            423,
+            "LOGIN_LOCKED",
+            "Tài khoản đang bị khóa",
+            security.adminUnlockRequired
+              ? { adminUnlockRequired: true }
+              : { retryAt: security.lockedUntil!.toISOString() },
+          );
+        }
+        if (security.failedAttempts)
+          await writeLoginAttempts(connection, user.id, {
+            ...security,
+            failedAttempts: 0,
+            lockLevel: 0,
+            lockedUntil: null,
+            adminUnlockRequired: false,
+          });
+        if (security.passwordPolicyVersion < PASSWORD_POLICY_VERSION)
+          return issueChallenge(connection, user, now);
         const sid = randomUUID();
         await connection.execute(
           "INSERT INTO refresh_token_sessions(id,user_id,auth_version,created_at,last_activity_at,idle_expires_at,absolute_expires_at) VALUES (?,?,?,?,?,?,?)",
@@ -161,7 +206,7 @@ export function createAuthService({
         });
         return grant(connection, user, sid, now);
       });
-      if (!result) throw loginFailure();
+      if (result instanceof ApiError) throw result;
       return result;
     },
     async refresh(rawToken: string): Promise<AuthGrant> {

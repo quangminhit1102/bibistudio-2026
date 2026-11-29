@@ -31,6 +31,11 @@ export function createAccountApi(http: AdminHttpClient) {
         method: "PUT",
         body: { ...draft, revision },
       }),
+    unlock: (account: AccountDto) =>
+      http.request<AccountDto>(`/api/accounts/${encodeURIComponent(account.id)}/unlock`, {
+        method: "PATCH",
+        body: { revision: account.revision },
+      }),
     setActive: (account: AccountDto, active: boolean) =>
       http.request<AccountDto>(
         `/api/accounts/${encodeURIComponent(account.id)}/${active ? "activate" : "deactivate"}`,

@@ -8,6 +8,30 @@ import { makeManifest, validateManifest } from "./release-manifest.mjs";
 import { validateBundle } from "./build.mjs";
 const require = createRequire(import.meta.url);
 
+test("schema 5 cannot be declared compatible with a release that requires legacy login behavior", async () => {
+  const {
+    createDatabaseMetadata,
+    validateDatabaseMetadata,
+  } = require("../ops/database-metadata.cjs");
+  const v5 = await createDatabaseMetadata(join(process.cwd(), "backend"));
+  assert.equal(v5.requiredMin, 5);
+  assert.throws(
+    () => validateDatabaseMetadata({ ...v5, requiredMin: 4 }),
+    /database release metadata/i,
+  );
+});
+
+test("the configured pre-auth exception cannot bypass login security", () => {
+  const { assertRollbackCompatible } = require("../ops/database-lifecycle.cjs");
+  const options = { allowPreAuth: true };
+  assert.deepEqual(assertRollbackCompatible({}, { version: 4, state: "complete" }, options), {
+    degradedAdmin: true,
+  });
+  for (const schema of [{ version: 5, state: "complete" }, { version: 5, state: "dirty" }, null]) {
+    assert.throws(() => assertRollbackCompatible({}, schema, options), /login security/i);
+  }
+});
+
 test("database manifests reject invalid ranges/checksums and preserve pre-auth compatibility", async (t) => {
   const {
     createDatabaseMetadata,
@@ -22,17 +46,21 @@ test("database manifests reject invalid ranges/checksums and preserve pre-auth c
   const manifest = makeManifest("a".repeat(40), null, database);
   assert.deepEqual(validateManifest(manifest).database, database);
   assert.equal(validateManifest(makeManifest("b".repeat(40))).database, undefined);
-  const schema = { version: 4, state: "complete", migrationChecksums: database.migrationChecksums };
+  const schema = {
+    version: database.requiredMin,
+    state: "complete",
+    migrationChecksums: database.migrationChecksums,
+  };
   assert.doesNotThrow(() => checkDatabaseCompatibility(manifest, schema));
   for (const patch of [
-    { version: 5 },
-    { version: 3 },
+    { version: database.compatibleMax + 1 },
+    { version: database.requiredMin - 1 },
     { state: "dirty" },
     { migrationChecksums: {} },
   ])
     assert.throws(() => checkDatabaseCompatibility(manifest, { ...schema, ...patch }));
   for (const patch of [
-    { requiredMin: 5 },
+    { requiredMin: database.compatibleMax + 1 },
     { compatibleMax: 0 },
     { migrationChecksums: { "../outside.sql": "a".repeat(64) } },
     { catalogueChecksum: "not-a-checksum" },

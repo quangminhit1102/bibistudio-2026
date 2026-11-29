@@ -2,6 +2,8 @@ import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
 import type { AuthPrincipal } from "../auth/service";
 import { resolvePrincipal, sqlDate, type UserRow } from "../auth/repository";
+import { readLoginSecurity } from "../auth/login-security";
+import { PASSWORD_POLICY_VERSION } from "../auth/password-policy";
 import { ApiError } from "../http/errors";
 import { assertPermission } from "./permissions";
 
@@ -75,7 +77,9 @@ export async function lockAuthorizedUsers(
     !current ||
     !current.active ||
     current.deleted_at ||
-    current.auth_version !== actor.authVersion
+    current.auth_version !== actor.authVersion ||
+    (await readLoginSecurity(connection, current.id)).passwordPolicyVersion <
+      PASSWORD_POLICY_VERSION
   )
     throw new ApiError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập lại");
   const [[session]] = await connection.execute<RowDataPacket[]>(

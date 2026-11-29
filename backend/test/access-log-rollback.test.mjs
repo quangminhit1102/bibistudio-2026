@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import vm from "node:vm";
+import { legacyProfileBackend } from "./helpers/legacy-profile-backend.mjs";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { createDatabaseFixture } from "./helpers/database.mjs";
 import { archiveFixture, accessLogLine } from "./helpers/access-logs.mjs";
@@ -23,7 +24,8 @@ const { createDatabaseMetadata } = require("../../ops/database-metadata.cjs");
 const { createAccessLogMetadata } = require("../../ops/access-log-metadata.cjs");
 const { makeManifest } = require("../../ops/release.cjs");
 test("actual native backup includes log checkpoints; failed activation retains post-backup rows and revocation with exact e725 factory ready", async (t) => {
-  const f = await createAuthFixture(t),
+  const { legacyIdentity } = await legacyProfileBackend(t);
+  const f = await createAuthFixture(t, { legacyIdentity }),
     verifier = await createDatabaseFixture(t),
     archive = await archiveFixture(t);
   await migrateAccessLogs(f.pool, resolve("backend/access-log-migrations"));
@@ -57,14 +59,13 @@ test("actual native backup includes log checkpoints; failed activation retains p
   const config = { root, site: join(root, "site"), environment: "staging" };
   await mkdir(config.site);
   await writeFile(join(config.site, ".htaccess"), "original");
-  const database = await createDatabaseMetadata(resolve("backend")),
-    accessLogs = await createAccessLogMetadata(resolve("backend"));
+  const accessLogs = await createAccessLogMetadata(resolve("backend"));
   const first = "e7257b4962d1afd7689234c70cb65fb176e828d3-41852205705",
     second = "b".repeat(40) + "-41852205706";
   for (const id of [first, second]) {
     const dir = join(root, "releases", id);
     await mkdir(join(dir, "frontend/assets"), { recursive: true });
-    await cp("backend/migrations", join(dir, "backend/migrations"), { recursive: true });
+    await cp(f.identityMigrations, join(dir, "backend/migrations"), { recursive: true });
     await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
     if (id === second)
       await cp("backend/access-log-migrations", join(dir, "backend/access-log-migrations"), {
@@ -77,7 +78,7 @@ test("actual native backup includes log checkpoints; failed activation retains p
         makeManifest(
           id.slice(0, 40),
           id.slice(41),
-          database,
+          await createDatabaseMetadata(join(dir, "backend")),
           id === second ? accessLogs : undefined,
         ),
       ),
@@ -89,7 +90,7 @@ test("actual native backup includes log checkpoints; failed activation retains p
     restart: async () => {},
     verify: async () => {},
     verifyReleaseProbe: async () => ({ ok: true }),
-    databaseStatus: () => readSchemaStatus(f.pool, resolve("backend/migrations")),
+    databaseStatus: () => readSchemaStatus(f.pool, f.identityMigrations),
     prepareDatabase: async (_config, release) => {
       const receipt = await createVerifiedBackup({
         pool: f.pool,

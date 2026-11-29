@@ -10,7 +10,8 @@ import { legacyProfileBackend } from "../backend/test/helpers/legacy-profile-bac
 import { serve } from "../backend/test/helpers/http.mjs";
 const require = createRequire(import.meta.url);
 test("actual old backend rollback preserves phone/image through account edit, new backend reads unchanged image", async (t) => {
-  const f = await createProfileFixture(t);
+  const { createApp, legacyIdentity } = await legacyProfileBackend(t);
+  const f = await createProfileFixture(t, { legacyIdentity });
   const a = await (await f.upload(pngImage(), 1)).json();
   await f.request(
     "/api/profile",
@@ -18,7 +19,6 @@ test("actual old backend rollback preserves phone/image through account edit, ne
     { revision: a.revision, displayName: "Before rollback", email: null, phone: "0392969000" },
     f.user.accessToken,
   );
-  const { createApp } = await legacyProfileBackend(t);
   const old = await serve(
     t,
     createApp(

@@ -6,9 +6,11 @@ import { legacyVisitorBackend } from "../backend/test/helpers/legacy-visitor-bac
 import { serve } from "../backend/test/helpers/http.mjs";
 import { migrateVisitorHistory } from "../backend/dist/visitors/schema.js";
 import { cleanupAnalytics } from "../backend/dist/visitors/cleanup.js";
+import { migrate } from "../backend/dist/db/migrate.js";
 import { createApp } from "../backend/dist/app.js";
 test("actual pinned production v4 rollback keeps historical visitor rows and auth/profile readiness", async (t) => {
-  const f = await createProfileFixture(t);
+  const legacy = await legacyVisitorBackend(t);
+  const f = await createProfileFixture(t, { legacyIdentity: legacy.legacyIdentity });
   await migrateVisitorHistory(f.pool, resolve("backend/visitor-migrations"));
   await f.pool.query(
     "INSERT INTO visitors(id,identity_hash,ip_prefix,device_type,operating_system,browser,first_seen_at,last_seen_at) VALUES('history',?,'192.0.2.0/24','desktop','Windows','Edge','2020-01-01','2020-01-01')",
@@ -37,8 +39,7 @@ test("actual pinned production v4 rollback keeps historical visitor rows and aut
     t,
     createApp({ releaseId: "new", sourceSha: "test", schemaVersion: 5 }, options),
   );
-  assert.equal((await fetch(current + "/api/ready")).status, 200);
-  const legacy = await legacyVisitorBackend(t);
+  assert.equal((await fetch(current + "/api/ready")).status, 503);
   assert.equal(legacy.sourceSha, "3beb58fc9f2f2fc7125e91bdb6df85c179dbbccf");
   const old = await serve(
     t,
@@ -64,6 +65,8 @@ test("actual pinned production v4 rollback keeps historical visitor rows and aut
     ).status,
     200,
   );
+  await migrate(f.pool, resolve("backend/migrations"));
+  assert.equal((await fetch(old + "/api/ready")).status, 503);
   await cleanupAnalytics(f.pool, f.clock.now());
   assert.equal((await fetch(current + "/api/ready")).status, 200);
   for (const table of [
