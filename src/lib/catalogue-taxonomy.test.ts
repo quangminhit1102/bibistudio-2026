@@ -5,6 +5,7 @@ import {
   getCollectionBySlug,
   getProductType,
   getProductTypeBySlug,
+  getProductTypeSeoImage,
   loadTaxonomy,
   resetTaxonomy,
   taxonomy,
@@ -110,6 +111,30 @@ describe("catalogue taxonomy", () => {
     expect(taxonomy().productTypes.map((t) => t.id)).toEqual(["sticker"]);
     // The collections call failed, so the bundled collections stay.
     expect(taxonomy().collections).toBe(collections);
+  });
+
+  it("keeps a DB-cleared head image through empty/unavailable replies without changing its visible fallback", async () => {
+    vi.useFakeTimers();
+    const bundled = productTypes[0];
+    api({
+      types: [
+        { code: bundled.id, slug: "head-image-parity", name: "Type", tagline: "", image: null },
+      ],
+      collections: [],
+    });
+    await loadTaxonomy();
+    for (const lists of [{ types: [], collections: [] }, {}]) {
+      expect(getProductType(bundled.id).image).toBe(bundled.image);
+      expect(getProductTypeSeoImage(bundled.id)).toBeUndefined();
+      vi.advanceTimersByTime(61_000);
+      api(lists);
+      await loadTaxonomy();
+    }
+    expect(getProductType(bundled.id).image).toBe(bundled.image);
+    expect(getProductTypeSeoImage(bundled.id)).toBeUndefined();
+    resetTaxonomy();
+    expect(getProductTypeSeoImage(bundled.id)).toBe(bundled.image);
+    expect(getProductTypeSeoImage("unknown-type")).toBeUndefined();
   });
 
   it("keeps a bundled list the API returns empty", async () => {

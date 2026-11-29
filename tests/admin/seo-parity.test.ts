@@ -3,10 +3,10 @@ import { resolveSeoPage } from "../../backend/src/seo/resolve";
 import { buildSeoHead } from "../../backend/src/seo/model";
 import { createContentPublicService } from "../../backend/src/content/public-service";
 import * as api from "@/lib/content-api";
-import { loadTaxonomy } from "@/lib/catalogue-taxonomy";
-import { getAllProducts } from "@/data/catalogue";
+import { getProductType, loadTaxonomy, resetTaxonomy } from "@/lib/catalogue-taxonomy";
+import { getAllProducts, productTypes } from "@/data/catalogue";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { collectionHead, productHead, seoSite, toRouteHead } from "@/lib/seo";
+import { collectionHead, productHead, seoSite, toRouteHead, typeHead } from "@/lib/seo";
 
 it("DB collection intro and product description/images match the actual client adapters", async () => {
   const known = getAllProducts()[0];
@@ -81,3 +81,52 @@ it("DB collection intro and product description/images match the actual client a
     vi.restoreAllMocks();
   }
 });
+
+it.each([null, "/db-type.webp"])(
+  "DB type image %s matches server head without changing the visible fallback",
+  async (image) => {
+    resetTaxonomy();
+    const bundled = productTypes[0];
+    const types = [
+      {
+        code: bundled.id,
+        slug: "renamed-type",
+        name: "Paper",
+        description: "Type",
+        translations: {},
+        image,
+      },
+    ];
+    const pool = {
+      query: async (sql: string) => [sql.includes("FROM product_types") ? types : []],
+    } as unknown as Parameters<typeof resolveSeoPage>[0];
+    const clock = { now: () => new Date("2026-01-01T00:00:00Z") };
+    const service = createContentPublicService(pool, clock);
+    vi.spyOn(api, "getPublicCollections").mockResolvedValue([]);
+    vi.spyOn(api, "getPublicProductTypes").mockResolvedValue(await service.listProductTypes());
+    try {
+      await loadTaxonomy();
+      expect(getProductType(bundled.id).image).toBe(image ?? bundled.image);
+      const page = await resolveSeoPage(pool, "/products/renamed-type", seoSite, clock);
+      expect(page?.kind).toBe("productType");
+      const client = typeHead(bundled.id, []);
+      expect(client).toEqual(toRouteHead(buildSeoHead(seoSite, page!)));
+      const images = client.meta.filter(
+        (meta) =>
+          ("property" in meta && meta.property === "og:image") ||
+          ("name" in meta && meta.name === "twitter:image"),
+      );
+      expect(images).toEqual(
+        image
+          ? [
+              { property: "og:image", content: new URL(image, seoSite.origin).href },
+              { name: "twitter:image", content: new URL(image, seoSite.origin).href },
+            ]
+          : [],
+      );
+    } finally {
+      vi.restoreAllMocks();
+      resetTaxonomy();
+    }
+  },
+);

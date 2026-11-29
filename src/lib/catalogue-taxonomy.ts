@@ -22,6 +22,7 @@ export type Taxonomy = { productTypes: TypeView[]; collections: CollectionView[]
 
 const bundled: Taxonomy = { productTypes: bundledTypes, collections: bundledCollections };
 let current = bundled;
+let productTypeSeoImages = new Map<string, string | null>();
 const listeners = new Set<() => void>();
 
 /** A text per language: `vi` as given, `en` from the translations, else the same as `vi`. */
@@ -72,6 +73,8 @@ export function loadTaxonomy(): Promise<void> {
         return;
       }
       loadedAt = Date.now();
+      if (types?.length)
+        productTypeSeoImages = new Map(types.map((type) => [type.code, type.image ?? null]));
       current = {
         productTypes: types?.length ? types.map(toType) : current.productTypes,
         collections: collections?.length ? collections.map(toCollection) : current.collections,
@@ -113,6 +116,10 @@ export const getProductType = (id: string): TypeView =>
   };
 export const getProductTypeBySlug = (slug: string) =>
   current.productTypes.find((t) => t.slug === slug);
+export const getProductTypeSeoImage = (id: string): string | undefined =>
+  productTypeSeoImages.has(id)
+    ? (productTypeSeoImages.get(id) ?? undefined)
+    : getProductType(id).image;
 export const getCollection = (id: string): CollectionView =>
   current.collections.find((c) => c.id === id) ?? {
     id,
@@ -129,4 +136,5 @@ export function resetTaxonomy() {
   current = bundled;
   pending = undefined;
   loadedAt = 0;
+  productTypeSeoImages = new Map();
 }

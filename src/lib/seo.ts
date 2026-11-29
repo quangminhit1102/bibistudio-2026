@@ -14,6 +14,7 @@ import {
   getCollectionBySlug,
   getProductType,
   getProductTypeBySlug,
+  getProductTypeSeoImage,
   taxonomy,
 } from "./catalogue-taxonomy";
 import type { PostView } from "./content-adapter";
@@ -142,7 +143,7 @@ export function typeHead(typeId: string, products: Product[]) {
     path: "/products/" + encodeURIComponent(type.slug),
     title: tx(type.plural) + site.seo.titleSuffix,
     description: tx(type.tagline),
-    image: type.image,
+    image: getProductTypeSeoImage(typeId),
     breadcrumbs: [],
     items: productItems(products.filter((p) => p.productType === type.id)),
   });
