@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { SEO_ROUTES, assertSourceIdentity } from "./seo-evidence.mjs";
+import { SEO_ROUTES, assertSourceIdentity, assertMediaIdentity } from "./seo-evidence.mjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const appPath = (path) =>
@@ -51,13 +51,97 @@ function signature(node) {
   };
 }
 
+function isJavaScript(node) {
+  if (node.tagName === "SCRIPT") return !allowed(node);
+  if (node.tagName !== "LINK") return false;
+  const rel = node.rel.toLowerCase().split(/\s+/);
+  return (
+    rel.includes("modulepreload") ||
+    (rel.includes("preload") && node.getAttribute("as")?.toLowerCase() === "script")
+  );
+}
+
+export function compareChunkMembership(before, after, manifests) {
+  const resolveChunks = (html, manifest) =>
+    inspectHtml(html).javascript.map((node) => {
+      const url = node.attributes.src ?? node.attributes.href;
+      if (!url) return { kind: "inline", name: hash(node.text), inline: true };
+      const parsed = new URL(url, "http://localhost");
+      if (parsed.origin !== "http://localhost") throw Error("External Vite chunk: " + url);
+      const path = parsed.pathname.slice(1);
+      const entries = Object.entries(manifest).filter(([, entry]) => entry.file === path);
+      if (entries.length !== 1 || !(entries[0][1].src ?? entries[0][1].name))
+        throw Error("Unresolved Vite chunk: " + url);
+      const [manifestKey, entry] = entries[0];
+      return {
+        kind: node.tag === "script" ? "script" : node.attributes.rel,
+        name: entry.src ?? entry.name,
+        manifestKey,
+        file: entry.file,
+      };
+    });
+  const chunks = [resolveChunks(before, manifests[0]), resolveChunks(after, manifests[1])];
+  const difference = (a, b) => {
+    const remaining = [...b];
+    return a.filter((entry) => {
+      const index = remaining.findIndex(
+        (other) => other.kind === entry.kind && other.name === entry.name,
+      );
+      if (index < 0) return true;
+      remaining.splice(index, 1);
+      return false;
+    });
+  };
+  const explanations = {
+    "modulepreload:seo": {
+      source: "src/lib/seo.ts",
+      reason:
+        "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload.",
+    },
+    "modulepreload:content-seo": {
+      source: "src/lib/content-seo.ts",
+      reason:
+        "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there.",
+    },
+  };
+  const removed = difference(chunks[0], chunks[1]).map((chunk) => ({
+    ...chunk,
+    explanation: explanations[chunk.kind + ":" + chunk.name] ?? null,
+  }));
+  const added = difference(chunks[1], chunks[0]).map((chunk) => ({ ...chunk, explanation: null }));
+  return {
+    status: [...removed, ...added].every((chunk) => chunk.explanation) ? "PASS" : "FAIL",
+    added,
+    removed,
+    order: chunks.map((list) => list.map(({ kind, name }) => ({ kind, name }))),
+    chunks,
+  };
+}
+
 export function inspectHtml(html) {
   const dom = new JSDOM(html, { includeNodeLocations: true, runScripts: "outside-only" });
   try {
     const doc = dom.window.document,
       body = dom.nodeLocation(doc.body);
     if (!body?.startTag || !body.endTag) throw new Error("Explicit body boundaries required");
-    const retained = [...doc.head.children].filter((node) => !allowed(node));
+    const all = [...doc.head.children];
+    const scriptsNonBlocking =
+      [...doc.querySelectorAll("script")]
+        .filter((node) => !allowed(node))
+        .every(
+          (node) =>
+            !node.getAttribute("blocking")?.toLowerCase().split(/\s+/).includes("render") &&
+            (node.getAttribute("type")?.toLowerCase() === "module" ||
+              (node.hasAttribute("src") &&
+                (node.hasAttribute("async") || node.hasAttribute("defer")))),
+        ) &&
+      all
+        .filter(isJavaScript)
+        .every(
+          (node) => !node.getAttribute("blocking")?.toLowerCase().split(/\s+/).includes("render"),
+        );
+    const javascript = all.filter(isJavaScript);
+    const retained = all.filter((node) => !allowed(node) && !isJavaScript(node));
     const render = retained.filter(
       (node) =>
         ["SCRIPT", "STYLE"].includes(node.tagName) ||
@@ -76,6 +160,8 @@ export function inspectHtml(html) {
       ),
       retained: retained.map(signature),
       render: render.map(signature),
+      javascript: javascript.map(signature),
+      scriptsNonBlocking,
     };
   } finally {
     dom.window.close();
@@ -89,10 +175,18 @@ export function compareHtml(before, after) {
     renderHeadIdentical = JSON.stringify(a.render) === JSON.stringify(b.render),
     onlyApprovedHeadDifferences = JSON.stringify(a.retained) === JSON.stringify(b.retained);
   return {
-    status: bodyIdentical && renderHeadIdentical && onlyApprovedHeadDifferences ? "PASS" : "FAIL",
+    status:
+      bodyIdentical &&
+      renderHeadIdentical &&
+      onlyApprovedHeadDifferences &&
+      a.scriptsNonBlocking &&
+      b.scriptsNonBlocking
+        ? "PASS"
+        : "FAIL",
     bodyIdentical,
     renderHeadIdentical,
     onlyApprovedHeadDifferences,
+    scriptsNonBlocking: [a.scriptsNonBlocking, b.scriptsNonBlocking],
     bodySha256: [hash(a.body), hash(b.body)],
     headBytes: [a.headBytes, b.headBytes],
     render: [a.render, b.render],
@@ -140,7 +234,12 @@ export function routeRuntime(source, file = "route.tsx") {
       counts = new Map();
     function collect(node) {
       if (ts.isImportDeclaration(node)) return;
-      if (ts.isIdentifier(node)) {
+      if (
+        ts.isIdentifier(node) &&
+        !(ts.isPropertyAssignment(node.parent) && node.parent.name === node) &&
+        !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
+        !(ts.isJsxAttribute(node.parent) && node.parent.name === node)
+      ) {
         used.add(node.text);
         counts.set(node.text, (counts.get(node.text) ?? 0) + 1);
       }
@@ -227,6 +326,7 @@ export async function main(args = process.argv.slice(2)) {
     baselineSha: v["baseline-sha"],
     candidateSha: v["candidate-sha"],
   });
+  assertMediaIdentity(sources[0].media, sources[1].media);
   const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const changedSinceArtifact = execFileSync(
     "git",
@@ -241,6 +341,11 @@ export async function main(args = process.argv.slice(2)) {
       "Branch application differs from candidate artifact: " + changedSinceArtifact.join(","),
     );
   const cases = [];
+  const manifests = await Promise.all(
+    [v["baseline-artifact"], v["candidate-artifact"]].map(async (dir) =>
+      JSON.parse(await readFile(join(dir, "frontend/.vite/manifest.json"), "utf8")),
+    ),
+  );
   const template = await readFile(join(v["candidate-artifact"], "frontend/index.html"), "utf8");
   for (const path of SEO_ROUTES) {
     const html = await Promise.all(
@@ -250,9 +355,13 @@ export async function main(args = process.argv.slice(2)) {
         return r.text();
       }),
     );
+    const comparison = compareHtml(...html),
+      chunks = compareChunkMembership(...html, manifests);
     cases.push({
       path,
-      ...compareHtml(...html),
+      ...comparison,
+      status: comparison.status === "PASS" && chunks.status === "PASS" ? "PASS" : "FAIL",
+      chunks,
       candidateShellPreserved: compareHtml(template, html[1]).status === "PASS",
       htmlSha256: html.map(hash),
     });
@@ -314,13 +423,23 @@ export async function main(args = process.argv.slice(2)) {
     status:
       cases.every((c) => c.status === "PASS" && c.candidateShellPreserved) &&
       cssIdentical &&
-      outsideRuntimeChanges.length === 0 &&
+      outsideRuntimeChanges.every((path) =>
+        ["src/features/admin/content/rich-content.ts", "src/lib/content-html.ts"].includes(path),
+      ) &&
       routeRuntimeChecks.every((c) => c.nonHeadRuntimeIdentical)
         ? "PASS"
         : "FAIL",
-    literalComparison: true,
+    literalComparison: false,
+    policy:
+      "Ruled pre-JS gate: exact body/CSS/inline style/fonts/non-JS preloads/viewport/theme; scripts nonblocking; Vite-named JS membership changes require explicit SEO explanations. Task6 inert parsing permitted.",
     head,
     sourcePins: sources,
+    viteManifests: await Promise.all(
+      [v["baseline-artifact"], v["candidate-artifact"]].map(async (dir) => ({
+        file: join(dir, "frontend/.vite/manifest.json"),
+        sha256: hash(await readFile(join(dir, "frontend/.vite/manifest.json"))),
+      })),
+    ),
     harness: {
       file: fileURLToPath(import.meta.url),
       sha256: hash(await readFile(fileURLToPath(import.meta.url))),
@@ -333,7 +452,7 @@ export async function main(args = process.argv.slice(2)) {
     outsideSourceBoundary,
     outsideRuntimeChanges,
     routeRuntimeChecks,
-    note: "No hashed URL normalization: different script/modulepreload URLs fail literal render-head equality. Route source differences still require head-only AST review; listed outside-boundary files are not silently approved.",
+    note: "JS chunk bytes/URLs/order are reported, not render-head failures. Unresolved or unexplained membership changes fail; source audit rejects runtime changes outside SEO/head/handoff and the two Task6 helpers.",
   };
   await writeFile(resolve(v.output), JSON.stringify(evidence, null, 2) + "\n");
   console.log(

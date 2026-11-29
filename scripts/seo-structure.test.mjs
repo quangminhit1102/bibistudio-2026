@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compareHtml, assertCleanAppTree, routeRuntime } from "./seo-structure.mjs";
+import {
+  compareHtml,
+  compareChunkMembership,
+  assertCleanAppTree,
+  routeRuntime,
+} from "./seo-structure.mjs";
 const shell = (head = "", body = '<div id="root"></div>') =>
   `<!doctype html><html><head><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/a.css"><script type="module" src="/a.js"></script>${head}</head><body>${body}</body></html>`;
 test("approved metadata and SSR markers alone preserve structure", () => {
@@ -14,13 +19,12 @@ test("approved metadata and SSR markers alone preserve structure", () => {
     "PASS",
   );
 });
-test("body bytes, script URLs, viewport, theme and CSS content/order cannot be normalized away", () => {
+test("body bytes, viewport, theme and CSS content/order cannot be normalized away", () => {
   const base = shell(
     '<style>@font-face{font-family:x}</style><meta name="theme-color" content="red">',
   );
   for (const next of [
     base.replace('id="root"', 'id="other"'),
-    base.replace("/a.js", "/b.js"),
     base.replace("width=device-width", "width=500"),
     base.replace('content="red"', 'content="blue"'),
     base.replace("font-family:x", "font-family:y"),
@@ -28,6 +32,127 @@ test("body bytes, script URLs, viewport, theme and CSS content/order cannot be n
   ])
     assert.equal(compareHtml(base, next).status, "FAIL");
   assert.throws(() => compareHtml("", base), /Explicit body/);
+});
+test("only nonblocking scripts and JS preloads are excluded from the critical gate", () => {
+  const base = shell('<link rel="modulepreload" href="/seo.js">');
+  assert.equal(compareHtml(base, shell().replace("/a.js", "/b.js")).status, "PASS");
+  for (const tag of [
+    '<script src="/b.js"></script>',
+    "<script defer>run()</script>",
+    '<script type="module" blocking="render" src="/b.js"></script>',
+    '<link rel="modulepreload" blocking="render" href="/b.js">',
+  ])
+    assert.equal(compareHtml(shell(), shell(tag)).status, "FAIL");
+  for (const modifier of ["async", "defer"])
+    assert.equal(
+      compareHtml(shell(), shell(`<script ${modifier} src="/b.js"></script>`)).status,
+      "PASS",
+    );
+  assert.equal(
+    compareHtml(shell(), shell("", '<script src="/blocking.js"></script>')).status,
+    "FAIL",
+  );
+  for (const tag of [
+    '<link rel="preconnect" href="https://fonts.example">',
+    '<link rel="preload" as="font" href="/f.woff2">',
+    '<link rel="preload" as="image" href="/hero.png">',
+  ])
+    assert.equal(compareHtml(shell(), shell(tag)).status, "FAIL");
+  assert.equal(
+    compareHtml(
+      shell('<link rel="stylesheet" href="/b.css">'),
+      shell('<link rel="stylesheet" href="/b.css">').replace('href="/a.css"', 'href="/c.css"'),
+    ).status,
+    "FAIL",
+  );
+});
+test("Vite source names explain only reviewed SEO removals; unknown or non-SEO chunks fail", () => {
+  const manifest = {
+    entry: { file: "a.js", src: "cpanel.html" },
+    seo: { file: "seo.js", name: "seo" },
+    content: { file: "content-seo.js", name: "content-seo" },
+    other: { file: "other.js", name: "other" },
+  };
+  const next = { ...manifest, entry: { file: "b.js", src: "cpanel.html" } };
+  const before = shell(
+      '<link rel="modulepreload" href="/seo.js"><link rel="modulepreload" href="/content-seo.js">',
+    ),
+    after = shell().replace("/a.js", "/b.js");
+  const diff = compareChunkMembership(before, after, [manifest, next]);
+  assert.equal(diff.status, "PASS");
+  assert.deepEqual(
+    diff.removed.map((c) => c.name),
+    ["seo", "content-seo"],
+  );
+  assert.deepEqual(diff.added, []);
+  assert.equal(compareChunkMembership(shell(), shell(), [manifest, manifest]).status, "PASS");
+  assert.equal(
+    compareChunkMembership(shell(), shell('<link rel="modulepreload" href="/other.js">'), [
+      manifest,
+      manifest,
+    ]).status,
+    "FAIL",
+  );
+  assert.equal(
+    compareChunkMembership(shell('<link rel="modulepreload" href="/other.js">'), shell(), [
+      manifest,
+      manifest,
+    ]).status,
+    "FAIL",
+  );
+  assert.equal(
+    compareChunkMembership(
+      shell('<link rel="modulepreload" href="/seo.js"><link rel="modulepreload" href="/seo.js">'),
+      shell('<link rel="modulepreload" href="/seo.js">'),
+      [manifest, manifest],
+    ).removed.length,
+    1,
+  );
+  assert.throws(
+    () =>
+      compareChunkMembership(shell(), shell('<link rel="modulepreload" href="/missing.js">'), [
+        manifest,
+        manifest,
+      ]),
+    /Unresolved/,
+  );
+  assert.throws(
+    () =>
+      compareChunkMembership(
+        shell(),
+        shell('<script type="module" src="https://elsewhere.test/a.js"></script>'),
+        [manifest, manifest],
+      ),
+    /External/,
+  );
+  assert.equal(
+    compareChunkMembership(shell(), shell('<script type="module">run()</script>'), [
+      manifest,
+      manifest,
+    ]).status,
+    "FAIL",
+  );
+});
+test("blocking body scripts, CSS reordering, and non-SEO Vite origins fail", () => {
+  const body = shell("", '<script src="/blocking.js"></script>');
+  assert.equal(compareHtml(body, body).status, "FAIL");
+  const ordered = shell('<link rel="stylesheet" href="/b.css">');
+  const reversed = ordered
+    .replace('href="/a.css"', 'href="/x.css"')
+    .replace('href="/b.css"', 'href="/a.css"')
+    .replace('href="/x.css"', 'href="/b.css"');
+  assert.equal(compareHtml(ordered, reversed).status, "FAIL");
+  const manifest = {
+    entry: { file: "a.js", src: "cpanel.html" },
+    seo: { file: "seo.js", name: "seo", src: "src/components/non-seo.ts" },
+  };
+  assert.equal(
+    compareChunkMembership(shell('<link rel="modulepreload" href="/seo.js">'), shell(), [
+      manifest,
+      manifest,
+    ]).status,
+    "FAIL",
+  );
 });
 test("dirty application state fails but measurement-only tooling is permitted", () => {
   assert.doesNotThrow(() =>
@@ -62,4 +187,8 @@ test("unused head metadata bindings are excluded, but body bindings are retained
     'import {t} from "./messages";export const Route=createFileRoute("/")({head:()=>other(),component:UI});';
   assert.equal(routeRuntime(a), routeRuntime(b));
   assert.notEqual(routeRuntime(a.replace("component:UI", "component:()=>title")), routeRuntime(b));
+  assert.equal(
+    routeRuntime(a.replace("component:UI", 'component:()=>({title:"body"})')),
+    routeRuntime(b.replace("component:UI", 'component:()=>({title:"body"})')),
+  );
 });

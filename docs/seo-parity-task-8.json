@@ -1,14 +1,15 @@
 {
-  "status": "SAMPLED_PASS_LOADING_STRUCTURE_FAIL",
+  "status": "PASS",
   "sampledParityStatus": "PASS",
   "loadingStructure": {
-    "status": "FAIL",
+    "status": "PASS",
     "index": "docs/seo-structure-task8.json",
-    "harnessSha256": "8381805d68c558d56733e95b0befd25feefa4a7c671d3db9b22bb4935868a140"
+    "harnessSha256": "a9a8191f23da4dfc8251d24b7f752224c3dda5668bce03f3470e2d7dff91e6f6",
+    "policy": "Ruled pre-JS gate: exact body/CSS/inline style/fonts/non-JS preloads/viewport/theme; scripts nonblocking; Vite-named JS membership changes require explicit SEO explanations. Task6 inert parsing permitted."
   },
   "policy": "Only exact-matched, unoccluded cross-origin Google Maps interior pixels excluded. Main-only article bibi-media errors allowed. Both comparison roles' home transition counts must match both main-control roles exactly. All other branch errors fail. Full pinned-main versus checked-out-HEAD branch matrix required; candidate build media/image bytes and CSS match main.",
   "deferredCoverage": [
-    "Important 4: first sample remains after load/fonts; exhaustive first-paint/FOUC not certified",
+    "Important4: ruled pre-JS structural gate PASS; full JS-executed cold-waterfall/FOUC remains outside this certificate.",
     "Minor 5: animation start quantized to 50ms",
     "Minor 7: three scroll samples, not complete long-page coverage or structural-state equivalence",
     "Minor 6: hit testing covers painted pointer-events-none elements; pseudo-element/filter/shadow-only compositing not exhaustively certified"

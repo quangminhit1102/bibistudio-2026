@@ -1,7 +1,8 @@
 {
-  "status": "FAIL",
-  "literalComparison": true,
-  "head": "ac29dd5e62b410b76502b64c844955162265c236",
+  "status": "PASS",
+  "literalComparison": false,
+  "policy": "Ruled pre-JS gate: exact body/CSS/inline style/fonts/non-JS preloads/viewport/theme; scripts nonblocking; Vite-named JS membership changes require explicit SEO explanations. Task6 inert parsing permitted.",
+  "head": "1a739e1adcbc908f5e3625e72077865ee602d42f",
   "sourcePins": [
     {
       "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
@@ -238,18 +239,29 @@
       "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db"
     }
   ],
+  "viteManifests": [
+    {
+      "file": "/home/ubuntu/repos/seo-audit-artifacts/task-8-main-source/.releases/local-a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f/frontend/.vite/manifest.json",
+      "sha256": "a6d82a45b42d250c61f7dcf631c5d4523ac5e42e503776f0e133abcf4e82adc0"
+    },
+    {
+      "file": "/home/ubuntu/repos/wt-seo-audit/.releases/local-ac29dd5e62b410b76502b64c844955162265c236/frontend/.vite/manifest.json",
+      "sha256": "8c093dda4eceb3996a1ef8cc8d62a75a83237fa88deadcb128f143da562cabca"
+    }
+  ],
   "harness": {
     "file": "/home/ubuntu/repos/wt-seo-audit/scripts/seo-structure.mjs",
-    "sha256": "8381805d68c558d56733e95b0befd25feefa4a7c671d3db9b22bb4935868a140"
+    "sha256": "a9a8191f23da4dfc8251d24b7f752224c3dda5668bce03f3470e2d7dff91e6f6"
   },
   "dirtyAppCheck": "PASS",
   "cases": [
     {
       "path": "/",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -259,14 +271,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "2b94410f18c1d54e52457f0a0741e8ab457361e1029d513a8708ae8f790c663d"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/products",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -276,14 +313,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "d876f171bf42e9be8448e1bb5d7a26e0fd6742acb386b884a0a025b0af73f854"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/products/notebooks",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -293,14 +355,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "4bbe3b183c42f6e4036dde2fdef64957026f03446b020df40a9b0244e54a7620"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/products/bun-bo-hue-notebook",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -310,14 +397,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "1e8802d8a50a1cb474870ff64889eeded94e20105a10745273f1540f74c6a86f"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/collections",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -327,14 +439,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "f3a5361e4c12ed1ff10ab303a64c248f8dd4a2703329c66a4ff8cdf93271b594"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/collections/explore-vietnam",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -344,14 +481,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "0aef930eebb27e3cacaffa07ab9153977348316a556d001d4c9727e03d0a7e9a"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/blog",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -361,14 +523,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "160815d7906f92953dff19bcf2e87d278cfbea4158fa75e41713666c4ab1d8d7"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -378,14 +565,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "8768e1182fc54102c70e18266edf0072ba149da48a2c6a24f01f4a383444571e"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/about",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -395,14 +607,39 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "adba5e8a81ac79c26e4e5c3090a94f2aa40a5369f4bb6ba2c79bdeef24dac48c"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     },
     {
       "path": "/contact",
-      "status": "FAIL",
+      "status": "PASS",
       "bodyIdentical": true,
-      "renderHeadIdentical": false,
-      "onlyApprovedHeadDifferences": false,
+      "renderHeadIdentical": true,
+      "onlyApprovedHeadDifferences": true,
+      "scriptsNonBlocking": [true, true],
       "bodySha256": [
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b",
         "68da5d06f45428bf17ff8337ee06443316524aa99f37b1e5711fc4376a4b5b3b"
@@ -412,7 +649,31 @@
       "htmlSha256": [
         "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
         "3118a88a48bf6d675020f6c09aee667f09bfb9c25a14655bdc7af8b7f37092c7"
-      ]
+      ],
+      "chunks": {
+        "status": "PASS",
+        "added": [],
+        "removed": [
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "explanation": {
+              "source": "src/lib/seo.ts",
+              "reason": "Legacy shared SEO builders removed/replaced by shared head-model adapters, now bundled into the existing content-adapter chunk in the entry's eager graph rather than a separate SEO preload."
+            }
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "explanation": {
+              "source": "src/lib/content-seo.ts",
+              "reason": "Unchanged resolveSeo helper is now eagerly consumed by src/lib/seo.ts and bundled into the existing content-adapter chunk rather than a separate shared preload; its compiled body is present there."
+            }
+          }
+        ],
+        "orderChanged": true,
+        "membershipSha256": "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339"
+      }
     }
   ],
   "cssIdentical": true,
@@ -462,7 +723,7 @@
     },
     {
       "path": "src/routes/blog.index.tsx",
-      "nonHeadRuntimeIdentical": false
+      "nonHeadRuntimeIdentical": true
     },
     {
       "path": "src/routes/collections.$slug.tsx",
@@ -470,7 +731,7 @@
     },
     {
       "path": "src/routes/collections.index.tsx",
-      "nonHeadRuntimeIdentical": false
+      "nonHeadRuntimeIdentical": true
     },
     {
       "path": "src/routes/contact.tsx",
@@ -486,591 +747,674 @@
     },
     {
       "path": "src/routes/products.index.tsx",
-      "nonHeadRuntimeIdentical": false
+      "nonHeadRuntimeIdentical": true
     }
   ],
-  "note": "No hashed URL normalization: different script/modulepreload URLs fail literal render-head equality. Route source differences still require head-only AST review; listed outside-boundary files are not silently approved.",
+  "note": "JS chunk bytes/URLs/order are reported, not render-head failures. Unresolved or unexplained membership changes fail; source audit rejects runtime changes outside SEO/head/handoff and the two Task6 helpers.",
+  "chunkMembershipSets": {
+    "0a8bb629bd55a0a4bfd0a4f12113b870dc464d1e7c35dc29d913a854ffe11339": {
+      "order": [
+        [
+          {
+            "kind": "script",
+            "name": "cpanel.html"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "rolldown-runtime"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "react"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useRouter"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "utils"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "jsx-runtime"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "utils"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "with-selector"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useSelector"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "link"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useMatch"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "not-found"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "root"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useParams"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useSearch"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useNavigate"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "fileRoute"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "QueryClientProvider"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "site"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "createLucideIcon"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue-taxonomy"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "preload-helper"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "lazyRouteComponent"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "blog"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue-attributes"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-adapter"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "seo"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo"
+          }
+        ],
+        [
+          {
+            "kind": "script",
+            "name": "cpanel.html"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "rolldown-runtime"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "react"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useRouter"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "utils"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "jsx-runtime"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "utils"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "with-selector"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useSelector"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "link"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useMatch"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "not-found"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "root"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useParams"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useSearch"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useNavigate"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "fileRoute"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "QueryClientProvider"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "site"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "createLucideIcon"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue-taxonomy"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "preload-helper"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "blog"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue-attributes"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-adapter"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "lazyRouteComponent"
+          }
+        ]
+      ],
+      "chunks": [
+        [
+          {
+            "kind": "script",
+            "name": "cpanel.html",
+            "manifestKey": "cpanel.html",
+            "file": "assets/cpanel-BzwWaN0I.js",
+            "sha256": "d2c0d6b50fdc388ad367b82f39c358b910b411850b813b886870fb2d9afb07cb"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "rolldown-runtime",
+            "manifestKey": "_rolldown-runtime-XKyaHtl9.js",
+            "file": "assets/rolldown-runtime-XKyaHtl9.js",
+            "sha256": "548d1dbf321e7d2ae804fcc158b588706a7c52f8ca175de1490c6ccb4dbe55b7"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "react",
+            "manifestKey": "_react-6o2P8s9C.js",
+            "file": "assets/react-6o2P8s9C.js",
+            "sha256": "ed00cbf648c24a8708edcfe14cc30028c99c59c06637bebc80a61810af0d997e"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useRouter",
+            "manifestKey": "_useRouter-Ccn2Ile0.js",
+            "file": "assets/useRouter-Ccn2Ile0.js",
+            "sha256": "70f3a9dca0bca344a3907ade7c270b12935f024e1ec98da11a49023c89c64e6f"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "utils",
+            "manifestKey": "_utils-CBugVP-f.js",
+            "file": "assets/utils-CBugVP-f.js",
+            "sha256": "cebb4c23186dc464f06231b7eac0a0f0d2ce4440266d77c00fe4688f64e46136"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "jsx-runtime",
+            "manifestKey": "_jsx-runtime-LKYXHABd.js",
+            "file": "assets/jsx-runtime-LKYXHABd.js",
+            "sha256": "b70c9036493654fdb04792c9a15aaebc1639d5da606366eb2d1c61d137f4310a"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "utils",
+            "manifestKey": "_utils-DCvbpOtd.js",
+            "file": "assets/utils-DCvbpOtd.js",
+            "sha256": "7eaa38dec4d3f0d1527d643f0f3150b2297069cde8a81548376a463ccb1f0631"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "with-selector",
+            "manifestKey": "_with-selector-DCkb4G3s.js",
+            "file": "assets/with-selector-DCkb4G3s.js",
+            "sha256": "40146d2516d7a3d7a25e68e106f2892105968583e8132679fedf838af5cb9334"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useSelector",
+            "manifestKey": "_useSelector-B9PyMYwx.js",
+            "file": "assets/useSelector-B9PyMYwx.js",
+            "sha256": "9de86c57dc3266f561269b5e92aad68414359f23d64b6e4f41121289f0d75c04"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "link",
+            "manifestKey": "_link-B2ckPWWk.js",
+            "file": "assets/link-B2ckPWWk.js",
+            "sha256": "86a8d034acff4bdd7760ffa97922e9ebd430c1e128d4ddbc31a6c5569dac1ad4"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useMatch",
+            "manifestKey": "_useMatch-CdNDX-xd.js",
+            "file": "assets/useMatch-CdNDX-xd.js",
+            "sha256": "da338a682a93044f4c66f27f5055cde269ece6ff029f65870092d86998896727"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "not-found",
+            "manifestKey": "_not-found-i5RsCZif.js",
+            "file": "assets/not-found-i5RsCZif.js",
+            "sha256": "57d667bbd7d641de6b5996a24f079c309a620ddba01e59f53cde4a86f16390f0"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "root",
+            "manifestKey": "_root-DLTE-HSj.js",
+            "file": "assets/root-DLTE-HSj.js",
+            "sha256": "2eb1d17f334d79f5c2b7c68aa45a2b50b46a7b2416a9a0f5e7de6ff7f2430322"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useParams",
+            "manifestKey": "_useParams-BWlyQYHX.js",
+            "file": "assets/useParams-BWlyQYHX.js",
+            "sha256": "05cb3af70f3834d03a201a36de06e7e5f30c57469e6100da2dfadae5785cf8de"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useSearch",
+            "manifestKey": "_useSearch-Bj0uOIeM.js",
+            "file": "assets/useSearch-Bj0uOIeM.js",
+            "sha256": "d46b2ccf87df23da0dd40e24f7561ee441238bec0b2713d3560123ab53da938e"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useNavigate",
+            "manifestKey": "_useNavigate-ClUIpI0K.js",
+            "file": "assets/useNavigate-ClUIpI0K.js",
+            "sha256": "1f89c87432b3b53539a568be2a167fde4c46e2ec0d14971789293ba8efd83c7b"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "fileRoute",
+            "manifestKey": "_fileRoute-9apCTb3w.js",
+            "file": "assets/fileRoute-9apCTb3w.js",
+            "sha256": "af681b5e9e3e74d74da2651311e2bd85d3151d7589059fdfa9adc81c41536e84"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "QueryClientProvider",
+            "manifestKey": "_QueryClientProvider-JcLLMpqZ.js",
+            "file": "assets/QueryClientProvider-JcLLMpqZ.js",
+            "sha256": "369f4d127a0839696a79c03bd213271e74b494a9535d86eac07422480ceb7e6a"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "site",
+            "manifestKey": "_site-rkEY9wxC.js",
+            "file": "assets/site-rkEY9wxC.js",
+            "sha256": "f02231a7d4338a54bf61d46108166c67404e2de41fe446a71ab1f14fa7101de4"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "createLucideIcon",
+            "manifestKey": "_createLucideIcon-DQ_DsPyh.js",
+            "file": "assets/createLucideIcon-DQ_DsPyh.js",
+            "sha256": "e89146e0622cbe04e1c4237534bc687b6c5db54283e863d0b190a8237a134d32"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue",
+            "manifestKey": "_catalogue-CEBdzA2p.js",
+            "file": "assets/catalogue-CEBdzA2p.js",
+            "sha256": "ed6ce408fedbb5f08608f577875ef9beb3a152b4caeef502a970a62fda160edf"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue-taxonomy",
+            "manifestKey": "_catalogue-taxonomy-CjLuHq0f.js",
+            "file": "assets/catalogue-taxonomy-CjLuHq0f.js",
+            "sha256": "e82caa5f3a25ab2fa4c47e40cf7ded1bf8200ff595dd276725f0cb776bf05f0c"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "preload-helper",
+            "manifestKey": "_preload-helper-7y9sWmk5.js",
+            "file": "assets/preload-helper-7y9sWmk5.js",
+            "sha256": "564eabb7e91110d437ceb9cb09dadea1e9bbbe5fcb5480b8d981c1a20d30f4fc"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "lazyRouteComponent",
+            "manifestKey": "_lazyRouteComponent-DH2yb6Vx.js",
+            "file": "assets/lazyRouteComponent-DH2yb6Vx.js",
+            "sha256": "a58fe77f0891f3f9ea2146e893e676eae9d2fa8c9d2bd9f6d9f6117861a017d0"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "blog",
+            "manifestKey": "_blog-eq2axqL3.js",
+            "file": "assets/blog-eq2axqL3.js",
+            "sha256": "80bd0a74e7580ed5bf006dc3acd795c9954766a495b29b27d06eab0f83cec62a"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue-attributes",
+            "manifestKey": "_catalogue-attributes-DREYutmu.js",
+            "file": "assets/catalogue-attributes-DREYutmu.js",
+            "sha256": "210d471048e54ed9ccf332b965acba55476343c31889032e228e6a1de73096ba"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-adapter",
+            "manifestKey": "_content-adapter-BXVCYBQE.js",
+            "file": "assets/content-adapter-BXVCYBQE.js",
+            "sha256": "52f41f3ae90cb3b46d3710645b547eddd227fca8e86eedcbd2ea877e73693f81"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "seo",
+            "manifestKey": "_seo-A7fqJ3NS.js",
+            "file": "assets/seo-A7fqJ3NS.js",
+            "sha256": "dee0fbec2ef9fcc4cf91258282fc4a60344f39616367442f71d50dfeff11d85c"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-seo",
+            "manifestKey": "_content-seo-BT7uKfqO.js",
+            "file": "assets/content-seo-BT7uKfqO.js",
+            "sha256": "b7afa294ba9be387779eae95e382272d1acc9baef5cb5a4deb3d0155f229aca0"
+          }
+        ],
+        [
+          {
+            "kind": "script",
+            "name": "cpanel.html",
+            "manifestKey": "cpanel.html",
+            "file": "assets/cpanel-_HIZMlQC.js",
+            "sha256": "66eabb0ae0bd59221cb50c640cb58c5a2df7abd617e385b4b41fe165ebee6330"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "rolldown-runtime",
+            "manifestKey": "_rolldown-runtime-XKyaHtl9.js",
+            "file": "assets/rolldown-runtime-XKyaHtl9.js",
+            "sha256": "548d1dbf321e7d2ae804fcc158b588706a7c52f8ca175de1490c6ccb4dbe55b7"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "react",
+            "manifestKey": "_react-6o2P8s9C.js",
+            "file": "assets/react-6o2P8s9C.js",
+            "sha256": "ed00cbf648c24a8708edcfe14cc30028c99c59c06637bebc80a61810af0d997e"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useRouter",
+            "manifestKey": "_useRouter-Ccn2Ile0.js",
+            "file": "assets/useRouter-Ccn2Ile0.js",
+            "sha256": "70f3a9dca0bca344a3907ade7c270b12935f024e1ec98da11a49023c89c64e6f"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "utils",
+            "manifestKey": "_utils-CBugVP-f.js",
+            "file": "assets/utils-CBugVP-f.js",
+            "sha256": "cebb4c23186dc464f06231b7eac0a0f0d2ce4440266d77c00fe4688f64e46136"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "jsx-runtime",
+            "manifestKey": "_jsx-runtime-LKYXHABd.js",
+            "file": "assets/jsx-runtime-LKYXHABd.js",
+            "sha256": "b70c9036493654fdb04792c9a15aaebc1639d5da606366eb2d1c61d137f4310a"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "utils",
+            "manifestKey": "_utils-DCvbpOtd.js",
+            "file": "assets/utils-DCvbpOtd.js",
+            "sha256": "7eaa38dec4d3f0d1527d643f0f3150b2297069cde8a81548376a463ccb1f0631"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "with-selector",
+            "manifestKey": "_with-selector-DCkb4G3s.js",
+            "file": "assets/with-selector-DCkb4G3s.js",
+            "sha256": "40146d2516d7a3d7a25e68e106f2892105968583e8132679fedf838af5cb9334"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useSelector",
+            "manifestKey": "_useSelector-B9PyMYwx.js",
+            "file": "assets/useSelector-B9PyMYwx.js",
+            "sha256": "9de86c57dc3266f561269b5e92aad68414359f23d64b6e4f41121289f0d75c04"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "link",
+            "manifestKey": "_link-B2ckPWWk.js",
+            "file": "assets/link-B2ckPWWk.js",
+            "sha256": "86a8d034acff4bdd7760ffa97922e9ebd430c1e128d4ddbc31a6c5569dac1ad4"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useMatch",
+            "manifestKey": "_useMatch-CdNDX-xd.js",
+            "file": "assets/useMatch-CdNDX-xd.js",
+            "sha256": "da338a682a93044f4c66f27f5055cde269ece6ff029f65870092d86998896727"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "not-found",
+            "manifestKey": "_not-found-i5RsCZif.js",
+            "file": "assets/not-found-i5RsCZif.js",
+            "sha256": "57d667bbd7d641de6b5996a24f079c309a620ddba01e59f53cde4a86f16390f0"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "root",
+            "manifestKey": "_root-DLTE-HSj.js",
+            "file": "assets/root-DLTE-HSj.js",
+            "sha256": "2eb1d17f334d79f5c2b7c68aa45a2b50b46a7b2416a9a0f5e7de6ff7f2430322"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useParams",
+            "manifestKey": "_useParams-BWlyQYHX.js",
+            "file": "assets/useParams-BWlyQYHX.js",
+            "sha256": "05cb3af70f3834d03a201a36de06e7e5f30c57469e6100da2dfadae5785cf8de"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useSearch",
+            "manifestKey": "_useSearch-Bj0uOIeM.js",
+            "file": "assets/useSearch-Bj0uOIeM.js",
+            "sha256": "d46b2ccf87df23da0dd40e24f7561ee441238bec0b2713d3560123ab53da938e"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "useNavigate",
+            "manifestKey": "_useNavigate-ClUIpI0K.js",
+            "file": "assets/useNavigate-ClUIpI0K.js",
+            "sha256": "1f89c87432b3b53539a568be2a167fde4c46e2ec0d14971789293ba8efd83c7b"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "fileRoute",
+            "manifestKey": "_fileRoute-9apCTb3w.js",
+            "file": "assets/fileRoute-9apCTb3w.js",
+            "sha256": "af681b5e9e3e74d74da2651311e2bd85d3151d7589059fdfa9adc81c41536e84"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "QueryClientProvider",
+            "manifestKey": "_QueryClientProvider-JcLLMpqZ.js",
+            "file": "assets/QueryClientProvider-JcLLMpqZ.js",
+            "sha256": "369f4d127a0839696a79c03bd213271e74b494a9535d86eac07422480ceb7e6a"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "site",
+            "manifestKey": "_site-bD4XIM5W.js",
+            "file": "assets/site-bD4XIM5W.js",
+            "sha256": "d78895832121d1dbd961ac440685c6db19fbf443543038ef5cc69792bb962c1e"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "createLucideIcon",
+            "manifestKey": "_createLucideIcon-DQ_DsPyh.js",
+            "file": "assets/createLucideIcon-DQ_DsPyh.js",
+            "sha256": "e89146e0622cbe04e1c4237534bc687b6c5db54283e863d0b190a8237a134d32"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue",
+            "manifestKey": "_catalogue-CEBdzA2p.js",
+            "file": "assets/catalogue-CEBdzA2p.js",
+            "sha256": "ed6ce408fedbb5f08608f577875ef9beb3a152b4caeef502a970a62fda160edf"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue-taxonomy",
+            "manifestKey": "_catalogue-taxonomy-Bp8nqfAP.js",
+            "file": "assets/catalogue-taxonomy-Bp8nqfAP.js",
+            "sha256": "3d1ba3fc12861f3c1400e3793ded93991fcc17edda8f15893e3a02527f83d6c5"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "preload-helper",
+            "manifestKey": "_preload-helper-7y9sWmk5.js",
+            "file": "assets/preload-helper-7y9sWmk5.js",
+            "sha256": "564eabb7e91110d437ceb9cb09dadea1e9bbbe5fcb5480b8d981c1a20d30f4fc"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "blog",
+            "manifestKey": "_blog-eq2axqL3.js",
+            "file": "assets/blog-eq2axqL3.js",
+            "sha256": "80bd0a74e7580ed5bf006dc3acd795c9954766a495b29b27d06eab0f83cec62a"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "catalogue-attributes",
+            "manifestKey": "_catalogue-attributes-CaYCRSo-.js",
+            "file": "assets/catalogue-attributes-CaYCRSo-.js",
+            "sha256": "a8cd8aeb6f6b69514352df3212e408148d09d3935f51585b3321b7470c07f615"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "content-adapter",
+            "manifestKey": "_content-adapter-Cul5--qC.js",
+            "file": "assets/content-adapter-Cul5--qC.js",
+            "sha256": "fd4b2c53c7eea8c9094aa8e766e8647a0e707c3e591dcdfe063eeb114871ee65"
+          },
+          {
+            "kind": "modulepreload",
+            "name": "lazyRouteComponent",
+            "manifestKey": "_lazyRouteComponent-DH2yb6Vx.js",
+            "file": "assets/lazyRouteComponent-DH2yb6Vx.js",
+            "sha256": "a58fe77f0891f3f9ea2146e893e676eae9d2fa8c9d2bd9f6d9f6117861a017d0"
+          }
+        ]
+      ]
+    }
+  },
+  "cssFiles": 9,
+  "cssInventory": [
+    {
+      "assets/admin-entry-B3dLmmcw.css": "7724300469f427fb598af24275d1ab4aaf0a5be91c64a89005eca9d3a7e6fbca",
+      "assets/slip-print-CD6GJ7qX.css": "56613b4a348118de8121bef2b13fcfde71fe150e20c6615d7bfa5273c2568392",
+      "assets/styles-O3xgh3Tb.css": "d94151c0d866d23a59c8d8a0e26d9fed294ee4f9442e01e763a1c442944e656a",
+      "vendor/tinymce-8.10.1/skins/content/dark/content.min.css": "68f1f973a688fab3de5c39334743c00ff962abc78d38dc33ca959ecf72be0574",
+      "vendor/tinymce-8.10.1/skins/content/default/content.min.css": "8fbc7f18efefe59b8b7d692d25e0c4283aa4100eaba292e1cdda0cd32e20fc88",
+      "vendor/tinymce-8.10.1/skins/ui/oxide/content.min.css": "eae99a867b594161b3974966772d04191abde5800111f8b69944f9ea72e9374c",
+      "vendor/tinymce-8.10.1/skins/ui/oxide/skin.min.css": "5a46d841d6b8f4ee7ccb3b1550fd119587326af4435f59f7e3bf98ec43ddb682",
+      "vendor/tinymce-8.10.1/skins/ui/oxide-dark/content.min.css": "44b6dc8a95701396d6a523740ba844acdb444d9e642838abb878f871b44aefa8",
+      "vendor/tinymce-8.10.1/skins/ui/oxide-dark/skin.min.css": "8e1281928370faf3cc11f68d791f985769f91cfe4f7dbac56df5ea19034f3dbe"
+    },
+    {
+      "assets/admin-entry-B3dLmmcw.css": "7724300469f427fb598af24275d1ab4aaf0a5be91c64a89005eca9d3a7e6fbca",
+      "assets/slip-print-CD6GJ7qX.css": "56613b4a348118de8121bef2b13fcfde71fe150e20c6615d7bfa5273c2568392",
+      "assets/styles-O3xgh3Tb.css": "d94151c0d866d23a59c8d8a0e26d9fed294ee4f9442e01e763a1c442944e656a",
+      "vendor/tinymce-8.10.1/skins/content/dark/content.min.css": "68f1f973a688fab3de5c39334743c00ff962abc78d38dc33ca959ecf72be0574",
+      "vendor/tinymce-8.10.1/skins/content/default/content.min.css": "8fbc7f18efefe59b8b7d692d25e0c4283aa4100eaba292e1cdda0cd32e20fc88",
+      "vendor/tinymce-8.10.1/skins/ui/oxide/content.min.css": "eae99a867b594161b3974966772d04191abde5800111f8b69944f9ea72e9374c",
+      "vendor/tinymce-8.10.1/skins/ui/oxide/skin.min.css": "5a46d841d6b8f4ee7ccb3b1550fd119587326af4435f59f7e3bf98ec43ddb682",
+      "vendor/tinymce-8.10.1/skins/ui/oxide-dark/content.min.css": "44b6dc8a95701396d6a523740ba844acdb444d9e642838abb878f871b44aefa8",
+      "vendor/tinymce-8.10.1/skins/ui/oxide-dark/skin.min.css": "8e1281928370faf3cc11f68d791f985769f91cfe4f7dbac56df5ea19034f3dbe"
+    }
+  ],
+  "jsFiles": [224, 222],
   "raw": {
+    "path": ".superpowers/sdd/2026-11-29-seo-performance/task-8-structure-ruled.json",
+    "sha256": "ac9b18f7bf88c1603563ecdf87c8be04fe5289a77ecb48f9521c9e49b231470b"
+  },
+  "historicalLiteralFailure": {
     "path": ".superpowers/sdd/2026-11-29-seo-performance/task-8-structure-merged.json",
     "sha256": "55270ca6dbecb51c3571c4a77ead3d94fe513f0b9967432d37bcd4b91495ec53"
-  },
-  "headResources": [
-    [
-      {
-        "tag": "meta",
-        "attributes": {
-          "content": "width=device-width, initial-scale=1.0",
-          "name": "viewport"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "href": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
-          "rel": "stylesheet"
-        },
-        "text": ""
-      },
-      {
-        "tag": "script",
-        "attributes": {
-          "crossorigin": "",
-          "src": "/assets/cpanel-BzwWaN0I.js",
-          "type": "module"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/rolldown-runtime-XKyaHtl9.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/react-6o2P8s9C.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useRouter-Ccn2Ile0.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/utils-CBugVP-f.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/jsx-runtime-LKYXHABd.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/utils-DCvbpOtd.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/with-selector-DCkb4G3s.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useSelector-B9PyMYwx.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/link-B2ckPWWk.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useMatch-CdNDX-xd.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/not-found-i5RsCZif.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/root-DLTE-HSj.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useParams-BWlyQYHX.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useSearch-Bj0uOIeM.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useNavigate-ClUIpI0K.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/fileRoute-9apCTb3w.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/QueryClientProvider-JcLLMpqZ.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/site-rkEY9wxC.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/createLucideIcon-DQ_DsPyh.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/catalogue-CEBdzA2p.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/catalogue-taxonomy-CjLuHq0f.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/preload-helper-7y9sWmk5.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/lazyRouteComponent-DH2yb6Vx.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/blog-eq2axqL3.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/catalogue-attributes-DREYutmu.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/content-adapter-BXVCYBQE.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/seo-A7fqJ3NS.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/content-seo-BT7uKfqO.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/styles-O3xgh3Tb.css",
-          "rel": "stylesheet"
-        },
-        "text": ""
-      }
-    ],
-    [
-      {
-        "tag": "meta",
-        "attributes": {
-          "content": "width=device-width, initial-scale=1.0",
-          "name": "viewport"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "href": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
-          "rel": "stylesheet"
-        },
-        "text": ""
-      },
-      {
-        "tag": "script",
-        "attributes": {
-          "crossorigin": "",
-          "src": "/assets/cpanel-_HIZMlQC.js",
-          "type": "module"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/rolldown-runtime-XKyaHtl9.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/react-6o2P8s9C.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useRouter-Ccn2Ile0.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/utils-CBugVP-f.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/jsx-runtime-LKYXHABd.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/utils-DCvbpOtd.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/with-selector-DCkb4G3s.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useSelector-B9PyMYwx.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/link-B2ckPWWk.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useMatch-CdNDX-xd.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/not-found-i5RsCZif.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/root-DLTE-HSj.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useParams-BWlyQYHX.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useSearch-Bj0uOIeM.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/useNavigate-ClUIpI0K.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/fileRoute-9apCTb3w.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/QueryClientProvider-JcLLMpqZ.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/site-bD4XIM5W.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/createLucideIcon-DQ_DsPyh.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/catalogue-CEBdzA2p.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/catalogue-taxonomy-Bp8nqfAP.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/preload-helper-7y9sWmk5.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/blog-eq2axqL3.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/catalogue-attributes-CaYCRSo-.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/content-adapter-Cul5--qC.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/lazyRouteComponent-DH2yb6Vx.js",
-          "rel": "modulepreload"
-        },
-        "text": ""
-      },
-      {
-        "tag": "link",
-        "attributes": {
-          "crossorigin": "",
-          "href": "/assets/styles-O3xgh3Tb.css",
-          "rel": "stylesheet"
-        },
-        "text": ""
-      }
-    ]
-  ],
-  "cssFiles": 9,
-  "jsFiles": [224, 222],
-  "conservativeRouteFlagAdjudication": [
-    {
-      "path": "src/routes/blog.index.tsx",
-      "onlyRemovedHeadMetadataBindings": true,
-      "note": "The conservative identifier counter includes property-name uses. Removing exactly the old title/description t(*.metaTitle/metaDescription) bindings from normalized baseline makes it identical to normalized candidate; components/loaders are unchanged."
-    },
-    {
-      "path": "src/routes/collections.index.tsx",
-      "onlyRemovedHeadMetadataBindings": true,
-      "note": "The conservative identifier counter includes property-name uses. Removing exactly the old title/description t(*.metaTitle/metaDescription) bindings from normalized baseline makes it identical to normalized candidate; components/loaders are unchanged."
-    },
-    {
-      "path": "src/routes/products.index.tsx",
-      "onlyRemovedHeadMetadataBindings": true,
-      "note": "The conservative identifier counter includes property-name uses. Removing exactly the old title/description t(*.metaTitle/metaDescription) bindings from normalized baseline makes it identical to normalized candidate; components/loaders are unchanged."
-    }
-  ]
+  }
 }

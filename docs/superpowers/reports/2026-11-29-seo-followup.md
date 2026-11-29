@@ -299,7 +299,7 @@ command, validation error and hash. Index: `docs/seo-followup-merged.json`. Scan
 all 128 network logs: **zero requests to bibistudio.vn**. No production, cPanel,
 SSH, deploy or workflow dispatch occurred. All four PR 2 candidates remain untouched.
 
-## Remaining acceptance work
+## Remaining acceptance work at 1a739e1 (before the subsequent ruling)
 
 1. Loading structure: decide how changed content-hashed entry URLs and the changed
    metadata modulepreload graph can satisfy the literal rule. No normalization
@@ -307,3 +307,25 @@ SSH, deploy or workflow dispatch occurred. All four PR 2 candidates remain untou
 2. Performance quality: use a stable/isolated execution slot, then rerun the eight
    benchmark-invalid cells as complete paired three/seven-run sets under the
    existing bounds. Do not treat this collection as a fully validated comparison.
+
+## Subsequent controller ruling: pre-JS loading certification
+
+The controller replaced literal hashed-JS head identity with a pre-JS gate:
+identical body bytes, stylesheet links and order, built CSS bytes, inline styles,
+font links and non-JS preloads, viewport/theme-color; all executable scripts must
+be module or effective async/defer, with no new render-blocking element. JS
+chunk differences are reported by Vite manifest source name, not rejected solely
+for changed hashes/order. Unexplained or non-SEO/non-Task-6 membership changes
+still fail. Reason: the certification concerns the pre-JS shell, while hashed JS
+filenames change on code changes. This does not certify arbitrary JS-executed
+loading behavior or replace sampled parity/source review.
+
+The primary benchmark result is capped at three paired attempts per invalid
+cell. The collector incorrectly allowed three rounds of three pairs; five
+extra pairs were collected and are quarantined, never used to establish primary
+validity. Four cells remain invalid within the requested cap. Neither half of a
+rejected pair is reused. Benchmark bounds/configuration remain unchanged. No
+further collection was run after this correction. All observations are retained.
+
+Latest ruled structure and final validated-table results are recorded in
+`2026-11-29-seo-loading-ruling.md` and the updated compact evidence indexes.
