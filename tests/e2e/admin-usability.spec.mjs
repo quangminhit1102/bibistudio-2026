@@ -117,12 +117,14 @@ test(
       const tabletLink = page
         .locator("#admin-sidebar")
         .getByRole("link", { name: "Bảng điều khiển", exact: true });
+      await tabletLink.and(page.locator("[data-state]")).waitFor();
       await tabletLink.focus();
       await page.getByRole("tooltip", { name: "Bảng điều khiển", exact: true }).waitFor();
       await shot("sidebar-tablet-focus");
       await page.keyboard.press("Escape");
       await page.getByRole("tooltip").waitFor({ state: "hidden" });
       await page.setViewportSize({ width: 1440, height: 1000 });
+      await tabletLink.and(page.locator(":not([data-state])")).waitFor();
       await page.mouse.move(900, 100);
       await tabletLink.focus();
       assert.equal(await page.getByRole("tooltip").count(), 0);
