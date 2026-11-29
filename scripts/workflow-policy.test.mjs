@@ -9,7 +9,7 @@ import {
   latestReleaseId,
   isMainHead,
 } from "./github-release.mjs";
-import { STAGES, E2E_SUITES } from "./check.mjs";
+import { STAGES, DEFAULT_E2E_SUITES } from "./check.mjs";
 const sha = "a".repeat(40);
 test("production accepts a trusted CI artifact without querying staging", async () => {
   const id = `${sha}-123`;
@@ -160,7 +160,7 @@ test("workflows pin actions and isolate deployment credentials from CI", async (
   assert.equal(workflows.rollback.jobs.rollback.steps.at(-1).env.DEPLOY_ENV, "production");
   assert.ok(!JSON.stringify(workflows.production).includes("npm run build"));
 });
-test("CI runs every check stage and every browser suite as its own job", async () => {
+test("CI runs every check stage and every automatic browser suite as its own job", async () => {
   const ci = parse(await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   const commands = Object.values(ci.jobs).flatMap((job) => job.steps.map((step) => step.run ?? ""));
   for (const stage of STAGES)
@@ -168,7 +168,7 @@ test("CI runs every check stage and every browser suite as its own job", async (
       commands.some((command) => command.startsWith(`node scripts/check.mjs ${stage}`)),
       `no CI job runs the ${stage} stage`,
     );
-  assert.deepEqual(ci.jobs.e2e.strategy.matrix.suite, E2E_SUITES);
+  assert.deepEqual(ci.jobs.e2e.strategy.matrix.suite, DEFAULT_E2E_SUITES);
   assert.equal(ci.jobs.e2e.strategy["fail-fast"], false);
   assert.ok(commands.includes("node scripts/check.mjs e2e ${{ matrix.suite }}"));
   const backend = ci.jobs.backend.steps.find(
