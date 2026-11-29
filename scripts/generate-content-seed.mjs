@@ -216,20 +216,25 @@ function buildPosts(blog) {
   });
 }
 
+function productSource(node) {
+  if (
+    !ts.isCallExpression(node) ||
+    !ts.isIdentifier(node.expression) ||
+    node.expression.text !== "p"
+  )
+    throw new Error("Unsupported product source shape");
+  const args = node.arguments;
+  const images = args[7];
+  if (!images || !ts.isArrayLiteralExpression(images))
+    throw new Error("Product images must be a literal array");
+  return { args, images };
+}
+
 function buildProducts(catalogue, assets) {
   const imports = collectImports(catalogue);
   return array(catalogue, "products").map((node, index) => {
-    if (
-      !ts.isCallExpression(node) ||
-      !ts.isIdentifier(node.expression) ||
-      node.expression.text !== "p"
-    )
-      throw new Error("Unsupported product source shape");
-    const args = node.arguments;
+    const { args, images } = productSource(node);
     const productSlug = slug(args[0]);
-    const images = args[7];
-    if (!ts.isArrayLiteralExpression(images))
-      throw new Error("Product images must be a literal array");
     const imageIds = images.elements.map((image) => productImageUrl(image, imports, assets));
     const nameVi = string(args[1]);
     const nameEn = string(args[2]);
@@ -360,16 +365,8 @@ export function buildContentImageOverrides(catalogue, blog, assets = {}) {
   const imports = collectImports(catalogue);
   const overrides = {};
   for (const node of array(catalogue, "products")) {
-    if (
-      !ts.isCallExpression(node) ||
-      !ts.isIdentifier(node.expression) ||
-      node.expression.text !== "p"
-    )
-      throw new Error("Unsupported product source shape");
-    const images = node.arguments[7];
-    if (!images || !ts.isArrayLiteralExpression(images))
-      throw new Error("Product images must be a literal array");
-    overrides[`product:${slug(node.arguments[0])}`] = images.elements.length
+    const { args, images } = productSource(node);
+    overrides[`product:${slug(args[0])}`] = images.elements.length
       ? productImageUrl(images.elements[0], imports, assets)
       : "";
   }
