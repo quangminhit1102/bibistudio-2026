@@ -3,6 +3,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const current = fs.realpathSync(path.resolve(__dirname, "../current"));
 const manifest = JSON.parse(fs.readFileSync(path.join(current, "manifest.json"), "utf8"));
+const { readSeoRelease } = require(path.resolve(__dirname, "../../tools/seo-routing.cjs"));
 const http = require("node:http");
 if (manifest.isBaseline) {
   http
@@ -12,6 +13,8 @@ if (manifest.isBaseline) {
     })
     .listen();
 } else {
+  const seo = readSeoRelease(current, manifest);
+  const started = new Date().toISOString();
   const { createApp } = require(path.join(current, "backend/dist/app.js"));
   let runtime;
   if (manifest.database) {
@@ -22,16 +25,23 @@ if (manifest.isBaseline) {
     const env = readPrivateEnvironment(path.resolve(__dirname, "../private/runtime.env"));
     runtime = createRuntime({ ...env, NODE_ENV: "production" });
   }
-  const server = http.createServer(
-    createApp(
-      {
-        releaseId: manifest.releaseId,
-        sourceSha: manifest.sourceSha,
-        schemaVersion: manifest.schemaVersion,
-      },
-      runtime?.appOptions,
-    ),
+  const app = createApp(
+    {
+      releaseId: manifest.releaseId,
+      sourceSha: manifest.sourceSha,
+      schemaVersion: manifest.schemaVersion,
+    },
+    { ...runtime?.appOptions, ...(seo ? { seo: { shell: seo.shell, site: seo.site } } : {}) },
   );
+  const server = http.createServer((req, res) => {
+    if (seo && req.url.startsWith("/api/seo/")) {
+      res.setHeader("X-Bibi-SEO-Release", manifest.releaseId);
+      res.setHeader("X-Bibi-SEO-Shell", seo.shellSha256);
+      res.setHeader("X-Bibi-SEO-Site", seo.siteSha256);
+      res.setHeader("X-Bibi-SEO-Started", started);
+    }
+    app(req, res);
+  });
   server.listen();
   let closing;
   const close = () =>

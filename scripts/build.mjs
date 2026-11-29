@@ -17,6 +17,7 @@ import { writeAnalyticsCatalogue } from "./analytics-catalogue.mjs";
 import { writeContentSeed } from "./generate-content-seed.mjs";
 import { prepareCountryDataset } from "./prepare-geoip.mjs";
 import { writeSeoSite } from "./seo-site.mjs";
+import seoRouting from "../ops/seo-routing.cjs";
 
 export async function validateBundle(dir) {
   for (const name of [
@@ -36,6 +37,7 @@ export async function validateBundle(dir) {
   }
   const manifest = validateManifest(JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")));
   const fe = JSON.parse(await readFile(join(dir, "frontend/version.json"), "utf8"));
+  seoRouting.readSeoRelease(dir, manifest);
   if (manifest.database) {
     await stat(join(dir, "backend/dist/runtime.js"));
     await databaseMetadata.verifyDatabaseAssets(join(dir, "backend"), manifest.database);
@@ -188,6 +190,10 @@ export async function buildRelease({
     join(bundleDir, "backend/profile-runtime.json"),
     JSON.stringify(await profileMetadata.createProfileRuntimeMetadata(join(bundleDir, "backend"))) +
       "\n",
+  );
+  await writeFile(
+    join(bundleDir, "frontend/seo-capabilities.json"),
+    JSON.stringify(seoRouting.makeSeoCapabilities(manifest)) + "\n",
   );
   await validateBundle(bundleDir);
   const archive = join(base, `${manifest.releaseId}.tgz`);

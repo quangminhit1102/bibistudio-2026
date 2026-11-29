@@ -1,5 +1,164 @@
 # BiBi Studio — develop, build, deploy và rollback
 
+## SEO routing: local implementation; live acceptance BLOCKED
+
+Task 7 authorizes **no production requests, SSH, cPanel action, deployment,
+workflow dispatch or live-host changes**. Apache tests do not prove LiteSpeed's
+dispatch into the existing `/api` Passenger mount. Minh must run the isolated
+canary procedure below before production approval. If dispatch fails, **STOP**
+and request the PHP fragment-gateway architecture decision, not a silent fallback.
+
+### Versioned compatibility and bootstrap
+
+The build adds `frontend/seo-capabilities.json` with exactly
+`{version:1,releaseId,sourceSha,renderer:"/api/seo/render"}`. Shared
+`ops/seo-routing.cjs` validates identities, compiled renderer/routes/model, shell
+and SEO snapshot at build/inspection/startup. Malformed capabilities abort before
+activation/runtime creation. Absence deliberately means legacy SPA, including
+pre-capability releases that contain experimental SEO files. No manifest bump or
+migration. Root rewrites are enabled only by validated capabilities, not a marker.
+Rollback regenerates the correct SEO or legacy rules from its selected release.
+The release `.htaccess` alone never enables SEO dispatch.
+
+Passenger resolves `current` once and pins that release's shell/site, preserving
+the existing runtime pool/options. SEO responses alone add `X-Bibi-SEO-Release`,
+`X-Bibi-SEO-Shell`, `X-Bibi-SEO-Site` (exact-byte SHA256), `X-Bibi-SEO-Started`.
+Root routing uses the validated snapshot's fixed HTTPS origin, never request Host
+as destination. Raw escaped public path/query survive 301 redirects. Public
+`/sitemap.xml` and `/sitemap-N.xml` rewrite to backend `/api/seo` XML endpoints
+before static fallback; other public GET/HEAD targets go to `/api/seo/render`.
+API/admin/api-test/node-test/ACME/assets/`_bibi` retain their boundaries.
+
+**After merge**, on the reviewed non-shallow checkout, set `MERGE_SHA` to its real
+40-character SHA and `BUNDLE` to a new directory below an existing persistent parent:
+
+```sh
+node scripts/seo-bootstrap.mjs --sha "$MERGE_SHA" --output "$BUNDLE"
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+```
+
+No future merge SHA/checksum is invented here. This generator reads git objects
+at that SHA, not the dirty worktree. It pins all tracked ops tools/templates and
+proof/bootstrap/runtime scripts, emits `SOURCE_SHA`, `bootstrap.sh`, `SHA256SUMS`
+and prints JSON including `checksumsSha256`. Send that expected digest through the
+trusted review channel. Upload the offline bundle using cPanel File Manager; no
+broad SSH or `curl | sh`. Application archives never update `bibi-deploy/tools`.
+
+**Minh only, isolated canary first:** load Node24, pause concurrent canary jobs,
+and use existing non-symlink directories mirroring production's layout:
+`CANARY/tools`, `CANARY/environment/app`, `CANARY/environment/releases`.
+
+```sh
+ROOT="$CANARY/environment"
+TOOLS="$CANARY/tools"
+test "$(cat "$BUNDLE/SOURCE_SHA")" = "$MERGE_SHA"
+sha256sum "$BUNDLE/SHA256SUMS" # must equal checksumsSha256 from trusted generator JSON
+(cd "$BUNDLE" && sha256sum -c SHA256SUMS)
+sh "$BUNDLE/bootstrap.sh" "$TOOLS" "$ROOT/app"
+npm ci --prefix "$TOOLS" --omit=dev --ignore-scripts --no-audit --no-fund
+```
+
+Pass: every checksum `OK`, `BOOTSTRAP_VERIFIED <exact MERGE_SHA>`, and
+`No activation, restart, pointer switch, migration or deployment performed.`
+The installer validates hashes/syntax/target symlinks, backs up old files, and
+copies Passenger last. Retain its backup path. This is not a transactional
+multi-file upgrade: no concurrent receiver/job may run. Any failure means stop
+and restore the backup under owner control. Future production bootstrap requires
+separate Minh approval; it is neither authorized nor performed by this task.
+
+### Minh's cPanel canary runbook (not run here)
+
+**Outstanding owner prerequisites:** isolated TLS origin with HTTP/HTTPS/www
+aliases, actual LiteSpeed/Passenger `/api`, a dedicated database/private paths,
+no production credentials/docroot/tools/pointers/crons, staging noindex header,
+and a harmless `/node-test` returning 200. `config.json` must use
+`environment:"staging"`, the real canary `root`, isolated `site`, and `baseUrl`.
+Provide two checksum-verified **real CI** artifacts A/B with capabilities and the
+**canary origin baked into SEO snapshot/robots**. IDs must differ (two real CI
+runs may share source SHA). Production-origin artifacts cannot be patched or
+relabelled. Current production-only CI provides no dedicated canary profile/job:
+authorizing/provisioning those artifacts is an owner gate, not permission here
+to dispatch/edit workflows, fake CI IDs or deploy a local artifact. Extract via
+the existing validated release process into `ROOT/releases/<releaseId>`, not
+`current`. Both releases must be schema-compatible with only the canary DB.
+
+In cPanel Terminal set real approved `CANARY`, `BUNDLE`, `MERGE_SHA`, `ORIGIN`,
+`A`, `B`, and a new persistent private `RECEIPT` path. `ORIGIN` is the exact HTTPS
+origin without a trailing slash. The proof script itself only reads local
+canary files/probes HTTP/writes the receipt; it does not mutate hosting.
+`--environment-root` may be omitted when the working directory is the canary
+environment root; the two-option base-url/output interface is preserved.
+
+```sh
+ROOT="$CANARY/environment"
+TOOLS="$CANARY/tools"
+PROOF="$BUNDLE/files/scripts/seo-host-proof.mjs"
+mkdir -p "$(dirname "$RECEIPT")"
+test ! -e "$RECEIPT"
+SITE=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")).site' "$ROOT/config.json")
+mkdir -p "$SITE/.well-known"
+test ! -e "$SITE/.well-known/seo-host-proof.txt"
+node -e 'require("node:fs").writeFileSync(process.argv[1],require("node:crypto").randomUUID(),{flag:"wx"})' "$SITE/.well-known/seo-host-proof.txt"
+node -e 'const [tools,file,id]=process.argv.slice(1);require(tools+"/deploy.cjs").activateRelease(JSON.parse(require("node:fs").readFileSync(file,"utf8")),id).then(()=>console.log("CANARY_ACTIVATED "+id)).catch(e=>{console.error(e.message);process.exit(1)})' "$TOOLS" "$ROOT/config.json" "$A"
+touch "$ROOT/app/tmp/restart.txt"
+node "$PROOF" --base-url "$ORIGIN" --environment-root "$ROOT" --output "$RECEIPT"
+```
+
+Expect `SEO_HOST_PROOF_PENDING 1/4 (A, B, rollback A, cleanup A)`, exit **2**:
+incomplete, not passing. Any `FAILED`/exit 1 means stop and inspect the receipt;
+dispatch failure requires the architecture escalation above. Keep other clients
+off the canary. The first GET pair after restart and next warm pair, durations
+and worker start timestamps are recorded, not a latency/performance guarantee.
+Repeat the activation command with final argument `"$B"`, touch restart, and run
+the same proof command: expect `PENDING 2/4`, exit 2. Then rollback A without seeding:
+
+```sh
+node -e 'const [tools,file,id]=process.argv.slice(1);require(tools+"/deploy.cjs").rollbackRelease(JSON.parse(require("node:fs").readFileSync(file,"utf8")),id).then(()=>console.log("CANARY_ROLLED_BACK "+id)).catch(e=>{console.error(e.message);process.exit(1)})' "$TOOLS" "$ROOT/config.json" "$A"
+touch "$ROOT/app/tmp/restart.txt"
+node "$PROOF" --base-url "$ORIGIN" --environment-root "$ROOT" --output "$RECEIPT"
+```
+
+Expect `PENDING 3/4`, exit 2. Remove only the marker and measure cleanup:
+
+```sh
+rm "$SITE/.well-known/seo-host-proof.txt"
+node "$PROOF" --base-url "$ORIGIN" --environment-root "$ROOT" --output "$RECEIPT"
+node "$PROOF" --verify "$RECEIPT"
+```
+
+Both final commands must print `SEO_HOST_PROOF_PASS`, exit **0**. The verifier
+requires raw observations, all receipt booleans true, exactly `["A","B","A"]`,
+and this measured matrix (not operator checkboxes):
+
+| Surface                                                             | Pass                                                                                                     |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `/`, `/__seo-proof-missing`                                         | GET 200/404 twice each, SSR head, pinned release/shell/site headers, unchanged shell tail                |
+| HEAD `/`, missing, `/sitemap.xml`                                   | 200/404/200, empty body, pinned headers                                                                  |
+| HTTP, HTTP-www, HTTPS-www `/__seo-proof/a%20b?x=a%26b&next=%252F+z` | 301, Location exactly configured HTTPS origin + identical escaped target/query                           |
+| canonical HTTPS                                                     | actual 200/404 above, no loop                                                                            |
+| `/api/version`, `/version.json`                                     | identities match pinned manifest/capability/realpath                                                     |
+| POST `/api/__seo-proof-missing`                                     | nonexistent endpoint, 404 application/json, not HTML                                                     |
+| `/sitemap.xml`, `/sitemap-1.xml`                                    | 200 XML urlset/index, not SPA, actual Passenger dispatch                                                 |
+| `/robots.txt`                                                       | exactly one Sitemap line naming configured public `/sitemap.xml`                                         |
+| admin/api-test/node-test/`_bibi/index.html`                         | 200 without SSR; raw shell hash matches pinned file                                                      |
+| ACME marker                                                         | exact file hash before cleanup, filesystem missing AND HTTP 404 afterwards                               |
+| A → B → A                                                           | each identity/hash matches its real release; A pointer/shell/site/root-rules hash and home HTML restored |
+| A's hashed entry JS on B and rollback                               | same URL stays 200 with identical SHA256                                                                 |
+
+`cleanupVerified` measures marker removal plus restored A pointer/config, **not**
+complete teardown. After saving the private receipt, Minh separately removes the
+isolated canary/aliases/database and verifies absence in cPanel. No production
+change belongs to this runbook. Before production approval, additionally check a
+schema-compatible pre-capability release on the canary: absent capability means
+ordinary SPA, unchanged API JSON, no missing renderer target; restore A afterwards.
+
+Local command: `node --test scripts/seo-routing.test.mjs scripts/seo-host-proof.test.mjs scripts/auth-passenger.test.mjs scripts/content-release.test.mjs scripts/seo-bootstrap.test.mjs`.
+Apache tests require Linux Docker, the pinned httpd image in their source and
+OpenSSL; all listeners are loopback-only, with an ephemeral test certificate.
+Renderer requests still share the runtime pool (2-second deadline, queue limit
+20): no new HTML cache/rate limit or dedicated pool is claimed. Load/isolation
+acceptance and actual LiteSpeed/cPanel proof remain owner gates.
+
 ## Chế độ hiện tại: chỉ production, tự phát hành khi CI main đạt
 
 Luồng hoạt động: **push main → CI kiểm tra/build song song → Deploy production tự chạy với đúng artifact của lần CI đó → deploy → smoke test → tự phục hồi nếu lỗi**. Vẫn chạy tay được Deploy production và Rollback production bất cứ lúc nào (mục 3 và 4). PR và nhánh khác không bao giờ deploy.

@@ -5,6 +5,7 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { randomUUID } = require("node:crypto");
 const { validateManifest } = require("./release.cjs");
+const { readSeoRelease, renderSeoRouting } = require("./seo-routing.cjs");
 const {
   prepareDatabase,
   assertRollbackCompatible,
@@ -42,6 +43,7 @@ async function inspectRelease(config, id) {
     validateManifest(m, { requireCI: true });
     if (m.releaseId !== id) throw new Error("Release ID mismatch");
   }
+  if (!m.isBaseline) readSeoRelease(real, m);
   return { dir: real, manifest: m };
 }
 async function point(config, dir) {
@@ -228,6 +230,10 @@ async function applyRouting(config, m) {
     await fs.symlink(target, publicLink, process.platform === "win32" ? "junction" : "dir");
   }
   let rules = await fs.readFile(path.join(__dirname, "frontend.htaccess.template"), "utf8");
+  rules = renderSeoRouting(
+    rules,
+    readSeoRelease(await fs.realpath(path.join(config.root, "current")), m),
+  );
   if (config.environment === "staging")
     rules +=
       '\n<IfModule mod_headers.c>\nHeader set X-Robots-Tag "noindex, nofollow"\n</IfModule>\n';
