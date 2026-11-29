@@ -22,7 +22,7 @@ export const Route = createFileRoute("/blog/$slug")({
   head: ({ params, loaderData }) =>
     loaderData
       ? postHead(loaderData.post)
-      : notFoundHead("/blog/" + encodeURIComponent(params.slug)),
+      : notFoundHead("/blog/" + encodeURIComponent(params.slug), t("blog.notFoundMetaTitle")),
   notFoundComponent: PostNotFound,
   component: PostPage,
 });

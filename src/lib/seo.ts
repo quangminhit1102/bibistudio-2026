@@ -86,11 +86,12 @@ function pageHead(page: SeoPage) {
   return toRouteHead(buildSeoHead(seoSite, page));
 }
 
-export function notFoundHead(path = "/") {
-  const page: SeoPage = { kind: "notFound", path, ...seoSite.notFound, breadcrumbs: [] };
+export function notFoundHead(path = "/", title = seoSite.notFound.title) {
+  const page: SeoPage = { kind: "notFound", path, ...seoSite.notFound, title, breadcrumbs: [] };
   try {
     return pageHead(page);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== "Invalid SEO path") throw error;
     return pageHead({ ...page, path: "/" });
   }
 }
@@ -223,49 +224,6 @@ export function postHead(post: PostView) {
       datePublished: Number.isFinite(+date) ? date.toISOString() : undefined,
     },
   });
-}
-
-export function appendPageParam(url: string, page: number): string {
-  return page > 1 ? `${url}?page=${page}` : url;
-}
-
-export function buildProductSchema(p: {
-  name: string;
-  images: string[];
-  sku: string;
-  price: string;
-  handle: string;
-  description: string[];
-}) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: p.name,
-    description: p.description[0] ?? "",
-    image: p.images,
-    brand: { "@type": "Brand", name: SITE_NAME },
-    sku: p.sku,
-    offers: {
-      "@type": "Offer",
-      url: `${SITE_URL}/products/${p.handle}`,
-      priceCurrency: "VND",
-      price: Number(p.price.replace(/[^\d]/g, "")),
-      availability: "https://schema.org/InStock",
-    },
-  };
-}
-
-export function buildBreadcrumbSchema(crumbs: { name: string; url: string }[]) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: crumbs.map((c, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: c.name,
-      item: c.url,
-    })),
-  };
 }
 
 export function buildOrganizationSchema() {

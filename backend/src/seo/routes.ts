@@ -61,7 +61,9 @@ function missingHead(site: SeoSite, path: string): HeadModel {
   const page: SeoPage = {
     kind: "notFound",
     path,
-    title: site.notFound.title,
+    title: /^\/blog\/[^/]+\/?$/.test(path.split(/[?#]/, 1)[0])
+      ? site.messages["blog.notFoundMetaTitle"]
+      : site.notFound.title,
     description: site.notFound.description,
     breadcrumbs: [],
   };

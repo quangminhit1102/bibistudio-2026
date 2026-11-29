@@ -41,6 +41,20 @@ const appOptions = (f, patch = {}) => ({
   ...patch,
 });
 
+test("missing detail titles retain the client's original route-specific keys", async (t) => {
+  const f = await createSeoFixture(t);
+  const base = await serve(t, createApp(release, appOptions(f)));
+  for (const [path, title] of [
+    ["/blog/missing", f.site.messages["blog.notFoundMetaTitle"]],
+    ["/products/missing", f.site.notFound.title],
+    ["/collections/missing", f.site.notFound.title],
+  ]) {
+    const response = await fetch(endpoint(base, path));
+    assert.equal(response.status, 404);
+    assert.equal(documentOf(await response.text()).title, title);
+  }
+});
+
 test("head-only renderer escapes raw metadata and preserves non-SEO bytes, raw text and body", async () => {
   const site = {
     origin: "https://example.test",

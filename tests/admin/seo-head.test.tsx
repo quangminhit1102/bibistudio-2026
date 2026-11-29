@@ -1,8 +1,9 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import * as sharedModel from "../../backend/src/seo/model";
 import { buildSeoHead } from "../../backend/src/seo/model";
 import { makeSeoSite } from "../../scripts/seo-site.mjs";
 import { site, messages } from "@/platform/site";
-import { seoSite, toRouteHead } from "@/lib/seo";
+import { seoSite, toRouteHead, notFoundHead } from "@/lib/seo";
 import { Route as Home } from "@/routes/index";
 import { Route as Products } from "@/routes/products.index";
 import { Route as Detail } from "@/routes/products.$slug";
@@ -18,6 +19,27 @@ import { taxonomy } from "@/lib/catalogue-taxonomy";
 import { getAllBlogPosts } from "@/data/blog";
 import { staticPostToView } from "@/lib/content-adapter";
 import { paginate } from "@/data/pagination";
+import { t } from "@/lib/messages";
+
+it("retains the original route-specific missing tab titles and only catches path errors", async () => {
+  for (const [route, title] of [
+    [Post, t("blog.notFoundMetaTitle")],
+    [Detail, t("notFound.metaTitle")],
+    [Collection, t("notFound.metaTitle")],
+  ] as const) {
+    const head = await route.options.head!({ params: { slug: "missing" } } as never);
+    expect(head?.meta).toContainEqual({ title });
+  }
+  expect(notFoundHead("/../bad").links[0].href).toBe(site.url + "/");
+  const spy = vi.spyOn(sharedModel, "buildSeoHead").mockImplementationOnce(() => {
+    throw new Error("unrelated model failure");
+  });
+  try {
+    expect(() => notFoundHead("/missing")).toThrow("unrelated model failure");
+  } finally {
+    spy.mockRestore();
+  }
+});
 
 it("replaces the global missing-route head, not the root's UI or asset links", async () => {
   const previous = window.location.href;
