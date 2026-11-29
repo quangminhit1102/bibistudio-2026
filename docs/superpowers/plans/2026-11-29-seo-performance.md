@@ -116,8 +116,8 @@ Task 1 owns these exports in backend/src/seo/model.ts:
 
 ### Task 3: Escaped head-only renderer and HTTP contract
 
-**Files:** Create backend/src/seo/{render,routes}.ts, backend/test/seo-http.test.mjs. Modify backend/src/app.ts and backend/src/server.ts.
-**Interfaces:** renderSeoShell(shell: string, head: HeadModel): string; seoRoutes({ pool, site, shell }: { pool: Pool; site: SeoSite; shell: string }): Router. Add AppOptions.seo?: { shell: string; site: SeoSite }. Mount GET/HEAD /api/seo/render?path=<encoded-original-relative-URL> before API Helmet; do not accept arbitrary template filenames. Missing DB in an enabled renderer is an outage, not missing content.
+**Files:** Create backend/src/seo/{render,routes}.ts, backend/test/seo-http.test.mjs. Modify backend/src/app.ts. Existing backend/src/server.ts already forwards AppOptions; cover that startServer path rather than add redundant wiring.
+**Interfaces:** renderSeoShell(shell: string, head: HeadModel): string; seoRoutes({ pool, site, shell, clock }: { pool?: Pool; site: SeoSite; shell: string; clock?: Clock }): Router. Optional pool explicitly supports the required no-DB outage fallback; optional clock defaults to systemClock and preserves AppOptions.clock. Add AppOptions.seo?: { shell: string; site: SeoSite }. Mount GET/HEAD /api/seo/render?path=<encoded-original-relative-URL> before API Helmet; do not accept arbitrary template filenames. Missing DB in an enabled renderer is an outage, not missing content.
 
 - [ ] **Step 1: Write failing HTTP tests** using native fetch/local createApp server. Extract original body and assert strict equality after injection, one title/canonical/description, marked JSON-LD, text/html charset, no-store and current HTML-compatible security headers. Include malicious title containing closing script:
 
@@ -130,12 +130,12 @@ Task 1 owns these exports in backend/src/seo/model.ts:
   assert.equal(headResponse.body, "");
   ```
 
-  Cover escaped query/Unicode, spoofed Host/forwarded origin, SQL timeout, no DB, empty DB, malformed path 400, GET/HEAD agreement, API JSON404 and unchanged /api/version. 404 includes marked noindex; outage must not.
+  Cover escaped query/Unicode, spoofed Host/forwarded origin, SQL timeout, no DB, empty DB, malformed path 400, GET/HEAD agreement, API JSON404 and unchanged /api/version. Carried reviewer item: traversal/invalid paths classified as missing must still produce the 404 shell, never a 500 or outage 200; the 404 model must use a safe canonical fallback if its raw path is rejected. 404 includes marked noindex; outage must not.
 
 - [ ] **Step 2: Run red:** npm --prefix backend run build && node --test backend/test/seo-http.test.mjs. Expect route/renderer failures.
 - [ ] **Step 3: Implement** exact interfaces, replace only base SEO tags inside head, retain all existing non-SEO bytes, mark data-seo="ssr". No header/CSP weakening on API routes. Bound DB query failure with existing pool/query timeout policy; return plain shell on failure, log only safe identifiers.
 - [ ] **Step 4: Run green:** Step 2 plus backend/test/content-public-http.test.mjs. All pass; compare built shell against fixture byte boundaries.
-- [ ] **Step 5: Commit:** git add backend/src/seo/render.ts backend/src/seo/routes.ts backend/test/seo-http.test.mjs backend/src/app.ts backend/src/server.ts && git commit -m "feat: serve route-specific head in unchanged CSR shell".
+- [ ] **Step 5: Commit:** git add backend/src/seo/render.ts backend/src/seo/routes.ts backend/test/seo-http.test.mjs backend/src/app.ts && git commit -m "feat: serve route-specific head in unchanged CSR shell".
 
 ### Task 4: Client head handoff and shared route head adapters
 
