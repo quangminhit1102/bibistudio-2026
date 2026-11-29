@@ -159,7 +159,7 @@ Task 1 owns these exports in backend/src/seo/model.ts:
 
 ### Task 5: Complete sitemap, robots and publication-safe enumeration
 
-**Files:** Create backend/src/seo/sitemap.ts, backend/test/seo-sitemap.test.mjs. Modify backend/src/seo/routes.ts, public/robots.txt and scripts/seo-site.mjs for configured-origin robots generation.
+**Files:** Create backend/src/seo/sitemap.ts, backend/test/seo-sitemap.test.mjs. Modify backend/src/seo/routes.ts, public/robots.txt and scripts/seo-site.mjs for configured-origin robots generation; scripts/site-html.mjs emits it through the existing Vite plugin for both build paths. Extend scripts/seo-site.test.mjs.
 **Interfaces:** SitemapEntry = { loc: string; lastmod?: string }; iterateSitemapEntries(pool: Pool, site: SeoSite, clock: Clock): AsyncIterable<SitemapEntry>; buildSitemapDocument(entries: SitemapEntry[]): string. /api/seo/sitemap.xml serves XML or index; /api/seo/sitemap-:part.xml serves deterministic parts. Internal routes share the same complete enumeration generation.
 
 - [ ] **Step 1: Write failing tests** with 1,205 products and 501 posts, including inactive/type/future edge cases. Assert all published URLs appear exactly once, no private/fallback/draft URLs, real UTC lastmod or omitted, XML escaping and canonical origin. Test empty data retains static pages:

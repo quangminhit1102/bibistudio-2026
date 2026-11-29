@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { defineMessages } from "../src/platform/site-contract.ts";
@@ -67,5 +68,14 @@ export function siteHtmlPlugin(siteDir) {
       site = await loadSiteConfig(siteDir);
     },
     transformIndexHtml: { order: "pre", handler: (html) => renderSiteHtml(html, site) },
+    async generateBundle() {
+      const { renderRobots } = await import("./seo-site.mjs");
+      const source = await readFile(new URL("../public/robots.txt", import.meta.url), "utf8");
+      this.emitFile({
+        type: "asset",
+        fileName: "robots.txt",
+        source: renderRobots(source, site.url),
+      });
+    },
   };
 }

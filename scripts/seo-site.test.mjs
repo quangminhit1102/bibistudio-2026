@@ -3,9 +3,35 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { makeSeoSite, writeSeoSite } from "./seo-site.mjs";
-import { loadSiteConfig, loadSiteMessages, renderSiteHtml } from "./site-html.mjs";
+import { makeSeoSite, writeSeoSite, renderRobots } from "./seo-site.mjs";
+import { loadSiteConfig, loadSiteMessages, renderSiteHtml, siteHtmlPlugin } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
+
+test("robots retains Allow policy and emits exactly one canonical SITE_DIR sitemap in both builds", async () => {
+  const source = await readFile("public/robots.txt", "utf8");
+  for (const siteDir of ["site", "tests/fixtures/site-blank"]) {
+    const config = await loadSiteConfig(siteDir);
+    const rendered = renderRobots(
+      source + "\nSitemap: https://stale.invalid/sitemap.xml\nsitemap: https://other.invalid/\n",
+      config.url,
+    );
+    assert.equal(rendered.match(/^Sitemap:/gm).length, 1);
+    assert.ok(rendered.includes(`Sitemap: ${new URL("/sitemap.xml", config.url).href}`));
+    assert.doesNotMatch(rendered, /stale.invalid|other.invalid/);
+    for (const line of source.split("\n").filter((line) => /^(Allow:|User-agent:)/.test(line)))
+      assert.ok(rendered.includes(line));
+    const plugin = siteHtmlPlugin(siteDir);
+    await plugin.configResolved();
+    const emitted = [];
+    await plugin.generateBundle.call({ emitFile: (file) => emitted.push(file) });
+    assert.deepEqual(emitted, [
+      { type: "asset", fileName: "robots.txt", source: renderRobots(source, config.url) },
+    ]);
+  }
+  assert.throws(() => renderRobots(source, "https://user:pass@example.test"), /origin/i);
+  assert.throws(() => renderRobots(source, "http://example.test"), /origin/i);
+  assert.throws(() => renderRobots(source, "https://example.test/base"), /origin/i);
+});
 
 test("site-snapshot-follows-SITE_DIR and packages only public normalized data", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "seo-site-"));

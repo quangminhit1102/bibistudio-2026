@@ -5,6 +5,25 @@ import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
 import { root } from "./runtime.mjs";
 
+export function renderRobots(source, origin) {
+  const url = new URL(origin);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  )
+    throw new Error("Invalid SEO origin");
+  const policy = source
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*sitemap\s*:/i.test(line))
+    .join("\n")
+    .trimEnd();
+  return policy + `\n\nSitemap: ${new URL("/sitemap.xml", url).href}\n`;
+}
+
 /** @returns {import("../backend/src/seo/model.ts").SeoSite} */
 export function makeSeoSite(siteConfig, messages, imageOverrides) {
   const texts = defineMessages(messages);

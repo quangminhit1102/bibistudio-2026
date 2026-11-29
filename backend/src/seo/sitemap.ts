@@ -1,0 +1,175 @@
+import type { Pool, RowDataPacket } from "mysql2/promise";
+import type { Clock } from "../config";
+import type { SeoSite } from "./model";
+
+export type SitemapEntry = { loc: string; lastmod?: string };
+export type SitemapFiles = { root: string; parts: string[] };
+const maxUrls = 50_000;
+const maxBytes = 50 * 1024 * 1024;
+const declaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
+const start = declaration + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+const end = "</urlset>\n";
+
+function origin(value: string): string {
+  const url = new URL(value);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  )
+    throw new Error("Invalid SEO origin");
+  return url.origin;
+}
+
+function lastmod(value: unknown): string | undefined {
+  if (!(value instanceof Date) && typeof value !== "string") return;
+  const date =
+    value instanceof Date
+      ? value
+      : new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
+  return Number.isFinite(+date) ? date.toISOString() : undefined;
+}
+
+function contentUrl(base: string, root: string, slug: string): string | undefined {
+  if (
+    !slug ||
+    slug === "." ||
+    slug === ".." ||
+    slug.includes("/") ||
+    slug.includes("\\") ||
+    Array.from(slug).some(
+      (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    ) ||
+    /%(?:2e|2f|5c|25)/i.test(slug)
+  )
+    return;
+  try {
+    return new URL(`/${root}/${encodeURIComponent(slug)}`, base).href;
+  } catch {
+    return;
+  }
+}
+
+export async function* iterateSitemapEntries(
+  pool: Pool,
+  site: SeoSite,
+  clock: Clock,
+): AsyncIterable<SitemapEntry> {
+  const base = origin(site.origin);
+  const seen = new Set<string>();
+  const now = clock.now();
+  for (const path of Object.keys(site.staticPages)) {
+    const loc = new URL(path, base).href;
+    seen.add(loc);
+    yield { loc };
+  }
+  for (const [table, root, predicate, parameters] of [
+    ["product_types", "products", "active=1", []],
+    ["product_categories", "collections", "active=1", []],
+    ["products", "products", "status='published'", []],
+    ["posts", "blog", "status='published' AND (publish_at IS NULL OR publish_at <= ?)", [now]],
+  ] as const) {
+    let cursor = "";
+    for (;;) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT id,slug,updated_at FROM ${table} WHERE ${predicate} AND id > ? ORDER BY id LIMIT ?`,
+        [...parameters, cursor, 500],
+      );
+      for (const row of rows) {
+        const loc = contentUrl(base, root, String(row.slug));
+        if (!loc || seen.has(loc)) continue;
+        seen.add(loc);
+        const date = lastmod(row.updated_at);
+        yield { loc, ...(date ? { lastmod: date } : {}) };
+      }
+      if (rows.length < 500) break;
+      const next = String(rows.at(-1)!.id);
+      if (cursor === next) throw new Error("Sitemap cursor did not advance");
+      cursor = next;
+    }
+  }
+}
+
+function escapeXml(value: string): string {
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (code < 32 && code !== 9 && code !== 10 && code !== 13)
+      throw new Error("Invalid sitemap XML text");
+  }
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+function entryXml(entry: SitemapEntry): string {
+  const date = lastmod(entry.lastmod);
+  return `<url><loc>${escapeXml(entry.loc)}</loc>${date ? `<lastmod>${date}</lastmod>` : ""}</url>\n`;
+}
+
+export function buildSitemapDocument(entries: SitemapEntry[]): string {
+  if (entries.length > maxUrls) throw new Error("Sitemap URL limit exceeded");
+  const document = start + entries.map(entryXml).join("") + end;
+  if (Buffer.byteLength(document) > maxBytes) throw new Error("Sitemap byte limit exceeded");
+  return document;
+}
+
+export async function buildSitemapFiles(
+  entries: AsyncIterable<SitemapEntry>,
+  site: Pick<SeoSite, "origin">,
+): Promise<SitemapFiles> {
+  const base = origin(site.origin);
+  const overhead = Buffer.byteLength(start + end);
+  const parts: string[] = [];
+  let chunks: string[] = [];
+  let bytes = overhead;
+  const flush = () => {
+    parts.push(start + chunks.join("") + end);
+    chunks = [];
+    bytes = overhead;
+  };
+  for await (const entry of entries) {
+    const chunk = entryXml(entry);
+    const size = Buffer.byteLength(chunk);
+    if (overhead + size > maxBytes) throw new Error("Sitemap entry byte limit exceeded");
+    if (chunks.length === maxUrls || bytes + size > maxBytes) flush();
+    chunks.push(chunk);
+    bytes += size;
+  }
+  if (chunks.length || !parts.length) flush();
+  if (parts.length === 1) return { root: parts[0], parts };
+  const root =
+    declaration +
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    parts
+      .map(
+        (_, index) =>
+          `<sitemap><loc>${escapeXml(new URL(`/sitemap-${index + 1}.xml`, base).href)}</loc></sitemap>\n`,
+      )
+      .join("") +
+    "</sitemapindex>\n";
+  if (parts.length > maxUrls || Buffer.byteLength(root) > maxBytes)
+    throw new Error("Sitemap index limit exceeded");
+  return { root, parts };
+}
+
+export function createSitemapCache(load: () => Promise<SitemapFiles>, clock: Clock) {
+  type Generation = SitemapFiles & { expiresAt: number };
+  let cached: Generation | undefined;
+  let refresh: Promise<Generation> | undefined;
+  return (): Promise<Generation> => {
+    if (cached && +clock.now() < cached.expiresAt) return Promise.resolve(cached);
+    refresh ??= Promise.resolve()
+      .then(load)
+      .then((files) => (cached = { ...files, expiresAt: +clock.now() + 60_000 }))
+      .finally(() => {
+        refresh = undefined;
+      });
+    return refresh;
+  };
+}

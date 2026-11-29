@@ -4,6 +4,7 @@ import { systemClock, type Clock } from "../config";
 import { buildSeoHead, type HeadModel, type SeoPage, type SeoSite } from "./model";
 import { resolveSeoPage } from "./resolve";
 import { renderSeoShell } from "./render";
+import { buildSitemapFiles, createSitemapCache, iterateSitemapEntries } from "./sitemap";
 
 const reportOnlyPolicy =
   "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self' https://www.google.com; worker-src 'self' blob:";
@@ -86,6 +87,46 @@ export function seoRoutes({
   clock?: Clock;
 }): Router {
   const router = Router();
+  const sitemap = createSitemapCache(async () => {
+    if (!pool) throw new Error("SEO database unavailable");
+    const reads = boundedReads(pool, performance.now() + requestBudgetMs);
+    return withinDeadline(buildSitemapFiles(iterateSitemapEntries(reads, site, clock), site));
+  }, clock);
+  router.all(["/sitemap.xml", "/sitemap-:part.xml"], async (req, res) => {
+    res.set({
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    });
+    if (!["GET", "HEAD"].includes(req.method)) {
+      res.set("Allow", "GET, HEAD").status(405).json({ error: "Method not allowed" });
+      return;
+    }
+    const part = req.params.part;
+    if (
+      part !== undefined &&
+      (typeof part !== "string" || !/^[1-9]\d*$/.test(part) || !Number.isSafeInteger(Number(part)))
+    ) {
+      res.sendStatus(404);
+      return;
+    }
+    try {
+      const files = await sitemap();
+      const document = part === undefined ? files.root : files.parts[Number(part) - 1];
+      if (document === undefined) {
+        res.sendStatus(404);
+        return;
+      }
+      const remaining = Math.max(0, Math.floor((files.expiresAt - +clock.now()) / 1000));
+      res
+        .set("Cache-Control", `public, max-age=${remaining}`)
+        .type("application/xml")
+        .send(document);
+    } catch {
+      console.warn("SEO sitemap unavailable", "db");
+      res.status(503).type("text").send("Sitemap unavailable");
+    }
+  });
   router.all("/render", async (req, res) => {
     res.set({
       "Cache-Control": "no-store",
