@@ -10,24 +10,14 @@ import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { t } from "@/lib/messages";
 
-const title = t("collections.metaTitle");
-const description = t("collections.metaDescription");
+import { staticHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/collections/")({
   loader: async () => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () => staticHead("/collections"),
   component: CollectionsPage,
 });
 

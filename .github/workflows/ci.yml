@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [auth, visitor-analytics, admin-usability, profile, visitor-relay]
+        suite: [auth, visitor-analytics, admin-usability, profile, visitor-relay, seo]
     services:
       mysql:
         image: mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae

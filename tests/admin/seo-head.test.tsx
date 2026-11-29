@@ -1,0 +1,128 @@
+import { expect, it } from "vitest";
+import { buildSeoHead } from "../../backend/src/seo/model";
+import { makeSeoSite } from "../../scripts/seo-site.mjs";
+import { site, messages } from "@/platform/site";
+import { seoSite, toRouteHead } from "@/lib/seo";
+import { Route as Home } from "@/routes/index";
+import { Route as Products } from "@/routes/products.index";
+import { Route as Detail } from "@/routes/products.$slug";
+import { Route as Collections } from "@/routes/collections.index";
+import { Route as Collection } from "@/routes/collections.$slug";
+import { Route as Blog } from "@/routes/blog.index";
+import { Route as Post } from "@/routes/blog.$slug";
+import { Route as About } from "@/routes/about";
+import { Route as Contact } from "@/routes/contact";
+import { Route as Root } from "@/routes/__root";
+import { getAllProducts } from "@/data/catalogue";
+import { taxonomy } from "@/lib/catalogue-taxonomy";
+import { getAllBlogPosts } from "@/data/blog";
+import { staticPostToView } from "@/lib/content-adapter";
+import { paginate } from "@/data/pagination";
+
+it("replaces the global missing-route head, not the root's UI or asset links", async () => {
+  const previous = window.location.href;
+  window.history.replaceState(null, "", "/missing");
+  const head = await Root.options.head!({
+    matches: [{ _notFound: true, params: { "**": "missing" } }],
+  } as never);
+  window.history.replaceState(null, "", previous);
+  expect(head?.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
+  expect(head?.links).toContainEqual({ rel: "canonical", href: site.url + "/missing" });
+});
+
+it("empty listing and missing detail heads stay valid without mutating loader data", async () => {
+  const input = Object.freeze([...getAllProducts()]);
+  const original = [...input];
+  await Products.options.head!({ loaderData: { products: input } } as never);
+  expect(input).toEqual(original);
+  const empty = await Products.options.head!({ loaderData: { products: [] } } as never);
+  const schemas = (empty?.scripts ?? []).map((script) => JSON.parse(String(script.children)));
+  expect(
+    schemas.find((schema) => schema["@type"] === "CollectionPage").mainEntity.numberOfItems,
+  ).toBe(0);
+  for (const route of [Detail, Collection, Post]) {
+    const head = await route.options.head!({ params: { slug: "missing" } } as never);
+    expect(head?.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
+  }
+});
+
+it("normalizes the active site exactly like the server snapshot, without image overrides", () => {
+  expect(seoSite).toEqual(makeSeoSite(site, messages, {}));
+});
+
+it("adapts raw shared metadata without HTML escaping and safely serializes inert JSON-LD", () => {
+  const title = 'A "quoted" & <title>';
+  const schema = { text: "</script><script>bad</script>\u2028\u2029&" };
+  const head = toRouteHead({
+    title,
+    canonical: site.url + "/",
+    meta: [{ name: "description", content: title }],
+    jsonLd: [schema],
+  });
+  expect(head.meta).toContainEqual({ title });
+  expect(head.meta).toContainEqual({ name: "description", content: title });
+  expect(head.links).toEqual([{ rel: "canonical", href: site.url + "/" }]);
+  expect(head.scripts[0].children).not.toMatch(/<|>|&|\u2028|\u2029/);
+  expect(JSON.parse(head.scripts[0].children)).toEqual(schema);
+  expect(toRouteHead({ title: "", canonical: site.url, meta: [], jsonLd: [] }).scripts).toEqual([]);
+});
+
+it("all ten actual public route heads use shared canonical, social and structured metadata", async () => {
+  const products = getAllProducts();
+  const type = taxonomy().productTypes[0];
+  const collection = taxonomy().collections[0];
+  const post = staticPostToView(getAllBlogPosts()[0]);
+  const cases = [
+    [Home, { loaderData: { products } }, "/", "Organization"],
+    [Products, { loaderData: { products } }, "/products", "CollectionPage"],
+    [
+      Detail,
+      { params: { slug: type.slug }, loaderData: { kind: "type", typeId: type.id, products } },
+      "/products/" + type.slug,
+      "CollectionPage",
+    ],
+    [
+      Detail,
+      {
+        params: { slug: products[0].slug },
+        loaderData: { kind: "product", product: products[0], related: [], seo: null },
+      },
+      "/products/" + products[0].slug,
+      "Product",
+    ],
+    [Collections, { loaderData: { products } }, "/collections", "CollectionPage"],
+    [
+      Collection,
+      { loaderData: { id: collection.id, products } },
+      "/collections/" + collection.slug,
+      "CollectionPage",
+    ],
+    [Blog, { loaderData: { postPage: paginate([post], 1, 9) } }, "/blog", "CollectionPage"],
+    [Post, { params: { slug: post.slug }, loaderData: { post } }, "/blog/" + post.slug, "Article"],
+    [About, {}, "/about", "Organization"],
+    [Contact, {}, "/contact", "Organization"],
+  ] as const;
+  for (const [route, context, path, schemaType] of cases) {
+    const head = await route.options.head!(context as never);
+    expect(head?.links).toContainEqual({ rel: "canonical", href: new URL(path, site.url).href });
+    expect(head?.meta).toContainEqual({
+      property: "og:url",
+      content: new URL(path, site.url).href,
+    });
+    const schemas = (head?.scripts ?? []).map((script) => JSON.parse(String(script.children)));
+    expect(schemas.filter((schema) => schema["@type"] === "Organization")).toHaveLength(1);
+    expect(schemas.some((schema) => schema["@type"] === schemaType)).toBe(true);
+    expect(schemas.find((schema) => schema["@type"] === "Product")?.offers).toBeUndefined();
+  }
+  expect(
+    toRouteHead(
+      buildSeoHead(seoSite, {
+        kind: "notFound",
+        path: "/missing",
+        title: "Missing",
+        description: "",
+        breadcrumbs: [],
+      }),
+    ).meta,
+  ).toContainEqual({ name: "robots", content: "noindex, follow" });
+});

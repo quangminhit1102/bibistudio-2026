@@ -10,8 +10,7 @@ import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { t } from "@/lib/messages";
 
-const title = t("products.metaTitle");
-const description = t("products.metaDescription");
+import { staticHead } from "@/lib/seo";
 const PAGE = 12;
 
 export const Route = createFileRoute("/products/")({
@@ -19,16 +18,7 @@ export const Route = createFileRoute("/products/")({
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: ({ loaderData }) => staticHead("/products", loaderData?.products),
   component: ProductsPage,
 });
 

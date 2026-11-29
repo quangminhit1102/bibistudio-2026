@@ -7,11 +7,9 @@ import { getBlogPost } from "@/data/blog";
 import { findPublicPost, pickSource } from "@/lib/content-api";
 import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
 import { renderArticle, slugifyHeading, type TocItem } from "@/lib/content-html";
-import { resolveSeo } from "@/lib/content-seo";
 import { LazyImage } from "@/components/ui/lazy-image";
-import { SITE_URL } from "@/lib/seo";
+import { postHead, notFoundHead } from "@/lib/seo";
 import { t } from "@/lib/messages";
-import { site } from "@/platform/site";
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
@@ -21,37 +19,10 @@ export const Route = createFileRoute("/blog/$slug")({
       post: source.from === "api" ? toPublicPost(source.value) : staticPostToView(source.value),
     };
   },
-  head: ({ params, loaderData }) => {
-    if (!loaderData) {
-      return {
-        meta: [{ title: t("blog.notFoundMetaTitle") }, { name: "robots", content: "noindex" }],
-      };
-    }
-    const { post } = loaderData;
-    const seoMeta = resolveSeo({
-      seoTitle: post.seoTitle,
-      seoDescription: post.seoDescription,
-      title: `${post.title}${site.seo.titleSuffix}`,
-      excerpt: post.excerpt,
-    });
-    const title = seoMeta.title;
-    const description = seoMeta.description;
-    const url = `${SITE_URL}/blog/${params.slug}`;
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "article" },
-        { property: "og:url", content: url },
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "article:published_time", content: post.date },
-        { name: "author", content: post.author },
-      ],
-      links: [{ rel: "canonical", href: url }],
-    };
-  },
+  head: ({ params, loaderData }) =>
+    loaderData
+      ? postHead(loaderData.post)
+      : notFoundHead("/blog/" + encodeURIComponent(params.slug)),
   notFoundComponent: PostNotFound,
   component: PostPage,
 });

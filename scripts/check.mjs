@@ -14,6 +14,7 @@ export const E2E_SUITES = [
   "admin-usability",
   "profile",
   "visitor-relay",
+  "seo",
 ];
 
 /** `check.mjs` runs everything; `check.mjs <stage>` one stage; `check.mjs e2e <suite>` one browser suite. */
