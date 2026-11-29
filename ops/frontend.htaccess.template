@@ -4,11 +4,9 @@ Options -Indexes
   # __SEO_REDIRECTS__
   RewriteRule ^(?:api|node-test|\.well-known|assets)(?:/|$) - [L]
   RewriteRule ^_bibi/ - [L]
-  RewriteRule ^(?:admin|api-test)(?:/|$) _bibi/index.html [L]
+  # __SEO_EXCLUSIONS__
   # __SEO_SITEMAPS__
-  RewriteCond %{REQUEST_FILENAME} -f [OR]
-  RewriteCond %{REQUEST_FILENAME} -d
-  RewriteRule . - [L]
+  # __SEO_FILES__
   RewriteCond %{DOCUMENT_ROOT}/_bibi/$1 -f
   RewriteRule ^(.+)$ _bibi/$1 [L]
   # __SEO_RENDER__

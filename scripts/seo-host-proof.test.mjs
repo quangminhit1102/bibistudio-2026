@@ -20,6 +20,7 @@ import { join } from "node:path";
 import seo from "../ops/seo-routing.cjs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 test("receipt verifier never accepts checkboxes without measured A/B/A/cleanup evidence", () => {
   assert.throws(() => verifySeoHostReceipt({}));
@@ -139,8 +140,11 @@ test("collects real fixture filesystem plus injected HTTP observations; proves A
       status = path === "/" ? 200 : 404;
       body = loaded.shell.replace(
         "</head>",
-        `<meta data-seo="ssr"><link rel="canonical" href="${origin}/"></head>`,
+        `<meta data-seo="ssr"><link href='${origin}/' data-fixture="reordered" rel='canonical'></head>`,
       );
+      headers["x-bibi-seo-target-sha256"] = createHash("sha256")
+        .update(path + parsed.search)
+        .digest("hex");
     }
     return new Response(options.method === "HEAD" ? null : body, { status, headers });
   };
@@ -168,7 +172,13 @@ test("collects real fixture filesystem plus injected HTTP observations; proves A
   b.fs.current = b.fs.current.replace(b.fs.releaseId, id);
   b.fs.releaseId = id;
   b.fs.sourceSha = source;
-  for (const response of [...b.http.pages, ...b.http.heads, ...b.http.sitemaps])
+  for (const response of [
+    ...b.http.pages,
+    ...b.http.heads,
+    ...b.http.sitemaps,
+    ...b.http.encoded.pages,
+    b.http.encoded.head,
+  ])
     response.release = id;
   for (const response of [b.http.api, b.http.frontend]) {
     response.body.sourceSha = source;
@@ -191,6 +201,13 @@ test("collects real fixture filesystem plus injected HTTP observations; proves A
     assert.throws(() => verifySeoHostReceipt({ ...receipt, [key]: false }));
   }
   for (const change of [
+    (s) =>
+      (s[1].http.encoded.pages[0].targetSha256 = createHash("sha256")
+        .update("/__seo-proof-missing/a%20b")
+        .digest("hex")),
+    (s) => (s[1].http.encoded.head.targetSha256 = "wrong"),
+    (s) => (s[1].http.encoded.pages[0].status = 200),
+    (s) => (s[1].http.encoded.head.body = "unexpected"),
     (s) => (s[1].http.pages[0].shell = "bad"),
     (s) => (s[1].fs.sourceSha = "c".repeat(40)),
     (s) => (s[1].http.sitemaps[0].release = "wrong"),

@@ -50,12 +50,20 @@ function readSeoRelease(dir, manifest) {
 }
 
 function renderSeoRouting(template, release) {
-  const markers = ["# __SEO_REDIRECTS__", "# __SEO_SITEMAPS__", "# __SEO_RENDER__"];
+  const markers = [
+    "# __SEO_REDIRECTS__",
+    "# __SEO_SITEMAPS__",
+    "# __SEO_RENDER__",
+    "# __SEO_EXCLUSIONS__",
+    "# __SEO_FILES__",
+  ];
   if (markers.some((marker) => template.split(marker).length !== 2))
     throw new Error("Missing SEO routing placeholders");
   let redirects = "",
     sitemaps = "",
-    render = "";
+    render = "",
+    exclusions = "",
+    files = "";
   if (release) {
     const { origin, host } = new URL(release.site.origin);
     const hostPattern =
@@ -70,10 +78,17 @@ function renderSeoRouting(template, release) {
     render = `RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
   RewriteCond %{THE_REQUEST} "\\s(/[^\\s]*)\\s"
   RewriteRule ^ /api/seo/render?path=%1 [B,BNP,L]`;
+    exclusions = "RewriteRule ^(?:admin|api-test)(?:/|$) _bibi/index.html [L]";
+    files = `RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule . - [L]`;
   }
-  return template
-    .replace(markers[0], redirects)
-    .replace(markers[1], sitemaps)
-    .replace(markers[2], render);
+  return [redirects, sitemaps, render, exclusions, files].reduce(
+    (rules, value, index) =>
+      rules.replace(new RegExp(`^([ \\t]*)${markers[index]}\\r?\\n`, "m"), (_line, indent) =>
+        value ? indent + value + "\n" : "",
+      ),
+    template,
+  );
 }
 module.exports = { makeSeoCapabilities, readSeoRelease, renderSeoRouting };

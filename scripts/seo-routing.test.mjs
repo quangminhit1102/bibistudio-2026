@@ -6,10 +6,19 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import seo from "../ops/seo-routing.cjs";
+
+test("absent SEO capability renders byte-identical main a6df248 legacy routing", async () => {
+  const template = await readFile("ops/frontend.htaccess.template", "utf8");
+  const legacy = seo.renderSeoRouting(template, null);
+  assert.equal(
+    createHash("sha256").update(legacy).digest("hex"),
+    "a21327672bb9ea0b25e1f85ea6baf417f35e7fdeed067bf372f6cc9e2fa3c514",
+  );
+});
 
 test("SEO rewrites preserve raw request target once, exclude existing boundaries, and expose public sitemap parts", async () => {
   const template = await readFile("ops/frontend.htaccess.template", "utf8");

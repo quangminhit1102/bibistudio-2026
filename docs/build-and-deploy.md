@@ -21,8 +21,14 @@ Rollback regenerates the correct SEO or legacy rules from its selected release.
 The release `.htaccess` alone never enables SEO dispatch.
 
 Passenger resolves `current` once and pins that release's shell/site, preserving
-the existing runtime pool/options. SEO responses alone add `X-Bibi-SEO-Release`,
+the existing runtime pool/options. Only when the environment's config.json declares
+`environment:"staging"`, SEO responses add `X-Bibi-SEO-Release`,
 `X-Bibi-SEO-Shell`, `X-Bibi-SEO-Site` (exact-byte SHA256), `X-Bibi-SEO-Started`.
+Staging renderer responses also add `X-Bibi-SEO-Target-SHA256`: the SHA256 of the
+exact once-decoded outer `path` value received at Passenger dispatch, before the
+same request enters Express/the renderer. The proof requires this hash on the
+encoded missing target's GET and HEAD along with a rendered 404 SSR shell. These
+diagnostic headers are absent in production and when config.json is missing.
 Root routing uses the validated snapshot's fixed HTTPS origin, never request Host
 as destination. Raw escaped public path/query survive 301 redirects. Public
 `/sitemap.xml` and `/sitemap-N.xml` rewrite to backend `/api/seo` XML endpoints
@@ -66,6 +72,34 @@ multi-file upgrade: no concurrent receiver/job may run. Any failure means stop
 and restore the backup under owner control. Future production bootstrap requires
 separate Minh approval; it is neither authorized nor performed by this task.
 
+**Minh-only bootstrap restore, in the isolated canary:** keep canary jobs paused;
+set BACKUP to the exact printed backup directory (not a guessed timestamp), retain
+the same verified BUNDLE/TOOLS/ROOT, and inspect those paths before copying. Restore
+all previously existing tools and remove only files newly installed by this bundle;
+restore Passenger last. These commands do not switch pointers, migrate or restart:
+
+```sh
+test -d "$BACKUP/tools" && test -f "$BACKUP/app.cjs"
+find "$BUNDLE/files/ops" -type f | while IFS= read -r file; do
+  relative=${file#"$BUNDLE/files/ops/"}
+  test ! -L "$TOOLS/$relative" || exit 1
+  if test -f "$BACKUP/tools/$relative"; then
+    cp -p "$BACKUP/tools/$relative" "$TOOLS/$relative"
+  else
+    rm -f "$TOOLS/$relative"
+  fi
+done
+cp -p "$BACKUP/app.cjs" "$ROOT/app/app.cjs"
+node --check "$ROOT/app/app.cjs"
+npm ci --prefix "$TOOLS" --omit=dev --ignore-scripts --no-audit --no-fund
+cmp "$BACKUP/app.cjs" "$ROOT/app/app.cjs"
+```
+
+Pass: commands exit 0; Passenger matches its backup and each backed-up tool matches
+its restored file. If a parent path has become a symlink or any copy fails, stop
+and inspect under owner control rather than resuming canary work. A restart is a
+separate owner-authorized action after the complete restore, never part of copying.
+
 ### Minh's cPanel canary runbook (not run here)
 
 **Outstanding owner prerequisites:** isolated TLS origin with HTTP/HTTPS/www
@@ -74,8 +108,9 @@ no production credentials/docroot/tools/pointers/crons, staging noindex header,
 and a harmless `/node-test` returning 200. `config.json` must use
 `environment:"staging"`, the real canary `root`, isolated `site`, and `baseUrl`.
 Provide two checksum-verified **real CI** artifacts A/B with capabilities and the
-**canary origin baked into SEO snapshot/robots**. IDs must differ (two real CI
-runs may share source SHA). Production-origin artifacts cannot be patched or
+**canary origin baked into SEO snapshot/robots**. B's manifest `ciRunId` must be
+greater than A's (staging rejects older/equal runs); release IDs must differ,
+although the two real CI runs may share source SHA. Production-origin artifacts cannot be patched or
 relabelled. Current production-only CI provides no dedicated canary profile/job:
 authorizing/provisioning those artifacts is an owner gate, not permission here
 to dispatch/edit workflows, fake CI IDs or deploy a local artifact. Extract via
@@ -130,20 +165,21 @@ Both final commands must print `SEO_HOST_PROOF_PASS`, exit **0**. The verifier
 requires raw observations, all receipt booleans true, exactly `["A","B","A"]`,
 and this measured matrix (not operator checkboxes):
 
-| Surface                                                             | Pass                                                                                                     |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `/`, `/__seo-proof-missing`                                         | GET 200/404 twice each, SSR head, pinned release/shell/site headers, unchanged shell tail                |
-| HEAD `/`, missing, `/sitemap.xml`                                   | 200/404/200, empty body, pinned headers                                                                  |
-| HTTP, HTTP-www, HTTPS-www `/__seo-proof/a%20b?x=a%26b&next=%252F+z` | 301, Location exactly configured HTTPS origin + identical escaped target/query                           |
-| canonical HTTPS                                                     | actual 200/404 above, no loop                                                                            |
-| `/api/version`, `/version.json`                                     | identities match pinned manifest/capability/realpath                                                     |
-| POST `/api/__seo-proof-missing`                                     | nonexistent endpoint, 404 application/json, not HTML                                                     |
-| `/sitemap.xml`, `/sitemap-1.xml`                                    | 200 XML urlset/index, not SPA, actual Passenger dispatch                                                 |
-| `/robots.txt`                                                       | exactly one Sitemap line naming configured public `/sitemap.xml`                                         |
-| admin/api-test/node-test/`_bibi/index.html`                         | 200 without SSR; raw shell hash matches pinned file                                                      |
-| ACME marker                                                         | exact file hash before cleanup, filesystem missing AND HTTP 404 afterwards                               |
-| A → B → A                                                           | each identity/hash matches its real release; A pointer/shell/site/root-rules hash and home HTML restored |
-| A's hashed entry JS on B and rollback                               | same URL stays 200 with identical SHA256                                                                 |
+| Surface                                                             | Pass                                                                                                                                                             |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`, `/__seo-proof-missing`                                         | GET 200/404 twice each, SSR head, pinned release/shell/site headers, unchanged shell tail                                                                        |
+| `/__seo-proof-missing/a%20b?x=a%26b`                                | GET twice and HEAD: 404 HTML, GET SSR/unchanged tail, HEAD empty; staging target SHA256 equals the exact escaped path plus query, not a decoded/truncated target |
+| HEAD `/`, missing, `/sitemap.xml`                                   | 200/404/200, empty body, pinned headers                                                                                                                          |
+| HTTP, HTTP-www, HTTPS-www `/__seo-proof/a%20b?x=a%26b&next=%252F+z` | 301, Location exactly configured HTTPS origin + identical escaped target/query                                                                                   |
+| canonical HTTPS                                                     | actual 200/404 above, no loop                                                                                                                                    |
+| `/api/version`, `/version.json`                                     | identities match pinned manifest/capability/realpath                                                                                                             |
+| POST `/api/__seo-proof-missing`                                     | nonexistent endpoint, 404 application/json, not HTML                                                                                                             |
+| `/sitemap.xml`, `/sitemap-1.xml`                                    | 200 XML urlset/index, not SPA, actual Passenger dispatch                                                                                                         |
+| `/robots.txt`                                                       | exactly one Sitemap line naming configured public `/sitemap.xml`                                                                                                 |
+| admin/api-test/node-test/`_bibi/index.html`                         | 200 without SSR; raw shell hash matches pinned file                                                                                                              |
+| ACME marker                                                         | exact file hash before cleanup, filesystem missing AND HTTP 404 afterwards                                                                                       |
+| A → B → A                                                           | each identity/hash matches its real release; A pointer/shell/site/root-rules hash and home HTML restored                                                         |
+| A's hashed entry JS on B and rollback                               | same URL stays 200 with identical SHA256                                                                                                                         |
 
 `cleanupVerified` measures marker removal plus restored A pointer/config, **not**
 complete teardown. After saving the private receipt, Minh separately removes the

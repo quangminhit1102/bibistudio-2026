@@ -18,9 +18,19 @@ const flags = [
 ];
 const redirectPath = "/__seo-proof/a%20b?x=a%26b&next=%252F+z";
 const missingPath = "/__seo-proof-missing";
+const encodedMissingPath = "/__seo-proof-missing/a%20b?x=a%26b";
 const probePath = "/.well-known/seo-host-proof.txt";
 const tail = (html) => html.slice(html.indexOf("</head>") + 7);
-const canonical = (html) => html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/)?.[1];
+const canonical = (html) => {
+  for (const link of html.match(/<link\b[^>]*>/gi) ?? []) {
+    const attributes = Object.fromEntries(
+      [...link.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map(
+        ([, key, double, single, bare]) => [key.toLowerCase(), double ?? single ?? bare],
+      ),
+    );
+    if (attributes.rel?.toLowerCase().split(/\s+/).includes("canonical")) return attributes.href;
+  }
+};
 function redirectUrls(origin) {
   const url = new URL(origin);
   return ["http://" + url.host, "http://www." + url.host, "https://www." + url.host].map(
@@ -53,10 +63,25 @@ function snapshotChecks(s) {
         headersMatch(p),
     );
   const heads = http.heads ?? [];
+  const encoded = http.encoded;
+  const encodedResponse = (response, head = false) =>
+    response?.url === encodedMissingPath &&
+    response.status === 404 &&
+    /text\/html/.test(response.type ?? "") &&
+    headersMatch(response) &&
+    response.targetSha256 === hash(encodedMissingPath) &&
+    (head
+      ? response.body === ""
+      : /data-seo="ssr"/.test(response.body) && hash(tail(response.body)) === fs.shellTailSha256);
+  const encodedRendered =
+    encoded?.pages?.length === 2 &&
+    encoded.pages.every((p) => encodedResponse(p)) &&
+    encodedResponse(encoded.head, true);
   const exclusions = http.exclusions ?? [];
   return {
-    dispatchReached: identity && rendered,
+    dispatchReached: identity && rendered && encodedRendered,
     headEmpty:
+      encodedRendered &&
       heads.length === 3 &&
       heads.every(
         (h, index) => h.body === "" && h.status === [200, 404, 200][index] && headersMatch(h),
@@ -270,11 +295,16 @@ export async function collectSeoHostSnapshot({
       shell: response.headers.get("x-bibi-seo-shell"),
       site: response.headers.get("x-bibi-seo-site"),
       started: response.headers.get("x-bibi-seo-started"),
+      targetSha256: response.headers.get("x-bibi-seo-target-sha256"),
       durationMs: performance.now() - start,
     };
   };
   const http = { pages: [], heads: [], redirects: [], exclusions: [] };
   for (const path of ["/", missingPath, "/", missingPath]) http.pages.push(await get(path));
+  http.encoded = {
+    pages: [await get(encodedMissingPath), await get(encodedMissingPath)],
+    head: await get(encodedMissingPath, "HEAD"),
+  };
   for (const path of ["/", missingPath, "/sitemap.xml"]) http.heads.push(await get(path, "HEAD"));
   for (const url of redirectUrls(baseUrl)) {
     const r = await get(url);
