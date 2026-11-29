@@ -230,7 +230,8 @@ export async function resolveSeoPage(
       ],
       article: {
         headline: post.title,
-        author: post.author_name ?? site.name,
+        author: post.author_name || site.name,
+        authorType: post.author_name ? "Person" : "Organization",
         datePublished: isoDate(post.publish_at),
       },
     };

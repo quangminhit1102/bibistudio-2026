@@ -56,6 +56,16 @@ test("type slug takes precedence, filtering uses stored code rather than URL slu
   assert.equal((await resolve(f, "/products/paper")).kind, "product");
 });
 
+test("missing staff author is an Organization, not a Person named after the site", async (t) => {
+  const f = await createSeoFixture(t);
+  await f.pool.query(
+    "UPDATE users SET display_name='' WHERE id=(SELECT author_id FROM posts WHERE slug='post-000')",
+  );
+  const page = await resolve(f, "/blog/post-000");
+  const article = buildSeoHead(f.site, page).jsonLd.find((schema) => schema["@type"] === "Article");
+  assert.deepEqual(article.author, { "@type": "Organization", name: f.site.name });
+});
+
 test("drafts, future posts and inactive taxonomy stay absent; due posts become public", async (t) => {
   const f = await createSeoFixture(t, { postCount: 3 });
   await f.pool.query("UPDATE products SET status='draft' WHERE slug='p-000'");

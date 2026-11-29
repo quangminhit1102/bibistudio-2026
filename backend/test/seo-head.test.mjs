@@ -224,7 +224,7 @@ test("missing optional fields and empty descriptions do not invent facts", () =>
     buildSeoHead(minimal, { ...page, kind: "article", article: { headline: "Story" } }),
     "Article",
   );
-  assert.equal(article.author, undefined);
+  assert.deepEqual(article.author, { "@type": "Organization", name: site.name });
   assert.equal(article.datePublished, undefined);
   assert.equal(article.dateModified, undefined);
 });

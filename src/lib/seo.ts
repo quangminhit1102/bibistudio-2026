@@ -220,7 +220,8 @@ export function postHead(post: PostView) {
     ],
     article: {
       headline: post.title,
-      author: post.author,
+      author: post.author || site.name,
+      authorType: post.authorType,
       datePublished: Number.isFinite(+date) ? date.toISOString() : undefined,
     },
   });

@@ -42,7 +42,13 @@ export type SeoPage = {
     images: string[];
     description: string;
   };
-  article?: { headline: string; datePublished?: string; dateModified?: string; author?: string };
+  article?: {
+    headline: string;
+    datePublished?: string;
+    dateModified?: string;
+    author?: string;
+    authorType?: "Person" | "Organization";
+  };
   updatedAt?: string;
 };
 
@@ -221,7 +227,10 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
       description,
       publisher: { "@id": organizationId },
       ...(image ? { image } : {}),
-      ...(article.author ? { author: { "@type": "Person", name: article.author } } : {}),
+      author: {
+        "@type": article.author ? (article.authorType ?? "Person") : "Organization",
+        name: article.author || site.name,
+      },
       ...(article.datePublished ? { datePublished: article.datePublished } : {}),
       ...(article.dateModified ? { dateModified: article.dateModified } : {}),
     });

@@ -17,7 +17,7 @@ import { Route as Root } from "@/routes/__root";
 import { getAllProducts } from "@/data/catalogue";
 import { taxonomy } from "@/lib/catalogue-taxonomy";
 import { getAllBlogPosts } from "@/data/blog";
-import { staticPostToView } from "@/lib/content-adapter";
+import { staticPostToView, toPublicPost } from "@/lib/content-adapter";
 import { paginate } from "@/data/pagination";
 import { t } from "@/lib/messages";
 
@@ -80,6 +80,33 @@ it("keeps the article's staff author rather than the root brand metadata", async
   } as never);
   expect(head?.meta).toContainEqual({ name: "author", content: "Staff Writer" });
 });
+
+it.each([null, ""])(
+  "an API article without a staff author (%s) uses Organization metadata only",
+  async (author_name) => {
+    const post = toPublicPost({
+      slug: "db-only-authorless",
+      title: "Story",
+      excerpt: null,
+      category_name: null,
+      author_name,
+      publish_at: null,
+      read_time: null,
+      cover_url: null,
+      seo_title: "",
+      seo_description: "",
+    });
+    expect(post.author).toBe(author_name ?? site.name);
+    const head = await Post.options.head!({
+      params: { slug: post.slug },
+      loaderData: { post },
+    } as never);
+    const article = head?.scripts
+      ?.map((script) => JSON.parse(String(script.children)))
+      .find((schema) => schema["@type"] === "Article");
+    expect(article.author).toEqual({ "@type": "Organization", name: site.name });
+  },
+);
 
 it("adapts raw shared metadata without HTML escaping and safely serializes inert JSON-LD", () => {
   const title = 'A "quoted" & <title>';
