@@ -81,7 +81,7 @@ function renderSeoRouting(template, release) {
   RewriteRule ^ /api/seo/render?path=%1 [B,BNP,L]`;
     exclusions = "RewriteRule ^(?:admin|api-test)(?:/|$) _bibi/index.html [L]";
     files = `RewriteCond %{DOCUMENT_ROOT}/_bibi/$1 -f
-  RewriteRule ^((?:(?:catalogue|journal|vendor)/[A-Za-z0-9_./-]+\\.(?:html|css|js|mjs|json|map|txt|svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf)|[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf|webmanifest)|robots\\.txt|version\\.json|sitemap(?:-[0-9]+)?\\.xml))$ _bibi/$1 [L]`;
+  RewriteRule ^((?:(?:catalogue|journal|vendor)/[A-Za-z0-9_./-]+\\.(?:html|css|js|mjs|json|map|txt|svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf)|[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf|webmanifest)|index\\.html|robots\\.txt|version\\.json|sitemap(?:-[0-9]+)?\\.xml))$ _bibi/$1 [L]`;
   }
   return [redirects, sitemaps, render, exclusions, files].reduce(
     (rules, value, index) =>

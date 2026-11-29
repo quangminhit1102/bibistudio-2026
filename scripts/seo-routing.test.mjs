@@ -239,6 +239,7 @@ ProxyPassReverse /api http://127.0.0.1:${upstream.address().port}/api
       assert.equal(JSON.parse(r.body).target, path);
     }
     for (const [path, body] of [
+      ["/index.html", "legacy-shell"],
       ["/catalogue/test.webp", "release-image"],
       ["/favicon.svg", "release-icon"],
       ["/robots.txt", "release-robots"],
