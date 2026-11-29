@@ -31,20 +31,35 @@ test("first v5 activation refuses a v4 recovery target before any lifecycle writ
     await writeFile(join(dir, ".successful"), "verified");
     await writeFile(
       join(dir, "manifest.json"),
-      JSON.stringify({ schemaVersion: 2, releaseId, sourceSha: releaseId.slice(0, 40), ciRunId: String(index + 1), database }),
+      JSON.stringify({
+        schemaVersion: 2,
+        releaseId,
+        sourceSha: releaseId.slice(0, 40),
+        ciRunId: String(index + 1),
+        database,
+      }),
     );
   }
   const current = join(root, "current");
-  await symlink(join(root, "releases", ids[0]), current, process.platform === "win32" ? "junction" : "dir");
+  await symlink(
+    join(root, "releases", ids[0]),
+    current,
+    process.platform === "win32" ? "junction" : "dir",
+  );
   await assert.rejects(
-    deploy.activateRelease(config, ids[1], { install: () => assert.fail("preflight must run before install") }),
+    deploy.activateRelease(config, ids[1], {
+      install: () => assert.fail("preflight must run before install"),
+    }),
     /login security migration is one-way/i,
   );
   assert.ok((await readlink(current)).endsWith(ids[0]));
 
   const baseline = join(root, "releases", "baseline");
   await mkdir(baseline);
-  await writeFile(join(baseline, "manifest.json"), JSON.stringify({ isBaseline: true, releaseId: "baseline" }));
+  await writeFile(
+    join(baseline, "manifest.json"),
+    JSON.stringify({ isBaseline: true, releaseId: "baseline" }),
+  );
   config.preAuthRollbackReleaseId = "baseline";
   await assert.rejects(
     deploy.rollbackRelease(config, "baseline", {
@@ -78,7 +93,9 @@ test("crossing the login security boundary rotates the probe after activation an
     const releaseId = ids[index];
     const dir = join(root, "releases", releaseId);
     await mkdir(join(dir, "frontend/assets"), { recursive: true });
-    await cp("backend/migrations", join(dir, "backend/migrations"), { recursive: true });
+    await cp("backend/migrations", join(dir, "backend/migrations"), {
+      recursive: true,
+    });
     await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
     await writeFile(join(dir, "frontend/index.html"), "test");
     await writeFile(join(dir, ".successful"), "verified");
@@ -139,7 +156,9 @@ test("failed post-activation probe rolls app back while keeping DB writes and lo
   for (const id of [first, second]) {
     const dir = join(root, "releases", id);
     await mkdir(join(dir, "frontend/assets"), { recursive: true });
-    await cp("backend/migrations", join(dir, "backend/migrations"), { recursive: true });
+    await cp("backend/migrations", join(dir, "backend/migrations"), {
+      recursive: true,
+    });
     await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
     await writeFile(join(dir, "frontend/index.html"), "test");
     await writeFile(
@@ -171,7 +190,10 @@ test("failed post-activation probe rolls app back while keeping DB writes and lo
     verifyReleaseProbe: async () => ({ ok: true }),
   };
   await deploy.activateRelease(config, first, hooks);
-  const grant = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
+  const grant = await f.auth.login({
+    username: "user01",
+    password: f.secrets.userPassword,
+  });
   await assert.rejects(
     deploy.activateRelease(config, second, {
       ...hooks,
@@ -199,7 +221,10 @@ test("failed post-activation probe rolls app back while keeping DB writes and lo
   await assert.rejects(
     deploy.rollbackRelease(config, first, {
       ...hooks,
-      databaseStatus: async () => ({ version: database.compatibleMax + 1, state: "complete" }),
+      databaseStatus: async () => ({
+        version: database.compatibleMax + 1,
+        state: "complete",
+      }),
     }),
     /Incompatible database schema/,
   );

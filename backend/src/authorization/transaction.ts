@@ -11,7 +11,11 @@ import { assertPermission } from "./permissions";
 export async function withRbacWrite<T>(
   pool: Pool,
   work: (connection: PoolConnection) => Promise<T>,
-  options: { profileAssets?: boolean; beforeCommit?: () => void; afterCommit?: () => void } = {},
+  options: {
+    profileAssets?: boolean;
+    beforeCommit?: () => void;
+    afterCommit?: () => void;
+  } = {},
 ): Promise<T> {
   const connection = await pool.getConnection();
   let locked = false;

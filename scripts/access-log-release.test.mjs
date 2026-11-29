@@ -37,7 +37,12 @@ test("manifest3 carries independently hashed log assets and retains1/2 compatibi
     { schemaVersion: 2 },
     { accessLogs: null },
     { accessLogs: { ...metadata, compatibleMax: 0 } },
-    { accessLogs: { ...metadata, migrationChecksums: { "../x.sql": "a".repeat(64) } } },
+    {
+      accessLogs: {
+        ...metadata,
+        migrationChecksums: { "../x.sql": "a".repeat(64) },
+      },
+    },
   ])
     assert.throws(() => validateManifest({ ...m, ...patch }));
   await logs.verifyAccessLogAssets(dir, metadata);
@@ -52,7 +57,9 @@ test("bundle3 requires compiled feature tools and rejects private files and syml
   await mkdir(join(dir, "frontend/assets"), { recursive: true });
   await mkdir(join(dir, "backend/dist/access-logs"), { recursive: true });
   for (const name of ["migrations", "access-log-migrations"])
-    await cp("backend/" + name, join(dir, "backend", name), { recursive: true });
+    await cp("backend/" + name, join(dir, "backend", name), {
+      recursive: true,
+    });
   await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
   for (const name of [
     "frontend/index.html",
@@ -84,7 +91,9 @@ test("bundle3 requires compiled feature tools and rejects private files and syml
   await rm(join(dir, "backend/private"), { recursive: true });
   await t.test(
     "symlink SQL rejected",
-    { skip: process.platform === "win32" ? "Symlink privilege checked on Linux CI" : false },
+    {
+      skip: process.platform === "win32" ? "Symlink privilege checked on Linux CI" : false,
+    },
     async () => {
       const sql = join(dir, "backend/access-log-migrations/001_access_logs.sql");
       await rm(sql);
@@ -100,7 +109,9 @@ test("feature preparation requires verified backup and complete bootstrap before
   const dir = await mkdtemp(join(tmpdir(), "bibi-log-lifecycle-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   for (const name of ["migrations", "access-log-migrations"])
-    await cp("backend/" + name, join(dir, "backend", name), { recursive: true });
+    await cp("backend/" + name, join(dir, "backend", name), {
+      recursive: true,
+    });
   await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
   const database = await db.createDatabaseMetadata(join(dir, "backend")),
     accessLogs = await logs.createAccessLogMetadata(join(dir, "backend"));
@@ -111,13 +122,31 @@ test("feature preparation requires verified backup and complete bootstrap before
     calls.push(command);
     if (command === "backup") return { verified: true, sha256: "a".repeat(64), bytes: 200 };
     if (command === "status")
-      return { state: "complete", version: database.requiredMin, migrationChecksums: database.migrationChecksums };
+      return {
+        state: "complete",
+        version: database.requiredMin,
+        migrationChecksums: database.migrationChecksums,
+      };
     if (command === "access-log-status")
-      return { state: "complete", version: 2, checksums: accessLogs.migrationChecksums };
+      return {
+        state: "complete",
+        version: 2,
+        checksums: accessLogs.migrationChecksums,
+      };
     if (command === "access-log-sync")
-      return { state: "complete", inserted: 10, current: { state: "complete" } };
+      return {
+        state: "complete",
+        inserted: 10,
+        current: { state: "complete" },
+      };
     if (command === "probe")
-      return { ok: true, releaseId: manifest.releaseId, auth: true, rbac: true, analytics: true };
+      return {
+        ok: true,
+        releaseId: manifest.releaseId,
+        auth: true,
+        rbac: true,
+        analytics: true,
+      };
     if (command === "access-log-probe")
       return { ok: true, accessLogs: true, releaseId: manifest.releaseId };
     return { ok: true };

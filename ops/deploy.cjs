@@ -148,7 +148,12 @@ async function install(config, dir, { timeout = 180000 } = {}) {
     await execute(
       config.npmBin,
       ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=verbose"],
-      { cwd: path.join(dir, "backend"), env, maxBuffer: 8 * 1024 * 1024, timeout },
+      {
+        cwd: path.join(dir, "backend"),
+        env,
+        maxBuffer: 8 * 1024 * 1024,
+        timeout,
+      },
     );
   } catch (error) {
     throw new Error(commandFailure("npm ci", error, timeout));
@@ -285,10 +290,7 @@ async function activateRelease(config, id, hooks = {}) {
         migrationChecksums: manifest.database.migrationChecksums,
       });
     }
-  } else if (
-    manifest.database?.requiredMin >= LOGIN_SECURITY_SCHEMA_VERSION &&
-    oldManifest
-  ) {
+  } else if (manifest.database?.requiredMin >= LOGIN_SECURITY_SCHEMA_VERSION && oldManifest) {
     throw new Error("A login security compatible rollback target is required before activation");
   } else if (manifest.database && config.environment === "production") {
     if (config.preAuthRollbackReleaseId !== oldManifest?.releaseId)
@@ -318,7 +320,11 @@ async function activateRelease(config, id, hooks = {}) {
     config,
     old ? { dir: old, manifest: oldManifest } : null,
     { dir, manifest },
-    { run: hooks.visitorRun, retire: hooks.retireVisitorCrons, backupReceipt: profileBackup },
+    {
+      run: hooks.visitorRun,
+      retire: hooks.retireVisitorCrons,
+      backupReceipt: profileBackup,
+    },
   );
   if (manifest.database) {
     const receipt = await (hooks.prepareDatabase ?? prepareDatabase)(
@@ -435,7 +441,12 @@ async function rollbackRelease(config, id, hooks = {}) {
     : null;
   let degradedAdmin = false;
   if (!manifest.database && active?.database) {
-    const schema = await (hooks.databaseStatus ?? runDatabaseTool)(config, current, "status", active);
+    const schema = await (hooks.databaseStatus ?? runDatabaseTool)(
+      config,
+      current,
+      "status",
+      active,
+    );
     degradedAdmin = assertRollbackCompatible(manifest, schema, {
       allowPreAuth: config.preAuthRollbackReleaseId === id,
     }).degradedAdmin;
@@ -450,7 +461,11 @@ async function rollbackRelease(config, id, hooks = {}) {
     config,
     current ? { dir: current, manifest: active } : null,
     { dir, manifest },
-    { run: hooks.visitorRun, retire: hooks.retireVisitorCrons, backupReceipt: profileBackup },
+    {
+      run: hooks.visitorRun,
+      retire: hooks.retireVisitorCrons,
+      backupReceipt: profileBackup,
+    },
   );
   if (manifest.visitorContext) await validateRelayConfiguration(config);
   await prepareVisitorContext(
@@ -474,23 +489,13 @@ async function rollbackRelease(config, id, hooks = {}) {
   );
   if (manifest.database) {
     await verifyDatabaseAssets(path.join(dir, "backend"), manifest.database);
-    const schema = await (hooks.databaseStatus ?? runDatabaseTool)(
-      config,
-      dir,
-      "status",
-      manifest,
-    );
+    const schema = await (hooks.databaseStatus ?? runDatabaseTool)(config, dir, "status", manifest);
     assertRollbackCompatible(manifest, schema);
     if (manifest.accessLogs) {
       await verifyAccessLogAssets(path.join(dir, "backend"), manifest.accessLogs);
       checkAccessLogCompatibility(
         manifest.accessLogs,
-        await (hooks.databaseStatus ?? runDatabaseTool)(
-          config,
-          dir,
-          "access-log-status",
-          manifest,
-        ),
+        await (hooks.databaseStatus ?? runDatabaseTool)(config, dir, "access-log-status", manifest),
       );
     }
   }
@@ -504,7 +509,10 @@ async function rollbackRelease(config, id, hooks = {}) {
     await (hooks.restart ?? restart)(config);
     await (hooks.verify ?? verify)(config, manifest);
     if (manifest.database)
-      await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, { dir, manifest });
+      await (hooks.verifyReleaseProbe ?? verifyReleaseProbe)(config, {
+        dir,
+        manifest,
+      });
   } catch (error) {
     try {
       if (current) {

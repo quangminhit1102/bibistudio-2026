@@ -59,7 +59,11 @@ void main().catch((error: unknown) => {
       ? { step: error.step, reason: error.reason }
       : { step: "setup", reason: errorKind(error) };
   console.error(
-    JSON.stringify({ ok: false, error: "Release DB/auth/analytics probe failed", ...detail }),
+    JSON.stringify({
+      ok: false,
+      error: "Release DB/auth/analytics probe failed",
+      ...detail,
+    }),
   );
   process.exitCode = 1;
 });

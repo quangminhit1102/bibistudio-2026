@@ -23,9 +23,14 @@ export function createAccountApi(http: AdminHttpClient) {
         { signal },
       ),
     get: (id: string, signal?: AbortSignal) =>
-      http.request<AccountDto>(`/api/accounts/${encodeURIComponent(id)}`, { signal }),
+      http.request<AccountDto>(`/api/accounts/${encodeURIComponent(id)}`, {
+        signal,
+      }),
     create: (draft: AccountDraft) =>
-      http.request<AccountDto>("/api/accounts", { method: "POST", body: draft }),
+      http.request<AccountDto>("/api/accounts", {
+        method: "POST",
+        body: draft,
+      }),
     update: (id: string, draft: AccountDraft, revision: number) =>
       http.request<AccountDto>(`/api/accounts/${encodeURIComponent(id)}`, {
         method: "PUT",

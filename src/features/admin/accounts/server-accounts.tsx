@@ -72,7 +72,11 @@ export function ServerAccounts() {
           </Link>
         ),
       },
-      { accessorKey: "displayName", header: "Tên hiển thị", enableSorting: false },
+      {
+        accessorKey: "displayName",
+        header: "Tên hiển thị",
+        enableSorting: false,
+      },
       {
         accessorKey: "email",
         header: "Email",
@@ -133,7 +137,12 @@ export function ServerAccounts() {
                 ]
               : []),
             ...(canCode(runtime.session, "account.delete")
-              ? [{ label: "Xóa tài khoản", onSelect: () => setAction({ kind: "delete", account }) }]
+              ? [
+                  {
+                    label: "Xóa tài khoản",
+                    onSelect: () => setAction({ kind: "delete", account }),
+                  },
+                ]
               : []),
           ];
           return items.length ? (
@@ -166,7 +175,12 @@ export function ServerAccounts() {
       <DataTable
         columns={columns}
         result={
-          accounts.data ?? { items: [], total: 0, page: state.page, pageSize: state.pageSize }
+          accounts.data ?? {
+            items: [],
+            total: 0,
+            page: state.page,
+            pageSize: state.pageSize,
+          }
         }
         state={state}
         onStateChange={setState}
@@ -199,7 +213,9 @@ export function ServerAccounts() {
                 setBusy(true);
                 try {
                   const saved = await api.create(draft);
-                  await cache.invalidateQueries({ queryKey: ["bibi-admin", "http-accounts"] });
+                  await cache.invalidateQueries({
+                    queryKey: ["bibi-admin", "http-accounts"],
+                  });
                   setDirty(false);
                   setOpen(false);
                   notice("Đã tạo tài khoản");
@@ -250,7 +266,9 @@ export function ServerAccounts() {
             else if (action.kind === "unlock") await api.unlock(action.account);
             else await api.setActive(action.account, !action.account.active);
             setAction(null);
-            await cache.invalidateQueries({ queryKey: ["bibi-admin", "http-accounts"] });
+            await cache.invalidateQueries({
+              queryKey: ["bibi-admin", "http-accounts"],
+            });
             notice("Đã cập nhật tài khoản");
           } catch (error) {
             void accounts.refetch();

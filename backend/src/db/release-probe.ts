@@ -56,7 +56,10 @@ function probeUrl(options: Pick<ProbeOptions, "baseUrl" | "allowLocal">) {
 
 /** Explicit credential change through the same challenge used by other legacy accounts. */
 export async function rotateLegacyReleaseProbe(
-  options: Pick<ProbeOptions, "pool" | "baseUrl" | "origin" | "password" | "allowLocal" | "release">,
+  options: Pick<
+    ProbeOptions,
+    "pool" | "baseUrl" | "origin" | "password" | "allowLocal" | "release"
+  >,
   nextPassword: string,
 ): Promise<void> {
   const url = probeUrl(options);
@@ -159,7 +162,11 @@ export async function verifyReleaseProbe(options: ProbeOptions) {
   function expect(condition: unknown): asserts condition {
     if (!condition) throw new AssertionFailure("Release acceptance assertion failed");
   }
-  const headers = { Origin: origin, "Content-Type": "application/json", "X-Bibi-Request": "1" };
+  const headers = {
+    Origin: origin,
+    "Content-Type": "application/json",
+    "X-Bibi-Request": "1",
+  };
   const post = (path: string, body: unknown, extra: Record<string, string> = {}) =>
     request(path, {
       method: "POST",
@@ -196,14 +203,22 @@ export async function verifyReleaseProbe(options: ProbeOptions) {
     step = "accounts without login";
     expect((await request("/api/accounts")).status === 401);
     step = "login";
-    const login = await post("/api/auth/login", { username: PROBE_USERNAME, password });
+    const login = await post("/api/auth/login", {
+      username: PROBE_USERNAME,
+      password,
+    });
     expect(login.status === 200);
     refreshCookie = cookie(login, "bibi_refresh");
-    const grant = (await login.json()) as { accessToken: string; profile: PrincipalDto };
+    const grant = (await login.json()) as {
+      accessToken: string;
+      profile: PrincipalDto;
+    };
     restricted(grant.profile);
     step = "profile";
     const authHeaders = { Authorization: "Bearer " + grant.accessToken };
-    const profile = await request("/api/auth/profile", { headers: authHeaders });
+    const profile = await request("/api/auth/profile", {
+      headers: authHeaders,
+    });
     expect(profile.status === 200);
     restricted((await profile.json()) as PrincipalDto);
     step = "refused admin routes";
@@ -230,8 +245,12 @@ export async function verifyReleaseProbe(options: ProbeOptions) {
     const visitorCookie = cookie(bootstrap, "bibi_visitor");
     for (let i = 0; i < 2; i++)
       expect(
-        (await post("/api/analytics/collect", batch, { ...probeHeaders, Cookie: visitorCookie }))
-          .status === 204,
+        (
+          await post("/api/analytics/collect", batch, {
+            ...probeHeaders,
+            Cookie: visitorCookie,
+          })
+        ).status === 204,
       );
     step = "analytics record";
     const [rows] = await pool.execute<RowDataPacket[]>(
@@ -253,7 +272,13 @@ export async function verifyReleaseProbe(options: ProbeOptions) {
     step = "refresh after logout";
     expect((await post("/api/auth/refresh", {}, { Cookie: refreshCookie })).status === 401);
     refreshCookie = undefined;
-    return { ok: true, releaseId: release.releaseId, auth: true, rbac: true, analytics: true };
+    return {
+      ok: true,
+      releaseId: release.releaseId,
+      auth: true,
+      rbac: true,
+      analytics: true,
+    };
   } catch (error) {
     throw failure(error);
   } finally {

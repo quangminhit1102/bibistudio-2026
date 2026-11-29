@@ -87,7 +87,9 @@ test("auth bundle requires exact migration/catalogue assets and rejects tamperin
   ])
     await writeFile(join(dir, name), "{}");
   await assert.rejects(validateBundle(dir), /database|migration|catalogue/i);
-  await cp("backend/migrations", join(dir, "backend/migrations"), { recursive: true });
+  await cp("backend/migrations", join(dir, "backend/migrations"), {
+    recursive: true,
+  });
   await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
   await validateBundle(dir);
   await writeFile(join(dir, "backend/migrations/001_identity.sql"), "tampered");

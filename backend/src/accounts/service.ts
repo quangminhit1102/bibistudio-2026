@@ -146,7 +146,12 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
         );
         const items: AccountDto[] = [];
         for (const row of rows) items.push(await accountDto(connection, row));
-        return { items, total: Number(count.n), page: query.page, pageSize: query.pageSize };
+        return {
+          items,
+          total: Number(count.n),
+          page: query.page,
+          pageSize: query.pageSize,
+        };
       }),
     get: (id: string, actor: AuthPrincipal): Promise<AccountDto> =>
       authorized(actor, "account.view", id, async (connection) => read(connection, id)),
@@ -172,7 +177,7 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
               ...(input.phone === undefined ? [] : [input.phone]),
             ],
           );
-          await setPolicyVersion(connection,id);
+          await setPolicyVersion(connection, id);
           for (const roleId of input.roleIds)
             await connection.execute("INSERT INTO user_roles(user_id,role_id) VALUES (?,?)", [
               id,
@@ -234,8 +239,8 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
             [...values, clock.now(), id],
           );
           if (input.password !== undefined) {
-            await setPolicyVersion(connection,id,0);
-            await revoke(connection,target!,"password_changed");
+            await setPolicyVersion(connection, id, 0);
+            await revoke(connection, target!, "password_changed");
           }
           await writeAudit(connection, {
             actorId: principal.id,
@@ -255,8 +260,16 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
           [id],
         );
         if (result.affectedRows) {
-          await connection.execute("UPDATE users SET revision=revision+1,updated_at=? WHERE id=?", [clock.now(), id]);
-          await writeAudit(connection, { actorId: principal.id, action: "account.unlock", targetType: "account", targetId: id });
+          await connection.execute("UPDATE users SET revision=revision+1,updated_at=? WHERE id=?", [
+            clock.now(),
+            id,
+          ]);
+          await writeAudit(connection, {
+            actorId: principal.id,
+            action: "account.unlock",
+            targetType: "account",
+            targetId: id,
+          });
         }
         return read(connection, id);
       }),

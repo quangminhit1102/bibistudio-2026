@@ -11,10 +11,15 @@ test("database preparation verifies assets, backup/restore, migration, seed and 
   const root = await mkdtemp(join(tmpdir(), "bibi-db-lifecycle-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const dir = join(root, "release");
-  await cp("backend/migrations", join(dir, "backend/migrations"), { recursive: true });
+  await cp("backend/migrations", join(dir, "backend/migrations"), {
+    recursive: true,
+  });
   await cp("backend/analytics-catalogue.json", join(dir, "backend/analytics-catalogue.json"));
   const database = await createDatabaseMetadata(join(dir, "backend"));
-  const release = { dir, manifest: { releaseId: "a".repeat(40) + "-123", database } };
+  const release = {
+    dir,
+    manifest: { releaseId: "a".repeat(40) + "-123", database },
+  };
   const config = { root, runtimeBin: "/opt/alt/alt-nodejs24/root/usr/bin" };
   const complete = {
     version: database.requiredMin,
@@ -26,7 +31,12 @@ test("database preparation verifies assets, backup/restore, migration, seed and 
   const run = async (_config, _dir, command) => {
     calls.push(command);
     if (command === "backup")
-      return { verified: true, sha256: "a".repeat(64), bytes: 1234, tableCount: 0 };
+      return {
+        verified: true,
+        sha256: "a".repeat(64),
+        bytes: 1234,
+        tableCount: 0,
+      };
     if (command === "status")
       return calls.includes("migrate") ? complete : { version: 0, state: "empty", ready: false };
     return { ok: true };
@@ -36,7 +46,9 @@ test("database preparation verifies assets, backup/restore, migration, seed and 
   assert.deepEqual(calls, ["status", "backup", "migrate", "seed", "status"]);
   calls.length = 0;
   await assert.rejects(
-    prepareDatabase(config, release, { run: async () => ({ state: "dirty", version: database.requiredMin }) }),
+    prepareDatabase(config, release, {
+      run: async () => ({ state: "dirty", version: database.requiredMin }),
+    }),
     /dirty/i,
   );
   await assert.rejects(
@@ -46,11 +58,19 @@ test("database preparation verifies assets, backup/restore, migration, seed and 
     /backup/i,
   );
   assert.doesNotThrow(() => assertRollbackCompatible(release.manifest, complete));
-  assert.throws(() => assertRollbackCompatible(release.manifest, { ...complete, version: database.compatibleMax + 1 }));
+  assert.throws(() =>
+    assertRollbackCompatible(release.manifest, {
+      ...complete,
+      version: database.compatibleMax + 1,
+    }),
+  );
   assert.throws(() => assertRollbackCompatible({}, complete), /degraded/i);
-  assert.deepEqual(assertRollbackCompatible({}, { ...complete, version: 4 }, { allowPreAuth: true }), {
-    degradedAdmin: true,
-  });
+  assert.deepEqual(
+    assertRollbackCompatible({}, { ...complete, version: 4 }, { allowPreAuth: true }),
+    {
+      degradedAdmin: true,
+    },
+  );
   await writeFile(join(dir, "backend/migrations/001_identity.sql"), "tampered");
   await assert.rejects(prepareDatabase(config, release, { run }), /checksum/i);
   assert.equal(calls.length, 0, "tampered SQL must never reach database tools");

@@ -17,7 +17,9 @@ import { createVerifiedBackup, runNativeTool } from "../backend/dist/db/backup.j
 
 test("pinned v5 rollback after context DDL preserves snapshots and auth, forward recovers observed status", async (t) => {
   const old = await legacyContextBackend(t);
-  const f = await createProfileFixture(t, { legacyIdentity: old.legacyIdentity });
+  const f = await createProfileFixture(t, {
+    legacyIdentity: old.legacyIdentity,
+  });
   await migrateVisitorContext(f.pool, resolve("backend/visitor-context-migrations"));
   const catalogue = createCatalogue({
     version: 1,
@@ -36,7 +38,11 @@ test("pinned v5 rollback after context DDL preserves snapshots and auth, forward
     sourceVerified: false,
     userAgent: "rollback-fixture",
   };
-  const batch = { paths: ["/products/map"], products: ["map"], lastPath: "/products/map" };
+  const batch = {
+    paths: ["/products/map"],
+    products: ["map"],
+    lastPath: "/products/map",
+  };
   const first = await collectVisitor(f.pool, batch, ctx);
   const cookie = first.cookie.value;
   await collectVisitor(f.pool, batch, {
@@ -67,19 +73,28 @@ test("pinned v5 rollback after context DDL preserves snapshots and auth, forward
           schemaDirectory: resolve("backend/profile-migrations"),
           assetDirectory: f.assetDirectory,
         },
-        visitorHistory: { schemaDirectory: resolve("backend/visitor-migrations") },
+        visitorHistory: {
+          schemaDirectory: resolve("backend/visitor-migrations"),
+        },
       },
     ),
   );
   assert.equal((await fetch(base + "/api/ready")).status, 200);
   for (const path of ["/api/auth/profile", "/api/profile"])
     assert.equal(
-      (await fetch(base + path, { headers: { Authorization: "Bearer " + f.master.accessToken } }))
-        .status,
+      (
+        await fetch(base + path, {
+          headers: { Authorization: "Bearer " + f.master.accessToken },
+        })
+      ).status,
       200,
     );
   f.clock.advance(1000);
-  await old.collectVisitor(f.pool, batch, { ...ctx, now: f.clock.now(), cookie });
+  await old.collectVisitor(f.pool, batch, {
+    ...ctx,
+    now: f.clock.now(),
+    cookie,
+  });
   let [[row]] = await f.pool.query("SELECT * FROM visitor_sessions");
   assert.equal(row.ip_status, "unavailable");
   assert.equal(row.client_ip, "8.8.8.8");
@@ -92,13 +107,22 @@ test("pinned v5 rollback after context DDL preserves snapshots and auth, forward
   assert.equal(list.items[0].country, "United States");
   // Old code creates an unknown new session, while the original snapshot survives.
   f.clock.advance(31 * 60000);
-  await old.collectVisitor(f.pool, batch, { ...ctx, now: f.clock.now(), cookie });
+  await old.collectVisitor(f.pool, batch, {
+    ...ctx,
+    now: f.clock.now(),
+    cookie,
+  });
   const [rows] = await f.pool.query("SELECT * FROM visitor_sessions ORDER BY started_at");
   assert.equal(rows.length, 2);
   assert.equal(rows[0].country_code, "US");
   assert.equal(rows[1].client_ip, null);
   assert.equal(rows[1].country_code, null);
-  await collectVisitor(f.pool, batch, { ...ctx, now: f.clock.now(), cookie, contextEnabled: true });
+  await collectVisitor(f.pool, batch, {
+    ...ctx,
+    now: f.clock.now(),
+    cookie,
+    contextEnabled: true,
+  });
   assert.equal((await f.pool.query("SELECT COUNT(*) n FROM visitor_viewed_products"))[0][0].n, 2);
   assert.equal(
     (await f.pool.query("SELECT COUNT(*) n FROM analytics_relay_receipts"))[0][0].n,

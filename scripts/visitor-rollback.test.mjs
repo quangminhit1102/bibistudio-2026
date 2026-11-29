@@ -10,7 +10,9 @@ import { migrate } from "../backend/dist/db/migrate.js";
 import { createApp } from "../backend/dist/app.js";
 test("actual pinned production v4 rollback keeps historical visitor rows and auth/profile readiness", async (t) => {
   const legacy = await legacyVisitorBackend(t);
-  const f = await createProfileFixture(t, { legacyIdentity: legacy.legacyIdentity });
+  const f = await createProfileFixture(t, {
+    legacyIdentity: legacy.legacyIdentity,
+  });
   await migrateVisitorHistory(f.pool, resolve("backend/visitor-migrations"));
   await f.pool.query(
     "INSERT INTO visitors(id,identity_hash,ip_prefix,device_type,operating_system,browser,first_seen_at,last_seen_at) VALUES('history',?,'192.0.2.0/24','desktop','Windows','Edge','2020-01-01','2020-01-01')",
@@ -44,7 +46,11 @@ test("actual pinned production v4 rollback keeps historical visitor rows and aut
   const old = await serve(
     t,
     legacy.createApp(
-      { releaseId: "old-production", sourceSha: legacy.sourceSha, schemaVersion: 4 },
+      {
+        releaseId: "old-production",
+        sourceSha: legacy.sourceSha,
+        schemaVersion: 4,
+      },
       options,
     ),
   );

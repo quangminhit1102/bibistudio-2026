@@ -48,7 +48,10 @@ export function authRoutes({
     })
     .strict();
   const grant = (res: Response, value: AuthGrant) => {
-    res.cookie(cookieName, value.refreshToken, { ...cookieOptions, maxAge: 7 * 86400000 });
+    res.cookie(cookieName, value.refreshToken, {
+      ...cookieOptions,
+      maxAge: 7 * 86400000,
+    });
     res.json({
       accessToken: value.accessToken,
       expiresAt: value.expiresAt,
@@ -113,7 +116,10 @@ export function authRoutes({
   router.post("/change-password", browser, throttle("change"), async (req, res) => {
     const input = validate(
       z
-        .object({ newPassword: z.string().max(256), confirmPassword: z.string().max(256) })
+        .object({
+          newPassword: z.string().max(256),
+          confirmPassword: z.string().max(256),
+        })
         .strict()
         .refine((data) => data.newPassword === data.confirmPassword, {
           path: ["confirmPassword"],

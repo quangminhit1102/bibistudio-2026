@@ -90,7 +90,12 @@ export interface VisitorSessionDto extends VisitorContextFields {
   distinctPageCount: number;
   truncated: boolean;
   pages: { path: string; firstReceivedAt: string; lastReceivedAt: string }[];
-  products: { slug: string; name: string; firstReceivedAt: string; lastReceivedAt: string }[];
+  products: {
+    slug: string;
+    name: string;
+    firstReceivedAt: string;
+    lastReceivedAt: string;
+  }[];
 }
 export interface VisitorReportDto {
   totalVisitors: number;
