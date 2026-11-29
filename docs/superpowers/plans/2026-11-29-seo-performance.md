@@ -57,23 +57,23 @@ Existing files that will change by owner task:
 - site/site.config.ts, src/platform/site-contract.ts, src/platform/site.ts, tests/fixtures/site-blank/site.config.ts, site/pages/{home,about,contact}.tsx, src/components/{site-footer,product-gallery}.tsx, src/components/ui/lazy-image.tsx, src/components/brand/hero-slides.tsx, src/routes/{blog.index,blog.$slug,collections.index,collections.$slug}.tsx (PR 2 item-specific changes, not blanket permission).
 - Any new site config/message contract also updates tests/fixtures/site-blank, scripts/new-site.mjs and docs/new-site.md in the same task. No branding literals in core.
 
-### Shared interfaces fixed by this plan
-
-Task 1 owns these exports in backend/src/seo/model.ts:
-
-- StaticPath = "/" | "/products" | "/collections" | "/blog" | "/about" | "/contact".
-- SeoSite = { origin: string; name: string; description: string; locale: string; logo?: string; contactPoint?: Record<string, string | string[]>; sameAs?: string[]; googleSiteVerification?: string; staticPages: Record<StaticPath, { title: string; description: string }>; notFound: { title: string; description: string }; imageOverrides: Record<string, string> }. Override keys are product:<slug>, article:<slug>, collection:<slug>.
-- SeoPage = { kind: "home" | "products" | "productType" | "product" | "collections" | "collection" | "blog" | "article" | "about" | "contact" | "notFound"; path: string; title: string; description: string; image?: string; breadcrumbs: { name: string; url: string }[]; items?: { name: string; url: string }[]; product?: { name: string; sku?: string; category?: string; images: string[]; description: string }; article?: { headline: string; datePublished?: string; dateModified?: string; author?: string }; updatedAt?: string }.
-- HeadModel = { title: string; canonical: string; meta: { name?: string; property?: string; content: string }[]; jsonLd: Record<string, unknown>[] }.
-- buildSeoHead(site: SeoSite, page: SeoPage): HeadModel.
-  No Offers/prices/InStock are inferred. Model paths are encoded relative URLs; absolute URLs use only site.origin.
-
 ## PR 1 — unchanged visible UI
 
 ### Task 1: Shared pure head model and build-time site snapshot
 
-**Files:** Create backend/src/seo/model.ts, backend/test/seo-head.test.mjs, scripts/seo-site.mjs, scripts/seo-site.test.mjs. Modify scripts/build.mjs and scripts/site-html.mjs for snapshot packaging; src/platform/site-contract.ts only for optional seo.googleSiteVerification.
-**Interfaces:** Produces the model above; scripts/seo-site.mjs exports makeSeoSite(siteConfig, messages, imageOverrides): SeoSite. Build writes backend/seo-site.json alongside compiled backend, using loadSiteConfig(SITE_DIR), existing localized keys and bundled image overrides. No absolute developer paths or new body copy.
+**Files:** Create backend/src/seo/model.ts, backend/test/seo-head.test.mjs, scripts/seo-site.mjs, scripts/seo-site.test.mjs. Modify scripts/build.mjs and scripts/site-html.mjs for snapshot packaging; src/platform/site-contract.ts only for optional seo.googleSiteVerification; scripts/generate-content-seed.mjs only to export an image-override extractor reusing its existing static AST helpers.
+**Interfaces:** Produces the model contract below; scripts/seo-site.mjs exports makeSeoSite(siteConfig, messages, imageOverrides): SeoSite. Build writes backend/seo-site.json alongside compiled backend, using loadSiteConfig(SITE_DIR), existing localized keys and bundled image overrides. No absolute developer paths or new body copy. loadSiteMessages(siteDir): Promise<Messages> in scripts/site-html.mjs validates and returns the same messages already checked by loadSiteConfig. writeSeoSite({ siteDir, outputFile, rootDir }): Promise<SeoSite> in scripts/seo-site.mjs packages directly to the chosen bundle output; rootDir defaults to the repository root and siteDir to SITE_DIR or site/. Include titleSuffix and default-language messages in SeoSite for Task 2 dynamic metadata; notFound.description uses site.seo.description.
+
+#### Task 1 model contract
+
+Task 1 owns these exports in backend/src/seo/model.ts:
+
+- StaticPath = "/" | "/products" | "/collections" | "/blog" | "/about" | "/contact".
+- SeoSite = { origin: string; name: string; description: string; locale: string; titleSuffix: string; messages: Record<string, string>; logo?: string; contactPoint?: Record<string, string | string[]>; sameAs?: string[]; googleSiteVerification?: string; staticPages: Record<StaticPath, { title: string; description: string }>; notFound: { title: string; description: string }; imageOverrides: Record<string, string> }. Override keys are product:<slug>, article:<slug>, collection:<slug>.
+- SeoPage = { kind: "home" | "products" | "productType" | "product" | "collections" | "collection" | "blog" | "article" | "about" | "contact" | "notFound"; path: string; title: string; description: string; image?: string; breadcrumbs: { name: string; url: string }[]; items?: { name: string; url: string }[]; product?: { name: string; sku?: string; category?: string; images: string[]; description: string }; article?: { headline: string; datePublished?: string; dateModified?: string; author?: string }; updatedAt?: string }.
+- HeadModel = { title: string; canonical: string; meta: { name?: string; property?: string; content: string }[]; jsonLd: Record<string, unknown>[] }.
+- buildSeoHead(site: SeoSite, page: SeoPage): HeadModel.
+  No Offers/prices/InStock are inferred. Model paths are encoded relative URLs; absolute URLs use only site.origin.
 
 - [ ] **Step 1: Write failing tests** named canonical-and-truthful-schemas, escapes-untrusted-metadata and site-snapshot-follows-SITE_DIR. For neutral test origin https://example.test and product /products/a assert:
 
@@ -84,12 +84,12 @@ Task 1 owns these exports in backend/src/seo/model.ts:
   assert.equal(snapshot.staticPages["/about"].title, messages["about.title"]);
   ```
 
-  Test all ten kinds, missing image/author/date, empty descriptions, canonical page=1 vs page=2 and malicious title/URL values; retain existing fallback metadata behavior. Static keys are home.title/home.description, products.metaTitle/products.metaDescription, collections.metaTitle/collections.metaDescription, blog.metaTitle/blog.metaDescription, about.title/about.description, contact.title/contact.description; notFound.metaTitle supplies the 404 title. Assert configured contactPoint/sameAs/category survive and optional verification emits one google-site-verification meta only when configured. Test namespaced override collisions.
+  The model retains raw title/description strings and structured JSON objects; HTML/JSON-LD script escaping belongs to Task 3, avoiding double-escaping in the client. In Task 1 escapes-untrusted-metadata asserts no active parsing, URL-scheme validation and raw data preservation, not a renderer that has not been built. Test all ten kinds, missing image/author/date, empty descriptions, canonical page=1 vs page=2 and malicious title/URL values; retain existing fallback metadata behavior. Static keys are home.title/home.description, products.metaTitle/products.metaDescription, collections.metaTitle/collections.metaDescription, blog.metaTitle/blog.metaDescription, about.title/about.description, contact.title/contact.description; notFound.metaTitle supplies the 404 title. Assert configured contactPoint/sameAs/category survive and optional verification emits one google-site-verification meta only when configured. Test namespaced override collisions.
 
 - [ ] **Step 2: Run red:** npm --prefix backend run build && node --test backend/test/seo-head.test.mjs scripts/seo-site.test.mjs. Expect missing-module/export assertions to fail, not unrelated DB setup errors.
 - [ ] **Step 3: Implement** the exact interfaces above; normalize relative images to absolute URLs and build Organization/WebSite/Product/BreadcrumbList/Article/CollectionPage/ItemList as specified. Snapshot both default/blank sites without importing TSX into Node; map current content-adapter imagery, not new assets.
 - [ ] **Step 4: Run green:** repeat Step 2; all tests pass. node scripts/check.mjs blank-site also succeeds after dependencies are installed.
-- [ ] **Step 5: Commit:** git add backend/src/seo/model.ts backend/test/seo-head.test.mjs scripts/seo-site.mjs scripts/seo-site.test.mjs scripts/build.mjs scripts/site-html.mjs src/platform/site-contract.ts && git commit -m "feat: add shared SEO head model and site snapshot".
+- [ ] **Step 5: Commit:** git add backend/src/seo/model.ts backend/test/seo-head.test.mjs scripts/seo-site.mjs scripts/seo-site.test.mjs scripts/build.mjs scripts/site-html.mjs src/platform/site-contract.ts scripts/generate-content-seed.mjs && git commit -m "feat: add shared SEO head model and site snapshot".
 
 ### Task 2: DB-authoritative public route resolution
 
@@ -265,7 +265,7 @@ Preparation begins from accepted PR 1 on disposable item branches; no unapproved
 ### Task 11: First-viewport image preload candidate
 
 **Files:** Create site/performance.config.ts and site/tests/performance.test.tsx; modify backend/src/seo/model.ts, backend/src/seo/render.ts and scripts/seo-site.mjs; extend backend/test/seo-http.test.mjs. Add optional performance export through src/platform/site.ts and src/platform/site-contract.ts; keep absent config valid for blank/new sites.
-**Interfaces:** New optional SeoSite.imageHints: Record<string, { href: string; media?: string; type?: string; imagesrcset?: string; imagesizes?: string }[]>; renderer emits corresponding preload links only for matching route/media. Initial candidate uses exact existing image files, no quality/size change; Task 13 may later update hints to approved variants.
+**Interfaces:** New optional HeadModel.imageHints: Record<string, { href: string; media?: string; type?: string; imagesrcset?: string; imagesizes?: string }[]>; buildSeoHead copies only matching route hints from new optional SeoSite.imageHints (same value type) and renderer emits corresponding preload links. This preserves Task 3 renderSeoShell(shell, head), which does not accept a site argument. Initial candidate uses exact existing image files, no quality/size change; Task 13 may later update hints to approved variants.
 
 - [ ] **Step 1: Write failing tests** asserting one home hero hint, matching collection/about hints, device-specific blog cover hints and no below-fold/unrelated/admin preload. Page head integration asserts href and actual selected image request match and only one network download occurs.
 - [ ] **Step 2: Run red:** npm --prefix backend run build && node --test backend/test/seo-http.test.mjs; new hint assertions fail.
