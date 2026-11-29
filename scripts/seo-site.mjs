@@ -1,27 +1,30 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import ts from "typescript";
 import { defineMessages } from "../src/platform/site-contract.ts";
 import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
 import { root } from "./runtime.mjs";
 
+// The pure model lives in a CommonJS package; build scripts run before its dist exists.
+const { seoOrigin } = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(
+      ts.transpileModule(
+        await readFile(join(root, "backend/src/seo/model.ts"), "utf8"),
+        { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+      ).outputText,
+    ).toString("base64")
+);
+
 export function renderRobots(source, origin) {
-  const url = new URL(origin);
-  if (
-    url.protocol !== "https:" ||
-    url.username ||
-    url.password ||
-    url.pathname !== "/" ||
-    url.search ||
-    url.hash
-  )
-    throw new Error("Invalid SEO origin");
+  const base = seoOrigin(origin);
   const policy = source
     .split(/\r?\n/)
     .filter((line) => !/^\s*sitemap\s*:/i.test(line))
     .join("\n")
     .trimEnd();
-  return policy + `\n\nSitemap: ${new URL("/sitemap.xml", url).href}\n`;
+  return policy + `\n\nSitemap: ${new URL("/sitemap.xml", base).href}\n`;
 }
 
 /** @returns {import("../backend/src/seo/model.ts").SeoSite} */

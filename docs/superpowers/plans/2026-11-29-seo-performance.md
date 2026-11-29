@@ -175,7 +175,7 @@ Task 1 owns these exports in backend/src/seo/model.ts:
 - [ ] **Step 2: Run red:** npm --prefix backend run build && node --test backend/test/seo-sitemap.test.mjs scripts/seo-site.test.mjs.
 - [ ] **Step 3: Implement** deterministic 500-row keyset DB batches and XML/index output, not capped public list calls. Use publication predicates from Task 2; robots is generated from SITE_DIR, no hardcoded brand URL.
 - [ ] **Step 4: Run green:** Step 2; all tests pass, including count/size/cache errors and blank-site robots origin.
-- [ ] **Step 5: Commit:** git add backend/src/seo/sitemap.ts backend/test/seo-sitemap.test.mjs backend/src/seo/routes.ts public/robots.txt scripts/seo-site.mjs && git commit -m "feat: generate complete public sitemap and robots declaration".
+- [ ] **Step 5: Commit:** git add backend/src/seo/sitemap.ts backend/test/seo-sitemap.test.mjs backend/src/seo/routes.ts public/robots.txt scripts/seo-site.mjs scripts/site-html.mjs scripts/seo-site.test.mjs docs/superpowers/plans/2026-11-29-seo-performance.md && git commit -m "feat: generate complete public sitemap and robots declaration".
 
 ### Task 6: Stop sanitizer scheme requests with identical article HTML
 

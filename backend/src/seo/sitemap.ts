@@ -1,6 +1,6 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
-import type { SeoSite } from "./model";
+import { seoOrigin, type SeoSite } from "./model";
 
 export type SitemapEntry = { loc: string; lastmod?: string };
 export type SitemapFiles = { root: string; parts: string[] };
@@ -9,20 +9,6 @@ const maxBytes = 50 * 1024 * 1024;
 const declaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
 const start = declaration + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
 const end = "</urlset>\n";
-
-function origin(value: string): string {
-  const url = new URL(value);
-  if (
-    url.protocol !== "https:" ||
-    url.username ||
-    url.password ||
-    url.pathname !== "/" ||
-    url.search ||
-    url.hash
-  )
-    throw new Error("Invalid SEO origin");
-  return url.origin;
-}
 
 function lastmod(value: unknown): string | undefined {
   if (!(value instanceof Date) && typeof value !== "string") return;
@@ -58,7 +44,7 @@ export async function* iterateSitemapEntries(
   site: SeoSite,
   clock: Clock,
 ): AsyncIterable<SitemapEntry> {
-  const base = origin(site.origin);
+  const base = seoOrigin(site.origin);
   const seen = new Set<string>();
   const now = clock.now();
   for (const path of Object.keys(site.staticPages)) {
@@ -123,7 +109,7 @@ export async function buildSitemapFiles(
   entries: AsyncIterable<SitemapEntry>,
   site: Pick<SeoSite, "origin">,
 ): Promise<SitemapFiles> {
-  const base = origin(site.origin);
+  const base = seoOrigin(site.origin);
   const overhead = Buffer.byteLength(start + end);
   const parts: string[] = [];
   let chunks: string[] = [];
@@ -162,11 +148,20 @@ export function createSitemapCache(load: () => Promise<SitemapFiles>, clock: Clo
   type Generation = SitemapFiles & { expiresAt: number };
   let cached: Generation | undefined;
   let refresh: Promise<Generation> | undefined;
+  let failure: { error: unknown; expiresAt: number } | undefined;
   return (): Promise<Generation> => {
     if (cached && +clock.now() < cached.expiresAt) return Promise.resolve(cached);
+    if (failure && +clock.now() < failure.expiresAt) return Promise.reject(failure.error);
     refresh ??= Promise.resolve()
       .then(load)
-      .then((files) => (cached = { ...files, expiresAt: +clock.now() + 60_000 }))
+      .then((files) => {
+        failure = undefined;
+        return (cached = { ...files, expiresAt: +clock.now() + 60_000 });
+      })
+      .catch((error: unknown) => {
+        failure = { error, expiresAt: +clock.now() + 5000 };
+        throw error;
+      })
       .finally(() => {
         refresh = undefined;
       });

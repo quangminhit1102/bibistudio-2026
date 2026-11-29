@@ -53,7 +53,7 @@ export type HeadModel = {
   jsonLd: Record<string, unknown>[];
 };
 
-function seoOrigin(value: string): string {
+export function seoOrigin(value: string): string {
   const url = new URL(value);
   if (
     url.protocol !== "https:" ||

@@ -243,13 +243,58 @@ test("parallel index/part requests share one generation; 60s expiry, outage, HEA
   const failedHead = await fetch(base + "/api/seo/sitemap-1.xml", { method: "HEAD" });
   assert.equal(failedHead.status, 503);
   assert.equal(await failedHead.text(), "");
+  const failedQueries = queries;
   fail = false;
+  const earlyRetry = await fetch(base + "/api/seo/sitemap.xml");
+  assert.equal(earlyRetry.status, 503);
+  assert.equal(earlyRetry.headers.get("cache-control"), "no-store");
+  assert.equal(queries, failedQueries);
+  f.clock.advance(5000);
   const recovered = await fetch(base + "/api/seo/sitemap.xml");
   assert.equal(recovered.status, 200);
   assert.equal(await recovered.text(), documents[0]);
   const post = await fetch(base + "/api/seo/sitemap.xml", { method: "POST" });
   assert.equal(post.status, 405);
   assert.equal(post.headers.get("allow"), "GET, HEAD");
+});
+
+test("successful cache expiry refreshes root and parts together with updated content", async (t) => {
+  const f = await createSeoFixture(t);
+  let reads = 0;
+  const pool = {
+    query(...args) {
+      reads++;
+      return f.pool.query(...args);
+    },
+  };
+  const base = await sitemapServer(t, f, pool);
+  const initial = await (await fetch(base + "/api/seo/sitemap.xml")).text();
+  assert.equal(reads, 4);
+  await f.pool.query("UPDATE products SET slug='after-expiry' WHERE slug='p-000'");
+  f.clock.advance(59999);
+  assert.equal(await (await fetch(base + "/api/seo/sitemap.xml")).text(), initial);
+  assert.equal(reads, 4);
+  f.clock.advance(1);
+  const response = await fetch(base + "/api/seo/sitemap.xml");
+  const refreshed = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "public, max-age=60");
+  assert.match(refreshed, /products\/after-expiry/);
+  assert.doesNotMatch(refreshed, /products\/p-000/);
+  assert.equal(reads, 8);
+  assert.equal(await (await fetch(base + "/api/seo/sitemap-1.xml")).text(), refreshed);
+  assert.equal(reads, 8);
+});
+
+test("sitemap refresh logs a classified origin error only once during failure backoff", async (t) => {
+  const warnings = [];
+  t.mock.method(console, "warn", (...args) => warnings.push(args));
+  const f = await createSeoFixture(t);
+  f.site.origin = "http://invalid-origin.test";
+  const base = await sitemapServer(t, f);
+  for (let index = 0; index < 2; index++)
+    assert.equal((await fetch(base + "/api/seo/sitemap.xml")).status, 503);
+  assert.deepEqual(warnings, [["SEO sitemap unavailable", "origin"]]);
 });
 
 test("missing DB and never-settling DB queries yield no-store 503, not an empty successful sitemap", async (t) => {

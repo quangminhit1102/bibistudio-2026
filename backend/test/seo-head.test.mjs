@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSeoHead } from "../dist/seo/model.js";
+import { buildSeoHead, seoOrigin } from "../dist/seo/model.js";
+
+test("shared origin validator normalizes and rejects non-origin input", () => {
+  assert.equal(seoOrigin("https://example.test/"), "https://example.test");
+  for (const value of [
+    "http://example.test",
+    "https://user:pass@example.test",
+    "https://example.test/base",
+    "https://example.test/?q=1",
+    "https://example.test/#hash",
+    "invalid",
+  ])
+    assert.throws(() => seoOrigin(value));
+});
 
 const site = {
   origin: "https://example.test",

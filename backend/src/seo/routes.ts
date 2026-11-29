@@ -11,6 +11,18 @@ const reportOnlyPolicy =
 
 const requestBudgetMs = 2000;
 
+function sitemapFailureReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  if (message === "Invalid SEO origin" || code === "ERR_INVALID_URL") return "origin";
+  if (/^Sitemap .*limit exceeded$/.test(message)) return "limit";
+  if (message === "Sitemap cursor did not advance") return "cursor";
+  if (message === "Invalid sitemap XML text") return "xml";
+  if (message === "SEO deadline") return "deadline";
+  if (message === "SEO database unavailable" || typeof code === "string") return "db";
+  return "unknown";
+}
+
 function boundedReads(pool: Pool, deadline: number): Pool {
   // Public-service reads are query-only; other pool operations fail closed.
   const bounded = {} as Pool;
@@ -88,9 +100,16 @@ export function seoRoutes({
 }): Router {
   const router = Router();
   const sitemap = createSitemapCache(async () => {
-    if (!pool) throw new Error("SEO database unavailable");
-    const reads = boundedReads(pool, performance.now() + requestBudgetMs);
-    return withinDeadline(buildSitemapFiles(iterateSitemapEntries(reads, site, clock), site));
+    try {
+      if (!pool) throw new Error("SEO database unavailable");
+      const reads = boundedReads(pool, performance.now() + requestBudgetMs);
+      return await withinDeadline(
+        buildSitemapFiles(iterateSitemapEntries(reads, site, clock), site),
+      );
+    } catch (error) {
+      console.warn("SEO sitemap unavailable", sitemapFailureReason(error));
+      throw error;
+    }
   }, clock);
   router.all(["/sitemap.xml", "/sitemap-:part.xml"], async (req, res) => {
     res.set({
@@ -123,7 +142,6 @@ export function seoRoutes({
         .type("application/xml")
         .send(document);
     } catch {
-      console.warn("SEO sitemap unavailable", "db");
       res.status(503).type("text").send("Sitemap unavailable");
     }
   });
