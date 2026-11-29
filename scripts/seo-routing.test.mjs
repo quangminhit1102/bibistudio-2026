@@ -92,6 +92,12 @@ test(
       await writeFile(join(dir, "site", file), "docroot-secret");
     await mkdir(join(dir, "site/_bibi/catalogue"));
     await writeFile(join(dir, "site/_bibi/catalogue/test.webp"), "release-image");
+    await mkdir(join(dir, "site/_bibi/vendor/tinymce-8.10.1/langs"), { recursive: true });
+    await writeFile(join(dir, "site/_bibi/vendor/tinymce-8.10.1/license.md"), "editor-license");
+    await writeFile(
+      join(dir, "site/_bibi/vendor/tinymce-8.10.1/langs/LICENSE.md"),
+      "language-license",
+    );
     await writeFile(join(dir, "site/_bibi/favicon.svg"), "release-icon");
     await writeFile(join(dir, "site/_bibi/robots.txt"), "release-robots");
     await writeFile(join(dir, "site/_bibi/version.json"), "release-version");
@@ -240,6 +246,8 @@ ProxyPassReverse /api http://127.0.0.1:${upstream.address().port}/api
     }
     for (const [path, body] of [
       ["/index.html", "legacy-shell"],
+      ["/vendor/tinymce-8.10.1/license.md", "editor-license"],
+      ["/vendor/tinymce-8.10.1/langs/LICENSE.md", "language-license"],
       ["/catalogue/test.webp", "release-image"],
       ["/favicon.svg", "release-icon"],
       ["/robots.txt", "release-robots"],
