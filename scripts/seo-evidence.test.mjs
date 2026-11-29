@@ -8,6 +8,8 @@ import {
   differenceBounds,
   mapOnlyDifference,
   pairEvidenceVideos,
+  compareGatedFrames,
+  classifyCaptureErrors,
 } from "./seo-evidence.mjs";
 
 const png = (rgba = [20, 40, 60, 255], width = 2) => {
@@ -15,6 +17,93 @@ const png = (rgba = [20, 40, 60, 255], width = 2) => {
   for (let i = 0; i < image.data.length; i += 4) image.data.set(rgba, i);
   return PNG.sync.write(image);
 };
+
+test("Maps exclusion asserts exact cross-origin identity and excludes interior pixels only", () => {
+  const a = png(),
+    b = PNG.sync.read(a);
+  b.data[4]++;
+  const map = {
+    src: "https://www.google.com/maps?q=fixture",
+    crossOrigin: true,
+    x: 1,
+    y: 0,
+    width: 1,
+    height: 1,
+    interior: { left: 1, top: 0, right: 2, bottom: 1 },
+  };
+  const result = compareGatedFrames(a, PNG.sync.write(b), [map], [map]);
+  assert.equal(result.differingPixels, 1);
+  assert.equal(result.gatedDifferingPixels, 0);
+  assert.equal(result.excludedPixels, 1);
+  const fractionalEdge = {
+    ...map,
+    width: 0.75,
+    interior: { left: 1, top: 0, right: 1.75, bottom: 1 },
+  };
+  assert.equal(
+    compareGatedFrames(a, PNG.sync.write(b), [fractionalEdge], [fractionalEdge])
+      .gatedDifferingPixels,
+    0,
+  );
+  b.data[0]++;
+  assert.equal(compareGatedFrames(a, PNG.sync.write(b), [map], [map]).gatedDifferingPixels, 1);
+  assert.equal(compareGatedFrames(a, a, [], []).excludedPixels, 0);
+  for (const change of [
+    { x: 1.1 },
+    { width: 0.9 },
+    { src: "https://www.google.com/maps?q=changed" },
+    { crossOrigin: false },
+  ])
+    assert.throws(
+      () => compareGatedFrames(a, a, [map], [{ ...map, ...change }]),
+      /iframe identity/,
+    );
+  assert.throws(() => compareGatedFrames(a, a, [map], []), /iframe identity/);
+  const impostor = { ...map, src: "https://evil.invalid/?google.com/maps" };
+  assert.equal(
+    compareGatedFrames(a, PNG.sync.write(b), [impostor], [impostor]).gatedDifferingPixels,
+    2,
+  );
+  const fractional = {
+    ...map,
+    x: 0.5,
+    width: 1.5,
+    interior: { left: 0.5, top: 0, right: 2, bottom: 1 },
+  };
+  assert.equal(
+    compareGatedFrames(a, PNG.sync.write(b), [fractional], [fractional]).gatedDifferingPixels,
+    1,
+  );
+});
+
+test("article sanitizer errors are main-only and every real branch error fails", () => {
+  const path = "/blog/5-thoi-quen-viet-tay-de-song-cham-hon";
+  const error = {
+    role: "baseline",
+    type: "console",
+    message: "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME",
+    url: "bibi-media:fixture",
+  };
+  assert.equal(classifyCaptureErrors(path, [error])[0].knownBaseline, true);
+  assert.equal(
+    classifyCaptureErrors(path, [{ ...error, role: "candidate" }])[0].knownBaseline,
+    false,
+  );
+  assert.equal(
+    classifyCaptureErrors(path, [{ ...error, role: "candidate" }], true)[0].knownBaseline,
+    true,
+  );
+  assert.equal(classifyCaptureErrors("/about", [error])[0].knownBaseline, false);
+  assert.equal(
+    classifyCaptureErrors(path, [{ ...error, url: "other:fixture" }])[0].knownBaseline,
+    false,
+  );
+  assert.equal(classifyCaptureErrors(path, [])[0], undefined);
+  assert.equal(
+    classifyCaptureErrors(path, [{ ...error, message: "other error" }])[0].knownBaseline,
+    false,
+  );
+});
 
 test("Map review classification retains exact mismatch bounds and never covers other UI", () => {
   const a = png(),

@@ -46,25 +46,36 @@ warm-cache certification is not claimed while cache is disabled.
 - Both pages receive identical absolute scroll coordinates, pointer coordinates,
   keyboard inputs and elapsed-time steps. SPA destination and back URL are checked.
 - Screenshots allow animations rather than invoking Playwright's screenshot
-  animation fast-forwarding. There are no masks or pixel tolerances.
-- The full same-main control must have zero differing decoded RGBA pixels and
-  no capture/resource blockers on every frame before the branch run starts.
+  animation fast-forwarding. Raw PNGs and full-frame difference counts remain
+  unmodified. No pixel tolerance is used.
+- The full same-main control must have zero differing decoded RGBA pixels outside
+  the sole authorized Maps exclusion, and no capture/resource/error blockers on
+  every frame before the branch run starts.
 - Browser errors are retained separately from pixel results. The known home
   duplicate-name/aborted-transition pair is matched precisely by role and type.
   Snapshot-capture errors are baseline only if the same page/device main control
-  reproduced them on both sides. Other errors remain unapproved.
+  reproduced them on both sides. The article's exact unknown-scheme console error
+  is allowed only with a `bibi-media:` resource URL and only on main (both copies
+  for a main→main control). All real branch browser errors fail, including any
+  branch unknown-scheme request. Other main errors remain unapproved.
 
 Zero still pixels do not constitute human animation approval. Specific effects
 that cannot be sampled deterministically must retain their nonzero counts, be
 labelled **needs video review**, and have side-by-side recordings for Minh. They
 must not be turned into numeric passes by tolerances or hidden regions.
 
-The Maps tile/canvas presentation can differ even between two copies of main.
-The capture records full-frame difference bounds and identical iframe URL/box
-identities to identify this particular review item, but does not mask the iframe
-or subtract its pixels. `NEEDS_VIDEO_REVIEW` is explicitly nonzero. Such a
-control blocks the strict branch gate; only Minh can decide what to do with its
-side-by-side video. The harness never silently treats a deferred frame as zero.
+Minh authorized exactly one gate exclusion: pixels inside a cross-origin Google
+Maps iframe. Every frame asserts identical iframe src, exact (unrounded) position,
+size and content-box geometry on both sides, including when its pixels happen to
+match. Missing/moved/resized/changed-src Maps frames fail rather than broadening
+the exclusion. Pixel centers must be strictly inside the content box to qualify;
+borders and pixels whose centers lie outside or on the boundary stay in the zero gate. Non-Google
+hosts and same-origin iframes are not eligible. Raw whole-frame metrics remain
+alongside `gatedDifferingPixels`, `gatedMaxChannelDelta`, `excludedPixels` and
+`assertedMaps`. Reason: third-party rendering PR 1 does not control or change.
+Cost if wrong: a change inside the map box goes unseen. Every other pixel stays
+at zero tolerance. The prior main→main control counts as passed under this ruling;
+the current run additionally captures fresh exact-geometry controls.
 
 `pairEvidenceVideos(videos, output)` uses local ffmpeg to put the baseline on
 the left and the candidate on the right. Native recording PTS is retained with
@@ -79,3 +90,61 @@ Native PNGs, raw video pairs, resource blobs and detailed manifests stay outside
 git in the persistent SDD workspace. The task report records exact paths,
 checksums, source pins, per-page/device verdicts and any manual-review items.
 Do not publish raw vendor headers or private test configuration in git.
+
+## Task 8 populated/cold result
+
+Pinned locally built sources: main `a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f`,
+branch application `4e3c29746973ef0a1ba1498b24d7060ef97b8984`.
+The fresh main→main control passes: 20 cases / 180 pairs, zero gated differences.
+The complete main→branch capture also has zero gated differences in all 180
+pairs, but the browser-error gate rejects both home cases. The other 18 cases
+pass. Each matrix retains seven raw differing pairs inside the authorized Maps
+boxes. No capture/resource blockers. No production UI or effects were changed.
+
+| Page type         | Desktop              | Mobile               |
+| ----------------- | -------------------- | -------------------- |
+| Home              | FAIL: browser errors | FAIL: browser errors |
+| Products          | PASS                 | PASS                 |
+| Product type      | PASS                 | PASS                 |
+| Product detail    | PASS                 | PASS                 |
+| Collections       | PASS                 | PASS                 |
+| Collection detail | PASS                 | PASS                 |
+| Blog              | PASS                 | PASS                 |
+| Article           | PASS                 | PASS                 |
+| About             | PASS                 | PASS                 |
+| Contact           | PASS                 | PASS                 |
+
+The branch article has **zero** unknown-scheme errors. Twelve main-only article
+`bibi-media:` errors are allowed in the branch comparison (24 in the two-copy
+main control), with the actual console resource URLs retained as proof.
+
+Home emits six branch errors per device: three duplicate-name console messages,
+two aborted-start errors and one snapshot-capture error. All three exact messages
+also reproduce on both main control roles:
+
+```text
+Unexpected duplicate view-transition-name: product-sai-gon-map-notebook
+Transition was aborted because of invalid state. Animation start failed
+Transition was aborted because of invalid state. Snapshot capture failed
+```
+
+The latest instruction “any branch error fails” is applied literally, including
+these previously known transition errors; no branch exception was silently
+retained. Thus this is **not full acceptance**, despite every gated pixel pair
+matching. Controller clarification is needed on whether the earlier exact
+transition exception should still apply to the branch. No effect was modified
+to suppress the errors. Human animation approval is not claimed.
+
+Evidence index and checksums: [seo-parity-task-8.json](seo-parity-task-8.json).
+Raw evidence lives under the persistent SDD workspace at
+`task-8-approved-map-matrix-v2/populated/`: `control/manifest.json`,
+`candidate/manifest.json`, `candidate/review.html` and
+`candidate/side-by-side-manifest.json` (20 paired videos). The full run log is
+`task-8-approved-map-matrix-v2.log` in the workspace. Empty/warm was not run:
+the full cold run took about 15 minutes and this protocol explicitly disables
+cache; no warm-cache certification is implied.
+
+Checks: comparator/policy and stage-selection tests passed (`16` tests, `0`
+failures); scoped ESLint and whitespace passed. `node scripts/check.mjs e2e
+seo-parity` completed both full matrices and failed its final assertion because
+of the 12 known home branch errors, not a pixel or sanitizer regression.

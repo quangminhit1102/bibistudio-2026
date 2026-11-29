@@ -33,6 +33,96 @@ export function classifyBaselineErrors(path, errors, snapshotReproduced = false)
   return result;
 }
 
+export function classifyCaptureErrors(path, errors, sameMain = false, snapshotReproduced = false) {
+  return classifyBaselineErrors(path, errors, snapshotReproduced).map((error) => {
+    if (!sameMain && error.role === "candidate") return { ...error, knownBaseline: false };
+    if (
+      path.startsWith("/blog/") &&
+      error.type === "console" &&
+      error.message === "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME" &&
+      error.url?.startsWith("bibi-media:")
+    )
+      return { ...error, knownBaseline: true };
+    return error;
+  });
+}
+
+export function compareGatedFrames(beforePng, afterPng, beforeMaps, afterMaps) {
+  const maps = (items) =>
+    items
+      .filter((box) => {
+        const url = new URL(box.src);
+        return (
+          box.crossOrigin === true &&
+          url.protocol === "https:" &&
+          ["www.google.com", "maps.google.com", "google.com"].includes(url.hostname) &&
+          (url.pathname === "/maps" || url.pathname.startsWith("/maps/"))
+        );
+      })
+      .map((box) => {
+        const { src, x, y, width, height, interior } = box;
+        if (
+          ![
+            x,
+            y,
+            width,
+            height,
+            interior?.left,
+            interior?.top,
+            interior?.right,
+            interior?.bottom,
+          ].every(Number.isFinite) ||
+          width < 0 ||
+          height < 0 ||
+          interior.left < x ||
+          interior.top < y ||
+          interior.right > x + width ||
+          interior.bottom > y + height ||
+          interior.right < interior.left ||
+          interior.bottom < interior.top
+        )
+          throw new Error("Invalid Google Maps iframe identity");
+        return { src, x, y, width, height, interior };
+      })
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  const boxes = maps(beforeMaps);
+  if (JSON.stringify(boxes) !== JSON.stringify(maps(afterMaps)))
+    throw new Error("Google Maps iframe identity differs between frame sides");
+  const raw = compareFrames(beforePng, afterPng),
+    a = PNG.sync.read(beforePng),
+    b = PNG.sync.read(afterPng);
+  let gatedDifferingPixels = 0,
+    gatedMaxChannelDelta = 0,
+    excludedPixels = 0;
+  for (let y = 0; y < a.height; y++)
+    for (let x = 0; x < a.width; x++) {
+      if (
+        boxes.some(
+          ({ interior: box }) =>
+            x + 0.5 > box.left && y + 0.5 > box.top && x + 0.5 < box.right && y + 0.5 < box.bottom,
+        )
+      ) {
+        excludedPixels++;
+        continue;
+      }
+      const offset = (y * a.width + x) * 4;
+      let changed = false;
+      for (let channel = 0; channel < 4; channel++) {
+        const delta = Math.abs(a.data[offset + channel] - b.data[offset + channel]);
+        if (delta) changed = true;
+        gatedMaxChannelDelta = Math.max(gatedMaxChannelDelta, delta);
+      }
+      if (changed) gatedDifferingPixels++;
+    }
+  return {
+    ...raw,
+    gatedDifferingPixels,
+    gatedMaxChannelDelta,
+    excludedPixels,
+    assertedMaps: boxes,
+  };
+}
+
 export function compareFrames(beforePng, afterPng) {
   const a = PNG.sync.read(beforePng),
     b = PNG.sync.read(afterPng);
@@ -124,10 +214,27 @@ async function observation(page) {
       const box = node.getBoundingClientRect();
       return {
         src: node.src,
-        x: Math.floor(box.x),
-        y: Math.floor(box.y),
-        width: Math.ceil(box.width),
-        height: Math.ceil(box.height),
+        crossOrigin: new URL(node.src).origin !== location.origin,
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        interior: {
+          left: box.left + node.clientLeft * (node.offsetWidth ? box.width / node.offsetWidth : 0),
+          top: box.top + node.clientTop * (node.offsetHeight ? box.height / node.offsetHeight : 0),
+          right: Math.min(
+            box.right,
+            box.left +
+              (node.clientLeft + node.clientWidth) *
+                (node.offsetWidth ? box.width / node.offsetWidth : 0),
+          ),
+          bottom: Math.min(
+            box.bottom,
+            box.top +
+              (node.clientTop + node.clientHeight) *
+                (node.offsetHeight ? box.height / node.offsetHeight : 0),
+          ),
+        },
       };
     }),
     images: [...document.images].map((image) => ({
@@ -194,7 +301,7 @@ export async function captureSeoEvidence({
   await mkdir(output);
   const browser = await chromium.launch({ headless: true });
   const manifest = {
-    version: 2,
+    version: 3,
     sources,
     measuredAt: new Date().toISOString(),
     settings: {
@@ -209,6 +316,9 @@ export async function captureSeoEvidence({
       fontsSha256: hash(execFileSync("fc-list")),
       motion: "no-preference",
       masks: [],
+      gateExclusion:
+        "pixel centers strictly inside exact-matched cross-origin Google Maps iframe content boxes only",
+      branchErrors: "all fail; bibi-media article errors allowed on main only",
       tolerance: 0,
     },
     resources: [],
@@ -274,22 +384,15 @@ export async function captureSeoEvidence({
             return { file, observed, sha256: hash(bytes), bytes };
           });
           const bounds = differenceBounds(frames[0].bytes, frames[1].bytes);
-          const controlFrame = control?.cases
-            .find((item) => item.path === path && item.device === device)
-            ?.frames.find((frame) => frame.label === label);
-          const needsVideoReview =
-            !!bounds &&
-            mapOnlyDifference(bounds, frames[0].observed.maps, frames[1].observed.maps) &&
-            (sources[0].sourceSha === sources[1].sourceSha ||
-              controlFrame?.needsVideoReview === true);
           entry.frames.push({
             label,
             bounds,
-            needsVideoReview,
-            reviewEffect: needsVideoReview
-              ? "Google Maps native tile/canvas presentation; raw whole-frame mismatch retained, no numeric pass"
-              : null,
-            ...compareFrames(frames[0].bytes, frames[1].bytes),
+            ...compareGatedFrames(
+              frames[0].bytes,
+              frames[1].bytes,
+              frames[0].observed.maps,
+              frames[1].observed.maps,
+            ),
             screenshots: frames.map(({ bytes: _bytes, ...frame }) => frame),
           });
         };
@@ -371,7 +474,13 @@ export async function captureSeoEvidence({
                     : event.type() === "error"
                       ? event.text()
                       : null;
-                if (message) entry.errors.push({ role, type, message });
+                if (message)
+                  entry.errors.push({
+                    role,
+                    type,
+                    message,
+                    url: type === "console" ? event.location().url : undefined,
+                  });
               });
             const cdp = await context.newCDPSession(page);
             await cdp.send("Network.enable");
@@ -510,15 +619,18 @@ export async function captureSeoEvidence({
             ["baseline", "candidate"].every((role) =>
               reproduced.errors.some((error) => error.role === role && error.message === snapshot),
             );
-          entry.errors = classifyBaselineErrors(path, entry.errors, snapshotReproduced);
+          entry.errors = classifyCaptureErrors(
+            path,
+            entry.errors,
+            sources[0].sourceSha === sources[1].sourceSha,
+            snapshotReproduced,
+          );
           entry.snapshotReproducedOnMain = snapshotReproduced;
           entry.pixelVerdict =
             entry.frames.length &&
-            entry.frames.every((frame) => !frame.differingPixels || frame.needsVideoReview) &&
+            entry.frames.every((frame) => frame.gatedDifferingPixels === 0) &&
             !entry.blockers.length
-              ? entry.frames.some((frame) => frame.needsVideoReview)
-                ? "NEEDS_VIDEO_REVIEW"
-                : "ZERO"
+              ? "ZERO"
               : "DIFFERENT_OR_BLOCKED";
           entry.verdict =
             entry.pixelVerdict === "ZERO" && entry.errors.every((error) => error.knownBaseline)
@@ -532,7 +644,7 @@ export async function captureSeoEvidence({
               .join(",")}; blockers ${entry.blockers.length}`,
           );
         }
-        if (stopOnFailure && !["ZERO", "NEEDS_VIDEO_REVIEW"].includes(entry.pixelVerdict))
+        if (stopOnFailure && entry.verdict === "BLOCKED")
           throw new Error("Main-to-main control failed: " + path + " " + device);
       }
     }
@@ -542,10 +654,8 @@ export async function captureSeoEvidence({
   }
   manifest.status =
     manifest.cases.length &&
-    manifest.cases.every((entry) => ["ZERO", "NEEDS_VIDEO_REVIEW"].includes(entry.pixelVerdict))
-      ? manifest.cases.some((entry) => entry.pixelVerdict === "NEEDS_VIDEO_REVIEW")
-        ? "AUTOMATED_ZERO_MAP_VIDEO_REVIEW_REQUIRED"
-        : "ZERO_PIXELS_VIDEO_REVIEW_REQUIRED"
+    manifest.cases.every((entry) => entry.verdict === "PIXELS_MATCH_VIDEO_REVIEW_REQUIRED")
+      ? "ZERO_PIXELS_VIDEO_REVIEW_REQUIRED"
       : "BLOCKED";
   await persist();
   return manifest;
