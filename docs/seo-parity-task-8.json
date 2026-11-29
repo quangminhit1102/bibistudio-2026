@@ -1,0 +1,1097 @@
+{
+  "status": "BLOCKED_MAIN_CONTROL_NONZERO; BRANCH_NOT_COMPARED",
+  "sources": [
+    {
+      "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      "releaseId": "local-a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      "shellSha256": "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
+      "assets": {
+        "QueryClientProvider-JcLLMpqZ.js": "369f4d127a0839696a79c03bd213271e74b494a9535d86eac07422480ceb7e6a",
+        "about-D4tV_jlV.js": "b0c63a4aa8824e0fe6ac55aca905f6d9954aa354b7b110de8a7741b6242b70a6",
+        "account-form-D6a7JN_r.js": "23bda6f1baa54479029b0ad63f193dc26adcf0dec83b62b14d1fdbd12ecc1020",
+        "actions-r-5qLvgr.js": "daef617eaff2bb0a142bce115a9ee294a0dd05a997b5ce2065644adc8b0c4308",
+        "admin-CVMnbHrk.js": "b3222df074b5f2d7fec489b8362e77a26a90a6f3d4ea0127149d8f8a63453a78",
+        "admin-entry-B3dLmmcw.css": "7724300469f427fb598af24275d1ab4aaf0a5be91c64a89005eca9d3a7e6fbca",
+        "admin-entry-B_L-Mx1U.js": "50fb7bbafc8f691bbf63ec7d3c6a06a0e707a7f97ef14bf219e7c4990a808950",
+        "admin.accounts.permissions-CFrPpqYJ.js": "3012e614b903d22f71ca6d2f5b5bc93127652a8b4ee613c13191af23e6dbd633",
+        "admin.accounts.roles-kzQV7y_O.js": "ec676a7175ef38144ba08f6545d7a6b711a92cf17e5b5be014ff01ef837872de",
+        "admin.accounts.users-CYEQfaC3.js": "78de8362eedd46daf6a29014f68abf7ad548f330895e11dc59aba00a714601b7",
+        "admin.accounts.users._id-DT63AjGD.js": "d972aad136be3536482de665f1812196da4146763482f81059d8ad8bcb172dba",
+        "admin.analytics.visitors-DHciWaPp.js": "b655715c3c0d5b7a16ed30a12968d6e1d9ab8623eb93c42b370405ec1b5de271",
+        "admin.audit-logs-D2ZwAcF7.js": "dd981f67d9df1b401514d83b054a03d845bd3e871ffacaa47017d8250d936f21",
+        "admin.components.actions-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.charts-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.data-display-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.feedback-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.forms-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.navigation-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.overlays-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.overview-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.content.categories-BfBepFyw.js": "750a511e3001d14af762fdc223d91982e793f7b05bd941b6cf5ce9fc31312a97",
+        "admin.content.media-HDZgL7_v.js": "cde295669c479361f607363ce909e968a8fdb6bbc0fc9b20891db9de39cff0fd",
+        "admin.content.posts-BxrPunih.js": "b086be076867651199348ed60f5d15b169385eb180eec97ce80fed4e5d75d18a",
+        "admin.content.posts._id-CR7yHMDf.js": "17abdbc3526b87748864ba39d68433ec9074903d1bb237a62906f1a696172eb8",
+        "admin.content.posts._id.edit-Z5jvEGp4.js": "fcb557c43586fa85537d386d602309d6dd35410632047efa8c47c2733c7eb8a3",
+        "admin.content.posts.create-Z5jvEGp4.js": "fcb557c43586fa85537d386d602309d6dd35410632047efa8c47c2733c7eb8a3",
+        "admin.customers-yAw1b20G.js": "f2bdbde3b0434de706805ee8347d54158ec9ece0bc09530f3236150bebaec6b4",
+        "admin.customers._id-ButTPTT-.js": "26b2ffa191a5bfc6abe4840af5b1913354e82d4aa344383a76896603251decf6",
+        "admin.customers._id.edit-DgifF76K.js": "876454d50423e8e9375800b14b1aff0cb2017318213f566d999b915221c4710a",
+        "admin.customers.create-DgifF76K.js": "876454d50423e8e9375800b14b1aff0cb2017318213f566d999b915221c4710a",
+        "admin.dashboard-BC90CBpD.js": "b1f0253a09f6ca1271e9c4d080656171113c9e5d71b9f945203a700b4c02efa3",
+        "admin.login-AQmN-IRK.js": "03838c27d8acba8cc537f4c8159f592f59f07c3b8762ba36e8f531fbda139e92",
+        "admin.products._id-DEYQi88a.js": "8c219c7b800f4261f2c342577a025d76dbc705807f8c5e3ee51c7693d79da3d9",
+        "admin.products._id.edit-DzKP_VZo.js": "519ac925600b69728f19787c90e31dae5740ba2701b61d17580e80f7f1fcb9df",
+        "admin.products.categories-CSLda2Vp.js": "39388e480bacfe8fbaa2bc489b90f3ae72dfb19539f25a917668b16e560010d5",
+        "admin.products.create-DzKP_VZo.js": "519ac925600b69728f19787c90e31dae5740ba2701b61d17580e80f7f1fcb9df",
+        "admin.products.inventory-D53rWmNy.js": "872bdb1a9d8e5943dad3a8eefc4fa2121cda99cf71b25a56594cfe15fb119b0a",
+        "admin.products.list-CQZMoKct.js": "e99955f0758f15d95b3c06e4bef1201f953cd06691ccfbe85b63cfecc941a0a5",
+        "admin.products.types-C7VPMub1.js": "354605d1ccbd38c0e617abe2b7c28bc2664c7e5f0574dc899d82f43c98cb99fb",
+        "admin.sales.reports-CYnqhhk3.js": "d4a58e9109461f5ec58dd60cc71d45e183b40ad6b98d0b6b7fe6d62edbaef36f",
+        "admin.sales.slips-BHo2Nacs.js": "4ea252d1fa934c5e71e5a27781d6f121e58be394e14eec8dfb77e4e538fe33ed",
+        "admin.sales.slips._id-C2fhOlce.js": "03f38a0b3b62f5dd6cbcf8c6dd720ee3f999b93933cf9af6e14334d10b98f6f3",
+        "admin.sales.slips._id.edit-kweHukcL.js": "dfcee0b41ecbb5ba11f290d29d2deff10215d773f9fdacff9819b9a220da6f7b",
+        "admin.sales.slips.create-kweHukcL.js": "dfcee0b41ecbb5ba11f290d29d2deff10215d773f9fdacff9819b9a220da6f7b",
+        "admin.settings.appearance-BIWaGRsW.js": "bd6fb20f2a70ba45d94cdedccaa7a5270cf02fbd99d4b99bc182ccd4b1e0eb96",
+        "admin.settings.general-DEvJ7YOW.js": "1f55dd88e3e8e4171454a9c635665691527b3a4d573fec29a85c51452f2ff17a",
+        "admin.settings.profile-DtGZG52q.js": "a8d9687f4b4f00117a53510daedae7635955e5b3ac84f354154be1bfa8bb64be",
+        "admin.settings.security-tSF7WNb2.js": "cbc3ad94f3c58ad4d8268b8890343cc174b9597d038a6d2bd85f26071bc2a0be",
+        "analytics-privacy-Dq-dB-4V.js": "9ab5a2d8f9ecbdc19707ed810c05a7230d98e96640ebf13cb9e6698c0fd29e9f",
+        "api-test-D1nGESrC.js": "96dedad26a2e5c7f48e95d640c57d43b34e73be880839c6963b9e5a6b6b207ad",
+        "appearance-B872cw4h.js": "cc3371dd6740874eb0776e8f9016661cc8f39b23762b2126d87bb8b6855a3c8f",
+        "arrow-up-BKWm0562.js": "3a14fa1fcc6f91792cc26ed0d4ace07ab017cdeb21701647018ac9c0c49fee05",
+        "audit-logs-BocInDaU.js": "83b0897cecd8fbff7e1fd1e33da16a991e084d402deab6abc8358ec723d86396",
+        "avatar-editor-CXGQ8Oha.js": "7360fb669d5cd5ef412168dc5c41a9c15d6a2a0a57a63003be26d2ac6b3cdecf",
+        "blocks-DoDeoSHG.js": "1ea5b81f64c0c7185a176960394e576f8e33da54b780e27b2e68b45fa51563ff",
+        "blog-eq2axqL3.js": "80bd0a74e7580ed5bf006dc3acd795c9954766a495b29b27d06eab0f83cec62a",
+        "blog._slug-B7qcJWSW.js": "b6ff7e283d5f9aa3abc12985c54af0e9b6a9eef12ac8f5614e692bfa731a39a7",
+        "blog._slug-IJ6TK-hI.js": "8a659aa0aacb00d948314711203e7bab641ae35055e9376232ae3a9f5d4e3df1",
+        "blog.index-CWdZbZI4.js": "5d63044a4ad0666b2e9a17a3c3546bbd191af02331e86f3e66840d73c5cafed6",
+        "browser-AF5_WNe4.js": "732b4229f9b2e0e24651e7594cee4672e715f7fb14c8c5a370343c1b11542c76",
+        "browser-BGdJOn2Q.js": "9697c7b6275a6013b405f7ceec67b9828845f9b913116e5ef598e7d571aa31fb",
+        "browser-CRV29Gx3.js": "66fcbee08becd7044bf61c7186bb34b19a07283207b4268cab82ac58c1462569",
+        "business-seed-BvQBDpCn.js": "83fd5c2f864bfb74c90b2bed2ca6837dd9f4476976d911249e93b289b875d0d8",
+        "catalogue-CEBdzA2p.js": "ed6ce408fedbb5f08608f577875ef9beb3a152b4caeef502a970a62fda160edf",
+        "catalogue-attributes-DREYutmu.js": "210d471048e54ed9ccf332b965acba55476343c31889032e228e6a1de73096ba",
+        "catalogue-card-GiYsUq0i.js": "24d0c822fd41dee270e57a2fa135cd7f443933d64799fe50dccaad38fe2dbc11",
+        "catalogue-taxonomy-CjLuHq0f.js": "e82caa5f3a25ab2fa4c47e40cf7ded1bf8200ff595dd276725f0cb776bf05f0c",
+        "categories-BNc4sjSh.js": "3f7b4dcaaa76939dd471b5a7d5f040b9433d0fb1f804cc30d71707214316ad9e",
+        "categories-Da17nAbn.js": "e3df15a3027a7ecaa45e856e2570fe8f5e39882381a0c9056a30f8af70e56e02",
+        "chart-ybTWp4re.js": "850a580b9e06637b52a2b11fae80506c2d58d9f0462382990fcff48a08aa3f4e",
+        "charts-j__wtXiy.js": "59e29b7febf6b6794d9998292562dc9af6167fb442565bbaa97d40b0636b2ab5",
+        "chevron-left-stXxTIDO.js": "ac6c4adafaaf04525668d5806b3e2cfdaeec9a86981aa9f1e1a6ebf943ba77cf",
+        "chevron-right-BTJNcrel.js": "5d300275d4b54a2a80b08cd53292a0319d22f42b9c008e7f5c0bdd6034e7b9a4",
+        "clock-O2J0hsFc.js": "8d382a30c65ead610d01355bf14a0fa050879460cfcd4c7e23fef2eea9e50231",
+        "clsx-DB0hHKMi.js": "c02db88e233e8727170f389eded16d86931efa576b4c1b0591df806eb7f24789",
+        "collections._slug-BxtYggiY.js": "0921062304accd5eedeaf05811d6ec166c63c8437d8ddcc0f46129e845336465",
+        "collections._slug-EiXbKeBT.js": "b5ad17521937731f50887c32e9b8fc01b1d217bcfbe6f87628f0cd8d2737e919",
+        "collections.index-ThIEN2l8.js": "1a2208f2e0d8cf1c5e9db4dd8a821cdb24fe67816f6a1a883c05bfd43f61c020",
+        "compose-editor-CRClzhOW.js": "dcbb16a903b64349b9396c6474ca6df63b60ed23de26107d1a2470a6f2c7cb60",
+        "config-BmsVoJub.js": "bca6340d411004ec83eb89e4f60365f235b0cc33a609431f25356d9e05c619f8",
+        "config-BwFkk8_A.js": "d750ab11db1f2fb175f06a52b943d06eff0a74f8305beb829260535711c08089",
+        "config-BxV2qAVs.js": "a97b22396e1af9e09f9a1b76482d7c12a27529415fd8e7a26530e361c97e7012",
+        "config-D5N6Luea.js": "a841a22ae756d00c2fcfee58cc23c13fa9533e7755c883171bfbf7bf8e0fa160",
+        "contact-cta-j_IbKQkH.js": "b942588f4d5c7d1da9f93614b18eb339c35bbb3f90a1e40d0efbc0a0bed385e6",
+        "contact-gelawV3v.js": "ef7c1b0017cc82dc46bd6adac9772d3b503bec46817ef60ba69232c98b8f20fd",
+        "content-adapter-BXVCYBQE.js": "52f41f3ae90cb3b46d3710645b547eddd227fca8e86eedcbd2ea877e73693f81",
+        "content-seo-BT7uKfqO.js": "b7afa294ba9be387779eae95e382272d1acc9baef5cb5a4deb3d0155f229aca0",
+        "context-Ch4c_-a9.js": "3cfb30ce1b1618781f2dbb2e84c8352006655e4c00e187373d0142b872bb39a6",
+        "cpanel-BzwWaN0I.js": "d2c0d6b50fdc388ad367b82f39c358b910b411850b813b886870fb2d9afb07cb",
+        "createLucideIcon-DQ_DsPyh.js": "e89146e0622cbe04e1c4237534bc687b6c5db54283e863d0b190a8237a134d32",
+        "dashboard-DzdX3F2C.js": "079a278b6c71ec913a126943668de08945a64bbae8830e8ea258c734e1da3a73",
+        "data-display-GtyNJXvc.js": "e9ce015528c4694f096ceed891e074bb850c755635ba571b317e4885594b34ac",
+        "data-table-CIblljUJ.js": "da864109c9dfbc4efe8c6b61ece3a28616bc5ba741d02b3306d3258368b0f53d",
+        "detail-C4HNXh-z.js": "92ce7e0e448a9f64876c9801cac9bfcb31e90d37984bd4f647cc12bfaada8729",
+        "detail-CWwW5wpD.js": "5434bbd518ddb2314f3576d230082edc526acfb343e03678d66d15a810ab7f17",
+        "detail-OoAXXuHX.js": "3f4cc7870eb2b7a09efb2770df94280ef516909271b567e44e9181a9b3d94a93",
+        "dist-CAZOEQo8.js": "b34b7245cc73387b1911ed959bbb78d83f6972ee992c4598cc7b5e4f4e91d892",
+        "dist-twdiUd65.js": "ecb87996994c11f4c0117bc55a1ec3d36bcf6d8a4e82adc8fb9c276678b45037",
+        "editor-BaNThlW_.js": "f282636dc7b4d08470115cfc0aec6ba7a0cdc7f8f47fa6120533e39e247645c6",
+        "editor-CpT5akZv.js": "37ebfbe3dc2df13d4d0b9c1813fe4ea775eb6f5f63e63429e1a0bd2172446e2b",
+        "editor-CtqLeibJ.js": "9bd163c0cf08934a72b4a258b7607e590f97498879413d0dbc59d94967cb28b4",
+        "entity-manager-D8R55jCx.js": "a840a08ba146a713a617090935b76dc7cab91f86dcd4620c458bbf8a5631ee11",
+        "errors-BHJpkq8U.js": "e4f86b9637f6c6b906e8e48066eade32a58be02c2d5ad313819eb711595be8d5",
+        "example-BAAi1WOe.js": "234df221bfe9643612a79f7bdfb98c891a24f60bbe764a81e95572c94fc28c09",
+        "eye-B8LeyJ_Q.js": "b189ac4c1d1d9e436c6643c932ba3458e17b9e0426dfa23a01e0c26cd83dfcd7",
+        "feedback-DDLVRS2-.js": "4060080be43208a4a74c8775bfbefeba2c0fd3bb6908c37a6a87d0ce12c369c6",
+        "fileRoute-9apCTb3w.js": "af681b5e9e3e74d74da2651311e2bd85d3151d7589059fdfa9adc81c41536e84",
+        "forms-DR2QB-Ih.js": "af8f72ba3dd0538949c356f4d52f832f47362f5cda0ebf3cf57086e6e3098bc9",
+        "global-search-CyNfowkD.js": "2e5733d96471fcfb30bf2b5b036ba29de73b9871f09d2c40d43b93fb0fbc88de",
+        "header-menu-DmodrrsZ.js": "3856a73bbb73b4b127d7c3ed0a0c4a662f0d0a9398b4f69a4d10aefadfcbc9a2",
+        "hero-desk-BbNxhM52.jpg": "18ff6588c120c84484d3d99af7ffaa023130acb46149954175ca6dc4177f3441",
+        "hooks-HxGPZbL2.js": "a4503bdc5989671f4668486d123ce58e1d934cb73ba589b0d43d4f5f523e0cbc",
+        "http-api-BjlNdN_R.js": "384ed4103a76f292005d87b6d88f0277139ad07a70934850065ebe23a5970f55",
+        "http-api-PIoyIxKv.js": "5a27df999287af2d135f460828c57c9e9bba072fdcbddf8b3754acd96e211824",
+        "illustrated-postcard-collection-Bd6UHtwJ.webp": "1c580ec32b02699383b740ad2c969308b80878ce845f927b0534edc7e32ae500",
+        "import-dialog-CmX9H0qb.js": "380750404a047498786b0a5c415b0654786db24bcc658802b38b98ec941ba113",
+        "inventory-Dj86Axht.js": "6d8260f300665e2a890790beae23133a5412fb88fd9bfc5242fd0473239493bd",
+        "jsx-runtime-LKYXHABd.js": "b70c9036493654fdb04792c9a15aaebc1639d5da606366eb2d1c61d137f4310a",
+        "lazy-image-D8rlSLBs.js": "e7002ae1db15af255e93e50c8011d9a0b821f93eb7fb172b131fdca737d30d93",
+        "lazyRouteComponent-DH2yb6Vx.js": "a58fe77f0891f3f9ea2146e893e676eae9d2fa8c9d2bd9f6d9f6117861a017d0",
+        "limits-k-fkjlXh.js": "0a6e0a142ceb2736706bf6c91839d1e5bc82c7460dbc4ebce7faad1ad50d0335",
+        "link-B2ckPWWk.js": "86a8d034acff4bdd7760ffa97922e9ebd430c1e128d4ddbc31a6c5569dac1ad4",
+        "list-AGolU2K1.js": "e955e57d044ae45ba6b91f02199e0d3b580fddeadc4cb3f3d13894c76d123ced",
+        "list-BVk0SL1M.js": "bfa18ea1e39c0c163846260da58cb7d185aa9f7f4ccf45a1a2ca2ad49af80fe0",
+        "media-BkM2tcGL.js": "bbe2cead50290f33bed89041b9b3ffeaa0d5b5e93b518825b8cf30a348c36419",
+        "media-image-DS3g_GP6.js": "2e43e8c7957ff8b27d2cb49debedee4ad6bdae3b39ecd0d53778d7310fcd91b3",
+        "media-picker-DG2wPwnB.js": "1a4ea153430d966c2733bb9982e7f024cd20a57b1d53a152b4cd8e3f57af2715",
+        "menu-DWe6dlSJ.js": "3b1f08976551f60cf339085c82bb0a6cab8e37e8fe2966294e8277c45c827304",
+        "modules-DPWSvRiH.js": "1c45c75a2632d80f4359dfdacf37e74b47838393e503a8c981ebb2271914ba18",
+        "navigation-Bcrq2PuO.js": "7111bfdc15edca8e7a48c7d4227c3eda820ff6a38b9891b5afbd61d53248100b",
+        "navigation-CiXg608q.js": "c5368f56bb0be3de188474d8d82bacd988a6df9cb927dc450f6021a037f3d815",
+        "navigation-Dxty0vti.js": "239421d8f5cbd5af185d57625ea3a42307bb5e0ae8f33bf48095f698d8ad3b27",
+        "not-found-i5RsCZif.js": "57d667bbd7d641de6b5996a24f079c309a620ddba01e59f53cde4a86f16390f0",
+        "overlays-sEF7h4-6.js": "52a3807a92314c0a221b39e1d2e405b76c4d3f30ae99df002f3b8a4370023cbd",
+        "page-DiRrrpiR.js": "890279cca14e9a951e8248365c1c8e9863ab5fa67a7177dd2e4a9fb1ea499eaa",
+        "page-shell-DD39foTN.js": "ce718677954641574126482ceff849b6e23056bf3554563c1de74b4b27d999ad",
+        "paper-placeholder-_Ii61hIi.js": "fbd1de1d90045baa4b82d312e9c26e019b2bb65021d9fd5e52beef43b44683ae",
+        "password-form-xNzola3b.js": "3977ff8aa7fc2f356758afddcac921be91c108bd4feb481a47a5ac88ca31723a",
+        "password-requirements-vXEXsTx8.js": "403a736a87d2c6c7c12b5ee441a440ef021319f47f012e8286d04fcc3f9c5e73",
+        "permissions-CYlBaaCk.js": "32cff3644ec08f1558a04773b7c7fdf1f2778798c77f106bdb499198162d33ce",
+        "plus-frE3nq94.js": "3253918653bd791b2c16f52bcfcda064c5dfab491d864d606a128d15a6d7b8ec",
+        "posts-BE6g_tOO.js": "b720ee618f5223c423acb73380eae6e58994979bb6ff6b7c4265c62c8a7e06e7",
+        "preference-form-B6N4Grqk.js": "a0da7c1a0537b6afe38db1618a42bc2d47264b6779359183411c0f1ddf2b1c37",
+        "preferences-N7CWch9s.js": "44a4169e2ce311ff1b18290be5855252316619732df12b6abfcabe89832d5d29",
+        "preload-helper-7y9sWmk5.js": "564eabb7e91110d437ceb9cb09dadea1e9bbbe5fcb5480b8d981c1a20d30f4fc",
+        "presentation-upgrade-UztLsdkr.js": "e3faafc229f332dde76f8276a817978fbc5a1369c9ace5171953191ca27b1c36",
+        "primitives-C-4MbTiY.js": "4e5d9425398c2838481dfea0f2620676b140c656b76e36454c125fa9eb7329b0",
+        "product-gallery-CD8FkkJv.js": "91bec2ef725b23cf88293a9dda1ece186693650ff0b3a4e13cbcbbb377ff534b",
+        "products._slug-C-0z9cFP.js": "b01b76935a52e61a16a316a50e6aa83c1cef476bd6180c2551b743aae108d2cc",
+        "products._slug-DX3CEJrW.js": "8471d375dcdc7efcf915a4b539abcfaa44ffa0dd0cbd73091ce8fd63dd703f0a",
+        "products.index-cgP7IK7q.js": "9cdb1bef0afed2fc3f618e8ade8cebee6e063745d601a2416dfb0f5e12e94999",
+        "profile-DlyHAOEj.js": "ec30b766b0ca7ff8c66d524c427c0dd0d7792ff9e58a507614d8d9961e1ff3b2",
+        "profile-avatar-C4uFjgTq.js": "e8a4126b34e3dce5d9ca281d797b3703f9404117b1e3ecd9744715f73fbe9dff",
+        "react-6o2P8s9C.js": "ed00cbf648c24a8708edcfe14cc30028c99c59c06637bebc80a61810af0d997e",
+        "record-editor-CIwI9JC1.js": "e7af2186af31c4befb3d6364ba9b39f624642472af03c1e1dc049650308abc3f",
+        "refresh-button-Dbwl355A.js": "33e9c626825febea6dbf460ddafb4abecdcce8770290a7c9ee5b13e31cf8b109",
+        "reports-ic7PomMu.js": "13481ae0b4ed85bca98f6768f568d247d014e6a1ed6e34451a9a63ba5bb54714",
+        "resolve-lXtU_bCp.js": "a28e7dc74079e67a64306531a5f9a041491d22c7862f0dc73c2ae1ebf43a19d3",
+        "rich-content-CGHRdgV-.js": "a29db1c4ea9169a64bbd90a24a51c6169b8d3327a2521756db4abd59d1202922",
+        "rich-content-view-sWEqHK0g.js": "bc84e88e5220571894508ee5e8a7482e6d0f93fe2a78c1a361b9430495f8bb96",
+        "rich-editor-BC--k2Nt.js": "477c48160fa696e96ce7c8546893cd18dee0f41779874e8cf84cacf50c619309",
+        "roles-CE8fKNvx.js": "1f852bd7c1d78a72de5ac30816c47dfccdfe04cd1873e478a070179999103322",
+        "rolldown-runtime-XKyaHtl9.js": "548d1dbf321e7d2ae804fcc158b588706a7c52f8ca175de1490c6ccb4dbe55b7",
+        "root-DLTE-HSj.js": "2eb1d17f334d79f5c2b7c68aa45a2b50b46a7b2416a9a0f5e7de6ff7f2430322",
+        "route-leaf-CCvikL6J.js": "f5e10feeca3f16a1780ef0f725a680756c26547af7df2c01ab6d75000b383ceb",
+        "routes-CF0PjSJC.js": "f63cb8f07e1e480e3dbae3ce3316f8708c798d1642355a6974967228e479a1bf",
+        "search-XDexSY2F.js": "12b9ef527ea311e5c50ba3d259e4af657c89ec09e034b9ab82401c47d663e8d6",
+        "seed-3gzGH_bi.js": "c1520f83fc465adf9fc6d1098ec7cd2dfd285d67c68718a4dfd211890363a289",
+        "seed-B5ehq8Qq.js": "9ed81093d363c2fff644dec30de1dbde89f5e1d96bac6ce853e2f1c00e55ac97",
+        "seed-DWtX3S3m.js": "06153e14dade5257b7598ad0d12260782b1008bc741dcc95bd1ad6fb3cc60b93",
+        "seed-DcMRqsa7.js": "bdc993d1956ee33a7054f9c8fa003368dc6221520bfd6421503c631d6db1bcbf",
+        "seed-DntjepEJ.js": "717f67640b2aeb7563e4ffbe579ef78dc3d75e683cc0083c02ce120e9a2948f1",
+        "seed-Dw-2kM-C.js": "9c544933b5d5ce9c50fda9a4069702f5e26d8e1f2e1fcc507feb28ea30a401da",
+        "seed-H83PZUZx.js": "95bb3658c1112a78e31c649f9f89409d9d525ef28638456a7e973fe4af0f99aa",
+        "seed-upgrade-lLZ0s0uw.js": "e59eb7b536e532e6ed6fba7d1bf50d7646906db2b9b03c7fc24db31210a49c09",
+        "seo-A7fqJ3NS.js": "dee0fbec2ef9fcc4cf91258282fc4a60344f39616367442f71d50dfeff11d85c",
+        "server-avatar-B4eUVdEK.js": "9ab8a776766e184dd18615dc2c89cf6a6f9d7cffaa59139507cf56814e78804d",
+        "server-hooks-CDR0kN1e.js": "aa404c1315efd3d642f43e8c3fb03c0414a9e7b210dacedeae46928506464d8f",
+        "service-DnnTZ68Q.js": "741416652a9828f85cef157d6eb40250fb01adc7225319e36ce7d6bc5390ee3a",
+        "site-footer-KchEgaKA.js": "8c58f7f96f48dbd3716063c3e68af721ca5ca22e28fb2a5500cb5447b018eee3",
+        "site-rkEY9wxC.js": "f02231a7d4338a54bf61d46108166c67404e2de41fe446a71ab1f14fa7101de4",
+        "sliders-horizontal-OocOlFoW.js": "a7c8cd9b72e3fbfe3c44c74e93ebe30c71b09e7def913ebede5a2c4ec2ef1716",
+        "slip-detail-DE2pc4Av.js": "b913eb4112170c3ffa389c47992be4f715fa5590543629befd0c2acd8d78f848",
+        "slip-editor-DJ17gbf_.js": "42195a620f6743daf2eef0663bdbebf141366632d923f037aff02d14f9c11215",
+        "slip-print-B30gPRxm.js": "7be6d483960e9953f5bb9623b8ff142d20530d1de5a8d3f80b8cf6f8fd87e757",
+        "slip-print-CD6GJ7qX.css": "56613b4a348118de8121bef2b13fcfde71fe150e20c6615d7bfa5273c2568392",
+        "slip-schema-DLPyb45M.js": "812571b5614e90528160865811d7bb0381d9849b2765972fcace3a6e1aae7075",
+        "slip-service-5Q2i_Xs5.js": "239d12386ec91e00e47ed710274aaca2b6cc62ae5bbd73c5dbadccb644a6b349",
+        "slips-LeBmvTaF.js": "5d481d6b36dca24280ece3ff3b7728ae9a3c12f3485280463943ef6fca61891c",
+        "stock-seed-BBhOa5f-.js": "29a10481dbca0aed75414c2bde54e9495c563d65c7cc6c5a653722ded7cac0f2",
+        "styles-O3xgh3Tb.css": "d94151c0d866d23a59c8d8a0e26d9fed294ee4f9442e01e763a1c442944e656a",
+        "taxonomy-seed-BHFXm2Zr.js": "f8e154576d3f4289086d124c311fb9d1e6c6627f25a3942630468b2eed986984",
+        "text-8HwggxP6.js": "8b76d1a50850716b4dd7deee674320f3447b4d29abf0d62a3218914307a145b3",
+        "types-BavDKGto.js": "986a5e315c4794b74d6650a55b0c95e71b77ab6f72feea9103516e41c9563c8f",
+        "unsaved-guard-BTf6LAmu.js": "8708aa6c4d2a6aca8ddaa7c9cbc5673edbadd399863b54c05b8116b679dd51a8",
+        "use-slip-route-C3NP2Q9X.js": "ef4e6a9b0f001775cf7514e999fe2a1929c90264aff561ca6639d90ab0b3978f",
+        "useInfiniteQuery-Bd9rolLb.js": "e1545ff94d5bd7e8224363e11f0616663e4edac6db1e4e78f847f646b91d1406",
+        "useMatch-CdNDX-xd.js": "da338a682a93044f4c66f27f5055cde269ece6ff029f65870092d86998896727",
+        "useMutation-BG6FYLBc.js": "4eac17ffb0fcb8e537666b0e4c5b5d680d51913c430b7ef22bc9752d3f062640",
+        "useNavigate-ClUIpI0K.js": "1f89c87432b3b53539a568be2a167fde4c46e2ec0d14971789293ba8efd83c7b",
+        "useParams-BWlyQYHX.js": "05cb3af70f3834d03a201a36de06e7e5f30c57469e6100da2dfadae5785cf8de",
+        "useRouter-Ccn2Ile0.js": "70f3a9dca0bca344a3907ade7c270b12935f024e1ec98da11a49023c89c64e6f",
+        "useSearch-Bj0uOIeM.js": "d46b2ccf87df23da0dd40e24f7561ee441238bec0b2713d3560123ab53da938e",
+        "useSelector-B9PyMYwx.js": "9de86c57dc3266f561269b5e92aad68414359f23d64b6e4f41121289f0d75c04",
+        "user-detail-DN2BL2V2.js": "5503887537688d3cbcf38b42ce1833369fd7281cad8b6acf9c53f765806a6a16",
+        "users-UvBPO3zr.js": "3d154789b4de8c35c3b33c8a43e0c1760faf8181c2f22f3453bb390ce1c1c4e2",
+        "utils-CBugVP-f.js": "cebb4c23186dc464f06231b7eac0a0f0d2ce4440266d77c00fe4688f64e46136",
+        "utils-DCvbpOtd.js": "7eaa38dec4d3f0d1527d643f0f3150b2297069cde8a81548376a463ccb1f0631",
+        "visitor-runtime-CJa_27eG.js": "7f38da52eb0840a2a97dbc6f644effdd41ad0df3b2864c57530ecef8421226e8",
+        "visitors-FKwAOkN2.js": "b9149d8bdfeb15ab91b9e5eabd5822e1ad55605523c4c7bab16bd356725cc673",
+        "void-slip-vpVHsvv7.js": "85a3c6f128f99970b95f54b8bc73f72067c471ddbfd380166ced296887ce18d4",
+        "watercolor-notebook-collection-mf78KQJx.webp": "4a8d4f0e54ab364c3576c4d4c9895b214ca0c1716df609678181a74ab60052ed",
+        "with-selector-DCkb4G3s.js": "40146d2516d7a3d7a25e68e106f2892105968583e8132679fedf838af5cb9334",
+        "x-C4xgeZwU.js": "66ed95798e9d54ea8269f8f8ebc1ae04cd95588639a388d4140710458dc08efb"
+      },
+      "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db",
+      "routes": [
+        "/",
+        "/products",
+        "/products/notebooks",
+        "/products/bun-bo-hue-notebook",
+        "/collections",
+        "/collections/explore-vietnam",
+        "/blog",
+        "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+        "/about",
+        "/contact"
+      ]
+    },
+    {
+      "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      "releaseId": "local-a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      "shellSha256": "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
+      "assets": {
+        "QueryClientProvider-JcLLMpqZ.js": "369f4d127a0839696a79c03bd213271e74b494a9535d86eac07422480ceb7e6a",
+        "about-D4tV_jlV.js": "b0c63a4aa8824e0fe6ac55aca905f6d9954aa354b7b110de8a7741b6242b70a6",
+        "account-form-D6a7JN_r.js": "23bda6f1baa54479029b0ad63f193dc26adcf0dec83b62b14d1fdbd12ecc1020",
+        "actions-r-5qLvgr.js": "daef617eaff2bb0a142bce115a9ee294a0dd05a997b5ce2065644adc8b0c4308",
+        "admin-CVMnbHrk.js": "b3222df074b5f2d7fec489b8362e77a26a90a6f3d4ea0127149d8f8a63453a78",
+        "admin-entry-B3dLmmcw.css": "7724300469f427fb598af24275d1ab4aaf0a5be91c64a89005eca9d3a7e6fbca",
+        "admin-entry-B_L-Mx1U.js": "50fb7bbafc8f691bbf63ec7d3c6a06a0e707a7f97ef14bf219e7c4990a808950",
+        "admin.accounts.permissions-CFrPpqYJ.js": "3012e614b903d22f71ca6d2f5b5bc93127652a8b4ee613c13191af23e6dbd633",
+        "admin.accounts.roles-kzQV7y_O.js": "ec676a7175ef38144ba08f6545d7a6b711a92cf17e5b5be014ff01ef837872de",
+        "admin.accounts.users-CYEQfaC3.js": "78de8362eedd46daf6a29014f68abf7ad548f330895e11dc59aba00a714601b7",
+        "admin.accounts.users._id-DT63AjGD.js": "d972aad136be3536482de665f1812196da4146763482f81059d8ad8bcb172dba",
+        "admin.analytics.visitors-DHciWaPp.js": "b655715c3c0d5b7a16ed30a12968d6e1d9ab8623eb93c42b370405ec1b5de271",
+        "admin.audit-logs-D2ZwAcF7.js": "dd981f67d9df1b401514d83b054a03d845bd3e871ffacaa47017d8250d936f21",
+        "admin.components.actions-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.charts-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.data-display-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.feedback-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.forms-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.navigation-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.overlays-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.components.overview-DXdLsrPX.js": "f4efa6223d6b8ca42a4732f31d00479cdba59fd53dc05b289485a6bbd5d87b0c",
+        "admin.content.categories-BfBepFyw.js": "750a511e3001d14af762fdc223d91982e793f7b05bd941b6cf5ce9fc31312a97",
+        "admin.content.media-HDZgL7_v.js": "cde295669c479361f607363ce909e968a8fdb6bbc0fc9b20891db9de39cff0fd",
+        "admin.content.posts-BxrPunih.js": "b086be076867651199348ed60f5d15b169385eb180eec97ce80fed4e5d75d18a",
+        "admin.content.posts._id-CR7yHMDf.js": "17abdbc3526b87748864ba39d68433ec9074903d1bb237a62906f1a696172eb8",
+        "admin.content.posts._id.edit-Z5jvEGp4.js": "fcb557c43586fa85537d386d602309d6dd35410632047efa8c47c2733c7eb8a3",
+        "admin.content.posts.create-Z5jvEGp4.js": "fcb557c43586fa85537d386d602309d6dd35410632047efa8c47c2733c7eb8a3",
+        "admin.customers-yAw1b20G.js": "f2bdbde3b0434de706805ee8347d54158ec9ece0bc09530f3236150bebaec6b4",
+        "admin.customers._id-ButTPTT-.js": "26b2ffa191a5bfc6abe4840af5b1913354e82d4aa344383a76896603251decf6",
+        "admin.customers._id.edit-DgifF76K.js": "876454d50423e8e9375800b14b1aff0cb2017318213f566d999b915221c4710a",
+        "admin.customers.create-DgifF76K.js": "876454d50423e8e9375800b14b1aff0cb2017318213f566d999b915221c4710a",
+        "admin.dashboard-BC90CBpD.js": "b1f0253a09f6ca1271e9c4d080656171113c9e5d71b9f945203a700b4c02efa3",
+        "admin.login-AQmN-IRK.js": "03838c27d8acba8cc537f4c8159f592f59f07c3b8762ba36e8f531fbda139e92",
+        "admin.products._id-DEYQi88a.js": "8c219c7b800f4261f2c342577a025d76dbc705807f8c5e3ee51c7693d79da3d9",
+        "admin.products._id.edit-DzKP_VZo.js": "519ac925600b69728f19787c90e31dae5740ba2701b61d17580e80f7f1fcb9df",
+        "admin.products.categories-CSLda2Vp.js": "39388e480bacfe8fbaa2bc489b90f3ae72dfb19539f25a917668b16e560010d5",
+        "admin.products.create-DzKP_VZo.js": "519ac925600b69728f19787c90e31dae5740ba2701b61d17580e80f7f1fcb9df",
+        "admin.products.inventory-D53rWmNy.js": "872bdb1a9d8e5943dad3a8eefc4fa2121cda99cf71b25a56594cfe15fb119b0a",
+        "admin.products.list-CQZMoKct.js": "e99955f0758f15d95b3c06e4bef1201f953cd06691ccfbe85b63cfecc941a0a5",
+        "admin.products.types-C7VPMub1.js": "354605d1ccbd38c0e617abe2b7c28bc2664c7e5f0574dc899d82f43c98cb99fb",
+        "admin.sales.reports-CYnqhhk3.js": "d4a58e9109461f5ec58dd60cc71d45e183b40ad6b98d0b6b7fe6d62edbaef36f",
+        "admin.sales.slips-BHo2Nacs.js": "4ea252d1fa934c5e71e5a27781d6f121e58be394e14eec8dfb77e4e538fe33ed",
+        "admin.sales.slips._id-C2fhOlce.js": "03f38a0b3b62f5dd6cbcf8c6dd720ee3f999b93933cf9af6e14334d10b98f6f3",
+        "admin.sales.slips._id.edit-kweHukcL.js": "dfcee0b41ecbb5ba11f290d29d2deff10215d773f9fdacff9819b9a220da6f7b",
+        "admin.sales.slips.create-kweHukcL.js": "dfcee0b41ecbb5ba11f290d29d2deff10215d773f9fdacff9819b9a220da6f7b",
+        "admin.settings.appearance-BIWaGRsW.js": "bd6fb20f2a70ba45d94cdedccaa7a5270cf02fbd99d4b99bc182ccd4b1e0eb96",
+        "admin.settings.general-DEvJ7YOW.js": "1f55dd88e3e8e4171454a9c635665691527b3a4d573fec29a85c51452f2ff17a",
+        "admin.settings.profile-DtGZG52q.js": "a8d9687f4b4f00117a53510daedae7635955e5b3ac84f354154be1bfa8bb64be",
+        "admin.settings.security-tSF7WNb2.js": "cbc3ad94f3c58ad4d8268b8890343cc174b9597d038a6d2bd85f26071bc2a0be",
+        "analytics-privacy-Dq-dB-4V.js": "9ab5a2d8f9ecbdc19707ed810c05a7230d98e96640ebf13cb9e6698c0fd29e9f",
+        "api-test-D1nGESrC.js": "96dedad26a2e5c7f48e95d640c57d43b34e73be880839c6963b9e5a6b6b207ad",
+        "appearance-B872cw4h.js": "cc3371dd6740874eb0776e8f9016661cc8f39b23762b2126d87bb8b6855a3c8f",
+        "arrow-up-BKWm0562.js": "3a14fa1fcc6f91792cc26ed0d4ace07ab017cdeb21701647018ac9c0c49fee05",
+        "audit-logs-BocInDaU.js": "83b0897cecd8fbff7e1fd1e33da16a991e084d402deab6abc8358ec723d86396",
+        "avatar-editor-CXGQ8Oha.js": "7360fb669d5cd5ef412168dc5c41a9c15d6a2a0a57a63003be26d2ac6b3cdecf",
+        "blocks-DoDeoSHG.js": "1ea5b81f64c0c7185a176960394e576f8e33da54b780e27b2e68b45fa51563ff",
+        "blog-eq2axqL3.js": "80bd0a74e7580ed5bf006dc3acd795c9954766a495b29b27d06eab0f83cec62a",
+        "blog._slug-B7qcJWSW.js": "b6ff7e283d5f9aa3abc12985c54af0e9b6a9eef12ac8f5614e692bfa731a39a7",
+        "blog._slug-IJ6TK-hI.js": "8a659aa0aacb00d948314711203e7bab641ae35055e9376232ae3a9f5d4e3df1",
+        "blog.index-CWdZbZI4.js": "5d63044a4ad0666b2e9a17a3c3546bbd191af02331e86f3e66840d73c5cafed6",
+        "browser-AF5_WNe4.js": "732b4229f9b2e0e24651e7594cee4672e715f7fb14c8c5a370343c1b11542c76",
+        "browser-BGdJOn2Q.js": "9697c7b6275a6013b405f7ceec67b9828845f9b913116e5ef598e7d571aa31fb",
+        "browser-CRV29Gx3.js": "66fcbee08becd7044bf61c7186bb34b19a07283207b4268cab82ac58c1462569",
+        "business-seed-BvQBDpCn.js": "83fd5c2f864bfb74c90b2bed2ca6837dd9f4476976d911249e93b289b875d0d8",
+        "catalogue-CEBdzA2p.js": "ed6ce408fedbb5f08608f577875ef9beb3a152b4caeef502a970a62fda160edf",
+        "catalogue-attributes-DREYutmu.js": "210d471048e54ed9ccf332b965acba55476343c31889032e228e6a1de73096ba",
+        "catalogue-card-GiYsUq0i.js": "24d0c822fd41dee270e57a2fa135cd7f443933d64799fe50dccaad38fe2dbc11",
+        "catalogue-taxonomy-CjLuHq0f.js": "e82caa5f3a25ab2fa4c47e40cf7ded1bf8200ff595dd276725f0cb776bf05f0c",
+        "categories-BNc4sjSh.js": "3f7b4dcaaa76939dd471b5a7d5f040b9433d0fb1f804cc30d71707214316ad9e",
+        "categories-Da17nAbn.js": "e3df15a3027a7ecaa45e856e2570fe8f5e39882381a0c9056a30f8af70e56e02",
+        "chart-ybTWp4re.js": "850a580b9e06637b52a2b11fae80506c2d58d9f0462382990fcff48a08aa3f4e",
+        "charts-j__wtXiy.js": "59e29b7febf6b6794d9998292562dc9af6167fb442565bbaa97d40b0636b2ab5",
+        "chevron-left-stXxTIDO.js": "ac6c4adafaaf04525668d5806b3e2cfdaeec9a86981aa9f1e1a6ebf943ba77cf",
+        "chevron-right-BTJNcrel.js": "5d300275d4b54a2a80b08cd53292a0319d22f42b9c008e7f5c0bdd6034e7b9a4",
+        "clock-O2J0hsFc.js": "8d382a30c65ead610d01355bf14a0fa050879460cfcd4c7e23fef2eea9e50231",
+        "clsx-DB0hHKMi.js": "c02db88e233e8727170f389eded16d86931efa576b4c1b0591df806eb7f24789",
+        "collections._slug-BxtYggiY.js": "0921062304accd5eedeaf05811d6ec166c63c8437d8ddcc0f46129e845336465",
+        "collections._slug-EiXbKeBT.js": "b5ad17521937731f50887c32e9b8fc01b1d217bcfbe6f87628f0cd8d2737e919",
+        "collections.index-ThIEN2l8.js": "1a2208f2e0d8cf1c5e9db4dd8a821cdb24fe67816f6a1a883c05bfd43f61c020",
+        "compose-editor-CRClzhOW.js": "dcbb16a903b64349b9396c6474ca6df63b60ed23de26107d1a2470a6f2c7cb60",
+        "config-BmsVoJub.js": "bca6340d411004ec83eb89e4f60365f235b0cc33a609431f25356d9e05c619f8",
+        "config-BwFkk8_A.js": "d750ab11db1f2fb175f06a52b943d06eff0a74f8305beb829260535711c08089",
+        "config-BxV2qAVs.js": "a97b22396e1af9e09f9a1b76482d7c12a27529415fd8e7a26530e361c97e7012",
+        "config-D5N6Luea.js": "a841a22ae756d00c2fcfee58cc23c13fa9533e7755c883171bfbf7bf8e0fa160",
+        "contact-cta-j_IbKQkH.js": "b942588f4d5c7d1da9f93614b18eb339c35bbb3f90a1e40d0efbc0a0bed385e6",
+        "contact-gelawV3v.js": "ef7c1b0017cc82dc46bd6adac9772d3b503bec46817ef60ba69232c98b8f20fd",
+        "content-adapter-BXVCYBQE.js": "52f41f3ae90cb3b46d3710645b547eddd227fca8e86eedcbd2ea877e73693f81",
+        "content-seo-BT7uKfqO.js": "b7afa294ba9be387779eae95e382272d1acc9baef5cb5a4deb3d0155f229aca0",
+        "context-Ch4c_-a9.js": "3cfb30ce1b1618781f2dbb2e84c8352006655e4c00e187373d0142b872bb39a6",
+        "cpanel-BzwWaN0I.js": "d2c0d6b50fdc388ad367b82f39c358b910b411850b813b886870fb2d9afb07cb",
+        "createLucideIcon-DQ_DsPyh.js": "e89146e0622cbe04e1c4237534bc687b6c5db54283e863d0b190a8237a134d32",
+        "dashboard-DzdX3F2C.js": "079a278b6c71ec913a126943668de08945a64bbae8830e8ea258c734e1da3a73",
+        "data-display-GtyNJXvc.js": "e9ce015528c4694f096ceed891e074bb850c755635ba571b317e4885594b34ac",
+        "data-table-CIblljUJ.js": "da864109c9dfbc4efe8c6b61ece3a28616bc5ba741d02b3306d3258368b0f53d",
+        "detail-C4HNXh-z.js": "92ce7e0e448a9f64876c9801cac9bfcb31e90d37984bd4f647cc12bfaada8729",
+        "detail-CWwW5wpD.js": "5434bbd518ddb2314f3576d230082edc526acfb343e03678d66d15a810ab7f17",
+        "detail-OoAXXuHX.js": "3f4cc7870eb2b7a09efb2770df94280ef516909271b567e44e9181a9b3d94a93",
+        "dist-CAZOEQo8.js": "b34b7245cc73387b1911ed959bbb78d83f6972ee992c4598cc7b5e4f4e91d892",
+        "dist-twdiUd65.js": "ecb87996994c11f4c0117bc55a1ec3d36bcf6d8a4e82adc8fb9c276678b45037",
+        "editor-BaNThlW_.js": "f282636dc7b4d08470115cfc0aec6ba7a0cdc7f8f47fa6120533e39e247645c6",
+        "editor-CpT5akZv.js": "37ebfbe3dc2df13d4d0b9c1813fe4ea775eb6f5f63e63429e1a0bd2172446e2b",
+        "editor-CtqLeibJ.js": "9bd163c0cf08934a72b4a258b7607e590f97498879413d0dbc59d94967cb28b4",
+        "entity-manager-D8R55jCx.js": "a840a08ba146a713a617090935b76dc7cab91f86dcd4620c458bbf8a5631ee11",
+        "errors-BHJpkq8U.js": "e4f86b9637f6c6b906e8e48066eade32a58be02c2d5ad313819eb711595be8d5",
+        "example-BAAi1WOe.js": "234df221bfe9643612a79f7bdfb98c891a24f60bbe764a81e95572c94fc28c09",
+        "eye-B8LeyJ_Q.js": "b189ac4c1d1d9e436c6643c932ba3458e17b9e0426dfa23a01e0c26cd83dfcd7",
+        "feedback-DDLVRS2-.js": "4060080be43208a4a74c8775bfbefeba2c0fd3bb6908c37a6a87d0ce12c369c6",
+        "fileRoute-9apCTb3w.js": "af681b5e9e3e74d74da2651311e2bd85d3151d7589059fdfa9adc81c41536e84",
+        "forms-DR2QB-Ih.js": "af8f72ba3dd0538949c356f4d52f832f47362f5cda0ebf3cf57086e6e3098bc9",
+        "global-search-CyNfowkD.js": "2e5733d96471fcfb30bf2b5b036ba29de73b9871f09d2c40d43b93fb0fbc88de",
+        "header-menu-DmodrrsZ.js": "3856a73bbb73b4b127d7c3ed0a0c4a662f0d0a9398b4f69a4d10aefadfcbc9a2",
+        "hero-desk-BbNxhM52.jpg": "18ff6588c120c84484d3d99af7ffaa023130acb46149954175ca6dc4177f3441",
+        "hooks-HxGPZbL2.js": "a4503bdc5989671f4668486d123ce58e1d934cb73ba589b0d43d4f5f523e0cbc",
+        "http-api-BjlNdN_R.js": "384ed4103a76f292005d87b6d88f0277139ad07a70934850065ebe23a5970f55",
+        "http-api-PIoyIxKv.js": "5a27df999287af2d135f460828c57c9e9bba072fdcbddf8b3754acd96e211824",
+        "illustrated-postcard-collection-Bd6UHtwJ.webp": "1c580ec32b02699383b740ad2c969308b80878ce845f927b0534edc7e32ae500",
+        "import-dialog-CmX9H0qb.js": "380750404a047498786b0a5c415b0654786db24bcc658802b38b98ec941ba113",
+        "inventory-Dj86Axht.js": "6d8260f300665e2a890790beae23133a5412fb88fd9bfc5242fd0473239493bd",
+        "jsx-runtime-LKYXHABd.js": "b70c9036493654fdb04792c9a15aaebc1639d5da606366eb2d1c61d137f4310a",
+        "lazy-image-D8rlSLBs.js": "e7002ae1db15af255e93e50c8011d9a0b821f93eb7fb172b131fdca737d30d93",
+        "lazyRouteComponent-DH2yb6Vx.js": "a58fe77f0891f3f9ea2146e893e676eae9d2fa8c9d2bd9f6d9f6117861a017d0",
+        "limits-k-fkjlXh.js": "0a6e0a142ceb2736706bf6c91839d1e5bc82c7460dbc4ebce7faad1ad50d0335",
+        "link-B2ckPWWk.js": "86a8d034acff4bdd7760ffa97922e9ebd430c1e128d4ddbc31a6c5569dac1ad4",
+        "list-AGolU2K1.js": "e955e57d044ae45ba6b91f02199e0d3b580fddeadc4cb3f3d13894c76d123ced",
+        "list-BVk0SL1M.js": "bfa18ea1e39c0c163846260da58cb7d185aa9f7f4ccf45a1a2ca2ad49af80fe0",
+        "media-BkM2tcGL.js": "bbe2cead50290f33bed89041b9b3ffeaa0d5b5e93b518825b8cf30a348c36419",
+        "media-image-DS3g_GP6.js": "2e43e8c7957ff8b27d2cb49debedee4ad6bdae3b39ecd0d53778d7310fcd91b3",
+        "media-picker-DG2wPwnB.js": "1a4ea153430d966c2733bb9982e7f024cd20a57b1d53a152b4cd8e3f57af2715",
+        "menu-DWe6dlSJ.js": "3b1f08976551f60cf339085c82bb0a6cab8e37e8fe2966294e8277c45c827304",
+        "modules-DPWSvRiH.js": "1c45c75a2632d80f4359dfdacf37e74b47838393e503a8c981ebb2271914ba18",
+        "navigation-Bcrq2PuO.js": "7111bfdc15edca8e7a48c7d4227c3eda820ff6a38b9891b5afbd61d53248100b",
+        "navigation-CiXg608q.js": "c5368f56bb0be3de188474d8d82bacd988a6df9cb927dc450f6021a037f3d815",
+        "navigation-Dxty0vti.js": "239421d8f5cbd5af185d57625ea3a42307bb5e0ae8f33bf48095f698d8ad3b27",
+        "not-found-i5RsCZif.js": "57d667bbd7d641de6b5996a24f079c309a620ddba01e59f53cde4a86f16390f0",
+        "overlays-sEF7h4-6.js": "52a3807a92314c0a221b39e1d2e405b76c4d3f30ae99df002f3b8a4370023cbd",
+        "page-DiRrrpiR.js": "890279cca14e9a951e8248365c1c8e9863ab5fa67a7177dd2e4a9fb1ea499eaa",
+        "page-shell-DD39foTN.js": "ce718677954641574126482ceff849b6e23056bf3554563c1de74b4b27d999ad",
+        "paper-placeholder-_Ii61hIi.js": "fbd1de1d90045baa4b82d312e9c26e019b2bb65021d9fd5e52beef43b44683ae",
+        "password-form-xNzola3b.js": "3977ff8aa7fc2f356758afddcac921be91c108bd4feb481a47a5ac88ca31723a",
+        "password-requirements-vXEXsTx8.js": "403a736a87d2c6c7c12b5ee441a440ef021319f47f012e8286d04fcc3f9c5e73",
+        "permissions-CYlBaaCk.js": "32cff3644ec08f1558a04773b7c7fdf1f2778798c77f106bdb499198162d33ce",
+        "plus-frE3nq94.js": "3253918653bd791b2c16f52bcfcda064c5dfab491d864d606a128d15a6d7b8ec",
+        "posts-BE6g_tOO.js": "b720ee618f5223c423acb73380eae6e58994979bb6ff6b7c4265c62c8a7e06e7",
+        "preference-form-B6N4Grqk.js": "a0da7c1a0537b6afe38db1618a42bc2d47264b6779359183411c0f1ddf2b1c37",
+        "preferences-N7CWch9s.js": "44a4169e2ce311ff1b18290be5855252316619732df12b6abfcabe89832d5d29",
+        "preload-helper-7y9sWmk5.js": "564eabb7e91110d437ceb9cb09dadea1e9bbbe5fcb5480b8d981c1a20d30f4fc",
+        "presentation-upgrade-UztLsdkr.js": "e3faafc229f332dde76f8276a817978fbc5a1369c9ace5171953191ca27b1c36",
+        "primitives-C-4MbTiY.js": "4e5d9425398c2838481dfea0f2620676b140c656b76e36454c125fa9eb7329b0",
+        "product-gallery-CD8FkkJv.js": "91bec2ef725b23cf88293a9dda1ece186693650ff0b3a4e13cbcbbb377ff534b",
+        "products._slug-C-0z9cFP.js": "b01b76935a52e61a16a316a50e6aa83c1cef476bd6180c2551b743aae108d2cc",
+        "products._slug-DX3CEJrW.js": "8471d375dcdc7efcf915a4b539abcfaa44ffa0dd0cbd73091ce8fd63dd703f0a",
+        "products.index-cgP7IK7q.js": "9cdb1bef0afed2fc3f618e8ade8cebee6e063745d601a2416dfb0f5e12e94999",
+        "profile-DlyHAOEj.js": "ec30b766b0ca7ff8c66d524c427c0dd0d7792ff9e58a507614d8d9961e1ff3b2",
+        "profile-avatar-C4uFjgTq.js": "e8a4126b34e3dce5d9ca281d797b3703f9404117b1e3ecd9744715f73fbe9dff",
+        "react-6o2P8s9C.js": "ed00cbf648c24a8708edcfe14cc30028c99c59c06637bebc80a61810af0d997e",
+        "record-editor-CIwI9JC1.js": "e7af2186af31c4befb3d6364ba9b39f624642472af03c1e1dc049650308abc3f",
+        "refresh-button-Dbwl355A.js": "33e9c626825febea6dbf460ddafb4abecdcce8770290a7c9ee5b13e31cf8b109",
+        "reports-ic7PomMu.js": "13481ae0b4ed85bca98f6768f568d247d014e6a1ed6e34451a9a63ba5bb54714",
+        "resolve-lXtU_bCp.js": "a28e7dc74079e67a64306531a5f9a041491d22c7862f0dc73c2ae1ebf43a19d3",
+        "rich-content-CGHRdgV-.js": "a29db1c4ea9169a64bbd90a24a51c6169b8d3327a2521756db4abd59d1202922",
+        "rich-content-view-sWEqHK0g.js": "bc84e88e5220571894508ee5e8a7482e6d0f93fe2a78c1a361b9430495f8bb96",
+        "rich-editor-BC--k2Nt.js": "477c48160fa696e96ce7c8546893cd18dee0f41779874e8cf84cacf50c619309",
+        "roles-CE8fKNvx.js": "1f852bd7c1d78a72de5ac30816c47dfccdfe04cd1873e478a070179999103322",
+        "rolldown-runtime-XKyaHtl9.js": "548d1dbf321e7d2ae804fcc158b588706a7c52f8ca175de1490c6ccb4dbe55b7",
+        "root-DLTE-HSj.js": "2eb1d17f334d79f5c2b7c68aa45a2b50b46a7b2416a9a0f5e7de6ff7f2430322",
+        "route-leaf-CCvikL6J.js": "f5e10feeca3f16a1780ef0f725a680756c26547af7df2c01ab6d75000b383ceb",
+        "routes-CF0PjSJC.js": "f63cb8f07e1e480e3dbae3ce3316f8708c798d1642355a6974967228e479a1bf",
+        "search-XDexSY2F.js": "12b9ef527ea311e5c50ba3d259e4af657c89ec09e034b9ab82401c47d663e8d6",
+        "seed-3gzGH_bi.js": "c1520f83fc465adf9fc6d1098ec7cd2dfd285d67c68718a4dfd211890363a289",
+        "seed-B5ehq8Qq.js": "9ed81093d363c2fff644dec30de1dbde89f5e1d96bac6ce853e2f1c00e55ac97",
+        "seed-DWtX3S3m.js": "06153e14dade5257b7598ad0d12260782b1008bc741dcc95bd1ad6fb3cc60b93",
+        "seed-DcMRqsa7.js": "bdc993d1956ee33a7054f9c8fa003368dc6221520bfd6421503c631d6db1bcbf",
+        "seed-DntjepEJ.js": "717f67640b2aeb7563e4ffbe579ef78dc3d75e683cc0083c02ce120e9a2948f1",
+        "seed-Dw-2kM-C.js": "9c544933b5d5ce9c50fda9a4069702f5e26d8e1f2e1fcc507feb28ea30a401da",
+        "seed-H83PZUZx.js": "95bb3658c1112a78e31c649f9f89409d9d525ef28638456a7e973fe4af0f99aa",
+        "seed-upgrade-lLZ0s0uw.js": "e59eb7b536e532e6ed6fba7d1bf50d7646906db2b9b03c7fc24db31210a49c09",
+        "seo-A7fqJ3NS.js": "dee0fbec2ef9fcc4cf91258282fc4a60344f39616367442f71d50dfeff11d85c",
+        "server-avatar-B4eUVdEK.js": "9ab8a776766e184dd18615dc2c89cf6a6f9d7cffaa59139507cf56814e78804d",
+        "server-hooks-CDR0kN1e.js": "aa404c1315efd3d642f43e8c3fb03c0414a9e7b210dacedeae46928506464d8f",
+        "service-DnnTZ68Q.js": "741416652a9828f85cef157d6eb40250fb01adc7225319e36ce7d6bc5390ee3a",
+        "site-footer-KchEgaKA.js": "8c58f7f96f48dbd3716063c3e68af721ca5ca22e28fb2a5500cb5447b018eee3",
+        "site-rkEY9wxC.js": "f02231a7d4338a54bf61d46108166c67404e2de41fe446a71ab1f14fa7101de4",
+        "sliders-horizontal-OocOlFoW.js": "a7c8cd9b72e3fbfe3c44c74e93ebe30c71b09e7def913ebede5a2c4ec2ef1716",
+        "slip-detail-DE2pc4Av.js": "b913eb4112170c3ffa389c47992be4f715fa5590543629befd0c2acd8d78f848",
+        "slip-editor-DJ17gbf_.js": "42195a620f6743daf2eef0663bdbebf141366632d923f037aff02d14f9c11215",
+        "slip-print-B30gPRxm.js": "7be6d483960e9953f5bb9623b8ff142d20530d1de5a8d3f80b8cf6f8fd87e757",
+        "slip-print-CD6GJ7qX.css": "56613b4a348118de8121bef2b13fcfde71fe150e20c6615d7bfa5273c2568392",
+        "slip-schema-DLPyb45M.js": "812571b5614e90528160865811d7bb0381d9849b2765972fcace3a6e1aae7075",
+        "slip-service-5Q2i_Xs5.js": "239d12386ec91e00e47ed710274aaca2b6cc62ae5bbd73c5dbadccb644a6b349",
+        "slips-LeBmvTaF.js": "5d481d6b36dca24280ece3ff3b7728ae9a3c12f3485280463943ef6fca61891c",
+        "stock-seed-BBhOa5f-.js": "29a10481dbca0aed75414c2bde54e9495c563d65c7cc6c5a653722ded7cac0f2",
+        "styles-O3xgh3Tb.css": "d94151c0d866d23a59c8d8a0e26d9fed294ee4f9442e01e763a1c442944e656a",
+        "taxonomy-seed-BHFXm2Zr.js": "f8e154576d3f4289086d124c311fb9d1e6c6627f25a3942630468b2eed986984",
+        "text-8HwggxP6.js": "8b76d1a50850716b4dd7deee674320f3447b4d29abf0d62a3218914307a145b3",
+        "types-BavDKGto.js": "986a5e315c4794b74d6650a55b0c95e71b77ab6f72feea9103516e41c9563c8f",
+        "unsaved-guard-BTf6LAmu.js": "8708aa6c4d2a6aca8ddaa7c9cbc5673edbadd399863b54c05b8116b679dd51a8",
+        "use-slip-route-C3NP2Q9X.js": "ef4e6a9b0f001775cf7514e999fe2a1929c90264aff561ca6639d90ab0b3978f",
+        "useInfiniteQuery-Bd9rolLb.js": "e1545ff94d5bd7e8224363e11f0616663e4edac6db1e4e78f847f646b91d1406",
+        "useMatch-CdNDX-xd.js": "da338a682a93044f4c66f27f5055cde269ece6ff029f65870092d86998896727",
+        "useMutation-BG6FYLBc.js": "4eac17ffb0fcb8e537666b0e4c5b5d680d51913c430b7ef22bc9752d3f062640",
+        "useNavigate-ClUIpI0K.js": "1f89c87432b3b53539a568be2a167fde4c46e2ec0d14971789293ba8efd83c7b",
+        "useParams-BWlyQYHX.js": "05cb3af70f3834d03a201a36de06e7e5f30c57469e6100da2dfadae5785cf8de",
+        "useRouter-Ccn2Ile0.js": "70f3a9dca0bca344a3907ade7c270b12935f024e1ec98da11a49023c89c64e6f",
+        "useSearch-Bj0uOIeM.js": "d46b2ccf87df23da0dd40e24f7561ee441238bec0b2713d3560123ab53da938e",
+        "useSelector-B9PyMYwx.js": "9de86c57dc3266f561269b5e92aad68414359f23d64b6e4f41121289f0d75c04",
+        "user-detail-DN2BL2V2.js": "5503887537688d3cbcf38b42ce1833369fd7281cad8b6acf9c53f765806a6a16",
+        "users-UvBPO3zr.js": "3d154789b4de8c35c3b33c8a43e0c1760faf8181c2f22f3453bb390ce1c1c4e2",
+        "utils-CBugVP-f.js": "cebb4c23186dc464f06231b7eac0a0f0d2ce4440266d77c00fe4688f64e46136",
+        "utils-DCvbpOtd.js": "7eaa38dec4d3f0d1527d643f0f3150b2297069cde8a81548376a463ccb1f0631",
+        "visitor-runtime-CJa_27eG.js": "7f38da52eb0840a2a97dbc6f644effdd41ad0df3b2864c57530ecef8421226e8",
+        "visitors-FKwAOkN2.js": "b9149d8bdfeb15ab91b9e5eabd5822e1ad55605523c4c7bab16bd356725cc673",
+        "void-slip-vpVHsvv7.js": "85a3c6f128f99970b95f54b8bc73f72067c471ddbfd380166ced296887ce18d4",
+        "watercolor-notebook-collection-mf78KQJx.webp": "4a8d4f0e54ab364c3576c4d4c9895b214ca0c1716df609678181a74ab60052ed",
+        "with-selector-DCkb4G3s.js": "40146d2516d7a3d7a25e68e106f2892105968583e8132679fedf838af5cb9334",
+        "x-C4xgeZwU.js": "66ed95798e9d54ea8269f8f8ebc1ae04cd95588639a388d4140710458dc08efb"
+      },
+      "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db",
+      "routes": [
+        "/",
+        "/products",
+        "/products/notebooks",
+        "/products/bun-bo-hue-notebook",
+        "/collections",
+        "/collections/explore-vietnam",
+        "/blog",
+        "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+        "/about",
+        "/contact"
+      ]
+    }
+  ],
+  "settings": {
+    "deterministic": true,
+    "clock": "install/pauseAt/runFor 50ms steps",
+    "css": "CDP playbackRate 0 + per-animation virtual elapsed time",
+    "cache": "disabled",
+    "network": "loopback and hashed local replay only",
+    "resourceManifestSha256": "d1648d6051a49e4c08ab10772ae687905b131733a2f1e05e16cc3a974382720b",
+    "browser": "156.0.8078.4",
+    "executableSha256": "377a9fc07b495c3b8d0ab8ec1fdfd153641759f9756fea34d8dfce4de82f5025",
+    "fontsSha256": "e657ada7fe84f702cc19d420410b7fd88a5331b5dd708ecb4cc03fc2a9b0624b",
+    "motion": "no-preference",
+    "masks": [],
+    "tolerance": 0
+  },
+  "manifest": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/manifest.json",
+  "manifestSha256": "1f70c93f5b624cc72452feb69cf72b5c76877a0ecb1ba84fd3f0dac38e1e60fd",
+  "sideBySide": [
+    {
+      "path": "/products",
+      "device": "desktop",
+      "frames": [
+        {
+          "label": "scroll-1",
+          "differingPixels": 12127,
+          "bounds": {
+            "left": 1025,
+            "top": 737,
+            "right": 1133,
+            "bottom": 848
+          }
+        }
+      ],
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/01-desktop-cold/side-by-side.webm",
+      "sha256": "c12bc97fbbe1632cf53a4f25cdf52ad4df8834d618f72fb1831b238e1c990f68",
+      "timing": "native recording PTS, equal playback start; no speed changes"
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "frames": [
+        {
+          "label": "scroll-1",
+          "differingPixels": 28,
+          "bounds": {
+            "left": 1047,
+            "top": 848,
+            "right": 1074,
+            "bottom": 848
+          }
+        }
+      ],
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/02-desktop-cold/side-by-side.webm",
+      "sha256": "a0025546e5822c41ef2b3b389e6ab5539d6e63252a4c1f0e707a006551d053ac",
+      "timing": "native recording PTS, equal playback start; no speed changes"
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "frames": [
+        {
+          "label": "scroll-1",
+          "differingPixels": 19494,
+          "bounds": {
+            "left": 1037,
+            "top": 737,
+            "right": 1310,
+            "bottom": 848
+          }
+        }
+      ],
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/05-desktop-cold/side-by-side.webm",
+      "sha256": "a1d068fdea6ad9ac23b437918493e2bfa8c1d29952919f75becbbc1212f6ef3e",
+      "timing": "native recording PTS, equal playback start; no speed changes"
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "frames": [
+        {
+          "label": "scroll-0.65",
+          "differingPixels": 1444,
+          "bounds": {
+            "left": 149,
+            "top": 730,
+            "right": 186,
+            "bottom": 767
+          }
+        },
+        {
+          "label": "scroll-1",
+          "differingPixels": 1444,
+          "bounds": {
+            "left": 149,
+            "top": 303,
+            "right": 186,
+            "bottom": 340
+          }
+        }
+      ],
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/09-desktop-cold/side-by-side.webm",
+      "sha256": "46780a4092a4317e53255234786d4947628f6457fd67bdc3151d5a1e97130618",
+      "timing": "native recording PTS, equal playback start; no speed changes"
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "frames": [
+        {
+          "label": "scroll-0.3",
+          "differingPixels": 874,
+          "bounds": {
+            "left": 56,
+            "top": 673,
+            "right": 78,
+            "bottom": 710
+          }
+        }
+      ],
+      "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/09-mobile-cold/side-by-side.webm",
+      "sha256": "4a43817172ece1b40deadf6b4626eea14ac25b3fd39547af201e712bf0f45503",
+      "timing": "native recording PTS, equal playback start; no speed changes"
+    }
+  ],
+  "cases": [
+    {
+      "path": "/",
+      "device": "desktop",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 12,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [
+        {
+          "role": "baseline",
+          "knownBaseline": true
+        },
+        {
+          "role": "candidate",
+          "knownBaseline": true
+        }
+      ],
+      "blockers": []
+    },
+    {
+      "path": "/",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 12,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [
+        {
+          "role": "baseline",
+          "knownBaseline": true
+        },
+        {
+          "role": "candidate",
+          "knownBaseline": true
+        }
+      ],
+      "blockers": []
+    },
+    {
+      "path": "/products",
+      "device": "desktop",
+      "controlVerdict": "NEEDS_VIDEO_REVIEW",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 9,
+      "differences": [
+        {
+          "label": "scroll-1",
+          "differingPixels": 12127,
+          "maxChannelDelta": 205,
+          "needsVideoReview": true,
+          "bounds": {
+            "left": 1025,
+            "top": 737,
+            "right": 1133,
+            "bottom": 848
+          },
+          "screenshots": [
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/01-desktop-cold/baseline-scroll-1.png",
+              "sha256": "c537e2f61cb87421f87d19833e89c6d50c7fd0055dd8703b7a3704e8101abb9e"
+            },
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/01-desktop-cold/candidate-scroll-1.png",
+              "sha256": "69ad37f11fb45d684fe27ac168cf24c0ad8f39df7a6b2cce1278fb48b8a065e0"
+            }
+          ]
+        }
+      ],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/products",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 9,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "desktop",
+      "controlVerdict": "NEEDS_VIDEO_REVIEW",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 9,
+      "differences": [
+        {
+          "label": "scroll-1",
+          "differingPixels": 28,
+          "maxChannelDelta": 197,
+          "needsVideoReview": true,
+          "bounds": {
+            "left": 1047,
+            "top": 848,
+            "right": 1074,
+            "bottom": 848
+          },
+          "screenshots": [
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/02-desktop-cold/baseline-scroll-1.png",
+              "sha256": "c173ca39e426aaf23dfbb94247840620c49c5873196bedf20674f88025a5c97c"
+            },
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/02-desktop-cold/candidate-scroll-1.png",
+              "sha256": "a4fa1dc04ea891b7ef5b5264576bc85c638ca86420ff49251dd346891cd24191"
+            }
+          ]
+        }
+      ],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/products/notebooks",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 9,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "desktop",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 11,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 11,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/collections",
+      "device": "desktop",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/collections",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "desktop",
+      "controlVerdict": "NEEDS_VIDEO_REVIEW",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 9,
+      "differences": [
+        {
+          "label": "scroll-1",
+          "differingPixels": 19494,
+          "maxChannelDelta": 205,
+          "needsVideoReview": true,
+          "bounds": {
+            "left": 1037,
+            "top": 737,
+            "right": 1310,
+            "bottom": 848
+          },
+          "screenshots": [
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/05-desktop-cold/baseline-scroll-1.png",
+              "sha256": "e7ce17699ccb54439bf37bd4298dc8fde9f36bcfa180d4e534dcd3edd9e41873"
+            },
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/05-desktop-cold/candidate-scroll-1.png",
+              "sha256": "ac7b74262ac6b0e3897cdb42e0f7a6ae1ab33097568197ccad43ec3623a91228"
+            }
+          ]
+        }
+      ],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 9,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/blog",
+      "device": "desktop",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/blog",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "desktop",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [],
+      "unapprovedErrors": [
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        }
+      ],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [],
+      "unapprovedErrors": [
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "baseline",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        },
+        {
+          "role": "candidate",
+          "type": "console",
+          "message": "Failed to load resource: net::ERR_UNKNOWN_URL_SCHEME"
+        }
+      ],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/about",
+      "device": "desktop",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/about",
+      "device": "mobile",
+      "controlVerdict": "ZERO",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/contact",
+      "device": "desktop",
+      "controlVerdict": "NEEDS_VIDEO_REVIEW",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [
+        {
+          "label": "scroll-0.65",
+          "differingPixels": 1444,
+          "maxChannelDelta": 229,
+          "needsVideoReview": true,
+          "bounds": {
+            "left": 149,
+            "top": 730,
+            "right": 186,
+            "bottom": 767
+          },
+          "screenshots": [
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/09-desktop-cold/baseline-scroll-0.65.png",
+              "sha256": "5283883e8c0d1ba4d22e3d28da1301b8d09723bbe746988e29dc4023a682e164"
+            },
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/09-desktop-cold/candidate-scroll-0.65.png",
+              "sha256": "63ada1b334bfce1274f2ce0e534216cd14d1aa9407ae7bf11b86484bddd17e8e"
+            }
+          ]
+        },
+        {
+          "label": "scroll-1",
+          "differingPixels": 1444,
+          "maxChannelDelta": 229,
+          "needsVideoReview": true,
+          "bounds": {
+            "left": 149,
+            "top": 303,
+            "right": 186,
+            "bottom": 340
+          },
+          "screenshots": [
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/09-desktop-cold/baseline-scroll-1.png",
+              "sha256": "c228cdb010fac83a66e9036238d2277cef667623dc567810939b86c5391505e8"
+            },
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/09-desktop-cold/candidate-scroll-1.png",
+              "sha256": "b5aba01287c249192211f3e8da5952ed3bed31a4333d7777a9a1c31634af8482"
+            }
+          ]
+        }
+      ],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    },
+    {
+      "path": "/contact",
+      "device": "mobile",
+      "controlVerdict": "NEEDS_VIDEO_REVIEW",
+      "branchVerdict": "NOT_RUN_STRICT_ZERO_GATE",
+      "frames": 8,
+      "differences": [
+        {
+          "label": "scroll-0.3",
+          "differingPixels": 874,
+          "maxChannelDelta": 229,
+          "needsVideoReview": true,
+          "bounds": {
+            "left": 56,
+            "top": 673,
+            "right": 78,
+            "bottom": 710
+          },
+          "screenshots": [
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/09-mobile-cold/baseline-scroll-0.3.png",
+              "sha256": "17f0153ab6983b67c1d17bfa5f0b367489bbeac80a9fed03d18eadb0dbd812e0"
+            },
+            {
+              "file": "/home/ubuntu/repos/wt-seo-audit/.superpowers/sdd/2026-11-29-seo-performance/task-8-clock-control-final/populated/control/09-mobile-cold/candidate-scroll-0.3.png",
+              "sha256": "0969671965e593b51d3f77a6c56d1317bf9b9ec8f7e57e7635506f22e3bf282e"
+            }
+          ]
+        }
+      ],
+      "unapprovedErrors": [],
+      "snapshotErrors": [],
+      "blockers": []
+    }
+  ]
+}

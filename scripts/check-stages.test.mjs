@@ -3,14 +3,19 @@ import { test } from "node:test";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { STAGES, E2E_SUITES, assertSiteBuild, selectStages } from "./check.mjs";
+import { STAGES, E2E_SUITES, DEFAULT_E2E_SUITES, assertSiteBuild, selectStages } from "./check.mjs";
 
-test("no arguments selects every stage and every browser suite in order", () => {
+test("no arguments selects every stage and automatic browser suite in order", () => {
   assert.deepEqual(STAGES, ["static", "admin", "blank-site", "backend", "e2e"]);
-  assert.deepEqual(selectStages([]), { stages: STAGES, suites: E2E_SUITES });
+  assert.deepEqual(selectStages([]), { stages: STAGES, suites: DEFAULT_E2E_SUITES });
+  assert.ok(!DEFAULT_E2E_SUITES.includes("seo-parity"));
+  assert.deepEqual(selectStages(["e2e", "seo-parity"]), {
+    stages: ["e2e"],
+    suites: ["seo-parity"],
+  });
 });
 test("a stage argument selects only that stage", () => {
-  assert.deepEqual(selectStages(["admin"]), { stages: ["admin"], suites: E2E_SUITES });
+  assert.deepEqual(selectStages(["admin"]), { stages: ["admin"], suites: DEFAULT_E2E_SUITES });
   assert.deepEqual(selectStages(["e2e", "profile"]), { stages: ["e2e"], suites: ["profile"] });
 });
 test("unknown or misplaced arguments are rejected instead of running nothing", () => {

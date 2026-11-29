@@ -1,0 +1,617 @@
+import { createHash } from "node:crypto";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { resolve, join, dirname } from "node:path";
+import { execFileSync } from "node:child_process";
+import { parseArgs } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
+import { PNG } from "pngjs";
+import { chromium, devices } from "playwright";
+import { isMain } from "./runtime.mjs";
+
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const epoch = new Date("2026-11-29T12:00:00Z");
+const duplicate = "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook";
+const aborted = "Transition was aborted because of invalid state. Animation start failed";
+const snapshot = "Transition was aborted because of invalid state. Snapshot capture failed";
+
+export function classifyBaselineErrors(path, errors, snapshotReproduced = false) {
+  const result = errors.map((error) => ({ ...error, knownBaseline: false }));
+  if (path !== "/") return result;
+  for (const role of ["baseline", "candidate"]) {
+    const consoles = result.filter(
+      (error) => error.role === role && error.type === "console" && error.message === duplicate,
+    );
+    const failures = result.filter(
+      (error) =>
+        error.role === role &&
+        error.type === "pageerror" &&
+        (error.message === aborted || (snapshotReproduced && error.message === snapshot)),
+    );
+    for (let i = 0; i < Math.min(consoles.length, failures.length); i++)
+      consoles[i].knownBaseline = failures[i].knownBaseline = true;
+  }
+  return result;
+}
+
+export function compareFrames(beforePng, afterPng) {
+  const a = PNG.sync.read(beforePng),
+    b = PNG.sync.read(afterPng);
+  if (a.width !== b.width || a.height !== b.height) throw new Error("Frame dimensions differ");
+  let differingPixels = 0,
+    maxChannelDelta = 0;
+  for (let pixel = 0; pixel < a.data.length; pixel += 4) {
+    let changed = false;
+    for (let channel = 0; channel < 4; channel++) {
+      const delta = Math.abs(a.data[pixel + channel] - b.data[pixel + channel]);
+      if (delta) changed = true;
+      maxChannelDelta = Math.max(maxChannelDelta, delta);
+    }
+    if (changed) differingPixels++;
+  }
+  return { differingPixels, maxChannelDelta };
+}
+
+export function differenceBounds(beforePng, afterPng) {
+  const a = PNG.sync.read(beforePng),
+    b = PNG.sync.read(afterPng);
+  if (a.width !== b.width || a.height !== b.height) throw new Error("Frame dimensions differ");
+  let left = a.width,
+    top = a.height,
+    right = -1,
+    bottom = -1;
+  for (let y = 0; y < a.height; y++)
+    for (let x = 0; x < a.width; x++) {
+      const offset = (y * a.width + x) * 4;
+      if ([0, 1, 2, 3].some((channel) => a.data[offset + channel] !== b.data[offset + channel])) {
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+    }
+  return right < 0 ? null : { left, top, right, bottom };
+}
+
+export function mapOnlyDifference(bounds, before, after) {
+  if (!bounds) return false;
+  return before.some((box) =>
+    after.some(
+      (other) =>
+        JSON.stringify(box) === JSON.stringify(other) &&
+        bounds.left >= box.x &&
+        bounds.top >= box.y &&
+        bounds.right < box.x + box.width &&
+        bounds.bottom < box.y + box.height,
+    ),
+  );
+}
+
+function localOrigin(value) {
+  const url = new URL(value);
+  if (
+    !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
+    !["http:", "https:"].includes(url.protocol)
+  )
+    throw new Error("Evidence capture is loopback-only; no production requests permitted");
+  return url.origin;
+}
+
+async function seek(page) {
+  return page.evaluate(() => {
+    const now = performance.now();
+    window.__seoAnimationOrigins ??= new WeakMap();
+    return document.getAnimations().map((animation) => {
+      if (!window.__seoAnimationOrigins.has(animation))
+        window.__seoAnimationOrigins.set(animation, now);
+      animation.pause();
+      animation.currentTime = now - window.__seoAnimationOrigins.get(animation);
+      const end = animation.effect.getComputedTiming().endTime;
+      if (Number.isFinite(end) && animation.currentTime >= end) animation.finish();
+      return {
+        name: animation.animationName ?? animation.transitionProperty,
+        currentTime: animation.currentTime,
+      };
+    });
+  });
+}
+
+async function observation(page) {
+  return page.evaluate(() => ({
+    timeMs: performance.now(),
+    scrollY,
+    fonts: document.fonts.status,
+    maps: [...document.querySelectorAll('iframe[src*="google.com/maps"]')].map((node) => {
+      const box = node.getBoundingClientRect();
+      return {
+        src: node.src,
+        x: Math.floor(box.x),
+        y: Math.floor(box.y),
+        width: Math.ceil(box.width),
+        height: Math.ceil(box.height),
+      };
+    }),
+    images: [...document.images].map((image) => ({
+      src: new URL(image.currentSrc || image.src, location.href).pathname,
+      complete: image.complete,
+      width: image.naturalWidth,
+    })),
+    effects: [
+      ...document.querySelectorAll(
+        '.reveal,.reveal-paper,.animate-word,.tilt,.cursor-zoom-in,[style*="clip-path"],[style*="translate3d"]',
+      ),
+    ].map((node) => ({
+      class: node.className,
+      transform: getComputedStyle(node).transform,
+      opacity: getComputedStyle(node).opacity,
+      clipPath: getComputedStyle(node).clipPath,
+    })),
+  }));
+}
+
+export async function captureSeoEvidence({
+  baselineUrl,
+  candidateUrl,
+  output,
+  resourceManifest,
+  onlyRoutes,
+  control,
+  deterministic = true,
+  stopOnFailure = false,
+}) {
+  const origins = [localOrigin(baselineUrl), localOrigin(candidateUrl)];
+  if (!resourceManifest)
+    throw new Error("A local resource manifest is required; live network is forbidden");
+  const sources = await Promise.all(
+    origins.map(async (origin) => {
+      const response = await fetch(origin + "/__seo-evidence.json");
+      if (!response.ok) throw new Error("Missing local fixture/source identity");
+      return response.json();
+    }),
+  );
+  if (
+    sources.some(
+      (source) =>
+        !/^[a-f0-9]{40}$/.test(source.sourceSha) ||
+        !source.fixtureId ||
+        source.routes?.length !== 10,
+    )
+  )
+    throw new Error("Expected pinned sources and ten real fixture routes");
+  if (
+    sources[0].fixtureId !== sources[1].fixtureId ||
+    JSON.stringify(sources[0].routes) !== JSON.stringify(sources[1].routes)
+  )
+    throw new Error("Fixture data/routes must match");
+  const replayBytes = await readFile(resourceManifest),
+    replay = JSON.parse(replayBytes);
+  const resources = new Map(replay.resources.map((resource) => [resource.key, resource]));
+  const rpcFixtures = new Map();
+  for (const resource of replay.resources) {
+    const url = resource.key.split(" ")[1];
+    if (new URL(url).pathname.startsWith("/$rpc/") && !rpcFixtures.has(url))
+      rpcFixtures.set(url, resource);
+  }
+  await mkdir(output);
+  const browser = await chromium.launch({ headless: true });
+  const manifest = {
+    version: 2,
+    sources,
+    measuredAt: new Date().toISOString(),
+    settings: {
+      deterministic,
+      clock: "install/pauseAt/runFor 50ms steps",
+      css: "CDP playbackRate 0 + per-animation virtual elapsed time",
+      cache: "disabled",
+      network: "loopback and hashed local replay only",
+      resourceManifestSha256: hash(replayBytes),
+      browser: browser.version(),
+      executableSha256: hash(await readFile(chromium.executablePath())),
+      fontsSha256: hash(execFileSync("fc-list")),
+      motion: "no-preference",
+      masks: [],
+      tolerance: 0,
+    },
+    resources: [],
+    cases: [],
+    status: "BLOCKED",
+  };
+  const images = new Map();
+  const persist = () =>
+    writeFile(join(output, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  try {
+    for (const [routeIndex, path] of sources[0].routes.entries()) {
+      if (onlyRoutes && !onlyRoutes.includes(path)) continue;
+      for (const device of ["desktop", "mobile"]) {
+        const directory = join(output, `${String(routeIndex).padStart(2, "0")}-${device}-cold`);
+        await mkdir(directory);
+        const entry = {
+          path,
+          device,
+          scenario: "cold",
+          frames: [],
+          videos: [],
+          errors: [],
+          blockers: [],
+        };
+        manifest.cases.push(entry);
+        const contexts = [],
+          pages = [],
+          pending = new Set();
+        const together = (fn) => Promise.all(pages.map(fn));
+        const drain = async () => {
+          for (let attempt = 0; attempt < 400; attempt++) {
+            if (!pending.size) {
+              await delay(40);
+              if (!pending.size) return;
+            }
+            await delay(25);
+          }
+          throw new Error("Offline resource requests did not settle");
+        };
+        const advance = async (ms) => {
+          if (!deterministic) {
+            await delay(ms);
+            return;
+          }
+          for (let elapsed = 0; elapsed < ms; elapsed += 50) {
+            await together((page) => page.clock.runFor(Math.min(50, ms - elapsed)));
+            await delay(20);
+            await drain();
+            await together(seek);
+          }
+        };
+        const shot = async (label) => {
+          await drain();
+          if (deterministic) await together(seek);
+          const frames = await together(async (page, index) => {
+            const file = join(directory, `${index ? "candidate" : "baseline"}-${label}.png`);
+            const observed = await observation(page);
+            const bytes = await page.screenshot({
+              path: file,
+              animations: "allow",
+              caret: "initial",
+            });
+            return { file, observed, sha256: hash(bytes), bytes };
+          });
+          const bounds = differenceBounds(frames[0].bytes, frames[1].bytes);
+          const controlFrame = control?.cases
+            .find((item) => item.path === path && item.device === device)
+            ?.frames.find((frame) => frame.label === label);
+          const needsVideoReview =
+            !!bounds &&
+            mapOnlyDifference(bounds, frames[0].observed.maps, frames[1].observed.maps) &&
+            (sources[0].sourceSha === sources[1].sourceSha ||
+              controlFrame?.needsVideoReview === true);
+          entry.frames.push({
+            label,
+            bounds,
+            needsVideoReview,
+            reviewEffect: needsVideoReview
+              ? "Google Maps native tile/canvas presentation; raw whole-frame mismatch retained, no numeric pass"
+              : null,
+            ...compareFrames(frames[0].bytes, frames[1].bytes),
+            screenshots: frames.map(({ bytes: _bytes, ...frame }) => frame),
+          });
+        };
+        try {
+          for (const [index, role] of ["baseline", "candidate"].entries()) {
+            const size =
+              device === "mobile" ? { width: 390, height: 844 } : { width: 1440, height: 1000 };
+            const context = await browser.newContext({
+              ...(device === "mobile" ? devices["Pixel 7"] : {}),
+              viewport: size,
+              deviceScaleFactor: 1,
+              reducedMotion: "no-preference",
+              locale: "vi-VN",
+              timezoneId: "Asia/Ho_Chi_Minh",
+              serviceWorkers: "block",
+              recordVideo: { dir: directory, size },
+            });
+            contexts.push(context);
+            await context.addInitScript(() =>
+              Object.defineProperty(Navigator.prototype, "doNotTrack", { get: () => "1" }),
+            );
+            await context.route("**/*", async (route) => {
+              try {
+                const request = route.request(),
+                  url = new URL(request.url());
+                if (url.origin === origins[index]) {
+                  if (request.resourceType() !== "image") return route.continue();
+                  const key = url.pathname + url.search;
+                  if (!images.has(key))
+                    images.set(
+                      key,
+                      (async () => {
+                        const response = await fetch(origins[0] + key, { redirect: "error" });
+                        if (!response.ok) throw new Error("Missing shared image fixture: " + key);
+                        const body = Buffer.from(await response.arrayBuffer());
+                        manifest.resources.push({
+                          key,
+                          sha256: hash(body),
+                          status: response.status,
+                        });
+                        return {
+                          status: response.status,
+                          contentType:
+                            response.headers.get("content-type") ?? "application/octet-stream",
+                          body,
+                        };
+                      })(),
+                    );
+                  return await route.fulfill(await images.get(key));
+                }
+                const key = request.method() + " " + url.href + " " + (request.postData() ?? "");
+                const resource = rpcFixtures.get(url.href) ?? resources.get(key);
+                if (!resource || !/^[a-f0-9]{64}$/.test(resource.sha256))
+                  throw new Error("No offline fixture for " + url.origin + url.pathname);
+                const body = await readFile(
+                  join(dirname(resourceManifest), "resources", resource.sha256),
+                );
+                if (hash(body) !== resource.sha256)
+                  throw new Error("Offline resource hash mismatch");
+                const headers = { ...resource.headers };
+                for (const name of ["content-length", "content-encoding", "transfer-encoding"])
+                  delete headers[name];
+                await route.fulfill({ status: resource.status, headers, body });
+              } catch (error) {
+                entry.blockers.push(error.message);
+                await route.abort().catch(() => {});
+              }
+            });
+            const page = await context.newPage();
+            pages.push(page);
+            page.on("request", (request) => pending.add(request));
+            for (const event of ["requestfinished", "requestfailed"])
+              page.on(event, (request) => pending.delete(request));
+            for (const type of ["pageerror", "console"])
+              page.on(type, (event) => {
+                const message =
+                  type === "pageerror"
+                    ? event.message
+                    : event.type() === "error"
+                      ? event.text()
+                      : null;
+                if (message) entry.errors.push({ role, type, message });
+              });
+            const cdp = await context.newCDPSession(page);
+            await cdp.send("Network.enable");
+            await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+            if (deterministic) {
+              await page.clock.install({ time: new Date(epoch.getTime() - 1000) });
+              await page.clock.pauseAt(epoch);
+              await cdp.send("Animation.enable");
+              await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+            } else await page.clock.setSystemTime(epoch);
+          }
+          await together((page, index) =>
+            page.goto(origins[index] + path, { waitUntil: "load", timeout: 45000 }),
+          );
+          await drain();
+          await together((page) => page.locator("main").first().waitFor());
+          await together((page) => page.evaluate(() => document.fonts.ready));
+          await shot("initial");
+          await advance(2800);
+          await shot("settled");
+          if (path === "/") {
+            await advance(2700);
+            await shot("hero-cycle-5500");
+            await advance(900);
+            await shot("hero-crossfade-900");
+            await advance(900);
+            await shot("hero-crossfade-1800");
+          }
+          for (const fraction of [0.3, 0.65, 1]) {
+            const y = await pages[0].evaluate(
+              (fraction) =>
+                Math.round((document.documentElement.scrollHeight - innerHeight) * fraction),
+              fraction,
+            );
+            await together((page) =>
+              page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y),
+            );
+            await advance(1200);
+            await shot("scroll-" + fraction);
+          }
+          if (device === "mobile" && path === "/products/bun-bo-hue-notebook") {
+            await together((page) =>
+              page
+                .locator('button:has(img[style*="view-transition-name"])')
+                .filter({ visible: true })
+                .first()
+                .dispatchEvent("click"),
+            );
+            await advance(600);
+            await shot("gallery-open");
+          }
+          for (const selector of [".tilt", ".cursor-zoom-in"]) {
+            const visible = (page) => page.locator(selector).filter({ visible: true }).first();
+            if (!(await visible(pages[0]).count())) continue;
+            const y = await visible(pages[0]).evaluate(
+              (node) => node.getBoundingClientRect().top + scrollY - 100,
+            );
+            await together((page) =>
+              page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y),
+            );
+            await advance(1200);
+            const box = await visible(pages[0]).boundingBox();
+            if (device === "mobile" && selector === ".cursor-zoom-in") {
+              await together((page) =>
+                page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height * 0.6),
+              );
+              await advance(100);
+              await together((page) =>
+                page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height * 0.6),
+              );
+            } else
+              await together((page) =>
+                page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6),
+              );
+            await advance(600);
+            await shot(selector === ".tilt" ? "tilt" : "magnifier");
+            if (selector === ".cursor-zoom-in" && device === "desktop") {
+              await together((page) => page.mouse.wheel(0, -160));
+              await advance(300);
+              await shot("magnifier-scroll");
+            }
+          }
+          if (await pages[0].locator('[role="dialog"]').count()) {
+            await together((page) => page.keyboard.press("Escape"));
+            await advance(300);
+          }
+          await together(async (page) => {
+            await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+            await page.keyboard.press("Tab");
+          });
+          await advance(300);
+          await shot("focus");
+          const destination = path === "/about" ? "/products" : "/about";
+          await together((page) =>
+            page
+              .locator(`a[href="${destination}"]`)
+              .filter({ visible: true })
+              .first()
+              .dispatchEvent("click", { button: 0 }),
+          );
+          await drain();
+          await advance(1800);
+          await together((page) =>
+            page.waitForURL((url) => url.pathname === destination, { timeout: 5000 }),
+          );
+          await shot("spa-" + destination.slice(1));
+          await together((page) => page.goBack({ waitUntil: "domcontentloaded" }));
+          await drain();
+          await advance(1800);
+          await together((page) =>
+            page.waitForURL((url) => url.pathname === path, { timeout: 5000 }),
+          );
+          await shot("history-back");
+        } catch (error) {
+          entry.blockers.push(error.stack ?? error.message);
+        } finally {
+          const videos = pages.map((page) => page.video());
+          await Promise.all(contexts.map((context) => context.close()));
+          entry.videos = await Promise.all(
+            videos.map(async (video, index) => {
+              const file = await video.path();
+              return {
+                role: index ? "candidate" : "baseline",
+                file,
+                sha256: hash(await readFile(file)),
+              };
+            }),
+          );
+          const mainControl = control?.cases.find(
+            (item) => item.path === path && item.device === device,
+          );
+          const reproduced =
+            mainControl ?? (sources[0].sourceSha === sources[1].sourceSha ? entry : null);
+          const snapshotReproduced =
+            !!reproduced &&
+            ["baseline", "candidate"].every((role) =>
+              reproduced.errors.some((error) => error.role === role && error.message === snapshot),
+            );
+          entry.errors = classifyBaselineErrors(path, entry.errors, snapshotReproduced);
+          entry.snapshotReproducedOnMain = snapshotReproduced;
+          entry.pixelVerdict =
+            entry.frames.length &&
+            entry.frames.every((frame) => !frame.differingPixels || frame.needsVideoReview) &&
+            !entry.blockers.length
+              ? entry.frames.some((frame) => frame.needsVideoReview)
+                ? "NEEDS_VIDEO_REVIEW"
+                : "ZERO"
+              : "DIFFERENT_OR_BLOCKED";
+          entry.verdict =
+            entry.pixelVerdict === "ZERO" && entry.errors.every((error) => error.knownBaseline)
+              ? "PIXELS_MATCH_VIDEO_REVIEW_REQUIRED"
+              : "BLOCKED";
+          await persist();
+          console.log(
+            `SEO_PARITY ${path} ${device}: ${entry.pixelVerdict}; ${entry.frames.length} pairs; differences ${entry.frames
+              .filter((frame) => frame.differingPixels)
+              .map((frame) => frame.label + ":" + frame.differingPixels)
+              .join(",")}; blockers ${entry.blockers.length}`,
+          );
+        }
+        if (stopOnFailure && !["ZERO", "NEEDS_VIDEO_REVIEW"].includes(entry.pixelVerdict))
+          throw new Error("Main-to-main control failed: " + path + " " + device);
+      }
+    }
+  } finally {
+    await browser.close();
+    await persist();
+  }
+  manifest.status =
+    manifest.cases.length &&
+    manifest.cases.every((entry) => ["ZERO", "NEEDS_VIDEO_REVIEW"].includes(entry.pixelVerdict))
+      ? manifest.cases.some((entry) => entry.pixelVerdict === "NEEDS_VIDEO_REVIEW")
+        ? "AUTOMATED_ZERO_MAP_VIDEO_REVIEW_REQUIRED"
+        : "ZERO_PIXELS_VIDEO_REVIEW_REQUIRED"
+      : "BLOCKED";
+  await persist();
+  return manifest;
+}
+
+export async function pairEvidenceVideos(videos, output) {
+  if (videos.length !== 2) throw new Error("A baseline/candidate video pair is required");
+  execFileSync(
+    "ffmpeg",
+    [
+      "-v",
+      "error",
+      "-i",
+      videos[0].file,
+      "-i",
+      videos[1].file,
+      "-filter_complex",
+      "[0:v]setpts=PTS-STARTPTS[b];[1:v]setpts=PTS-STARTPTS[c];[b][c]hstack=shortest=1[v]",
+      "-map",
+      "[v]",
+      "-c:v",
+      "libvpx-vp9",
+      "-deadline",
+      "realtime",
+      "-cpu-used",
+      "8",
+      "-threads",
+      "2",
+      "-b:v",
+      "2M",
+      "-an",
+      output,
+    ],
+    { timeout: 120000 },
+  );
+  return {
+    file: output,
+    sha256: hash(await readFile(output)),
+    timing: "native recording PTS, equal playback start; no speed changes",
+  };
+}
+
+if (isMain(import.meta.url)) {
+  const { values } = parseArgs({
+    options: {
+      "baseline-url": { type: "string" },
+      "candidate-url": { type: "string" },
+      output: { type: "string" },
+      "resource-manifest": { type: "string" },
+    },
+  });
+  if (
+    !values["baseline-url"] ||
+    !values["candidate-url"] ||
+    !values.output ||
+    !values["resource-manifest"]
+  )
+    throw new Error(
+      "Usage: --baseline-url <loopback-url> --candidate-url <loopback-url> --output <new-directory> --resource-manifest <local-manifest>",
+    );
+  const result = await captureSeoEvidence({
+    baselineUrl: values["baseline-url"],
+    candidateUrl: values["candidate-url"],
+    output: resolve(values.output),
+    resourceManifest: resolve(values["resource-manifest"]),
+  });
+  console.log("SEO_PARITY_" + result.status);
+  process.exitCode = result.status === "BLOCKED" ? 1 : 2;
+}

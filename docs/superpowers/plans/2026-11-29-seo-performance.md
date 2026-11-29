@@ -212,8 +212,8 @@ Task 1 owns these exports in backend/src/seo/model.ts:
 
 ### Task 8: PR 1 main-versus-candidate screenshot and animation parity
 
-**Files:** Create scripts/seo-evidence.mjs, scripts/seo-evidence.test.mjs, tests/e2e/seo-parity.spec.mjs. Modify scripts/check.mjs/package.json/package-lock.json only for test registration and exact pngjs@7.0.0 dev dependency.
-**Interfaces:** compareFrames(beforePng: Buffer, afterPng: Buffer): { differingPixels: number; maxChannelDelta: number }; CLI node scripts/seo-evidence.mjs --baseline-url <url> --candidate-url <url> --output <persistent-dir>. It writes manifest.json containing source/asset hashes, DB fixture ID, browser/viewport/motion/network settings, screenshot paths, video paths and differences.
+**Files:** Create scripts/seo-evidence.mjs, scripts/seo-evidence.test.mjs, tests/e2e/seo-parity.spec.mjs, docs/seo-parity-evidence.md and its evidence index. Modify scripts/check.mjs/scripts/check-stages.test.mjs/package.json/package-lock.json only for explicit manual-suite registration and exact pngjs@7.0.0 dev dependency.
+**Interfaces:** compareFrames(beforePng: Buffer, afterPng: Buffer): { differingPixels: number; maxChannelDelta: number }; CLI node scripts/seo-evidence.mjs --baseline-url <url> --candidate-url <url> --output <persistent-dir> --resource-manifest <local-manifest>. It writes manifest.json containing source/asset hashes, DB fixture ID, browser/viewport/motion/network settings, screenshot paths, video paths and differences.
 
 - [ ] **Step 1: Write failing tests** with identical PNGs and a one-channel/one-pixel change (must fail parity). Browser fixture compares all ten route types at mobile 390×844 and desktop 1440×1000, normal motion, same installed fonts, frozen content time and seeded DB; don't mask regions or disable animations. Capture initial font/image states, reveal on scroll, 5500 ms hero cycle and 1800 ms crossfade, Parallax/ScrollExpand/SplitWords/Tilt/FilmStrip/Magnifier hover/scroll, focus and SPA/back navigation. Assert:
 
@@ -222,10 +222,10 @@ Task 1 owns these exports in backend/src/seo/model.ts:
   assert.equal(compareFrames(a, onePixelChanged).differingPixels, 1);
   ```
 
-  Synchronize animation frames relative to existing effect triggers with identical replayed input; record videos as well as stills. Pin/replay external font/image/Maps responses identically in both captures, recording hashes, then review a live-network video separately. Repeat cold/warm cache, throttled loading, empty and populated data. Nondeterministic mismatches require investigation/repeatable capture, never a tolerance/mask exemption.
+  Controller's deterministic-capture direction supersedes the original live-network matrix: install the same Playwright clock, runFor fixed steps, pause/seek CSS/Web Animations with CDP, and use identical absolute scripted scroll positions plus settling. Serve identical local image fixtures, disable cache and forbid live network. Main-to-main control must be zero before branch comparison. Mandatory matrix is populated/cold, all ten page types × both devices; empty/warm only if cheap. A specific effect that still cannot be deterministic is labelled needs video review, retains its raw nonzero count and gets side-by-side video for Minh, never a tolerance or mask. Snapshot errors are baseline only when main-to-main reproduces them. No production effects are edited.
 
 - [ ] **Step 2: Run red:** node --test scripts/seo-evidence.test.mjs; comparator is absent. First PR 1 browser evidence run is an acceptance experiment, not expected to fail if parity holds.
-- [ ] **Step 3: Implement** exact RGBA comparison and reproducible browser capture using existing Playwright. Baseline is the pinned main merge-base built with the identical DB, not the a6df production build. Keep raw recordings outside git; commit manifests/report links/checksums.
+- [ ] **Step 3: Implement** exact RGBA comparison and reproducible browser capture using existing Playwright. Per the Task 8 controller instruction, pin fetched current main's exact SHA and build its source locally with the identical DB; record its merge-base separately, and never substitute a downloaded production build. Keep raw recordings outside git; commit manifests/report links/checksums.
 - [ ] **Step 4: Run green:** Step 2 and node scripts/check.mjs e2e seo-parity. Require zero unapproved differences AND video/interaction review. Capture errors/inability to synchronize as blockers, not a parity pass.
 - [ ] **Step 5: Commit:** git add scripts/seo-evidence.mjs scripts/seo-evidence.test.mjs tests/e2e/seo-parity.spec.mjs scripts/check.mjs package.json package-lock.json && git commit -m "test: gate SEO changes on loading and motion parity".
 

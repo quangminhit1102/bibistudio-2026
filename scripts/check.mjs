@@ -15,7 +15,9 @@ export const E2E_SUITES = [
   "profile",
   "visitor-relay",
   "seo",
+  "seo-parity",
 ];
+export const DEFAULT_E2E_SUITES = E2E_SUITES.filter((suite) => suite !== "seo-parity");
 
 /** `check.mjs` runs everything; `check.mjs <stage>` one stage; `check.mjs e2e <suite>` one browser suite. */
 export function selectStages(args) {
@@ -28,7 +30,7 @@ export function selectStages(args) {
     throw new Error(
       `Usage: check.mjs [${STAGES.join("|")}] — e2e accepts one of: ${E2E_SUITES.join(", ")}`,
     );
-  return { stages: stage ? [stage] : STAGES, suites: suite ? [suite] : E2E_SUITES };
+  return { stages: stage ? [stage] : STAGES, suites: suite ? [suite] : DEFAULT_E2E_SUITES };
 }
 
 const node = (file, args = [], options = {}) => run(process.execPath, [file, ...args], options);
