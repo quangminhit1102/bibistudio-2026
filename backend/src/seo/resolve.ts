@@ -19,18 +19,17 @@ function controlCharacters(value: string): boolean {
 }
 
 function parseRequest(value: string) {
+  if (typeof value !== "string") return null;
+  let pathname = value.split(/[?#]/, 1)[0];
   if (
-    typeof value !== "string" ||
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    value.includes(" ") ||
-    controlCharacters(value)
+    !pathname.startsWith("/") ||
+    pathname.startsWith("//") ||
+    pathname.includes("\\") ||
+    pathname.includes(" ") ||
+    controlCharacters(pathname)
   )
     return null;
   try {
-    decodeURIComponent(value);
-    let pathname = value.split(/[?#]/, 1)[0];
     if (pathname.length > 1 && pathname.endsWith("/")) pathname = pathname.slice(0, -1);
     const segments = pathname === "/" ? [] : pathname.slice(1).split("/").map(decodeURIComponent);
     if (

@@ -198,6 +198,25 @@ test("missing post dates/covers and empty product descriptions remain unknown", 
   assert.equal(product.updatedAt, undefined);
 });
 
+test("malformed tracking queries stay public; malformed blog page falls back to one", async (t) => {
+  const f = await createSeoFixture(t, { postCount: 12 });
+  for (const query of [
+    "?utm_campaign=50%off",
+    "?utm_campaign=hello\\there",
+    "?utm_campaign=50 %off",
+  ]) {
+    const page = await resolve(f, "/products/p-000" + query);
+    assert.equal(page?.kind, "product", query);
+    assert.equal(page.path, "/products/p-000");
+  }
+  for (const query of ["?x=%zz", "?page=%zz", "?page=%32%zz"]) {
+    const page = await resolve(f, "/blog" + query);
+    assert.equal(page?.kind, "blog", query);
+    assert.equal(page.path, "/blog");
+  }
+  assert.equal((await resolve(f, "/blog?x=%zz&page=2")).path, "/blog?page=2");
+});
+
 test("invalid/unknown paths return missing before DB access rather than throwing into future 404 rendering", async () => {
   let calls = 0;
   const pool = {
@@ -217,7 +236,7 @@ test("invalid/unknown paths return missing before DB access rather than throwing
     "/products/%E0%A4%A",
     "/products/%00",
     "/products/%7f",
-    "/blog?x=%zz",
+    "/blog/%zz?x=valid",
     "/products/\\a",
     "/products/\na",
     "/products/a/extra",
