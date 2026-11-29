@@ -31,7 +31,7 @@ export function slugifyHeading(text: string, index: number): string {
 
 export function renderArticle(raw: string): RenderedArticle {
   if (typeof document === "undefined") return { html: "", toc: [] };
-  const host = document.createElement("div");
+  const host = document.implementation.createHTMLDocument("").createElement("div");
   host.innerHTML = readRichContent(raw);
   for (const img of host.querySelectorAll("img")) {
     const src = img.getAttribute("src") ?? "";

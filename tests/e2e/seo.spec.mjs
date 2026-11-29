@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import { build } from "vite";
 import { buildRelease } from "../../scripts/build.mjs";
 import { createAuthFixture } from "../../backend/test/helpers/auth.mjs";
 import { seedContent } from "../../backend/dist/content/seed.js";
@@ -19,6 +20,28 @@ const baselinePageError = {
   message: "Transition was aborted because of invalid state. Animation start failed",
   stack: "",
 };
+
+const sanitizerCases = JSON.parse(
+  await readFile(resolve("tests/fixtures/article-sanitizer.json"), "utf8"),
+);
+
+async function sanitizerProbe(entry) {
+  const result = await build({
+    configFile: false,
+    envDir: false,
+    publicDir: false,
+    logLevel: "silent",
+    resolve: { alias: { "@": resolve("src") } },
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: resolve(entry), formats: ["es"] },
+    },
+  });
+  return (Array.isArray(result) ? result : [result])
+    .flatMap((output) => output.output)
+    .find((output) => output.type === "chunk" && output.isEntry).code;
+}
 
 function assertBrowserErrors(pageErrors, consoleErrors) {
   if (pageErrors.length || consoleErrors.length) {
@@ -115,11 +138,31 @@ test(
         "/contact",
         "/blog?page=2",
       ];
+      const richPost = seed.posts.find((post) => post.content.includes("data-media-id"));
+      if (richPost) paths.push("/blog/" + richPost.slug);
       browser = await chromium.launch({ headless: true });
       const errors = [];
       const consoleErrors = [];
+      const unsupportedSchemeRequests = [];
+      const disallowedImageRequests = [];
       let phase = "startup";
       const page = await browser.newPage();
+      for (const event of ["request", "requestfailed"])
+        page.on(event, (request) => {
+          const url = request.url();
+          if (!/^(https?|data|blob|about):/i.test(url))
+            unsupportedSchemeRequests.push({
+              event,
+              phase,
+              url,
+              error: request.failure()?.errorText,
+            });
+          if (
+            url.startsWith("https://example.test/remote.png") ||
+            url.startsWith("https://evil.test/")
+          )
+            disallowedImageRequests.push(url);
+        });
       page.on("pageerror", (error) =>
         errors.push({ phase, message: error.message, stack: error.stack }),
       );
@@ -158,6 +201,63 @@ test(
         await page.goto(server.baseUrl + path, { waitUntil: "domcontentloaded" });
         await check(path);
       }
+      phase = "sanitizer fixtures";
+      const probeUrl = server.baseUrl + "/__seo-sanitizer-probe.js";
+      const probe = await sanitizerProbe("src/lib/content-html.ts");
+      await page.route(probeUrl, (route) =>
+        route.fulfill({ contentType: "text/javascript", body: probe }),
+      );
+      const richProbeUrl = server.baseUrl + "/__seo-rich-content-probe.js";
+      const richProbe = await sanitizerProbe("src/features/admin/content/rich-content.ts");
+      await page.route(richProbeUrl, (route) =>
+        route.fulfill({ contentType: "text/javascript", body: richProbe }),
+      );
+      await page.route("**/api/media/e7c0da17-9dc1-486f-b706-f1e84fb2a67a", (route) =>
+        route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+        }),
+      );
+      const rendered = await page.evaluate(
+        async ({ url, richUrl, cases }) => {
+          const { renderArticle } = await import(url);
+          const { readRichContent, writeRichContent, richContentText, sanitizeRichHtml } =
+            await import(richUrl);
+          return cases.map((fixture) => {
+            const raw =
+              typeof fixture.input === "string" ? fixture.input : JSON.stringify(fixture.input);
+            const rich = readRichContent(raw);
+            return {
+              article: renderArticle(raw),
+              rich,
+              text: richContentText(raw),
+              sanitized: sanitizeRichHtml(rich),
+              stored: writeRichContent(rich),
+              roundTrip: readRichContent(writeRichContent(rich)),
+            };
+          });
+        },
+        { url: probeUrl, richUrl: richProbeUrl, cases: sanitizerCases },
+      );
+      for (const [index, result] of rendered.entries()) {
+        const fixture = sanitizerCases[index];
+        const { html: expectedHtml, toc: expectedToc } = fixture.article;
+        const actual = result.article;
+        assert.equal(actual.html, expectedHtml, fixture.name);
+        assert.deepEqual(actual.toc, expectedToc, fixture.name);
+        assert.equal(result.rich, fixture.rich, fixture.name);
+        assert.equal(result.sanitized, fixture.rich, fixture.name);
+        assert.equal(result.roundTrip, fixture.rich, fixture.name);
+        assert.equal(
+          result.stored,
+          JSON.stringify({ format: "html-v1", html: fixture.rich }),
+          fixture.name,
+        );
+        assert.equal(result.text, fixture.text, fixture.name);
+      }
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
       phase = "SPA products";
       await page.locator('a[href="/products"]').first().click();
       await check("/products");
@@ -214,6 +314,9 @@ test(
       assert.equal(missing.status(), 404);
       assert.match(await rawPage.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
       await noJs.close();
+      console.log("SANITIZER_UNSUPPORTED_REQUESTS:", JSON.stringify(unsupportedSchemeRequests));
+      assert.equal(unsupportedSchemeRequests.length, 0);
+      assert.deepEqual(disallowedImageRequests, []);
       assert.deepEqual(consoleErrors.splice(positiveConsoleCount), [
         {
           phase: "JS 404",
@@ -222,6 +325,11 @@ test(
       ]);
       const baselineExceptions = assertBrowserErrors(errors, consoleErrors);
       console.log("SEO_BROWSER_BASELINE_EXCEPTIONS:", baselineExceptions);
+      console.log(
+        "SANITIZER_BROWSER_OK: exact baseline HTML/TOC for " +
+          sanitizerCases.length +
+          " fixtures; zero unsupported-scheme or rejected-image requests; real seeded rich post rendered",
+      );
       console.log(
         "SEO_BROWSER_OK: ten public types + blog page 2; one managed head; history/rapid startup; raw/no-JS metadata; zero unexpected browser errors",
       );

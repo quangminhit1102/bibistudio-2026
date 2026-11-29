@@ -1,0 +1,163 @@
+[
+  {
+    "name": "live html-v1 synthetic figure",
+    "input": {
+      "format": "html-v1",
+      "html": "<h2>Viết chậm</h2><p>Một chút bình yên.</p><figure><img data-media-id=\"journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-0\" alt=\"Sổ\"><figcaption>Chú thích</figcaption></figure>"
+    },
+    "rich": "<h2>Viết chậm</h2><p>Một chút bình yên.</p><figure><img data-media-id=\"journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-0\" alt=\"Sổ\" src=\"bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-0\"><figcaption>Chú thích</figcaption></figure>",
+    "article": {
+      "html": "<h2 id=\"viet-cham-0\">Viết chậm</h2><p>Một chút bình yên.</p><figure><figcaption>Chú thích</figcaption></figure>",
+      "toc": [
+        {
+          "id": "viet-cham-0",
+          "text": "Viết chậm",
+          "level": 2
+        }
+      ]
+    },
+    "text": "Viết chậm Một chút bình yên. Chú thích"
+  },
+  {
+    "name": "UUID, remote and unsupported sources",
+    "input": {
+      "format": "html-v1",
+      "html": "<h2>Chapter</h2><figure><img data-media-id=\"e7c0da17-9dc1-486f-b706-f1e84fb2a67a\" src=\"bibi-media:e7c0da17-9dc1-486f-b706-f1e84fb2a67a\" alt=\"Upload\" width=\"128\"><figcaption>Caption</figcaption></figure><img src=\"https://example.test/remote.png\" alt=\"Remote\"><img src=\"unsupported-media:remote\"><img data-media-id=\"synthetic\" src=\"other-scheme:payload\"><h3>Chapter</h3>"
+    },
+    "rich": "<h2>Chapter</h2><figure><img data-media-id=\"e7c0da17-9dc1-486f-b706-f1e84fb2a67a\" alt=\"Upload\" width=\"128\" src=\"bibi-media:e7c0da17-9dc1-486f-b706-f1e84fb2a67a\"><figcaption>Caption</figcaption></figure><img data-media-id=\"synthetic\" src=\"bibi-media:synthetic\"><h3>Chapter</h3>",
+    "article": {
+      "html": "<h2 id=\"chapter-0\">Chapter</h2><figure><img data-media-id=\"e7c0da17-9dc1-486f-b706-f1e84fb2a67a\" alt=\"Upload\" width=\"128\" src=\"/api/media/e7c0da17-9dc1-486f-b706-f1e84fb2a67a\"><figcaption>Caption</figcaption></figure><h3 id=\"chapter-1\">Chapter</h3>",
+      "toc": [
+        {
+          "id": "chapter-0",
+          "text": "Chapter",
+          "level": 2
+        },
+        {
+          "id": "chapter-1",
+          "text": "Chapter",
+          "level": 3
+        }
+      ]
+    },
+    "text": "Chapter Caption Chapter"
+  },
+  {
+    "name": "empty",
+    "input": "",
+    "rich": "<p></p>",
+    "article": {
+      "html": "<p></p>",
+      "toc": []
+    },
+    "text": ""
+  },
+  {
+    "name": "plain escaped legacy text",
+    "input": "<script>literal</script>\nSecond & third",
+    "rich": "<p>&lt;script&gt;literal&lt;/script&gt;<br>Second &amp; third</p>",
+    "article": {
+      "html": "<p>&lt;script&gt;literal&lt;/script&gt;<br>Second &amp; third</p>",
+      "toc": []
+    },
+    "text": "<script>literal</script> Second & third"
+  },
+  {
+    "name": "legacy JSON document",
+    "input": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Đề mục",
+              "marks": [
+                {
+                  "type": "bold"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "attrs": {
+            "mediaId": "asset-1",
+            "alt": "Sổ"
+          }
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Link",
+              "marks": [
+                {
+                  "type": "link",
+                  "attrs": {
+                    "href": "https://example.test/"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "rich": "<h3><strong>Đề mục</strong></h3><img data-media-id=\"asset-1\" alt=\"Sổ\" src=\"bibi-media:asset-1\"><p><a href=\"https://example.test/\" target=\"_blank\" rel=\"noopener noreferrer\">Link</a></p>",
+    "article": {
+      "html": "<h3 id=\"de-muc-0\"><strong>Đề mục</strong></h3><p><a href=\"https://example.test/\" target=\"_blank\" rel=\"noopener noreferrer\">Link</a></p>",
+      "toc": [
+        {
+          "id": "de-muc-0",
+          "text": "Đề mục",
+          "level": 3
+        }
+      ]
+    },
+    "text": "Đề mục Link"
+  },
+  {
+    "name": "XSS and formatter security",
+    "input": {
+      "format": "html-v1",
+      "html": "<script>alert(1)</script><iframe src=\"unsupported-frame:bad\"></iframe><svg><image href=\"unsupported-svg:bad\"></image></svg><p onclick=\"alert(1)\" style=\"position:fixed;background-image:url(unsupported-css:bad);text-align:center;color:red;text-decoration:underline line-through;padding-left:24px\">Safe</p><img data-media-id=\"../bad\" src=\"data:image/svg+xml,bad\"><a href=\"javascript:alert(1)\" target=\"_blank\">Bad</a><a href=\"https://example.test/\" target=\"_blank\">Good</a>"
+    },
+    "rich": "<p style=\"color: red; padding-left: 24px; text-align: center;\"><s><u>Safe</u></s></p><a target=\"_blank\" rel=\"noopener noreferrer\">Bad</a><a href=\"https://example.test/\" target=\"_blank\" rel=\"noopener noreferrer\">Good</a>",
+    "article": {
+      "html": "<p style=\"color: red; padding-left: 24px; text-align: center;\"><s><u>Safe</u></s></p><a target=\"_blank\" rel=\"noopener noreferrer\">Bad</a><a href=\"https://example.test/\" target=\"_blank\" rel=\"noopener noreferrer\">Good</a>",
+      "toc": []
+    },
+    "text": "Safe BadGood"
+  },
+  {
+    "name": "table context and heading anchors",
+    "input": {
+      "format": "html-v1",
+      "html": "<tr><td>Orphan</td></tr><table border=\"2\" style=\"width:50%\"><caption>Table</caption><tbody><tr><th scope=\"col\" colspan=\"2\">Head</th><td rowspan=\"200\" style=\"vertical-align:middle\">Cell</td></tr></tbody></table><h2 id=\"old\">Đề mục</h2><h3></h3>"
+    },
+    "rich": "Orphan<table border=\"2\" style=\"width: 50%;\"><caption>Table</caption><tbody><tr><th scope=\"col\" colspan=\"2\">Head</th><td style=\"vertical-align: middle;\">Cell</td></tr></tbody></table><h2>Đề mục</h2><h3></h3>",
+    "article": {
+      "html": "Orphan<table border=\"2\" style=\"width: 50%;\"><caption>Table</caption><tbody><tr><th scope=\"col\" colspan=\"2\">Head</th><td style=\"vertical-align: middle;\">Cell</td></tr></tbody></table><h2 id=\"de-muc-0\">Đề mục</h2><h3 id=\"muc-1\"></h3>",
+      "toc": [
+        {
+          "id": "de-muc-0",
+          "text": "Đề mục",
+          "level": 2
+        },
+        {
+          "id": "muc-1",
+          "text": "",
+          "level": 3
+        }
+      ]
+    },
+    "text": "OrphanTableHead Cell Đề mục"
+  }
+]

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { renderArticle } from "../../src/lib/content-html";
+import cases from "../fixtures/article-sanitizer.json";
+
+it.each(cases)("retains exact baseline article HTML and TOC: $name", (fixture) => {
+  const raw = typeof fixture.input === "string" ? fixture.input : JSON.stringify(fixture.input);
+  expect(renderArticle(raw)).toEqual(fixture.article);
+});
 
 describe("public article rendering", () => {
   it("resolves server-uploaded media ids to the public media endpoint", () => {

@@ -179,7 +179,7 @@ Task 1 owns these exports in backend/src/seo/model.ts:
 
 ### Task 6: Stop sanitizer scheme requests with identical article HTML
 
-**Files:** Modify src/features/admin/content/rich-content.ts, src/lib/content-html.ts, tests/admin/editor-content.test.ts, tests/admin/article-render.test.ts; extend tests/e2e/seo.spec.mjs.
+**Files:** Modify src/features/admin/content/rich-content.ts, src/lib/content-html.ts, tests/admin/editor-content.test.ts, tests/admin/article-render.test.ts; create tests/fixtures/article-sanitizer.json; extend tests/e2e/seo.spec.mjs.
 **Interfaces:** Keep readRichContent, sanitizeRichHtml, writeRichContent and renderArticle signatures unchanged. Existing RenderedArticle { html, toc } remains byte-equivalent for the same inputs.
 
 - [ ] **Step 1: Write failing regression tests** with the live html-v1 synthetic media case, valid UUID, remote image, empty/legacy text, captions and XSS. Capture baseline renderArticle output as fixed reviewed fixtures, not runtime old/new dual implementations. Browser test records requestfailed/request events before rendering:
@@ -195,7 +195,7 @@ Task 1 owns these exports in backend/src/seo/model.ts:
 - [ ] **Step 2: Run red:** npx vitest run --config vitest.admin.config.ts tests/admin/editor-content.test.ts tests/admin/article-render.test.ts, then node scripts/check.mjs e2e seo. Browser regression must reproduce ERR_UNKNOWN_URL_SCHEME on unchanged code even if jsdom assertions already pass.
 - [ ] **Step 3: Implement** inert intermediate DOM/template processing so no unsupported src is attached to a resource-loading document. Keep public resolution/removal before activation and preserve admin stored HTML rules; never restore missing images or weaken sanitizer/CSP.
 - [ ] **Step 4: Run green:** repeat Step 2. All fixtures identical, zero scheme requests; later Lighthouse verifies all three BP failures gone, not just console silence.
-- [ ] **Step 5: Commit:** git add src/features/admin/content/rich-content.ts src/lib/content-html.ts tests/admin/editor-content.test.ts tests/admin/article-render.test.ts tests/e2e/seo.spec.mjs && git commit -m "fix: keep media placeholder sanitization inert".
+- [ ] **Step 5: Commit:** git add src/features/admin/content/rich-content.ts src/lib/content-html.ts tests/admin/editor-content.test.ts tests/admin/article-render.test.ts tests/fixtures/article-sanitizer.json tests/e2e/seo.spec.mjs docs/superpowers/plans/2026-11-29-seo-performance.md && git commit -m "fix: keep media placeholder sanitization inert".
 
 ### Task 7: Release wiring, canonical routing and actual cPanel proof
 
