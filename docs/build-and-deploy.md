@@ -79,6 +79,8 @@ all previously existing tools and remove only files newly installed by this bund
 restore Passenger last. These commands do not switch pointers, migrate or restart:
 
 ```sh
+(
+set -eu
 test -d "$BACKUP/tools" && test -f "$BACKUP/app.cjs"
 find "$BUNDLE/files/ops" -type f | while IFS= read -r file; do
   relative=${file#"$BUNDLE/files/ops/"}
@@ -93,6 +95,7 @@ cp -p "$BACKUP/app.cjs" "$ROOT/app/app.cjs"
 node --check "$ROOT/app/app.cjs"
 npm ci --prefix "$TOOLS" --omit=dev --ignore-scripts --no-audit --no-fund
 cmp "$BACKUP/app.cjs" "$ROOT/app/app.cjs"
+)
 ```
 
 Pass: commands exit 0; Passenger matches its backup and each backed-up tool matches
