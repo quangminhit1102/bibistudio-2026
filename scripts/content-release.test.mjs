@@ -53,7 +53,13 @@ const backupReceipt = { verified: true, profiles: true, sha256: "a".repeat(64), 
 test("real activation A/B/A and legacy rollback regenerate release-specific SEO rules and retain old assets", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "seo-cycle-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const config = { root, site: join(root, "site"), environment: "staging", maxManagedBytes: 2e9 };
+  const config = {
+    root,
+    site: join(root, "site"),
+    environment: "staging",
+    maxManagedBytes: 2e9,
+    baseUrl: "https://example.test",
+  };
   await mkdir(config.site);
   await writeFile(join(config.site, ".htaccess"), "initial");
   const manifests = [];
@@ -90,7 +96,27 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
       await writeFile(join(dir, "backend/dist/seo", name), "module.exports={};");
     await writeFile(join(dir, "backend/dist/seo/model.js"), "exports.seoOrigin=value=>value;");
   }
-  const hooks = { install: async () => {}, restart: async () => {}, verify: async () => {} };
+  const pages = [];
+  let frontendStatus = 200;
+  let now = Date.now();
+  t.mock.method(Date, "now", () => (now += 61000));
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const manifest = JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8"));
+    const path = new URL(url).pathname;
+    if (["/api/version", "/version.json"].includes(path)) return Response.json(manifest);
+    if (path === "/catalogue/motivation-ca-phe-nguoi-thuong.jpeg")
+      return new Response("image", { headers: { "content-type": "image/jpeg" } });
+    pages.push(path);
+    const expected =
+      manifest.releaseId === manifests[2].releaseId
+        ? "/products/ca-phe-voi-nguoi-thuong-notebook"
+        : "/";
+    return new Response("page", {
+      status: path === expected ? frontendStatus : 404,
+      headers: { "content-type": "text/html" },
+    });
+  });
+  const hooks = { install: async () => {}, restart: async () => {} };
   const rules = () => readFile(join(config.site, ".htaccess"), "utf8");
   await deploy.activateRelease(config, manifests[0].releaseId, hooks);
   const a = await rules();
@@ -104,6 +130,12 @@ test("real activation A/B/A and legacy rollback regenerate release-specific SEO 
   assert.doesNotMatch(await rules(), /api\/seo/);
   await deploy.rollbackRelease(config, manifests[0].releaseId, hooks);
   assert.equal(await rules(), a);
+  assert.deepEqual(pages, ["/", "/", "/", "/products/ca-phe-voi-nguoi-thuong-notebook", "/"]);
+  frontendStatus = 503;
+  await assert.rejects(
+    deploy.rollbackRelease(config, manifests[0].releaseId, hooks),
+    /Frontend HTTP check failed/,
+  );
 });
 
 test("activation refuses malformed SEO capabilities before install, database work or pointer changes; absent capability stays legacy", async (t) => {

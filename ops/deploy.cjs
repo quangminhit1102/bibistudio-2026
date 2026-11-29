@@ -166,6 +166,10 @@ async function restart(config) {
   await fs.writeFile(path.join(config.root, "app/tmp/restart.txt"), String(Date.now()));
 }
 async function verify(config, m) {
+  const pagePath =
+    !m.isBaseline && readSeoRelease(path.join(config.root, "releases", m.releaseId), m)
+      ? "/"
+      : "/products/ca-phe-voi-nguoi-thuong-notebook";
   const deadline = Date.now() + 60000;
   let last;
   do {
@@ -186,7 +190,7 @@ async function verify(config, m) {
         if (!fe.ok || f.releaseId !== m.releaseId || f.sourceSha !== m.sourceSha)
           throw new Error("Frontend release mismatch");
       }
-      const page = await fetch(config.baseUrl + "/products/ca-phe-voi-nguoi-thuong-notebook", {
+      const page = await fetch(config.baseUrl + pagePath, {
         signal: AbortSignal.timeout(5000),
       });
       if (!page.ok || !page.headers.get("content-type")?.includes("text/html"))
