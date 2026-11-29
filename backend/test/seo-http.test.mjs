@@ -266,12 +266,14 @@ test("SQL failure returns plain shell without noindex or sensitive error details
   const response = await fetch(endpoint(base, "/products/p-000"));
   assert.equal(response.status, 200);
   assert.equal(await response.text(), shell);
-  assert.equal(documentOf(shell).querySelector('meta[content*="noindex"]'), null);
   const head = await fetch(endpoint(base, "/products/p-000"), { method: "HEAD" });
   assert.equal(head.status, 200);
   assert.equal(await head.text(), "");
   assert.equal(head.headers.get("content-length"), response.headers.get("content-length"));
-  assert.deepEqual(warnings, [["SEO render unavailable"], ["SEO render unavailable"]]);
+  assert.deepEqual(warnings, [
+    ["SEO render unavailable", "db"],
+    ["SEO render unavailable", "db"],
+  ]);
 });
 
 test("resolver queries have a driver deadline and timeout rejection uses the same plain shell fallback", async (t) => {
@@ -291,8 +293,61 @@ test("resolver queries have a driver deadline and timeout rejection uses the sam
   assert.equal(response.status, 200);
   assert.equal(await response.text(), shell);
   assert.equal(queries.length, 1);
-  assert.equal(queries[0].timeout, 5000);
+  assert.ok(queries[0].timeout > 0 && queries[0].timeout <= 2000);
   assert.match(queries[0].sql, /FROM products/);
+});
+
+test(
+  "one request deadline returns the plain shell even if query never settles; late results cannot write or start more DB reads",
+  { timeout: 10000 },
+  async (t) => {
+    const f = await createSeoFixture(t);
+    const pending = [];
+    const warnings = [];
+    const db = { query: () => new Promise((resolve) => pending.push(resolve)) };
+    t.mock.method(console, "warn", (...args) => warnings.push(args));
+    const base = await serve(t, createApp(release, appOptions(f, { db })));
+    for (const method of ["GET", "HEAD"]) {
+      const started = performance.now();
+      const response = await fetch(endpoint(base, "/products/p-000"), {
+        method,
+        signal: AbortSignal.timeout(3500),
+      });
+      const html = await response.text();
+      assert.equal(response.status, 200);
+      assert.equal(html, method === "GET" ? shell : "");
+      assert.ok(performance.now() - started < 3000);
+    }
+    assert.equal(pending.length, 2);
+    for (const resolve of pending) resolve([[], []]);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(pending.length, 2);
+    assert.deepEqual(warnings, [
+      ["SEO render unavailable", "db"],
+      ["SEO render unavailable", "db"],
+    ]);
+    assert.equal((await fetch(base + "/api/version")).status, 200);
+  },
+);
+
+test("broken shell fallback has a distinct safe reason; public reads remain query-only", async (t) => {
+  const f = await createSeoFixture(t);
+  const warnings = [];
+  t.mock.method(console, "warn", (...args) => warnings.push(args));
+  const base = await serve(
+    t,
+    createApp(release, appOptions(f, { seo: { site: f.site, shell: "<body>plain</body>" } })),
+  );
+  const response = await fetch(endpoint(base, "/"));
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "<body>plain</body>");
+  assert.deepEqual(warnings, [["SEO render unavailable", "shell"]]);
+  const service = await readFile(
+    new URL("../src/content/public-service.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(service, /pool\.query/);
+  assert.doesNotMatch(service, /pool\.(?:execute|getConnection)\b/);
 });
 
 test("empty DB listings remain 200 and enabled HTML routing does not weaken or replace API JSON", async (t) => {

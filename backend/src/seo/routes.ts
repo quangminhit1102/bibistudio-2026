@@ -8,11 +8,34 @@ import { renderSeoShell } from "./render";
 const reportOnlyPolicy =
   "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self' https://www.google.com; worker-src 'self' blob:";
 
-function boundedReads(pool: Pool): Pool {
-  const bounded = Object.create(pool) as Pool;
-  bounded.query = <T extends QueryResult>(sql: string | QueryOptions, values?: QueryValues) =>
-    pool.query<T>({ ...(typeof sql === "string" ? { sql } : sql), timeout: 5000 }, values);
+const requestBudgetMs = 2000;
+
+function boundedReads(pool: Pool, deadline: number): Pool {
+  // Public-service reads are query-only; other pool operations fail closed.
+  const bounded = {} as Pool;
+  bounded.query = <T extends QueryResult>(sql: string | QueryOptions, values?: QueryValues) => {
+    const remaining = Math.ceil(deadline - performance.now());
+    if (remaining <= 0) return Promise.reject(new Error("SEO deadline"));
+    return pool.query<T>(
+      { ...(typeof sql === "string" ? { sql } : sql), timeout: remaining },
+      values,
+    );
+  };
   return bounded;
+}
+
+async function withinDeadline<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("SEO deadline")), requestBudgetMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function validTransportPath(value: unknown): value is string {
@@ -61,7 +84,6 @@ export function seoRoutes({
   clock?: Clock;
 }): Router {
   const router = Router();
-  const reads = pool && boundedReads(pool);
   router.all("/render", async (req, res) => {
     res.set({
       "Cache-Control": "no-store",
@@ -79,19 +101,27 @@ export function seoRoutes({
       res.status(400).type("html").send(shell);
       return;
     }
-    if (!reads) {
+    if (!pool) {
+      res.status(200).type("html").send(shell);
+      return;
+    }
+    let page: SeoPage | null;
+    try {
+      const reads = boundedReads(pool, performance.now() + requestBudgetMs);
+      page = await withinDeadline(resolveSeoPage(reads, path, site, clock));
+    } catch {
+      console.warn("SEO render unavailable", "db");
       res.status(200).type("html").send(shell);
       return;
     }
     try {
-      const page = await resolveSeoPage(reads, path, site, clock);
       const head = page ? buildSeoHead(site, page) : missingHead(site, path);
       res
         .status(page ? 200 : 404)
         .type("html")
         .send(renderSeoShell(shell, head));
     } catch {
-      console.warn("SEO render unavailable");
+      console.warn("SEO render unavailable", "shell");
       res.status(200).type("html").send(shell);
     }
   });
