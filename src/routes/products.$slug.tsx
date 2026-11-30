@@ -17,10 +17,8 @@ import {
 import { findPublicProduct, getPublicProducts, pickSource } from "@/lib/content-api";
 import { attributeRows } from "@/lib/catalogue-attributes";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { resolveSeo } from "@/lib/content-seo";
-import { SITE_URL, buildBreadcrumbSchema } from "@/lib/seo";
+import { productHead, typeHead, notFoundHead } from "@/lib/seo";
 import { t } from "@/lib/messages";
-import { site } from "@/platform/site";
 
 function relatedFromList(product: Product, list: Product[], n = 8): Product[] {
   const sameCollection = list.filter(
@@ -67,62 +65,12 @@ export const Route = createFileRoute("/products/$slug")({
       : relatedProducts(product, 8);
     return { kind: "product" as const, product, related, seo: source.value };
   },
-  head: ({ loaderData, params }) => {
-    if (!loaderData)
-      return {
-        meta: [{ title: t("notFound.metaTitle") }, { name: "robots", content: "noindex" }],
-      };
-    let title: string, description: string;
-    let image: string | undefined;
-    const scripts: { type: string; children: string }[] = [];
-    if (loaderData.kind === "type") {
-      const type = getProductType(loaderData.typeId);
-      title = `${tx(type.plural)}${site.seo.titleSuffix}`;
-      description = tx(type.tagline);
-    } else {
-      const p = loaderData.product;
-      const type = getProductType(p.productType);
-      const seo = resolveSeo({
-        seoTitle: loaderData.seo?.seo_title,
-        seoDescription: loaderData.seo?.seo_description,
-        title: `${tx(p.name)} · ${tx(type.name)}${site.seo.titleSuffix}`,
-        shortDescription: tx(p.description),
-      });
-      title = seo.title;
-      if (p.images[0])
-        image = p.images[0].startsWith("http") ? p.images[0] : `${SITE_URL}${p.images[0]}`;
-      description = seo.description;
-      scripts.push({
-        type: "application/ld+json",
-        children: JSON.stringify(
-          buildBreadcrumbSchema([
-            { name: t("products.heading"), url: `${SITE_URL}/products` },
-            ...(getProductTypeBySlug(type.slug)
-              ? [{ name: tx(type.plural), url: `${SITE_URL}/products/${type.slug}` }]
-              : []),
-            { name: tx(p.name), url: `${SITE_URL}/products/${params.slug}` },
-          ]),
-        ),
-      });
-    }
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-        ...(image
-          ? [
-              { property: "og:image", content: image },
-              { name: "twitter:image", content: image },
-            ]
-          : []),
-      ],
-      scripts,
-    };
-  },
+  head: ({ loaderData, params }) =>
+    !loaderData
+      ? notFoundHead("/products/" + encodeURIComponent(params.slug))
+      : loaderData.kind === "type"
+        ? typeHead(loaderData.typeId, loaderData.products)
+        : productHead(loaderData.product, loaderData.seo),
   notFoundComponent: ProductNotFound,
   component: ProductRoute,
 });

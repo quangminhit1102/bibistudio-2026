@@ -1,0 +1,4765 @@
+{
+  "scope": "Confirmed cause of original simulated metric jump, not a claim about the physical scheduler cause or production speed.",
+  "harness": {
+    "file": ".superpowers/sdd/2026-11-29-seo-performance/recompute-product-fcp.mjs",
+    "sha256": "2b902d5d45c302287ebd7302bab51b8051da447f732f6e5e2c864d460db733ad"
+  },
+  "raw": {
+    "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product-lantern-debug.json",
+    "sha256": "bd34c241f3688f54cea6d5638102e55fa490eb605b4f1b1a2ee80d3c10464402"
+  },
+  "replays": [
+    {
+      "file": "task-9-lighthouse-v1/3-mobile-baseline-r1-a1",
+      "inputSha256": "86bbdde294e65dfbc3854ea7fe5c273b32b81d3f0e5798b97ede9da05bbebef4",
+      "reportedFcp": 3424.6577000000007,
+      "recomputedFcp": 3424.6577000000007,
+      "observedFcp": 363,
+      "firstPaintTask": {
+        "id": "958307.601010760286",
+        "type": "cpu",
+        "startMs": 292.436,
+        "endMs": 322.691,
+        "dependencies": [
+          {
+            "id": "952A57294D967145C2B729FAAFEE273A",
+            "type": "network",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook"
+          },
+          {
+            "id": "958307.3",
+            "type": "network",
+            "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+          }
+        ],
+        "events": [
+          {
+            "name": "EventDispatch",
+            "ts": 292.478,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959923,
+                "type": "pagereveal"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 292.496,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959921,
+                "type": "resize"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 292.507,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959920,
+                "type": "scroll"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 292.524,
+            "args": {
+              "data": {
+                "columnNumber": 37580,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959927,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 292.682,
+            "args": {
+              "data": {
+                "columnNumber": 28278,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "lp",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959926,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 292.815,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959925,
+                "type": "scrollsnapchange"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 292.823,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959924,
+                "type": "scrollend"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 292.83,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959931,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 292.854,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959930,
+                "type": "scrollsnapchange"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 292.911,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959929,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 292.987,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959928,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.027,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959935,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.308,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959934,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.318,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959933,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.352,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959932,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.386,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959907,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.392,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959906,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.415,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959905,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.471,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959904,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.477,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959911,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.496,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959910,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.528,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959909,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.533,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959908,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.583,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959915,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.613,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959914,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.619,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959913,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.639,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959912,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.664,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959919,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.669,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959918,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.692,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959917,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.713,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959916,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.718,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959955,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.746,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959954,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.767,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959953,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.772,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959952,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.801,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959959,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.849,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959958,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.855,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959957,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.875,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959956,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.897,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959963,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.903,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959962,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.955,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959961,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 293.977,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959960,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 293.982,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959967,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.001,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959966,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 294.032,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959965,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.038,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959964,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.081,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959939,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 294.102,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959938,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.111,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959937,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.132,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959936,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 294.161,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959943,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.167,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959942,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.188,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959941,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 294.209,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959940,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.215,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959947,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.233,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959946,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 294.252,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959945,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.261,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959944,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.288,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959951,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 294.307,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146959950,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.313,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959949,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 294.332,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "functionName": "up",
+                "isolate": "11725218136604209615",
+                "lineNumber": 10,
+                "sampleTraceId": 3250433146959948,
+                "scriptId": "14",
+                "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js"
+              }
+            }
+          },
+          {
+            "name": "Layout",
+            "ts": 294.567,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 492,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "partialLayout": false,
+                "sampleTraceId": 3250433146959984,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Layout",
+            "ts": 311.358,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 27,
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "partialLayout": false,
+                "sampleTraceId": 3250433146959994,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 312.091,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 3,
+                "nodeName": "#document",
+                "sampleTraceId": 3250433146959993
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.287,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 77,
+                "nodeName": "IMG class='aspect-[4/5] w-full bg-secondary object-contain'",
+                "sampleTraceId": 3250433146959992
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.534,
+            "args": {
+              "data": {
+                "clip": [-7439, -7468, 9697, -7468, 9697, 7879, -7439, 7879],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 79,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3250433146959999
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.553,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 29,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3250433146959998
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.635,
+            "args": {
+              "data": {
+                "clip": [-7722, -7476, 9414, -7476, 9414, 7871, -7722, 7871],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 81,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3250433146959997
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.648,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 28,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3250433146959996
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.714,
+            "args": {
+              "data": {
+                "clip": [-8006, -7483, 9129, -7483, 9129, 7863, -8006, 7863],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 83,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3250433146959971
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.724,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 30,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3250433146959970
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.777,
+            "args": {
+              "data": {
+                "clip": [-8290, -7491, 8846, -7491, 8846, 7855, -8290, 7855],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 85,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3250433146959969
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.798,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 26,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3250433146959968
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.942,
+            "args": {
+              "data": {
+                "clip": [-8574, -7499, 8561, -7499, 8561, 7847, -8574, 7847],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 87,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3250433146959975
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 313.96,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 25,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3250433146959974
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 314.027,
+            "args": {
+              "data": {
+                "clip": [-8858, -7507, 8278, -7507, 8278, 7839, -8858, 7839],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 89,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3250433146959973
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 314.041,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 33,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3250433146959972
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 314.113,
+            "args": {
+              "data": {
+                "clip": [-9141, -7514, 7993, -7514, 7993, 7830, -9141, 7830],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 91,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3250433146959979
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 314.127,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 32,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3250433146959978
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 314.193,
+            "args": {
+              "data": {
+                "clip": [-9425, -7523, 7710, -7523, 7710, 7823, -9425, 7823],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 93,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3250433146959977
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 314.204,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 31,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3250433146959976
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.242,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "7000C94F0F633BB17A9E32EE2C2638AF",
+                "layerId": 0,
+                "nodeId": 7,
+                "nodeName": "HTML",
+                "sampleTraceId": 3250433146959983
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 320.075,
+            "args": {
+              "data": {
+                "sampleTraceId": 3250433146960022,
+                "type": "beforeunload"
+              }
+            }
+          }
+        ],
+        "urls": [],
+        "simulated": null
+      },
+      "entryEdgesRemoved": ["958307.3"],
+      "offlineOnlyWithoutFirstPaintEntryDependency": 1654.79805,
+      "criticalResources": {
+        "optimistic": [
+          {
+            "id": "958307.3",
+            "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js",
+            "resource": "Script",
+            "renderBlocking": "non_blocking",
+            "simulated": {
+              "startTime": 660.2036500000002,
+              "endTime": 3363.6577000000007,
+              "duration": 2703.4540500000003
+            }
+          },
+          {
+            "id": "958307.32",
+            "url": "http://127.0.0.1:39843/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.2036500000002,
+              "endTime": 1804.8762000000002,
+              "duration": 1202.67255
+            }
+          },
+          {
+            "id": "E9401564F11A261F88CC5138E9CD2CC2",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 602.2036500000002,
+              "endTime": 1537.8211500000002,
+              "duration": 935.6175000000001
+            }
+          },
+          {
+            "id": "958307.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.2036500000002,
+              "endTime": 1388.05665,
+              "duration": 785.8529999999998
+            }
+          },
+          {
+            "id": "952A57294D967145C2B729FAAFEE273A",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 602.2036500000002,
+              "duration": 602.2036500000002
+            }
+          }
+        ],
+        "pessimistic": [
+          {
+            "id": "958307.3",
+            "url": "http://127.0.0.1:39843/assets/cpanel-BzwWaN0I.js",
+            "resource": "Script",
+            "renderBlocking": "non_blocking",
+            "simulated": {
+              "startTime": 660.2036500000002,
+              "endTime": 3363.6577000000007,
+              "duration": 2703.4540500000003
+            }
+          },
+          {
+            "id": "958307.32",
+            "url": "http://127.0.0.1:39843/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.2036500000002,
+              "endTime": 1804.8762000000002,
+              "duration": 1202.67255
+            }
+          },
+          {
+            "id": "E9401564F11A261F88CC5138E9CD2CC2",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 602.2036500000002,
+              "endTime": 1537.8211500000002,
+              "duration": 935.6175000000001
+            }
+          },
+          {
+            "id": "958307.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.2036500000002,
+              "endTime": 1388.05665,
+              "duration": 785.8529999999998
+            }
+          },
+          {
+            "id": "952A57294D967145C2B729FAAFEE273A",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 602.2036500000002,
+              "duration": 602.2036500000002
+            }
+          }
+        ]
+      }
+    },
+    {
+      "file": "task-9-lighthouse-v1/3-mobile-baseline-r2-a1",
+      "inputSha256": "8121b9b366f048143b61a517ca0c1c1ea66681d0855a6353fa00ab5a6f48ad53",
+      "reportedFcp": 1657.1066000000003,
+      "recomputedFcp": 1657.1066000000003,
+      "observedFcp": 376,
+      "firstPaintTask": {
+        "id": "959239.601084408553",
+        "type": "cpu",
+        "startMs": 2.433,
+        "endMs": 2.906,
+        "dependencies": [
+          {
+            "id": "D0BFA3D1F1E04D801B776BCE64E787C9",
+            "type": "network",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook"
+          }
+        ],
+        "events": [
+          {
+            "name": "Paint",
+            "ts": 2.67,
+            "args": {
+              "data": {
+                "clip": [0, 0, 981, 0, 981, 1958, 0, 1958],
+                "frame": "EAB3C0741CF15D86FF666FF330AEF812",
+                "layerId": 0,
+                "nodeId": 2,
+                "nodeName": "#document",
+                "sampleTraceId": 4700273173080452
+              }
+            }
+          }
+        ],
+        "urls": [],
+        "simulated": null
+      },
+      "entryEdgesRemoved": [],
+      "offlineOnlyWithoutFirstPaintEntryDependency": 1657.1066000000003,
+      "criticalResources": {
+        "optimistic": [
+          {
+            "id": "959239.32",
+            "url": "http://127.0.0.1:39843/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 603.2638000000001,
+              "endTime": 1657.1066000000003,
+              "duration": 1053.8428000000004
+            }
+          },
+          {
+            "id": "20B5D14866CDBD6518FA983C1BBA9480",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 603.2638000000001,
+              "endTime": 1637.0558,
+              "duration": 1033.792
+            }
+          },
+          {
+            "id": "959239.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 603.2638000000001,
+              "endTime": 1391.1768000000002,
+              "duration": 787.9130000000001
+            }
+          },
+          {
+            "id": "D0BFA3D1F1E04D801B776BCE64E787C9",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 603.2638000000001,
+              "duration": 603.2638000000001
+            }
+          }
+        ],
+        "pessimistic": [
+          {
+            "id": "959239.32",
+            "url": "http://127.0.0.1:39843/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 603.2638000000001,
+              "endTime": 1657.1066000000003,
+              "duration": 1053.8428000000004
+            }
+          },
+          {
+            "id": "20B5D14866CDBD6518FA983C1BBA9480",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 603.2638000000001,
+              "endTime": 1637.0558,
+              "duration": 1033.792
+            }
+          },
+          {
+            "id": "959239.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 603.2638000000001,
+              "endTime": 1391.1768000000002,
+              "duration": 787.9130000000001
+            }
+          },
+          {
+            "id": "D0BFA3D1F1E04D801B776BCE64E787C9",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 603.2638000000001,
+              "duration": 603.2638000000001
+            }
+          }
+        ]
+      }
+    },
+    {
+      "file": "task-9-lighthouse-v1/3-mobile-baseline-r3-a1",
+      "inputSha256": "65ea6994041ea65068db494d95962319b24777e5c7ede872e162eed8d123a445",
+      "reportedFcp": 1654.1727499999997,
+      "recomputedFcp": 1654.1727499999997,
+      "observedFcp": 358,
+      "firstPaintTask": {
+        "id": "959567.601109714586",
+        "type": "cpu",
+        "startMs": 313.522,
+        "endMs": 341.387,
+        "dependencies": [
+          {
+            "id": "A57DC27948349B454FB9122072AACAC7",
+            "type": "network",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook"
+          }
+        ],
+        "events": [
+          {
+            "name": "Layout",
+            "ts": 314.163,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 492,
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "partialLayout": false,
+                "sampleTraceId": 3658124834284065,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Layout",
+            "ts": 333.445,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 27,
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "partialLayout": false,
+                "sampleTraceId": 3658124834284072,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 333.949,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 3,
+                "nodeName": "#document",
+                "sampleTraceId": 3658124834284119
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 334.783,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 33,
+                "nodeName": "IMG class='aspect-[4/5] w-full bg-secondary object-contain'",
+                "sampleTraceId": 3658124834284118
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 334.854,
+            "args": {
+              "data": {
+                "clip": [-7439, -7468, 9697, -7468, 9697, 7879, -7439, 7879],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 70,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3658124834284117
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 334.868,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 29,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3658124834284116
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 334.929,
+            "args": {
+              "data": {
+                "clip": [-7722, -7476, 9414, -7476, 9414, 7871, -7722, 7871],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 72,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3658124834284115
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 334.946,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 28,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3658124834284114
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 334.99,
+            "args": {
+              "data": {
+                "clip": [-8006, -7483, 9129, -7483, 9129, 7863, -8006, 7863],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 74,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3658124834284113
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 334.998,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 30,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3658124834284112
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.042,
+            "args": {
+              "data": {
+                "clip": [-8290, -7491, 8846, -7491, 8846, 7855, -8290, 7855],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 76,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3658124834284127
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.049,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 26,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3658124834284126
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.151,
+            "args": {
+              "data": {
+                "clip": [-8574, -7499, 8561, -7499, 8561, 7847, -8574, 7847],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 78,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3658124834284125
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.159,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 25,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3658124834284124
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.196,
+            "args": {
+              "data": {
+                "clip": [-8858, -7507, 8278, -7507, 8278, 7839, -8858, 7839],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 80,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3658124834284123
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.207,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 34,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3658124834284122
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.246,
+            "args": {
+              "data": {
+                "clip": [-9142, -7515, 7994, -7515, 7994, 7831, -9142, 7831],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 82,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3658124834284121
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.252,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 32,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3658124834284120
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.4,
+            "args": {
+              "data": {
+                "clip": [-9425, -7523, 7710, -7523, 7710, 7823, -9425, 7823],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 84,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 3658124834284103
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.413,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 31,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 3658124834284102
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.986,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "B3EBD8EF76BAA993B534EBC589C00390",
+                "layerId": 0,
+                "nodeId": 7,
+                "nodeName": "HTML",
+                "sampleTraceId": 3658124834284101
+              }
+            }
+          }
+        ],
+        "urls": [],
+        "simulated": null
+      },
+      "entryEdgesRemoved": [],
+      "offlineOnlyWithoutFirstPaintEntryDependency": 1654.1727499999997,
+      "criticalResources": {
+        "optimistic": [
+          {
+            "id": "959567.32",
+            "url": "http://127.0.0.1:39843/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 601.84825,
+              "endTime": 1654.1727499999997,
+              "duration": 1052.3244999999997
+            }
+          },
+          {
+            "id": "C6B630658661794FA6361EC7D2B23565",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 601.84825,
+              "endTime": 1518.5927499999998,
+              "duration": 916.7444999999998
+            }
+          },
+          {
+            "id": "959567.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 601.84825,
+              "endTime": 1386.28825,
+              "duration": 784.44
+            }
+          },
+          {
+            "id": "A57DC27948349B454FB9122072AACAC7",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 601.84825,
+              "duration": 601.84825
+            }
+          }
+        ],
+        "pessimistic": [
+          {
+            "id": "959567.32",
+            "url": "http://127.0.0.1:39843/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 601.84825,
+              "endTime": 1654.1727499999997,
+              "duration": 1052.3244999999997
+            }
+          },
+          {
+            "id": "C6B630658661794FA6361EC7D2B23565",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 601.84825,
+              "endTime": 1518.5927499999998,
+              "duration": 916.7444999999998
+            }
+          },
+          {
+            "id": "959567.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 601.84825,
+              "endTime": 1386.28825,
+              "duration": 784.44
+            }
+          },
+          {
+            "id": "A57DC27948349B454FB9122072AACAC7",
+            "url": "http://127.0.0.1:39843/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 601.84825,
+              "duration": 601.84825
+            }
+          }
+        ]
+      }
+    },
+    {
+      "file": "task-9-lighthouse-v1/3-mobile-candidate-r1-a1",
+      "inputSha256": "23ec1a46864a0ba22b41b49a7a4ee1a2c51492a7ad4d6d1734e2883eb227fb93",
+      "reportedFcp": 3389.8408,
+      "recomputedFcp": 3389.8408,
+      "observedFcp": 350,
+      "firstPaintTask": {
+        "id": "958646.601035370321",
+        "type": "cpu",
+        "startMs": 339.56,
+        "endMs": 359.826,
+        "dependencies": [
+          {
+            "id": "D20436836B89811303D048A5B93EACC8",
+            "type": "network",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook"
+          },
+          {
+            "id": "958646.3",
+            "type": "network",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+          }
+        ],
+        "events": [
+          {
+            "name": "EventDispatch",
+            "ts": 339.732,
+            "args": {
+              "data": {
+                "sampleTraceId": 2008353303984225,
+                "type": "transitioncancel"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 339.746,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "functionName": "up",
+                "isolate": "8049047259286371275",
+                "lineNumber": 10,
+                "sampleTraceId": 2008353303984254,
+                "scriptId": "11",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 339.826,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "functionName": "up",
+                "isolate": "8049047259286371275",
+                "lineNumber": 10,
+                "sampleTraceId": 2008353303984255,
+                "scriptId": "11",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 339.867,
+            "args": {
+              "data": {
+                "sampleTraceId": 2008353303984252,
+                "type": "animationstart"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 339.872,
+            "args": {
+              "data": {
+                "sampleTraceId": 2008353303984253,
+                "type": "animationstart"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 339.876,
+            "args": {
+              "data": {
+                "sampleTraceId": 2008353303984250,
+                "type": "animationstart"
+              }
+            }
+          },
+          {
+            "name": "Layout",
+            "ts": 341.502,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 492,
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "partialLayout": false,
+                "sampleTraceId": 2008353303984248,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Layout",
+            "ts": 355.809,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 27,
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "partialLayout": false,
+                "sampleTraceId": 2008353303984207,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 356.402,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 3,
+                "nodeName": "#document",
+                "sampleTraceId": 2008353303984204
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.062,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 68,
+                "nodeName": "IMG class='aspect-[4/5] w-full bg-secondary object-contain'",
+                "sampleTraceId": 2008353303984205
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.146,
+            "args": {
+              "data": {
+                "clip": [-7439, -7468, 9697, -7468, 9697, 7879, -7439, 7879],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 70,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 2008353303984202
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.168,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 28,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0'",
+                "sampleTraceId": 2008353303984203
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.264,
+            "args": {
+              "data": {
+                "clip": [-7722, -7476, 9414, -7476, 9414, 7871, -7722, 7871],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 72,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 2008353303984200
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.273,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 31,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0'",
+                "sampleTraceId": 2008353303984201
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.334,
+            "args": {
+              "data": {
+                "clip": [-8006, -7483, 9129, -7483, 9129, 7863, -8006, 7863],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 74,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 2008353303984198
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.347,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 25,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0'",
+                "sampleTraceId": 2008353303984199
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.411,
+            "args": {
+              "data": {
+                "clip": [-8290, -7491, 8846, -7491, 8846, 7855, -8290, 7855],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 76,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 2008353303984196
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.418,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 29,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 2008353303984197
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.536,
+            "args": {
+              "data": {
+                "clip": [-8574, -7499, 8561, -7499, 8561, 7847, -8574, 7847],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 78,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 2008353303984194
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.544,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 26,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 2008353303984195
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.613,
+            "args": {
+              "data": {
+                "clip": [-8858, -7507, 8278, -7507, 8278, 7839, -8858, 7839],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 80,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 2008353303984192
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.622,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 27,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 2008353303984193
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.69,
+            "args": {
+              "data": {
+                "clip": [-9142, -7515, 7994, -7515, 7994, 7831, -9142, 7831],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 82,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 2008353303984222
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.697,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 33,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 2008353303984223
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.762,
+            "args": {
+              "data": {
+                "clip": [-9425, -7523, 7710, -7523, 7710, 7823, -9425, 7823],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 84,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 2008353303984220
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 357.774,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 32,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 2008353303984221
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 358.326,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "EFD0BB4FB1B8D25AC7A70E878D75855B",
+                "layerId": 0,
+                "nodeId": 7,
+                "nodeName": "HTML",
+                "sampleTraceId": 2008353303984218
+              }
+            }
+          }
+        ],
+        "urls": [],
+        "simulated": null
+      },
+      "entryEdgesRemoved": ["958646.3"],
+      "offlineOnlyWithoutFirstPaintEntryDependency": 1666.8761,
+      "criticalResources": {
+        "optimistic": [
+          {
+            "id": "958646.3",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js",
+            "resource": "Script",
+            "renderBlocking": "non_blocking",
+            "simulated": {
+              "startTime": 645.5396000000001,
+              "endTime": 3348.8408,
+              "duration": 2703.3012
+            }
+          },
+          {
+            "id": "958646.30",
+            "url": "http://127.0.0.1:33985/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 601.5396000000001,
+              "endTime": 1803.7398,
+              "duration": 1202.2002
+            }
+          },
+          {
+            "id": "1C0CCA52574A1FA0A435D5E5C0A87E9B",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 601.5396000000001,
+              "endTime": 1666.8761,
+              "duration": 1065.3365
+            }
+          },
+          {
+            "id": "958646.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 601.5396000000001,
+              "endTime": 1384.5086000000001,
+              "duration": 782.969
+            }
+          },
+          {
+            "id": "D20436836B89811303D048A5B93EACC8",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 601.5396000000001,
+              "duration": 601.5396000000001
+            }
+          }
+        ],
+        "pessimistic": [
+          {
+            "id": "958646.3",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js",
+            "resource": "Script",
+            "renderBlocking": "non_blocking",
+            "simulated": {
+              "startTime": 645.5396000000001,
+              "endTime": 3348.8408,
+              "duration": 2703.3012
+            }
+          },
+          {
+            "id": "958646.30",
+            "url": "http://127.0.0.1:33985/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 601.5396000000001,
+              "endTime": 1803.7398,
+              "duration": 1202.2002
+            }
+          },
+          {
+            "id": "1C0CCA52574A1FA0A435D5E5C0A87E9B",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 601.5396000000001,
+              "endTime": 1666.8761,
+              "duration": 1065.3365
+            }
+          },
+          {
+            "id": "958646.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 601.5396000000001,
+              "endTime": 1384.5086000000001,
+              "duration": 782.969
+            }
+          },
+          {
+            "id": "D20436836B89811303D048A5B93EACC8",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 601.5396000000001,
+              "duration": 601.5396000000001
+            }
+          }
+        ]
+      }
+    },
+    {
+      "file": "task-9-lighthouse-v1/3-mobile-candidate-r2-a1",
+      "inputSha256": "37f62d9c782fc12c34987bf7172fa92618cbf5ff8726216215e31ae2b8ec1c34",
+      "reportedFcp": 3416.3513,
+      "recomputedFcp": 3416.3513,
+      "observedFcp": 346,
+      "firstPaintTask": {
+        "id": "958941.601060192455",
+        "type": "cpu",
+        "startMs": 310.903,
+        "endMs": 338.907,
+        "dependencies": [
+          {
+            "id": "34E9141096B37A0BD7F4120D47E6B907",
+            "type": "network",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook"
+          },
+          {
+            "id": "958941.3",
+            "type": "network",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+          }
+        ],
+        "events": [
+          {
+            "name": "EventDispatch",
+            "ts": 311.011,
+            "args": {
+              "data": {
+                "sampleTraceId": 744689119949908,
+                "type": "transitioncancel"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 311.019,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "functionName": "up",
+                "isolate": "5942644954752383319",
+                "lineNumber": 10,
+                "sampleTraceId": 744689119949909,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 311.042,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "functionName": "up",
+                "isolate": "5942644954752383319",
+                "lineNumber": 10,
+                "sampleTraceId": 744689119949910,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 311.086,
+            "args": {
+              "data": {
+                "sampleTraceId": 744689119949911,
+                "type": "animationstart"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 311.091,
+            "args": {
+              "data": {
+                "sampleTraceId": 744689119949904,
+                "type": "animationstart"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 311.095,
+            "args": {
+              "data": {
+                "sampleTraceId": 744689119949905,
+                "type": "animationstart"
+              }
+            }
+          },
+          {
+            "name": "Layout",
+            "ts": 326.288,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 492,
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "partialLayout": false,
+                "sampleTraceId": 744689119949860,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Layout",
+            "ts": 333.433,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 27,
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "partialLayout": false,
+                "sampleTraceId": 744689119949886,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 335.723,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 3,
+                "nodeName": "#document",
+                "sampleTraceId": 744689119949887
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.169,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 68,
+                "nodeName": "IMG class='aspect-[4/5] w-full bg-secondary object-contain'",
+                "sampleTraceId": 744689119949880
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.242,
+            "args": {
+              "data": {
+                "clip": [-7439, -7468, 9697, -7468, 9697, 7879, -7439, 7879],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 70,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 744689119949881
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.253,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 28,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0'",
+                "sampleTraceId": 744689119949882
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.344,
+            "args": {
+              "data": {
+                "clip": [-7722, -7476, 9414, -7476, 9414, 7871, -7722, 7871],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 72,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 744689119949883
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.352,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 31,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0'",
+                "sampleTraceId": 744689119949876
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.422,
+            "args": {
+              "data": {
+                "clip": [-8006, -7483, 9129, -7483, 9129, 7863, -8006, 7863],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 74,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 744689119949877
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.429,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 25,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 744689119949878
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.511,
+            "args": {
+              "data": {
+                "clip": [-8290, -7491, 8846, -7491, 8846, 7855, -8290, 7855],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 76,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 744689119949879
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.521,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 29,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 744689119949872
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.58,
+            "args": {
+              "data": {
+                "clip": [-8574, -7499, 8561, -7499, 8561, 7847, -8574, 7847],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 78,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 744689119949873
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.589,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 26,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 744689119949874
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.629,
+            "args": {
+              "data": {
+                "clip": [-8858, -7507, 8278, -7507, 8278, 7839, -8858, 7839],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 80,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 744689119949875
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.636,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 27,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 744689119949836
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.677,
+            "args": {
+              "data": {
+                "clip": [-9142, -7515, 7994, -7515, 7994, 7831, -9142, 7831],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 82,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 744689119949837
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.685,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 33,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 744689119949838
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.731,
+            "args": {
+              "data": {
+                "clip": [-9425, -7523, 7710, -7523, 7710, 7823, -9425, 7823],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 84,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 744689119949839
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 336.739,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 32,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 744689119949832
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 337.145,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "84714AE30B78836D8D19C219F03C3637",
+                "layerId": 0,
+                "nodeId": 7,
+                "nodeName": "HTML",
+                "sampleTraceId": 744689119949833
+              }
+            }
+          }
+        ],
+        "urls": [],
+        "simulated": null
+      },
+      "entryEdgesRemoved": ["958941.3"],
+      "offlineOnlyWithoutFirstPaintEntryDependency": 1654.4289499999998,
+      "criticalResources": {
+        "optimistic": [
+          {
+            "id": "958941.3",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js",
+            "resource": "Script",
+            "renderBlocking": "non_blocking",
+            "simulated": {
+              "startTime": 657.0048499999999,
+              "endTime": 3360.3513,
+              "duration": 2703.34645
+            }
+          },
+          {
+            "id": "958941.30",
+            "url": "http://127.0.0.1:33985/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.0048499999999,
+              "endTime": 1804.5127999999997,
+              "duration": 1202.5079499999997
+            }
+          },
+          {
+            "id": "C828BF263DBB7C10A6DE2BE6EC78EEA1",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 602.0048499999999,
+              "endTime": 1539.2758499999995,
+              "duration": 937.2709999999996
+            }
+          },
+          {
+            "id": "958941.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.0048499999999,
+              "endTime": 1389.1768499999998,
+              "duration": 787.1719999999999
+            }
+          },
+          {
+            "id": "34E9141096B37A0BD7F4120D47E6B907",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 602.0048499999999,
+              "duration": 602.0048499999999
+            }
+          }
+        ],
+        "pessimistic": [
+          {
+            "id": "958941.3",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js",
+            "resource": "Script",
+            "renderBlocking": "non_blocking",
+            "simulated": {
+              "startTime": 657.0048499999999,
+              "endTime": 3360.3513,
+              "duration": 2703.34645
+            }
+          },
+          {
+            "id": "958941.30",
+            "url": "http://127.0.0.1:33985/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.0048499999999,
+              "endTime": 1804.5127999999997,
+              "duration": 1202.5079499999997
+            }
+          },
+          {
+            "id": "C828BF263DBB7C10A6DE2BE6EC78EEA1",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 602.0048499999999,
+              "endTime": 1539.2758499999995,
+              "duration": 937.2709999999996
+            }
+          },
+          {
+            "id": "958941.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.0048499999999,
+              "endTime": 1389.1768499999998,
+              "duration": 787.1719999999999
+            }
+          },
+          {
+            "id": "34E9141096B37A0BD7F4120D47E6B907",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 602.0048499999999,
+              "duration": 602.0048499999999
+            }
+          }
+        ]
+      }
+    },
+    {
+      "file": "task-9-lighthouse-v1/3-mobile-candidate-r3-a1",
+      "inputSha256": "ab36786dd1772a610d78bab3ca9ddfd390a30714162c474067e32532f82afbd3",
+      "reportedFcp": 3109.3368000000005,
+      "recomputedFcp": 3109.3368000000005,
+      "observedFcp": 315,
+      "firstPaintTask": {
+        "id": "959865.601134288663",
+        "type": "cpu",
+        "startMs": 255.282,
+        "endMs": 265.456,
+        "dependencies": [
+          {
+            "id": "4E5DBDE4C195813B0155041898EE5694",
+            "type": "network",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook"
+          },
+          {
+            "id": "959865.3",
+            "type": "network",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+          }
+        ],
+        "events": [
+          {
+            "name": "EventDispatch",
+            "ts": 255.326,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996701,
+                "type": "pagereveal"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 255.344,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996675,
+                "type": "resize"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 255.356,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996674,
+                "type": "scrollsnapchange"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 255.365,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996673,
+                "type": "scroll"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 255.378,
+            "args": {
+              "data": {
+                "columnNumber": 37580,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996672,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 255.447,
+            "args": {
+              "data": {
+                "columnNumber": 28278,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "lp",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996679,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 255.577,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996678,
+                "type": "scrollsnapchange"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 255.585,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996677,
+                "type": "scrollend"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 255.594,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996676,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 255.678,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996683,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 255.731,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996682,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 255.766,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996681,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 255.977,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996680,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 255.983,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996687,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.003,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996686,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.037,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996685,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.041,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996684,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.059,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996723,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.074,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996722,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.078,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996721,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.091,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996720,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.113,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996727,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.117,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996726,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.157,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996725,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.177,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996724,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.181,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996731,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.194,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996730,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.208,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996729,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.212,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996728,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.234,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996735,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.251,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996734,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.255,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996733,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.268,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996732,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.285,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996707,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.289,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996706,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.319,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996705,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.343,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996704,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.347,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996711,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.36,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996710,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.375,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996709,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.379,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996708,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.395,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996715,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.415,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996714,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.419,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996713,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.432,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996712,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.446,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996719,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.45,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996718,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.466,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691996717,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.48,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691996716,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.483,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993555,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.501,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993554,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.558,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691993553,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.566,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993552,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.591,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993559,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.612,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691993558,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.633,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993557,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.665,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993556,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.707,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691993563,
+                "type": "transitionrun"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.711,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993562,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.74,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993561,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 256.763,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691993560,
+                "type": "transitionstart"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.767,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993567,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "FunctionCall",
+            "ts": 256.789,
+            "args": {
+              "data": {
+                "columnNumber": 28371,
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "functionName": "up",
+                "isolate": "6963016564606333737",
+                "lineNumber": 10,
+                "sampleTraceId": 1862015691993566,
+                "scriptId": "12",
+                "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js"
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 257.301,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 3,
+                "nodeName": "#document",
+                "sampleTraceId": 1862015691993565
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.074,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 68,
+                "nodeName": "IMG class='aspect-[4/5] w-full bg-secondary object-contain'",
+                "sampleTraceId": 1862015691993564
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.23,
+            "args": {
+              "data": {
+                "clip": [-7439, -7468, 9697, -7468, 9697, 7879, -7439, 7879],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 70,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 1862015691993539
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.243,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 28,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 1862015691993538
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.307,
+            "args": {
+              "data": {
+                "clip": [-7722, -7476, 9414, -7476, 9414, 7871, -7722, 7871],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 72,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 1862015691993537
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.317,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 31,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 1862015691993536
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.358,
+            "args": {
+              "data": {
+                "clip": [-8006, -7483, 9129, -7483, 9129, 7863, -8006, 7863],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 74,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 1862015691993543
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.365,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 25,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 1862015691993542
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.398,
+            "args": {
+              "data": {
+                "clip": [-8290, -7491, 8846, -7491, 8846, 7855, -8290, 7855],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 76,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 1862015691993541
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.406,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 29,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 1862015691993540
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.45,
+            "args": {
+              "data": {
+                "clip": [-8574, -7499, 8561, -7499, 8561, 7847, -8574, 7847],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 78,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 1862015691993547
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.461,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 26,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 1862015691993546
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.501,
+            "args": {
+              "data": {
+                "clip": [-8858, -7507, 8278, -7507, 8278, 7839, -8858, 7839],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 80,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 1862015691993545
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.508,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 27,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 1862015691993544
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.549,
+            "args": {
+              "data": {
+                "clip": [-9142, -7515, 7994, -7515, 7994, 7831, -9142, 7831],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 82,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 1862015691993551
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.558,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 33,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 1862015691993550
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.589,
+            "args": {
+              "data": {
+                "clip": [-9425, -7523, 7710, -7523, 7710, 7823, -9425, 7823],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 84,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 1862015691993549
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 258.595,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 32,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 1862015691993548
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 259.241,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "2DD976134708FEBA2140579FC57419C4",
+                "layerId": 0,
+                "nodeId": 7,
+                "nodeName": "HTML",
+                "sampleTraceId": 1862015691993587
+              }
+            }
+          },
+          {
+            "name": "EventDispatch",
+            "ts": 263.191,
+            "args": {
+              "data": {
+                "sampleTraceId": 1862015691993595,
+                "type": "beforeunload"
+              }
+            }
+          }
+        ],
+        "urls": [],
+        "simulated": null
+      },
+      "entryEdgesRemoved": ["959865.3"],
+      "offlineOnlyWithoutFirstPaintEntryDependency": 1383.82355,
+      "criticalResources": {
+        "optimistic": [
+          {
+            "id": "959865.3",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js",
+            "resource": "Script",
+            "renderBlocking": "non_blocking",
+            "simulated": {
+              "startTime": 665.0835500000002,
+              "endTime": 3068.3368000000005,
+              "duration": 2403.25325
+            }
+          },
+          {
+            "id": "959865.30",
+            "url": "http://127.0.0.1:33985/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.0835500000002,
+              "endTime": 1504.5013000000001,
+              "duration": 902.41775
+            }
+          },
+          {
+            "id": "959865.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.0835500000002,
+              "endTime": 1383.82355,
+              "duration": 781.7399999999999
+            }
+          },
+          {
+            "id": "4E5DBDE4C195813B0155041898EE5694",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 602.0835500000002,
+              "duration": 602.0835500000002
+            }
+          }
+        ],
+        "pessimistic": [
+          {
+            "id": "959865.3",
+            "url": "http://127.0.0.1:33985/assets/cpanel-BQV8yWkO.js",
+            "resource": "Script",
+            "renderBlocking": "non_blocking",
+            "simulated": {
+              "startTime": 665.0835500000002,
+              "endTime": 3068.3368000000005,
+              "duration": 2403.25325
+            }
+          },
+          {
+            "id": "959865.30",
+            "url": "http://127.0.0.1:33985/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.0835500000002,
+              "endTime": 1504.5013000000001,
+              "duration": 902.41775
+            }
+          },
+          {
+            "id": "959865.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.0835500000002,
+              "endTime": 1383.82355,
+              "duration": 781.7399999999999
+            }
+          },
+          {
+            "id": "4E5DBDE4C195813B0155041898EE5694",
+            "url": "http://127.0.0.1:33985/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 602.0835500000002,
+              "duration": 602.0835500000002
+            }
+          }
+        ]
+      }
+    },
+    {
+      "file": "task-9-product7-before/candidate-r3",
+      "inputSha256": "59b417e626c1c9355dfffdc87c85f202b9d4550d7677f2810e058c385965289c",
+      "reportedFcp": 1654.95315,
+      "recomputedFcp": 1654.95315,
+      "observedFcp": 352,
+      "firstPaintTask": {
+        "id": "986863.603325716700",
+        "type": "cpu",
+        "startMs": 299.579,
+        "endMs": 326.322,
+        "dependencies": [
+          {
+            "id": "5C369F82E457DA70870F206941D321B4",
+            "type": "network",
+            "url": "http://127.0.0.1:34639/products/bun-bo-hue-notebook"
+          }
+        ],
+        "events": [
+          {
+            "name": "Layout",
+            "ts": 300.132,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 492,
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "partialLayout": false,
+                "sampleTraceId": 774573801671609,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Layout",
+            "ts": 313.938,
+            "args": {
+              "beginData": {
+                "dirtyObjects": 27,
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "partialLayout": false,
+                "sampleTraceId": 774573801671613,
+                "totalObjects": 492
+              },
+              "endData": {
+                "layoutRoots": [
+                  {
+                    "depth": 1,
+                    "nodeId": 3,
+                    "nodeName": "#document",
+                    "quads": [[0, 0, 412, 0, 412, 823, 0, 823]]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 314.947,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 3,
+                "nodeName": "#document",
+                "sampleTraceId": 774573801671615
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.442,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 32,
+                "nodeName": "IMG class='aspect-[4/5] w-full bg-secondary object-contain'",
+                "sampleTraceId": 774573801671600
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.521,
+            "args": {
+              "data": {
+                "clip": [-7439, -7468, 9697, -7468, 9697, 7879, -7439, 7879],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 70,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 774573801671601
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.533,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 28,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 774573801671602
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.583,
+            "args": {
+              "data": {
+                "clip": [-7722, -7476, 9414, -7476, 9414, 7871, -7722, 7871],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 72,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 774573801671603
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.593,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 31,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 774573801671604
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.63,
+            "args": {
+              "data": {
+                "clip": [-8006, -7483, 9129, -7483, 9129, 7863, -8006, 7863],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 74,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 774573801671605
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.638,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 25,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 774573801671606
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.676,
+            "args": {
+              "data": {
+                "clip": [-8290, -7491, 8846, -7491, 8846, 7855, -8290, 7855],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 76,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 774573801671607
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.691,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 29,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 774573801671560
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.756,
+            "args": {
+              "data": {
+                "clip": [-8574, -7499, 8561, -7499, 8561, 7847, -8574, 7847],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 78,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 774573801671561
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.764,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 26,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 774573801671562
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.802,
+            "args": {
+              "data": {
+                "clip": [-8858, -7507, 8278, -7507, 8278, 7839, -8858, 7839],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 80,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 774573801671563
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.81,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 27,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 774573801671564
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.85,
+            "args": {
+              "data": {
+                "clip": [-9142, -7515, 7994, -7515, 7994, 7831, -9142, 7831],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 82,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 774573801671565
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.857,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 33,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 774573801671566
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.91,
+            "args": {
+              "data": {
+                "clip": [-9425, -7523, 7710, -7523, 7710, 7823, -9425, 7823],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 84,
+                "nodeName": "DIV class='tilt'",
+                "sampleTraceId": 774573801671567
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 315.918,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 34,
+                "nodeName": "IMG class='aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-0 img-loading'",
+                "sampleTraceId": 774573801671552
+              }
+            }
+          },
+          {
+            "name": "Paint",
+            "ts": 316.39,
+            "args": {
+              "data": {
+                "clip": [
+                  -8388608, -8388608, 8388607, -8388608, 8388607, 8388607, -8388608, 8388607
+                ],
+                "frame": "F1D5A4E755C1504926C310398D2EFAE7",
+                "layerId": 0,
+                "nodeId": 7,
+                "nodeName": "HTML",
+                "sampleTraceId": 774573801671553
+              }
+            }
+          }
+        ],
+        "urls": [],
+        "simulated": null
+      },
+      "entryEdgesRemoved": [],
+      "offlineOnlyWithoutFirstPaintEntryDependency": 1654.95315,
+      "criticalResources": {
+        "optimistic": [
+          {
+            "id": "986863.30",
+            "url": "http://127.0.0.1:34639/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.2879500000001,
+              "endTime": 1654.95315,
+              "duration": 1052.6652
+            }
+          },
+          {
+            "id": "CB8C961D846831AF967C5342B52D1D0D",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 602.2879500000001,
+              "endTime": 1540.6629500000001,
+              "duration": 938.375
+            }
+          },
+          {
+            "id": "986863.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.2879500000001,
+              "endTime": 1386.0539500000002,
+              "duration": 783.7660000000001
+            }
+          },
+          {
+            "id": "5C369F82E457DA70870F206941D321B4",
+            "url": "http://127.0.0.1:34639/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 602.2879500000001,
+              "duration": 602.2879500000001
+            }
+          }
+        ],
+        "pessimistic": [
+          {
+            "id": "986863.30",
+            "url": "http://127.0.0.1:34639/assets/styles-O3xgh3Tb.css",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.2879500000001,
+              "endTime": 1654.95315,
+              "duration": 1052.6652
+            }
+          },
+          {
+            "id": "CB8C961D846831AF967C5342B52D1D0D",
+            "url": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+            "simulated": {
+              "startTime": 602.2879500000001,
+              "endTime": 1540.6629500000001,
+              "duration": 938.375
+            }
+          },
+          {
+            "id": "986863.2",
+            "url": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600&display=swap",
+            "resource": "Stylesheet",
+            "renderBlocking": "blocking",
+            "simulated": {
+              "startTime": 602.2879500000001,
+              "endTime": 1386.0539500000002,
+              "duration": 783.7660000000001
+            }
+          },
+          {
+            "id": "5C369F82E457DA70870F206941D321B4",
+            "url": "http://127.0.0.1:34639/products/bun-bo-hue-notebook",
+            "resource": "Document",
+            "simulated": {
+              "startTime": 0,
+              "endTime": 602.2879500000001,
+              "duration": 602.2879500000001
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

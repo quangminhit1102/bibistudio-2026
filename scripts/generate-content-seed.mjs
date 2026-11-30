@@ -216,20 +216,25 @@ function buildPosts(blog) {
   });
 }
 
+function productSource(node) {
+  if (
+    !ts.isCallExpression(node) ||
+    !ts.isIdentifier(node.expression) ||
+    node.expression.text !== "p"
+  )
+    throw new Error("Unsupported product source shape");
+  const args = node.arguments;
+  const images = args[7];
+  if (!images || !ts.isArrayLiteralExpression(images))
+    throw new Error("Product images must be a literal array");
+  return { args, images };
+}
+
 function buildProducts(catalogue, assets) {
   const imports = collectImports(catalogue);
   return array(catalogue, "products").map((node, index) => {
-    if (
-      !ts.isCallExpression(node) ||
-      !ts.isIdentifier(node.expression) ||
-      node.expression.text !== "p"
-    )
-      throw new Error("Unsupported product source shape");
-    const args = node.arguments;
+    const { args, images } = productSource(node);
     const productSlug = slug(args[0]);
-    const images = args[7];
-    if (!ts.isArrayLiteralExpression(images))
-      throw new Error("Product images must be a literal array");
     const imageIds = images.elements.map((image) => productImageUrl(image, imports, assets));
     const nameVi = string(args[1]);
     const nameEn = string(args[2]);
@@ -354,6 +359,30 @@ export async function readCatalogueAssets(catalogue, directory = root) {
     assets[specifier] = JSON.parse(await readFile(file, "utf8")).url;
   }
   return assets;
+}
+
+export function buildContentImageOverrides(catalogue, blog, assets = {}) {
+  const imports = collectImports(catalogue);
+  const overrides = {};
+  for (const node of array(catalogue, "products")) {
+    const { args, images } = productSource(node);
+    overrides[`product:${slug(args[0])}`] = images.elements.length
+      ? productImageUrl(images.elements[0], imports, assets)
+      : "";
+  }
+  const constants = journalImages(blog);
+  for (const node of array(blog, "blogPosts"))
+    overrides[`article:${slug(required(node, "slug"))}`] = coverImageUrl(node, constants) ?? "";
+  for (const node of array(catalogue, "collections")) {
+    const image = property(node, "image");
+    if (image)
+      overrides[`collection:${slug(required(node, "slug"))}`] = productImageUrl(
+        image,
+        imports,
+        assets,
+      );
+  }
+  return overrides;
 }
 
 export async function writeContentSeed(directory = root) {

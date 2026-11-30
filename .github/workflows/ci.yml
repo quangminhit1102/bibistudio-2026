@@ -104,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [auth, visitor-analytics, admin-usability, profile, visitor-relay]
+        suite: [auth, visitor-analytics, admin-usability, profile, visitor-relay, seo]
     services:
       mysql:
         image: mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
@@ -196,6 +196,43 @@ jobs:
           path: |
             .releases/*.tgz
             .releases/*.tgz.sha256
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+          compression-level: 0
+  canary:
+    if: github.event_name == 'pull_request' && vars.CANARY_ORIGIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      CANARY_ORIGIN: ${{ vars.CANARY_ORIGIN }}
+      SITE_DIR: .site-canary.local
+      CANARY_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            ops/package-lock.json
+      - run: npm ci
+      - run: node scripts/canary-release.mjs profile
+      - run: GITHUB_SHA="$CANARY_SOURCE_SHA" npm run build
+      - run: node scripts/canary-release.mjs assert
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: canary-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}
+          path: |
+            .releases/${{ github.event.pull_request.head.sha }}-${{ github.run_id }}.tgz
+            .releases/${{ github.event.pull_request.head.sha }}-${{ github.run_id }}.tgz.sha256
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30

@@ -1,0 +1,190 @@
+import { Router } from "express";
+import type { Pool, QueryOptions, QueryResult, QueryValues } from "mysql2/promise";
+import { systemClock, type Clock } from "../config";
+import { buildSeoHead, type HeadModel, type SeoPage, type SeoSite } from "./model";
+import { resolveSeoPage } from "./resolve";
+import { renderSeoShell } from "./render";
+import { buildSitemapFiles, createSitemapCache, iterateSitemapEntries } from "./sitemap";
+
+const reportOnlyPolicy =
+  "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self' https://www.google.com; worker-src 'self' blob:";
+
+const requestBudgetMs = 2000;
+
+function sitemapFailureReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  if (message === "Invalid SEO origin" || code === "ERR_INVALID_URL") return "origin";
+  if (/^Sitemap .*limit exceeded$/.test(message)) return "limit";
+  if (message === "Sitemap cursor did not advance") return "cursor";
+  if (message === "Invalid sitemap XML text") return "xml";
+  if (message === "SEO deadline") return "deadline";
+  if (message === "SEO database unavailable" || typeof code === "string") return "db";
+  return "unknown";
+}
+
+function boundedReads(pool: Pool, deadline: number): Pool {
+  // Public-service reads are query-only; other pool operations fail closed.
+  const bounded = {} as Pool;
+  bounded.query = <T extends QueryResult>(sql: string | QueryOptions, values?: QueryValues) => {
+    const remaining = Math.ceil(deadline - performance.now());
+    if (remaining <= 0) return Promise.reject(new Error("SEO deadline"));
+    return pool.query<T>(
+      { ...(typeof sql === "string" ? { sql } : sql), timeout: remaining },
+      values,
+    );
+  };
+  return bounded;
+}
+
+async function withinDeadline<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("SEO deadline")), requestBudgetMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function validTransportPath(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 8192) return false;
+  const pathname = value.split(/[?#]/, 1)[0];
+  if (
+    !pathname.startsWith("/") ||
+    pathname.startsWith("//") ||
+    Array.from(pathname).some(
+      (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    )
+  )
+    return false;
+  try {
+    decodeURIComponent(pathname);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function missingHead(site: SeoSite, path: string): HeadModel {
+  const page: SeoPage = {
+    kind: "notFound",
+    path,
+    title: /^\/blog\/[^/]+\/?$/.test(path.split(/[?#]/, 1)[0])
+      ? site.messages["blog.notFoundMetaTitle"]
+      : site.notFound.title,
+    description: site.notFound.description,
+    breadcrumbs: [],
+  };
+  try {
+    return buildSeoHead(site, page);
+  } catch {
+    return buildSeoHead(site, { ...page, path: "/" });
+  }
+}
+
+export function seoRoutes({
+  pool,
+  site,
+  shell,
+  clock = systemClock,
+}: {
+  pool?: Pool;
+  site: SeoSite;
+  shell: string;
+  clock?: Clock;
+}): Router {
+  const router = Router();
+  const sitemap = createSitemapCache(async () => {
+    try {
+      if (!pool) throw new Error("SEO database unavailable");
+      const reads = boundedReads(pool, performance.now() + requestBudgetMs);
+      return await withinDeadline(
+        buildSitemapFiles(iterateSitemapEntries(reads, site, clock), site),
+      );
+    } catch (error) {
+      console.warn("SEO sitemap unavailable", sitemapFailureReason(error));
+      throw error;
+    }
+  }, clock);
+  router.all(["/sitemap.xml", "/sitemap-:part.xml"], async (req, res) => {
+    res.set({
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    });
+    if (!["GET", "HEAD"].includes(req.method)) {
+      res.set("Allow", "GET, HEAD").status(405).json({ error: "Method not allowed" });
+      return;
+    }
+    const part = req.params.part;
+    if (
+      part !== undefined &&
+      (typeof part !== "string" || !/^[1-9]\d*$/.test(part) || !Number.isSafeInteger(Number(part)))
+    ) {
+      res.sendStatus(404);
+      return;
+    }
+    try {
+      const files = await sitemap();
+      const document = part === undefined ? files.root : files.parts[Number(part) - 1];
+      if (document === undefined) {
+        res.sendStatus(404);
+        return;
+      }
+      const remaining = Math.max(0, Math.floor((files.expiresAt - +clock.now()) / 1000));
+      res
+        .set("Cache-Control", `public, max-age=${remaining}`)
+        .type("application/xml")
+        .send(document);
+    } catch {
+      res.status(503).type("text").send("Sitemap unavailable");
+    }
+  });
+  router.all("/render", async (req, res) => {
+    res.set({
+      "Cache-Control": "no-store",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Content-Security-Policy-Report-Only": reportOnlyPolicy,
+    });
+    if (!["GET", "HEAD"].includes(req.method)) {
+      res.set("Allow", "GET, HEAD").status(405).json({ error: "Method not allowed" });
+      return;
+    }
+    const path = req.query.path;
+    if (!validTransportPath(path)) {
+      res.status(400).type("html").send(shell);
+      return;
+    }
+    if (!pool) {
+      res.status(200).type("html").send(shell);
+      return;
+    }
+    let page: SeoPage | null;
+    try {
+      const reads = boundedReads(pool, performance.now() + requestBudgetMs);
+      page = await withinDeadline(resolveSeoPage(reads, path, site, clock));
+    } catch {
+      console.warn("SEO render unavailable", "db");
+      res.status(200).type("html").send(shell);
+      return;
+    }
+    try {
+      const head = page ? buildSeoHead(site, page) : missingHead(site, path);
+      res
+        .status(page ? 200 : 404)
+        .type("html")
+        .send(renderSeoShell(shell, head));
+    } catch {
+      console.warn("SEO render unavailable", "shell");
+      res.status(200).type("html").send(shell);
+    }
+  });
+  return router;
+}

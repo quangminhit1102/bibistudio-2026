@@ -1,0 +1,664 @@
+{
+  "sources": [
+    {
+      "sourceSha": "a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      "releaseId": "local-a6df248d65d6e21f933b4a3b0b08fd7bf5bc4a1f",
+      "shellSha256": "23fc9f4138c0ec0b8b6b0658283b6ed749b52fabc24807a6faec92d60cb9f966",
+      "media": {
+        "assets/hero-desk-BbNxhM52.jpg": "18ff6588c120c84484d3d99af7ffaa023130acb46149954175ca6dc4177f3441",
+        "assets/illustrated-postcard-collection-Bd6UHtwJ.webp": "1c580ec32b02699383b740ad2c969308b80878ce845f927b0534edc7e32ae500",
+        "assets/watercolor-notebook-collection-mf78KQJx.webp": "4a8d4f0e54ab364c3576c4d4c9895b214ca0c1716df609678181a74ab60052ed",
+        "bibi-logo.svg": "54c437802d119785750d20876caa375d5ade52b503209cb22eb8e8d7d2822d04",
+        "bibi-mark.svg": "53c52c98b6e83ac969783503b8ffeb3d14bc85e8211a1251626b8c27f38b43b4",
+        "catalogue/about-brand-world.webp": "8af1f9028fcba53d97abfa4c287f61383b1deabfd70f11eed07d8ce45c93873f",
+        "catalogue/about-product-table.webp": "7dfa6bdea97644be6e25f1f40e054945096a40532e55d1eebef4ef0d131e81e0",
+        "catalogue/card-buu-dien.webp": "f45d4cde32276e4038dbd33ee92292bb054106652ef5b1b3cfa10fae55b33881",
+        "catalogue/card-da-nang.webp": "907580e72726fc95f53020a49ecc7675b135d2e3225d48ed81535d58da6b4388",
+        "catalogue/card-ha-noi.webp": "0d144deb68215d7f38e6df0ad280c44ba6ba508bc84399e91633e34ddd250653",
+        "catalogue/card-hoi-an.webp": "e2b6020e76a5d18021795acc615909c68c59e9c03fd9cc5cb820e00717dd2b16",
+        "catalogue/card-hue.webp": "1dd2b6ef93d9399cbf0c7049de41ba31cecd01ef95c00621fdc8d8a9c87f414a",
+        "catalogue/card-saigon.webp": "6c3c1c416ee2f35fd9a150cf9057f9de63ddebf198137ab5f12fcfa176072aae",
+        "catalogue/collection-ao-dai.webp": "227f1144d00fa97cfec1e1b88547ee63f2c28afbe3af879c2b548795327f2e46",
+        "catalogue/collection-explore-vietnam.webp": "97c4695bd2db3ab5fd02cda237a8e5de28a5ea61f0e651fe064de5d200718093",
+        "catalogue/collection-notebooks.webp": "0ae580c3f5a9714646a2ce4cf88917dd7c51e9cd16b1ae9a3d8208d7c5083847",
+        "catalogue/collection-vietnamese-food.webp": "d06bacc3296455eda81cd2d07474dfe7c6f11a70bd1f4a2f7cc0c9be4b8a65d1",
+        "catalogue/greeting-cards-main.jpg": "63a312f680bfbb39d8fc7c2b3fddb25407347e9f6f5412a7d6bb17491a88da65",
+        "catalogue/magnet-ben-bach-dang.webp": "0e377151b07fc69fdd18861d87d9d047ef12099e0d8d553a5669088e75d8a327",
+        "catalogue/magnet-cau-rong.webp": "098436c4358481fd6ecc2a5625162ca2426b9e49294bb61d40b2efbe47fb9882",
+        "catalogue/magnet-cau-vang.webp": "529445bff76a0ca4464f1591550b98365af90db54dcfce071f35917444d5fc7d",
+        "catalogue/magnet-cho-ben-thanh.webp": "4c784db4cbcc31d997fc88f110887c8cd4a1219d64860557e641e33dc2c4a30e",
+        "catalogue/magnet-ho-guom.webp": "966743f9d6338e71e0a97ae2a79123d6101c1e3af8a32a9e731dc1c6bb35707b",
+        "catalogue/magnet-nha-tho-duc-ba.webp": "5a6105f2cf47d5202e115afdf90e37863db467245d943a756681187eacf2868c",
+        "catalogue/magnet-pho-co-ha-noi.webp": "47d89e70e08ab59506ed9dcb3047301c0e5697b42a3e7b5c0120e236817ac437",
+        "catalogue/magnet-tan-dinh.webp": "54d1e8a25c701683a3a37c2593eb12f9bf34a2c6ada9c7e7cbf3f33a345b82a9",
+        "catalogue/motivation-be-happy.jpeg": "15681baba79e80903cb141947330bbfe23eb51373d748a68542be905ade578ed",
+        "catalogue/motivation-ca-phe-nguoi-thuong.jpeg": "afcd00ec57719b991d11a1317e5355354d4e682c0dd729a854bd35c3a51812c0",
+        "catalogue/motivation-choose-happy.jpeg": "9ada77b431763cbdaf36fe7bcbc7fad7ff835e0cfaaef00a66087aaa748cdf92",
+        "catalogue/motivation-do-what-you-love-colour.jpeg": "f3c1cc965dc38f338953a84a135a491943042cdab2a2b3794f7f8c6432f23eb8",
+        "catalogue/motivation-do-what-you-love.jpeg": "e9c56f31ba2dd8144a2ce065482a6af9b889fe22e563fb06ac27132ba63c7729",
+        "catalogue/motivation-dream-big.jpeg": "48f3d27e2f9df481de39a4caa49dc72913354f6ed2aacc664c797ef03e4a5ef3",
+        "catalogue/motivation-enjoy-today.jpeg": "cdae8255ac3c689f0f19f8a0180dbb3a3ca358ff92dc8ab63a128a6cb0d1874e",
+        "catalogue/motivation-life-is-too-short.jpeg": "197884fab6719ca21fa73b39653c28cf22db531ecd34f36bee3f541fcada8ab9",
+        "catalogue/motivation-life-laughing.jpeg": "889e84f79658789ca89becfd0527f4d140874472f16404dec9601385b0c49e6f",
+        "catalogue/motivation-love-yourself.jpeg": "ee09260ad4872ecd90084fa68ca6dd4bda902c16fbb4e78c726af9531c41b652",
+        "catalogue/motivation-notebooks-main.jpeg": "a97f775b10b5b4c012bb8c4da8c214f129d56d6916991cb7f14e7d9cb49563c0",
+        "catalogue/motivation-sun-will-rise.jpeg": "880f818e21574d7d9527c0733cec8030d63b09f5f604d310424480927430702e",
+        "catalogue/motivation-trai-dat-tron.jpeg": "c54f54eaa0d66940da9b82b55d454f042be48c98bcbc43820c11cf970b7cce7c",
+        "catalogue/motivation-walk-fly.jpeg": "9c7a31e846129a4bf653d633553fb12d076ab6646377057d115c68b9aee59ab4",
+        "catalogue/motivation-youre-beautiful.jpeg": "667c81982ee262b5a4046aee1732db21c89fcf32e69ffdee1f7371d13b71c091",
+        "catalogue/notebook-banh-mi-detail.webp": "11a8710f8e2e2f8eb3892efffdba3cc75999b6ed881b623e4569ae9f9d8eab6b",
+        "catalogue/notebook-banh-mi.webp": "cee1b4c07cffa4b7e3524d19dab21735da92f76a24271356ccd1ca318c3a7e58",
+        "catalogue/notebook-banh-xeo-detail.webp": "d6c57503a210c1aa69b7fe03c3298a448402ff4c3f80cfcaa59eb49f93c3ca09",
+        "catalogue/notebook-banh-xeo.webp": "3d0d4529eeda19e545dbc32d9c761ff500cdc121eb8df11fd94c3c036d080400",
+        "catalogue/notebook-bun-bo-hue-detail.webp": "267d69500833d2a606ca5185f6f203ddd7542667de3a91b5699f5eda8b6f5c5c",
+        "catalogue/notebook-bun-bo-hue.webp": "8814ee0b4ffb865dbcccfd61d68105d21777cc51299387145dbd9e1493a94a00",
+        "catalogue/notebook-bun-cha-detail.webp": "5af32f51a4f2dccc2d2262e95ebd8993e46b674edac2fbd7f8b2c5a3efb8c30b",
+        "catalogue/notebook-bun-cha.webp": "78892d6a285d3e98468a4c1fc476971bada0fd6cbce285330ac5c45ef2f3b793",
+        "catalogue/notebook-ca-phe-detail.webp": "5c8b619ccf393369033b8004c56ce31b34b42181849c782c5018ec06267237b9",
+        "catalogue/notebook-ca-phe.webp": "02d779f6cb7e75496b28d773407540cf4a8084cd7670b9b9843797349ff517fa",
+        "catalogue/notebook-cho-ben-thanh.webp": "8dec07e6188bc8903d2258fccbdd1263fe05eee68cd4ea983e780f29bd82ba80",
+        "catalogue/notebook-com-tam-detail.webp": "fa3bd8272bb2e87824b8868ff3e1c81407d06371e4a3f4c1da0bbb2d0bff07fb",
+        "catalogue/notebook-com-tam.webp": "b159d03e583c733d9cd046e00ead0a5f80bf4f84528cd39afcdd8b8d8915681c",
+        "catalogue/notebook-da-nang-detail.webp": "50d51d8794c4255131343afb125b9abac3b85e0f99a9ffbda53f20a8ecfe3b15",
+        "catalogue/notebook-da-nang.webp": "a1c259d0accc65f945c817176ef66f071522588ee957da7d51c44676ccc85864",
+        "catalogue/notebook-goi-cuon-detail.webp": "0dfe0d73b39f2d97dad0e36353d5950c60a1abb3d462f286c888eaddf3117186",
+        "catalogue/notebook-goi-cuon.webp": "74d007f473d6f9335ea85ad908b174f24cc39582d7a2c223c5be3028ef35eeca",
+        "catalogue/notebook-ha-giang-detail.webp": "7d145691be7ad53460eefcf3ee86c14299b51fa478f1cba73e28fe2dedb48a59",
+        "catalogue/notebook-ha-giang.webp": "4b5283cc61764dae172d4a2d209faf7cab94fb520b89406ad801385afeb122eb",
+        "catalogue/notebook-hu-tieu-detail.webp": "7898aebeb527eca85d789cbbf24c4ec0992776786caff7cf4dcac5b0279f5fdf",
+        "catalogue/notebook-hu-tieu.webp": "5aa668f86abb72eefc446d8feb67be8aabe981c25fd2e9210e465229dafc5aae",
+        "catalogue/notebook-landmark-81.webp": "cf2245791056b93565a03117e6cd80e884e1d00a1def86c9abb75694ab9bf6c2",
+        "catalogue/notebook-map-ca-mau-mockup.webp": "70ed19bcc0943ada478da37e429f410ba5cea0e52bdd24268f38dd5982b874a0",
+        "catalogue/notebook-map-da-lat-mockup.webp": "66c30dc25323fe62d59ef0fb4e8274d4e694a5f53a766d9f13760e439f7e0f35",
+        "catalogue/notebook-map-da-nang-mockup.webp": "b5e1d8b20285b43ee68fdb5cc0ebdf9d63ff6c9611250c144281dea177d5e428",
+        "catalogue/notebook-map-ha-giang-mockup.webp": "1a91dffa8149bcc6ca8de186922f889781fe849fa277888474778fc3600803e3",
+        "catalogue/notebook-map-ha-noi-mockup.webp": "81b2643101655c6f211f56682b2a84eb29aeed4d9e5523cc6c367e199021edcb",
+        "catalogue/notebook-map-hoi-an-mockup.webp": "234f52d1b378ff7aeda1318b52feb93640b20b3f3cfef1f701c929b15974a9c6",
+        "catalogue/notebook-map-hue-mockup.webp": "debd45faa1d2565443f58eda5dd7da3602ea1b18ed3d9d810ff4686ff9f32902",
+        "catalogue/notebook-map-nha-trang-mockup.webp": "eccd6425a8f343c03e9d22ce2ef280fb537cd8f2c48a6d24d0caff032795af23",
+        "catalogue/notebook-map-phu-quoc-mockup.webp": "6e22c4abd3be21467c264c4945046b09ae8664b404a503ae803195df921ec53e",
+        "catalogue/notebook-map-phu-yen-mockup.webp": "2e69d6b1619e9d5a1844536e2d10702f6d4ef088b73947d78ed4c143f8a74c61",
+        "catalogue/notebook-map-quang-ninh-mockup.webp": "0fb187395323be7260643624fa19b49836b35444b789b74f6c67a337d88fdb9b",
+        "catalogue/notebook-map-sai-gon-mockup.webp": "63521a54f61188a59c0aa4e2ca4b7ac4f932375de6bd1f02f7b07f8801eaf3c6",
+        "catalogue/notebook-map-viet-nam-mockup.webp": "6ad0de34a5273adfbd6cdaab41c7888c01fe8c92dbe516611a849d1133e9e680",
+        "catalogue/notebook-nguyen-hue.webp": "b7d52b56fad357e6d2e9835cb999a04591c6df9069f809bd49d58fd5e70770eb",
+        "catalogue/notebook-nha-hat.webp": "aff4cc09bb03c749fd7fea363a25efe5436028a1aa108ccd8d26e4fbdced9eee",
+        "catalogue/notebook-nha-tho-duc-ba.webp": "98a27ae8cca648cb62f1845140d8f5d187445aa1764735b45f2209a8268d69b6",
+        "catalogue/notebook-sai-gon-map-detail.webp": "4a0221fd36e946427ed53d3264be59a78db279d7decd4e28fe11353578b78091",
+        "catalogue/notebook-sai-gon-map.webp": "d6d658f698a79b327876f028ef00ec06155cfc9a8c81d35bbb9487cb72971600",
+        "catalogue/notebook-tra-da-detail.webp": "1b9619def075cc3d26d417c4fbbb5043493e26bcad5d97ccce2f06112cc344ae",
+        "catalogue/notebook-tra-da.webp": "c03c8524b2865c54d7bf7d9a392436758079950873936fe9ac8931d2ef430a2e",
+        "catalogue/notebook-ubnd.webp": "17287261f340e8f1313390a9ebcfeeb087300081168de738081d210b9c5b6394",
+        "catalogue/pressed-flower-cards-main.jpg": "07e63ed6050830827c3eb80164b7737ffc5d4e84a64eee627946711fb3734de9",
+        "catalogue/womens-day-apron-bouquet.jpg": "4e7d77f0304d9b76f360e8bcf4228a7152d2f2f77616c7be35dc5f1e8e7c8ec0",
+        "catalogue/womens-day-blue-floral.jpg": "5f43f4169bfa4bd5538255645067dc67250c6fe190965583245624d55c49c5c2",
+        "catalogue/womens-day-daisy-frame.jpg": "3bf3b4f103d2c2c3080dce737a481adbb34a7f7adfbe701f93fb4e2260ce40f3",
+        "catalogue/womens-day-floral-border.jpg": "9312e0a98f6bd136e33794bc798ac2c34a0002c3513f60a00bf089cafb15009d",
+        "catalogue/womens-day-flower-envelope.jpg": "11a0a6fdfb6598b604d2366627b2dc792cfcbadf58221ed6e5153b25491f1eb1",
+        "catalogue/womens-day-hearts.jpg": "5637056d2e628bb549b056d961c6ac59447318a2e95e99e948b77c3d3cdfbc06",
+        "catalogue/womens-day-moon-bouquet.jpg": "66d40354ee70a66c014c557a9a970dad0226aa3a6224203489b344ed0558d880",
+        "catalogue/womens-day-pink-garden.jpg": "edae0b6b8d5c6fc509d6c2ac96beb4ee81e29ed53127b41e40079c81545a2120",
+        "catalogue/womens-day-striped-vase.jpg": "2c53621dbb7b6c3d76954a1005b82fb154f2dd9c65f5d6b820a60d9d4ee2c65c",
+        "catalogue/womens-day-tulip-envelope.jpg": "e3cd0a325b2fc7e46bb40223f3617293fd6439a2cba2e3f8e27a6c3b53fb1ae8",
+        "catalogue/womens-day-vase-sunset.jpg": "ed034aabd015e38924f5b207d12e8b00eed8a6233a39d88a40d8dd935670150f",
+        "catalogue/womens-day-wreath-ribbon.jpg": "29caa6843239cccaff25c9b91682939962336a3f9859f6d7303b280a92d5d9cf",
+        "favicon.svg": "8581f308c224cb62094008908f19427ffdc3c22d0531721bfde17ab3131eb590",
+        "journal/bullet-journal.jpg": "83520d58ff7dd6d1c0b6cc7599accd1163e7bd86afcc41635504af21e2fdd9b3",
+        "journal/choosing-notebook.jpg": "ba31e3b9e87d81b949118ce9d8c1d56f063369239cde3d8d0a2dc48c1d6fda5c",
+        "journal/handmade-gift.jpg": "1901f960903b02053d74277e1266a7d7d7c7533aad3baf17e40fbeff52b17308",
+        "journal/notebook-purpose.jpg": "5270673bdd8bc08b6a6d893b72fddaad28ada85415bc1484b09d62463e8bbb01",
+        "journal/pen-care.jpg": "26062e58fa8a12e7a7cb309f80a091fa9805cb468194215b073364c942aaa158",
+        "journal/pen-guide.jpg": "0dffd186abff22bce22720cc59841c29d6514cfa96ee2e1695c516c030f2e87a",
+        "journal/scrapbook.jpg": "bfa8ae3084c9ab18bb7cd33e2ef7425575b520956025530cb8dfdeea10deb2a2",
+        "journal/september-journal.jpg": "c568edd715f0502b77b0e31bc950bd81d17d870377a5d0e5de2474120114b2ca",
+        "journal/slow-writing.jpg": "44f3722d84f48aee0c904d9b211ac54e8bd095b43ebd16da7719ed53d7655e33",
+        "journal/study-desk.jpg": "f283d766d87c04b72da1a10124f61c52ad5e4e484e1c48e27779c9d12097823f",
+        "zalo.png": "a389f0e93dc3fb5aec39ee45bad3976449365ebdc634c5b489ebecac93572bc0"
+      },
+      "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db"
+    },
+    {
+      "sourceSha": "cb5f77d8709a5ab46a27f0174aec189b46a9f169",
+      "releaseId": "local-cb5f77d8709a5ab46a27f0174aec189b46a9f169",
+      "shellSha256": "cc969929402fe967f443a932ae5d350e9d1700191242fada8f8b7f258485324a",
+      "media": {
+        "assets/hero-desk-BbNxhM52.jpg": "18ff6588c120c84484d3d99af7ffaa023130acb46149954175ca6dc4177f3441",
+        "assets/illustrated-postcard-collection-Bd6UHtwJ.webp": "1c580ec32b02699383b740ad2c969308b80878ce845f927b0534edc7e32ae500",
+        "assets/watercolor-notebook-collection-mf78KQJx.webp": "4a8d4f0e54ab364c3576c4d4c9895b214ca0c1716df609678181a74ab60052ed",
+        "bibi-logo.svg": "54c437802d119785750d20876caa375d5ade52b503209cb22eb8e8d7d2822d04",
+        "bibi-mark.svg": "53c52c98b6e83ac969783503b8ffeb3d14bc85e8211a1251626b8c27f38b43b4",
+        "catalogue/about-brand-world.webp": "8af1f9028fcba53d97abfa4c287f61383b1deabfd70f11eed07d8ce45c93873f",
+        "catalogue/about-product-table.webp": "7dfa6bdea97644be6e25f1f40e054945096a40532e55d1eebef4ef0d131e81e0",
+        "catalogue/card-buu-dien.webp": "f45d4cde32276e4038dbd33ee92292bb054106652ef5b1b3cfa10fae55b33881",
+        "catalogue/card-da-nang.webp": "907580e72726fc95f53020a49ecc7675b135d2e3225d48ed81535d58da6b4388",
+        "catalogue/card-ha-noi.webp": "0d144deb68215d7f38e6df0ad280c44ba6ba508bc84399e91633e34ddd250653",
+        "catalogue/card-hoi-an.webp": "e2b6020e76a5d18021795acc615909c68c59e9c03fd9cc5cb820e00717dd2b16",
+        "catalogue/card-hue.webp": "1dd2b6ef93d9399cbf0c7049de41ba31cecd01ef95c00621fdc8d8a9c87f414a",
+        "catalogue/card-saigon.webp": "6c3c1c416ee2f35fd9a150cf9057f9de63ddebf198137ab5f12fcfa176072aae",
+        "catalogue/collection-ao-dai.webp": "227f1144d00fa97cfec1e1b88547ee63f2c28afbe3af879c2b548795327f2e46",
+        "catalogue/collection-explore-vietnam.webp": "97c4695bd2db3ab5fd02cda237a8e5de28a5ea61f0e651fe064de5d200718093",
+        "catalogue/collection-notebooks.webp": "0ae580c3f5a9714646a2ce4cf88917dd7c51e9cd16b1ae9a3d8208d7c5083847",
+        "catalogue/collection-vietnamese-food.webp": "d06bacc3296455eda81cd2d07474dfe7c6f11a70bd1f4a2f7cc0c9be4b8a65d1",
+        "catalogue/greeting-cards-main.jpg": "63a312f680bfbb39d8fc7c2b3fddb25407347e9f6f5412a7d6bb17491a88da65",
+        "catalogue/magnet-ben-bach-dang.webp": "0e377151b07fc69fdd18861d87d9d047ef12099e0d8d553a5669088e75d8a327",
+        "catalogue/magnet-cau-rong.webp": "098436c4358481fd6ecc2a5625162ca2426b9e49294bb61d40b2efbe47fb9882",
+        "catalogue/magnet-cau-vang.webp": "529445bff76a0ca4464f1591550b98365af90db54dcfce071f35917444d5fc7d",
+        "catalogue/magnet-cho-ben-thanh.webp": "4c784db4cbcc31d997fc88f110887c8cd4a1219d64860557e641e33dc2c4a30e",
+        "catalogue/magnet-ho-guom.webp": "966743f9d6338e71e0a97ae2a79123d6101c1e3af8a32a9e731dc1c6bb35707b",
+        "catalogue/magnet-nha-tho-duc-ba.webp": "5a6105f2cf47d5202e115afdf90e37863db467245d943a756681187eacf2868c",
+        "catalogue/magnet-pho-co-ha-noi.webp": "47d89e70e08ab59506ed9dcb3047301c0e5697b42a3e7b5c0120e236817ac437",
+        "catalogue/magnet-tan-dinh.webp": "54d1e8a25c701683a3a37c2593eb12f9bf34a2c6ada9c7e7cbf3f33a345b82a9",
+        "catalogue/motivation-be-happy.jpeg": "15681baba79e80903cb141947330bbfe23eb51373d748a68542be905ade578ed",
+        "catalogue/motivation-ca-phe-nguoi-thuong.jpeg": "afcd00ec57719b991d11a1317e5355354d4e682c0dd729a854bd35c3a51812c0",
+        "catalogue/motivation-choose-happy.jpeg": "9ada77b431763cbdaf36fe7bcbc7fad7ff835e0cfaaef00a66087aaa748cdf92",
+        "catalogue/motivation-do-what-you-love-colour.jpeg": "f3c1cc965dc38f338953a84a135a491943042cdab2a2b3794f7f8c6432f23eb8",
+        "catalogue/motivation-do-what-you-love.jpeg": "e9c56f31ba2dd8144a2ce065482a6af9b889fe22e563fb06ac27132ba63c7729",
+        "catalogue/motivation-dream-big.jpeg": "48f3d27e2f9df481de39a4caa49dc72913354f6ed2aacc664c797ef03e4a5ef3",
+        "catalogue/motivation-enjoy-today.jpeg": "cdae8255ac3c689f0f19f8a0180dbb3a3ca358ff92dc8ab63a128a6cb0d1874e",
+        "catalogue/motivation-life-is-too-short.jpeg": "197884fab6719ca21fa73b39653c28cf22db531ecd34f36bee3f541fcada8ab9",
+        "catalogue/motivation-life-laughing.jpeg": "889e84f79658789ca89becfd0527f4d140874472f16404dec9601385b0c49e6f",
+        "catalogue/motivation-love-yourself.jpeg": "ee09260ad4872ecd90084fa68ca6dd4bda902c16fbb4e78c726af9531c41b652",
+        "catalogue/motivation-notebooks-main.jpeg": "a97f775b10b5b4c012bb8c4da8c214f129d56d6916991cb7f14e7d9cb49563c0",
+        "catalogue/motivation-sun-will-rise.jpeg": "880f818e21574d7d9527c0733cec8030d63b09f5f604d310424480927430702e",
+        "catalogue/motivation-trai-dat-tron.jpeg": "c54f54eaa0d66940da9b82b55d454f042be48c98bcbc43820c11cf970b7cce7c",
+        "catalogue/motivation-walk-fly.jpeg": "9c7a31e846129a4bf653d633553fb12d076ab6646377057d115c68b9aee59ab4",
+        "catalogue/motivation-youre-beautiful.jpeg": "667c81982ee262b5a4046aee1732db21c89fcf32e69ffdee1f7371d13b71c091",
+        "catalogue/notebook-banh-mi-detail.webp": "11a8710f8e2e2f8eb3892efffdba3cc75999b6ed881b623e4569ae9f9d8eab6b",
+        "catalogue/notebook-banh-mi.webp": "cee1b4c07cffa4b7e3524d19dab21735da92f76a24271356ccd1ca318c3a7e58",
+        "catalogue/notebook-banh-xeo-detail.webp": "d6c57503a210c1aa69b7fe03c3298a448402ff4c3f80cfcaa59eb49f93c3ca09",
+        "catalogue/notebook-banh-xeo.webp": "3d0d4529eeda19e545dbc32d9c761ff500cdc121eb8df11fd94c3c036d080400",
+        "catalogue/notebook-bun-bo-hue-detail.webp": "267d69500833d2a606ca5185f6f203ddd7542667de3a91b5699f5eda8b6f5c5c",
+        "catalogue/notebook-bun-bo-hue.webp": "8814ee0b4ffb865dbcccfd61d68105d21777cc51299387145dbd9e1493a94a00",
+        "catalogue/notebook-bun-cha-detail.webp": "5af32f51a4f2dccc2d2262e95ebd8993e46b674edac2fbd7f8b2c5a3efb8c30b",
+        "catalogue/notebook-bun-cha.webp": "78892d6a285d3e98468a4c1fc476971bada0fd6cbce285330ac5c45ef2f3b793",
+        "catalogue/notebook-ca-phe-detail.webp": "5c8b619ccf393369033b8004c56ce31b34b42181849c782c5018ec06267237b9",
+        "catalogue/notebook-ca-phe.webp": "02d779f6cb7e75496b28d773407540cf4a8084cd7670b9b9843797349ff517fa",
+        "catalogue/notebook-cho-ben-thanh.webp": "8dec07e6188bc8903d2258fccbdd1263fe05eee68cd4ea983e780f29bd82ba80",
+        "catalogue/notebook-com-tam-detail.webp": "fa3bd8272bb2e87824b8868ff3e1c81407d06371e4a3f4c1da0bbb2d0bff07fb",
+        "catalogue/notebook-com-tam.webp": "b159d03e583c733d9cd046e00ead0a5f80bf4f84528cd39afcdd8b8d8915681c",
+        "catalogue/notebook-da-nang-detail.webp": "50d51d8794c4255131343afb125b9abac3b85e0f99a9ffbda53f20a8ecfe3b15",
+        "catalogue/notebook-da-nang.webp": "a1c259d0accc65f945c817176ef66f071522588ee957da7d51c44676ccc85864",
+        "catalogue/notebook-goi-cuon-detail.webp": "0dfe0d73b39f2d97dad0e36353d5950c60a1abb3d462f286c888eaddf3117186",
+        "catalogue/notebook-goi-cuon.webp": "74d007f473d6f9335ea85ad908b174f24cc39582d7a2c223c5be3028ef35eeca",
+        "catalogue/notebook-ha-giang-detail.webp": "7d145691be7ad53460eefcf3ee86c14299b51fa478f1cba73e28fe2dedb48a59",
+        "catalogue/notebook-ha-giang.webp": "4b5283cc61764dae172d4a2d209faf7cab94fb520b89406ad801385afeb122eb",
+        "catalogue/notebook-hu-tieu-detail.webp": "7898aebeb527eca85d789cbbf24c4ec0992776786caff7cf4dcac5b0279f5fdf",
+        "catalogue/notebook-hu-tieu.webp": "5aa668f86abb72eefc446d8feb67be8aabe981c25fd2e9210e465229dafc5aae",
+        "catalogue/notebook-landmark-81.webp": "cf2245791056b93565a03117e6cd80e884e1d00a1def86c9abb75694ab9bf6c2",
+        "catalogue/notebook-map-ca-mau-mockup.webp": "70ed19bcc0943ada478da37e429f410ba5cea0e52bdd24268f38dd5982b874a0",
+        "catalogue/notebook-map-da-lat-mockup.webp": "66c30dc25323fe62d59ef0fb4e8274d4e694a5f53a766d9f13760e439f7e0f35",
+        "catalogue/notebook-map-da-nang-mockup.webp": "b5e1d8b20285b43ee68fdb5cc0ebdf9d63ff6c9611250c144281dea177d5e428",
+        "catalogue/notebook-map-ha-giang-mockup.webp": "1a91dffa8149bcc6ca8de186922f889781fe849fa277888474778fc3600803e3",
+        "catalogue/notebook-map-ha-noi-mockup.webp": "81b2643101655c6f211f56682b2a84eb29aeed4d9e5523cc6c367e199021edcb",
+        "catalogue/notebook-map-hoi-an-mockup.webp": "234f52d1b378ff7aeda1318b52feb93640b20b3f3cfef1f701c929b15974a9c6",
+        "catalogue/notebook-map-hue-mockup.webp": "debd45faa1d2565443f58eda5dd7da3602ea1b18ed3d9d810ff4686ff9f32902",
+        "catalogue/notebook-map-nha-trang-mockup.webp": "eccd6425a8f343c03e9d22ce2ef280fb537cd8f2c48a6d24d0caff032795af23",
+        "catalogue/notebook-map-phu-quoc-mockup.webp": "6e22c4abd3be21467c264c4945046b09ae8664b404a503ae803195df921ec53e",
+        "catalogue/notebook-map-phu-yen-mockup.webp": "2e69d6b1619e9d5a1844536e2d10702f6d4ef088b73947d78ed4c143f8a74c61",
+        "catalogue/notebook-map-quang-ninh-mockup.webp": "0fb187395323be7260643624fa19b49836b35444b789b74f6c67a337d88fdb9b",
+        "catalogue/notebook-map-sai-gon-mockup.webp": "63521a54f61188a59c0aa4e2ca4b7ac4f932375de6bd1f02f7b07f8801eaf3c6",
+        "catalogue/notebook-map-viet-nam-mockup.webp": "6ad0de34a5273adfbd6cdaab41c7888c01fe8c92dbe516611a849d1133e9e680",
+        "catalogue/notebook-nguyen-hue.webp": "b7d52b56fad357e6d2e9835cb999a04591c6df9069f809bd49d58fd5e70770eb",
+        "catalogue/notebook-nha-hat.webp": "aff4cc09bb03c749fd7fea363a25efe5436028a1aa108ccd8d26e4fbdced9eee",
+        "catalogue/notebook-nha-tho-duc-ba.webp": "98a27ae8cca648cb62f1845140d8f5d187445aa1764735b45f2209a8268d69b6",
+        "catalogue/notebook-sai-gon-map-detail.webp": "4a0221fd36e946427ed53d3264be59a78db279d7decd4e28fe11353578b78091",
+        "catalogue/notebook-sai-gon-map.webp": "d6d658f698a79b327876f028ef00ec06155cfc9a8c81d35bbb9487cb72971600",
+        "catalogue/notebook-tra-da-detail.webp": "1b9619def075cc3d26d417c4fbbb5043493e26bcad5d97ccce2f06112cc344ae",
+        "catalogue/notebook-tra-da.webp": "c03c8524b2865c54d7bf7d9a392436758079950873936fe9ac8931d2ef430a2e",
+        "catalogue/notebook-ubnd.webp": "17287261f340e8f1313390a9ebcfeeb087300081168de738081d210b9c5b6394",
+        "catalogue/pressed-flower-cards-main.jpg": "07e63ed6050830827c3eb80164b7737ffc5d4e84a64eee627946711fb3734de9",
+        "catalogue/womens-day-apron-bouquet.jpg": "4e7d77f0304d9b76f360e8bcf4228a7152d2f2f77616c7be35dc5f1e8e7c8ec0",
+        "catalogue/womens-day-blue-floral.jpg": "5f43f4169bfa4bd5538255645067dc67250c6fe190965583245624d55c49c5c2",
+        "catalogue/womens-day-daisy-frame.jpg": "3bf3b4f103d2c2c3080dce737a481adbb34a7f7adfbe701f93fb4e2260ce40f3",
+        "catalogue/womens-day-floral-border.jpg": "9312e0a98f6bd136e33794bc798ac2c34a0002c3513f60a00bf089cafb15009d",
+        "catalogue/womens-day-flower-envelope.jpg": "11a0a6fdfb6598b604d2366627b2dc792cfcbadf58221ed6e5153b25491f1eb1",
+        "catalogue/womens-day-hearts.jpg": "5637056d2e628bb549b056d961c6ac59447318a2e95e99e948b77c3d3cdfbc06",
+        "catalogue/womens-day-moon-bouquet.jpg": "66d40354ee70a66c014c557a9a970dad0226aa3a6224203489b344ed0558d880",
+        "catalogue/womens-day-pink-garden.jpg": "edae0b6b8d5c6fc509d6c2ac96beb4ee81e29ed53127b41e40079c81545a2120",
+        "catalogue/womens-day-striped-vase.jpg": "2c53621dbb7b6c3d76954a1005b82fb154f2dd9c65f5d6b820a60d9d4ee2c65c",
+        "catalogue/womens-day-tulip-envelope.jpg": "e3cd0a325b2fc7e46bb40223f3617293fd6439a2cba2e3f8e27a6c3b53fb1ae8",
+        "catalogue/womens-day-vase-sunset.jpg": "ed034aabd015e38924f5b207d12e8b00eed8a6233a39d88a40d8dd935670150f",
+        "catalogue/womens-day-wreath-ribbon.jpg": "29caa6843239cccaff25c9b91682939962336a3f9859f6d7303b280a92d5d9cf",
+        "favicon.svg": "8581f308c224cb62094008908f19427ffdc3c22d0531721bfde17ab3131eb590",
+        "journal/bullet-journal.jpg": "83520d58ff7dd6d1c0b6cc7599accd1163e7bd86afcc41635504af21e2fdd9b3",
+        "journal/choosing-notebook.jpg": "ba31e3b9e87d81b949118ce9d8c1d56f063369239cde3d8d0a2dc48c1d6fda5c",
+        "journal/handmade-gift.jpg": "1901f960903b02053d74277e1266a7d7d7c7533aad3baf17e40fbeff52b17308",
+        "journal/notebook-purpose.jpg": "5270673bdd8bc08b6a6d893b72fddaad28ada85415bc1484b09d62463e8bbb01",
+        "journal/pen-care.jpg": "26062e58fa8a12e7a7cb309f80a091fa9805cb468194215b073364c942aaa158",
+        "journal/pen-guide.jpg": "0dffd186abff22bce22720cc59841c29d6514cfa96ee2e1695c516c030f2e87a",
+        "journal/scrapbook.jpg": "bfa8ae3084c9ab18bb7cd33e2ef7425575b520956025530cb8dfdeea10deb2a2",
+        "journal/september-journal.jpg": "c568edd715f0502b77b0e31bc950bd81d17d870377a5d0e5de2474120114b2ca",
+        "journal/slow-writing.jpg": "44f3722d84f48aee0c904d9b211ac54e8bd095b43ebd16da7719ed53d7655e33",
+        "journal/study-desk.jpg": "f283d766d87c04b72da1a10124f61c52ad5e4e484e1c48e27779c9d12097823f",
+        "zalo.png": "a389f0e93dc3fb5aec39ee45bad3976449365ebdc634c5b489ebecac93572bc0"
+      },
+      "fixtureId": "b31ff8f52a8f954b6490d7b21bee736fa217b31bb6485eb06dad8c9be5c2b9db"
+    }
+  ],
+  "attempts": [
+    {
+      "role": "baseline",
+      "run": 1,
+      "FCP": 3384.7197999999994,
+      "observedFCP": 348,
+      "performance": 0.6,
+      "benchmarkIndex": 2040.5,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/baseline-r1.json",
+      "sha256": "914d7940bcc578e6d1cbff3873d4548651803fd0177f8b277b28a8597dfdd04f"
+    },
+    {
+      "role": "candidate",
+      "run": 1,
+      "FCP": 3411.3192,
+      "observedFCP": 375,
+      "performance": 0.61,
+      "benchmarkIndex": 1998,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/candidate-r1.json",
+      "sha256": "b83a22892061a3c7cb6b66cad50709b80834cb09194871d6f7f5b5f5830778d5"
+    },
+    {
+      "role": "candidate",
+      "run": 2,
+      "FCP": 3404.4126,
+      "observedFCP": 377,
+      "performance": 0.62,
+      "benchmarkIndex": 2089,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/candidate-r2.json",
+      "sha256": "9e789f5b651fbd3cdc06b21d0948b4c3b6c13db55643f915aa19f18a9c537edd"
+    },
+    {
+      "role": "baseline",
+      "run": 2,
+      "FCP": 3399.4871,
+      "observedFCP": 358,
+      "performance": 0.61,
+      "benchmarkIndex": 2126.5,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/baseline-r2.json",
+      "sha256": "83964c7c6fc616ed0603e9e2d1db57aaaa32f1311e90c5e038b053fb8b62eeda"
+    },
+    {
+      "role": "baseline",
+      "run": 3,
+      "FCP": 3406.7928999999995,
+      "observedFCP": 350,
+      "performance": 0.63,
+      "benchmarkIndex": 2137,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/baseline-r3.json",
+      "sha256": "13866bb9e2c516d0877d903a87f90b19c1d6e1a955ca2d3b121b0ab683c1a558"
+    },
+    {
+      "role": "candidate",
+      "run": 3,
+      "FCP": 1654.95315,
+      "observedFCP": 352,
+      "performance": 0.67,
+      "benchmarkIndex": 1971,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/candidate-r3.json",
+      "sha256": "59b417e626c1c9355dfffdc87c85f202b9d4550d7677f2810e058c385965289c"
+    },
+    {
+      "role": "candidate",
+      "run": 4,
+      "FCP": 1656.4711999999997,
+      "observedFCP": 326,
+      "performance": 0.68,
+      "benchmarkIndex": 2015,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/candidate-r4.json",
+      "sha256": "e25a9f105694fa27194ad7840acd461cf228cdb47cd8c587a877655e504b57cf"
+    },
+    {
+      "role": "baseline",
+      "run": 4,
+      "FCP": 3422.4113000000007,
+      "observedFCP": 386,
+      "performance": 0.61,
+      "benchmarkIndex": 1658,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/baseline-r4.json",
+      "sha256": "cd8abc98949b61354f56de90bad208d26157fa49054364a5d5ff7723051a7899"
+    },
+    {
+      "role": "baseline",
+      "run": 5,
+      "FCP": 3402.110300000001,
+      "observedFCP": 385,
+      "performance": 0.62,
+      "benchmarkIndex": 1893,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/baseline-r5.json",
+      "sha256": "c2694aaf18c7330119376320c9641feb36139f25551dd454e6058a571d09abf4"
+    },
+    {
+      "role": "candidate",
+      "run": 5,
+      "FCP": 3400.7115000000003,
+      "observedFCP": 355,
+      "performance": 0.63,
+      "benchmarkIndex": 1959.5,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/candidate-r5.json",
+      "sha256": "73ddbe678d39b288514ab2c9ff08d6b8ce572c3a474ab9b282dcea1e6e48ad47"
+    },
+    {
+      "role": "candidate",
+      "run": 6,
+      "FCP": 3411.2192999999997,
+      "observedFCP": 356,
+      "performance": 0.63,
+      "benchmarkIndex": 1858,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/candidate-r6.json",
+      "sha256": "e333be0f2d19dbfecc548c4491692b9398b7c9e5a213227bc2596d2c97cd9d40"
+    },
+    {
+      "role": "baseline",
+      "run": 6,
+      "FCP": 3400.4295999999995,
+      "observedFCP": 351,
+      "performance": 0.62,
+      "benchmarkIndex": 1998.5,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/baseline-r6.json",
+      "sha256": "f4aa7fd4a0fa190673bcacb7adb4c66a4bbccdb921dedab51489c6f612fa2481"
+    },
+    {
+      "role": "baseline",
+      "run": 7,
+      "FCP": 3405.1153,
+      "observedFCP": 385,
+      "performance": 0.62,
+      "benchmarkIndex": 2039.5,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/baseline-r7.json",
+      "sha256": "620e31639c622c3c489737b06f3a0d084177e9f0a30b34ddb12acfd9df1821e9"
+    },
+    {
+      "role": "candidate",
+      "run": 7,
+      "FCP": 3417.1063999999997,
+      "observedFCP": 348,
+      "performance": 0.63,
+      "benchmarkIndex": 1994,
+      "configSettings": {
+        "formFactor": "mobile",
+        "throttling": {
+          "rttMs": 150,
+          "throughputKbps": 1638.4,
+          "requestLatencyMs": 562.5,
+          "downloadThroughputKbps": 1474.5600000000002,
+          "uploadThroughputKbps": 675,
+          "cpuSlowdownMultiplier": 4
+        },
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
+        "throttlingMethod": "simulate"
+      },
+      "file": ".superpowers/sdd/2026-11-29-seo-performance/task-9-product7-before/candidate-r7.json",
+      "sha256": "4cc2a67f4bcb30a82f25c53414ddcdf1125f56873d9472d5632e17e51a7ee376"
+    }
+  ],
+  "conclusion": "Initial capture: gap not reproduced; no app/head/server fix. Subsequent offline model diagnosis is in docs/seo-product-lantern-cause.json; the physical event-coalescence trigger remains unisolated.",
+  "laterPolicyAudit": {
+    "capturePredatesGuard": true,
+    "rejected": [
+      {
+        "role": "baseline",
+        "run": 4,
+        "benchmarkIndex": 1658,
+        "failure": "benchmarkIndex outside perf-research reference ±25%: 1658"
+      },
+      {
+        "role": "candidate",
+        "run": 4,
+        "benchmarkIndex": 2015,
+        "failure": "Paired benchmarkIndex differs by >20%: 1.215319662243667"
+      }
+    ]
+  }
+}

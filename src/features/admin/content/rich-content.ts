@@ -142,12 +142,12 @@ export function sanitizeRichHtml(html: string): string {
       (element as HTMLElement).style.textDecorationLine ||
       (element as HTMLElement).style.textDecoration;
     if (decoration.includes("underline") && element.tagName !== "U") {
-      const underline = document.createElement("u");
+      const underline = element.ownerDocument.createElement("u");
       underline.append(...element.childNodes);
       element.append(underline);
     }
     if (decoration.includes("line-through") && !["S", "STRIKE"].includes(element.tagName)) {
-      const strike = document.createElement("s");
+      const strike = element.ownerDocument.createElement("s");
       strike.append(...element.childNodes);
       element.append(strike);
     }
@@ -207,7 +207,7 @@ export function sanitizeRichHtml(html: string): string {
       else element.setAttribute("src", `bibi-media:${id}`);
     }
   }
-  const holder = document.createElement("div");
+  const holder = fragment.ownerDocument.createElement("div");
   holder.append(fragment);
   return holder.innerHTML;
 }
@@ -231,7 +231,7 @@ export function writeRichContent(html: string): string {
   return JSON.stringify({ format: "html-v1", html: sanitizeRichHtml(html) });
 }
 export function richContentText(raw: string): string {
-  const holder = document.createElement("div");
+  const holder = document.implementation.createHTMLDocument("").createElement("div");
   holder.innerHTML = readRichContent(raw);
   for (const block of holder.querySelectorAll("p,h1,h2,h3,h4,li,blockquote,br,figcaption,th,td"))
     block.append(" ");

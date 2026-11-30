@@ -52,6 +52,7 @@ export type PostView = {
   excerpt: string;
   category: string;
   author: string;
+  authorType?: "Person" | "Organization";
   date: string;
   readTime: string;
   coverImage: string;
@@ -69,6 +70,7 @@ export function toPublicPost(api: PublicPostSummary & { content?: string }): Pos
     excerpt: api.excerpt ?? "",
     category: api.category_name ?? t("nav.journal"),
     author: api.author_name ?? site.name,
+    authorType: api.author_name ? "Person" : "Organization",
     date: api.publish_at ?? "",
     readTime: api.read_time ?? "",
     coverImage: legacy ? legacy.coverImage : (api.cover_url ?? ""),

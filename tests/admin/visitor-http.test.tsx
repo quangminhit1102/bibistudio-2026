@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AdminProvider } from "../../src/features/admin/services/context";
@@ -8,6 +8,7 @@ import Visitors from "../../src/features/admin/analytics/pages/visitors";
 import { ServerVisitorDetail } from "../../src/features/admin/analytics/server-visitors";
 import { profile, grant, json, immediateLock } from "./helpers/http-client";
 import { resolveVisitorWindow } from "../../backend/src/visitors/date-window";
+afterEach(() => vi.useRealTimers());
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useSearch: () => ({ view: "visitors" }),
@@ -147,76 +148,84 @@ test("visitor page displays API data and product interests without fixture timel
   query.clear();
 });
 
-test("changing date window aborts old list and never displays its late response", async () => {
-  let finishOld!: (response: Response) => void;
-  let oldSignal: AbortSignal | undefined;
-  const visitor = (ip: string) => ({
-    id: ip,
-    anonymousId: "internal",
-    ipAddress: ip,
-    ipStatus: "verified",
-    country: null,
-    city: null,
-    deviceType: "desktop",
-    operatingSystem: "Windows",
-    browser: "Edge",
-    firstSeenAt: "2026-11-01T00:00Z",
-    lastSeenAt: "2026-11-01T00:00Z",
-    sessionCount: 1,
-    distinctPageCount: 1,
-  });
-  const client = createAdminHttp({
-    origin: "http://localhost",
-    refreshLock: immediateLock,
-    fetch: async (input, init) => {
-      const url = new URL(String(input));
-      if (url.pathname.endsWith("refresh")) return json(grant("memory-user"));
-      if (url.pathname.endsWith("profile")) return json(profile);
-      if (url.pathname.endsWith("filter-options"))
-        return json({ deviceTypes: [], browsers: [], operatingSystems: [], products: [] });
-      if (url.pathname.endsWith("report"))
-        return json({
-          totalVisitors: 1,
-          totalSessions: 1,
-          totalInterestedVisitors: 0,
-          totalProducts: 0,
-          window: resolveVisitorWindow(
-            { from: url.searchParams.get("from")!, to: url.searchParams.get("to")! },
-            new Date(),
-          ),
-          bucketUnit: "day",
-          products: [],
-          series: [{ startUtc: "2026-11-01T00:00:00Z", label: "01/11/2026", sessions: 1 }],
-        });
-      if (url.searchParams.get("from") !== "2026-11-01") {
-        oldSignal = init?.signal ?? undefined;
-        return new Promise<Response>((resolve) => {
-          finishOld = resolve;
-        });
-      }
-      return json({ items: [visitor("8.8.8.8")], total: 1, page: 1, pageSize: 20 });
-    },
-  });
-  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
-    <QueryClientProvider client={query}>
-      <AdminProvider authFactory={() => createHttpAuthService({ client })}>
-        <Visitors />
-      </AdminProvider>
-    </QueryClientProvider>,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "Khoảng ngày" }));
-  await vi.waitFor(() => expect(finishOld).toBeTypeOf("function"));
-  fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-11-01" } });
-  fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-11-13" } });
-  fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
-  await screen.findAllByText("8.8.8.8");
-  expect(oldSignal?.aborted).toBe(true);
-  finishOld(json({ items: [visitor("1.1.1.1")], total: 1, page: 1, pageSize: 20 }));
-  await vi.waitFor(() => expect(screen.queryByText("1.1.1.1")).not.toBeInTheDocument());
-  view.unmount();
-  query.clear();
-});
+test.each(["2026-11-01T00:00:00+07:00", "2026-11-30T23:59:00+07:00"])(
+  "changing date window aborts old list and never displays its late response at %s",
+  async (now) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(now));
+    let finishOld!: (response: Response) => void;
+    let oldSignal: AbortSignal | undefined;
+    const visitor = (ip: string) => ({
+      id: ip,
+      anonymousId: "internal",
+      ipAddress: ip,
+      ipStatus: "verified",
+      country: null,
+      city: null,
+      deviceType: "desktop",
+      operatingSystem: "Windows",
+      browser: "Edge",
+      firstSeenAt: "2026-11-01T00:00Z",
+      lastSeenAt: "2026-11-01T00:00Z",
+      sessionCount: 1,
+      distinctPageCount: 1,
+    });
+    const client = createAdminHttp({
+      origin: "http://localhost",
+      refreshLock: immediateLock,
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("refresh")) return json(grant("memory-user"));
+        if (url.pathname.endsWith("profile")) return json(profile);
+        if (url.pathname.endsWith("filter-options"))
+          return json({ deviceTypes: [], browsers: [], operatingSystems: [], products: [] });
+        if (url.pathname.endsWith("report"))
+          return json({
+            totalVisitors: 1,
+            totalSessions: 1,
+            totalInterestedVisitors: 0,
+            totalProducts: 0,
+            window: resolveVisitorWindow(
+              { from: url.searchParams.get("from")!, to: url.searchParams.get("to")! },
+              new Date(),
+            ),
+            bucketUnit: "day",
+            products: [],
+            series: [{ startUtc: "2026-11-01T00:00:00Z", label: "01/11/2026", sessions: 1 }],
+          });
+        if (
+          url.searchParams.get("from") !== "2026-11-01" ||
+          url.searchParams.get("to") !== "2026-11-13"
+        ) {
+          oldSignal = init?.signal ?? undefined;
+          return new Promise<Response>((resolve) => {
+            finishOld = resolve;
+          });
+        }
+        return json({ items: [visitor("8.8.8.8")], total: 1, page: 1, pageSize: 20 });
+      },
+    });
+    const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={query}>
+        <AdminProvider authFactory={() => createHttpAuthService({ client })}>
+          <Visitors />
+        </AdminProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Khoảng ngày" }));
+    await vi.waitFor(() => expect(finishOld).toBeTypeOf("function"));
+    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-11-13" } });
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    await screen.findAllByText("8.8.8.8");
+    expect(oldSignal?.aborted).toBe(true);
+    finishOld(json({ items: [visitor("1.1.1.1")], total: 1, page: 1, pageSize: 20 }));
+    await vi.waitFor(() => expect(screen.queryByText("1.1.1.1")).not.toBeInTheDocument());
+    view.unmount();
+    query.clear();
+  },
+);
 
 test("cursor load retries without losing existing expanded sessions and deduplicates IDs", async () => {
   const session = (id: string) => ({

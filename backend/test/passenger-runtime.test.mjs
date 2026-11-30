@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import path from "node:path";
+import crypto from "node:crypto";
+import seoRouting from "../../ops/seo-routing.cjs";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { createApp } from "../dist/app.js";
@@ -12,6 +14,8 @@ test("stable Passenger boots actual createApp with database-backed readiness and
     current = path.join(root, "releases/auth");
   let handler;
   const deps = {
+    "node:crypto": crypto,
+    [path.resolve(root, "../tools/seo-routing.cjs")]: seoRouting,
     "node:path": path,
     "node:fs": {
       realpathSync: () => current,
@@ -52,6 +56,8 @@ test("stable Passenger preserves manifest6 mandatory context readiness", async (
     current = path.join(root, "releases/context");
   let handler;
   const deps = {
+    "node:crypto": crypto,
+    [path.resolve(root, "../tools/seo-routing.cjs")]: seoRouting,
     "node:path": path,
     "node:fs": {
       realpathSync: () => current,

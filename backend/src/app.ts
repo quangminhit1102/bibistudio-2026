@@ -32,8 +32,11 @@ import { createContentService } from "./content/service";
 import { contentPublicRoutes } from "./content/public-routes";
 import { createMediaStore, type MediaStore } from "./content/media-store";
 import { mediaRoutes } from "./content/media-routes";
+import type { SeoSite } from "./seo/model";
+import { seoRoutes } from "./seo/routes";
 
 export interface AppOptions {
+  seo?: { shell: string; site: SeoSite };
   db?: Pool;
   config?: SecurityConfig | AuthConfig;
   clock?: Clock;
@@ -69,6 +72,8 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
           clock: options.clock ?? systemClock,
         })
       : undefined;
+  if (options.seo)
+    app.use("/api/seo", seoRoutes({ ...options.seo, pool: options.db, clock: options.clock }));
   installSecurity(app, options.config ?? { allowedOrigins: [], trustProxy: false });
   app.use("/api/customer-access/access-logs", () => {
     throw new ApiError(404, "NOT_FOUND", "Không tìm thấy chức năng");

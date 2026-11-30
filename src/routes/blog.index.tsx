@@ -10,11 +10,8 @@ import { getAllBlogPosts } from "@/data/blog";
 import { paginate, POSTS_PER_PAGE, type Paged } from "@/data/pagination";
 import { getPublicPosts } from "@/lib/content-api";
 import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
-import { SITE_URL, appendPageParam } from "@/lib/seo";
+import { staticHead } from "@/lib/seo";
 import { t } from "@/lib/messages";
-
-const title = t("blog.metaTitle");
-const description = t("blog.metaDescription");
 
 const blogSearchSchema = z.object({
   page: z.coerce.number().int().min(1).catch(1),
@@ -41,20 +38,8 @@ export const Route = createFileRoute("/blog/")({
     }
     return { postPage };
   },
-  head: ({ loaderData }) => {
-    const url = appendPageParam(`${SITE_URL}/blog`, loaderData?.postPage.page ?? 1);
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-      ],
-      links: [{ rel: "canonical", href: url }],
-    };
-  },
+  head: ({ loaderData }) =>
+    staticHead("/blog", [], loaderData?.postPage.items, loaderData?.postPage.page),
   component: BlogIndexPage,
 });
 

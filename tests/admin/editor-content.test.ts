@@ -3,7 +3,20 @@ import {
   readRichContent,
   writeRichContent,
   richContentText,
+  sanitizeRichHtml,
 } from "../../src/features/admin/content/rich-content";
+import cases from "../fixtures/article-sanitizer.json";
+
+it.each(cases)("retains exact durable HTML, text and round trips: $name", (fixture) => {
+  const raw = typeof fixture.input === "string" ? fixture.input : JSON.stringify(fixture.input);
+  expect(readRichContent(raw)).toBe(fixture.rich);
+  expect(sanitizeRichHtml(fixture.rich)).toBe(fixture.rich);
+  expect(writeRichContent(fixture.rich)).toBe(
+    JSON.stringify({ format: "html-v1", html: fixture.rich }),
+  );
+  expect(readRichContent(writeRichContent(fixture.rich))).toBe(fixture.rich);
+  expect(richContentText(raw)).toBe(fixture.text);
+});
 
 describe("durable editor content", () => {
   it("preserves underline markup emitted by the TinyMCE formatter", () => {

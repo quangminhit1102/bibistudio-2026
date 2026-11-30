@@ -9,7 +9,7 @@ import {
   latestReleaseId,
   isMainHead,
 } from "./github-release.mjs";
-import { STAGES, E2E_SUITES } from "./check.mjs";
+import { STAGES, DEFAULT_E2E_SUITES } from "./check.mjs";
 const sha = "a".repeat(40);
 test("production accepts a trusted CI artifact without querying staging", async () => {
   const id = `${sha}-123`;
@@ -160,7 +160,7 @@ test("workflows pin actions and isolate deployment credentials from CI", async (
   assert.equal(workflows.rollback.jobs.rollback.steps.at(-1).env.DEPLOY_ENV, "production");
   assert.ok(!JSON.stringify(workflows.production).includes("npm run build"));
 });
-test("CI runs every check stage and every browser suite as its own job", async () => {
+test("CI runs every check stage and every automatic browser suite as its own job", async () => {
   const ci = parse(await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   const commands = Object.values(ci.jobs).flatMap((job) => job.steps.map((step) => step.run ?? ""));
   for (const stage of STAGES)
@@ -168,13 +168,46 @@ test("CI runs every check stage and every browser suite as its own job", async (
       commands.some((command) => command.startsWith(`node scripts/check.mjs ${stage}`)),
       `no CI job runs the ${stage} stage`,
     );
-  assert.deepEqual(ci.jobs.e2e.strategy.matrix.suite, E2E_SUITES);
+  assert.deepEqual(ci.jobs.e2e.strategy.matrix.suite, DEFAULT_E2E_SUITES);
   assert.equal(ci.jobs.e2e.strategy["fail-fast"], false);
   assert.ok(commands.includes("node scripts/check.mjs e2e ${{ matrix.suite }}"));
   const backend = ci.jobs.backend.steps.find(
     (step) => step.run === "node scripts/check.mjs backend",
   );
   assert.equal(backend.env.BIBI_TEST_DB_CONTAINER, "${{ job.services.mysql.id }}");
+});
+test("canary CI is opt-in PR-head build/upload only, without deployment authority", async () => {
+  const source = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const ci = parse(source),
+    job = ci.jobs.canary;
+  assert.equal(job.if, "github.event_name == 'pull_request' && vars.CANARY_ORIGIN != ''");
+  assert.equal(job.environment, undefined);
+  assert.equal(job.services, undefined);
+  assert.deepEqual(job.permissions, { contents: "read" });
+  assert.equal(job.steps[0].with.ref, "${{ github.event.pull_request.head.sha }}");
+  assert.equal(job.steps[0].with["persist-credentials"], false);
+  assert.equal(job.env.CANARY_ORIGIN, "${{ vars.CANARY_ORIGIN }}");
+  assert.equal(job.env.CANARY_SOURCE_SHA, "${{ github.event.pull_request.head.sha }}");
+  assert.equal(job.env.GITHUB_SHA, undefined);
+  assert.equal(job.env.GITHUB_RUN_ID, undefined);
+  assert.equal(job.env.SITE_DIR, ".site-canary.local");
+  const commands = job.steps.filter((step) => step.run).map((step) => step.run);
+  assert.deepEqual(commands, [
+    "npm ci",
+    "node scripts/canary-release.mjs profile",
+    'GITHUB_SHA="$CANARY_SOURCE_SHA" npm run build',
+    "node scripts/canary-release.mjs assert",
+  ]);
+  const upload = job.steps.at(-1);
+  assert.ok(upload.uses.startsWith("actions/upload-artifact@"));
+  assert.equal(
+    upload.with.name,
+    "canary-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}",
+  );
+  assert.equal(upload.with["include-hidden-files"], true);
+  assert.equal(upload.with["if-no-files-found"], "error");
+  assert.equal(upload.if, undefined);
+  assert.ok(!source.includes("secrets."));
 });
 test("a manual deploy without a release ID takes the latest successful main CI run", async () => {
   const routes = [];

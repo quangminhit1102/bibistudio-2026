@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { access, cp, mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildContentSeed, writeContentSeed } from "./generate-content-seed.mjs";
+import {
+  buildContentSeed,
+  buildContentImageOverrides,
+  writeContentSeed,
+} from "./generate-content-seed.mjs";
 
 // Generates the seed in a scratch copy, so the test never rewrites the committed files.
 async function writeContentSeedTo(catalogue, blog) {
@@ -53,6 +57,26 @@ const catalogue = `const productTypes=[
 ];
 const collections=[{slug:'motivation',name:{vi:'Động lực',en:'Motivation'},tagline:{vi:'Lời nhắc'},intro:{vi:'Giới thiệu'},image:assetUrl(main.url)}];
 const products=[p('test-notebook','Sổ','Notebook','notebook','motivation','Mô tả','Desc',['/a.webp','/b.webp'],true,'womens-day-83')];`;
+
+test("seed and image overrides agree on product parsing and reject unsupported sources", () => {
+  const source = catalogue.replace("assetUrl(main.url)", "'/collection.webp'");
+  const seed = buildContentSeed(source, blog);
+  assert.equal(
+    buildContentImageOverrides(source, blog)["product:test-notebook"],
+    seed.products[0].imageIds[0],
+  );
+  for (const invalid of [
+    source.replace("p('test-notebook'", "unsupported('test-notebook'"),
+    source.replace("['/a.webp','/b.webp']", "runtime()"),
+  ]) {
+    for (const build of [buildContentSeed, buildContentImageOverrides]) {
+      assert.throws(
+        () => build(invalid, blog),
+        /Unsupported product source shape|Product images must be a literal array/,
+      );
+    }
+  }
+});
 
 test("buildContentSeed converts ContentBlock[] to HTML and maps categories/products without executing source", () => {
   const result = buildContentSeed(catalogue, blog);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import metadata from "../ops/content-metadata.cjs";
@@ -12,6 +12,8 @@ import profiles from "../ops/profile-metadata.cjs";
 import visitors from "../ops/visitor-metadata.cjs";
 import context from "../ops/visitor-context-metadata.cjs";
 import controls from "../ops/visitor-controls-metadata.cjs";
+import deploy from "../ops/deploy.cjs";
+import seo from "../ops/seo-routing.cjs";
 
 test("manifest8 requires content and keeps prior manifest compatibility", async () => {
   const backend = resolve("backend");
@@ -47,6 +49,224 @@ async function fixture(t) {
   return { dir, manifest: { content } };
 }
 const backupReceipt = { verified: true, profiles: true, sha256: "a".repeat(64), bytes: 100 };
+
+test("real activation A/B/A and legacy rollback regenerate release-specific SEO rules and retain old assets", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "seo-cycle-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const config = {
+    root,
+    site: join(root, "site"),
+    environment: "staging",
+    maxManagedBytes: 2e9,
+    baseUrl: "https://example.test",
+  };
+  await mkdir(config.site);
+  await writeFile(join(config.site, ".htaccess"), "initial");
+  const manifests = [];
+  for (const [index, key] of ["a", "b", "c", "d"].entries()) {
+    const manifest = release.makeManifest(key.repeat(40), String(index + 1));
+    manifests.push(manifest);
+    const dir = join(root, "releases", manifest.releaseId);
+    await mkdir(join(dir, "frontend/assets"), { recursive: true });
+    await mkdir(join(dir, "backend/dist/seo"), { recursive: true });
+    await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
+    await writeFile(
+      join(dir, "frontend/index.html"),
+      '<html><head></head><body><div id="root"></div><script src="/assets/' +
+        key +
+        '.js"></script></body></html>',
+    );
+    await writeFile(join(dir, "frontend/assets", key + ".js"), key);
+    if (index === 2) continue;
+    await writeFile(
+      join(dir, "frontend/seo-capabilities.json"),
+      JSON.stringify(seo.makeSeoCapabilities(manifest)),
+    );
+    await writeFile(
+      join(dir, "backend/seo-site.json"),
+      JSON.stringify({
+        origin: `https://${key}.example.test`,
+        name: key,
+        staticPages: { "/": {} },
+        notFound: { title: "Missing" },
+        messages: {},
+      }),
+    );
+    for (const name of ["render.js", "routes.js"])
+      await writeFile(join(dir, "backend/dist/seo", name), "module.exports={};");
+    await writeFile(join(dir, "backend/dist/seo/model.js"), "exports.seoOrigin=value=>value;");
+  }
+  const pages = [];
+  const rendererProbes = [];
+  let rendererStatus = 200;
+  let rendererType = "text/html";
+  let rendererThrows = false;
+  const outgoingWorkers = [
+    { status: 404, type: "application/json", releaseId: "outgoing-legacy" },
+    { status: 200, type: "text/html", releaseId: "outgoing-seo" },
+  ];
+  const setTimeout = globalThis.setTimeout;
+  let now = Date.now();
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) => {
+    now += delay;
+    return setTimeout(callback, 0, ...args);
+  });
+  let frontendStatus = 200;
+  let failedRelease;
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const manifest = JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8"));
+    const path = new URL(url).pathname;
+    if (path === "/api/seo/render") {
+      rendererProbes.push(manifest.releaseId);
+      assert.equal(restartedRelease, manifest.releaseId);
+      if (rendererThrows) throw new Error("Renderer unavailable");
+      const worker = outgoingWorkers.shift();
+      return new Response("renderer", {
+        status: worker?.status ?? rendererStatus,
+        headers: {
+          "content-type": worker?.type ?? rendererType,
+          "X-Bibi-SEO-Release": worker?.releaseId ?? manifest.releaseId,
+        },
+      });
+    }
+    if (["/api/version", "/version.json"].includes(path)) return Response.json(manifest);
+    if (path === "/catalogue/motivation-ca-phe-nguoi-thuong.jpeg")
+      return new Response("image", { headers: { "content-type": "image/jpeg" } });
+    pages.push(path);
+    const expected =
+      manifest.releaseId === manifests[2].releaseId
+        ? "/products/ca-phe-voi-nguoi-thuong-notebook"
+        : "/";
+    return new Response("page", {
+      status:
+        path === expected ? (manifest.releaseId === failedRelease ? 503 : frontendStatus) : 404,
+      headers: { "content-type": "text/html" },
+    });
+  });
+  let restartedRelease;
+  const hooks = {
+    install: async () => {},
+    restart: async () => {
+      const manifest = JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8"));
+      restartedRelease = manifest.releaseId;
+    },
+  };
+  const rules = () => readFile(join(config.site, ".htaccess"), "utf8");
+  await deploy.activateRelease(config, manifests[0].releaseId, hooks);
+  assert.equal(rendererProbes.length, 3);
+  const a = await rules();
+  assert.match(a, /https:\/\/a.example.test%1/);
+  await deploy.activateRelease(config, manifests[1].releaseId, hooks);
+  assert.match(await rules(), /https:\/\/b.example.test%1/);
+  assert.equal(await readFile(join(config.site, "assets/a.js"), "utf8"), "a");
+  await deploy.rollbackRelease(config, manifests[0].releaseId, hooks);
+  assert.equal(await rules(), a);
+  await deploy.activateRelease(config, manifests[2].releaseId, hooks);
+  assert.doesNotMatch(await rules(), /api\/seo/);
+  await deploy.rollbackRelease(config, manifests[0].releaseId, hooks);
+  assert.equal(await rules(), a);
+  assert.deepEqual(pages, ["/", "/", "/", "/products/ca-phe-voi-nguoi-thuong-notebook", "/"]);
+  assert.deepEqual(
+    rendererProbes,
+    [0, 0, 0, 1, 0, 0].map((index) => manifests[index].releaseId),
+  );
+  let recoveryStarted;
+  const recoveryHooks = {
+    ...hooks,
+    restart: async () => {
+      await hooks.restart();
+      if (restartedRelease === manifests[0].releaseId) {
+        recoveryStarted = now;
+        outgoingWorkers.push(
+          ...Array.from({ length: 25 }, () => ({
+            status: 200,
+            type: "text/html",
+            releaseId: failedRelease,
+          })),
+        );
+      }
+    },
+  };
+  for (const operation of [deploy.activateRelease, deploy.rollbackRelease]) {
+    failedRelease = manifests[operation === deploy.activateRelease ? 3 : 1].releaseId;
+    await assert.rejects(operation(config, failedRelease, recoveryHooks), (error) => {
+      assert.match(error.message, /Frontend HTTP check failed/);
+      assert.doesNotMatch(error.message, /(?:ROLLBACK|RECOVERY) FAILED/);
+      return true;
+    });
+    assert.equal(await rules(), a);
+    assert.ok(now - recoveryStarted >= 45000);
+    assert.ok(now - recoveryStarted < 60000);
+    assert.equal(
+      JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8")).releaseId,
+      manifests[0].releaseId,
+    );
+  }
+  failedRelease = undefined;
+  for (const [status, type, throws] of [
+    [404, "application/json", false],
+    [200, "application/json", false],
+    [503, "text/html", false],
+    [200, "text/html", true],
+  ]) {
+    await deploy.rollbackRelease(config, manifests[2].releaseId, hooks);
+    const probesBeforeFailure = rendererProbes.length;
+    const failureStarted = now;
+    rendererStatus = status;
+    rendererType = type;
+    rendererThrows = throws;
+    await assert.rejects(
+      deploy.rollbackRelease(config, manifests[0].releaseId, hooks),
+      /Routing mode mismatch/,
+    );
+    assert.ok(rendererProbes.length - probesBeforeFailure > 5);
+    assert.ok(now - failureStarted >= 60000);
+    assert.equal(
+      JSON.parse(await readFile(join(root, "current/manifest.json"), "utf8")).releaseId,
+      manifests[2].releaseId,
+    );
+    assert.doesNotMatch(await rules(), /api\/seo/);
+  }
+  rendererStatus = 200;
+  rendererType = "text/html";
+  rendererThrows = false;
+  await deploy.rollbackRelease(config, manifests[0].releaseId, hooks);
+  assert.equal(await rules(), a);
+  frontendStatus = 503;
+  await assert.rejects(
+    deploy.rollbackRelease(config, manifests[0].releaseId, hooks),
+    /Frontend HTTP check failed/,
+  );
+});
+
+test("activation refuses malformed SEO capabilities before install, database work or pointer changes; absent capability stays legacy", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "seo-release-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const manifest = release.makeManifest("c".repeat(40), "42");
+  const dir = join(root, "releases", manifest.releaseId);
+  await mkdir(join(dir, "frontend"), { recursive: true });
+  await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
+  assert.equal(
+    (await deploy.inspectRelease({ root }, manifest.releaseId)).manifest.releaseId,
+    manifest.releaseId,
+  );
+  await writeFile(
+    join(dir, "frontend/seo-capabilities.json"),
+    JSON.stringify({ ...seo.makeSeoCapabilities(manifest), sourceSha: "d".repeat(40) }),
+  );
+  let installed = false;
+  await assert.rejects(
+    deploy.activateRelease({ root, environment: "staging" }, manifest.releaseId, {
+      install: async () => {
+        installed = true;
+      },
+    }),
+    /SEO capabilities mismatch/,
+  );
+  assert.equal(installed, false);
+  await assert.rejects(readFile(join(root, "current")), { code: "ENOENT" });
+});
 
 test("previous one-file content release remains inspectable with exact checksums", async (t) => {
   const f = await fixture(t);

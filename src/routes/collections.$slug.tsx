@@ -5,7 +5,7 @@ import { ContactBand } from "@/components/contact-cta";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
 import { SplitWords } from "@/components/brand/motion";
-import { SITE_URL } from "@/lib/seo";
+import { collectionHead, notFoundHead } from "@/lib/seo";
 import { getAllProducts, tx, type Product } from "@/data/catalogue";
 import { getCollectionBySlug, loadTaxonomy, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { attributeValue, collectionPage, groupAttribute, text } from "@/lib/catalogue-attributes";
@@ -20,35 +20,10 @@ export const Route = createFileRoute("/collections/$slug")({
     if (!c) throw notFound();
     return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
-  head: ({ loaderData }) => {
-    const c = loaderData && getCollectionBySlug(loaderData.id);
-    if (!c)
-      return {
-        meta: [{ title: t("notFound.metaTitle") }, { name: "robots", content: "noindex" }],
-      };
-    const title = t("collection.metaTitle", { name: tx(c.name) });
-    const image = c.image
-      ? c.image.startsWith("http")
-        ? c.image
-        : `${SITE_URL}${c.image}`
-      : undefined;
-    return {
-      meta: [
-        { title },
-        { name: "description", content: tx(c.intro) },
-        { property: "og:title", content: title },
-        { property: "og:description", content: tx(c.intro) },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-        ...(image
-          ? [
-              { property: "og:image", content: image },
-              { name: "twitter:image", content: image },
-            ]
-          : []),
-      ],
-    };
-  },
+  head: ({ loaderData, params }) =>
+    loaderData
+      ? collectionHead(loaderData.id, loaderData.products)
+      : notFoundHead("/collections/" + encodeURIComponent(params.slug)),
   notFoundComponent: () => (
     <PageShell>
       <div className="mx-auto max-w-[1280px] px-6 py-28 lg:px-12">

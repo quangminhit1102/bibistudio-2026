@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { makeSeoSite, writeSeoSite, renderRobots } from "./seo-site.mjs";
+import { loadSiteConfig, loadSiteMessages, renderSiteHtml, siteHtmlPlugin } from "./site-html.mjs";
+import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
+
+test("robots retains Allow policy and emits exactly one canonical SITE_DIR sitemap in both builds", async () => {
+  const source = await readFile("public/robots.txt", "utf8");
+  for (const siteDir of ["site", "tests/fixtures/site-blank"]) {
+    const config = await loadSiteConfig(siteDir);
+    const rendered = renderRobots(
+      source + "\nSitemap: https://stale.invalid/sitemap.xml\nsitemap: https://other.invalid/\n",
+      config.url,
+    );
+    assert.equal(rendered.match(/^Sitemap:/gm).length, 1);
+    assert.ok(rendered.includes(`Sitemap: ${new URL("/sitemap.xml", config.url).href}`));
+    assert.doesNotMatch(rendered, /stale.invalid|other.invalid/);
+    for (const line of source.split("\n").filter((line) => /^(Allow:|User-agent:)/.test(line)))
+      assert.ok(rendered.includes(line));
+    const plugin = siteHtmlPlugin(siteDir);
+    await plugin.configResolved();
+    const emitted = [];
+    await plugin.generateBundle.call({ emitFile: (file) => emitted.push(file) });
+    assert.deepEqual(emitted, [
+      { type: "asset", fileName: "robots.txt", source: renderRobots(source, config.url) },
+    ]);
+  }
+  assert.throws(() => renderRobots(source, "https://user:pass@example.test"), /origin/i);
+  assert.throws(() => renderRobots(source, "http://example.test"), /origin/i);
+  assert.throws(() => renderRobots(source, "https://example.test/base"), /origin/i);
+});
+
+test("site-snapshot-follows-SITE_DIR and packages only public normalized data", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "seo-site-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const original = process.env.SITE_DIR;
+  try {
+    for (const siteDir of ["site", "tests/fixtures/site-blank"]) {
+      process.env.SITE_DIR = siteDir;
+      const config = await loadSiteConfig();
+      const messages = await loadSiteMessages();
+      const outputFile = join(dir, siteDir === "site" ? "default.json" : "blank.json");
+      const snapshot = await writeSeoSite({ outputFile });
+      assert.deepEqual(JSON.parse(await readFile(outputFile, "utf8")), snapshot);
+      assert.equal(snapshot.name, config.name);
+      assert.equal(snapshot.origin, config.url);
+      assert.equal(snapshot.titleSuffix, config.seo.titleSuffix);
+      assert.equal(snapshot.staticPages["/about"].title, messages["about.title"]);
+      assert.equal(snapshot.staticPages["/contact"].description, messages["contact.description"]);
+      assert.equal(snapshot.staticPages["/products"].title, messages["products.metaTitle"]);
+      assert.equal(snapshot.staticPages["/collections"].title, messages["collections.metaTitle"]);
+      assert.equal(snapshot.staticPages["/blog"].title, messages["blog.metaTitle"]);
+      assert.equal(snapshot.staticPages["/"].title, messages["home.title"]);
+      assert.equal(snapshot.notFound.title, messages["notFound.metaTitle"]);
+      assert.equal(snapshot.notFound.description, config.seo.description);
+      assert.deepEqual(snapshot.messages, messages);
+      assert.equal(snapshot.locale, config.defaultLocale);
+      assert.equal(snapshot.admin, undefined);
+      assert.equal(snapshot.fonts, undefined);
+      assert.equal(JSON.stringify(snapshot).includes(resolve(".")), false);
+      assert.equal(
+        snapshot.imageOverrides["product:bun-bo-hue-notebook"],
+        "/catalogue/notebook-bun-bo-hue.webp",
+      );
+      assert.equal(
+        snapshot.imageOverrides["article:5-thoi-quen-viet-tay-de-song-cham-hon"],
+        "/journal/slow-writing.jpg",
+      );
+      assert.equal(
+        snapshot.imageOverrides["collection:explore-vietnam"],
+        "/catalogue/collection-explore-vietnam.webp",
+      );
+    }
+  } finally {
+    if (original === undefined) delete process.env.SITE_DIR;
+    else process.env.SITE_DIR = original;
+  }
+});
+
+test("makeSeoSite preserves optional configured contact, verification and image overrides without mutation", async () => {
+  const config = await loadSiteConfig("tests/fixtures/site-blank");
+  const messages = await loadSiteMessages("tests/fixtures/site-blank");
+  const custom = { ...config, seo: { ...config.seo, googleSiteVerification: "owner-token" } };
+  const overrides = {
+    "product:same": "/a.webp",
+    "article:same": "/b.jpg",
+    "collection:same": "/c.webp",
+  };
+  const before = structuredClone({ custom, messages, overrides });
+  const snapshot = makeSeoSite(custom, messages, overrides);
+  assert.equal(snapshot.googleSiteVerification, "owner-token");
+  assert.equal(snapshot.logo, custom.seo.logo);
+  assert.equal(snapshot.contactPoint["@type"], "ContactPoint");
+  assert.equal(
+    snapshot.contactPoint.telephone,
+    config.contact.phoneInternational ?? config.contact.phone,
+  );
+  assert.deepEqual(snapshot.contactPoint.availableLanguage, config.locales);
+  assert.deepEqual(
+    snapshot.sameAs,
+    config.contact.social.map((item) => item.href),
+  );
+  assert.deepEqual(snapshot.imageOverrides, overrides);
+  snapshot.imageOverrides["product:same"] = "/changed.webp";
+  snapshot.messages["home.title"] = "Changed";
+  snapshot.contactPoint.availableLanguage.push("fr");
+  assert.deepEqual({ custom, messages, overrides }, before);
+});
+
+test("snapshot rejects missing messages and write errors, and never alters the rendered shell", async () => {
+  const config = await loadSiteConfig("site");
+  const messages = await loadSiteMessages("site");
+  const broken = { ...messages };
+  delete broken["about.title"];
+  assert.throws(() => makeSeoSite(config, broken, {}), /about.title/);
+  const shell = await readFile("cpanel.html", "utf8");
+  const before = renderSiteHtml(shell, config);
+  makeSeoSite(config, messages, {});
+  assert.equal(renderSiteHtml(shell, config), before);
+  await assert.rejects(
+    writeSeoSite({ siteDir: "tests/missing-site", outputFile: "/unused" }),
+    /Site config not found/,
+  );
+  await assert.rejects(
+    writeSeoSite({ siteDir: "site", outputFile: "tests/nonexistent-parent/seo-site.json" }),
+    /ENOENT/,
+  );
+});
+
+test("image overrides reuse static source extraction, resolve asset helpers and preserve explicit empty legacy images", async () => {
+  const catalogue =
+    'throw new Error("never execute"); const products=[p("same","A","A","type","collection","D","D",[assetUrl(main.url)]) ,p("empty","E","E","type","collection","D","D",[])]; const collections=[{slug:"same",image:assetUrl(main.url)}];';
+  const blog =
+    'throw new Error("never execute"); const cover=journalImage("a.jpg");const blogPosts=[{slug:"same",coverImage:cover}];';
+  const imports = 'import main from "@/assets/main.asset.json";';
+  assert.deepEqual(
+    buildContentImageOverrides(imports + catalogue, blog, {
+      "@/assets/main.asset.json": "/catalogue/a.webp",
+    }),
+    {
+      "product:same": "/catalogue/a.webp",
+      "product:empty": "",
+      "article:same": "/journal/a.jpg",
+      "collection:same": "/catalogue/a.webp",
+    },
+  );
+  assert.deepEqual(
+    buildContentImageOverrides("const products=[]; const collections=[];", "const blogPosts=[];"),
+    {},
+  );
+  assert.throws(
+    () =>
+      buildContentImageOverrides(
+        'const products=[p("a","A","A","t","c","D","D",[runtime()])];const collections=[];',
+        "const blogPosts=[];",
+      ),
+    /image source/,
+  );
+  const source = await readFile("src/data/catalogue.ts", "utf8");
+  const articles = await readFile("src/data/blog.ts", "utf8");
+  const real = buildContentImageOverrides(source, articles, await readCatalogueAssets(source));
+  assert.match(real["collection:motivation"], /^\/catalogue\//);
+  assert.equal(real["product:canh-hoa-be-be-card"], "");
+});
