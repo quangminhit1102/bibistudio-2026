@@ -104,7 +104,11 @@ const stageRunners = {
     await countryDataset();
     await backendBuild();
     const scripts = [
-      ...new Set(["seo-structure.test.mjs", ...(await readdir(join(root, "scripts")))]),
+      ...new Set([
+        "seo-structure.test.mjs",
+        "canary-release.test.mjs",
+        ...(await readdir(join(root, "scripts"))),
+      ]),
     ]
       .filter((n) => n.endsWith(".test.mjs") && !["dev.test.mjs", "dev-relay.test.mjs"].includes(n))
       .map((n) => `scripts/${n}`);

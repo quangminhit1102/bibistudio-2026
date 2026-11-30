@@ -37,7 +37,15 @@ export default defineConfig(({ mode }: ConfigEnv) => {
       "import.meta.env.VITE_BIBI_CSR": JSON.stringify("true"),
       "import.meta.env.VITE_ROUTER_BASEPATH": JSON.stringify(basepath),
     },
-    resolve: { alias: { "@site": siteDir } },
+    resolve: {
+      alias: {
+        "@site": siteDir,
+        ...(siteDir !== resolve(process.cwd(), "site") &&
+        !existsSync(join(siteDir, "tsconfig.json"))
+          ? { "@": resolve(process.cwd(), "src") }
+          : {}),
+      },
+    },
     plugins: [
       // Each route's component loads on demand; loaders and head stay in the entry chunk.
       tanstackRouterGenerator({ target: "react" }),

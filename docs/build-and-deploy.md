@@ -61,11 +61,22 @@ an application archive nor a successful CI build updates the stable host tools.
 Retain the installer's backup and follow the restore procedure below on failure.
 Do not invent the future merge SHA/checksums or substitute candidate hashes.
 
-**After merge**, on the reviewed non-shallow checkout, set `MERGE_SHA` to its real
-40-character SHA and `BUNDLE` to a new directory below an existing persistent parent:
+**Production bootstrap, after merge:** on the reviewed non-shallow checkout,
+set `MERGE_SHA` to its real 40-character SHA. **Pre-merge canary only:** use the
+reviewed PR head SHA as `BOOTSTRAP_SHA`, not GitHub's synthetic PR merge SHA;
+this does not approve or authorize a production bootstrap. The generator accepts
+either existing commit; its older "merge SHA" error wording is not an ancestry
+check. For a pre-merge canary, set `PR_HEAD_SHA` from the reviewed PR head:
 
 ```sh
-node scripts/seo-bootstrap.mjs --sha "$MERGE_SHA" --output "$BUNDLE"
+BOOTSTRAP_SHA="$PR_HEAD_SHA" # canary only, never production approval
+```
+
+For production after merge, use `BOOTSTRAP_SHA="$MERGE_SHA"` instead. In either
+case, set `BUNDLE` to a new directory below an existing persistent parent:
+
+```sh
+node scripts/seo-bootstrap.mjs --sha "$BOOTSTRAP_SHA" --output "$BUNDLE"
 (cd "$BUNDLE" && sha256sum -c SHA256SUMS)
 ```
 
@@ -79,18 +90,23 @@ broad SSH or `curl | sh`. Application archives never update `bibi-deploy/tools`.
 **Minh only, isolated canary first:** load Node24, pause concurrent canary jobs,
 and use existing non-symlink directories mirroring production's layout:
 `CANARY/tools`, `CANARY/environment/app`, `CANARY/environment/releases`.
+The installer is an upgrade/bootstrap of an existing app: it unconditionally
+backs up `ROOT/app/app.cjs`. On a fresh canary, Minh must first provision that
+regular, non-symlink file from the verified bundle's `files/ops/passenger/app.cjs`
+while Passenger is stopped. Do not start it before matching tools and a valid
+`current` release/private configuration exist. An empty app directory fails.
 
 ```sh
 ROOT="$CANARY/environment"
 TOOLS="$CANARY/tools"
-test "$(cat "$BUNDLE/SOURCE_SHA")" = "$MERGE_SHA"
+test "$(cat "$BUNDLE/SOURCE_SHA")" = "$BOOTSTRAP_SHA"
 sha256sum "$BUNDLE/SHA256SUMS" # must equal checksumsSha256 from trusted generator JSON
 (cd "$BUNDLE" && sha256sum -c SHA256SUMS)
 sh "$BUNDLE/bootstrap.sh" "$TOOLS" "$ROOT/app"
 npm ci --prefix "$TOOLS" --omit=dev --ignore-scripts --no-audit --no-fund
 ```
 
-Pass: every checksum `OK`, `BOOTSTRAP_VERIFIED <exact MERGE_SHA>`, and
+Pass: every checksum `OK`, `BOOTSTRAP_VERIFIED <exact BOOTSTRAP_SHA>`, and
 `No activation, restart, pointer switch, migration or deployment performed.`
 The installer validates hashes/syntax/target symlinks, backs up old files, and
 copies Passenger last. Retain its backup path. This is not a transactional
@@ -159,17 +175,45 @@ aliases, actual LiteSpeed/Passenger `/api`, a dedicated database/private paths,
 no production credentials/docroot/tools/pointers/crons, staging noindex header,
 and a harmless `/node-test` returning 200. `config.json` must use
 `environment:"staging"`, the real canary `root`, isolated `site`, and `baseUrl`.
+The current release also requires a private, owned mode0600, non-symlink
+`ROOT/private/analytics-relay.json` before activation. Its exact keys are
+`environment`, `origins`, `secret`, `targetUrl`. The relay validator currently
+requires its internal `environment` to be `"production"` even on this canary;
+the separate deployment `config.json.environment` must remain `"staging"`.
+Use only canary origins/collect endpoint and a canary-only relay secret. Its
+origins/secret must match `AUTH_ALLOWED_ORIGINS`/`ANALYTICS_RELAY_SECRET` in both
+private env files; satisfy `GEOIP_COUNTRY_FILE` and `CLIENT_IP_SOURCE_VERIFIED`
+checks in `ops/visitor-context-routing.cjs:validateRelayConfiguration` as well.
+
 Provide two checksum-verified **real CI** artifacts A/B with capabilities and the
 **canary origin baked into SEO snapshot/robots**. B's manifest `ciRunId` must be
-greater than A's (staging rejects older/equal runs); release IDs must differ,
-although the two real CI runs may share source SHA. Production-origin artifacts cannot be patched or
-relabelled. Current production-only CI provides no dedicated canary profile/job:
-authorizing/provisioning those artifacts is an owner gate, not permission here
-to dispatch/edit workflows, fake CI IDs or deploy a local artifact. Extract via
+greater than A's (activation rejects older runs; this proof also requires strict
+inequality); release IDs must differ, although the runs may share source SHA.
+Production-origin artifacts cannot be patched or relabelled. Extract via
 the existing validated release process into `ROOT/releases/<releaseId>`, not
 `current`. Both releases must be schema-compatible with only the canary DB.
 
-In cPanel Terminal set real approved `CANARY`, `BUNDLE`, `MERGE_SHA`, `ORIGIN`,
+**Download the pre-merge CI artifacts:** set the GitHub repository variable
+`CANARY_ORIGIN` to `https://test.bibistudio.vn` (an exact HTTPS origin: no path,
+query, credentials or trailing slash). On `pull_request` CI events only, the
+opt-in `canary` job checks out the PR head SHA, generates a sibling site profile
+with only its URL changed, builds with the real workflow run ID, and asserts
+snapshot origin, robots Sitemap, manifest/frontend identity and SEO capabilities.
+It uploads `canary-<PR-head-SHA>-<runId>` containing the `.tgz` and `.tgz.sha256`.
+An empty variable skips the job. No deploy, secrets or GitHub environment are used;
+the existing production build/upload jobs are unchanged.
+
+In GitHub **Actions → CI → the successful PR run → Artifacts**, download that
+`canary-...` artifact, unzip locally, verify the `.tgz` SHA256 against the separate
+checksum file, and transfer both through cPanel File Manager. Repeat for a
+**second distinct PR CI run** with a larger run ID. Re-running jobs/an existing
+workflow run only increments `run_attempt`, not `run_id`, so cannot provide B.
+Use two normal PR updates that trigger fresh runs; finish downloading A before
+triggering B (CI cancels superseded runs). Do not fabricate IDs, patch production
+archives or use locally built verification artifacts as A/B. Keep both run URLs,
+head SHAs and checksums with the owner receipt. These uploads do not deploy.
+
+In cPanel Terminal set real approved `CANARY`, `BUNDLE`, `BOOTSTRAP_SHA`, `ORIGIN`,
 `A`, `B`, and a new persistent private `RECEIPT` path. `ORIGIN` is the exact HTTPS
 origin without a trailing slash. The proof script itself only reads local
 canary files/probes HTTP/writes the receipt; it does not mutate hosting.

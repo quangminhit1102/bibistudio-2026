@@ -176,6 +176,39 @@ test("CI runs every check stage and every automatic browser suite as its own job
   );
   assert.equal(backend.env.BIBI_TEST_DB_CONTAINER, "${{ job.services.mysql.id }}");
 });
+test("canary CI is opt-in PR-head build/upload only, without deployment authority", async () => {
+  const source = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const ci = parse(source),
+    job = ci.jobs.canary;
+  assert.equal(job.if, "github.event_name == 'pull_request' && vars.CANARY_ORIGIN != ''");
+  assert.equal(job.environment, undefined);
+  assert.equal(job.services, undefined);
+  assert.deepEqual(job.permissions, { contents: "read" });
+  assert.equal(job.steps[0].with.ref, "${{ github.event.pull_request.head.sha }}");
+  assert.equal(job.steps[0].with["persist-credentials"], false);
+  assert.equal(job.env.CANARY_ORIGIN, "${{ vars.CANARY_ORIGIN }}");
+  assert.equal(job.env.CANARY_SOURCE_SHA, "${{ github.event.pull_request.head.sha }}");
+  assert.equal(job.env.GITHUB_SHA, undefined);
+  assert.equal(job.env.GITHUB_RUN_ID, undefined);
+  assert.equal(job.env.SITE_DIR, ".site-canary.local");
+  const commands = job.steps.filter((step) => step.run).map((step) => step.run);
+  assert.deepEqual(commands, [
+    "npm ci",
+    "node scripts/canary-release.mjs profile",
+    'GITHUB_SHA="$CANARY_SOURCE_SHA" npm run build',
+    "node scripts/canary-release.mjs assert",
+  ]);
+  const upload = job.steps.at(-1);
+  assert.ok(upload.uses.startsWith("actions/upload-artifact@"));
+  assert.equal(
+    upload.with.name,
+    "canary-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}",
+  );
+  assert.equal(upload.with["include-hidden-files"], true);
+  assert.equal(upload.with["if-no-files-found"], "error");
+  assert.equal(upload.if, undefined);
+  assert.ok(!source.includes("secrets."));
+});
 test("a manual deploy without a release ID takes the latest successful main CI run", async () => {
   const routes = [];
   const request = async (route) => {
