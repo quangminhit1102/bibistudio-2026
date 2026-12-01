@@ -92,13 +92,30 @@ export function seoRoutes({
   site,
   shell,
   clock = systemClock,
+  releaseId,
+  originalUri = false,
 }: {
   pool?: Pool;
   site: SeoSite;
   shell: string;
   clock?: Clock;
+  releaseId?: string;
+  originalUri?: boolean;
 }): Router {
   const router = Router();
+  router.use((req, res, next) => {
+    if (
+      originalUri &&
+      /^\/(?:api|admin|api-test|node-test|assets|_bibi|\.well-known)(?:\/|\?|$)/i.test(
+        req.originalUrl,
+      )
+    ) {
+      next("router");
+      return;
+    }
+    if (releaseId) res.set("X-Bibi-SEO-Release", releaseId);
+    next();
+  });
   const sitemap = createSitemapCache(async () => {
     try {
       if (!pool) throw new Error("SEO database unavailable");
@@ -111,41 +128,46 @@ export function seoRoutes({
       throw error;
     }
   }, clock);
-  router.all(["/sitemap.xml", "/sitemap-:part.xml"], async (req, res) => {
-    res.set({
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-    });
-    if (!["GET", "HEAD"].includes(req.method)) {
-      res.set("Allow", "GET, HEAD").status(405).json({ error: "Method not allowed" });
-      return;
-    }
-    const part = req.params.part;
-    if (
-      part !== undefined &&
-      (typeof part !== "string" || !/^[1-9]\d*$/.test(part) || !Number.isSafeInteger(Number(part)))
-    ) {
-      res.sendStatus(404);
-      return;
-    }
-    try {
-      const files = await sitemap();
-      const document = part === undefined ? files.root : files.parts[Number(part) - 1];
-      if (document === undefined) {
+  router.all(
+    originalUri ? /^\/sitemap(?:-([0-9]+))?\.xml$/ : ["/sitemap.xml", "/sitemap-:part.xml"],
+    async (req, res) => {
+      res.set({
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      });
+      if (!["GET", "HEAD"].includes(req.method)) {
+        res.set("Allow", "GET, HEAD").status(405).json({ error: "Method not allowed" });
+        return;
+      }
+      const part = originalUri ? req.params[0] : req.params.part;
+      if (
+        part !== undefined &&
+        (typeof part !== "string" ||
+          !/^[1-9]\d*$/.test(part) ||
+          !Number.isSafeInteger(Number(part)))
+      ) {
         res.sendStatus(404);
         return;
       }
-      const remaining = Math.max(0, Math.floor((files.expiresAt - +clock.now()) / 1000));
-      res
-        .set("Cache-Control", `public, max-age=${remaining}`)
-        .type("application/xml")
-        .send(document);
-    } catch {
-      res.status(503).type("text").send("Sitemap unavailable");
-    }
-  });
-  router.all("/render", async (req, res) => {
+      try {
+        const files = await sitemap();
+        const document = part === undefined ? files.root : files.parts[Number(part) - 1];
+        if (document === undefined) {
+          res.sendStatus(404);
+          return;
+        }
+        const remaining = Math.max(0, Math.floor((files.expiresAt - +clock.now()) / 1000));
+        res
+          .set("Cache-Control", `public, max-age=${remaining}`)
+          .type("application/xml")
+          .send(document);
+      } catch {
+        res.status(503).type("text").send("Sitemap unavailable");
+      }
+    },
+  );
+  router.all(originalUri ? /.*/ : "/render", async (req, res) => {
     res.set({
       "Cache-Control": "no-store",
       "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -157,7 +179,7 @@ export function seoRoutes({
       res.set("Allow", "GET, HEAD").status(405).json({ error: "Method not allowed" });
       return;
     }
-    const path = req.query.path;
+    const path = originalUri ? req.originalUrl : req.query.path;
     if (!validTransportPath(path)) {
       res.status(400).type("html").send(shell);
       return;

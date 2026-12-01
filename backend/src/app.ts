@@ -72,8 +72,16 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
           clock: options.clock ?? systemClock,
         })
       : undefined;
-  if (options.seo)
-    app.use("/api/seo", seoRoutes({ ...options.seo, pool: options.db, clock: options.clock }));
+  if (options.seo) {
+    const seo = {
+      ...options.seo,
+      pool: options.db,
+      clock: options.clock,
+      releaseId: release.releaseId,
+    };
+    app.use("/api/seo", seoRoutes(seo));
+    app.use(seoRoutes({ ...seo, originalUri: true }));
+  }
   installSecurity(app, options.config ?? { allowedOrigins: [], trustProxy: false });
   app.use("/api/customer-access/access-logs", () => {
     throw new ApiError(404, "NOT_FOUND", "Không tìm thấy chức năng");
