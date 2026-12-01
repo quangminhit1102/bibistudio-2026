@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { request } from "node:http";
 import { JSDOM } from "jsdom";
 import { renderSeoShell } from "../dist/seo/render.js";
 import { buildSeoHead } from "../dist/seo/model.js";
@@ -39,6 +40,193 @@ const appOptions = (f, patch = {}) => ({
   clock: f.clock,
   seo: { shell, site: f.site },
   ...patch,
+});
+
+function rawRequest(base, path, method = "GET") {
+  return new Promise((resolve, reject) => {
+    const req = request(base, { path, method }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("error", reject);
+      res.on("end", () =>
+        resolve({
+          status: res.statusCode,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString(),
+        }),
+      );
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+test("LiteSpeed original public URIs render identically to the Apache API transport", async (t) => {
+  const f = await createSeoFixture(t, { postCount: 12 });
+  await f.pool.query("UPDATE products SET slug=? WHERE slug=?", ["x", "p-000"]);
+  await f.pool.query("UPDATE products SET slug=? WHERE slug=?", ["giấy", "p-001"]);
+  const base = await serve(t, createApp(release, appOptions(f)));
+  for (const [path, status, canonical] of [
+    ["/", 200, "/"],
+    ["/?path=/missing", 200, "/"],
+    ["/products/x?utm=1", 200, "/products/x"],
+    ["/blog?page=2", 200, "/blog?page=2"],
+    ["/products/gi%E1%BA%A5y?utm=1", 200, "/products/gi%E1%BA%A5y"],
+    ["/missing", 404, "/missing"],
+    ["/sitemap-unlisted.xml", 404, "/sitemap-unlisted.xml"],
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const actual = await rawRequest(base, path, method);
+      const direct = await rawRequest(
+        base,
+        "/api/seo/render?path=" + encodeURIComponent(path),
+        method,
+      );
+      assert.equal(actual.status, status, path);
+      assert.equal(actual.status, direct.status);
+      assert.equal(actual.body, direct.body);
+      for (const header of [
+        "content-type",
+        "content-length",
+        "cache-control",
+        "x-content-type-options",
+        "strict-transport-security",
+        "referrer-policy",
+        "content-security-policy-report-only",
+      ])
+        assert.equal(actual.headers[header], direct.headers[header], header);
+      assert.equal(actual.headers["x-bibi-seo-release"], release.releaseId);
+      assert.equal(direct.headers["x-bibi-seo-release"], release.releaseId);
+      if (method === "HEAD") assert.equal(actual.body, "");
+      else {
+        const doc = documentOf(actual.body);
+        assert.equal(doc.querySelector('link[rel="canonical"]').href, f.site.origin + canonical);
+        assert.equal(bodyOf(actual.body), bodyOf(shell));
+        if (status === 404)
+          assert.match(doc.querySelector('meta[name="robots"]').content, /noindex/);
+      }
+    }
+  }
+});
+
+test("original URI validation preserves escapes and rejects unsafe paths exactly like the API", async (t) => {
+  const f = await createSeoFixture(t);
+  const base = await serve(t, createApp(release, appOptions(f)));
+  for (const [path, status] of [
+    ["/products/%zz", 400],
+    ["/products/%E0%A4%A", 400],
+    ["/products/../about", 404],
+    ["/products/%2e%2e/about", 404],
+    ["/products/p-000%2fextra", 404],
+    ["/products/p-000%5cextra", 404],
+    ["/products/%252e%252e", 404],
+    ["/products/p-000?utm=50%off", 200],
+    ["/blog?page=%zz", 200],
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const actual = await rawRequest(base, path, method);
+      const direct = await rawRequest(
+        base,
+        "/api/seo/render?path=" + encodeURIComponent(path),
+        method,
+      );
+      assert.equal(actual.status, status, path);
+      assert.equal(actual.body, direct.body, path);
+      assert.equal(actual.headers["x-bibi-seo-release"], release.releaseId);
+      if (method === "GET" && status === 404)
+        assert.match(
+          documentOf(actual.body).querySelector('meta[name="robots"]').content,
+          /noindex/,
+        );
+    }
+  }
+});
+
+test("public URI fallback is capability-gated, read-only and does not intercept API routes", async (t) => {
+  const f = await createSeoFixture(t);
+  const base = await serve(t, createApp(release, appOptions(f)));
+  const legacy = await serve(t, createApp(release));
+  for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+    const response = await rawRequest(base, "/", method);
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.allow, "GET, HEAD");
+    assert.deepEqual(JSON.parse(response.body), { error: "Method not allowed" });
+  }
+  for (const path of ["/", "/products/p-000", "/api/seo/render?path=%2F"]) {
+    const response = await rawRequest(legacy, path);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers["x-bibi-seo-release"], undefined);
+    assert.deepEqual(JSON.parse(response.body), { error: "Not found" });
+  }
+  for (const path of [
+    "/api",
+    "/api/unknown",
+    "/API/unknown",
+    "/api/seo/unknown",
+    "/admin",
+    "/admin/products",
+    "/api-test",
+    "/node-test",
+    "/assets/missing.js",
+    "/_bibi/index.html",
+    "/.well-known/acme-challenge/token",
+  ]) {
+    const response = await rawRequest(base, path);
+    assert.equal(response.status, 404);
+    assert.deepEqual(JSON.parse(response.body), { error: "Not found" });
+  }
+  for (const path of ["/api/health", "/api/version"]) {
+    const actual = await rawRequest(base, path);
+    const previous = await rawRequest(legacy, path);
+    assert.equal(actual.status, 200);
+    assert.equal(actual.body, previous.body);
+    assert.equal(actual.headers["x-bibi-seo-release"], undefined);
+  }
+});
+
+test("original public sitemap URIs retain XML rather than falling into HTML rendering", async (t) => {
+  const f = await createSeoFixture(t);
+  const base = await serve(t, createApp(release, appOptions(f)));
+  for (const path of ["/sitemap.xml", "/sitemap-1.xml", "/sitemap-99.xml"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const actual = await rawRequest(base, path, method);
+      const direct = await rawRequest(base, "/api/seo" + path, method);
+      assert.equal(actual.status, direct.status);
+      assert.equal(actual.body, direct.body);
+      assert.equal(actual.headers["content-type"], direct.headers["content-type"]);
+      assert.equal(actual.headers["x-bibi-seo-release"], release.releaseId);
+      if (actual.status === 200) assert.match(actual.headers["content-type"], /application\/xml/);
+    }
+  }
+});
+
+test("original public URIs retain the renderer's no-DB and database-outage shell fallback", async (t) => {
+  const f = await createSeoFixture(t);
+  t.mock.method(console, "warn", () => {});
+  for (const db of [
+    undefined,
+    {
+      query: async () => {
+        throw new Error("private database failure");
+      },
+    },
+  ]) {
+    const base = await serve(t, createApp(release, appOptions(f, { db })));
+    for (const path of ["/products/p-000", "/products/missing"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const actual = await rawRequest(base, path, method);
+        const direct = await rawRequest(
+          base,
+          "/api/seo/render?path=" + encodeURIComponent(path),
+          method,
+        );
+        assert.equal(actual.status, 200);
+        assert.equal(actual.body, method === "GET" ? shell : "");
+        assert.equal(actual.body, direct.body);
+        assert.equal(actual.headers["x-bibi-seo-release"], release.releaseId);
+      }
+    }
+  }
 });
 
 test("SSR article author replaces stale shell author metadata without touching the body", () => {

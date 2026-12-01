@@ -21,9 +21,10 @@ Rollback regenerates the correct SEO or legacy rules from its selected release.
 The release `.htaccess` alone never enables SEO dispatch.
 
 Passenger resolves `current` once and pins that release's shell/site, preserving
-the existing runtime pool/options. Only when the environment's config.json declares
-`environment:"staging"`, SEO responses add `X-Bibi-SEO-Release`,
-`X-Bibi-SEO-Shell`, `X-Bibi-SEO-Site` (exact-byte SHA256), `X-Bibi-SEO-Started`.
+the existing runtime pool/options. SEO responses identify their release with
+`X-Bibi-SEO-Release`. Only when the environment's config.json declares
+`environment:"staging"`, Passenger adds `X-Bibi-SEO-Shell`, `X-Bibi-SEO-Site`
+(exact-byte SHA256), `X-Bibi-SEO-Started` on `/api/seo/*` requests.
 Staging renderer responses also add `X-Bibi-SEO-Target-SHA256`: the SHA256 of the
 exact once-decoded outer `path` value received at Passenger dispatch, before the
 same request enters Express/the renderer. The proof requires this hash on the
@@ -34,6 +35,17 @@ as destination. Raw escaped public path/query survive 301 redirects. Public
 `/sitemap.xml` and `/sitemap-N.xml` rewrite to backend `/api/seo` XML endpoints
 before static fallback; other public GET/HEAD targets go to `/api/seo/render`.
 API/admin/api-test/node-test/ACME/assets/`_bibi` retain their boundaries.
+
+**LiteSpeed original URI:** lsnode can dispatch an internal SEO rewrite into
+Passenger while preserving the original public URL, rather than forwarding
+Apache's rewritten `/api/seo/render?path=...`. With SEO options enabled, the
+backend therefore accepts raw public GET/HEAD URLs through the same renderer,
+including the original query string; public sitemap URLs retain their XML
+handlers. API paths remain API-only; admin/api-test/node-test/ACME/assets/`_bibi`
+bypass the public handler as well. Other public methods return 405, and legacy
+releases have no public handler. Both transports return
+`X-Bibi-SEO-Release`. The direct API readiness probe and subsequent root health
+check need no tool changes; production acceptance must still verify LiteSpeed.
 
 ### Post-merge release-tool inventory (host/deployment gate OPEN)
 
