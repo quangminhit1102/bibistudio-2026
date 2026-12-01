@@ -11,7 +11,8 @@ export function responsiveImagesPlugin({ siteDir = process.env.SITE_DIR ?? "site
   let root,
     base,
     records = [],
-    refs = new Map();
+    refs = new Map(),
+    scopes = null;
   return {
     name: "responsive-images",
     apply: "build",
@@ -20,15 +21,18 @@ export function responsiveImagesPlugin({ siteDir = process.env.SITE_DIR ?? "site
       base = config.base;
     },
     resolveId(id) {
-      if (id.endsWith("/lib/responsive-manifest") || id.endsWith("/lib/responsive-manifest.ts"))
-        return moduleId;
+      const [path, query = ""] = id.split("?");
+      if (path.endsWith("/lib/responsive-manifest") || path.endsWith("/lib/responsive-manifest.ts"))
+        return moduleId + "?" + query;
     },
     async buildStart() {
       records = [];
       refs = new Map();
+      scopes = null;
       const configPath = resolve(root, siteDir, "performance.config.ts");
       if (!existsSync(configPath)) return;
       const { default: config } = await import(pathToFileURL(configPath).href);
+      scopes = config.scopes ?? null;
       const cache = join(root, "node_modules/.cache/responsive-images");
       await mkdir(cache, { recursive: true });
       const settings = { widths: config.widths, quality: config.quality };
@@ -79,8 +83,18 @@ export function responsiveImagesPlugin({ siteDir = process.env.SITE_DIR ?? "site
       );
     },
     load(id) {
-      if (id !== moduleId && id !== resolve(root, "src/lib/responsive-manifest.ts")) return;
-      const entries = records.map((record) => {
+      const [path, query = ""] = id.split("?");
+      if (path !== moduleId && path !== resolve(root, "src/lib/responsive-manifest.ts")) return;
+      const scope = new URLSearchParams(query).get("scope");
+      if (scope && scopes && !Object.hasOwn(scopes, scope))
+        throw new Error("Unknown responsive image scope: " + scope);
+      const selected =
+        scope && scopes
+          ? records.filter(({ source }) =>
+              scopes[scope].some((prefix) => source.startsWith(prefix)),
+            )
+          : [];
+      const entries = selected.map((record) => {
         const { publicSource, ref } = refs.get(record.source);
         const key = publicSource
           ? JSON.stringify(base + publicSource.slice(1))

@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 import { PageShell } from "@/components/page-shell";
 import { CatalogueGrid } from "@/components/catalogue-card";
 import { ContactBand } from "@/components/contact-cta";
@@ -39,6 +40,14 @@ export const Route = createFileRoute("/collections/$slug")({
 });
 
 function CollectionPage() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <CollectionContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function CollectionContent() {
   const { id, products }: { id: string; products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();
   // The loader found it; a list reloaded without it falls back to the first collection.
@@ -95,7 +104,12 @@ function CollectionPage() {
             {c.image ? (
               <ResponsiveImage
                 coverRatio={signature ? undefined : "4/5"}
-                sizes={signature ? ({ width, height }) => `(min-width: 1024px) max(58.34vw, ${60 * width / height}vh), max(100vw, ${60 * width / height}vh)` : "(min-width: 1280px) 568px, (min-width: 1024px) calc((100vw - 144px) / 2), (min-width: 768px) calc((100vw - 96px) / 2), calc(100vw - 48px)"}
+                sizes={
+                  signature
+                    ? ({ width, height }) =>
+                        `(min-width: 1024px) max(58.34vw, ${(60 * width) / height}vh), max(100vw, ${(60 * width) / height}vh)`
+                    : "(min-width: 1280px) 568px, (min-width: 1024px) calc((100vw - 144px) / 2), (min-width: 768px) calc((100vw - 96px) / 2), calc(100vw - 48px)"
+                }
                 src={c.image}
                 alt={tx(c.name)}
                 className={`w-full object-cover animate-settle animate-unveil ${signature ? "h-full min-h-[60vh]" : "aspect-[4/5]"}`}

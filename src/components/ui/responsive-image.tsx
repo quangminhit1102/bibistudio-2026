@@ -1,5 +1,4 @@
-import type { ComponentProps } from "react";
-import manifest from "@/lib/responsive-manifest";
+import { createContext, useContext, type ComponentProps } from "react";
 import type { ResponsiveImageRecord } from "@/lib/responsive-manifest";
 
 type ResponsiveImageProps = Omit<ComponentProps<"img">, "sizes"> & {
@@ -7,7 +6,10 @@ type ResponsiveImageProps = Omit<ComponentProps<"img">, "sizes"> & {
   coverRatio?: string | number;
 };
 
+export const ResponsiveImages = createContext<Record<string, ResponsiveImageRecord>>({});
+
 export function ResponsiveImage({ sizes, coverRatio, ...props }: ResponsiveImageProps) {
+  const manifest = useContext(ResponsiveImages);
   const image = props.src ? manifest[props.src] : undefined;
   if (!image || !sizes) return <img {...props} />;
   let slots = typeof sizes === "function" ? sizes(image) : sizes;

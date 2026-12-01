@@ -1,25 +1,47 @@
 import { createRef } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render as renderTree, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import { LazyImage } from "@/components/ui/lazy-image";
 import { ProductGallery } from "@/components/product-gallery";
 import { HeroSlides } from "@/components/brand/hero-slides";
 
-vi.mock("@/lib/responsive-manifest", () => ({
-  default: {
-    "/catalogue/test.webp": {
-      width: 1200,
-      height: 800,
-      variants: [
-        { format: "avif", width: 480, url: "/assets/responsive/test.avif" },
-        { format: "webp", width: 480, url: "/assets/responsive/test.webp" },
-      ],
-    },
+const manifest = {
+  "/catalogue/test.webp": {
+    width: 1200,
+    height: 800,
+    variants: [
+      { format: "avif", width: 480, url: "/assets/responsive/test.avif" },
+      { format: "webp", width: 480, url: "/assets/responsive/test.webp" },
+    ],
   },
-}));
+};
+
+function render(element: ReactNode) {
+  return renderTree(
+    <ResponsiveImages.Provider value={manifest}>{element}</ResponsiveImages.Provider>,
+  );
+}
 
 describe("responsive delivery", () => {
+  it("keeps unrelated routes manifest-free and isolates nested scopes", () => {
+    const { container } = renderTree(
+      <>
+        <ResponsiveImage src="/catalogue/test.webp" alt="Outside" sizes="100vw" />
+        <ResponsiveImages.Provider value={manifest}>
+          <ResponsiveImage src="/catalogue/test.webp" alt="Inside" sizes="100vw" />
+          <ResponsiveImages.Provider value={{}}>
+            <ResponsiveImage src="/catalogue/test.webp" alt="Nested" sizes="100vw" />
+          </ResponsiveImages.Provider>
+        </ResponsiveImages.Provider>
+      </>,
+    );
+    expect(container.querySelectorAll("picture").length).toBe(1);
+    expect(screen.getByAltText("Inside").parentElement?.tagName).toBe("PICTURE");
+    expect(screen.getByAltText("Outside").parentElement?.tagName).not.toBe("PICTURE");
+    expect(screen.getByAltText("Nested").parentElement?.tagName).not.toBe("PICTURE");
+  });
   it("accounts for the full decoded width behind object-cover crops", () => {
     const { container } = render(
       <ResponsiveImage

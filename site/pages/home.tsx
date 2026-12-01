@@ -9,7 +9,8 @@ import { CatalogueCard } from "@/components/catalogue-card";
 import { tx } from "@/data/catalogue";
 import { FilmStrip, Parallax, ScrollExpand, SplitWords } from "@/components/brand/motion";
 import { HeroSlides, type HeroSlide as Slide } from "@/components/brand/hero-slides";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=home";
 import { selectOptions, text } from "@/lib/catalogue-attributes";
 import { useTaxonomy, type CollectionView } from "@/lib/catalogue-taxonomy";
 import type { HomePageProps } from "@/platform/site-contract";
@@ -65,7 +66,15 @@ function CollectionTile({
   );
 }
 
-export default function HomePage({ products }: HomePageProps) {
+export default function HomePage(props: HomePageProps) {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <HomeContent {...props} />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function HomeContent({ products }: HomePageProps) {
   const { productTypes, collections } = useTaxonomy();
   // A collection the admin has hidden is undefined here, and its tile or section is left out.
   const find = (id: string) => collections.find((c) => c.id === id);
@@ -159,38 +168,67 @@ export default function HomePage({ products }: HomePageProps) {
         </Reveal>
         {ev && (
           <ScrollExpand>
-            <CollectionTile c={ev} ratio="16/9" big sizes="(min-width: 1280px) 1184px, (min-width: 1024px) calc(100vw - 96px), calc(100vw - 48px)" />
+            <CollectionTile
+              c={ev}
+              ratio="16/9"
+              big
+              sizes="(min-width: 1280px) 1184px, (min-width: 1024px) calc(100vw - 96px), calc(100vw - 48px)"
+            />
           </ScrollExpand>
         )}
         <div className="mt-16 grid gap-x-8 gap-y-16 md:grid-cols-12">
           {food && (
             <Reveal className="md:col-span-7">
-              <CollectionTile c={food} ratio="5/4" sizes="(min-width: 1280px) 677.34px, (min-width: 1024px) calc((100vw - 64px) * 7 / 12 - 32px), (min-width: 768px) calc((100vw - 16px) * 7 / 12 - 32px), calc(100vw - 48px)" />
+              <CollectionTile
+                c={food}
+                ratio="5/4"
+                sizes="(min-width: 1280px) 677.34px, (min-width: 1024px) calc((100vw - 64px) * 7 / 12 - 32px), (min-width: 768px) calc((100vw - 16px) * 7 / 12 - 32px), calc(100vw - 48px)"
+              />
             </Reveal>
           )}
           {aoDai && (
             <Reveal className="md:col-span-5 md:mt-24" delay={120}>
-              <CollectionTile c={aoDai} ratio="4/5" sizes="(min-width: 1280px) 474.67px, (min-width: 1024px) calc((100vw - 64px) * 5 / 12 - 32px), (min-width: 768px) calc((100vw - 16px) * 5 / 12 - 32px), calc(100vw - 48px)" />
+              <CollectionTile
+                c={aoDai}
+                ratio="4/5"
+                sizes="(min-width: 1280px) 474.67px, (min-width: 1024px) calc((100vw - 64px) * 5 / 12 - 32px), (min-width: 768px) calc((100vw - 16px) * 5 / 12 - 32px), calc(100vw - 48px)"
+              />
             </Reveal>
           )}
           {motivation && (
             <Reveal className="md:col-span-5">
-              <CollectionTile c={motivation} ratio="4/5" sizes="(min-width: 1280px) 474.67px, (min-width: 1024px) calc((100vw - 64px) * 5 / 12 - 32px), (min-width: 768px) calc((100vw - 16px) * 5 / 12 - 32px), calc(100vw - 48px)" />
+              <CollectionTile
+                c={motivation}
+                ratio="4/5"
+                sizes="(min-width: 1280px) 474.67px, (min-width: 1024px) calc((100vw - 64px) * 5 / 12 - 32px), (min-width: 768px) calc((100vw - 16px) * 5 / 12 - 32px), calc(100vw - 48px)"
+              />
             </Reveal>
           )}
           {flowers && (
             <Reveal className="md:col-span-7 md:mt-16" delay={120}>
-              <CollectionTile c={flowers} ratio="5/4" sizes="(min-width: 1280px) 677.34px, (min-width: 1024px) calc((100vw - 64px) * 7 / 12 - 32px), (min-width: 768px) calc((100vw - 16px) * 7 / 12 - 32px), calc(100vw - 48px)" />
+              <CollectionTile
+                c={flowers}
+                ratio="5/4"
+                sizes="(min-width: 1280px) 677.34px, (min-width: 1024px) calc((100vw - 64px) * 7 / 12 - 32px), (min-width: 768px) calc((100vw - 16px) * 7 / 12 - 32px), calc(100vw - 48px)"
+              />
             </Reveal>
           )}
           {cards && (
             <Reveal className="md:col-span-6">
-              <CollectionTile c={cards} ratio="3/2" sizes="(min-width: 1280px) 576px, (min-width: 1024px) calc((100vw - 128px) / 2), (min-width: 768px) calc((100vw - 80px) / 2), calc(100vw - 48px)" />
+              <CollectionTile
+                c={cards}
+                ratio="3/2"
+                sizes="(min-width: 1280px) 576px, (min-width: 1024px) calc((100vw - 128px) / 2), (min-width: 768px) calc((100vw - 80px) / 2), calc(100vw - 48px)"
+              />
             </Reveal>
           )}
           {spiral && (
             <Reveal className="md:col-span-6" delay={120}>
-              <CollectionTile c={spiral} ratio="3/2" sizes="(min-width: 1280px) 576px, (min-width: 1024px) calc((100vw - 128px) / 2), (min-width: 768px) calc((100vw - 80px) / 2), calc(100vw - 48px)" />
+              <CollectionTile
+                c={spiral}
+                ratio="3/2"
+                sizes="(min-width: 1280px) 576px, (min-width: 1024px) calc((100vw - 128px) / 2), (min-width: 768px) calc((100vw - 80px) / 2), calc(100vw - 48px)"
+              />
             </Reveal>
           )}
         </div>
@@ -218,7 +256,11 @@ export default function HomePage({ products }: HomePageProps) {
         >
           {featured.map((p, i) => (
             <div key={p.slug} className="w-[68vw] shrink-0 snap-start sm:w-[42vw] lg:w-[24vw]">
-              <CatalogueCard product={p} index={i} sizes="(min-width: 1024px) 24vw, (min-width: 640px) 42vw, 68vw" />
+              <CatalogueCard
+                product={p}
+                index={i}
+                sizes="(min-width: 1024px) 24vw, (min-width: 640px) 42vw, 68vw"
+              />
             </div>
           ))}
         </FilmStrip>

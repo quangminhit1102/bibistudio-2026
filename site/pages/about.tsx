@@ -5,7 +5,8 @@ import { Reveal } from "@/components/brand/reveal";
 import { ContactBand } from "@/components/contact-cta";
 import notebookCollectionImage from "../assets/about/watercolor-notebook-collection.webp";
 import postcardCollectionImage from "../assets/about/illustrated-postcard-collection.webp";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=about";
 
 const values = [
   {
@@ -64,6 +65,14 @@ const gallery = [
 ];
 
 export default function AboutPage() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <AboutContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function AboutContent() {
   return (
     <PageShell>
       <PageIntro

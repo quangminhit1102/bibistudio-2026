@@ -11,7 +11,8 @@ import { toPublicProduct } from "@/lib/content-adapter";
 import { t } from "@/lib/messages";
 
 import { staticHead } from "@/lib/seo";
-import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=collections";
 
 export const Route = createFileRoute("/collections/")({
   loader: async () => {
@@ -23,6 +24,14 @@ export const Route = createFileRoute("/collections/")({
 });
 
 function CollectionsPage() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <CollectionsContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function CollectionsContent() {
   const { products }: { products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();
   const countByCollection = (id: string) => products.filter((p) => p.collection === id).length;

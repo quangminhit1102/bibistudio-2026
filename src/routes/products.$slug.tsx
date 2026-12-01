@@ -19,6 +19,8 @@ import { attributeRows } from "@/lib/catalogue-attributes";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { productHead, typeHead, notFoundHead } from "@/lib/seo";
 import { t } from "@/lib/messages";
+import { ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 
 function relatedFromList(product: Product, list: Product[], n = 8): Product[] {
   const sameCollection = list.filter(
@@ -96,6 +98,14 @@ function ProductNotFound() {
 }
 
 function ProductRoute() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <ProductContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function ProductContent() {
   const data = Route.useLoaderData();
   return data.kind === "type" ? (
     <TypeListing typeId={data.typeId} products={data.products} />

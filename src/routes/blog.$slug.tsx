@@ -1,4 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=journal";
 import { useMemo } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -83,6 +85,14 @@ function Toc({ toc }: { toc: TocItem[] }) {
 }
 
 function PostPage() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <PostContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function PostContent() {
   const { post }: { post: PostView } = Route.useLoaderData();
 
   const article = useMemo(

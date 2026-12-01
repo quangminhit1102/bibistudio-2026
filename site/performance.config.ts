@@ -1,6 +1,24 @@
 export default {
   widths: [480, 768, 1280, 1920],
   quality: { avif: 60, webp: 82 },
+  scopes: {
+    home: ["site/assets/hero-desk.jpg", "public/catalogue/"],
+    about: [
+      "site/assets/about/",
+      "public/catalogue/collection-explore-vietnam.webp",
+      "public/catalogue/notebook-ca-phe.webp",
+      "public/catalogue/card-hoi-an.webp",
+      "public/catalogue/magnet-ho-guom.webp",
+    ],
+    catalogue: ["public/catalogue/"],
+    collections: [
+      "public/catalogue/collection-",
+      "public/catalogue/motivation-notebooks-main.jpeg",
+      "public/catalogue/greeting-cards-main.jpg",
+      "public/catalogue/pressed-flower-cards-main.jpg",
+    ],
+    journal: ["public/journal/"],
+  },
   images: [
     "site/assets/hero-desk.jpg",
     "site/assets/about/watercolor-notebook-collection.webp",

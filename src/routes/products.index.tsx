@@ -11,6 +11,8 @@ import { toPublicProduct } from "@/lib/content-adapter";
 import { t } from "@/lib/messages";
 
 import { staticHead } from "@/lib/seo";
+import { ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 const PAGE = 12;
 
 export const Route = createFileRoute("/products/")({
@@ -54,6 +56,14 @@ function Pill({
 const ALL = "";
 
 function ProductsPage() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <ProductsContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function ProductsContent() {
   const { products }: { products: Product[] } = Route.useLoaderData();
   const { productTypes, collections } = useTaxonomy();
   const [type, setType] = useState(ALL);
