@@ -8,6 +8,14 @@ import { chromium } from "playwright";
 import { createProfileAuthFixture as createAuthFixture } from "./helpers/profile-fixture.mjs";
 import { createRuntime } from "../../backend/dist/runtime.js";
 import { startServer } from "../../backend/dist/server.js";
+import { DEMO_NOW } from "../../src/features/admin/demo/clock.ts";
+
+const demoRevenueDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date(DEMO_NOW));
 
 async function capture(page, path) {
   await page.waitForFunction(() =>
@@ -185,6 +193,12 @@ test(
         .filter({ hasText: "Tài khoản" })
         .getByText("2", { exact: true })
         .waitFor();
+      await admin
+        .getByRole("combobox", { name: "Khoảng thời gian", exact: true })
+        .selectOption("custom");
+      await admin.getByLabel("Từ ngày", { exact: true }).fill(demoRevenueDay);
+      await admin.getByLabel("Đến ngày", { exact: true }).fill(demoRevenueDay);
+      await admin.getByRole("button", { name: "Áp dụng", exact: true }).click();
       await admin
         .getByRole("figure", { name: "Doanh thu ghi nhận theo ngày", exact: true })
         .waitFor();
