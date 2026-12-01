@@ -18,6 +18,7 @@ import { writeContentSeed } from "./generate-content-seed.mjs";
 import { prepareCountryDataset } from "./prepare-geoip.mjs";
 import { writeSeoSite } from "./seo-site.mjs";
 import seoRouting from "../ops/seo-routing.cjs";
+import { validateResponsiveAssets } from "./responsive-images.mjs";
 
 export async function validateBundle(dir) {
   for (const name of [
@@ -143,6 +144,7 @@ export async function buildRelease({
   await mkdir(join(bundleDir, "backend"), { recursive: true });
   await writeSeoSite({ outputFile: join(bundleDir, "backend/seo-site.json") });
   await cp(join(root, "dist-cpanel"), join(bundleDir, "frontend"), { recursive: true });
+  await validateResponsiveAssets(join(bundleDir, "frontend"));
   await cp(join(root, "backend/dist"), join(bundleDir, "backend/dist"), { recursive: true });
   for (const file of ["package.json", "package-lock.json"])
     await cp(join(root, "backend", file), join(bundleDir, "backend", file));

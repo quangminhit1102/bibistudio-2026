@@ -6,10 +6,11 @@ import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
 import { Tilt } from "@/components/brand/motion";
 import { t } from "@/lib/messages";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 
 export const productTransitionName = (slug: string) => `product-${slug}`;
 
-export function CatalogueCard({ product, index = 0 }: { product: Product; index?: number }) {
+export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px) 373.34px, (min-width: 1024px) calc((100vw - 160px) / 3), (min-width: 768px) calc((100vw - 80px) / 2), (min-width: 640px) calc((100vw - 68px) / 2), calc((100vw - 64px) / 2)" }: { product: Product; index?: number; sizes?: string }) {
   useTaxonomy();
   const type = getProductType(product.productType);
   const col = getCollection(product.collection);
@@ -27,7 +28,8 @@ export function CatalogueCard({ product, index = 0 }: { product: Product; index?
           <div className="relative overflow-hidden bg-secondary shadow-paper-soft transition-shadow duration-500 group-hover:shadow-paper">
             {main ? (
               <>
-                <img
+                <ResponsiveImage
+                  sizes={sizes}
                   src={main}
                   alt={product.imageAlt ? tx(product.imageAlt) : tx(product.name)}
                   loading="lazy"
@@ -35,7 +37,9 @@ export function CatalogueCard({ product, index = 0 }: { product: Product; index?
                   className={`aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] ${alt ? "group-hover:opacity-0" : ""}`}
                 />
                 {alt && (
-                  <img
+                  <ResponsiveImage
+                    coverRatio="4/5"
+                    sizes={sizes}
                     src={alt}
                     alt=""
                     aria-hidden

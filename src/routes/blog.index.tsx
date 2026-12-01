@@ -90,6 +90,8 @@ function BlogIndexPage() {
               >
                 <Link to="/blog/$slug" params={{ slug: post.slug }}>
                   <LazyImage
+                    coverRatio="1"
+                    sizes="(min-width: 1280px) 373.34px, (min-width: 1024px) calc((100vw - 160px) / 3), (min-width: 768px) calc((100vw - 64px) / 2), calc(100vw - 32px)"
                     src={post.coverImage}
                     alt={post.title}
                     className="aspect-square w-full object-cover transition duration-500 group-hover:scale-[1.03]"

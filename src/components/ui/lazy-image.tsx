@@ -1,5 +1,6 @@
 // src/components/ui/lazy-image.tsx
 import { useEffect, useRef, useState } from "react";
+import { ResponsiveImage } from "./responsive-image";
 
 type LazyImageProps = {
   src: string;
@@ -7,6 +8,8 @@ type LazyImageProps = {
   className?: string;
   priority?: boolean; // If true, eager-loads and increases priority (for LCP images)
   aspectRatio?: "square" | "auto";
+  sizes?: string;
+  coverRatio?: string;
 };
 
 export function LazyImage({
@@ -15,6 +18,8 @@ export function LazyImage({
   className = "",
   priority = false,
   aspectRatio = "auto",
+  sizes,
+  coverRatio,
 }: LazyImageProps) {
   const [loaded, setLoaded] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -34,7 +39,9 @@ export function LazyImage({
       {!loaded && (
         <div className="absolute inset-0 animate-pulse bg-secondary/80" aria-hidden="true" />
       )}
-      <img
+      <ResponsiveImage
+        coverRatio={coverRatio}
+        sizes={sizes}
         ref={imgRef}
         src={src}
         alt={alt}

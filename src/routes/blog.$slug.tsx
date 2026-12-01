@@ -116,6 +116,8 @@ function PostPage() {
           <div className="mx-auto max-w-[1400px]">
             {post.coverImage ? (
               <LazyImage
+                coverRatio="21/9"
+                sizes="(min-width: 1400px) 1400px, 100vw"
                 src={post.coverImage}
                 alt={post.title}
                 aspectRatio="auto"
@@ -207,6 +209,8 @@ function PostPage() {
                     return (
                       <figure key={index} className="my-8">
                         <LazyImage
+                          coverRatio="3/2"
+                          sizes="(min-width: 768px) 720px, calc(100vw - 32px)"
                           src={block.src}
                           alt={block.alt}
                           className="aspect-[3/2] w-full rounded-sm object-cover"
