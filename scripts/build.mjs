@@ -123,6 +123,7 @@ export async function buildRelease({
   } else await rm(bundleDir, { recursive: true, force: true });
   const env = {
     ...process.env,
+    BIBI_RELEASE_BUILD: "1",
     VITE_BIBI_RELEASE_ID: manifest.releaseId,
     VITE_BIBI_SOURCE_SHA: manifest.sourceSha,
   };

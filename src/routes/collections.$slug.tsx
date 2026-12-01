@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
-import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
+import { loadResponsiveImages as loadImageManifest } from "@/lib/responsive-manifest?lazy-scope=collection";
 import { PageShell } from "@/components/page-shell";
 import { CatalogueGrid } from "@/components/catalogue-card";
 import { ContactBand } from "@/components/contact-cta";
@@ -20,7 +20,8 @@ export const Route = createFileRoute("/collections/$slug")({
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     const c = getCollectionBySlug(params.slug);
     if (!c) throw notFound();
-    return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts() };
+    const imageManifest = await loadImageManifest(c.id);
+    return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts(), imageManifest };
   },
   head: ({ loaderData, params }) =>
     loaderData
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/collections/$slug")({
 });
 
 function CollectionPage() {
+  const { imageManifest } = Route.useLoaderData();
   return (
     <ResponsiveImages.Provider value={imageManifest}>
       <CollectionContent />
@@ -242,7 +244,7 @@ function CollectionContent() {
             {next.image ? (
               <ResponsiveImage
                 coverRatio="16/9"
-                sizes="(min-width: 1280px) 620px, (min-width: 1024px) calc((100vw - 144px) * 6 / 11), (min-width: 768px) calc((100vw - 72px) * 6 / 11), calc(100vw - 40px)"
+                sizes="(min-width: 1280px) 620px, (min-width: 1024px) calc((100vw - 144px) * 6 / 11), (min-width: 768px) calc((100vw - 96px) * 6 / 11), calc(100vw - 40px)"
                 src={next.image}
                 alt={tx(next.name)}
                 loading="lazy"

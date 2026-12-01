@@ -5,3 +5,9 @@ export type ResponsiveImageRecord = {
 };
 
 export default {} as Record<string, ResponsiveImageRecord>;
+
+export async function loadResponsiveImages(
+  _key: string,
+): Promise<Record<string, ResponsiveImageRecord>> {
+  return {};
+}

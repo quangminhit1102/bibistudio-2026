@@ -7,6 +7,18 @@ import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { buildImageVariants, validateResponsiveAssets } from "./responsive-images.mjs";
 
+test("an empty image allowlist does not require generation", async () => {
+  assert.deepEqual(
+    await buildImageVariants({
+      inputs: [],
+      outputDir: "unused",
+      widths: [480],
+      quality: { avif: 60, webp: 82 },
+    }),
+    [],
+  );
+});
+
 test("variants preserve originals, aspect, alpha and profiles with deterministic content hashes", async () => {
   const dir = await mkdtemp(join(tmpdir(), "responsive-test-"));
   try {

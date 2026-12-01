@@ -21,6 +21,24 @@ node scripts/new-site.mjs               # tạo site/ từ bộ site trống
 
 ## 2. Điền nội dung của site
 
+### Responsive images (optional)
+
+`site/performance.config.ts` may declare an image allowlist, widths, AVIF/WebP quality
+and named `scopes`. Missing configuration, missing scopes and unknown images use
+the original `<img>`. Development and preview builds also warn and use originals
+when the optional build dependency `sharp` is unavailable; CI and `npm run build`
+require it when images are configured.
+
+Scopes belong to the site. `home`, `about`, `catalogue`, `collections` and `journal`
+are page pools; `collection:<category slug>` is loaded only for that collection.
+The default site derives home and collection pools from its bundled catalogue.
+New or changed database images outside those pools safely keep their originals
+until the site configuration is rebuilt to include them.
+
+There are no image preload hints yet (Task 11). Future hints must use the selected
+responsive source's `imagesrcset`, `imagesizes` and `type`, rather than preloading
+the original alongside a responsive variant.
+
 | File                         | Nội dung                                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `site/site.config.ts`        | Tên, domain (`https://`, không có đường dẫn), ngôn ngữ, liên hệ, SEO, font, tên admin và các module admin |

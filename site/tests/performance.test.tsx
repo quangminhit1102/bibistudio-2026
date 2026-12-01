@@ -6,6 +6,7 @@ import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-im
 import { LazyImage } from "@/components/ui/lazy-image";
 import { ProductGallery } from "@/components/product-gallery";
 import { HeroSlides } from "@/components/brand/hero-slides";
+import { decodeResponsiveImages } from "@/lib/responsive-image-data";
 
 const manifest = {
   "/catalogue/test.webp": {
@@ -25,6 +26,29 @@ function render(element: ReactNode) {
 }
 
 describe("responsive delivery", () => {
+  it("decodes compact hashes with bounded, deduplicated widths and the configured base", () => {
+    const image = { w: 600, h: 400, a: ["small", "native"], v: ["small-webp", "native-webp"] };
+    const decoded = decodeResponsiveImages(
+      {
+        "public/catalogue/test.webp": image,
+        "site/assets/test.jpg": image,
+      },
+      [768, 480, 480, 1920],
+      "/preview/",
+      { "site/assets/test.jpg": "/preview/assets/test-hash.jpg" },
+    );
+    expect(decoded["/preview/catalogue/test.webp"].variants).toEqual([
+      { format: "avif", width: 480, url: "/preview/assets/responsive/small.avif" },
+      { format: "avif", width: 600, url: "/preview/assets/responsive/native.avif" },
+      { format: "webp", width: 480, url: "/preview/assets/responsive/small-webp.webp" },
+      { format: "webp", width: 600, url: "/preview/assets/responsive/native-webp.webp" },
+    ]);
+    expect(decoded["/preview/assets/test-hash.jpg"]).toEqual(
+      decoded["/preview/catalogue/test.webp"],
+    );
+    expect(decodeResponsiveImages({}, [480], "/", {})).toEqual({});
+  });
+
   it("keeps unrelated routes manifest-free and isolates nested scopes", () => {
     const { container } = renderTree(
       <>

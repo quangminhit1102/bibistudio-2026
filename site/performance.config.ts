@@ -1,8 +1,47 @@
+import { readFile } from "node:fs/promises";
+import { buildContentSeed, readCatalogueAssets } from "../scripts/generate-content-seed.mjs";
+
+const catalogue = await readFile(new URL("../src/data/catalogue.ts", import.meta.url), "utf8");
+const blog = await readFile(new URL("../src/data/blog.ts", import.meta.url), "utf8");
+const { products, productCategories } = buildContentSeed(
+  catalogue,
+  blog,
+  await readCatalogueAssets(catalogue),
+);
+const sources = (urls: string[]) => [...new Set(urls.filter(Boolean).map((url) => `public${url}`))];
+const covers = productCategories.map((category) => category.image);
+const homeProducts = [
+  ...products
+    .filter((product) => product.collection === "explore-vietnam")
+    .slice(0, 4)
+    .map((product) => product.imageIds[0]),
+  ...products
+    .filter((product) => product.featured && product.imageIds.length)
+    .slice(0, 10)
+    .map((product) => product.imageIds[0]),
+  ...products
+    .filter((product) => product.imageIds.length > 1)
+    .slice(0, 8)
+    .map((product) => product.imageIds[1]),
+];
+
 export default {
   widths: [480, 768, 1280, 1920],
   quality: { avif: 60, webp: 82 },
   scopes: {
-    home: ["site/assets/hero-desk.jpg", "public/catalogue/"],
+    home: ["site/assets/hero-desk.jpg", ...sources([...covers, ...homeProducts])],
+    ...Object.fromEntries(
+      productCategories.map((category, index) => [
+        `collection:${category.slug}`,
+        sources([
+          category.image,
+          covers[(index + 1) % covers.length],
+          ...products
+            .filter((product) => product.collection === category.slug)
+            .map((product) => product.imageIds[0]),
+        ]),
+      ]),
+    ),
     about: [
       "site/assets/about/",
       "public/catalogue/collection-explore-vietnam.webp",
@@ -18,7 +57,7 @@ export default {
       "public/catalogue/pressed-flower-cards-main.jpg",
     ],
     journal: ["public/journal/"],
-  },
+  } as Record<string, string[]>,
   images: [
     "site/assets/hero-desk.jpg",
     "site/assets/about/watercolor-notebook-collection.webp",

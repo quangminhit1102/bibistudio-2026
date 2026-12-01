@@ -1,7 +1,19 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import sharp from "sharp";
+
+export async function loadSharp() {
+  try {
+    return (await import("sharp")).default;
+  } catch (cause) {
+    throw new Error(
+      "Sharp is unavailable; responsive images require the build-only sharp dependency",
+      {
+        cause,
+      },
+    );
+  }
+}
 
 export async function buildImageVariants({ inputs, outputDir, widths, quality }) {
   if (!widths?.length || widths.some((width) => !Number.isInteger(width) || width <= 0))
@@ -10,6 +22,8 @@ export async function buildImageVariants({ inputs, outputDir, widths, quality })
     if (!Number.isInteger(quality?.[format]) || quality[format] < 1 || quality[format] > 100)
       throw new Error("Invalid responsive image quality");
   const result = [];
+  if (!inputs.length) return result;
+  const sharp = await loadSharp();
   for (const { source, file } of inputs) {
     const original = await readFile(file);
     const metadata = await sharp(original).metadata();

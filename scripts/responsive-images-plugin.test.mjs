@@ -45,9 +45,11 @@ test("route scopes replace virtual and resolved IDs without leaking data into sh
     const resolved = join(root, "src/lib/responsive-manifest.ts?scope=test");
     const code = plugin.load.call(context, resolved);
     assert.equal(code, plugin.load.call(context, virtual));
-    assert.match(code, /"\/test.png"/);
+    assert.match(code, /public\/test.png/);
     assert.doesNotMatch(code, /other.png/);
-    assert.match(code, /\/assets\/responsive\/[a-f0-9]{64}\.avif/);
+    assert.match(code, /JSON.parse/);
+    assert.match(code, /[a-f0-9]{64}/);
+    assert.doesNotMatch(code, /"format"|\/assets\/responsive\//);
     assert.equal(
       plugin.load.call(context, plugin.resolveId("@/lib/responsive-manifest")),
       "export default {};",
@@ -56,11 +58,71 @@ test("route scopes replace virtual and resolved IDs without leaking data into sh
       plugin.load.call(context, plugin.resolveId("@/lib/responsive-manifest?scope=empty")),
       "export default {};",
     );
-    assert.throws(
-      () => plugin.load.call(context, plugin.resolveId("@/lib/responsive-manifest?scope=missing")),
-      /Unknown responsive image scope/,
+    assert.equal(
+      plugin.load.call(context, plugin.resolveId("@/lib/responsive-manifest?scope=missing")),
+      "export default {};",
     );
     assert.equal(plugin.load.call(context, join(root, "src/other.ts")), undefined);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("missing Sharp warns and falls back outside release builds, but is fatal in release/CI", async () => {
+  const root = await mkdtemp(join(tmpdir(), "responsive-optional-"));
+  try {
+    await mkdir(join(root, "site"));
+    await writeFile(
+      join(root, "site/performance.config.ts"),
+      'export default {images:["public/test.png"],scopes:{home:["public/"]},widths:[80],quality:{avif:60,webp:82}}',
+    );
+    for (const required of [false, true]) {
+      const warnings = [];
+      const plugin = responsiveImagesPlugin({
+        required,
+        sharpLoader: async () => {
+          throw new Error("Sharp missing");
+        },
+      });
+      plugin.configResolved({ root, base: "/" });
+      const context = {
+        warn: (warning) => warnings.push(warning),
+        emitFile: () => assert.fail("must not generate images"),
+      };
+      if (required) await assert.rejects(plugin.buildStart.call(context), /Sharp missing/);
+      else {
+        await plugin.buildStart.call(context);
+        assert.match(warnings[0], /Sharp missing; serving original images/);
+        assert.equal(
+          plugin.load(plugin.resolveId("@/lib/responsive-manifest?scope=home")),
+          "export default {};",
+        );
+      }
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("collection groups contain only lazy imports and safely omit unknown collections", async () => {
+  const root = await mkdtemp(join(tmpdir(), "responsive-groups-"));
+  try {
+    await mkdir(join(root, "site"));
+    await writeFile(
+      join(root, "site/performance.config.ts"),
+      'export default {images:[],scopes:{"collection:one":[],"collection:two":[],home:[]},widths:[80],quality:{avif:60,webp:82}}',
+    );
+    const plugin = responsiveImagesPlugin();
+    plugin.configResolved({ root, base: "/" });
+    await plugin.buildStart.call({});
+    const code = plugin.load(plugin.resolveId("@/lib/responsive-manifest?lazy-scope=collection"));
+    assert.match(code, /one.*import\(/);
+    assert.match(code, /two.*import\(/);
+    assert.doesNotMatch(code, /home/);
+    const { loadResponsiveImages } = await import(
+      "data:text/javascript," + encodeURIComponent(code)
+    );
+    assert.deepEqual(await loadResponsiveImages("missing"), {});
   } finally {
     await rm(root, { recursive: true, force: true });
   }

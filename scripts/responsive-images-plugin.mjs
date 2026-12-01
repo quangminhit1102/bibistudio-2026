@@ -4,15 +4,20 @@ import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
-import { buildImageVariants } from "./responsive-images.mjs";
+import { buildImageVariants, loadSharp } from "./responsive-images.mjs";
 
 const moduleId = "\0responsive-manifest";
-export function responsiveImagesPlugin({ siteDir = process.env.SITE_DIR ?? "site" } = {}) {
+export function responsiveImagesPlugin({
+  siteDir = process.env.SITE_DIR ?? "site",
+  required = Boolean(process.env.CI || process.env.BIBI_RELEASE_BUILD),
+  sharpLoader = loadSharp,
+} = {}) {
   let root,
     base,
     records = [],
     refs = new Map(),
-    scopes = null;
+    scopes = null,
+    widths = [];
   return {
     name: "responsive-images",
     apply: "build",
@@ -22,7 +27,11 @@ export function responsiveImagesPlugin({ siteDir = process.env.SITE_DIR ?? "site
     },
     resolveId(id) {
       const [path, query = ""] = id.split("?");
-      if (path.endsWith("/lib/responsive-manifest") || path.endsWith("/lib/responsive-manifest.ts"))
+      if (
+        path === moduleId ||
+        path.endsWith("/lib/responsive-manifest") ||
+        path.endsWith("/lib/responsive-manifest.ts")
+      )
         return moduleId + "?" + query;
     },
     async buildStart() {
@@ -33,6 +42,16 @@ export function responsiveImagesPlugin({ siteDir = process.env.SITE_DIR ?? "site
       if (!existsSync(configPath)) return;
       const { default: config } = await import(pathToFileURL(configPath).href);
       scopes = config.scopes ?? null;
+      widths = config.widths;
+      if (config.images.length) {
+        try {
+          await sharpLoader();
+        } catch (error) {
+          if (required) throw error;
+          this.warn(`${error.message}; serving original images instead.`);
+          return;
+        }
+      }
       const cache = join(root, "node_modules/.cache/responsive-images");
       await mkdir(cache, { recursive: true });
       const settings = { widths: config.widths, quality: config.quality };
@@ -85,32 +104,39 @@ export function responsiveImagesPlugin({ siteDir = process.env.SITE_DIR ?? "site
     load(id) {
       const [path, query = ""] = id.split("?");
       if (path !== moduleId && path !== resolve(root, "src/lib/responsive-manifest.ts")) return;
+      const group = new URLSearchParams(query).get("lazy-scope");
+      if (group) {
+        const entries = Object.keys(scopes ?? {})
+          .filter((key) => key.startsWith(group + ":"))
+          .map(
+            (key) =>
+              `${JSON.stringify(key.slice(group.length + 1))}:()=>import(${JSON.stringify(moduleId + "?scope=" + encodeURIComponent(key))})`,
+          );
+        return `const loaders={${entries.join(",")}};export async function loadResponsiveImages(key){return loaders[key]?(await loaders[key]()).default:{};}`;
+      }
       const scope = new URLSearchParams(query).get("scope");
-      if (scope && scopes && !Object.hasOwn(scopes, scope))
-        throw new Error("Unknown responsive image scope: " + scope);
+      if (scope && scopes && !Object.hasOwn(scopes, scope)) return "export default {};";
       const selected =
         scope && scopes
           ? records.filter(({ source }) =>
               scopes[scope].some((prefix) => source.startsWith(prefix)),
             )
           : [];
+      if (!selected.length) return "export default {};";
+      const originals = [];
       const entries = selected.map((record) => {
         const { publicSource, ref } = refs.get(record.source);
-        const key = publicSource
-          ? JSON.stringify(base + publicSource.slice(1))
-          : `import.meta.ROLLUP_FILE_URL_${ref}`;
+        if (!publicSource)
+          originals.push(`[${JSON.stringify(record.source)}]:import.meta.ROLLUP_FILE_URL_${ref}`);
         const value = {
-          width: record.width,
-          height: record.height,
-          variants: record.variants.map(({ format, width, url }) => ({
-            format,
-            width,
-            url: base + url.slice(1),
-          })),
+          w: record.width,
+          h: record.height,
+          a: record.variants.filter((v) => v.format === "avif").map((v) => v.sha256),
+          v: record.variants.filter((v) => v.format === "webp").map((v) => v.sha256),
         };
-        return `[${key}]:${JSON.stringify(value)}`;
+        return [record.source, value];
       });
-      return `export default {${entries.join(",")}};`;
+      return `import {decodeResponsiveImages} from ${JSON.stringify(resolve(root, "src/lib/responsive-image-data.ts"))};export default decodeResponsiveImages(JSON.parse(${JSON.stringify(JSON.stringify(Object.fromEntries(entries)))}),${JSON.stringify(widths)},${JSON.stringify(base)},{${originals.join(",")}});`;
     },
     resolveFileUrl({ fileName }) {
       return JSON.stringify(base + fileName);
