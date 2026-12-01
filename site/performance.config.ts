@@ -14,11 +14,11 @@ const homeProducts = [
   ...products
     .filter((product) => product.collection === "explore-vietnam")
     .slice(0, 4)
-    .map((product) => product.imageIds[0]),
+    .flatMap((product) => product.imageIds.slice(0, 2)),
   ...products
     .filter((product) => product.featured && product.imageIds.length)
     .slice(0, 10)
-    .map((product) => product.imageIds[0]),
+    .flatMap((product) => product.imageIds.slice(0, 2)),
   ...products
     .filter((product) => product.imageIds.length > 1)
     .slice(0, 8)
@@ -38,7 +38,7 @@ export default {
           covers[(index + 1) % covers.length],
           ...products
             .filter((product) => product.collection === category.slug)
-            .map((product) => product.imageIds[0]),
+            .flatMap((product) => product.imageIds.slice(0, 2)),
         ]),
       ]),
     ),
