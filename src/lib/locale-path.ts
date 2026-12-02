@@ -30,8 +30,8 @@ export type LocalizedDestination = {
   [To in PublicTo]: {
     to: To extends "/" ? "/{-$locale}" : `/{-$locale}${To}`;
     params: To extends DynamicPublicTo
-      ? { $locale: string | undefined; slug: string }
-      : { $locale: string | undefined };
+      ? { locale: string | undefined; slug: string }
+      : { locale: string | undefined };
   };
 }[PublicTo];
 
@@ -47,7 +47,7 @@ export function publicLinkOptions(
   const $locale = localeParam(locale);
   return {
     to: destination.to === "/" ? "/{-$locale}" : `/{-$locale}${destination.to}`,
-    params: { $locale, ...destination.params },
+    params: { locale: $locale, ...destination.params },
   } as LocalizedDestination;
 }
 

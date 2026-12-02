@@ -57,14 +57,14 @@ describe("publicLinkOptions", () => {
     const to = destination.to === "/" ? "/{-$locale}" : `/{-$locale}${destination.to}`;
     expect(publicLinkOptions(destination, "en")).toEqual({
       to,
-      params: { $locale: "en", ...destination.params },
+      params: { locale: "en", ...destination.params },
     });
     const defaultOptions = publicLinkOptions(destination, "vi");
     expect(defaultOptions).toEqual({
       to,
-      params: { $locale: undefined, ...destination.params },
+      params: { locale: undefined, ...destination.params },
     });
-    expect(Object.hasOwn(defaultOptions.params, "$locale")).toBe(true);
+    expect(Object.hasOwn(defaultOptions.params, "locale")).toBe(true);
     expect(destination).toEqual(before);
   });
 
@@ -78,8 +78,8 @@ describe("publicLinkOptions", () => {
   it("uses configuration for an alternative default", () => {
     config.defaultLocale = "en";
     config.locales = ["en", "fr"];
-    expect(publicLinkOptions({ to: "/about" }, "en").params).toEqual({ $locale: undefined });
-    expect(publicLinkOptions({ to: "/about" }, "fr").params).toEqual({ $locale: "fr" });
+    expect(publicLinkOptions({ to: "/about" }, "en").params).toEqual({ locale: undefined });
+    expect(publicLinkOptions({ to: "/about" }, "fr").params).toEqual({ locale: "fr" });
   });
 });
 
@@ -218,7 +218,7 @@ function typeAssertions(options: LocalizedDestination) {
   // @ts-expect-error Localized dynamic destinations also require a slug.
   const missing: LocalizedDestination = {
     to: "/{-$locale}/collections/$slug",
-    params: { $locale: "en" },
+    params: { locale: "en" },
   };
   void [publicTo, missing];
 }
