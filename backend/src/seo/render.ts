@@ -40,7 +40,10 @@ function seoTag(tag: Tag): boolean {
   if (tag.closing) return false;
   if (tag.name === "title") return true;
   if (tag.name === "link")
-    return (tag.attributes.get("rel") ?? "").toLowerCase().split(/\s+/).includes("canonical");
+    return (
+      tag.attributes.get("data-seo") === "preload" ||
+      (tag.attributes.get("rel") ?? "").toLowerCase().split(/\s+/).includes("canonical")
+    );
   if (tag.name === "script")
     return tag.attributes.get("type")?.trim().toLowerCase() === "application/ld+json";
   if (tag.name !== "meta") return false;
@@ -67,6 +70,10 @@ function headMarkup(head: HeadModel): string {
   const markup = [
     `<title data-seo="ssr">${escapeHtml(head.title)}</title>`,
     `<link data-seo="ssr" rel="canonical" href="${escapeHtml(head.canonical)}">`,
+    ...(head.imagePreloads ?? []).map(
+      (image) =>
+        `<link data-seo="preload" rel="preload" as="image" imagesrcset="${escapeHtml(image.imageSrcSet)}" imagesizes="${escapeHtml(image.imageSizes)}" type="${escapeHtml(image.type)}" fetchpriority="high">`,
+    ),
     ...head.meta.map(
       (meta) =>
         `<meta data-seo="ssr"${meta.name ? ` name="${escapeHtml(meta.name)}"` : ""}${meta.property ? ` property="${escapeHtml(meta.property)}"` : ""} content="${escapeHtml(meta.content)}">`,

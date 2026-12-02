@@ -17,7 +17,11 @@ export function HeroSlides({ slides }: { slides: HeroSlide[] }) {
           <div className="absolute inset-0 animate-unveil">
             {slides.map((slide, k) => (
               <ResponsiveImage
-                sizes={({ width, height }) => `(min-width: 1024px) max(65.34vw, calc((100svh - 77px) * ${width / height * 1.12})), max(112vw, ${56 * width / height}vh)`}
+                delivery="home"
+                critical={k === 0}
+                sizes={({ width, height }) =>
+                  `(min-width: 1024px) max(65.34vw, calc((100svh - 77px) * ${(width / height) * 1.12})), max(112vw, ${(56 * width) / height}vh)`
+                }
                 key={slide.src}
                 src={slide.src}
                 alt={k === index ? slide.alt : ""}

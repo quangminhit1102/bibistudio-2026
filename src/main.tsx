@@ -3,10 +3,14 @@ import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 
 import { getRouter } from "./router";
-import { removeServerSeoTags } from "./lib/seo-handoff";
+import { removeServerSeoTags, removeServerImagePreloads } from "./lib/seo-handoff";
 import "./styles.css";
 
 const router = getRouter();
+const initialLocation = window.location.pathname + window.location.search;
+router.subscribe("onBeforeLoad", ({ toLocation }) => {
+  if (toLocation.href !== initialLocation) removeServerImagePreloads(document);
+});
 const rootElement = document.getElementById("root");
 
 if (!rootElement) {

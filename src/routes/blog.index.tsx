@@ -93,13 +93,14 @@ function BlogIndexContent() {
           className="mx-auto max-w-[1280px] scroll-mt-24 px-4 pb-24 pt-12 lg:px-12"
         >
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {postPage.items.map((post) => (
+            {postPage.items.map((post, index) => (
               <article
                 key={post.slug}
                 className="group flex flex-col overflow-hidden border border-border bg-card transition hover:shadow-md"
               >
                 <Link to="/blog/$slug" params={{ slug: post.slug }}>
                   <LazyImage
+                    priority={index === 0}
                     coverRatio="1"
                     sizes="(min-width: 1280px) 373.34px, (min-width: 1024px) calc((100vw - 160px) / 3), (min-width: 768px) calc((100vw - 64px) / 2), calc(100vw - 32px)"
                     src={post.coverImage}

@@ -5,6 +5,7 @@ import { defineMessages } from "../src/platform/site-contract.ts";
 import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
 import { root } from "./runtime.mjs";
+import { buildImagePreloads } from "./image-preloads.mjs";
 
 // The pure model lives in a CommonJS package; build scripts run before its dist exists.
 const { seoOrigin, resolveShareImage } = await import(
@@ -76,6 +77,7 @@ export async function writeSeoSite({
   siteDir = process.env.SITE_DIR ?? "site",
   outputFile,
   rootDir = root,
+  frontendDir,
 }) {
   const directory = resolve(rootDir, siteDir);
   const config = await loadSiteConfig(directory);
@@ -90,6 +92,8 @@ export async function writeSeoSite({
     await readCatalogueAssets(catalogue, rootDir),
   );
   const snapshot = makeSeoSite(config, messages, overrides);
+  const preloads = await buildImagePreloads(config.imageDelivery, frontendDir);
+  if (preloads) snapshot.imageDelivery = preloads;
   await validateShareImages(snapshot, rootDir);
   await writeFile(outputFile, JSON.stringify(snapshot, null, 2) + "\n");
   return snapshot;

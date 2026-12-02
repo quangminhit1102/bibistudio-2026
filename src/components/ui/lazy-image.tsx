@@ -10,6 +10,7 @@ type LazyImageProps = {
   aspectRatio?: "square" | "auto";
   sizes?: string;
   coverRatio?: string;
+  delivery?: string;
 };
 
 export function LazyImage({
@@ -20,6 +21,7 @@ export function LazyImage({
   aspectRatio = "auto",
   sizes,
   coverRatio,
+  delivery,
 }: LazyImageProps) {
   const [loaded, setLoaded] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -40,6 +42,8 @@ export function LazyImage({
         <div className="absolute inset-0 animate-pulse bg-secondary/80" aria-hidden="true" />
       )}
       <ResponsiveImage
+        delivery={delivery}
+        critical={priority}
         coverRatio={coverRatio}
         sizes={sizes}
         ref={imgRef}

@@ -84,6 +84,8 @@ function AboutContent() {
       <section className="mx-auto max-w-[1280px] px-5 sm:px-6 lg:px-12">
         <Reveal>
           <ResponsiveImage
+            delivery="about"
+            critical
             sizes="(min-width: 1280px) 1184px, (min-width: 1024px) calc(100vw - 96px), (min-width: 640px) calc(100vw - 48px), calc(100vw - 40px)"
             src={notebookCollectionImage}
             alt="Thế giới hình ảnh và sản phẩm giấy BiBi Studio"

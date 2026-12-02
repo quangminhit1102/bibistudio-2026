@@ -10,7 +10,17 @@ import { ResponsiveImage } from "@/components/ui/responsive-image";
 
 export const productTransitionName = (slug: string) => `product-${slug}`;
 
-export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px) 373.34px, (min-width: 1024px) calc((100vw - 160px) / 3), (min-width: 768px) calc((100vw - 80px) / 2), (min-width: 640px) calc((100vw - 68px) / 2), calc((100vw - 64px) / 2)" }: { product: Product; index?: number; sizes?: string }) {
+export function CatalogueCard({
+  product,
+  index = 0,
+  critical = false,
+  sizes = "(min-width: 1280px) 373.34px, (min-width: 1024px) calc((100vw - 160px) / 3), (min-width: 768px) calc((100vw - 80px) / 2), (min-width: 640px) calc((100vw - 68px) / 2), calc((100vw - 64px) / 2)",
+}: {
+  product: Product;
+  index?: number;
+  sizes?: string;
+  critical?: boolean;
+}) {
   useTaxonomy();
   const type = getProductType(product.productType);
   const col = getCollection(product.collection);
@@ -29,6 +39,8 @@ export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px)
             {main ? (
               <>
                 <ResponsiveImage
+                  delivery={critical ? "card" : undefined}
+                  critical={critical}
                   sizes={sizes}
                   src={main}
                   alt={product.imageAlt ? tx(product.imageAlt) : tx(product.name)}
@@ -74,7 +86,13 @@ export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px)
   );
 }
 
-export function CatalogueGrid({ items }: { items: Product[] }) {
+export function CatalogueGrid({
+  items,
+  critical = false,
+}: {
+  items: Product[];
+  critical?: boolean;
+}) {
   if (items.length === 0)
     return (
       <p className="py-24 text-center font-display text-2xl italic text-muted-foreground">
@@ -84,7 +102,7 @@ export function CatalogueGrid({ items }: { items: Product[] }) {
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-5 sm:gap-y-12 md:gap-x-8 lg:grid-cols-3">
       {items.map((p, i) => (
-        <CatalogueCard key={p.slug} product={p} index={i} />
+        <CatalogueCard key={p.slug} product={p} index={i} critical={critical && i < 2} />
       ))}
     </div>
   );

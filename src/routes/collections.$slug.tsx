@@ -17,10 +17,14 @@ import { t } from "@/lib/messages";
 
 export const Route = createFileRoute("/collections/$slug")({
   loader: async ({ params }) => {
-    const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
+    const [api, , images] = await Promise.all([
+      getPublicProducts(),
+      loadTaxonomy(),
+      loadImageManifest(params.slug),
+    ]);
     const c = getCollectionBySlug(params.slug);
     if (!c) throw notFound();
-    const imageManifest = await loadImageManifest(c.id);
+    const imageManifest = c.id === params.slug ? images : await loadImageManifest(c.id);
     return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts(), imageManifest };
   },
   head: ({ loaderData, params }) =>
@@ -105,6 +109,8 @@ function CollectionContent() {
           <div className="overflow-hidden">
             {c.image ? (
               <ResponsiveImage
+                delivery={signature ? "feature" : "collection"}
+                critical
                 coverRatio={signature ? undefined : "4/5"}
                 sizes={
                   signature

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSeoHead, seoOrigin } from "../dist/seo/model.js";
+import { renderSeoShell } from "../dist/seo/render.js";
 
 test("shared origin validator normalizes and rejects non-origin input", () => {
   assert.equal(seoOrigin("https://example.test/"), "https://example.test");
@@ -50,6 +51,54 @@ const page = {
 const schema = (head, type) => head.jsonLd.find((value) => value["@type"] === type);
 const meta = (head, key) =>
   head.meta.find((value) => value.name === key || value.property === key)?.content;
+
+test("image preloads are policy-owned, deduplicated, bounded and idempotent", () => {
+  const image = {
+    imageSrcSet: "/a.avif 480w, /b.avif 768w",
+    imageSizes: "100vw",
+    type: "image/avif",
+  };
+  const configured = {
+    ...site,
+    imageDelivery: {
+      kinds: { product: "main" },
+      paths: {},
+      policies: {
+        main: {
+          sources: [],
+          images: {
+            "/a.webp": image,
+            "/b.webp": { ...image, imageSrcSet: "/other.avif 480w" },
+            "/c.webp": image,
+          },
+        },
+      },
+    },
+  };
+  const head = buildSeoHead(configured, {
+    ...page,
+    criticalImages: ["/a.webp", "/a.webp", "/b.webp", "/c.webp"],
+  });
+  assert.equal(head.imagePreloads.length, 2);
+  const shell = '<html><head></head><body><div id="root"></div></body></html>';
+  const html = renderSeoShell(renderSeoShell(shell, head), head);
+  assert.equal((html.match(/data-seo="preload"/g) ?? []).length, 2);
+  assert.match(
+    html,
+    /imagesrcset="\/a.avif 480w, \/b.avif 768w" imagesizes="100vw" type="image\/avif" fetchpriority="high"/,
+  );
+  assert.equal(buildSeoHead(site, page).imagePreloads, undefined);
+  assert.equal(
+    buildSeoHead(configured, { ...page, criticalImages: ["/a.webp", "/c.webp"] }).imagePreloads
+      .length,
+    1,
+  );
+  assert.equal(
+    buildSeoHead(configured, { ...page, criticalImages: ["constructor", "/unknown.webp"] })
+      .imagePreloads,
+    undefined,
+  );
+});
 
 test("static pages use configured share images and metadata without overriding content images", () => {
   const fallback = { url: "/share.jpg", width: 1200, height: 630, alt: "Paper goods" };

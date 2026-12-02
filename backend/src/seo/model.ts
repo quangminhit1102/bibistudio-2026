@@ -1,8 +1,14 @@
 export type StaticPath = "/" | "/products" | "/collections" | "/blog" | "/about" | "/contact";
 
 export type ShareImage = { url: string; width?: number; height?: number; alt?: string };
+export type ImagePreload = { imageSrcSet: string; imageSizes: string; type: string };
 
 export type SeoSite = {
+  imageDelivery?: {
+    kinds: Record<string, string>;
+    paths: Record<string, string>;
+    policies: Record<string, { sources: string[]; images: Record<string, ImagePreload> }>;
+  };
   origin: string;
   name: string;
   description: string;
@@ -23,6 +29,7 @@ export type SeoSite = {
 };
 
 export type SeoPage = {
+  criticalImages?: string[];
   kind:
     | "home"
     | "products"
@@ -59,6 +66,7 @@ export type SeoPage = {
 };
 
 export type HeadModel = {
+  imagePreloads?: ImagePreload[];
   title: string;
   canonical: string;
   meta: { name?: string; property?: string; content: string }[];
@@ -305,5 +313,30 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
         })),
       },
     });
-  return { title, canonical, meta, jsonLd };
+  const delivery = site.imageDelivery;
+  const policyKey =
+    delivery &&
+    (Object.hasOwn(delivery.paths, url.pathname)
+      ? delivery.paths[url.pathname]
+      : delivery.kinds[page.kind]);
+  const policy =
+    delivery && policyKey && Object.hasOwn(delivery.policies, policyKey)
+      ? delivery.policies[policyKey]
+      : undefined;
+  const seenPreloads = new Set<string>();
+  const imagePreloads = (
+    policy
+      ? [...new Set(page.criticalImages ?? policy.sources)]
+          .slice(0, 2)
+          .flatMap((source) =>
+            Object.hasOwn(policy.images, source) ? [policy.images[source]] : [],
+          )
+      : []
+  ).filter((image) => {
+    const key = JSON.stringify(image);
+    if (seenPreloads.has(key)) return false;
+    seenPreloads.add(key);
+    return true;
+  });
+  return { title, canonical, meta, jsonLd, ...(imagePreloads.length ? { imagePreloads } : {}) };
 }

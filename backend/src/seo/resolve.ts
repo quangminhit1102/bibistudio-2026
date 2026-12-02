@@ -108,13 +108,22 @@ export async function resolveSeoPage(
       site.staticPages[staticPath].title,
       site.staticPages[staticPath].description,
     );
-    if (path === "/products")
-      page.items = productItems([...(await service.listProducts())].reverse().slice(0, 12));
-    if (path === "/collections")
-      page.items = (await service.listCollections()).flatMap((collection) => {
+    if (path === "/products") {
+      const products = [...(await service.listProducts())].reverse();
+      page.items = productItems(products.slice(0, 12));
+      page.criticalImages = products.slice(0, 2).flatMap((product) => product.images.slice(0, 1));
+    }
+    if (path === "/collections") {
+      const collections = await service.listCollections();
+      page.criticalImages = collections.slice(0, 1).flatMap((collection) => {
+        const image = collection.image ?? primaryImage(site, "collection:" + collection.slug, null);
+        return image ? [image] : [];
+      });
+      page.items = collections.flatMap((collection) => {
         const url = contentUrl("collections", collection.slug);
         return url ? [{ name: collection.name, url }] : [];
       });
+    }
     if (path === "/blog") {
       const posts = [...(await service.listPosts())].sort(
         (a, b) =>
@@ -142,6 +151,9 @@ export async function resolveSeoPage(
     if (type) {
       const pagePath = contentUrl("products", type.slug);
       if (!pagePath) return null;
+      const products = (await service.listProducts()).filter(
+        (product) => product.product_type === type.code,
+      );
       return {
         ...base(
           "productType",
@@ -150,9 +162,8 @@ export async function resolveSeoPage(
           type.tagline,
         ),
         image: type.image ?? undefined,
-        items: productItems(
-          (await service.listProducts()).filter((product) => product.product_type === type.code),
-        ),
+        items: productItems(products),
+        criticalImages: products.slice(0, 2).flatMap((product) => product.images.slice(0, 1)),
       };
     }
     const product = await service.getProduct(slug);
@@ -187,6 +198,7 @@ export async function resolveSeoPage(
         (product.seo_description.trim() || description).trim(),
       ),
       image: cover,
+      criticalImages: product.images.slice(0, 1),
       breadcrumbs,
       product: { name, category, images, description },
     };
@@ -201,6 +213,9 @@ export async function resolveSeoPage(
     return {
       ...base("collection", pagePath, title, collection.tagline),
       image: collection.image ?? primaryImage(site, "collection:" + collection.slug, null),
+      criticalImages: [
+        collection.image ?? primaryImage(site, "collection:" + collection.slug, null),
+      ].filter((image): image is string => Boolean(image)),
       breadcrumbs: [
         { name: site.messages["nav.collections"], url: "/collections" },
         { name: collection.name, url: pagePath },
@@ -224,6 +239,7 @@ export async function resolveSeoPage(
         (post.seo_description.trim() || post.excerpt || "").trim(),
       ),
       image: primaryImage(site, "article:" + post.slug, post.cover_url),
+      criticalImages: post.cover_url ? [post.cover_url] : [],
       breadcrumbs: [
         { name: site.messages["nav.journal"], url: "/blog" },
         { name: post.title, url: pagePath },

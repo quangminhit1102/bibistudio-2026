@@ -143,7 +143,10 @@ export async function buildRelease({
     "backend/tsconfig.build.json",
   ]);
   await mkdir(join(bundleDir, "backend"), { recursive: true });
-  await writeSeoSite({ outputFile: join(bundleDir, "backend/seo-site.json") });
+  await writeSeoSite({
+    outputFile: join(bundleDir, "backend/seo-site.json"),
+    frontendDir: join(root, "dist-cpanel"),
+  });
   await cp(join(root, "dist-cpanel"), join(bundleDir, "frontend"), { recursive: true });
   await validateResponsiveAssets(join(bundleDir, "frontend"));
   await cp(join(root, "backend/dist"), join(bundleDir, "backend/dist"), { recursive: true });

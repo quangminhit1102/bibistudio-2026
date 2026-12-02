@@ -1,30 +1,34 @@
 import { createContext, useContext, type ComponentProps } from "react";
 import type { ResponsiveImageRecord } from "@/lib/responsive-manifest";
+import { imageSizes } from "@/lib/image-sizes";
+import { site } from "@/platform/site";
 
 type ResponsiveImageProps = Omit<ComponentProps<"img">, "sizes"> & {
   sizes?: string | ((image: ResponsiveImageRecord) => string);
   coverRatio?: string | number;
+  delivery?: string;
+  critical?: boolean;
 };
 
 export const ResponsiveImages = createContext<Record<string, ResponsiveImageRecord>>({});
 
-export function ResponsiveImage({ sizes, coverRatio, ...props }: ResponsiveImageProps) {
+export function ResponsiveImage({
+  sizes,
+  coverRatio,
+  delivery,
+  critical,
+  ...props
+}: ResponsiveImageProps) {
   const manifest = useContext(ResponsiveImages);
   const image = props.src ? manifest[props.src] : undefined;
-  if (!image || !sizes) return <img {...props} />;
-  let slots = typeof sizes === "function" ? sizes(image) : sizes;
-  if (coverRatio) {
-    const [width, height = 1] = String(coverRatio).split("/").map(Number);
-    const factor = Math.max(1, image.width / image.height / (width / height));
-    if (factor > 1 && Number.isFinite(factor))
-      slots = slots
-        .split(",")
-        .map((slot) => {
-          const split = slot.trim().startsWith("(") ? slot.indexOf(")") + 1 : 0;
-          return `${slot.slice(0, split).trim()} calc((${slot.slice(split).trim()}) * ${factor})`.trim();
-        })
-        .join(", ");
-  }
+  const policy = delivery ? site.imageDelivery?.policies[delivery] : undefined;
+  const hints =
+    critical && policy ? { loading: "eager" as const, fetchPriority: "high" as const } : {};
+  if (!image || !sizes) return <img {...props} {...hints} />;
+  const slots = imageSizes(
+    policy ?? { sizes: typeof sizes === "function" ? sizes(image) : sizes, coverRatio },
+    image,
+  );
   return (
     <picture style={{ display: "contents" }}>
       {["avif", "webp"].map((format) => (
@@ -38,7 +42,7 @@ export function ResponsiveImage({ sizes, coverRatio, ...props }: ResponsiveImage
           sizes={slots}
         />
       ))}
-      <img {...props} />
+      <img {...props} {...hints} />
     </picture>
   );
 }

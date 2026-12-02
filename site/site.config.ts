@@ -1,6 +1,8 @@
 import { defineSite } from "../src/platform/site-contract.ts";
+import imageDelivery from "./image-delivery.ts";
 
 export default defineSite({
+  imageDelivery,
   name: "BiBi Studio",
   shortName: "BiBi",
   tagline: "Touch your heart",

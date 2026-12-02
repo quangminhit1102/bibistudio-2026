@@ -42,6 +42,7 @@ export function ProductGallery({ images, alt, transitionName }: { images: string
                 src={src}
                 alt={i === 0 ? alt : ""}
                 loading={i === 0 ? "eager" : "lazy"}
+                fetchPriority={i === 0 ? "high" : undefined}
                 style={i === 0 ? { viewTransitionName: transitionName } : undefined}
                 className="aspect-[4/5] w-full bg-secondary object-contain"
               />

@@ -121,7 +121,7 @@ function TypeListing({ typeId, products }: { typeId: string; products: Product[]
     <PageShell>
       <PageIntro eyebrow={t("products.heading")} title={tx(type.plural)} lead={tx(type.tagline)} />
       <section className="mx-auto max-w-[1280px] px-6 pb-28 lg:px-12">
-        <CatalogueGrid items={products} />
+        <CatalogueGrid items={products} critical />
       </section>
       <ContactBand />
     </PageShell>

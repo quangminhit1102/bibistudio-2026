@@ -37,6 +37,21 @@ export type AdminModuleId =
   | "settings"
   | "components";
 export type SiteConfig = {
+  imageDelivery?: {
+    kinds: Record<string, string>;
+    paths?: Record<string, string>;
+    policies: Record<
+      string,
+      {
+        sizes: string;
+        coverRatio?: string | number;
+        ratios?: Record<string, number>;
+        source?: string;
+        scope?: string;
+        original?: boolean;
+      }
+    >;
+  };
   name: string;
   shortName: string;
   tagline?: string;

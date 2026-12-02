@@ -9,10 +9,23 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { removeServerSeoTags } from "@/lib/seo-handoff";
+import { removeServerSeoTags, removeServerImagePreloads } from "@/lib/seo-handoff";
 import { staticHead, SITE_URL } from "@/lib/seo";
 
 const original = document.head.innerHTML;
+it("retains image fetches through initial head handoff and removes owned preloads on navigation", () => {
+  document.head.innerHTML =
+    '<link data-seo="preload" rel="preload" as="image" imagesrcset="/a.avif 480w"><link id="font" rel="preload" as="font" href="/font.woff2">';
+  removeServerSeoTags(document);
+  expect(document.querySelectorAll('[data-seo="preload"]')).toHaveLength(1);
+  removeServerImagePreloads(document);
+  removeServerImagePreloads(document);
+  expect(document.querySelectorAll('[data-seo="preload"]')).toHaveLength(0);
+  expect(document.getElementById("font")).not.toBeNull();
+  expect(() =>
+    removeServerImagePreloads(document.implementation.createDocument(null, "root")),
+  ).not.toThrow();
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

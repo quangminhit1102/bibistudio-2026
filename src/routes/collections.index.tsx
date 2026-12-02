@@ -54,6 +54,8 @@ function CollectionsContent() {
                 <div className="transition duration-700 ease-out group-hover:scale-[1.04]">
                   {c.image ? (
                     <ResponsiveImage
+                      delivery={i === 0 ? "collections" : undefined}
+                      critical={i === 0}
                       coverRatio="5/4"
                       sizes="(min-width: 1280px) 576px, (min-width: 1024px) calc((100vw - 128px) / 2), (min-width: 768px) calc((100vw - 80px) / 2), calc(100vw - 48px)"
                       src={c.image}

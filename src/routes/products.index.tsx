@@ -211,7 +211,7 @@ function ProductsContent() {
           )}
         </div>
         <div className="pb-28">
-          <CatalogueGrid items={items.slice(0, limit)} />
+          <CatalogueGrid items={items.slice(0, limit)} critical />
           {limit < items.length && <div ref={sentinel} className="h-10" aria-hidden />}
         </div>
       </section>

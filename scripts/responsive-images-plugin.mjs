@@ -146,6 +146,10 @@ export function responsiveImagesPlugin({
         const { publicSource, ref } = refs.get(record.source);
         return {
           ...record,
+          input: record.source,
+          scopes: Object.entries(scopes ?? {})
+            .filter(([, prefixes]) => prefixes.some((prefix) => record.source.startsWith(prefix)))
+            .map(([key]) => key),
           source: base + (publicSource ? publicSource.slice(1) : this.getFileName(ref)),
           variants: record.variants.map((v) => ({ ...v, url: base + v.url.slice(1) })),
         };

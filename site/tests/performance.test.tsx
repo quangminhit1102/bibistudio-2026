@@ -28,6 +28,33 @@ function render(element: ReactNode) {
 }
 
 describe("responsive delivery", () => {
+  it("promotes only opted-in critical images without changing classes or below-fold hints", () => {
+    const { container } = render(
+      <>
+        <ResponsiveImage
+          src="/catalogue/test.webp"
+          sizes="100vw"
+          delivery="card"
+          critical
+          className="same"
+          alt="Critical"
+        />
+        <ResponsiveImage
+          src="/catalogue/test.webp"
+          sizes="100vw"
+          loading="lazy"
+          className="same"
+          alt="Below"
+        />
+      </>,
+    );
+    expect(screen.getByAltText("Critical").getAttribute("loading")).toBe("eager");
+    expect(screen.getByAltText("Critical").getAttribute("fetchpriority")).toBe("high");
+    expect(screen.getByAltText("Below").getAttribute("loading")).toBe("lazy");
+    expect(screen.getByAltText("Below").getAttribute("fetchpriority")).toBeNull();
+    expect(screen.getByAltText("Critical").className).toBe(screen.getByAltText("Below").className);
+    expect(container.querySelector("source")?.type).toBe("image/avif");
+  });
   it("includes indirect collection covers in home and collection-detail scopes", () => {
     const performance = JSON.parse(
       execFileSync(

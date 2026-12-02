@@ -126,6 +126,7 @@ function PostContent() {
           <div className="mx-auto max-w-[1400px]">
             {post.coverImage ? (
               <LazyImage
+                delivery="article"
                 coverRatio="21/9"
                 sizes="(min-width: 1400px) 1400px, 100vw"
                 src={post.coverImage}
