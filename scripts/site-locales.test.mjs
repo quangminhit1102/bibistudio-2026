@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineMessages } from "../src/platform/site-contract.ts";
+import * as localeCompiler from "./site-locales.mjs";
 import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
 import {
   validateLocaleResources,
@@ -14,6 +15,33 @@ import {
 const original = JSON.parse(await readFile("site/tests/fixtures/vn-output.json", "utf8")).messages;
 const reference = JSON.parse(await readFile("site/locales/vi.json", "utf8"));
 const config = { defaultLocale: "vi", locales: ["vi", "en"] };
+
+test("validated bundle retains raw empty and whitespace evidence independently of display fallback", async (t) => {
+  const dir = await tree(t);
+  const en = {
+    ...reference,
+    "about.title": "English SEO {siteName}",
+    "about.description": "   ",
+    "home.title": "",
+  };
+  await writeFile(join(dir, "locales/en.json"), JSON.stringify(en));
+  assert.equal(typeof localeCompiler.readSiteLocaleBundle, "function");
+  const bundle = await localeCompiler.readSiteLocaleBundle(dir, config);
+  assert.deepEqual(bundle.raw.en, en);
+  assert.equal(bundle.effective.en["about.description"], reference["about.description"]);
+  assert.equal(bundle.effective.en["home.title"], reference["home.title"]);
+  bundle.effective.en["about.title"] = "Different";
+  assert.equal(bundle.raw.en["about.title"], "English SEO {siteName}");
+});
+
+test("publication locales must be unique configured locales", async (t) => {
+  const dir = await tree(t);
+  for (const indexableLocales of [["fr"], ["en", "en"], "en", null, [null]])
+    await assert.rejects(
+      readSiteLocales(dir, { ...config, seo: { indexableLocales } }),
+      /indexableLocales/,
+    );
+});
 async function tree(t) {
   const dir = await mkdtemp(join(tmpdir(), "site-locales-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

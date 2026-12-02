@@ -5,7 +5,16 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "vite";
 import { siteLocalesPlugin } from "./site-locales-plugin.mjs";
-import { loadSiteMessages } from "./site-html.mjs";
+import { loadSiteMessages, siteHtmlPlugin } from "./site-html.mjs";
+
+test("virtual publication metadata exposes readiness without inactive English text", async () => {
+  const plugin = siteLocalesPlugin({ siteDir: "site" });
+  await plugin.configResolved({ root: process.cwd() });
+  const code = await plugin.load(plugin.resolveId("virtual:site-locales"));
+  assert.match(code, /export const localePublication/);
+  assert.match(code, /readyStaticPaths/);
+  assert.doesNotMatch(code, /\"nav\.home\"|\"about\.title\"/);
+});
 
 test("pre-JSON transform materializes EN fallback/constants, watches VI, and never changes source", async () => {
   const plugin = siteLocalesPlugin({ siteDir: "site" });
@@ -66,12 +75,21 @@ test("compiler ignores an unconfigured malformed file and reloads changed resour
   await writeFile(join(dir, "locales/vi.json"), JSON.stringify(messages));
   await writeFile(join(dir, "locales/fr.json"), "invalid");
   const plugin = siteLocalesPlugin({ siteDir: dir });
-  await plugin.configResolved({ root: process.cwd() });
+  const vite = { root: process.cwd() };
+  await plugin.configResolved(vite);
   const loader = await plugin.load(plugin.resolveId("virtual:site-locales"));
   assert.doesNotMatch(loader, /fr.json|@site/);
   assert.match(loader, /vi.json/);
   const id = join(dir, "locales/vi.json");
+  await writeFile(id, "invalid during the same operation");
+  await siteHtmlPlugin(dir).configResolved(vite);
+  const cached = await plugin.transform.call({ addWatchFile() {} }, "", id);
+  assert.equal(JSON.parse(cached.code)["nav.home"], messages["nav.home"]);
   await writeFile(id, JSON.stringify({ ...messages, "nav.home": "Changed" }));
+  await plugin.handleHotUpdate({
+    file: id,
+    server: { moduleGraph: { invalidateAll() {} }, ws: { send() {} } },
+  });
   const result = await plugin.transform.call({ addWatchFile() {} }, "", id);
   assert.equal(JSON.parse(result.code)["nav.home"], "Changed");
   await writeFile(id, JSON.stringify({ ...messages, "nav.home": "{siteName}" }));
@@ -90,4 +108,32 @@ test("compiler ignores an unconfigured malformed file and reloads changed resour
   const changed = await plugin.transform.call({ addWatchFile() {} }, "", id);
   assert.equal(JSON.parse(changed.code)["nav.home"], "Updated");
   assert.deepEqual(notifications, [{ type: "full-reload" }]);
+  const en = Object.fromEntries(Object.keys(messages).map((key) => [key, ""]));
+  await writeFile(join(dir, "locales/en.json"), JSON.stringify(en));
+  await writeFile(
+    join(dir, "site.config.ts"),
+    'export default {name:"Updated",shortName:"Ex", defaultLocale:"vi",locales:["vi","en"],contact:{phoneDisplay:"123"},seo:{titleSuffix:" — Ex"}};',
+  );
+  const notify = (file) =>
+    plugin.handleHotUpdate({
+      file,
+      server: { moduleGraph: { invalidateAll() {} }, ws: { send() {} } },
+    });
+  await notify(join(dir, "site.config.ts"));
+  const publication = async () =>
+    JSON.parse(
+      (await plugin.load(plugin.resolveId("virtual:site-locales"))).match(
+        /localePublication = Object.freeze\((.*)\);/,
+      )[1],
+    );
+  assert.deepEqual((await publication()).readyStaticPaths.en, []);
+  en["about.title"] = "English SEO";
+  en["about.description"] = "English description";
+  await writeFile(join(dir, "locales/en.json"), JSON.stringify(en));
+  await notify(join(dir, "locales/en.json"));
+  assert.deepEqual((await publication()).readyStaticPaths.en, ["/about"]);
+  const english = JSON.parse(
+    (await plugin.transform.call({ addWatchFile() {} }, "", join(dir, "locales/en.json"))).code,
+  );
+  assert.equal(english["nav.home"], "Updated");
 });

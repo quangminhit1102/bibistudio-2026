@@ -1,21 +1,15 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import ts from "typescript";
-import { defineMessages } from "../src/platform/site-contract.ts";
-import { foundationSnapshotMessages } from "../src/platform/seo-messages.ts";
-import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
+import { defineMessages, materializeSiteMessages } from "../src/platform/site-contract.ts";
+import {
+  foundationSnapshotMessages,
+  seoSnapshotMessages,
+  localePublicationFor,
+} from "../src/platform/seo-messages.ts";
+import { createSiteOperation } from "./site-html.mjs";
+import { STATIC_SEO_KEYS, SEO_OG_LOCALES, seoOrigin, resolveShareImage } from "./seo-model.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
 import { root } from "./runtime.mjs";
-
-// The pure model lives in a CommonJS package; build scripts run before its dist exists.
-const { seoOrigin, resolveShareImage } = await import(
-  "data:text/javascript;base64," +
-    Buffer.from(
-      ts.transpileModule(await readFile(join(root, "backend/src/seo/model.ts"), "utf8"), {
-        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      }).outputText,
-    ).toString("base64")
-);
 
 export function renderRobots(source, origin) {
   const base = seoOrigin(origin);
@@ -28,16 +22,19 @@ export function renderRobots(source, origin) {
 }
 
 /** @returns {import("../backend/src/seo/model.ts").SeoSite} */
-export function makeSeoSite(siteConfig, messages, imageOverrides) {
+export function makeSeoSite(siteConfig, messages, imageOverrides, bundle) {
   const texts = defineMessages(messages);
-  const staticKeys = {
-    "/": ["home.title", "home.description"],
-    "/products": ["products.metaTitle", "products.metaDescription"],
-    "/collections": ["collections.metaTitle", "collections.metaDescription"],
-    "/blog": ["blog.metaTitle", "blog.metaDescription"],
-    "/about": ["about.title", "about.description"],
-    "/contact": ["contact.title", "contact.description"],
-  };
+  const staticPagesFor = (texts) =>
+    Object.fromEntries(
+      Object.entries(STATIC_SEO_KEYS).map(([path, [title, description]]) => [
+        path,
+        {
+          title: texts[title],
+          description: texts[description],
+          ...(siteConfig.seo.pageImages?.[path] ? { image: siteConfig.seo.pageImages[path] } : {}),
+        },
+      ]),
+    );
   return structuredClone({
     origin: siteConfig.url,
     name: siteConfig.name,
@@ -58,22 +55,39 @@ export function makeSeoSite(siteConfig, messages, imageOverrides) {
     ...(siteConfig.seo.googleSiteVerification
       ? { googleSiteVerification: siteConfig.seo.googleSiteVerification }
       : {}),
-    staticPages: Object.fromEntries(
-      Object.entries(staticKeys).map(([path, [title, description]]) => [
-        path,
-        {
-          title: texts[title],
-          description: texts[description],
-          ...(siteConfig.seo.pageImages?.[path] ? { image: siteConfig.seo.pageImages[path] } : {}),
-        },
-      ]),
-    ),
+    staticPages: staticPagesFor(texts),
     notFound: { title: texts["notFound.metaTitle"], description: siteConfig.seo.description },
     imageOverrides,
     foundationLocales: {
       defaultLocale: siteConfig.defaultLocale,
       locales: [...siteConfig.locales],
     },
+    ...(bundle
+      ? {
+          localeVariants: Object.fromEntries(
+            siteConfig.locales.map((locale) => {
+              const effective =
+                locale === siteConfig.defaultLocale
+                  ? texts
+                  : defineMessages(materializeSiteMessages(bundle.effective[locale], siteConfig));
+              return [
+                locale,
+                {
+                  locale,
+                  ogLocale: SEO_OG_LOCALES[locale] ?? locale.replaceAll("-", "_"),
+                  messages: seoSnapshotMessages(effective, STATIC_SEO_KEYS),
+                  staticPages: staticPagesFor(effective),
+                  notFound: {
+                    title: effective["notFound.metaTitle"],
+                    description: siteConfig.seo.description,
+                  },
+                },
+              ];
+            }),
+          ),
+          localePublication: localePublicationFor(siteConfig, bundle.raw, STATIC_SEO_KEYS),
+        }
+      : {}),
   });
 }
 
@@ -83,8 +97,8 @@ export async function writeSeoSite({
   rootDir = root,
 }) {
   const directory = resolve(rootDir, siteDir);
-  const config = await loadSiteConfig(directory);
-  const messages = await loadSiteMessages(directory);
+  const { config, bundle } = await createSiteOperation(directory).get();
+  const messages = materializeSiteMessages(bundle.effective[config.defaultLocale], config);
   const [catalogue, blog] = await Promise.all([
     readFile(join(rootDir, "src/data/catalogue.ts"), "utf8"),
     readFile(join(rootDir, "src/data/blog.ts"), "utf8"),
@@ -94,7 +108,7 @@ export async function writeSeoSite({
     blog,
     await readCatalogueAssets(catalogue, rootDir),
   );
-  const snapshot = makeSeoSite(config, messages, overrides);
+  const snapshot = makeSeoSite(config, messages, overrides, bundle);
   await validateShareImages(snapshot, rootDir);
   await writeFile(outputFile, JSON.stringify(snapshot, null, 2) + "\n");
   return snapshot;

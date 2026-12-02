@@ -5,6 +5,7 @@ import { site } from "@/platform/site";
 import { siteUrl, messageKeys } from "@/platform/site-contract";
 import {
   buildSeoHead,
+  STATIC_SEO_KEYS,
   type HeadModel,
   type SeoPage,
   type SeoSite,
@@ -27,15 +28,6 @@ export const SITE_URL = site.url;
 export const SITE_NAME = site.name;
 
 export type SeoContext = { locale: string; translate: Translate };
-
-const staticKeys = {
-  "/": ["home.title", "home.description"],
-  "/products": ["products.metaTitle", "products.metaDescription"],
-  "/collections": ["collections.metaTitle", "collections.metaDescription"],
-  "/blog": ["blog.metaTitle", "blog.metaDescription"],
-  "/about": ["about.title", "about.description"],
-  "/contact": ["contact.title", "contact.description"],
-} as const;
 
 export function getSeoSite({ translate }: SeoContext): SeoSite {
   return {
@@ -61,13 +53,13 @@ export function getSeoSite({ translate }: SeoContext): SeoSite {
       ? { googleSiteVerification: site.seo.googleSiteVerification }
       : {}),
     staticPages: Object.fromEntries(
-      Object.entries(staticKeys).map(([path, [title, description]]) => [
+      Object.entries(STATIC_SEO_KEYS).map(([path, [title, description]]) => [
         path,
         {
           title: translate(title),
           description: translate(description),
-          ...(site.seo.pageImages?.[path as keyof typeof staticKeys]
-            ? { image: site.seo.pageImages[path as keyof typeof staticKeys] }
+          ...(site.seo.pageImages?.[path as keyof typeof STATIC_SEO_KEYS]
+            ? { image: site.seo.pageImages[path as keyof typeof STATIC_SEO_KEYS] }
             : {}),
         },
       ]),

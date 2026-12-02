@@ -8,5 +8,5 @@ export const site = config;
 export const catalogue = catalogueConfig;
 export const customers = customerConfig;
 export type DefaultLocaleResources = typeof defaultLocaleResources;
-export { availableLocales, loadLocaleResources } from "virtual:site-locales";
+export { availableLocales, loadLocaleResources, localePublication } from "virtual:site-locales";
 export { BrandLogo, BrandMark } from "@site/assets/brand-logo";

@@ -53,8 +53,17 @@ before(async (t) => {
   );
   const site = await writeSeoSite({ siteDir: "site", outputFile: join(dir, "seo-site.json") });
   const shell = await readFile(join(dir, "index.html"), "utf8");
-  assert.deepEqual(site, baseline.site, "Current built SEO snapshot changed");
-  assertViIdentity(baseline.shell, shell, { assetNames: headerControl.assetNames });
+  const { localeVariants, localePublication, ...legacy } = site;
+  assert.deepEqual(legacy, baseline.site, "Current built VI SEO snapshot changed");
+  assert.deepEqual(localeVariants.vi.staticPages, baseline.site.staticPages);
+  assert.deepEqual(localeVariants.vi.notFound, baseline.site.notFound);
+  for (const [key, value] of Object.entries(localeVariants.vi.messages))
+    assert.equal(value, baseline.site.messages[key], key);
+  assert.deepEqual(localePublication.indexableLocales, ["vi"]);
+  assertViIdentity(baseline.shell, shell, {
+    assetNames: headerControl.assetNames,
+    providerPreloads: true,
+  });
   current = { site, shell };
   console.log(
     "PR2_CURRENT_SNAPSHOT_SHELL_OK generated from current site/config/locales and fresh Vite build",
@@ -111,6 +120,7 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
           assertViIdentity(entry.response, body, {
             alternates: entry.approvedAlternates,
             assetNames: headerControl.assetNames,
+            providerPreloads: true,
           });
         responses++;
       }
@@ -138,7 +148,11 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
         const expected = assertHeaders(response, transport, method);
         const body = await response.text();
         if (method === "HEAD") assert.equal(body, "");
-        else assertViIdentity(expected.body, body, { assetNames: headerControl.assetNames });
+        else
+          assertViIdentity(expected.body, body, {
+            assetNames: headerControl.assetNames,
+            providerPreloads: true,
+          });
         prefixedMisses++;
       }
     }

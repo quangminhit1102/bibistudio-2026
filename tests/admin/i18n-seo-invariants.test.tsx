@@ -17,6 +17,18 @@ import { materializeSiteMessages } from "../../src/platform/site-contract";
 
 const baselineText = readFileSync(resolve("tests/fixtures/i18n-seo/vi-baseline.json"), "utf8");
 const baseline = JSON.parse(baselineText);
+const providerAssets = {
+  assetNames: JSON.parse(readFileSync(resolve("tests/fixtures/i18n-seo/vi-headers.json"), "utf8"))
+    .assetNames,
+  providerPreloads: true,
+};
+const oldProviderPreload = baseline.shell.match(
+  /<link rel="modulepreload" crossorigin href="\/assets\/i18nInstance-[^"]+">/,
+)[0];
+const newProviderPreloads = ["i18next", "preload-helper", "site"]
+  .map((name) => oldProviderPreload.replace(/i18nInstance-[^".]+/, `${name}-ABCDEFGH`))
+  .join("\n    ");
+const providerShell = baseline.shell.replace(oldProviderPreload, newProviderPreloads);
 const home = baseline.cases.find((entry: { path: string }) => entry.path === "/");
 const currentSite = makeSeoSite(
   defaultSite,
@@ -106,6 +118,80 @@ describe("immutable PR2 Vietnamese SEO control", () => {
       changed.replace("cpanel-Ab-CDE12.js", "other-Ab-CDE12.js"),
     ])
       expect(() => assertViIdentity(home.response, html, options)).toThrow();
+  });
+
+  it("opts into exactly the approved provider-only preload graph without changing the frozen shell", () => {
+    assertViIdentity(baseline.shell, baseline.shell, providerAssets);
+    assertViIdentity(baseline.shell, providerShell, providerAssets);
+    expect(() =>
+      assertViIdentity(baseline.shell, providerShell, { assetNames: providerAssets.assetNames }),
+    ).toThrow();
+  });
+
+  it.each([
+    [
+      "foreign named chunk",
+      (html: string) => html.replace("/assets/site-", "https://foreign.test/assets/site-"),
+    ],
+    ["renamed named chunk", (html: string) => html.replace("/assets/site-", "/assets/other-")],
+    ["malformed hash", (html: string) => html.replace("site-ABCDEFGH", "site-short")],
+    [
+      "extra attribute",
+      (html: string) => html.replace('href="/assets/site-', 'data-evil="1" href="/assets/site-'),
+    ],
+    [
+      "changed quote",
+      (html: string) =>
+        html.replace('href="/assets/site-ABCDEFGH.js"', "href='/assets/site-ABCDEFGH.js'"),
+    ],
+    [
+      "removed named chunk",
+      (html: string) => html.replace(/    <link[^\n]+site-ABCDEFGH[^\n]+\n/, ""),
+    ],
+    [
+      "duplicate named chunk",
+      (html: string) =>
+        html.replace(newProviderPreloads, newProviderPreloads + "\n    " + newProviderPreloads),
+    ],
+    [
+      "reordered named chunks",
+      (html: string) =>
+        html.replace(
+          newProviderPreloads,
+          newProviderPreloads.split("\n    ").reverse().join("\n    "),
+        ),
+    ],
+    [
+      "interleaved markup",
+      (html: string) =>
+        html.replace(newProviderPreloads, newProviderPreloads.replace("\n", "<!--evil-->\n")),
+    ],
+    [
+      "mixed old and new graph",
+      (html: string) =>
+        html.replace(newProviderPreloads, oldProviderPreload + "\n    " + newProviderPreloads),
+    ],
+    ["unrelated preload", (html: string) => html.replace("/assets/root-", "/assets/other-")],
+    [
+      "unrelated stylesheet",
+      (html: string) => html.replace(/cpanel-[A-Za-z0-9_-]+\.css/, "other-ABCDEFGH.css"),
+    ],
+    [
+      "unrelated entry",
+      (html: string) => html.replace(/cpanel-[A-Za-z0-9_-]+\.js/, "other-ABCDEFGH.js"),
+    ],
+    ["missing entry", (html: string) => html.replace(/    <script type="module"[^\n]+\n/, "")],
+    [
+      "extra asset",
+      (html: string) =>
+        html.replace(
+          "</head>",
+          '<link rel="modulepreload" crossorigin href="/assets/other-ABCDEFGH.js">\n</head>',
+        ),
+    ],
+    ["changed body", (html: string) => html.replace('id="root"', 'id="evil"')],
+  ])("rejects a %s with the provider preload exception enabled", (_name, mutate) => {
+    expect(() => assertViIdentity(baseline.shell, mutate(providerShell), providerAssets)).toThrow();
   });
 
   it("retains every title attribute in the independent route-head serializer", () => {

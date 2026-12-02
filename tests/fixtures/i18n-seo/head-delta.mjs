@@ -84,7 +84,57 @@ function assetEdits(before, after, names) {
   return edits;
 }
 
-export function assertViIdentity(beforeHtml, afterHtml, { alternates = [], assetNames = [] } = {}) {
+function normalizeProviderPreloads(before, html) {
+  const after = { ...documentParts(html), html };
+  try {
+    const selector = 'link[rel="modulepreload"]';
+    const old = [...before.head.querySelectorAll(selector)].filter((node) =>
+      node.getAttribute("href")?.startsWith("/assets/i18nInstance-"),
+    );
+    assert.equal(old.length, 1, "Expected one frozen provider preload");
+    if (
+      [...after.head.querySelectorAll(selector)].some((node) =>
+        node.getAttribute("href")?.startsWith("/assets/i18nInstance-"),
+      )
+    )
+      return html;
+    const original = raw(before, old[0]);
+    const originalHref = old[0].getAttribute("href");
+    const nodes = ["i18next", "preload-helper", "site"].map((name) => {
+      const matches = [...after.head.querySelectorAll(selector)].filter((node) =>
+        node.getAttribute("href")?.startsWith(`/assets/${name}-`),
+      );
+      assert.equal(matches.length, 1, `Expected exactly one ${name} preload`);
+      const href = matches[0].getAttribute("href");
+      assert(
+        new RegExp(`^/assets/${name}-[A-Za-z0-9_-]{8}\\.js$`).test(href),
+        "Invalid provider preload asset",
+      );
+      assert.equal(
+        raw(after, matches[0]),
+        original.replace(originalHref, href),
+        "Changed provider preload attributes",
+      );
+      return matches[0];
+    });
+    const start = after.dom.nodeLocation(nodes[0]).startOffset;
+    const end = after.dom.nodeLocation(nodes[2]).endOffset;
+    assert.equal(
+      html.slice(start, end),
+      nodes.map((node) => raw(after, node)).join("\n    "),
+      "Changed provider preload order or spacing",
+    );
+    return html.slice(0, start) + original + html.slice(end);
+  } finally {
+    after.dom.window.close();
+  }
+}
+
+export function assertViIdentity(
+  beforeHtml,
+  afterHtml,
+  { alternates = [], assetNames = [], providerPreloads = false } = {},
+) {
   if (!beforeHtml.includes("<head")) {
     assert.equal(afterHtml, beforeHtml);
     return;
@@ -92,6 +142,7 @@ export function assertViIdentity(beforeHtml, afterHtml, { alternates = [], asset
   const before = { ...documentParts(beforeHtml), html: beforeHtml };
   let after;
   try {
+    if (providerPreloads) afterHtml = normalizeProviderPreloads(before, afterHtml);
     after = { ...documentParts(afterHtml), html: afterHtml };
     assert.equal(
       afterHtml.slice(0, after.start),

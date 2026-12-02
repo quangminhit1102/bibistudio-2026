@@ -1,5 +1,29 @@
 export type StaticPath = "/" | "/products" | "/collections" | "/blog" | "/about" | "/contact";
 
+export const STATIC_SEO_KEYS = {
+  "/": ["home.title", "home.description"],
+  "/products": ["products.metaTitle", "products.metaDescription"],
+  "/collections": ["collections.metaTitle", "collections.metaDescription"],
+  "/blog": ["blog.metaTitle", "blog.metaDescription"],
+  "/about": ["about.title", "about.description"],
+  "/contact": ["contact.title", "contact.description"],
+} as const;
+
+export const SEO_OG_LOCALES: Readonly<Record<string, string>> = { vi: "vi_VN", en: "en_US" };
+
+export type SeoLocalePublication = {
+  indexableLocales: readonly string[];
+  readyStaticPaths: Record<string, readonly StaticPath[]>;
+};
+
+export type SeoLocaleVariant = {
+  locale: string;
+  ogLocale: string;
+  messages: Record<string, string>;
+  staticPages: SeoSite["staticPages"];
+  notFound: SeoSite["notFound"];
+};
+
 export type ShareImage = { url: string; width?: number; height?: number; alt?: string };
 
 export type SeoSite = {
@@ -21,6 +45,8 @@ export type SeoSite = {
   notFound: { title: string; description: string };
   imageOverrides: Record<string, string>;
   foundationLocales?: { defaultLocale: string; locales: string[] };
+  localeVariants?: Record<string, SeoLocaleVariant>;
+  localePublication?: SeoLocalePublication;
 };
 
 export type SeoPage = {

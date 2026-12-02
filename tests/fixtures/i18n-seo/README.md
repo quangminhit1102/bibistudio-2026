@@ -22,10 +22,11 @@ response normalization masks timestamps. No credentials are retained here.
 The current default site's `makeSeoSite(...)` output is checked independently.
 The HTTP test freshly builds the current cPanel shell and generates the current
 SEO snapshot with `writeSeoSite`, then compares both to main before serving the
-current inputs. Only eight-character Vite hashes in known asset nodes' original
-head attributes may differ; node order, basenames, foreign URLs, favicon, other
-attributes and body bytes remain strict. Known chunk names come from main's
-archived Vite manifest, not the candidate.
+current inputs. Eight-character Vite hashes in known asset nodes' original
+head attributes may differ. Apart from the explicitly approved provider preload
+exception below, node order, basenames, foreign URLs, favicon, other attributes
+and body bytes remain strict. Known chunk names come from main's archived Vite
+manifest, not the candidate.
 
 `vi-headers.json` supplements (does not rewrite) the original golden fixture.
 It was independently captured from the same pinned-main release, after proving
@@ -44,6 +45,16 @@ the charset meta. Every eligibility/publication vector is checked separately.
 head order, assets, attributes, whitespace and JSON serialization. The only
 optional exceptions are:
 
+- With `providerPreloads: true`, replace exactly the `i18nInstance` modulepreload
+  with contiguous `i18next`, `preload-helper`, and `site` modulepreloads, in that
+  order. Each retains the original tag's attributes/serialization, an
+  eight-character Vite hash, and the exact original position and indentation.
+  Other assets and all non-asset bytes remain strict; the frozen fixture is
+  unchanged. Mutation tests reject missing/duplicate/reordered chunks, altered
+  attributes/URLs, unrelated entry/preload/stylesheet changes and extra assets.
+  This exception was approved for removal of react-i18next's global instance
+  registration after measuring cold VI startup against Task 4 (`b5f8505`):
+  219,238 → 219,787 gzip JS bytes (+549 B), 44 → 46 JS requests (+2).
 - Exactly `og:locale` content `vi` → `vi_VN`, keeping its other bytes.
 - Append `"inLanguage":"vi"` as the last property of an existing root JSON-LD
   object, with a comma only when needed. Existing language fields stay byte-identical; no
