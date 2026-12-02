@@ -96,7 +96,7 @@ export function useTaxonomy(): Taxonomy {
   return useSyncExternalStore(
     subscribe,
     () => current,
-    () => bundled,
+    () => current,
   );
 }
 

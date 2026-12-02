@@ -9,7 +9,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { t } from "@/lib/messages";
@@ -115,11 +115,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [headReady, setHeadReady] = useState(!router.ssr);
+  useEffect(() => setHeadReady(true), []);
   if (import.meta.env.VITE_BIBI_CSR === "true") {
     return (
       <>
-        <HeadContent />
+        {headReady && <HeadContent />}
         {children}
+        {router.ssr && <Scripts />}
       </>
     );
   }

@@ -68,11 +68,19 @@ export type PublicLookup<T> =
 
 const UNAVAILABLE = { status: "unavailable" } as const;
 
-// Public content reads are client-side only and never throw. `missing` means the API itself
+let initialReads: Record<string, unknown> | undefined;
+
+export function setInitialPublicReads(reads?: Record<string, unknown>) {
+  initialReads = reads;
+}
+
+// Public content reads never throw. `missing` means the API itself
 // answered 404 (the content was removed or unpublished); every other failure, including
 // `fetch` being absent during an SSR build, is `unavailable`, so callers may fall back to the
 // bundled copy. A 404 without a JSON body is the host's error page for a stopped backend.
 async function lookup<T>(path: string): Promise<PublicLookup<T>> {
+  if (initialReads && Object.hasOwn(initialReads, path))
+    return { status: "found", value: initialReads[path] as T };
   const fetchImpl = typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
   if (!fetchImpl) return UNAVAILABLE;
   try {

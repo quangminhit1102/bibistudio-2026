@@ -7,10 +7,28 @@ import {
   getPublicProducts,
   getPublicCategories,
   getPublicCollections,
+  setInitialPublicReads,
 } from "./content-api";
 
 describe("content-api", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    setInitialPublicReads();
+    vi.unstubAllGlobals();
+  });
+
+  it("replays populated and empty initial reads without fetching, then releases them", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, "application/json", ["fresh"]));
+    vi.stubGlobal("fetch", fetchMock);
+    const collections = [{ slug: "fresh", name: "From database", tagline: "Intro" }];
+    setInitialPublicReads({ "/api/public/collections": collections, "/api/public/products": [] });
+    expect(await getPublicCollections()).toBe(collections);
+    expect(await getPublicProducts()).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await getPublicPosts();
+    expect(fetchMock).toHaveBeenCalledWith("/api/public/posts");
+    setInitialPublicReads();
+    expect(await getPublicCollections()).toEqual(["fresh"]);
+  });
 
   const reply = (status: number, contentType: string, body: unknown = {}) => ({
     ok: status >= 200 && status < 300,

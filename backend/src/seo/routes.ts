@@ -4,6 +4,7 @@ import { systemClock, type Clock } from "../config";
 import { buildSeoHead, type HeadModel, type SeoPage, type SeoSite } from "./model";
 import { resolveSeoPage } from "./resolve";
 import { renderSeoShell } from "./render";
+import { renderBody } from "./body";
 import { buildSitemapFiles, createSitemapCache, iterateSitemapEntries } from "./sitemap";
 
 const reportOnlyPolicy =
@@ -94,6 +95,7 @@ export function seoRoutes({
   clock = systemClock,
   releaseId,
   originalUri = false,
+  bodyRenderer = renderBody,
 }: {
   pool?: Pool;
   site: SeoSite;
@@ -101,6 +103,7 @@ export function seoRoutes({
   clock?: Clock;
   releaseId?: string;
   originalUri?: boolean;
+  bodyRenderer?: typeof renderBody;
 }): Router {
   const router = Router();
   router.use((req, res, next) => {
@@ -199,10 +202,19 @@ export function seoRoutes({
     }
     try {
       const head = page ? buildSeoHead(site, page) : missingHead(site, path);
+      let html = renderSeoShell(shell, head);
+      if (req.method === "GET" && page && site.bodyPaths?.includes(path.split(/[?#]/, 1)[0])) {
+        try {
+          const reads = boundedReads(pool, performance.now() + requestBudgetMs);
+          html = await withinDeadline(bodyRenderer(html, path, reads, clock));
+        } catch {
+          console.warn("Body render unavailable; using CSR");
+        }
+      }
       res
         .status(page ? 200 : 404)
         .type("html")
-        .send(renderSeoShell(shell, head));
+        .send(html);
     } catch {
       console.warn("SEO render unavailable", "shell");
       res.status(200).type("html").send(shell);

@@ -1,6 +1,7 @@
 export type StaticPath = "/" | "/products" | "/collections" | "/blog" | "/about" | "/contact";
 
 export type SeoSite = {
+  bodyPaths?: string[];
   origin: string;
   name: string;
   description: string;

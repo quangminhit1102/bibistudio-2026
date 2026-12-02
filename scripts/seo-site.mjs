@@ -1,5 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { defineMessages } from "../src/platform/site-contract.ts";
 import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
@@ -85,6 +87,16 @@ export async function writeSeoSite({
     await readCatalogueAssets(catalogue, rootDir),
   );
   const snapshot = makeSeoSite(config, messages, overrides);
+  const bodyConfig = join(directory, "prerender.config.ts");
+  if (existsSync(bodyConfig)) {
+    const { default: paths } = await import(pathToFileURL(bodyConfig).href);
+    if (
+      !Array.isArray(paths) ||
+      paths.some((path) => typeof path !== "string" || !path.startsWith("/"))
+    )
+      throw new Error("Invalid body prerender paths");
+    snapshot.bodyPaths = [...new Set(paths)];
+  }
   await writeFile(outputFile, JSON.stringify(snapshot, null, 2) + "\n");
   return snapshot;
 }

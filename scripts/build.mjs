@@ -143,6 +143,18 @@ export async function buildRelease({
     "backend/tsconfig.build.json",
   ]);
   await mkdir(join(bundleDir, "backend"), { recursive: true });
+  await run(
+    process.execPath,
+    [
+      "node_modules/vite/bin/vite.js",
+      "build",
+      "--config",
+      "vite.cpanel.config.ts",
+      "--mode",
+      "body-renderer",
+    ],
+    { env },
+  );
   await writeSeoSite({ outputFile: join(bundleDir, "backend/seo-site.json") });
   await cp(join(root, "dist-cpanel"), join(bundleDir, "frontend"), { recursive: true });
   await validateResponsiveAssets(join(bundleDir, "frontend"));

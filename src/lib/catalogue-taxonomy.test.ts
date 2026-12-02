@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { collections, productTypes } from "@/data/catalogue";
 import {
   getCollection,
@@ -9,6 +11,7 @@ import {
   loadTaxonomy,
   resetTaxonomy,
   taxonomy,
+  useTaxonomy,
 } from "./catalogue-taxonomy";
 
 const json = (body: unknown) =>
@@ -30,6 +33,12 @@ afterEach(() => {
 });
 
 describe("catalogue taxonomy", () => {
+  it("renders the loaded database taxonomy in server snapshots", async () => {
+    api({ collections: [{ slug: "fresh", name: "Fresh database collection", tagline: "Intro" }] });
+    await loadTaxonomy();
+    const Read = () => createElement("span", null, useTaxonomy().collections[0].name.vi);
+    expect(renderToString(createElement(Read))).toBe("<span>Fresh database collection</span>");
+  });
   it("starts from the lists bundled with the site", () => {
     expect(taxonomy().productTypes).toBe(productTypes);
     expect(taxonomy().collections).toBe(collections);

@@ -44,6 +44,10 @@ test("site-snapshot-follows-SITE_DIR and packages only public normalized data", 
       const messages = await loadSiteMessages();
       const outputFile = join(dir, siteDir === "site" ? "default.json" : "blank.json");
       const snapshot = await writeSeoSite({ outputFile });
+      assert.deepEqual(
+        snapshot.bodyPaths,
+        siteDir === "site" ? ["/contact", "/collections/explore-vietnam"] : undefined,
+      );
       assert.deepEqual(JSON.parse(await readFile(outputFile, "utf8")), snapshot);
       assert.equal(snapshot.name, config.name);
       assert.equal(snapshot.origin, config.url);
