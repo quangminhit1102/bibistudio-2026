@@ -91,7 +91,7 @@ export const Route = createRootRouteWithContext<{
     try {
       await context.localeCache.get(locale);
     } catch (error) {
-      await context.localeCache.get(site.defaultLocale);
+      await context.localeCache.get(site.defaultLocale).catch(() => {});
       throw error;
     }
     return { locale };
@@ -218,7 +218,7 @@ function ImageFade() {
 function CommittedLocale({ children }: { children: ReactNode }) {
   const router = useRouter();
   const i18n = useRouterState({
-    select: (state): i18n => {
+    select: (state): i18n | undefined => {
       const { localeCache, initialI18n } = router.options.context;
       try {
         for (let index = state.matches.length - 1; index >= 0; index--) {
@@ -230,13 +230,23 @@ function CommittedLocale({ children }: { children: ReactNode }) {
           localeCache.read(bootstrapLocale(state.location.pathname, router.options.basepath))
         );
       } catch {
-        return initialI18n ?? localeCache.read(site.defaultLocale);
+        try {
+          return initialI18n ?? localeCache.read(site.defaultLocale);
+        } catch {
+          return undefined;
+        }
       }
     },
   });
   useEffect(() => {
-    document.documentElement.lang = i18n.language;
+    if (i18n) document.documentElement.lang = i18n.language;
   }, [i18n]);
+  if (!i18n)
+    return (
+      <div role="alert">
+        <h1>Unable to load this page</h1>
+      </div>
+    );
   return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
 }
 

@@ -11,6 +11,9 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
   const missing = page.kind === "notFound";
   const resolved = resolveFoundationPath(page.path, config, missing);
   if (!resolved) throw new Error("Invalid SEO path");
+  const prefix = page.path.split(/[/?#]/)[1];
+  if (config.locales.includes(prefix) && prefix !== locale)
+    throw new Error("SEO locale does not match path prefix");
   const url = seoPageUrl(origin, resolved.path);
   const path = url.pathname.replace(/\/$/, "") || "/";
   const blog = page.kind === "blog" || page.kind === "article";
@@ -23,11 +26,11 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
   const published = site.localePublication?.indexableLocales ?? [config.defaultLocale];
   const ready = (value: string) => {
     if (value === config.defaultLocale) return true;
-    if (
-      ["home", "products", "collections", "about", "contact"].includes(page.kind) &&
-      Object.hasOwn(STATIC_SEO_KEYS, path)
-    )
-      return site.localePublication?.readyStaticPaths[value]?.includes(path as StaticPath) === true;
+    if (["home", "products", "collections", "about", "contact"].includes(page.kind))
+      return (
+        Object.hasOwn(STATIC_SEO_KEYS, path) &&
+        site.localePublication?.readyStaticPaths[value]?.includes(path as StaticPath) === true
+      );
     return value === "en" && page.enContentAvailable === true;
   };
   const available = [...new Set(config.locales)].filter(
@@ -48,14 +51,15 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
           },
         ]
       : [];
+  const contentLanguage = blog ? config.defaultLocale : locale;
   return {
     locale,
-    contentLanguage: locale,
+    contentLanguage,
     canonicalPath: localizedPath(blog ? config.defaultLocale : locale),
     ogLocale:
-      site.localeVariants?.[locale]?.ogLocale ??
-      SEO_OG_LOCALES[locale] ??
-      locale.replaceAll("-", "_"),
+      site.localeVariants?.[contentLanguage]?.ogLocale ??
+      SEO_OG_LOCALES[contentLanguage] ??
+      contentLanguage.replaceAll("-", "_"),
     indexable,
     alternates,
   };

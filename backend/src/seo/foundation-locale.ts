@@ -41,6 +41,8 @@ export function resolveFoundationPath(
   )
     return null;
   const first = segments[0];
+  if (config.locales.includes(first) && first !== raw[0])
+    return allowMissing ? { locale: config.defaultLocale, path, prefixed: false } : null;
   if (config.locales.includes(first)) {
     if (first === config.defaultLocale)
       return allowMissing ? { locale: first, path, prefixed: false } : null;

@@ -20,6 +20,7 @@ function raw(parts, node) {
 function withLanguage(json) {
   const value = JSON.parse(json);
   assert(value && !Array.isArray(value) && typeof value === "object", "Expected schema object");
+  if (!["WebSite", "WebPage", "Article", "CollectionPage"].includes(value["@type"])) return json;
   if (Object.hasOwn(value, "inLanguage")) return json;
   assert(json.endsWith("}"), "Schema serialization must remain unchanged");
   return json.slice(0, -1) + (Object.keys(value).length ? "," : "") + '"inLanguage":"vi"}';

@@ -102,8 +102,12 @@ describe("immutable PR2 Vietnamese SEO control", () => {
     expect(() =>
       assertViIdentity(before, approved.replace('content="vi_VN"', 'content="vi"')),
     ).toThrow();
+    const listing = baseline.cases.find((entry) => entry.path === "/products")!;
     expect(() =>
-      assertViIdentity(home.response, home.response.replace('content="vi"', 'content="vi_VN"')),
+      assertViIdentity(
+        listing.response,
+        listing.response.replace('content="vi"', 'content="vi_VN"'),
+      ),
     ).toThrow();
   });
 
@@ -201,12 +205,21 @@ describe("immutable PR2 Vietnamese SEO control", () => {
     expect(() => assertViIdentity(routeHeadHtml(head), routeHeadHtml(changed))).toThrow();
   });
 
-  it("appends a valid language property to an empty existing schema object", () => {
+  it("does not add language to unknown or non-page schema objects", () => {
     const html =
       '<html><head><script type="application/ld+json">{}</script></head><body></body></html>';
     const approved = approvedViHead(html);
-    expect(approved).toContain('{"inLanguage":"vi"}');
+    expect(approved).toBe(html);
     assertViIdentity(html, approved);
+    expect(() => assertViIdentity(html, html.replace("{}", '{"inLanguage":"vi"}'))).toThrow();
+    const organization = html.replace("{}", '{"@type":"Organization"}');
+    expect(approvedViHead(organization)).toBe(organization);
+    expect(() =>
+      assertViIdentity(
+        organization,
+        organization.replace('"Organization"', '"Organization","inLanguage":"vi"'),
+      ),
+    ).toThrow();
   });
 
   it.each([

@@ -67,8 +67,8 @@ export type SeoPage = {
   title: string;
   description: string;
   image?: string;
-  breadcrumbs: { name: string; url: string }[];
-  items?: { name: string; url: string }[];
+  breadcrumbs: { name: string; url: string; enContentAvailable?: boolean }[];
+  items?: { name: string; url: string; enContentAvailable?: boolean }[];
   product?: {
     name: string;
     sku?: string;
@@ -216,14 +216,21 @@ export function buildSeoHead(
       ? "/" + segments.slice(2).join("/")
       : path;
   };
-  const contentUrl = (path: string) => {
+  const contentUrl = (path: string, enContentAvailable = false) => {
     const value = seoPageUrl(
       origin,
       path.startsWith(origin + "/") ? path.slice(origin.length) : path,
     );
     if (decision) {
       const base = unprefixedPath(value.pathname).replace(/\/$/, "") || "/";
-      const locale = ["blog", "article"].includes(page.kind) ? defaultLocale : decision.locale;
+      const eligible = Object.hasOwn(STATIC_SEO_KEYS, base)
+        ? base !== "/blog" &&
+          site.localePublication?.readyStaticPaths[decision.locale]?.includes(
+            base as StaticPath,
+          ) === true
+        : decision.locale === "en" && enContentAvailable && !base.startsWith("/blog/");
+      const locale =
+        ["blog", "article"].includes(page.kind) || !eligible ? defaultLocale : decision.locale;
       value.pathname = locale === defaultLocale ? base : `/${locale}${base === "/" ? "" : base}`;
     }
     return value.href;
@@ -303,7 +310,7 @@ export function buildSeoHead(
         "@type": "ListItem",
         position: index + 1,
         name: crumb.name,
-        item: contentUrl(crumb.url),
+        item: contentUrl(crumb.url, crumb.enContentAvailable),
       })),
     });
   if (page.kind === "product" && page.product) {
@@ -360,11 +367,14 @@ export function buildSeoHead(
           "@type": "ListItem",
           position: index + 1,
           name: item.name,
-          url: contentUrl(item.url),
+          url: contentUrl(item.url, item.enContentAvailable),
         })),
       },
     });
-  if (decision) for (const node of jsonLd) node.inLanguage = decision.contentLanguage;
+  if (decision)
+    for (const node of jsonLd)
+      if (["WebSite", "WebPage", "Article", "CollectionPage"].includes(String(node["@type"])))
+        node.inLanguage = decision.contentLanguage;
   return {
     title,
     canonical,

@@ -35,6 +35,20 @@ const page = {
 };
 const meta = (head, name) => head.meta.find((m) => m.name === name || m.property === name)?.content;
 
+test("explicit locale prefixes cannot disagree with a decision and static kinds cannot borrow dynamic readiness", async () => {
+  await assert.rejects(decide(site, { ...page, path: "/en/about" }, "vi"), /locale/i);
+  const d = await decide(
+    site,
+    { ...page, path: "/products/shared", enContentAvailable: true },
+    "en",
+  );
+  assert.equal(d.indexable, false);
+  assert.deepEqual(d.alternates, []);
+  const blog = await decide(site, { ...page, kind: "article", path: "/en/blog/post" }, "en");
+  assert.equal(blog.contentLanguage, "vi");
+  assert.equal(blog.ogLocale, "vi_VN");
+});
+
 test("published static pairs are reciprocal; /en home has no trailing slash", async () => {
   for (const [path, kind, canonical] of [
     ["/", "home", "/en"],
@@ -44,7 +58,11 @@ test("published static pairs are reciprocal; /en home has no trailing slash", as
   ]) {
     const p = { ...page, path, kind };
     for (const locale of ["vi", "en"]) {
-      const d = await decide(site, p, locale);
+      const d = await decide(
+        site,
+        { ...p, path: locale === "vi" ? canonical.slice(3) || "/" : path },
+        locale,
+      );
       assert.equal(d.canonicalPath, locale === "en" ? canonical : canonical.slice(3) || "/");
       assert.equal(d.indexable, true);
       assert.deepEqual(d.alternates, [
@@ -102,7 +120,7 @@ test("shared encoded slugs normalize without moving deployment basepaths into ca
     enContentAvailable: true,
   };
   assert.equal((await decide(site, p, "en")).canonicalPath, "/en/products/caf%C3%A9%20notes");
-  assert.equal((await decide(site, p, "vi")).canonicalPath, "/products/caf%C3%A9%20notes");
+  await assert.rejects(decide(site, p, "vi"), /locale/i);
   await assert.rejects(decide(site, { ...p, path: "/studio/en/products/paper" }, "en"), /path/i);
 });
 
@@ -120,7 +138,7 @@ test("English blog copies always canonicalize to VI; pagination identity is reta
     assert.equal(en.indexable, false);
     assert.deepEqual(en.alternates, []);
     assert.equal(meta(buildSeoHead(site, p, en), "robots"), "noindex, follow");
-    const vi = await decide(site, p, "vi");
+    const vi = await decide(site, { ...p, path: canonical }, "vi");
     assert.equal(vi.indexable, true, "VI blogs retain their approved baseline policy");
     assert.deepEqual(vi.alternates, []);
   }
@@ -223,7 +241,13 @@ test("opt-in VI heads obey the immutable approved-delta validator; omitted decis
     const d = await decide(configured, entry.page, "vi");
     const head = buildSeoHead(configured, entry.page, d);
     assert.equal(meta(head, "og:locale"), "vi_VN");
-    for (const node of head.jsonLd) assert.equal(node.inLanguage, "vi");
+    for (const node of head.jsonLd)
+      assert.equal(
+        node.inLanguage,
+        ["WebSite", "WebPage", "Article", "CollectionPage"].includes(node["@type"])
+          ? "vi"
+          : undefined,
+      );
     assertViIdentity(entry.response, renderSeoShell(baseline.shell, head));
   }
 });

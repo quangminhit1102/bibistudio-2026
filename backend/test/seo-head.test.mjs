@@ -73,10 +73,11 @@ test("explicit locale decisions align canonical, social and schema URLs without 
   assert.equal(schema(head, "Product").description, page.product.description);
   assert.equal(
     schema(head, "BreadcrumbList").itemListElement[0].item,
-    "https://example.test/en/products",
+    "https://example.test/products",
   );
   assert.equal(schema(head, "Organization")["@id"], "https://example.test/#organization");
-  for (const node of head.jsonLd) assert.equal(node.inLanguage, "en");
+  for (const node of head.jsonLd) assert.equal(node.inLanguage, undefined);
+  assert.deepEqual(schema(head, "Organization"), schema(buildSeoHead(site, page), "Organization"));
   assert.equal(JSON.stringify([configured, page, decision]), before);
   head.alternates[0].href = "changed";
   assert.equal(decision.alternates[0].href, "https://example.test/en/products/a");
@@ -110,11 +111,24 @@ test("localized home and listing schemas use localized URLs and selected strings
         image: undefined,
         title: "English title",
         description: "English description",
-        items: [{ name: "English product", url: "https://example.test/products/a" }],
+        items: [
+          {
+            name: "English product",
+            url: "https://example.test/products/a",
+            enContentAvailable: true,
+          },
+          { name: "Fallback", url: "/products/b" },
+        ],
       },
       decision,
     );
     assert.equal(schema(head, type).url, site.origin + path);
+    assert.equal(schema(head, type).inLanguage, "en");
+    if (kind === "products")
+      assert.equal(
+        schema(head, type).mainEntity.itemListElement[1].url,
+        "https://example.test/products/b",
+      );
     if (kind === "products")
       assert.deepEqual(schema(head, type).mainEntity.itemListElement[0], {
         "@type": "ListItem",

@@ -42,7 +42,6 @@ test("foundation path uses decoded complete segments and keeps the untouched que
   for (const [path, expected] of [
     ["/en", "/"],
     ["/en/", "/"],
-    ["/%65n/about", "/about"],
     ["/en/products/%70-000?x=%2F#toc", "/products/%70-000?x=%2F#toc"],
   ])
     assert.deepEqual(resolveFoundationPath(path, config), {
@@ -51,6 +50,8 @@ test("foundation path uses decoded complete segments and keeps the untouched que
       prefixed: true,
     });
   for (const path of [
+    "/%65n/about",
+    "/e%6e/about",
     "/en/admin",
     "/en/api-test",
     "/en/api",

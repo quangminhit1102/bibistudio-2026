@@ -22,6 +22,36 @@ vi.mock("@/platform/site", async (importOriginal) => {
   };
 });
 
+it("retains the original EN error and renders an untranslated fallback when both dictionaries fail", async () => {
+  const original = new Error("original EN failure");
+  const localeCache = createLocaleCache(async (locale) => {
+    throw locale === "en" ? original : new Error("default dictionary failure");
+  });
+  const router = getRouter({
+    localeCache,
+    history: createMemoryHistory({ initialEntries: ["/en/about"] }),
+  });
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await router.load();
+    expect(router.state.matches[0].error).toBe(original);
+    const ErrorComponent = Root.options.errorComponent as ComponentType<ErrorComponentProps>;
+    render(
+      <RouterContextProvider router={router}>
+        {createElement(ErrorComponent, {
+          error: original,
+          reset() {},
+          info: { componentStack: "" },
+        })}
+      </RouterContextProvider>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Unable to load this page");
+    expect(screen.queryByText("default dictionary failure")).not.toBeInTheDocument();
+  } finally {
+    errors.mockRestore();
+  }
+});
+
 it.each([false, true])(
   "renders a Start-style root error after EN loading fails (default preloaded: %s)",
   async (preloaded) => {
