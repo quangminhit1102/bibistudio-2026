@@ -48,13 +48,19 @@ test(
           },
         },
       ],
-      server: { host: "127.0.0.1", port: 0 },
+      server: { host: "127.0.0.1", port: 0, watch: null },
     });
     let browser;
     try {
       await server.listen();
       await server.warmupRequest("/src/main.tsx");
       await server.waitForRequestsIdle();
+      assert.equal(
+        Object.keys(server.watcher.getWatched()).length,
+        0,
+        "Startup must not watch concurrent fixture/config writes",
+      );
+      console.log("STARTUP_REPOSITORY_WATCHES", 0);
       browser = await chromium.launch({ headless: true });
       const page = await browser.newPage();
       page.setDefaultTimeout(60000);
