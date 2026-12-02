@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isPublicPagePath } from "../../backend/src/seo/model";
+import { isPublicPagePath } from "../../backend/src/seo/public-path";
 import {
   localizedHref,
   publicLinkOptions,

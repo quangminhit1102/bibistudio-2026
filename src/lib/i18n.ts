@@ -3,7 +3,7 @@ import { initReactI18next } from "react-i18next";
 import { loadLocaleResources, site } from "@/platform/site";
 import type { Messages } from "@/platform/site-contract";
 import type { Translate } from "./messages";
-import { isPublicPagePath } from "../../backend/src/seo/model";
+import { isPublicPagePath } from "../../backend/src/seo/public-path";
 
 export type LocaleCache = { get(locale: string): Promise<i18n> };
 

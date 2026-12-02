@@ -1,6 +1,6 @@
 import { site } from "@/platform/site";
 import type { SiteConfig } from "@/platform/site-contract";
-import { isPublicPagePath } from "../../backend/src/seo/model";
+import { isPublicPagePath } from "../../backend/src/seo/public-path";
 
 export function resolveLocale(
   param: string | undefined,

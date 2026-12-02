@@ -1,4 +1,5 @@
-import { isPublicPagePath, type HeadModel } from "./model";
+import type { HeadModel } from "./model";
+import { isPublicPagePath } from "./public-path";
 
 type FoundationLocales = { defaultLocale: string; locales: string[] };
 
