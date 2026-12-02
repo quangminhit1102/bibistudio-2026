@@ -1,0 +1,3 @@
+ALTER TABLE products
+  ADD COLUMN seo_title_en VARCHAR(100) NOT NULL DEFAULT '',
+  ADD COLUMN seo_description_en VARCHAR(320) NOT NULL DEFAULT '';

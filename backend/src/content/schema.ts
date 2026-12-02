@@ -24,6 +24,7 @@ const versionStepCounts = new Map<number, number>([
   [2, 3],
   [3, 3],
   [4, 2],
+  [5, 1],
 ]);
 
 export interface ContentSchemaStatus {
@@ -51,13 +52,13 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   const names = (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort();
   if (
     names.join() !==
-    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql"
+    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql"
   )
     throw new Error("Unknown content migration assets");
   const files = await Promise.all(
     names.map(async (name) => ({ name, sql: await readFile(join(directory, name), "utf8") })),
   );
-  const [first, second, third, fourth] = files;
+  const [first, second, third, fourth, fifth] = files;
 
   const firstStatements = first.sql
     .split(";")
@@ -104,6 +105,16 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   if (!/^CREATE TABLE stock_movements /.test(fourthStatements[1]))
     throw new Error("Invalid content DDL assets");
 
+  const fifthStatements = fifth.sql
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (
+    fifthStatements.length !== 1 ||
+    !/^ALTER TABLE products\s+ADD COLUMN /.test(fifthStatements[0])
+  )
+    throw new Error("Invalid content DDL assets");
+
   return [
     {
       version: 1,
@@ -132,7 +143,7 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
         { sql: thirdStatements[1], target: "product_categories", create: false },
         { sql: thirdStatements[2], target: "products", create: false },
       ],
-      verifyTargets: ["product_types", "product_categories", "products"],
+      verifyTargets: ["product_types", "product_categories"],
     },
     {
       version: 4,
@@ -143,6 +154,13 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
         { sql: fourthStatements[1], target: "stock_movements", create: true },
       ],
       verifyTargets: ["customers", "stock_movements"],
+    },
+    {
+      version: 5,
+      name: fifth.name,
+      checksum: digest(fifth.sql),
+      steps: [{ sql: fifthStatements[0], target: "products", create: false }],
+      verifyTargets: ["products"],
     },
   ];
 }

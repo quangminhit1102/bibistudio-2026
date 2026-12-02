@@ -483,6 +483,12 @@ Migration nội dung thứ tư (`004_customers_inventory.sql`) chỉ thêm `cust
 
 Script bootstrap pin SHA và SHA256SUMS sẽ được tạo sau merge; bước cập nhật tài liệu này không tạo hoặc chạy bootstrap. Rollback dùng release trước đó có hỗ trợ schema mới hơn một bước; rollback không gỡ các bảng/cột mới.
 
+Migration nội dung thứ năm (`005_product_seo_en.sql`) chỉ thêm hai cột `products.seo_title_en VARCHAR(100) NOT NULL DEFAULT ''` và `products.seo_description_en VARCHAR(320) NOT NULL DEFAULT ''` trong một ALTER; không dịch/backfill dữ liệu, không sửa tên/mô tả/SEO tiếng Việt, tồn kho hay số lượng đã giữ chỗ. Ledger thêm version 5 với một bước; capability nội dung và manifest vẫn là version 8. Hash DDL cuối của `products` thuộc migration 5; checksum và lịch sử 001–004 không đổi.
+
+Trước release mang 005, người vận hành phải bootstrap lại deploy tools từ merge commit có `ops/content-metadata.cjs` nhận đủ năm file và kiểm tra SHA/checksum như quy trình trên; chưa thực hiện bước này trên hosting. Luồng release hiện có yêu cầu paired backup DB + private assets đã xác minh trước `content-migrate`, sau đó `content-status` phải trả `complete`, capability 8 và đủ năm checksum khớp manifest trước khi seed/activation. Không chạy DDL trên request API. Thay đổi này chỉ kiểm chứng trên DB test cô lập, chưa migrate production.
+
+Nếu ALTER bị gián đoạn hoặc ledger `dirty`, dừng activation để kiểm tra DDL và paired backup; không tự reset ledger, đoán số bước hoặc tự bật `resumeDirty`. Không thêm cờ CLI recovery. Rollback ứng dụng không down-migrate và không xóa hai cột EN; dùng release trước có hỗ trợ ledger mới hơn đã hoàn tất, giữ paired backup cùng release tương ứng nếu cần phục hồi cả DB/private assets. Không dùng migration của release cũ để sửa DB có lịch sử mới hơn.
+
 ## 7. Staging đang tắt và cách bật lại
 
 Staging hosting cũ vẫn được giữ tại `/home/vhplasti/staging.bibistudio.vn`, release root `/home/vhplasti/bibi-deploy/staging`. Hostname tạm `bibi-staging.103-130-217-103.sslip.io` đã dùng được DNS/HTTPS; domain `staging.bibistudio.vn` chưa resolve DNS công khai khi nghiệm thu. Staging không thuộc luồng phát hành hiện tại.
