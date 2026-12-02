@@ -54,7 +54,7 @@ describe("optional public locale routing", () => {
     try {
       const router = routerAt("/unknown");
       await router.load();
-      expect(router.state.matches[0].links?.find(link => link.rel === "canonical")?.href).toBe(site.url + "/unknown");
+      expect(router.state.matches[0].links?.find(link => link?.rel === "canonical")?.href).toBe(site.url + "/unknown");
     } finally {
       window.history.replaceState({}, "", previous);
     }
