@@ -1,8 +1,8 @@
 // src/lib/seo.ts
 // Centralized SEO configuration & Structured Data (JSON-LD) generators.
 
-import { site, messages } from "@/platform/site";
-import { siteUrl } from "@/platform/site-contract";
+import { site } from "@/platform/site";
+import { siteUrl, messageKeys } from "@/platform/site-contract";
 import {
   buildSeoHead,
   type HeadModel,
@@ -20,7 +20,7 @@ import {
 import type { PostView } from "./content-adapter";
 import type { PublicProductShape } from "./content-api";
 import { resolveSeo } from "./content-seo";
-import { t } from "./messages";
+import { t, type Translate } from "./messages";
 
 export const SITE_URL = site.url;
 export const SITE_NAME = site.name;
@@ -34,41 +34,43 @@ const staticKeys = {
   "/contact": ["contact.title", "contact.description"],
 } as const;
 
-export const seoSite: SeoSite = {
-  origin: site.url,
-  name: site.name,
-  description: site.seo.description,
-  locale: site.defaultLocale,
-  titleSuffix: site.seo.titleSuffix,
-  messages: { ...messages },
-  ...(site.seo.logo ? { logo: site.seo.logo } : {}),
-  ...(site.seo.ogImage ? { ogImage: site.seo.ogImage } : {}),
-  contactPoint: {
-    "@type": "ContactPoint",
-    telephone: site.contact.phoneInternational ?? site.contact.phone,
-    contactType: "customer service",
-    email: site.contact.email,
-    availableLanguage: [...site.locales],
-  },
-  sameAs: site.contact.social.map((item) => item.href),
-  ...(site.seo.googleSiteVerification
-    ? { googleSiteVerification: site.seo.googleSiteVerification }
-    : {}),
-  staticPages: Object.fromEntries(
-    Object.entries(staticKeys).map(([path, [title, description]]) => [
-      path,
-      {
-        title: t(title),
-        description: t(description),
-        ...(site.seo.pageImages?.[path as keyof typeof staticKeys]
-          ? { image: site.seo.pageImages[path as keyof typeof staticKeys] }
-          : {}),
-      },
-    ]),
-  ) as SeoSite["staticPages"],
-  notFound: { title: t("notFound.metaTitle"), description: site.seo.description },
-  imageOverrides: {},
-};
+export function getSeoSite(translate: Translate = t): SeoSite {
+  return {
+    origin: site.url,
+    name: site.name,
+    description: site.seo.description,
+    locale: site.defaultLocale,
+    titleSuffix: site.seo.titleSuffix,
+    messages: Object.fromEntries(messageKeys.map((key) => [key, translate(key)])),
+    ...(site.seo.logo ? { logo: site.seo.logo } : {}),
+    ...(site.seo.ogImage ? { ogImage: site.seo.ogImage } : {}),
+    contactPoint: {
+      "@type": "ContactPoint",
+      telephone: site.contact.phoneInternational ?? site.contact.phone,
+      contactType: "customer service",
+      email: site.contact.email,
+      availableLanguage: [...site.locales],
+    },
+    sameAs: site.contact.social.map((item) => item.href),
+    ...(site.seo.googleSiteVerification
+      ? { googleSiteVerification: site.seo.googleSiteVerification }
+      : {}),
+    staticPages: Object.fromEntries(
+      Object.entries(staticKeys).map(([path, [title, description]]) => [
+        path,
+        {
+          title: translate(title),
+          description: translate(description),
+          ...(site.seo.pageImages?.[path as keyof typeof staticKeys]
+            ? { image: site.seo.pageImages[path as keyof typeof staticKeys] }
+            : {}),
+        },
+      ]),
+    ) as SeoSite["staticPages"],
+    notFound: { title: translate("notFound.metaTitle"), description: site.seo.description },
+    imageOverrides: {},
+  };
+}
 
 export function toRouteHead(head: HeadModel): {
   meta: Record<string, string>[];
@@ -90,17 +92,21 @@ export function toRouteHead(head: HeadModel): {
   };
 }
 
-function pageHead(page: SeoPage) {
-  return toRouteHead(buildSeoHead(seoSite, page));
+export type RouteHead = ReturnType<typeof toRouteHead>;
+
+function pageHead(page: SeoPage, translate: Translate): RouteHead {
+  return toRouteHead(buildSeoHead(getSeoSite(translate), page));
 }
 
-export function notFoundHead(path = "/", title = seoSite.notFound.title) {
+export function notFoundHead(path = "/", title?: string, translate: Translate = t): RouteHead {
+  const seoSite = getSeoSite(translate);
+  title ??= seoSite.notFound.title;
   const page: SeoPage = { kind: "notFound", path, ...seoSite.notFound, title, breadcrumbs: [] };
   try {
-    return pageHead(page);
+    return pageHead(page, translate);
   } catch (error) {
     if (!(error instanceof Error) || error.message !== "Invalid SEO path") throw error;
-    return pageHead({ ...page, path: "/" });
+    return pageHead({ ...page, path: "/" }, translate);
   }
 }
 
@@ -116,7 +122,9 @@ export function staticHead(
   products: Product[] = [],
   posts: PostView[] = [],
   page = 1,
-) {
+  translate: Translate = t,
+): RouteHead {
+  const seoSite = getSeoSite(translate);
   const kinds = {
     "/": "home",
     "/products": "products",
@@ -134,33 +142,40 @@ export function staticHead(
             url: "/collections/" + encodeURIComponent(c.slug),
           }))
         : posts.map((p) => ({ name: p.title, url: "/blog/" + encodeURIComponent(p.slug) }));
-  return pageHead({
-    kind: kinds[path],
-    path: path === "/blog" && page > 1 ? "/blog?page=" + page : path,
-    title: seoSite.staticPages[path].title,
-    description: seoSite.staticPages[path].description,
-    breadcrumbs: [],
-    items,
-  });
+  return pageHead(
+    {
+      kind: kinds[path],
+      path: path === "/blog" && page > 1 ? "/blog?page=" + page : path,
+      title: seoSite.staticPages[path].title,
+      description: seoSite.staticPages[path].description,
+      breadcrumbs: [],
+      items,
+    },
+    translate,
+  );
 }
 
-export function typeHead(typeId: string, products: Product[]) {
+export function typeHead(typeId: string, products: Product[], translate: Translate = t): RouteHead {
   const type = getProductType(typeId);
-  return pageHead({
-    kind: "productType",
-    path: "/products/" + encodeURIComponent(type.slug),
-    title: tx(type.plural) + site.seo.titleSuffix,
-    description: tx(type.tagline),
-    image: getProductTypeSeoImage(typeId),
-    breadcrumbs: [],
-    items: productItems(products.filter((p) => p.productType === type.id)),
-  });
+  return pageHead(
+    {
+      kind: "productType",
+      path: "/products/" + encodeURIComponent(type.slug),
+      title: tx(type.plural) + site.seo.titleSuffix,
+      description: tx(type.tagline),
+      image: getProductTypeSeoImage(typeId),
+      breadcrumbs: [],
+      items: productItems(products.filter((p) => p.productType === type.id)),
+    },
+    translate,
+  );
 }
 
 export function productHead(
   product: Product,
   seo: Pick<PublicProductShape, "seo_title" | "seo_description"> | null,
-) {
+  translate: Translate = t,
+): RouteHead {
   const type = getProductType(product.productType);
   const path = "/products/" + encodeURIComponent(product.slug);
   const description = tx(product.description);
@@ -170,46 +185,57 @@ export function productHead(
     title: `${tx(product.name)} · ${tx(type.name)}${site.seo.titleSuffix}`,
     shortDescription: description,
   });
-  return pageHead({
-    kind: "product",
-    path,
-    ...resolved,
-    image: product.images[0],
-    breadcrumbs: [
-      { name: t("products.heading"), url: "/products" },
-      ...(getProductTypeBySlug(type.slug)
-        ? [{ name: tx(type.plural), url: "/products/" + encodeURIComponent(type.slug) }]
-        : []),
-      { name: tx(product.name), url: path },
-    ],
-    product: {
-      name: tx(product.name),
-      category: tx(type.name),
-      description,
-      images: getProduct(product.slug) ? product.images.slice(0, 1) : [...product.images],
+  return pageHead(
+    {
+      kind: "product",
+      path,
+      ...resolved,
+      image: product.images[0],
+      breadcrumbs: [
+        { name: translate("products.heading"), url: "/products" },
+        ...(getProductTypeBySlug(type.slug)
+          ? [{ name: tx(type.plural), url: "/products/" + encodeURIComponent(type.slug) }]
+          : []),
+        { name: tx(product.name), url: path },
+      ],
+      product: {
+        name: tx(product.name),
+        category: tx(type.name),
+        description,
+        images: getProduct(product.slug) ? product.images.slice(0, 1) : [...product.images],
+      },
     },
-  });
+    translate,
+  );
 }
 
-export function collectionHead(id: string, products: Product[]) {
+export function collectionHead(
+  id: string,
+  products: Product[],
+  translate: Translate = t,
+): RouteHead {
   const collection = getCollectionBySlug(id);
-  if (!collection) return notFoundHead("/collections/" + encodeURIComponent(id));
+  if (!collection)
+    return notFoundHead("/collections/" + encodeURIComponent(id), undefined, translate);
   const path = "/collections/" + encodeURIComponent(collection.slug);
-  return pageHead({
-    kind: "collection",
-    path,
-    title: t("collection.metaTitle", { name: tx(collection.name) }),
-    description: tx(collection.intro),
-    image: collection.image,
-    breadcrumbs: [
-      { name: t("nav.collections"), url: "/collections" },
-      { name: tx(collection.name), url: path },
-    ],
-    items: productItems(products.filter((p) => p.collection === collection.id)),
-  });
+  return pageHead(
+    {
+      kind: "collection",
+      path,
+      title: translate("collection.metaTitle", { name: tx(collection.name) }),
+      description: tx(collection.intro),
+      image: collection.image,
+      breadcrumbs: [
+        { name: translate("nav.collections"), url: "/collections" },
+        { name: tx(collection.name), url: path },
+      ],
+      items: productItems(products.filter((p) => p.collection === collection.id)),
+    },
+    translate,
+  );
 }
 
-export function postHead(post: PostView) {
+export function postHead(post: PostView, translate: Translate = t): RouteHead {
   const path = "/blog/" + encodeURIComponent(post.slug);
   const date = new Date(post.date.includes(" ") ? post.date.replace(" ", "T") + "Z" : post.date);
   const resolved = resolveSeo({
@@ -218,22 +244,25 @@ export function postHead(post: PostView) {
     title: post.title + site.seo.titleSuffix,
     excerpt: post.excerpt,
   });
-  return pageHead({
-    kind: "article",
-    path,
-    ...resolved,
-    image: post.coverImage,
-    breadcrumbs: [
-      { name: t("nav.journal"), url: "/blog" },
-      { name: post.title, url: path },
-    ],
-    article: {
-      headline: post.title,
-      author: post.author || site.name,
-      authorType: post.authorType,
-      datePublished: Number.isFinite(+date) ? date.toISOString() : undefined,
+  return pageHead(
+    {
+      kind: "article",
+      path,
+      ...resolved,
+      image: post.coverImage,
+      breadcrumbs: [
+        { name: translate("nav.journal"), url: "/blog" },
+        { name: post.title, url: path },
+      ],
+      article: {
+        headline: post.title,
+        author: post.author || site.name,
+        authorType: post.authorType,
+        datePublished: Number.isFinite(+date) ? date.toISOString() : undefined,
+      },
     },
-  });
+    translate,
+  );
 }
 
 export function buildOrganizationSchema() {

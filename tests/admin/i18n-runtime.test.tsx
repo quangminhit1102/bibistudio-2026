@@ -1,0 +1,165 @@
+import { memo, useState } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
+import { describe, expect, it, vi } from "vitest";
+import { createLocaleCache, translatorFor } from "@/lib/i18n";
+import { useSiteTranslation } from "@/lib/use-site-translation";
+import { loadLocaleResources, site } from "@/platform/site";
+import { LocaleStartup } from "@/components/locale-startup";
+import { bootstrapLocale } from "@/lib/i18n";
+import { bindCompatibilityTranslator, t } from "@/lib/messages";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { getSeoSite } from "@/lib/seo";
+
+describe("isolated locale runtime", () => {
+  it("keeps separate router/head contexts and never binds a completed prefetch", async () => {
+    const base = await loadLocaleResources("vi");
+    const cache = createLocaleCache(async (locale) => ({
+      ...base,
+      "home.title": locale === "en" ? "English head" : base["home.title"],
+    }));
+    const viInstance = await cache.get("vi");
+    const before = t("home.title");
+    const en = await cache.get("en");
+    expect(t("home.title")).toBe(before);
+    const { getRouter } = await import("@/router");
+    const get = vi.spyOn(cache, "get");
+    const routers = [viInstance, en].map((initialI18n) =>
+      getRouter({
+        history: createMemoryHistory({ initialEntries: ["/about"] }),
+        localeCache: cache,
+        initialI18n,
+      }),
+    );
+    await Promise.all(routers.map((router) => router.load()));
+    expect(get).not.toHaveBeenCalled();
+    expect(routers[0].state.matches.at(-1)?.context.i18n).toBe(viInstance);
+    expect(routers[1].state.matches.at(-1)?.context.i18n).toBe(en);
+    expect(getSeoSite(translatorFor(en)).staticPages["/"].title).toBe("English head");
+    expect(getSeoSite(translatorFor(viInstance)).staticPages["/"].title).toBe(base["home.title"]);
+    expect(t("home.title")).toBe(before);
+    const unbootstrapped = getRouter({
+      history: createMemoryHistory({ initialEntries: ["/about"] }),
+      localeCache: cache,
+    });
+    await unbootstrapped.load();
+    expect(get).toHaveBeenCalledExactlyOnceWith(site.defaultLocale);
+  });
+  it("selects only configured public locale URLs, not admin/invalid routes", () => {
+    expect(bootstrapLocale("/vi/about")).toBe("vi");
+    expect(bootstrapLocale("/en/admin")).toBe("vi");
+    expect(bootstrapLocale("/en/api-test")).toBe("vi");
+    expect(bootstrapLocale("/xx/about")).toBe("vi");
+    expect(bootstrapLocale("/en/about/extra")).toBe("vi");
+    expect(bootstrapLocale("/en/about")).toBe(
+      site.locales.includes("en") ? "en" : site.defaultLocale,
+    );
+    expect(bootstrapLocale("/mount/en/products/item", "/mount/")).toBe(
+      site.locales.includes("en") ? "en" : site.defaultLocale,
+    );
+  });
+  it("shows a retryable resource boundary and ignores a superseded initialization", async () => {
+    const base = await loadLocaleResources("vi");
+    const load = vi.fn(async () => base).mockRejectedValueOnce(new Error("resource offline"));
+    const cache = createLocaleCache(load);
+    const initialize = async () => <p>{translatorFor(await cache.get("vi"))("nav.home")}</p>;
+    const view = render(<LocaleStartup initialize={initialize} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("resource offline");
+    fireEvent.click(screen.getByRole("button"));
+    expect(await screen.findByText("Trang chủ")).toBeInTheDocument();
+    view.unmount();
+    let finish!: () => void;
+    const slow = (isCurrent: () => boolean) =>
+      new Promise<null>((resolve) => {
+        finish = () => {
+          if (isCurrent()) bindCompatibilityTranslator(() => "STALE");
+          resolve(null);
+        };
+      });
+    const stale = render(<LocaleStartup initialize={slow} />);
+    stale.rerender(<LocaleStartup initialize={async () => <p>Current</p>} />);
+    await screen.findByText("Current");
+    finish();
+    expect(t("nav.home")).not.toBe("STALE");
+  });
+  it("initializes only the requested effective dictionary and deduplicates in-flight loads", async () => {
+    const load = vi.fn(async (locale: string) => {
+      const base = await loadLocaleResources("vi");
+      return locale === "en" ? { ...base, "nav.home": "Home" } : base;
+    });
+    const cache = createLocaleCache(load);
+    const first = cache.get("vi");
+    expect(cache.get("vi")).toBe(first);
+    const instance = await first;
+    expect(load.mock.calls).toEqual([["vi"]]);
+    expect(instance.languages).toEqual(["vi"]);
+    expect(translatorFor(instance)("nav.home")).toBe("Trang chủ");
+    const en = await cache.get("en");
+    expect(translatorFor(en)("nav.home")).toBe("Home");
+    expect(translatorFor(en)("nav.contact")).toBe(translatorFor(instance)("nav.contact"));
+    expect(instance.language).toBe("vi");
+  });
+
+  it("rejects failed resource loads and permits an explicit retry", async () => {
+    const load = vi.fn(loadLocaleResources).mockRejectedValueOnce(new Error("resource offline"));
+    const cache = createLocaleCache(load);
+    await expect(cache.get("vi")).rejects.toThrow("resource offline");
+    expect(translatorFor(await cache.get("vi"))("nav.home")).toBe("Trang chủ");
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("updates memoized descendants without remounting state and isolates sibling providers", async () => {
+    const cache = createLocaleCache(async (locale) => {
+      const base = await loadLocaleResources("vi");
+      return locale === "en" ? { ...base, "nav.home": "Home" } : base;
+    });
+    const viInstance = await cache.get("vi");
+    const en = await cache.get("en");
+    const Label = memo(function Label() {
+      const t = useSiteTranslation();
+      const [count, setCount] = useState(0);
+      return (
+        <button onClick={() => setCount(count + 1)}>
+          {t("nav.home")} {count}
+        </button>
+      );
+    });
+    const view = (active: typeof en) => (
+      <>
+        <I18nextProvider i18n={active}>
+          <Label />
+        </I18nextProvider>
+        <I18nextProvider i18n={viInstance}>
+          <Label />
+        </I18nextProvider>
+      </>
+    );
+    const { rerender } = render(view(viInstance));
+    fireEvent.click(screen.getAllByRole("button")[0]);
+    rerender(view(en));
+    expect(screen.getByText("Home 1")).toBeInTheDocument();
+    expect(screen.getByText("Trang chủ 0")).toBeInTheDocument();
+  });
+
+  it("preserves fill semantics through i18next", async () => {
+    const base = await loadLocaleResources("vi");
+    const instance = await createLocaleCache(async () => ({
+      ...base,
+      "gallery.image": "{count}/{count} {unknown} {name}",
+    })).get("vi");
+    expect(
+      translatorFor(instance)("gallery.image", { count: 0, name: "<b>{brand}</b>", brand: "X" }),
+    ).toBe("0/0 {unknown} <b>{brand}</b>");
+    const Label = () => {
+      const t = useSiteTranslation();
+      return <p>{t("gallery.image", { count: 0, name: "<b>{brand}</b>", brand: "X" })}</p>;
+    };
+    const { container } = render(
+      <I18nextProvider i18n={instance}>
+        <Label />
+      </I18nextProvider>,
+    );
+    expect(container.querySelector("b")).toBeNull();
+    expect(container.textContent).toBe("0/0 {unknown} <b>{brand}</b>");
+  });
+});

@@ -3,12 +3,13 @@ import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAllProducts, tx } from "@/data/catalogue";
 import { getProductType, useTaxonomy } from "@/lib/catalogue-taxonomy";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
 
 /** Search icon that opens a full-screen overlay listing matching products with thumbnails. */
 export function QuickSearch({ className = "" }: { className?: string }) {
+  const t = useSiteTranslation();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);

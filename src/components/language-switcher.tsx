@@ -2,7 +2,7 @@
 // Simple language selector dropdown with flag icons. Vietnamese is active; English is shown as "coming soon".
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check } from "lucide-react";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export type Language = "vi" | "en";
 
@@ -50,6 +50,7 @@ const languages = [
 ];
 
 export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) {
+  const t = useSiteTranslation();
   const [open, setOpen] = useState(false);
   const [lang] = useState<Language>("vi");
   const containerRef = useRef<HTMLDivElement>(null);

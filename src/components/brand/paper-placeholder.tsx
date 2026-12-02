@@ -1,4 +1,4 @@
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { site } from "@/platform/site";
 
 // Branded neutral placeholder used whenever a product/collection image is missing.
@@ -13,6 +13,7 @@ export function PaperPlaceholder({
   size?: string;
   className?: string;
 }) {
+  const t = useSiteTranslation();
   return (
     <div
       className={`paper-texture flex w-full flex-col items-center justify-center gap-2 text-center ${className}`}

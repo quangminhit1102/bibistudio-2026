@@ -8,19 +8,12 @@ import { telHref } from "@/lib/site-contact";
 import { BrandLogo, site } from "@/platform/site";
 import { tx } from "@/data/catalogue";
 import { useTaxonomy } from "@/lib/catalogue-taxonomy";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 type Mega = "products" | "collections";
-const nav: { to: string; label: string; mega?: Mega }[] = [
-  { to: "/", label: t("nav.home") },
-  { to: "/products", label: t("nav.products"), mega: "products" },
-  { to: "/collections", label: t("nav.collections"), mega: "collections" },
-  { to: "/blog", label: t("nav.journal") },
-  { to: "/about", label: t("nav.about") },
-  { to: "/contact", label: t("nav.contact") },
-];
 
 function MegaPanel({ kind, onDone }: { kind: Mega; onDone: () => void }) {
+  const t = useSiteTranslation();
   const { productTypes, collections } = useTaxonomy();
   const items =
     kind === "products"
@@ -56,6 +49,15 @@ function MegaPanel({ kind, onDone }: { kind: Mega; onDone: () => void }) {
 }
 
 export function SiteHeader() {
+  const t = useSiteTranslation();
+  const nav: { to: string; label: string; mega?: Mega }[] = [
+    { to: "/", label: t("nav.home") },
+    { to: "/products", label: t("nav.products"), mega: "products" },
+    { to: "/collections", label: t("nav.collections"), mega: "collections" },
+    { to: "/blog", label: t("nav.journal") },
+    { to: "/about", label: t("nav.about") },
+    { to: "/contact", label: t("nav.contact") },
+  ];
   const [open, setOpen] = useState(false);
   const [mega, setMega] = useState<Mega | null>(null);
   return (

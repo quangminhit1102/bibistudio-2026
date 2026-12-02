@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { Mail, Phone } from "lucide-react";
 import { mailHref, telHref } from "@/lib/site-contact";
 import { site } from "@/platform/site";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export function ContactLinks({ className = "" }: { className?: string }) {
+  const t = useSiteTranslation();
   const items = [
     {
       label: t("contact.phone"),
@@ -39,6 +40,7 @@ export function ContactLinks({ className = "" }: { className?: string }) {
 }
 
 export function ContactBand() {
+  const t = useSiteTranslation();
   return (
     <section className="paper-texture">
       <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-20 sm:px-6 md:grid-cols-[1.2fr_1fr] md:items-end md:py-32 lg:px-12">

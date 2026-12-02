@@ -4,7 +4,7 @@ import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { root } from "./runtime.mjs";
 import { createSite } from "./new-site.mjs";
-import { loadSiteConfig } from "./site-html.mjs";
+import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
 
 test("a site created from the blank one loads from its new folder", async () => {
   const folder = `.superpowers/new-site-test-${process.pid}/deep/site`;
@@ -14,10 +14,9 @@ test("a site created from the blank one loads from its new folder", async () => 
     const tsconfig = JSON.parse(await readFile(join(target, "tsconfig.json"), "utf8"));
     assert.equal(tsconfig.extends, "../../../../tsconfig.json");
     assert.deepEqual(tsconfig.compilerOptions.paths["@/*"], ["../../../../src/*"]);
-    assert.match(
-      await readFile(join(target, "messages/vi.ts"), "utf8"),
-      /from "\.\.\/site\.config\.ts"/,
-    );
+    const resources = JSON.parse(await readFile(join(target, "locales/vi.json"), "utf8"));
+    assert.deepEqual(Object.keys(resources), Object.keys(await loadSiteMessages(target)));
+    assert.equal(resources["header.home"], "{siteName} — Trang chủ");
     await assert.rejects(createSite(folder), /already exists/);
   } finally {
     await rm(join(root, `.superpowers/new-site-test-${process.pid}`), {

@@ -1,3 +1,4 @@
+import { translatorFor } from "@/lib/i18n";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=journal";
@@ -11,25 +12,33 @@ import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-ada
 import { renderArticle, slugifyHeading, type TocItem } from "@/lib/content-html";
 import { LazyImage } from "@/components/ui/lazy-image";
 import { postHead, notFoundHead } from "@/lib/seo";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export const Route = createFileRoute("/blog/$slug")({
-  loader: async ({ params }) => {
+  loader: async ({ params, context }) => {
     const source = pickSource(await findPublicPost(params.slug), () => getBlogPost(params.slug));
     if (!source) throw notFound();
     return {
-      post: source.from === "api" ? toPublicPost(source.value) : staticPostToView(source.value),
+      post:
+        source.from === "api"
+          ? toPublicPost(source.value, translatorFor(context.i18n))
+          : staticPostToView(source.value),
     };
   },
-  head: ({ params, loaderData }) =>
+  head: ({ params, loaderData, match: { context } }) =>
     loaderData
-      ? postHead(loaderData.post)
-      : notFoundHead("/blog/" + encodeURIComponent(params.slug), t("blog.notFoundMetaTitle")),
+      ? postHead(loaderData.post, translatorFor(context.i18n))
+      : notFoundHead(
+          "/blog/" + encodeURIComponent(params.slug),
+          translatorFor(context.i18n)("blog.notFoundMetaTitle"),
+          translatorFor(context.i18n),
+        ),
   notFoundComponent: PostNotFound,
   component: PostPage,
 });
 
 function PostNotFound() {
+  const t = useSiteTranslation();
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
@@ -58,6 +67,7 @@ function formatDate(iso: string) {
 const proseClasses = "article-body";
 
 function Toc({ toc }: { toc: TocItem[] }) {
+  const t = useSiteTranslation();
   return (
     <nav
       aria-label={t("blog.toc")}
@@ -93,6 +103,7 @@ function PostPage() {
 }
 
 function PostContent() {
+  const t = useSiteTranslation();
   const { post }: { post: PostView } = Route.useLoaderData();
 
   const article = useMemo(

@@ -1,8 +1,14 @@
 // Texts of the public interface, read from the active site.
-import { messages } from "@/platform/site";
 import type { MessageKey } from "@/platform/site-contract";
 
-type Values = Record<string, string | number>;
+export type Values = Record<string, string | number>;
+export type Translate = (key: MessageKey, values?: Values) => string;
+
+let committedTranslator: Translate | undefined;
+
+export function bindCompatibilityTranslator(translate: Translate): void {
+  committedTranslator = translate;
+}
 
 /** Replaces each `{name}` that has a value; a placeholder without one is kept. */
 export function fill(text: string, values: Values = {}): string {
@@ -11,4 +17,7 @@ export function fill(text: string, values: Values = {}): string {
   );
 }
 
-export const t = (key: MessageKey, values?: Values): string => fill(messages[key], values);
+export const t: Translate = (key, values) => {
+  if (!committedTranslator) throw new Error("Site translations are not initialized");
+  return committedTranslator(key, values);
+};

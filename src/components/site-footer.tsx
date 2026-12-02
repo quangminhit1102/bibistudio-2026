@@ -4,7 +4,7 @@ import { ArrowUpRight, MapPin } from "lucide-react";
 import { Reveal } from "./brand/reveal";
 import { tx } from "@/data/catalogue";
 import { useTaxonomy } from "@/lib/catalogue-taxonomy";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { mailHref, siteLocation, telHref } from "@/lib/site-contact";
 import { BrandLogo, site } from "@/platform/site";
 
@@ -26,6 +26,7 @@ function Col({ title, children, delay = 0 }: { title: string; children: React.Re
 const linkCls = "group inline-flex items-center gap-1.5 text-[14px] text-foreground/80 transition hover:translate-x-1 hover:text-foreground";
 
 export function SiteFooter() {
+  const t = useSiteTranslation();
   const { productTypes, collections } = useTaxonomy();
   return (
     <footer className="relative overflow-hidden border-t border-border bg-background">

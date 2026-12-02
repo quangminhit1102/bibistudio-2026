@@ -1,3 +1,4 @@
+import { translatorFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { getAllProducts, type Product } from "@/data/catalogue";
 import { loadTaxonomy } from "@/lib/catalogue-taxonomy";
@@ -11,7 +12,8 @@ export const Route = createFileRoute("/")({
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
-  head: () => staticHead("/"),
+  head: ({ match: { context } }) =>
+    staticHead("/", undefined, undefined, undefined, translatorFor(context.i18n)),
   component: Home,
 });
 

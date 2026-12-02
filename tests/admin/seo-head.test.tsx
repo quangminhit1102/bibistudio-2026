@@ -1,9 +1,10 @@
+import { createLocaleCache } from "@/lib/i18n";
 import { expect, it, vi } from "vitest";
 import * as sharedModel from "../../backend/src/seo/model";
 import { buildSeoHead } from "../../backend/src/seo/model";
 import { makeSeoSite } from "../../scripts/seo-site.mjs";
-import { site, messages } from "@/platform/site";
-import { seoSite, toRouteHead, notFoundHead } from "@/lib/seo";
+import { site, loadLocaleResources } from "@/platform/site";
+import { getSeoSite, toRouteHead, notFoundHead } from "@/lib/seo";
 import { Route as Home } from "@/routes/index";
 import { Route as Products } from "@/routes/products.index";
 import { Route as Detail } from "@/routes/products.$slug";
@@ -21,13 +22,17 @@ import { staticPostToView, toPublicPost } from "@/lib/content-adapter";
 import { paginate } from "@/data/pagination";
 import { t } from "@/lib/messages";
 
+const seoSite = getSeoSite();
+const match = { context: { i18n: await createLocaleCache().get(site.defaultLocale) } };
+const messages = await loadLocaleResources(site.defaultLocale);
+
 it("retains the original route-specific missing tab titles and only catches path errors", async () => {
   for (const [route, title] of [
     [Post, t("blog.notFoundMetaTitle")],
     [Detail, t("notFound.metaTitle")],
     [Collection, t("notFound.metaTitle")],
   ] as const) {
-    const head = await route.options.head!({ params: { slug: "missing" } } as never);
+    const head = await route.options.head!({ match, params: { slug: "missing" } } as never);
     expect(head?.meta).toContainEqual({ title });
   }
   expect(notFoundHead("/../bad").links[0].href).toBe(site.url + "/");
@@ -45,6 +50,7 @@ it("replaces the global missing-route head, not the root's UI or asset links", a
   const previous = window.location.href;
   window.history.replaceState(null, "", "/missing");
   const head = await Root.options.head!({
+    match,
     matches: [{ _notFound: true, params: { "**": "missing" } }],
   } as never);
   window.history.replaceState(null, "", previous);
@@ -55,15 +61,15 @@ it("replaces the global missing-route head, not the root's UI or asset links", a
 it("empty listing and missing detail heads stay valid without mutating loader data", async () => {
   const input = Object.freeze([...getAllProducts()]);
   const original = [...input];
-  await Products.options.head!({ loaderData: { products: input } } as never);
+  await Products.options.head!({ match, loaderData: { products: input } } as never);
   expect(input).toEqual(original);
-  const empty = await Products.options.head!({ loaderData: { products: [] } } as never);
+  const empty = await Products.options.head!({ match, loaderData: { products: [] } } as never);
   const schemas = (empty?.scripts ?? []).map((script) => JSON.parse(String(script.children)));
   expect(
     schemas.find((schema) => schema["@type"] === "CollectionPage").mainEntity.numberOfItems,
   ).toBe(0);
   for (const route of [Detail, Collection, Post]) {
-    const head = await route.options.head!({ params: { slug: "missing" } } as never);
+    const head = await route.options.head!({ match, params: { slug: "missing" } } as never);
     expect(head?.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
   }
 });
@@ -75,6 +81,7 @@ it("normalizes the active site exactly like the server snapshot, without image o
 it("keeps the article's staff author rather than the root brand metadata", async () => {
   const post = { ...staticPostToView(getAllBlogPosts()[0]), author: "Staff Writer" };
   const head = await Post.options.head!({
+    match,
     params: { slug: post.slug },
     loaderData: { post },
   } as never);
@@ -98,6 +105,7 @@ it.each([null, ""])(
     });
     expect(post.author).toBe(author_name ?? site.name);
     const head = await Post.options.head!({
+      match,
       params: { slug: post.slug },
       loaderData: { post },
     } as never);
@@ -161,7 +169,7 @@ it("all ten actual public route heads use shared canonical, social and structure
     [Contact, {}, "/contact", "Organization"],
   ] as const;
   for (const [route, context, path, schemaType] of cases) {
-    const head = await route.options.head!(context as never);
+    const head = await route.options.head!({ ...context, match } as never);
     expect(head?.links).toContainEqual({ rel: "canonical", href: new URL(path, site.url).href });
     expect(head?.meta).toContainEqual({
       property: "og:url",

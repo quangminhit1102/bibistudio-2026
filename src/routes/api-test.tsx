@@ -1,16 +1,21 @@
+import { translatorFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { loadApiDemo } from "@/lib/api-demo";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export const Route = createFileRoute("/api-test")({
-  head: () => ({
-    meta: [{ title: t("apiTest.metaTitle") }, { name: "robots", content: "noindex, nofollow" }],
+  head: ({ match: { context } }) => ({
+    meta: [
+      { title: translatorFor(context.i18n)("apiTest.metaTitle") },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   component: ApiTestPage,
 });
 function ApiTestPage() {
+  const t = useSiteTranslation();
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     loading: boolean;
@@ -39,7 +44,7 @@ function ApiTestPage() {
       controller.abort();
       clearTimeout(timeout);
     };
-  }, [attempt]);
+  }, [attempt, t]);
   const matched =
     state.data?.backend.releaseId === frontend.releaseId &&
     state.data?.backend.sourceSha === frontend.sourceSha;

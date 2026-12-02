@@ -1,3 +1,4 @@
+import { translatorFor } from "@/lib/i18n";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { CatalogueCard, CatalogueGrid, productTransitionName } from "@/components/catalogue-card";
@@ -18,7 +19,7 @@ import { findPublicProduct, getPublicProducts, pickSource } from "@/lib/content-
 import { attributeRows } from "@/lib/catalogue-attributes";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { productHead, typeHead, notFoundHead } from "@/lib/seo";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 
@@ -67,17 +68,22 @@ export const Route = createFileRoute("/products/$slug")({
       : relatedProducts(product, 8);
     return { kind: "product" as const, product, related, seo: source.value };
   },
-  head: ({ loaderData, params }) =>
+  head: ({ loaderData, params, match: { context } }) =>
     !loaderData
-      ? notFoundHead("/products/" + encodeURIComponent(params.slug))
+      ? notFoundHead(
+          "/products/" + encodeURIComponent(params.slug),
+          undefined,
+          translatorFor(context.i18n),
+        )
       : loaderData.kind === "type"
-        ? typeHead(loaderData.typeId, loaderData.products)
-        : productHead(loaderData.product, loaderData.seo),
+        ? typeHead(loaderData.typeId, loaderData.products, translatorFor(context.i18n))
+        : productHead(loaderData.product, loaderData.seo, translatorFor(context.i18n)),
   notFoundComponent: ProductNotFound,
   component: ProductRoute,
 });
 
 function ProductNotFound() {
+  const t = useSiteTranslation();
   return (
     <PageShell>
       <PageIntro
@@ -115,6 +121,7 @@ function ProductContent() {
 }
 
 function TypeListing({ typeId, products }: { typeId: string; products: Product[] }) {
+  const t = useSiteTranslation();
   useTaxonomy();
   const type = getProductType(typeId);
   return (
@@ -129,6 +136,7 @@ function TypeListing({ typeId, products }: { typeId: string; products: Product[]
 }
 
 function ProductDetail({ product, related }: { product: Product; related: Product[] }) {
+  const t = useSiteTranslation();
   const p = product;
   useTaxonomy();
   const type = getProductType(p.productType);

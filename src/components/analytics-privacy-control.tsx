@@ -6,8 +6,9 @@ import {
   ANALYTICS_PREFERENCE_EVENT,
   ANALYTICS_OPT_OUT_KEY,
 } from "../lib/analytics-privacy";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 export function AnalyticsPrivacyControl() {
+  const t = useSiteTranslation();
   const [disabled, setDisabled] = useState(false);
   const [privacySignal, setPrivacySignal] = useState(false);
   useEffect(() => {

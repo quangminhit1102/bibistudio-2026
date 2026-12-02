@@ -1,3 +1,4 @@
+import { translatorFor } from "@/lib/i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { PageShell, PageIntro } from "@/components/page-shell";
@@ -8,7 +9,7 @@ import { getAllProducts, tx, type Product } from "@/data/catalogue";
 import { loadTaxonomy, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 import { staticHead } from "@/lib/seo";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
@@ -19,7 +20,8 @@ export const Route = createFileRoute("/collections/")({
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
-  head: () => staticHead("/collections"),
+  head: ({ match: { context } }) =>
+    staticHead("/collections", undefined, undefined, undefined, translatorFor(context.i18n)),
   component: CollectionsPage,
 });
 
@@ -32,6 +34,7 @@ function CollectionsPage() {
 }
 
 function CollectionsContent() {
+  const t = useSiteTranslation();
   const { products }: { products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();
   const countByCollection = (id: string) => products.filter((p) => p.collection === id).length;

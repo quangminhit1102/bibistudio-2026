@@ -10,9 +10,13 @@ import {
 } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { I18nextProvider } from "react-i18next";
+import type { i18n } from "i18next";
+import { translatorFor, type LocaleCache } from "@/lib/i18n";
+import { bindCompatibilityTranslator } from "@/lib/messages";
 
 import appCss from "../styles.css?url";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { site } from "@/platform/site";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { FloatingContact } from "../components/floating-contact";
@@ -21,6 +25,7 @@ import { VisitorTracking } from "../components/visitor-tracking";
 import { notFoundHead } from "@/lib/seo";
 
 function NotFoundComponent() {
+  const t = useSiteTranslation();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -41,6 +46,7 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
+  const t = useSiteTranslation();
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -74,11 +80,22 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: ({ matches }) => {
+export const Route = createRootRouteWithContext<{
+  queryClient: QueryClient;
+  localeCache: LocaleCache;
+  initialI18n?: i18n;
+}>()({
+  beforeLoad: async ({ context }) => ({
+    i18n: context.initialI18n ?? (await context.localeCache.get(site.defaultLocale)),
+  }),
+  head: ({ matches, match: { context } }) => {
     const missing =
       matches.length === 1 && matches[0]._notFound
-        ? notFoundHead(typeof window === "undefined" ? "/" : window.location.pathname)
+        ? notFoundHead(
+            typeof window === "undefined" ? "/" : window.location.pathname,
+            undefined,
+            translatorFor(context.i18n),
+          )
         : undefined;
     return {
       meta: [
@@ -164,7 +181,10 @@ function ImageFade() {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, i18n } = Route.useRouteContext();
+  useEffect(() => {
+    bindCompatibilityTranslator(translatorFor(i18n));
+  }, [i18n]);
   const pathname = useRouterState({
     select: (state) =>
       state.matches.every((match) => match.status === "success") ? state.location.pathname : "",
@@ -175,12 +195,14 @@ function RootComponent() {
   });
 
   return (
-    <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <VisitorTracking pathname={pathname} />
-      {!admin && <FloatingContact />}
-      {!admin && <ImageFade />}
-    </QueryClientProvider>
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={queryClient}>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <VisitorTracking pathname={pathname} />
+        {!admin && <FloatingContact />}
+        {!admin && <ImageFade />}
+      </QueryClientProvider>
+    </I18nextProvider>
   );
 }
