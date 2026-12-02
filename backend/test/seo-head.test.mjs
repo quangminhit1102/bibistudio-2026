@@ -88,6 +88,7 @@ test("localized home and listing schemas use localized URLs and selected strings
   const configured = {
     ...site,
     foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+    localePublication: { indexableLocales: ["vi", "en"], readyStaticPaths: {} },
     staticPages: { "/": { image: { url: "/share.jpg", width: 1200 } } },
   };
   for (const [kind, path, type] of [

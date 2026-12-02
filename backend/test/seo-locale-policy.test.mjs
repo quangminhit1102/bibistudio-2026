@@ -209,6 +209,57 @@ test("hostile origins, private paths and encoded traversal fail closed", async (
   await assert.rejects(decide(site, page, "fr"), /locale/i);
 });
 
+test("schema discovery targets require publication as well as raw English readiness", async () => {
+  for (const published of [false, true, undefined]) {
+    const configured = {
+      ...site,
+      localePublication:
+        published === undefined
+          ? undefined
+          : { ...site.localePublication, indexableLocales: published ? ["vi", "en"] : ["vi"] },
+    };
+    const p = {
+      ...page,
+      kind: "collection",
+      path: "/en/collections/paper",
+      enContentAvailable: true,
+      breadcrumbs: [
+        { name: "Home", url: "/" },
+        { name: "Collections", url: "/collections" },
+        { name: "Paper", url: "/collections/paper", enContentAvailable: true },
+      ],
+      items: [
+        { name: "Ready", url: "/products/ready", enContentAvailable: true },
+        { name: "Unready", url: "/products/unready", enContentAvailable: false },
+      ],
+    };
+    const head = buildSeoHead(configured, p, await decide(configured, p, "en"));
+    const prefix = published === true ? "/en" : "";
+    assert.equal(head.canonical, site.origin + "/en/collections/paper");
+    assert.deepEqual(
+      head.jsonLd
+        .find((node) => node["@type"] === "BreadcrumbList")
+        .itemListElement.map((item) => item.item),
+      ["/", "/collections", "/collections/paper"].map(
+        (path) => site.origin + prefix + (prefix && path === "/" ? "" : path),
+      ),
+    );
+    assert.deepEqual(
+      head.jsonLd
+        .find((node) => node["@type"] === "CollectionPage")
+        .mainEntity.itemListElement.map((item) => item.url),
+      [site.origin + prefix + "/products/ready", site.origin + "/products/unready"],
+    );
+    const empty = { ...p, items: [], breadcrumbs: [] };
+    const emptyHead = buildSeoHead(configured, empty, await decide(configured, empty, "en"));
+    assert.deepEqual(
+      emptyHead.jsonLd.find((node) => node["@type"] === "CollectionPage").mainEntity
+        .itemListElement,
+      [],
+    );
+  }
+});
+
 test("single-locale non-VI sites stay default-only without English dictionaries", async () => {
   const s = {
     ...site,

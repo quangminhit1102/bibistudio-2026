@@ -230,7 +230,11 @@ export function buildSeoHead(
           ) === true
         : decision.locale === "en" && enContentAvailable && !base.startsWith("/blog/");
       const locale =
-        ["blog", "article"].includes(page.kind) || !eligible ? defaultLocale : decision.locale;
+        ["blog", "article"].includes(page.kind) ||
+        !eligible ||
+        !(site.localePublication?.indexableLocales ?? [defaultLocale]).includes(decision.locale)
+          ? defaultLocale
+          : decision.locale;
       value.pathname = locale === defaultLocale ? base : `/${locale}${base === "/" ? "" : base}`;
     }
     return value.href;
