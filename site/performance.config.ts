@@ -1,15 +1,19 @@
 import { readFile } from "node:fs/promises";
-import { buildContentSeed, readCatalogueAssets } from "../scripts/generate-content-seed.mjs";
+import {
+  buildContentImageOverrides,
+  buildContentSeed,
+  readCatalogueAssets,
+} from "../scripts/generate-content-seed.mjs";
 
 const catalogue = await readFile(new URL("../src/data/catalogue.ts", import.meta.url), "utf8");
 const blog = await readFile(new URL("../src/data/blog.ts", import.meta.url), "utf8");
-const { products, productCategories } = buildContentSeed(
-  catalogue,
-  blog,
-  await readCatalogueAssets(catalogue),
-);
+const assets = await readCatalogueAssets(catalogue);
+const { products, productCategories } = buildContentSeed(catalogue, blog, assets);
+const imageOverrides = buildContentImageOverrides(catalogue, blog, assets);
 const sources = (urls: string[]) => [...new Set(urls.filter(Boolean).map((url) => `public${url}`))];
-const covers = productCategories.map((category) => category.image);
+const covers = productCategories.map(
+  (category) => imageOverrides[`collection:${category.slug}`] ?? category.image,
+);
 const homeProducts = [
   ...products
     .filter((product) => product.collection === "explore-vietnam")
@@ -34,7 +38,7 @@ export default {
       productCategories.map((category, index) => [
         `collection:${category.slug}`,
         sources([
-          category.image,
+          covers[index],
           covers[(index + 1) % covers.length],
           ...products
             .filter((product) => product.collection === category.slug)

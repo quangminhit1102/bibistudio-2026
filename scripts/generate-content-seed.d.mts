@@ -11,3 +11,9 @@ export function readCatalogueAssets(
   catalogue: string,
   directory?: string,
 ): Promise<Record<string, string>>;
+
+export function buildContentImageOverrides(
+  catalogue: string,
+  blog: string,
+  assets?: Record<string, string>,
+): Record<string, string>;

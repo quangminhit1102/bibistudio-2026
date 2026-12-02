@@ -1,4 +1,5 @@
 import { createRef } from "react";
+import { execFileSync } from "node:child_process";
 import { act, fireEvent, render as renderTree, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +8,7 @@ import { LazyImage } from "@/components/ui/lazy-image";
 import { ProductGallery } from "@/components/product-gallery";
 import { HeroSlides } from "@/components/brand/hero-slides";
 import { decodeResponsiveImages } from "@/lib/responsive-image-data";
+import { collections } from "@/data/catalogue";
 
 const manifest = {
   "/catalogue/test.webp": {
@@ -26,6 +28,30 @@ function render(element: ReactNode) {
 }
 
 describe("responsive delivery", () => {
+  it("includes indirect collection covers in home and collection-detail scopes", () => {
+    const performance = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          'import config from "./site/performance.config.ts";console.log(JSON.stringify(config))',
+        ],
+        { encoding: "utf8" },
+      ),
+    );
+    const scopes = performance.scopes as Record<string, string[]>;
+    for (const slug of ["motivation", "greeting-cards", "pressed-flower-cards"]) {
+      const collection = collections.find((entry) => entry.slug === slug)!;
+      const source = `public${collection.image}`;
+      expect(performance.images).toContain(source);
+      expect(scopes.home).toContain(source);
+      expect(scopes[`collection:${slug}`]).toContain(source);
+      const index = collections.indexOf(collection);
+      const previous = collections[(index + collections.length - 1) % collections.length];
+      expect(scopes[`collection:${previous.slug}`]).toContain(source);
+    }
+  });
   it("decodes compact hashes with bounded, deduplicated widths and the configured base", () => {
     const image = { w: 600, h: 400, a: ["small", "native"], v: ["small-webp", "native-webp"] };
     const decoded = decodeResponsiveImages(
