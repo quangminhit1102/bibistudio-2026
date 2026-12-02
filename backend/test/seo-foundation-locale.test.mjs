@@ -130,6 +130,7 @@ test("both real SEO transports support guarded EN GET/HEAD and preserve VI bytes
     "/contact",
     "/blog?page=2&x=%zz",
     "/products/missing",
+    "/collections/missing",
     "/blog/missing",
     "/unknown",
   ]) {
@@ -137,7 +138,16 @@ test("both real SEO transports support guarded EN GET/HEAD and preserve VI bytes
       const current = await http(base, endpoint(path), method);
       const before = await http(old, endpoint(path), method);
       assert.deepEqual(current, before, `VI ${method} ${path}`);
-      if (["/products/missing", "/blog/missing", "/unknown"].includes(path)) continue;
+      if (
+        ["/products/missing", "/collections/missing", "/blog/missing", "/unknown"].includes(path)
+      ) {
+        for (const enPath of ["/en" + path, endpoint("/en" + path)]) {
+          const missing = await http(base, enPath, method);
+          assert.equal(missing.status, before.status, `legacy parity ${method} ${enPath}`);
+          assert.equal(missing.status, 404, `real missing status ${method} ${enPath}`);
+        }
+        continue;
+      }
       const en = "/en" + (path === "/" ? "" : path);
       const actual = await http(base, en, method);
       const api = await http(base, endpoint(en), method);
