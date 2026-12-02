@@ -1,5 +1,7 @@
 export type StaticPath = "/" | "/products" | "/collections" | "/blog" | "/about" | "/contact";
 
+export type ShareImage = { url: string; width?: number; height?: number; alt?: string };
+
 export type SeoSite = {
   origin: string;
   name: string;
@@ -11,7 +13,11 @@ export type SeoSite = {
   contactPoint?: Record<string, string | string[]>;
   sameAs?: string[];
   googleSiteVerification?: string;
-  staticPages: Record<StaticPath, { title: string; description: string }>;
+  ogImage?: string | ShareImage;
+  staticPages: Record<
+    StaticPath,
+    { title: string; description: string; image?: string | ShareImage }
+  >;
   notFound: { title: string; description: string };
   imageOverrides: Record<string, string>;
 };
@@ -119,6 +125,34 @@ function imageUrl(origin: string, value: string | undefined): string | undefined
   }
 }
 
+export function resolveShareImage(
+  origin: string,
+  value?: string | ShareImage,
+): ShareImage | undefined {
+  if (!value) return undefined;
+  const image = typeof value === "string" ? { url: value } : value;
+  if (typeof image.url !== "string" || !image.url.trim()) return undefined;
+  try {
+    const url = new URL(image.url, origin);
+    if (
+      url.protocol !== "https:" ||
+      url.origin !== origin ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      [image.width, image.height].some(
+        (size) => size !== undefined && (!Number.isSafeInteger(size) || size <= 0),
+      ) ||
+      (image.alt !== undefined && !image.alt.trim())
+    )
+      return undefined;
+    return { ...image, url: pageUrl(origin, url.pathname).href };
+  } catch {
+    return undefined;
+  }
+}
+
 export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
   const origin = seoOrigin(site.origin);
   const url = pageUrl(origin, page.path);
@@ -131,7 +165,10 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
   const canonical = url.href;
   const title = page.title.trim() ? page.title : site.name;
   const description = page.description.trim() ? page.description : site.description;
-  const image = imageUrl(origin, page.image);
+  const share = ["home", "products", "collections", "blog", "about", "contact"].includes(page.kind)
+    ? resolveShareImage(origin, site.staticPages[url.pathname as StaticPath]?.image ?? site.ogImage)
+    : undefined;
+  const image = imageUrl(origin, page.image) ?? share?.url;
   const meta: HeadModel["meta"] = [
     { name: "description", content: description },
     { property: "og:title", content: title },
@@ -148,8 +185,20 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: description },
   ];
-  if (image)
+  if (image) {
     meta.push({ property: "og:image", content: image }, { name: "twitter:image", content: image });
+    if (image === share?.url) {
+      if (share.width !== undefined)
+        meta.push({ property: "og:image:width", content: String(share.width) });
+      if (share.height !== undefined)
+        meta.push({ property: "og:image:height", content: String(share.height) });
+      if (share.alt)
+        meta.push(
+          { property: "og:image:alt", content: share.alt },
+          { name: "twitter:image:alt", content: share.alt },
+        );
+    }
+  }
   if (page.kind === "article" && page.article?.author)
     meta.push({ name: "author", content: page.article.author });
   if (site.googleSiteVerification?.trim())

@@ -1,11 +1,31 @@
 // What this site declares. Core behaviour is tested in `tests/admin`, for any site.
 import { describe, expect, it } from "vitest";
 import { collectionPage, groupAttribute, selectOptions } from "@/lib/catalogue-attributes";
-import { buildOrganizationSchema } from "@/lib/seo";
+import { buildOrganizationSchema, staticHead } from "@/lib/seo";
 import { mailHref, mapLinks, socialLink, telHref } from "@/lib/site-contact";
 import { catalogue, site } from "@/platform/site";
 
 describe("site config", () => {
+  it("keeps static client share tags consistent with the configured canonical images", () => {
+    for (const [path, url, width, height] of [
+      ["/", "/share/hero-desk.jpg", 1920, 1152],
+      ["/products", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
+      ["/collections", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
+      ["/blog", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
+      ["/about", "/share/about-watercolor.webp", 1536, 1024],
+      ["/contact", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
+    ] as const) {
+      const tags = Object.fromEntries(
+        staticHead(path).meta.map((tag) => [tag.name ?? tag.property, tag.content]),
+      );
+      expect(tags["og:image"]).toBe(site.url + url);
+      expect(tags["twitter:image"]).toBe(tags["og:image"]);
+      expect(tags["og:image:width"]).toBe(String(width));
+      expect(tags["og:image:height"]).toBe(String(height));
+      expect(tags["og:image:alt"]).toBeTruthy();
+      expect(tags["twitter:image:alt"]).toBe(tags["og:image:alt"]);
+    }
+  });
   it("is the BiBi Studio configuration", () => {
     expect(site.url).toBe("https://bibistudio.vn");
     expect(site.contact.phone).toBe("0392969000");

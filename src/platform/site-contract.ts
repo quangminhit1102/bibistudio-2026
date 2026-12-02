@@ -1,5 +1,6 @@
 // The contract between the reusable core and one brand's `site/` directory.
 import type { Product } from "@/data/catalogue";
+import type { ShareImage, StaticPath } from "../../backend/src/seo/model";
 import { customerImportHeaders, normalizeCustomerImportHeader } from "./customer-import-headers.ts";
 
 export type NavItem = { to: string; label: string };
@@ -59,7 +60,8 @@ export type SiteConfig = {
     description: string;
     /** Public paths, resolved against `url`. */
     logo?: string;
-    ogImage?: string;
+    ogImage?: string | ShareImage;
+    pageImages?: Partial<Record<StaticPath, string | ShareImage>>;
     googleSiteVerification?: string;
   };
   fonts: { href: string }[];

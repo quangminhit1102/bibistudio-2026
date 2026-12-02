@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { defineMessages } from "../src/platform/site-contract.ts";
@@ -7,7 +7,7 @@ import { buildContentImageOverrides, readCatalogueAssets } from "./generate-cont
 import { root } from "./runtime.mjs";
 
 // The pure model lives in a CommonJS package; build scripts run before its dist exists.
-const { seoOrigin } = await import(
+const { seoOrigin, resolveShareImage } = await import(
   "data:text/javascript;base64," +
     Buffer.from(
       ts.transpileModule(await readFile(join(root, "backend/src/seo/model.ts"), "utf8"), {
@@ -45,6 +45,7 @@ export function makeSeoSite(siteConfig, messages, imageOverrides) {
     titleSuffix: siteConfig.seo.titleSuffix,
     messages: texts,
     ...(siteConfig.seo.logo ? { logo: siteConfig.seo.logo } : {}),
+    ...(siteConfig.seo.ogImage ? { ogImage: siteConfig.seo.ogImage } : {}),
     contactPoint: {
       "@type": "ContactPoint",
       telephone: siteConfig.contact.phoneInternational ?? siteConfig.contact.phone,
@@ -59,7 +60,11 @@ export function makeSeoSite(siteConfig, messages, imageOverrides) {
     staticPages: Object.fromEntries(
       Object.entries(staticKeys).map(([path, [title, description]]) => [
         path,
-        { title: texts[title], description: texts[description] },
+        {
+          title: texts[title],
+          description: texts[description],
+          ...(siteConfig.seo.pageImages?.[path] ? { image: siteConfig.seo.pageImages[path] } : {}),
+        },
       ]),
     ),
     notFound: { title: texts["notFound.metaTitle"], description: siteConfig.seo.description },
@@ -85,6 +90,20 @@ export async function writeSeoSite({
     await readCatalogueAssets(catalogue, rootDir),
   );
   const snapshot = makeSeoSite(config, messages, overrides);
+  await validateShareImages(snapshot, rootDir);
   await writeFile(outputFile, JSON.stringify(snapshot, null, 2) + "\n");
   return snapshot;
+}
+
+export async function validateShareImages(site, rootDir = root) {
+  for (const value of [
+    site.ogImage,
+    ...Object.values(site.staticPages).map((page) => page.image),
+  ]) {
+    if (value === undefined) continue;
+    const image = resolveShareImage(seoOrigin(site.origin), value);
+    if (!image) throw new Error("Invalid share image configuration");
+    const file = join(rootDir, "public", decodeURIComponent(new URL(image.url).pathname));
+    if (!(await stat(file)).isFile()) throw new Error("Invalid share image file");
+  }
 }

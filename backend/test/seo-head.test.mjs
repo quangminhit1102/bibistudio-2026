@@ -51,6 +51,68 @@ const schema = (head, type) => head.jsonLd.find((value) => value["@type"] === ty
 const meta = (head, key) =>
   head.meta.find((value) => value.name === key || value.property === key)?.content;
 
+test("static pages use configured share images and metadata without overriding content images", () => {
+  const fallback = { url: "/share.jpg", width: 1200, height: 630, alt: "Paper goods" };
+  const hero = { url: "/hero.jpg", width: 1920, height: 1152, alt: "Desk" };
+  const configured = { ...site, ogImage: fallback, staticPages: { "/": { image: hero } } };
+  for (const [path, kind] of [
+    ["/", "home"],
+    ["/products", "products"],
+    ["/collections", "collections"],
+    ["/blog?page=2", "blog"],
+    ["/about", "about"],
+    ["/contact", "contact"],
+  ]) {
+    const image = path === "/" ? hero : fallback;
+    const head = buildSeoHead(configured, { ...page, path, kind, image: undefined });
+    assert.equal(meta(head, "og:image"), site.origin + image.url);
+    assert.equal(meta(head, "twitter:image"), meta(head, "og:image"));
+    assert.equal(meta(head, "og:image:width"), String(image.width));
+    assert.equal(meta(head, "og:image:height"), String(image.height));
+    assert.equal(meta(head, "og:image:alt"), image.alt);
+    assert.equal(meta(head, "twitter:image:alt"), image.alt);
+  }
+  const content = buildSeoHead(configured, page);
+  assert.equal(meta(content, "og:image"), site.origin + page.image);
+  assert.equal(meta(content, "og:image:width"), undefined);
+  assert.equal(
+    meta(buildSeoHead(configured, { ...page, kind: "notFound", image: undefined }), "og:image"),
+    undefined,
+  );
+  assert.equal(
+    meta(
+      buildSeoHead(
+        { ...site, ogImage: "/legacy.jpg" },
+        { ...page, path: "/", kind: "home", image: undefined },
+      ),
+      "og:image",
+    ),
+    site.origin + "/legacy.jpg",
+  );
+});
+
+test("missing or unsafe static share configuration cannot emit off-origin images or invalid dimensions", () => {
+  const home = { ...page, kind: "home", path: "/", image: undefined };
+  for (const ogImage of [
+    undefined,
+    "",
+    "http://example.test/image.jpg",
+    "https://other.test/image.jpg",
+    "javascript:alert(1)",
+    "/image.jpg?version=1",
+    {},
+    { url: "" },
+    { url: "/image.jpg", width: 0 },
+    { url: "/image.jpg", height: -1 },
+    { url: "/image.jpg", alt: " " },
+  ]) {
+    const head = buildSeoHead({ ...site, ogImage }, home);
+    assert.equal(meta(head, "og:image"), undefined);
+    assert.equal(meta(head, "twitter:image"), undefined);
+    assert.equal(meta(head, "og:image:width"), undefined);
+  }
+});
+
 test("canonical-and-truthful-schemas", () => {
   const head = buildSeoHead(site, page);
   assert.equal(head.canonical, "https://example.test/products/a");

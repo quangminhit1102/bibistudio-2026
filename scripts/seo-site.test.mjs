@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { makeSeoSite, writeSeoSite, renderRobots } from "./seo-site.mjs";
+import { makeSeoSite, writeSeoSite, renderRobots, validateShareImages } from "./seo-site.mjs";
 import { loadSiteConfig, loadSiteMessages, renderSiteHtml, siteHtmlPlugin } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
 
@@ -48,6 +48,9 @@ test("site-snapshot-follows-SITE_DIR and packages only public normalized data", 
       assert.equal(snapshot.name, config.name);
       assert.equal(snapshot.origin, config.url);
       assert.equal(snapshot.titleSuffix, config.seo.titleSuffix);
+      assert.deepEqual(snapshot.ogImage, config.seo.ogImage);
+      for (const [path, page] of Object.entries(snapshot.staticPages))
+        assert.deepEqual(page.image, config.seo.pageImages?.[path]);
       assert.equal(snapshot.staticPages["/about"].title, messages["about.title"]);
       assert.equal(snapshot.staticPages["/contact"].description, messages["contact.description"]);
       assert.equal(snapshot.staticPages["/products"].title, messages["products.metaTitle"]);
@@ -78,6 +81,27 @@ test("site-snapshot-follows-SITE_DIR and packages only public normalized data", 
     if (original === undefined) delete process.env.SITE_DIR;
     else process.env.SITE_DIR = original;
   }
+});
+
+test("share image validation requires local public files and allows an unconfigured blank site", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "share-images-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, "public"));
+  await writeFile(join(dir, "public/share.jpg"), "image");
+  const site = { origin: "https://example.test", staticPages: {}, ogImage: "/share.jpg" };
+  await validateShareImages(site, dir);
+  await validateShareImages({ ...site, ogImage: undefined }, dir);
+  await assert.rejects(validateShareImages({ ...site, ogImage: "/missing.jpg" }, dir), /ENOENT/);
+  for (const ogImage of [
+    "https://other.test/share.jpg",
+    "http://example.test/share.jpg",
+    { url: "/share.jpg", width: 0 },
+  ])
+    await assert.rejects(validateShareImages({ ...site, ogImage }, dir), /Invalid share image/);
+  await assert.rejects(
+    validateShareImages({ ...site, staticPages: { "/": { image: "/missing.jpg" } } }, dir),
+    /ENOENT/,
+  );
 });
 
 test("makeSeoSite preserves optional configured contact, verification and image overrides without mutation", async () => {
