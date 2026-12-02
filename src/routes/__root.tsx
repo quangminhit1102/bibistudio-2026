@@ -98,6 +98,9 @@ export const Route = createRootRouteWithContext<{
     };
   },
   head: ({ matches, match: { context } }) => {
+    const prefixed = matches.some((match: AnyRouteMatch) =>
+      match.params?.locale !== site.defaultLocale && site.locales.includes(match.params?.locale),
+    );
     const hasLoadedChild = matches.slice(1).some((match: AnyRouteMatch) =>
       match.routeId !== "/{-$locale}" && match.status !== "notFound" &&
       (match.routeId !== "/{-$locale}/" || match.status === "success"),
@@ -118,7 +121,7 @@ export const Route = createRootRouteWithContext<{
         { name: "author", content: site.name },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
-        ...(context.i18n.language !== site.defaultLocale && !missing
+        ...((prefixed || context.i18n.language !== site.defaultLocale) && !missing
           ? [{ name: "robots", content: "noindex, follow" }]
           : []),
         ...(missing?.meta ?? []),

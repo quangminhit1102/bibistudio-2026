@@ -50,6 +50,11 @@ const paths = [
 ];
 
 describe("optional public locale routing", () => {
+  it.runIf(site.locales.includes("en"))("keeps prefixed nested-miss heads noindex even when their fallback locale is VI", async () => {
+    const router = routerAt("/en/about/x");
+    await router.load();
+    expect(router.state.matches.flatMap(match => match.meta ?? [])).toContainEqual({ name: "robots", content: "noindex, follow" });
+  });
   it.each([["/about/x", true], ["/admin/nope", true], ["/unknown", false], ["/foo/bar", false], ["/vi", false]] as const)(
     "keeps main's complete root head for %s", async (path, mainHasNonRootMatch) => {
       const previous = window.location.href;
