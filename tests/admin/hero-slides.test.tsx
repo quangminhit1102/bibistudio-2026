@@ -1,6 +1,14 @@
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, fireEvent, cleanup } from "@testing-library/react";
 import { HeroSlides } from "../../src/components/brand/hero-slides";
+import type { ReactNode } from "react";
+import { I18nextProvider } from "react-i18next";
+import { createLocaleCache } from "@/lib/i18n";
+import { site } from "@/platform/site";
+const instance = await createLocaleCache().get(site.defaultLocale);
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <I18nextProvider i18n={instance}>{children}</I18nextProvider>
+);
 const reduced = vi.hoisted(() => ({ value: false }));
 vi.mock("../../src/components/brand/motion", () => ({
   prefersReducedMotion: () => reduced.value,
@@ -20,7 +28,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 it("advances at 5500ms, keeps image and selected dot synchronized, and cleans its timer", () => {
-  const view = render(<HeroSlides slides={slides} />);
+  const view = render(<HeroSlides slides={slides} />, { wrapper });
   expect(screen.getAllByRole("button")).toHaveLength(3);
   expect(screen.getByRole("img", { name: "Ảnh một" })).toBeInTheDocument();
   act(() => vi.advanceTimersByTime(5499));
@@ -35,7 +43,7 @@ it("advances at 5500ms, keeps image and selected dot synchronized, and cleans it
 });
 it("respects reduced motion while retaining manual slide selection", () => {
   reduced.value = true;
-  render(<HeroSlides slides={slides} />);
+  render(<HeroSlides slides={slides} />, { wrapper });
   act(() => vi.advanceTimersByTime(11000));
   expect(screen.getByRole("img", { name: "Ảnh một" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Ảnh 3" }));
