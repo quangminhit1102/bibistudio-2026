@@ -1,0 +1,1524 @@
+{
+  "sourceSha": "6cbe6179978f5fd6ae8996bdd0bb872cbdd807ee",
+  "baselineSha256": "e420e1cb3113967d5b8e7acb2aad67248c1f5ef3184a0999d73750244342b76c",
+  "assetNames": [
+    "ClientOnly",
+    "QueryClientProvider",
+    "_-_locale_",
+    "_-_locale_.about",
+    "_-_locale_.blog._slug",
+    "_-_locale_.blog.index",
+    "_-_locale_.collections._slug",
+    "_-_locale_.collections.index",
+    "_-_locale_.contact",
+    "_-_locale_.index",
+    "_-_locale_.products._slug",
+    "_-_locale_.products.index",
+    "_responsive-manifest_scope_collection_3Aao-dai",
+    "_responsive-manifest_scope_collection_3Aexplore-vietnam",
+    "_responsive-manifest_scope_collection_3Agreeting-cards",
+    "_responsive-manifest_scope_collection_3Amotivation",
+    "_responsive-manifest_scope_collection_3Apressed-flower-cards",
+    "_responsive-manifest_scope_collection_3Aspiral-cards",
+    "_responsive-manifest_scope_collection_3Avietnamese-food",
+    "account-form",
+    "actions",
+    "admin",
+    "admin-entry",
+    "admin.accounts.permissions",
+    "admin.accounts.roles",
+    "admin.accounts.users",
+    "admin.accounts.users._id",
+    "admin.analytics.visitors",
+    "admin.audit-logs",
+    "admin.components.actions",
+    "admin.components.charts",
+    "admin.components.data-display",
+    "admin.components.feedback",
+    "admin.components.forms",
+    "admin.components.navigation",
+    "admin.components.overlays",
+    "admin.components.overview",
+    "admin.content.categories",
+    "admin.content.media",
+    "admin.content.posts",
+    "admin.content.posts._id",
+    "admin.content.posts._id.edit",
+    "admin.content.posts.create",
+    "admin.customers",
+    "admin.customers._id",
+    "admin.customers._id.edit",
+    "admin.customers.create",
+    "admin.dashboard",
+    "admin.login",
+    "admin.products._id",
+    "admin.products._id.edit",
+    "admin.products.categories",
+    "admin.products.create",
+    "admin.products.inventory",
+    "admin.products.list",
+    "admin.products.types",
+    "admin.sales.reports",
+    "admin.sales.slips",
+    "admin.sales.slips._id",
+    "admin.sales.slips._id.edit",
+    "admin.sales.slips.create",
+    "admin.settings.appearance",
+    "admin.settings.general",
+    "admin.settings.profile",
+    "admin.settings.security",
+    "analytics-privacy",
+    "api-test",
+    "appearance",
+    "arrow-up",
+    "audit-logs",
+    "avatar-editor",
+    "blocks",
+    "blog",
+    "browser",
+    "business-seed",
+    "catalogue",
+    "catalogue-attributes",
+    "catalogue-card",
+    "catalogue-taxonomy",
+    "categories",
+    "chart",
+    "charts",
+    "chevron-left",
+    "chevron-right",
+    "clock",
+    "clsx",
+    "compose-editor",
+    "config",
+    "contact-cta",
+    "content-adapter",
+    "context",
+    "cpanel",
+    "createLucideIcon",
+    "dashboard",
+    "data-display",
+    "data-table",
+    "detail",
+    "dist",
+    "editor",
+    "en",
+    "entity-manager",
+    "errors",
+    "example",
+    "eye",
+    "feedback",
+    "fileRoute",
+    "forms",
+    "global-search",
+    "header-menu",
+    "hooks",
+    "http-api",
+    "i18nInstance",
+    "import-dialog",
+    "inventory",
+    "jsx-runtime",
+    "lazy-image",
+    "lazyRouteComponent",
+    "limits",
+    "link",
+    "list",
+    "locale-path",
+    "matchContext",
+    "media",
+    "media-image",
+    "media-picker",
+    "menu",
+    "modules",
+    "navigation",
+    "not-found",
+    "overlays",
+    "page",
+    "page-shell",
+    "paper-placeholder",
+    "password-form",
+    "password-requirements",
+    "permissions",
+    "plus",
+    "posts",
+    "preference-form",
+    "preferences",
+    "presentation-upgrade",
+    "primitives",
+    "product-gallery",
+    "profile",
+    "profile-avatar",
+    "react",
+    "record-editor",
+    "refresh-button",
+    "reports",
+    "resolve",
+    "responsive-image",
+    "responsive-image-data",
+    "responsive-manifest",
+    "rich-content",
+    "rich-content-view",
+    "rich-editor",
+    "roles",
+    "rolldown-runtime",
+    "root",
+    "route-leaf",
+    "router",
+    "search",
+    "seed",
+    "seed-upgrade",
+    "server-avatar",
+    "server-hooks",
+    "service",
+    "site-footer",
+    "sliders-horizontal",
+    "slip-detail",
+    "slip-editor",
+    "slip-print",
+    "slip-schema",
+    "slip-service",
+    "slips",
+    "stock-seed",
+    "taxonomy-seed",
+    "text",
+    "types",
+    "unsaved-guard",
+    "use-slip-route",
+    "useInfiniteQuery",
+    "useMatch",
+    "useMutation",
+    "useNavigate",
+    "useParams",
+    "useSearch",
+    "user-detail",
+    "users",
+    "utils",
+    "vi",
+    "visitor-runtime",
+    "visitors",
+    "void-slip",
+    "with-selector",
+    "x"
+  ],
+  "cases": [
+    {
+      "path": "/",
+      "transport": "/",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/",
+      "transport": "/",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/",
+      "transport": "/api/seo/render?path=%2F",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/",
+      "transport": "/api/seo/render?path=%2F",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products",
+      "transport": "/products",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products",
+      "transport": "/products",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products",
+      "transport": "/api/seo/render?path=%2Fproducts",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products",
+      "transport": "/api/seo/render?path=%2Fproducts",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "transport": "/products/notebooks",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "transport": "/products/notebooks",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "transport": "/api/seo/render?path=%2Fproducts%2Fnotebooks",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/notebooks",
+      "transport": "/api/seo/render?path=%2Fproducts%2Fnotebooks",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "transport": "/products/bun-bo-hue-notebook",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "transport": "/products/bun-bo-hue-notebook",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "transport": "/api/seo/render?path=%2Fproducts%2Fbun-bo-hue-notebook",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/bun-bo-hue-notebook",
+      "transport": "/api/seo/render?path=%2Fproducts%2Fbun-bo-hue-notebook",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections",
+      "transport": "/collections",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections",
+      "transport": "/collections",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections",
+      "transport": "/api/seo/render?path=%2Fcollections",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections",
+      "transport": "/api/seo/render?path=%2Fcollections",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "transport": "/collections/explore-vietnam",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "transport": "/collections/explore-vietnam",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "transport": "/api/seo/render?path=%2Fcollections%2Fexplore-vietnam",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections/explore-vietnam",
+      "transport": "/api/seo/render?path=%2Fcollections%2Fexplore-vietnam",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog",
+      "transport": "/blog",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog",
+      "transport": "/blog",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog",
+      "transport": "/api/seo/render?path=%2Fblog",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog",
+      "transport": "/api/seo/render?path=%2Fblog",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "transport": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "transport": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "transport": "/api/seo/render?path=%2Fblog%2F5-thoi-quen-viet-tay-de-song-cham-hon",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "transport": "/api/seo/render?path=%2Fblog%2F5-thoi-quen-viet-tay-de-song-cham-hon",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/about",
+      "transport": "/about",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/about",
+      "transport": "/about",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/about",
+      "transport": "/api/seo/render?path=%2Fabout",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/about",
+      "transport": "/api/seo/render?path=%2Fabout",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/contact",
+      "transport": "/contact",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/contact",
+      "transport": "/contact",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/contact",
+      "transport": "/api/seo/render?path=%2Fcontact",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/contact",
+      "transport": "/api/seo/render?path=%2Fcontact",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog?page=2",
+      "transport": "/blog?page=2",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog?page=2",
+      "transport": "/blog?page=2",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog?page=2",
+      "transport": "/api/seo/render?path=%2Fblog%3Fpage%3D2",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog?page=2",
+      "transport": "/api/seo/render?path=%2Fblog%3Fpage%3D2",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/unknown",
+      "transport": "/unknown",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/unknown",
+      "transport": "/unknown",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/unknown",
+      "transport": "/api/seo/render?path=%2Funknown",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/unknown",
+      "transport": "/api/seo/render?path=%2Funknown",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/foo/bar",
+      "transport": "/foo/bar",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/foo/bar",
+      "transport": "/foo/bar",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/foo/bar",
+      "transport": "/api/seo/render?path=%2Ffoo%2Fbar",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/foo/bar",
+      "transport": "/api/seo/render?path=%2Ffoo%2Fbar",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/about/x",
+      "transport": "/about/x",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/about/x",
+      "transport": "/about/x",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/about/x",
+      "transport": "/api/seo/render?path=%2Fabout%2Fx",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/about/x",
+      "transport": "/api/seo/render?path=%2Fabout%2Fx",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi",
+      "transport": "/vi",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi",
+      "transport": "/vi",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi",
+      "transport": "/api/seo/render?path=%2Fvi",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi",
+      "transport": "/api/seo/render?path=%2Fvi",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi/about",
+      "transport": "/vi/about",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi/about",
+      "transport": "/vi/about",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi/about",
+      "transport": "/api/seo/render?path=%2Fvi%2Fabout",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi/about",
+      "transport": "/api/seo/render?path=%2Fvi%2Fabout",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/fr/about",
+      "transport": "/fr/about",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/fr/about",
+      "transport": "/fr/about",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/fr/about",
+      "transport": "/api/seo/render?path=%2Ffr%2Fabout",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/fr/about",
+      "transport": "/api/seo/render?path=%2Ffr%2Fabout",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi/products/sample",
+      "transport": "/vi/products/sample",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi/products/sample",
+      "transport": "/vi/products/sample",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi/products/sample",
+      "transport": "/api/seo/render?path=%2Fvi%2Fproducts%2Fsample",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/vi/products/sample",
+      "transport": "/api/seo/render?path=%2Fvi%2Fproducts%2Fsample",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/missing",
+      "transport": "/products/missing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/missing",
+      "transport": "/products/missing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/missing",
+      "transport": "/api/seo/render?path=%2Fproducts%2Fmissing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/products/missing",
+      "transport": "/api/seo/render?path=%2Fproducts%2Fmissing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections/missing",
+      "transport": "/collections/missing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections/missing",
+      "transport": "/collections/missing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections/missing",
+      "transport": "/api/seo/render?path=%2Fcollections%2Fmissing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/collections/missing",
+      "transport": "/api/seo/render?path=%2Fcollections%2Fmissing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog/missing",
+      "transport": "/blog/missing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog/missing",
+      "transport": "/blog/missing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog/missing",
+      "transport": "/api/seo/render?path=%2Fblog%2Fmissing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/blog/missing",
+      "transport": "/api/seo/render?path=%2Fblog%2Fmissing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": null,
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      }
+    },
+    {
+      "path": "/en/unknown",
+      "transport": "/en/unknown",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/en/unknown\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/en/unknown\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/unknown",
+      "transport": "/en/unknown",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/unknown",
+      "transport": "/api/seo/render?path=%2Fen%2Funknown",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/en/unknown\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/en/unknown\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/unknown",
+      "transport": "/api/seo/render?path=%2Fen%2Funknown",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/products/missing",
+      "transport": "/en/products/missing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/products/missing\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/products/missing\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/products/missing",
+      "transport": "/en/products/missing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/products/missing",
+      "transport": "/api/seo/render?path=%2Fen%2Fproducts%2Fmissing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/products/missing\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/products/missing\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/products/missing",
+      "transport": "/api/seo/render?path=%2Fen%2Fproducts%2Fmissing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/collections/missing",
+      "transport": "/en/collections/missing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/collections/missing\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/collections/missing\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/collections/missing",
+      "transport": "/en/collections/missing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/collections/missing",
+      "transport": "/api/seo/render?path=%2Fen%2Fcollections%2Fmissing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/collections/missing\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/collections/missing\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/collections/missing",
+      "transport": "/api/seo/render?path=%2Fen%2Fcollections%2Fmissing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/blog/missing",
+      "transport": "/en/blog/missing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy bài viết — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/blog/missing\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy bài viết — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/blog/missing\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy bài viết — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/blog/missing",
+      "transport": "/en/blog/missing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/blog/missing",
+      "transport": "/api/seo/render?path=%2Fen%2Fblog%2Fmissing",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy bài viết — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/blog/missing\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy bài viết — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/blog/missing\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy bài viết — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/blog/missing",
+      "transport": "/api/seo/render?path=%2Fen%2Fblog%2Fmissing",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/admin",
+      "transport": "/en/admin",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/en/admin\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/en/admin\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/admin",
+      "transport": "/en/admin",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/admin",
+      "transport": "/api/seo/render?path=%2Fen%2Fadmin",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/en/admin\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/en/admin\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/admin",
+      "transport": "/api/seo/render?path=%2Fen%2Fadmin",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/about/x",
+      "transport": "/en/about/x",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/en/about/x\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/en/about/x\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/about/x",
+      "transport": "/en/about/x",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    },
+    {
+      "path": "/en/about/x",
+      "transport": "/api/seo/render?path=%2Fen%2Fabout%2Fx",
+      "method": "GET",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": "<!doctype html>\n<html lang=\"vi\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    \n    \n    <link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap\" />\n    <script type=\"module\" crossorigin src=\"/assets/cpanel-CVUfcNh0.js\"></script>\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/rolldown-runtime-XKyaHtl9.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/react-6o2P8s9C.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/jsx-runtime-LKYXHABd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/utils-DCvbpOtd.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/ClientOnly-DjBoZxtC.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/matchContext-Dz5wETnR.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/not-found-i5RsCZif.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/root-DLTE-HSj.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/with-selector-DCkb4G3s.js\">\n    <link rel=\"modulepreload\" crossorigin href=\"/assets/i18nInstance-DB8aXNFq.js\">\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/cpanel-C-FRPG-0.css\">\n  <title data-seo=\"ssr\">Không tìm thấy — BiBi Studio</title>\n<link data-seo=\"ssr\" rel=\"canonical\" href=\"https://bibistudio.vn/en/about/x\">\n<meta data-seo=\"ssr\" name=\"description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" property=\"og:type\" content=\"website\">\n<meta data-seo=\"ssr\" property=\"og:url\" content=\"https://bibistudio.vn/en/about/x\">\n<meta data-seo=\"ssr\" property=\"og:site_name\" content=\"BiBi Studio\">\n<meta data-seo=\"ssr\" property=\"og:locale\" content=\"vi\">\n<meta data-seo=\"ssr\" name=\"twitter:card\" content=\"summary_large_image\">\n<meta data-seo=\"ssr\" name=\"twitter:title\" content=\"Không tìm thấy — BiBi Studio\">\n<meta data-seo=\"ssr\" name=\"twitter:description\" content=\"BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.\">\n<meta data-seo=\"ssr\" name=\"robots\" content=\"noindex, follow\">\n<script data-seo=\"ssr\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"@id\":\"https://bibistudio.vn/#organization\",\"name\":\"BiBi Studio\",\"url\":\"https://bibistudio.vn/\",\"logo\":\"https://bibistudio.vn/bibi-logo.svg\",\"contactPoint\":{\"@type\":\"ContactPoint\",\"telephone\":\"+84392969000\",\"contactType\":\"customer service\",\"email\":\"bibistudio@gmail.com\",\"availableLanguage\":[\"vi\",\"en\"]},\"sameAs\":[\"https://zalo.me/0392969000\",\"https://www.facebook.com/bidiary\",\"https://m.me/bidiary\"]}</script>\n</head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+    },
+    {
+      "path": "/en/about/x",
+      "transport": "/api/seo/render?path=%2Fen%2Fabout%2Fx",
+      "method": "HEAD",
+      "status": 404,
+      "headers": {
+        "x-robots-tag": "noindex, follow",
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "location": null
+      },
+      "body": ""
+    }
+  ]
+}

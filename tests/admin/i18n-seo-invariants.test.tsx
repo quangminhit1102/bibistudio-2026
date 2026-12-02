@@ -11,12 +11,27 @@ import {
   routeHeadHtml,
 } from "../fixtures/i18n-seo/head-delta.mjs";
 import { eligibilityCases, publicationCases } from "../fixtures/i18n-seo/policy";
+import { makeSeoSite } from "../../scripts/seo-site.mjs";
+import defaultSite from "../../site/site.config";
+import { materializeSiteMessages } from "../../src/platform/site-contract";
 
 const baselineText = readFileSync(resolve("tests/fixtures/i18n-seo/vi-baseline.json"), "utf8");
 const baseline = JSON.parse(baselineText);
 const home = baseline.cases.find((entry: { path: string }) => entry.path === "/");
+const currentSite = makeSeoSite(
+  defaultSite,
+  materializeSiteMessages(
+    JSON.parse(readFileSync(resolve("site/locales/vi.json"), "utf8")),
+    defaultSite,
+  ),
+  baseline.site.imageOverrides,
+);
 
 describe("immutable PR2 Vietnamese SEO control", () => {
+  it("checks the current default site snapshot, not frozen site inputs", () => {
+    expect(currentSite).toEqual(baseline.site);
+  });
+
   it("retains the merged-main identity rather than a refreshed candidate snapshot", () => {
     expect(baseline.sourceSha).toBe("6cbe6179978f5fd6ae8996bdd0bb872cbdd807ee");
     expect(createHash("sha256").update(baselineText).digest("hex")).toBe(
@@ -32,7 +47,7 @@ describe("immutable PR2 Vietnamese SEO control", () => {
   it.each(baseline.cases.filter((entry: { page: unknown }) => entry.page))(
     "checks current shared/client head rendering against $path",
     (entry) => {
-      const actual = renderSeoShell(baseline.shell, buildSeoHead(baseline.site, entry.page));
+      const actual = renderSeoShell(baseline.shell, buildSeoHead(currentSite, entry.page));
       assertViIdentity(entry.response, actual, { alternates: entry.approvedAlternates });
       const expected = {
         meta: [{ title: entry.headModel.title }, ...entry.headModel.meta],
@@ -49,7 +64,7 @@ describe("immutable PR2 Vietnamese SEO control", () => {
       };
       assertViIdentity(
         routeHeadHtml(expected),
-        routeHeadHtml(toRouteHead(buildSeoHead(baseline.site, entry.page))),
+        routeHeadHtml(toRouteHead(buildSeoHead(currentSite, entry.page))),
         { alternates: entry.approvedAlternates },
       );
     },
@@ -63,6 +78,34 @@ describe("immutable PR2 Vietnamese SEO control", () => {
     expect(() =>
       assertViIdentity(home.response, approved.replace('"inLanguage":"vi"', '"inLanguage":"en"')),
     ).toThrow();
+  });
+
+  it("rejects mixed VI/vi_VN and partially upgraded schema documents", () => {
+    const before = home.response.replace(
+      "</head>",
+      '<meta property="og:locale" content="vi">\n</head>',
+    );
+    const approved = approvedViHead(before);
+    assertViIdentity(before, approved);
+    expect(() =>
+      assertViIdentity(before, approved.replace('content="vi_VN"', 'content="vi"')),
+    ).toThrow();
+    expect(() =>
+      assertViIdentity(home.response, home.response.replace('content="vi"', 'content="vi_VN"')),
+    ).toThrow();
+  });
+
+  it("allows only known build asset hashes in their original head attributes", () => {
+    const changed = home.response.replace("cpanel-CVUfcNh0.js", "cpanel-Ab-CDE12.js");
+    const options = { assetNames: ["cpanel"] };
+    assertViIdentity(home.response, changed, options);
+    for (const html of [
+      changed.replace('src="/assets/cpanel-', 'src="https://foreign.test/assets/cpanel-'),
+      changed.replace("/favicon.svg", "/new.svg"),
+      changed.replace('<div id="root">', '<div id="root" class="EVIL">'),
+      changed.replace("cpanel-Ab-CDE12.js", "other-Ab-CDE12.js"),
+    ])
+      expect(() => assertViIdentity(home.response, html, options)).toThrow();
   });
 
   it("retains every title attribute in the independent route-head serializer", () => {
@@ -155,6 +198,9 @@ describe("immutable PR2 Vietnamese SEO control", () => {
     assertViIdentity(home.response, candidate, { alternates });
     expect(() => assertViIdentity(home.response, candidate)).toThrow();
     for (const changed of [
+      candidate
+        .replace(links, "")
+        .replace('<meta charset="UTF-8" />', links + '<meta charset="UTF-8" />'),
       candidate.replace('hreflang="en"', 'hreflang="vi"'),
       candidate.replace('hreflang="en"', 'hreflang="en" media="print"'),
       candidate.replace('hreflang="en"', 'hreflang="en" hreflang="vi"'),
@@ -168,21 +214,21 @@ describe("immutable PR2 Vietnamese SEO control", () => {
       expect(() => assertViIdentity(home.response, changed, { alternates })).toThrow();
   });
 
-  it("pins raw eligibility separately from production publication", () => {
-    expect(eligibilityCases.map((entry) => entry.id)).toContain("static-seo-without-body");
-    expect(eligibilityCases.find((entry) => entry.id === "product-without-seo")?.eligible).toBe(
-      true,
+  it.each(eligibilityCases)("pins raw eligibility: $id", (entry) => {
+    const raw: Record<string, unknown> = entry.raw;
+    const keys = entry.kind === "static" ? ["seoTitle", "seoDescription"] : ["name", "description"];
+    expect(keys.every((key) => typeof raw[key] === "string" && raw[key].trim().length > 0)).toBe(
+      entry.eligible,
     );
-    expect(eligibilityCases.find((entry) => entry.id === "product-short-only")?.eligible).toBe(
-      false,
-    );
-    expect(publicationCases.find((entry) => entry.id === "production-ready")?.expected).toEqual({
-      noindex: true,
-      enHreflang: false,
-      enSitemap: false,
-    });
-    for (const entry of publicationCases.filter((entry) => entry.isBlog)) {
-      expect(entry.expected).toEqual({ noindex: true, enHreflang: false, enSitemap: false });
-    }
+  });
+
+  it.each(publicationCases)("pins shared publication: $id", (entry) => {
+    const locales: readonly string[] = entry.indexableLocales;
+    const publish =
+      locales.includes("en") &&
+      entry.eligible &&
+      !entry.isBlog &&
+      !("missing" in entry && entry.missing);
+    expect(entry.expected).toEqual({ noindex: !publish, enHreflang: publish, enSitemap: publish });
   });
 });

@@ -1,6 +1,13 @@
-import test from "node:test";
+import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { writeSeoSite } from "../../scripts/seo-site.mjs";
 import { createApp } from "../dist/app.js";
 import { migrateContent } from "../dist/content/schema.js";
 import { seedContent } from "../dist/content/seed.js";
@@ -8,9 +15,66 @@ import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { assertViIdentity } from "../../tests/fixtures/i18n-seo/head-delta.mjs";
 
-const baseline = JSON.parse(
-  readFileSync(new URL("../../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url), "utf8"),
+const baselineBytes = readFileSync(
+  new URL("../../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url),
 );
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+assert.equal(
+  digest(baselineBytes),
+  "e420e1cb3113967d5b8e7acb2aad67248c1f5ef3184a0999d73750244342b76c",
+);
+const baseline = JSON.parse(baselineBytes);
+const headersBytes = readFileSync(
+  new URL("../../tests/fixtures/i18n-seo/vi-headers.json", import.meta.url),
+);
+const headerControl = JSON.parse(headersBytes);
+assert.equal(
+  digest(headersBytes),
+  "22c32278755d5f5aba18e7d8b0b8319ece2af94500a604591e9758bf13adc4ef",
+);
+assert.equal(headerControl.sourceSha, baseline.sourceSha);
+assert.equal(headerControl.baselineSha256, digest(baselineBytes));
+let current;
+before(async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "pr2-current-seo-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await promisify(execFile)(
+    process.execPath,
+    [
+      "node_modules/vite/bin/vite.js",
+      "build",
+      "--config",
+      "vite.cpanel.config.ts",
+      "--outDir",
+      dir,
+      "--emptyOutDir",
+    ],
+    { env: { ...process.env, SITE_DIR: "site" }, maxBuffer: 20 * 1024 * 1024 },
+  );
+  const site = await writeSeoSite({ siteDir: "site", outputFile: join(dir, "seo-site.json") });
+  const shell = await readFile(join(dir, "index.html"), "utf8");
+  assert.deepEqual(site, baseline.site, "Current built SEO snapshot changed");
+  assertViIdentity(baseline.shell, shell, { assetNames: headerControl.assetNames });
+  current = { site, shell };
+  console.log(
+    "PR2_CURRENT_SNAPSHOT_SHELL_OK generated from current site/config/locales and fresh Vite build",
+  );
+});
+
+function assertHeaders(response, transport, method) {
+  const expected = headerControl.cases.find(
+    (entry) => entry.transport === transport && entry.method === method,
+  );
+  assert(expected, `Missing pinned headers: ${method} ${transport}`);
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.keys(expected.headers).map((name) => [name, response.headers.get(name)]),
+    ),
+    expected.headers,
+    `${method} ${transport} headers`,
+  );
+  return expected;
+}
 
 test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isolated DB", async (t) => {
   const f = await createAuthFixture(t, { visitorHistory: false });
@@ -30,7 +94,7 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
       {
         db: f.pool,
         clock: f.clock,
-        seo: { shell: baseline.shell, site: baseline.site },
+        seo: current,
       },
     ),
   );
@@ -40,9 +104,14 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
       for (const method of ["GET", "HEAD"]) {
         const response = await fetch(base + path, { method, redirect: "manual" });
         assert.equal(response.status, entry.status, `${method} ${path}`);
+        assertHeaders(response, path, method);
         const body = await response.text();
         if (method === "HEAD") assert.equal(body, "");
-        else assertViIdentity(entry.response, body, { alternates: entry.approvedAlternates });
+        else
+          assertViIdentity(entry.response, body, {
+            alternates: entry.approvedAlternates,
+            assetNames: headerControl.assetNames,
+          });
         responses++;
       }
     }
@@ -66,7 +135,10 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
       for (const method of ["GET", "HEAD"]) {
         const response = await fetch(base + transport, { method, redirect: "manual" });
         assert.equal(response.status, 404, `${method} ${transport}`);
-        await response.text();
+        const expected = assertHeaders(response, transport, method);
+        const body = await response.text();
+        if (method === "HEAD") assert.equal(body, "");
+        else assertViIdentity(expected.body, body, { assetNames: headerControl.assetNames });
         prefixedMisses++;
       }
     }

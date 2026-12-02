@@ -19,6 +19,27 @@ response normalization masks timestamps. No credentials are retained here.
 
 ## Approved deltas, not an ignored head
 
+The current default site's `makeSeoSite(...)` output is checked independently.
+The HTTP test freshly builds the current cPanel shell and generates the current
+SEO snapshot with `writeSeoSite`, then compares both to main before serving the
+current inputs. Only eight-character Vite hashes in known asset nodes' original
+head attributes may differ; node order, basenames, foreign URLs, favicon, other
+attributes and body bytes remain strict. Known chunk names come from main's
+archived Vite manifest, not the candidate.
+
+`vi-headers.json` supplements (does not rewrite) the original golden fixture.
+It was independently captured from the same pinned-main release, after proving
+all original 21 responses still matched byte-for-byte. It pins robots,
+content-type, cache-control and location (including absent values) for every
+GET/HEAD request through both transports, plus the prefixed misses' bodies:
+108 responses total. The backend pins both fixture hashes. Supplemental SHA-256:
+`22c32278755d5f5aba18e7d8b0b8319ece2af94500a604591e9758bf13adc4ef`.
+
+Locale/schema upgrades are atomic within each document: either every eligible
+node retains its original bytes, or all receive the approved upgrade. Mixed
+`vi`/`vi_VN` and partially upgraded schemas reject. Alternate links must follow
+the charset meta. Every eligibility/publication vector is checked separately.
+
 `head-delta.mjs` compares the **entire original response**, preserving HTML/body,
 head order, assets, attributes, whitespace and JSON serialization. The only
 optional exceptions are:
@@ -95,6 +116,12 @@ three captures and an exact comparison before writing the fixture. The one-off
 `PR2_RESUME_CAPTURE=1 PR2_CAPTURE_PORT=36231` continued the first two immutable
 captures above when adding the independent error control; it validates their
 source, URL, seed and media identities before reuse. It never refreshes them.
+
+To reproduce supplemental headers in a disposable fixture-generation checkout
+without `vi-headers.json`, export `PR2_MAIN_SOURCE` and `PR2_MAIN_ARTIFACT` as
+above and run `node tests/fixtures/i18n-seo/capture-headers.mjs`. It validates
+the clean main SHA, release identity, shell, snapshot and original response
+bodies, uses an isolated DB and refuses to overwrite the supplemental fixture.
 
 Task 1 RED/GREEN and supplementary test logs are retained alongside the
 captures (`task-1-*.log`). Required checks:

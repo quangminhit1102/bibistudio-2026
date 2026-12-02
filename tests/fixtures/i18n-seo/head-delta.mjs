@@ -35,20 +35,56 @@ function edit(html, edits) {
   return html;
 }
 
-function pairedEdits(before, after, selector, variants) {
+function pairedEdits(before, after, selector, variants, modes) {
   const left = [...before.head.querySelectorAll(selector)];
   const right = [...after.head.querySelectorAll(selector)];
   assert.equal(left.length, right.length, "Changed SEO node count");
   return left.map((node, index) => {
     const original = raw(before, node);
     const actual = raw(after, right[index]);
-    assert(variants(original, node).includes(actual), "Unauthorized meta/schema delta");
+    const allowed = variants(original, node);
+    assert(allowed.includes(actual), "Unauthorized meta/schema delta");
+    if (allowed[0] !== allowed[1]) modes.push(actual !== original);
     const location = after.dom.nodeLocation(right[index]);
     return { start: location.startOffset, end: location.endOffset, text: original };
   });
 }
 
-export function assertViIdentity(beforeHtml, afterHtml, { alternates = [] } = {}) {
+function assetEdits(before, after, names) {
+  if (!names.length) return [];
+  const selector =
+    'script[type="module"][src],link[rel="modulepreload"][href],link[rel="stylesheet"][href]';
+  const left = [...before.head.querySelectorAll(selector)];
+  const right = [...after.head.querySelectorAll(selector)];
+  assert.equal(left.length, right.length, "Changed build asset node count");
+  const edits = [];
+  for (const [index, node] of left.entries()) {
+    const attr = node.tagName === "SCRIPT" ? "src" : "href";
+    const original = node.getAttribute(attr);
+    const actual = right[index].getAttribute(attr);
+    if (original === actual) continue;
+    const name = names
+      .filter((name) => original.startsWith(`/assets/${name}-`))
+      .sort((a, b) => b.length - a.length)[0];
+    assert(name, "Unknown baseline build asset");
+    const prefix = `/assets/${name}-`;
+    const suffix = original.endsWith(".css") ? ".css" : ".js";
+    const hash = (path) =>
+      path?.startsWith(prefix) &&
+      path.endsWith(suffix) &&
+      /^[A-Za-z0-9_-]{8}$/.test(path.slice(prefix.length, -suffix.length));
+    assert(hash(original) && hash(actual), "Only the known asset's Vite hash may change");
+    const location = after.dom.nodeLocation(right[index]).attrs[attr];
+    edits.push({
+      start: location.startOffset,
+      end: location.endOffset,
+      text: after.html.slice(location.startOffset, location.endOffset).replace(actual, original),
+    });
+  }
+  return edits;
+}
+
+export function assertViIdentity(beforeHtml, afterHtml, { alternates = [], assetNames = [] } = {}) {
   if (!beforeHtml.includes("<head")) {
     assert.equal(afterHtml, beforeHtml);
     return;
@@ -67,19 +103,36 @@ export function assertViIdentity(beforeHtml, afterHtml, { alternates = [] } = {}
       beforeHtml.slice(before.end),
       "Changed body or closing head",
     );
-    const edits = pairedEdits(before, after, 'meta[property="og:locale"]', (original, node) => {
-      assert.equal(node.getAttribute("content"), "vi", "Baseline locale must remain VI");
-      return [original, original.replace(/content=(["'])vi\1/, "content=$1vi_VN$1")];
-    });
+    const modes = [];
+    const edits = assetEdits(before, after, assetNames);
     edits.push(
-      ...pairedEdits(before, after, 'script[type="application/ld+json"]', (original, node) => {
-        const json = node.textContent;
-        const location = before.dom.nodeLocation(node);
-        const start = location.startTag.endOffset - location.startOffset;
-        const end = location.endTag.startOffset - location.startOffset;
-        return [original, original.slice(0, start) + withLanguage(json) + original.slice(end)];
-      }),
+      ...pairedEdits(
+        before,
+        after,
+        'meta[property="og:locale"]',
+        (original, node) => {
+          assert.equal(node.getAttribute("content"), "vi", "Baseline locale must remain VI");
+          return [original, original.replace(/content=(["'])vi\1/, "content=$1vi_VN$1")];
+        },
+        modes,
+      ),
     );
+    edits.push(
+      ...pairedEdits(
+        before,
+        after,
+        'script[type="application/ld+json"]',
+        (original, node) => {
+          const json = node.textContent;
+          const location = before.dom.nodeLocation(node);
+          const start = location.startTag.endOffset - location.startOffset;
+          const end = location.endTag.startOffset - location.startOffset;
+          return [original, original.slice(0, start) + withLanguage(json) + original.slice(end)];
+        },
+        modes,
+      ),
+    );
+    assert(new Set(modes).size <= 1, "Partial VI locale/schema upgrade");
     assert.equal(
       before.head.querySelectorAll('link[rel="alternate"]').length,
       0,
@@ -137,6 +190,11 @@ export function assertViIdentity(beforeHtml, afterHtml, { alternates = [] } = {}
         );
         assert.equal(new Set(attributes).size, attributes.length, "Duplicate alternate attribute");
         const location = after.dom.nodeLocation(link);
+        const charset = after.head.querySelector("meta[charset]");
+        assert(
+          charset && after.dom.nodeLocation(charset).endOffset <= location.startOffset,
+          "Alternates must follow charset",
+        );
         const end = location.endOffset + (afterHtml[location.endOffset] === "\n" ? 1 : 0);
         edits.push({ start: location.startOffset, end, text: "" });
       }
@@ -171,7 +229,7 @@ export function routeHeadHtml(head) {
     ({ children, ...record }) => `<script${attributes(record)}>${children}</script>`,
   );
   return (
-    "<!doctype html><html><head>" +
+    '<!doctype html><html><head><meta charset="UTF-8">\n' +
     [...meta, ...links, ...scripts].join("\n") +
     "\n</head><body></body></html>"
   );
