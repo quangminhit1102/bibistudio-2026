@@ -116,7 +116,7 @@ function pageHead(page: SeoPage, ctx: SeoContext): RouteHead {
     ctx.locale !== site.defaultLocale &&
     !resolveFoundationPath(ctx.path, seoSite.foundationLocales!)
   ) {
-    page = { kind: "notFound", path: ctx.path, ...seoSite.notFound, breadcrumbs: [] };
+    return notFoundHead({ ...ctx, path: undefined }, ctx.path);
   }
   return toRouteHead(buildSeoHead(seoSite, page, decideSeoLocale(seoSite, page, ctx.locale)));
 }

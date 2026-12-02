@@ -163,6 +163,20 @@ it("a published static route cannot index a nested invalid EN request", () => {
   expect(head.links.filter((link) => link.rel === "alternate")).toEqual([]);
 });
 
+it.each(["/en/products/%ZZ", "/en/../about", "/en/products/a%2fb"])(
+  "invalid EN paths retain a safe noindex fallback: %s",
+  (path) => {
+    publication.indexableLocales = ["vi", "en"];
+    const ctx = seoContextFor({ locale: "en", localeCache: cache, seoPath: path });
+    for (const head of [notFoundHead(ctx, path), staticHead(ctx, "/about")]) {
+      expect(href(head)).toBe(site.url + "/en");
+      expect(head.meta).toContainEqual({ title: "English missing page" });
+      expect(head.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
+      expect(head.links.filter((link) => link.rel === "alternate")).toEqual([]);
+    }
+  },
+);
+
 it("a direct EN root miss selects EN SEO without changing its fallback UI locale", async () => {
   const router = getRouter({
     localeCache: cache,
