@@ -122,7 +122,8 @@ test("collection groups contain only lazy imports and safely omit unknown collec
     const { loadResponsiveImages } = await import(
       "data:text/javascript," + encodeURIComponent(code)
     );
-    assert.deepEqual(await loadResponsiveImages("missing"), {});
+    for (const slug of ["missing", "constructor", "toString", "__proto__"])
+      assert.deepEqual(await loadResponsiveImages(slug), {});
   } finally {
     await rm(root, { recursive: true, force: true });
   }

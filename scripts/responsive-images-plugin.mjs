@@ -112,7 +112,7 @@ export function responsiveImagesPlugin({
             (key) =>
               `${JSON.stringify(key.slice(group.length + 1))}:()=>import(${JSON.stringify(moduleId + "?scope=" + encodeURIComponent(key))})`,
           );
-        return `const loaders={${entries.join(",")}};export async function loadResponsiveImages(key){return loaders[key]?(await loaders[key]()).default:{};}`;
+        return `const loaders={${entries.join(",")}};export async function loadResponsiveImages(key){return Object.hasOwn(loaders,key)?(await loaders[key]()).default:{};}`;
       }
       const scope = new URLSearchParams(query).get("scope");
       if (scope && scopes && !Object.hasOwn(scopes, scope)) return "export default {};";
