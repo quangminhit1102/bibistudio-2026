@@ -53,6 +53,8 @@ const sampleData = {
       seoTitle: "",
       seoDescription: "",
       nameEn: "Product A",
+      seoTitleEn: "SEO EN",
+      seoDescriptionEn: "Description EN",
       shortDescriptionEn: "Short description",
       descriptionEn: "Description A",
       dimensions: "A5",
@@ -135,8 +137,20 @@ test("seedContent inserts once, holds the author FK, and is idempotent", async (
   assert.equal(productFields[0].image_alt_vi, "Sản phẩm A — sản phẩm BiBi Studio");
   assert.equal(productFields[0].image_alt_en, "Product A — a BiBi Studio paper good");
 
+  const [[seo]] = await f.pool.query("SELECT seo_title_en,seo_description_en FROM products");
+  assert.deepEqual({ ...seo }, { seo_title_en: "SEO EN", seo_description_en: "Description EN" });
+  await f.pool.query(
+    "UPDATE products SET seo_title_en='Admin edited',seo_description_en='',short_description_en='Admin short'",
+  );
   const second = await seedContent(f.pool, sampleData);
   assert.equal(second, 0);
+  const [[retained]] = await f.pool.query(
+    "SELECT seo_title_en,seo_description_en,short_description_en FROM products",
+  );
+  assert.deepEqual(
+    { ...retained },
+    { seo_title_en: "Admin edited", seo_description_en: "", short_description_en: "Admin short" },
+  );
   const [[{ n: postCount2 }]] = await f.pool.query("SELECT COUNT(*) n FROM posts");
   const [[{ n: productCount2 }]] = await f.pool.query("SELECT COUNT(*) n FROM products");
   assert.equal(postCount2, 2);
@@ -161,6 +175,10 @@ test("seedContent seeds the generated legacy dataset idempotently", async (t) =>
   );
   const second = await seedContent(f.pool, data);
   assert.equal(second, 0);
+  const [[defaults]] = await f.pool.query(
+    "SELECT seo_title_en,seo_description_en FROM products LIMIT 1",
+  );
+  assert.deepEqual({ ...defaults }, { seo_title_en: "", seo_description_en: "" });
 });
 
 const catalogueData = {

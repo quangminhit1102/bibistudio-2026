@@ -3,6 +3,46 @@ import { it, expect } from "vitest";
 import { createAdminStore } from "../../src/features/admin/demo/store";
 import { ensureDataset } from "../../src/features/admin/demo/registry";
 import { createEntityService } from "../../src/features/admin/services/entity-service";
+it("demo EN SEO fields validate and round-trip independently of Vietnamese and stock", async () => {
+  const store = createAdminStore("product-en-seo");
+  try {
+    await ensureDataset(store, "products");
+    const service = createEntityService(store, "products", () => ({
+      userId: "user-1",
+      roleId: "super-admin",
+    }));
+    const original = await service.get("product-1");
+    expect(original.seoTitleEn).toBe("");
+    expect(original.seoDescriptionEn).toBe("");
+    for (const [field, limit] of [
+      ["seoTitleEn", 100],
+      ["seoDescriptionEn", 320],
+    ] as const) {
+      for (const value of ["x".repeat(limit + 1), 1, null, {}]) {
+        await expect(
+          service.update(original.id, { [field]: value }, original.revision),
+        ).rejects.toMatchObject({ code: "validation" });
+      }
+    }
+    const saved = await service.update(
+      original.id,
+      { seoTitleEn: "T".repeat(100), seoDescriptionEn: "D".repeat(320) },
+      original.revision,
+    );
+    expect(saved.seoTitleEn).toBe("T".repeat(100));
+    expect((await service.get(original.id)).seoDescriptionEn).toBe("D".repeat(320));
+    const cleared = await service.update(saved.id, { seoTitleEn: "" }, saved.revision);
+    expect(cleared.seoTitleEn).toBe("");
+    expect(cleared.seoDescriptionEn).toBe("D".repeat(320));
+    for (const key of ["seoTitle", "seoDescription", "stock", "reserved", "name"] as const)
+      expect(cleared[key]).toEqual(original[key]);
+    await expect(
+      service.update(saved.id, { seoTitleEn: "stale" }, original.revision),
+    ).rejects.toMatchObject({ code: "conflict" });
+  } finally {
+    await store.destroy();
+  }
+});
 it("product CRUD validates stock, unique SKU, relationships and public isolation", async () => {
   const store = createAdminStore("product-workflow");
   try {

@@ -45,6 +45,8 @@ export interface SeedProduct {
   tags?: string[];
   seoTitle?: string;
   seoDescription?: string;
+  seoTitleEn?: string;
+  seoDescriptionEn?: string;
   nameEn?: string | null;
   shortDescriptionEn?: string | null;
   descriptionEn?: string | null;
@@ -230,8 +232,8 @@ export async function seedContent(pool: Pool, data: ContentSeedData): Promise<nu
     }
     for (const product of data.products ?? []) {
       await c.execute(
-        `INSERT INTO products (id,product_code,name,slug,short_description,description,product_type,collection,category_id,price,compare_at,stock,reserved,status,image_ids,tags,seo_title,seo_description,name_en,short_description_en,description_en,dimensions,pages,material_vi,material_en,format_vi,format_en,occasion,featured,sort_order,image_alt_vi,image_alt_en,created_at,updated_at,revision,attributes)
-         VALUES (?,?,?,?,?,?,?,?,?,0,0,0,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)`,
+        `INSERT INTO products (id,product_code,name,slug,short_description,description,product_type,collection,category_id,price,compare_at,stock,reserved,status,image_ids,tags,seo_title,seo_description,name_en,short_description_en,description_en,dimensions,pages,material_vi,material_en,format_vi,format_en,occasion,featured,sort_order,image_alt_vi,image_alt_en,created_at,updated_at,revision,attributes,seo_title_en,seo_description_en)
+         VALUES (?,?,?,?,?,?,?,?,?,0,0,0,0,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`,
         [
           randomUUID(),
           product.productCode,
@@ -274,6 +276,8 @@ export async function seedContent(pool: Pool, data: ContentSeedData): Promise<nu
               occasion: product.occasion,
             }),
           ),
+          product.seoTitleEn ?? "",
+          product.seoDescriptionEn ?? "",
         ],
       );
       inserted++;

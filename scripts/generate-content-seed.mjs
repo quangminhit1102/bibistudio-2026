@@ -254,6 +254,8 @@ function buildProducts(catalogue, assets) {
       tags: [],
       seoTitle: "",
       seoDescription: "",
+      seoTitleEn: "",
+      seoDescriptionEn: "",
       nameEn,
       shortDescriptionEn: descriptionEn,
       descriptionEn,
