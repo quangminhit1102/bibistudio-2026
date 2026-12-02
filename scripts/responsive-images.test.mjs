@@ -5,10 +5,17 @@ import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { buildImageVariants, isPathInside, validateResponsiveAssets } from "./responsive-images.mjs";
+import {
+  buildImageVariants,
+  isPathInside,
+  validateResponsiveAssets,
+} from "./responsive-images.mjs";
 
 test("image containment handles native Windows and POSIX paths without prefix collisions", () => {
-  for (const [paths, root] of [[win32, "C:\\site"], [posix, "/site"]]) {
+  for (const [paths, root] of [
+    [win32, "C:\\site"],
+    [posix, "/site"],
+  ]) {
     assert.equal(isPathInside(root, paths.join(root, "public", "image.jpg"), paths), true);
     assert.equal(isPathInside(root, paths.join(root, "..image.jpg"), paths), true);
     assert.equal(isPathInside(root, root, paths), false);

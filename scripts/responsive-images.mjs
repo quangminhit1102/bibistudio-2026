@@ -85,8 +85,7 @@ export async function validateResponsiveAssets(frontend) {
     throw new Error("Responsive manifest hash mismatch");
   for (const image of JSON.parse(bytes)) {
     const original = resolve(frontend, "." + image.source);
-    if (!isPathInside(frontend, original))
-      throw new Error("Invalid original image path");
+    if (!isPathInside(frontend, original)) throw new Error("Invalid original image path");
     await readFile(original);
     for (const variant of image.variants) {
       if (
