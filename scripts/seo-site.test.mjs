@@ -1,11 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { makeSeoSite, writeSeoSite, renderRobots } from "./seo-site.mjs";
+import { makeSeoSite, writeSeoSite, renderRobots, validateShareImages } from "./seo-site.mjs";
 import { loadSiteConfig, loadSiteMessages, renderSiteHtml, siteHtmlPlugin } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
+import seoRouting from "../ops/seo-routing.cjs";
+
+test("every configured share image matches the release static-file rewrite and exists in public", async () => {
+  const template = await readFile("ops/frontend.htaccess.template", "utf8");
+  for (const siteDir of ["site", "tests/fixtures/site-blank"]) {
+    const config = await loadSiteConfig(siteDir);
+    const rules = seoRouting.renderSeoRouting(template, { site: { origin: config.url } });
+    const filesRule = rules.match(/^\s*RewriteRule (\S+) _bibi\/\$1 \[L\]$/m);
+    assert.ok(filesRule, "release routing must contain a static-file rewrite");
+    const pattern = new RegExp(filesRule[1]);
+    assert.equal(pattern.test("unregistered-directory/cover.jpg"), false);
+    for (const image of [config.seo.ogImage, ...Object.values(config.seo.pageImages ?? {})]) {
+      if (!image) continue;
+      const url = new URL(typeof image === "string" ? image : image.url, config.url);
+      assert.equal(
+        pattern.test(url.pathname.slice(1)),
+        true,
+        `${url.href} must use the static-file rewrite`,
+      );
+      assert.equal((await stat(join("public", decodeURIComponent(url.pathname)))).isFile(), true);
+    }
+  }
+});
 
 test("robots retains Allow policy and emits exactly one canonical SITE_DIR sitemap in both builds", async () => {
   const source = await readFile("public/robots.txt", "utf8");
@@ -48,6 +71,9 @@ test("site-snapshot-follows-SITE_DIR and packages only public normalized data", 
       assert.equal(snapshot.name, config.name);
       assert.equal(snapshot.origin, config.url);
       assert.equal(snapshot.titleSuffix, config.seo.titleSuffix);
+      assert.deepEqual(snapshot.ogImage, config.seo.ogImage);
+      for (const [path, page] of Object.entries(snapshot.staticPages))
+        assert.deepEqual(page.image, config.seo.pageImages?.[path]);
       assert.equal(snapshot.staticPages["/about"].title, messages["about.title"]);
       assert.equal(snapshot.staticPages["/contact"].description, messages["contact.description"]);
       assert.equal(snapshot.staticPages["/products"].title, messages["products.metaTitle"]);
@@ -78,6 +104,27 @@ test("site-snapshot-follows-SITE_DIR and packages only public normalized data", 
     if (original === undefined) delete process.env.SITE_DIR;
     else process.env.SITE_DIR = original;
   }
+});
+
+test("share image validation requires local public files and allows an unconfigured blank site", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "share-images-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, "public"));
+  await writeFile(join(dir, "public/share.jpg"), "image");
+  const site = { origin: "https://example.test", staticPages: {}, ogImage: "/share.jpg" };
+  await validateShareImages(site, dir);
+  await validateShareImages({ ...site, ogImage: undefined }, dir);
+  await assert.rejects(validateShareImages({ ...site, ogImage: "/missing.jpg" }, dir), /ENOENT/);
+  for (const ogImage of [
+    "https://other.test/share.jpg",
+    "http://example.test/share.jpg",
+    { url: "/share.jpg", width: 0 },
+  ])
+    await assert.rejects(validateShareImages({ ...site, ogImage }, dir), /Invalid share image/);
+  await assert.rejects(
+    validateShareImages({ ...site, staticPages: { "/": { image: "/missing.jpg" } } }, dir),
+    /ENOENT/,
+  );
 });
 
 test("makeSeoSite preserves optional configured contact, verification and image overrides without mutation", async () => {

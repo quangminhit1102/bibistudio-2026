@@ -42,6 +42,7 @@ export const seoSite: SeoSite = {
   titleSuffix: site.seo.titleSuffix,
   messages: { ...messages },
   ...(site.seo.logo ? { logo: site.seo.logo } : {}),
+  ...(site.seo.ogImage ? { ogImage: site.seo.ogImage } : {}),
   contactPoint: {
     "@type": "ContactPoint",
     telephone: site.contact.phoneInternational ?? site.contact.phone,
@@ -56,7 +57,13 @@ export const seoSite: SeoSite = {
   staticPages: Object.fromEntries(
     Object.entries(staticKeys).map(([path, [title, description]]) => [
       path,
-      { title: t(title), description: t(description) },
+      {
+        title: t(title),
+        description: t(description),
+        ...(site.seo.pageImages?.[path as keyof typeof staticKeys]
+          ? { image: site.seo.pageImages[path as keyof typeof staticKeys] }
+          : {}),
+      },
     ]),
   ) as SeoSite["staticPages"],
   notFound: { title: t("notFound.metaTitle"), description: site.seo.description },
@@ -130,7 +137,8 @@ export function staticHead(
   return pageHead({
     kind: kinds[path],
     path: path === "/blog" && page > 1 ? "/blog?page=" + page : path,
-    ...seoSite.staticPages[path],
+    title: seoSite.staticPages[path].title,
+    description: seoSite.staticPages[path].description,
     breadcrumbs: [],
     items,
   });

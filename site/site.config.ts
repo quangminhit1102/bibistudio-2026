@@ -39,6 +39,26 @@ export default defineSite({
   seo: {
     titleSuffix: " — BiBi Studio",
     logo: "/bibi-logo.svg",
+    ogImage: {
+      url: "/catalogue/collection-explore-vietnam.webp",
+      width: 1400,
+      height: 933,
+      alt: "Bộ sưu tập sổ tay và giấy BiBi Studio lấy cảm hứng từ Việt Nam",
+    },
+    pageImages: {
+      "/": {
+        url: "/share-home.jpg",
+        width: 1920,
+        height: 1152,
+        alt: "Sổ tay, postcard, bao thư và giấy viết thư BiBi Studio trên bàn gỗ",
+      },
+      "/about": {
+        url: "/share-about.webp",
+        width: 1536,
+        height: 1024,
+        alt: "Bộ sưu tập sổ tay màu nước BiBi Studio",
+      },
+    },
     description: "BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.",
   },
   fonts: [
