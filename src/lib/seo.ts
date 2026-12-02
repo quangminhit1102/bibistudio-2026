@@ -33,7 +33,7 @@ export const SITE_NAME = site.name;
 export type SeoContext = {
   locale: string;
   translate: Translate;
-  defaultTranslate?: Translate;
+  defaultTranslate: Translate;
   taxonomy?: Taxonomy;
   path?: string;
 };
@@ -179,7 +179,7 @@ export function staticHead(
   posts: PostView[] = [],
   page = 1,
 ): RouteHead {
-  if (path === "/blog" && english(ctx)) ctx = { ...ctx, translate: ctx.defaultTranslate! };
+  if (path === "/blog" && english(ctx)) ctx = { ...ctx, translate: ctx.defaultTranslate };
   const seoSite = getSeoSite(ctx);
   const kinds = {
     "/": "home",
@@ -338,7 +338,7 @@ export function collectionHead(ctx: SeoContext, id: string, products: Product[])
 }
 
 export function postHead(ctx: SeoContext, post: PostView): RouteHead {
-  const translate = english(ctx) ? ctx.defaultTranslate! : ctx.translate;
+  const translate = english(ctx) ? ctx.defaultTranslate : ctx.translate;
   const path = "/blog/" + encodeURIComponent(post.slug);
   const date = new Date(post.date.includes(" ") ? post.date.replace(" ", "T") + "Z" : post.date);
   const resolved = resolveSeo({

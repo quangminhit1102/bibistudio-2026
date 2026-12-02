@@ -25,6 +25,7 @@ import { VisitorTracking } from "../components/visitor-tracking";
 import { notFoundHead } from "@/lib/seo";
 import { SEO_OG_LOCALES } from "../../backend/src/seo/model";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
+import { isBlogSeoContent } from "../../backend/src/seo/locale-policy";
 import { removeServerSeoTags } from "@/lib/seo-handoff";
 
 function NotFoundComponent() {
@@ -98,7 +99,7 @@ export const Route = createRootRouteWithContext<{
     });
     const prefix = seoPath.split("/")[1];
     const seoLocale =
-      page && (page.path === "/blog" || page.path.startsWith("/blog/"))
+      page && isBlogSeoContent(page.path.split("/")[1])
         ? site.defaultLocale
         : prefix !== site.defaultLocale && site.locales.includes(prefix)
           ? prefix

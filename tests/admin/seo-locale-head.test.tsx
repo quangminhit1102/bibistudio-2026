@@ -341,6 +341,19 @@ it("cold Start hydration serializes and warms both UI and VI blog metadata local
   expect(href(head)).toBe(site.url + "/blog?page=2");
 });
 
+it.each(["/en/blog", "/en/blog/post-000"])(
+  "%s warms VI metadata through the shared blog classification",
+  async (path) => {
+    const localeCache = createLocaleCache(() => loadLocaleResources(site.defaultLocale));
+    const context = await Root.options.beforeLoad!({
+      context: { localeCache },
+      location: { href: path, pathname: path },
+    } as never);
+    expect(context).toMatchObject({ locale: "en", seoLocale: "vi" });
+    expect(localeCache.read("vi").language).toBe("vi");
+  },
+);
+
 it("real Start beforeLoad contexts serialize and cold hydration recovers EN SEO without global instances", async () => {
   const context = { localeCache: cache };
   const root = await Root.options.beforeLoad!({

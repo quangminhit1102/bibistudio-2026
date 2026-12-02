@@ -478,6 +478,79 @@ test("original public sitemap URIs retain XML rather than falling into HTML rend
   }
 });
 
+test("both sitemap transports advertise only head-approved bilingual clusters", async (t) => {
+  const f = await createSeoFixture(t);
+  await f.pool.query(
+    "UPDATE products SET name_en='English name',description_en='English body' WHERE slug='p-000'",
+  );
+  await f.pool.query(
+    "UPDATE products SET seo_title_en='SEO only',seo_description_en='SEO only' WHERE slug='p-001'",
+  );
+  await f.pool.query("UPDATE product_types SET translations=?", [
+    JSON.stringify({ en: { plural: "English types", tagline: "English intro" } }),
+  ]);
+  await f.pool.query("UPDATE product_categories SET translations=?", [
+    JSON.stringify({ en: { name: "English collection", intro: "English intro" } }),
+  ]);
+  for (const published of [false, true]) {
+    const site = localizedSeoSite(f.site, published);
+    const base = await serve(t, createApp(release, appOptions(f, { seo: { shell, site } })));
+    const original = await rawRequest(base, "/sitemap.xml");
+    const direct = await rawRequest(base, "/api/seo/sitemap.xml");
+    assert.equal(original.status, 200);
+    assert.equal(original.body, direct.body);
+    const document = new JSDOM(original.body, { contentType: "application/xml" }).window.document;
+    const urls = [...document.querySelectorAll("url")];
+    const en = urls.filter((node) =>
+      new URL(node.querySelector("loc").textContent).pathname.startsWith("/en"),
+    );
+    assert.equal(en.length, published ? 8 : 0);
+    assert.ok(!en.some((node) => /\/blog\//.test(node.querySelector("loc").textContent)));
+    assert.ok(!en.some((node) => node.querySelector("loc").textContent.endsWith("/p-001")));
+    if (!published) assert.doesNotMatch(original.body, /xmlns:xhtml|xhtml:link/);
+    for (const path of [
+      "/sitemap.xml",
+      "/api/seo/sitemap.xml",
+      "/sitemap-1.xml",
+      "/api/seo/sitemap-1.xml",
+    ]) {
+      const get = await rawRequest(base, path);
+      const head = await rawRequest(base, path, "HEAD");
+      assert.equal(get.body, original.body);
+      assert.equal(head.status, 200);
+      assert.equal(head.body, "");
+      assert.equal(head.headers["content-length"], get.headers["content-length"]);
+    }
+    for (const entry of urls.filter((node) =>
+      /\/(?:en\/)?(?:about|products\/p-000|products\/paper|collections\/stories)$/.test(
+        new URL(node.querySelector("loc").textContent).pathname,
+      ),
+    )) {
+      const loc = entry.querySelector("loc").textContent;
+      const expected = [
+        ...entry.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "link"),
+      ].map((link) => ({
+        hreflang: link.getAttribute("hreflang"),
+        href: link.getAttribute("href"),
+      }));
+      for (const transport of [new URL(loc).pathname, endpoint("", new URL(loc).pathname)]) {
+        const response = await rawRequest(base, transport);
+        assert.equal(response.status, 200);
+        const head = documentOf(response.body);
+        assert.equal(head.querySelector('link[rel="canonical"]').href, loc);
+        assert.doesNotMatch(head.querySelector('meta[name="robots"]')?.content ?? "", /noindex/);
+        assert.deepEqual(
+          [...head.querySelectorAll('link[rel="alternate"][hreflang]')].map((link) => ({
+            hreflang: link.hreflang,
+            href: link.href,
+          })),
+          expected,
+        );
+      }
+    }
+  }
+});
+
 test("original public URIs retain the renderer's no-DB and database-outage shell fallback", async (t) => {
   const f = await createSeoFixture(t);
   t.mock.method(console, "warn", () => {});

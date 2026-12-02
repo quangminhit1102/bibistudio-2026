@@ -34,6 +34,7 @@ it("keeps interleaved SEO and adapter calls bound to their own explicit context"
   const contexts = [vi, en, vi].map((instance) => ({
     locale: instance.language,
     translate: translatorFor(instance),
+    defaultTranslate: translatorFor(vi),
   }));
   const titles = contexts.map((ctx) => staticHead(ctx, "/about").meta[0].title);
   expect(titles).toEqual([base["about.title"], "Independent English title", base["about.title"]]);
@@ -98,6 +99,9 @@ it("requires explicit contexts and translators at the TypeScript boundary", () =
     import { getSeoSite, staticHead, typeHead, productHead, collectionHead, postHead, notFoundHead, type SeoContext } from './seo';
     import { toPublicPost } from './content-adapter';
     declare const ctx: SeoContext;
+    const defaultTranslator: SeoContext['translate'] = ctx.defaultTranslate;
+    // @ts-expect-error a default SEO translator is mandatory
+    const missingDefault: SeoContext = {locale: 'en', translate: ctx.translate};
     declare const product: Parameters<typeof productHead>[1];
     declare const post: Parameters<typeof postHead>[1];
     declare const api: Parameters<typeof toPublicPost>[0];

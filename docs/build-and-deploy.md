@@ -47,6 +47,26 @@ releases have no public handler. Both transports return
 `X-Bibi-SEO-Release`. The direct API readiness probe and subsequent root health
 check need no tool changes; production acceptance must still verify LiteSpeed.
 
+### Locale-aware runtime sitemap (PR 2)
+
+The runtime sitemap uses the same `indexableLocales` publication gate and raw
+availability policy as page heads. Production remains VI-only until PR 3 owner
+approval. Enabling EN publication alone does not qualify untranslated pages:
+static routes need raw EN SEO title/description; products need raw EN name and
+long description (SEO overrides or short copy alone do not qualify). Type SEO
+uses raw EN plural/tagline; collections use EN name/intro. Draft products,
+inactive taxonomies and future/unpublished posts remain excluded. Blog URLs
+never have EN sitemap entries or language alternates.
+
+Qualified published pairs include reciprocal VI/EN and `x-default=VI` XHTML
+links, with the same source `lastmod`. The XHTML namespace is present only in
+shards containing alternates. Enumeration retains 500-row keyset reads, type
+slug priority, deduplication, 50,000 URL / 50 MiB uncompressed shard limits
+(including every alternate and namespace), and the existing singleflight,
+60-second cache and 5-second failure backoff. Both original public sitemap URIs
+and `/api/seo/sitemap*.xml` share the same generation. No deploy/robots rules or
+production indexing have been activated by these local checks.
+
 ### Post-merge release-tool inventory (host/deployment gate OPEN)
 
 Minh's owner-run receipt is pending. No local check/build authorizes production

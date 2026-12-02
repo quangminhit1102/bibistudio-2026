@@ -60,13 +60,19 @@ describe("isolated locale runtime", () => {
     expect(i18nFor(routers[1].state.matches.at(-1)!.context)).toBe(
       site.locales.includes("en") ? en : viInstance,
     );
-    expect(getSeoSite({ locale: "en", translate: translatorFor(en) }).staticPages["/"].title).toBe(
-      "English head",
-    );
     expect(
-      getSeoSite({ locale: viInstance.language, translate: translatorFor(viInstance) }).staticPages[
-        "/"
-      ].title,
+      getSeoSite({
+        locale: "en",
+        translate: translatorFor(en),
+        defaultTranslate: translatorFor(viInstance),
+      }).staticPages["/"].title,
+    ).toBe("English head");
+    expect(
+      getSeoSite({
+        locale: viInstance.language,
+        translate: translatorFor(viInstance),
+        defaultTranslate: translatorFor(viInstance),
+      }).staticPages["/"].title,
     ).toBe(base["home.title"]);
     expect(translatorFor(viInstance)("home.title")).toBe(before);
     expect(

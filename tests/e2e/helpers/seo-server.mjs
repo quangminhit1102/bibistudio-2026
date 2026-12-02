@@ -29,7 +29,11 @@ export async function startSeoArtifactServer({ artifactDir, dbEnv, port = 0 }) {
         seo: { shell, site },
       },
     );
-    app.use((req, res, next) => (req.path.startsWith("/api/") ? api(req, res, next) : next()));
+    app.use((req, res, next) =>
+      req.path.startsWith("/api/") || /^\/sitemap(?:-[0-9]+)?\.xml$/.test(req.path)
+        ? api(req, res, next)
+        : next(),
+    );
     app.use(express.static(frontend, { index: false }));
     app.use((req, res, next) => {
       if (!["GET", "HEAD"].includes(req.method) || /\.[a-z0-9]+$/i.test(req.path)) {

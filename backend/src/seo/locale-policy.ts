@@ -4,6 +4,8 @@ import type { SeoSite, SeoPage, SeoLocaleDecision, StaticPath } from "./model";
 
 export type { SeoLocaleDecision } from "./model";
 
+export const isBlogSeoContent = (kind: string): boolean => kind === "blog" || kind === "article";
+
 export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): SeoLocaleDecision {
   const origin = seoOrigin(site.origin);
   const config = site.foundationLocales ?? { defaultLocale: site.locale, locales: [site.locale] };
@@ -16,7 +18,7 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
     throw new Error("SEO locale does not match path prefix");
   const url = seoPageUrl(origin, resolved.path);
   const path = url.pathname.replace(/\/$/, "") || "/";
-  const blog = page.kind === "blog" || page.kind === "article";
+  const blog = isBlogSeoContent(page.kind);
   const requested = url.searchParams.getAll("page");
   const number = requested.length === 1 && /^\d+$/.test(requested[0]) ? Number(requested[0]) : 1;
   const query =
