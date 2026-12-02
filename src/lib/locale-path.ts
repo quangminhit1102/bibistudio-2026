@@ -44,11 +44,16 @@ export function publicLinkOptions(
   destination: PublicDestination,
   locale: string,
 ): LocalizedDestination {
-  const $locale = localeParam(locale);
+  const prefix = localeParam(locale);
+  if (destination.params)
+    return {
+      to: `/{-$locale}${destination.to}`,
+      params: { locale: prefix, slug: destination.params.slug },
+    };
   return {
     to: destination.to === "/" ? "/{-$locale}" : `/{-$locale}${destination.to}`,
-    params: { locale: $locale, ...destination.params },
-  } as LocalizedDestination;
+    params: { locale: prefix },
+  };
 }
 
 const staticPaths = new Set<string>([
@@ -71,21 +76,18 @@ function isPublicPath(path: string): boolean {
   );
 }
 
-export function localizedHref(path: string, locale: string, basepath = "/"): string {
+export function localizedHref(path: string, locale: string): string {
   const $locale = localeParam(locale);
   if (!path.startsWith("/") || path.startsWith("//")) return path;
   const suffixAt = path.search(/[?#]/);
   const pathname = suffixAt === -1 ? path : path.slice(0, suffixAt);
   const suffix = suffixAt === -1 ? "" : path.slice(suffixAt);
-  const base = basepath.replace(/\/+$/, "");
-  const mounted = Boolean(base && (pathname === base || pathname.startsWith(base + "/")));
-  const appPath = mounted ? pathname.slice(base.length) || "/" : pathname;
+  const appPath = pathname;
   const prefix = /^\/([^/]+)(\/.*)?$/.exec(appPath);
   const sourceLocale = prefix ? resolveLocale(prefix[1], site) : null;
   const publicPath = sourceLocale ? prefix![2] || "/" : appPath;
   if (!isPublicPath(publicPath)) return path;
-  if (sourceLocale === locale || (!sourceLocale && $locale === undefined))
-    return (mounted ? "" : base) + path;
+  if (sourceLocale === locale || (!sourceLocale && $locale === undefined)) return path;
   const localizedPath = $locale ? `/${$locale}${publicPath === "/" ? "" : publicPath}` : publicPath;
-  return base + localizedPath + suffix;
+  return localizedPath + suffix;
 }

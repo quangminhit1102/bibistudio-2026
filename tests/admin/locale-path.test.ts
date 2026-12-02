@@ -151,31 +151,17 @@ describe("localizedHref", () => {
   ])("leaves nonpublic/external/media href %s unchanged", (path) => {
     expect(localizedHref(path, "en")).toBe(path);
     expect(localizedHref(path, "vi")).toBe(path);
-    expect(localizedHref(path, "en", "/~studio/")).toBe(path);
   });
 
-  it("handles the deployment basepath exactly once, independently of locale", () => {
-    expect(localizedHref("/products?q=a#b", "en", "/~studio/")).toBe("/~studio/en/products?q=a#b");
-    expect(localizedHref("/~studio/products?q=a#b", "vi", "/~studio")).toBe(
-      "/~studio/products?q=a#b",
-    );
-    expect(localizedHref("/~studio/en/products?q=a#b", "en", "/~studio/")).toBe(
-      "/~studio/en/products?q=a#b",
-    );
-    expect(localizedHref("/~studio/en/products?q=a#b", "vi", "/~studio")).toBe(
-      "/~studio/products?q=a#b",
-    );
-    expect(localizedHref("/", "vi", "/~studio")).toBe("/~studio/");
-    expect(localizedHref("/~studio", "vi", "/~studio")).toBe("/~studio");
-    expect(localizedHref("/~studio/", "en", "/~studio")).toBe("/~studio/en");
-    expect(localizedHref("/~studio/en", "vi", "/~studio")).toBe("/~studio/");
-    expect(localizedHref("/~studio2/products", "en", "/~studio")).toBe("/~studio2/products");
-    expect(localizedHref("/~studio/admin", "en", "/~studio")).toBe("/~studio/admin");
-    expect(localizedHref("/~studio/catalogue/a.webp", "en", "/~studio")).toBe(
+  it("accepts app-relative paths only and leaves mount-looking unknown paths alone", () => {
+    expect(localizedHref("/products?q=a#b", "en")).toBe("/en/products?q=a#b");
+    for (const path of [
+      "/~studio/products",
+      "/~studio/en/products",
+      "/~studio/admin",
       "/~studio/catalogue/a.webp",
-    );
-    expect(localizedHref("/en/products", "en", "/en")).toBe("/en/en/products");
-    expect(localizedHref("/en/en/products", "en", "/en")).toBe("/en/en/products");
+    ])
+      expect(localizedHref(path, "en")).toBe(path);
   });
 
   it("rejects unsupported locales even for unchanged destinations", () => {
