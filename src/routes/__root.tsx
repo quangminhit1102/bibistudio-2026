@@ -214,19 +214,23 @@ function ImageFade() {
 function CommittedLocale({ children }: { children: ReactNode }) {
   const router = useRouter();
   const i18n = useRouterState({
-    select: (state): i18n | undefined => {
+    select: (state): i18n => {
       for (let index = state.matches.length - 1; index >= 0; index--) {
         const locale = state.matches[index].context.locale;
         if (locale) return router.options.context.localeCache.read(locale);
       }
-      return router.options.context.initialI18n;
+      return (
+        router.options.context.initialI18n ??
+        router.options.context.localeCache.read(
+          bootstrapLocale(state.location.pathname, router.options.basepath),
+        )
+      );
     },
   });
   useEffect(() => {
-    if (!i18n) return;
     document.documentElement.lang = i18n.language;
   }, [i18n]);
-  return i18n ? <I18nextProvider i18n={i18n}>{children}</I18nextProvider> : <>{children}</>;
+  return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
 }
 
 function RootComponent() {

@@ -1,5 +1,4 @@
 import { createInstance, type i18n } from "i18next";
-import { initReactI18next } from "react-i18next";
 import { loadLocaleResources, site } from "@/platform/site";
 import type { Messages } from "@/platform/site-contract";
 import type { Translate } from "./messages";
@@ -25,7 +24,7 @@ export function createLocaleCache(
         pending = (async () => {
           const resources = await load(locale);
           const instance = createInstance();
-          await instance.use(initReactI18next).init({
+          await instance.init({
             lng: locale,
             fallbackLng: false,
             resources: { [locale]: { translation: resources } },

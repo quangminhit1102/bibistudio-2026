@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { createLocaleCache } from "@/lib/i18n";
+import { site } from "@/platform/site";
 
 vi.mock("@/platform/site", async (importOriginal) => {
   const { defineSite } = await import("@/platform/site-contract");
@@ -31,7 +32,7 @@ import { ContactLinks } from "@/components/contact-cta";
 import { FloatingContact } from "@/components/floating-contact";
 import { ProductContactBar } from "@/components/product-contact-bar";
 
-const instance = await createLocaleCache().get("vi");
+const instance = await createLocaleCache().get(site.defaultLocale);
 const wrapper = ({ children }: { children: ReactNode }) => (
   <I18nextProvider i18n={instance}>{children}</I18nextProvider>
 );
