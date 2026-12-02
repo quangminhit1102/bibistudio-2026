@@ -51,6 +51,8 @@ the original alongside a responsive variant.
 | `site/assets/brand-logo.tsx` | `BrandMark` và `BrandLogo`                                                                                |
 | `site/tests/`                | Tuỳ chọn: test Vitest cho riêng site, chạy cùng `node scripts/check.mjs admin`                            |
 
+Từ điển đi qua `src/platform/site.ts`: JSON mặc định định kiểu `MessageKey` và tài nguyên i18next; `messageKeys` trong `src/platform/site-contract.ts` quy định tập khóa bắt buộc. Khi thêm khóa dùng chung, cập nhật hợp đồng, JSON của mọi locale đã cấu hình và `tests/fixtures/site-blank/locales/vi.json`. Test/build từ chối khóa thiếu hoặc thừa. Site một locale chỉ cần từ điển mặc định. `/en` dùng đoạn locale tùy chọn của route công khai, tải riêng EN hiệu lực (giá trị rỗng dùng VI lúc biên dịch), giữ liên kết công khai có `/en` và tạm noindex. Admin không bản địa hóa, `/en/admin` trả 404; English trong bộ chọn vẫn tắt đến PR 3.
+
 Module admin: liệt kê trong `admin.modules` những gì site cần. Các mã hợp lệ là `content`, `products`, `inventory` (cần `products`), `customers`, `sales`, `analytics`, `accounts`, `audit`, `notifications`, `settings`, `components`. Module không được liệt kê thì mất khỏi menu và đường dẫn của nó chuyển về bảng điều khiển; API phía server của module đó vẫn chạy.
 
 Tên, tên ngắn, domain, số điện thoại và email của site không được trùng một từ thông dụng có trong mã lõi (ví dụ tên ngắn "Example"): test ranh giới sẽ coi mọi chỗ xuất hiện từ đó là giá trị của site bị viết cứng.
