@@ -9,7 +9,7 @@ test("no arguments selects every stage and automatic browser suite in order", ()
   assert.deepEqual(STAGES, ["static", "admin", "blank-site", "backend", "e2e"]);
   assert.deepEqual(selectStages([]), { stages: STAGES, suites: DEFAULT_E2E_SUITES });
   assert.ok(!DEFAULT_E2E_SUITES.includes("seo-parity"));
-  assert.ok(DEFAULT_E2E_SUITES.includes("i18n"));
+  assert.ok(!DEFAULT_E2E_SUITES.includes("i18n"));
   assert.deepEqual(selectStages(["e2e", "i18n"]), { stages: ["e2e"], suites: ["i18n"] });
   assert.deepEqual(selectStages(["e2e", "seo-parity"]), {
     stages: ["e2e"],

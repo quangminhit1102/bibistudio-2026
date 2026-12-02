@@ -18,7 +18,9 @@ export const E2E_SUITES = [
   "seo-parity",
   "i18n",
 ];
-export const DEFAULT_E2E_SUITES = E2E_SUITES.filter((suite) => suite !== "seo-parity");
+export const DEFAULT_E2E_SUITES = E2E_SUITES.filter(
+  (suite) => !["seo-parity", "i18n"].includes(suite),
+);
 
 /** `check.mjs` runs everything; `check.mjs <stage>` one stage; `check.mjs e2e <suite>` one browser suite. */
 export function selectStages(args) {
