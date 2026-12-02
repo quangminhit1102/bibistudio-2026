@@ -66,12 +66,14 @@ export function translatorFor(instance: i18n): Translate {
 }
 
 export function seoContextFor(
-  context: { locale: string; localeCache: LocaleCache; seoPath?: string },
+  context: { locale: string; localeCache: LocaleCache; seoPath?: string; seoLocale?: string },
   taxonomy?: Taxonomy,
 ): SeoContext {
   return {
     locale: context.locale,
-    translate: translatorFor(i18nFor(context)),
+    translate: translatorFor(i18nFor({ ...context, locale: context.seoLocale ?? context.locale })),
+    defaultTranslate: (key, values) =>
+      translatorFor(context.localeCache.read(site.defaultLocale))(key, values),
     ...(context.seoPath ? { path: context.seoPath } : {}),
     ...(taxonomy ? { taxonomy } : {}),
   };

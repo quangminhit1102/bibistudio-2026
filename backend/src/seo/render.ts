@@ -102,10 +102,16 @@ export function renderSeoShell(shell: string, head: HeadModel): string {
       if (tag.attributes.get("lang") !== head.language) {
         const opening = shell.slice(tag.start, tag.end);
         const value = `"${escapeHtml(head.language)}"`;
-        const language = /\s+lang\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i;
-        const changed = language.test(opening)
-          ? opening.replace(language, () => ` lang=${value}`)
-          : opening.slice(0, -1) + ` lang=${value}>`;
+        let found = false;
+        let changed = opening.replace(
+          /\s+([^\s="'<>/]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/g,
+          (attribute, name: string) => {
+            if (name.toLowerCase() !== "lang") return attribute;
+            found = true;
+            return ` lang=${value}`;
+          },
+        );
+        if (!found) changed = opening.slice(0, -1) + ` lang=${value}>`;
         shell = shell.slice(0, tag.start) + changed + shell.slice(tag.end);
       }
       break;

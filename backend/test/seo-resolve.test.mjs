@@ -35,13 +35,13 @@ test("explicit locale resolves raw EN product overrides and fallback without mut
     "UPDATE products SET seo_title_en=' ',seo_description_en='' WHERE slug='p-000'",
   );
   page = await en("/products/p-000");
-  assert.equal(page.title, "VI override");
-  assert.equal(page.description, "VI SEO");
+  assert.equal(page.title, "English product" + site.titleSuffix);
+  assert.equal(page.description, "English body");
   await f.pool.query(
     "UPDATE products SET seo_title='',seo_description='',description_en=' ' WHERE slug='p-000'",
   );
   page = await en("/products/p-000");
-  assert.equal(page.title, "English product · Paper" + site.titleSuffix);
+  assert.equal(page.title, "English product" + site.titleSuffix);
   assert.equal(page.description, "English short");
   assert.equal(
     page.enContentAvailable,
@@ -51,7 +51,7 @@ test("explicit locale resolves raw EN product overrides and fallback without mut
   await f.pool.query("UPDATE products SET short_description_en='',name_en=' ' WHERE slug='p-000'");
   page = await en("/products/p-000");
   assert.equal(page.product.name, "Product 000");
-  assert.equal(page.description, "Description 000");
+  assert.equal(page.description, "");
   const [vi, english] = await Promise.all([
     resolveSeoPage(f.pool, "/about", site, f.clock),
     en("/about"),
@@ -59,12 +59,31 @@ test("explicit locale resolves raw EN product overrides and fallback without mut
   assert.equal(vi.title, site.staticPages["/about"].title);
   assert.equal(english.title, site.localeVariants.en.staticPages["/about"].title);
   assert.equal((await en("/products/p-001")).enContentAvailable, false);
+  await f.pool.query("UPDATE product_types SET translations=?", [
+    JSON.stringify({
+      vi: { plural: "VI plural" },
+      en: { name: "EN singular", plural: " ", tagline: "EN body" },
+    }),
+  ]);
+  assert.equal((await en("/products/paper")).title, "VI plural" + site.titleSuffix);
+  assert.equal((await en("/products/paper")).enContentAvailable, false);
+  assert.equal((await en("/products/p-000")).breadcrumbs[1].name, "VI plural");
   await f.pool.query("UPDATE product_types SET name=''");
   const viProduct = await resolveSeoPage(f.pool, "/products/p-000", site, f.clock);
   assert.equal(viProduct.product.category, "paper-code");
   assert.equal(viProduct.title, "Product 000 · paper-code" + site.titleSuffix);
   await assert.rejects(() => resolveSeoPage(f.pool, "/about", site, f.clock, "fr"), /locale/i);
   assert.deepEqual(site, before);
+});
+
+test("EN blog listing, pagination and article retain default metadata", async (t) => {
+  const f = await createSeoFixture(t, { postCount: 12 });
+  const site = localizedSeoSite(f.site, true);
+  for (const path of ["/blog", "/blog?page=2", "/blog/post-000"]) {
+    const vi = await resolveSeoPage(f.pool, path, site, f.clock, "vi");
+    const en = await resolveSeoPage(f.pool, path, site, f.clock, "en");
+    assert.deepEqual(en, vi);
+  }
 });
 
 test("localized taxonomy and item names use the served row's own raw EN completeness", async (t) => {

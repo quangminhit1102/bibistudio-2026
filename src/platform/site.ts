@@ -5,6 +5,7 @@ import config from "@site/site.config";
 import type defaultLocaleResources from "@site/locales/vi.json";
 
 export const site = config;
+export { localeResourceError } from "@site/locale-fallback";
 export const catalogue = catalogueConfig;
 export const customers = customerConfig;
 export type DefaultLocaleResources = typeof defaultLocaleResources;

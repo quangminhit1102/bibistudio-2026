@@ -18,6 +18,7 @@ vi.mock("@/platform/site", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/platform/site")>();
   return {
     ...original,
+    localeResourceError: "Fixture resource failure",
     site: { ...original.site, locales: [...new Set([...original.site.locales, "en"])] },
   };
 });
@@ -45,7 +46,7 @@ it("retains the original EN error and renders an untranslated fallback when both
         })}
       </RouterContextProvider>,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Unable to load this page");
+    expect(screen.getByRole("alert")).toHaveTextContent("Fixture resource failure");
     expect(screen.queryByText("default dictionary failure")).not.toBeInTheDocument();
   } finally {
     errors.mockRestore();

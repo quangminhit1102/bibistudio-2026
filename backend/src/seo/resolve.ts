@@ -144,7 +144,13 @@ export async function resolveSeoPage(
   clock: Clock,
   locale = site.foundationLocales?.defaultLocale ?? site.locale,
 ): Promise<SeoPage | null> {
-  site = seoSiteForLocale(site, locale);
+  const request = parseRequest(requestPath);
+  if (!request) return null;
+  const { path, segments } = request;
+  site = seoSiteForLocale(
+    site,
+    segments[0] === "blog" ? (site.foundationLocales?.defaultLocale ?? site.locale) : locale,
+  );
   const english =
     locale === "en" && locale !== (site.foundationLocales?.defaultLocale ?? site.locale);
   const translated = (
@@ -154,12 +160,9 @@ export async function resolveSeoPage(
   ) =>
     english && value.translations.en?.[field]?.trim() ? value.translations.en[field] : fallback;
   const typeReady = (value: { translations: Record<string, Record<string, string>> }) =>
-    Boolean(value.translations.en?.name?.trim() && value.translations.en?.tagline?.trim());
+    Boolean(value.translations.en?.plural?.trim() && value.translations.en?.tagline?.trim());
   const collectionReady = (value: { translations: Record<string, Record<string, string>> }) =>
     Boolean(value.translations.en?.name?.trim() && value.translations.en?.intro?.trim());
-  const request = parseRequest(requestPath);
-  if (!request) return null;
-  const { path, segments } = request;
   const service = createContentPublicService(pool, clock);
   let typesRead: ReturnType<typeof service.listProductTypes> | undefined;
   const productTypes = () => (typesRead ??= service.listProductTypes());
@@ -233,7 +236,7 @@ export async function resolveSeoPage(
           "productType",
           pagePath,
           (english
-            ? translated(type, "plural", translated(type, "name", type.name))
+            ? translated(type, "plural", type.translations.vi?.plural || type.name)
             : type.translations.vi?.plural || type.name) + site.titleSuffix,
           translated(type, "tagline", type.tagline),
         ),
@@ -279,7 +282,11 @@ export async function resolveSeoPage(
     if (productType && typePath)
       breadcrumbs.push({
         name: english
-          ? translated(productType, "plural", translated(productType, "name", productType.name))
+          ? translated(
+              productType,
+              "plural",
+              productType.translations.vi?.plural || productType.name,
+            )
           : productType.translations.vi?.plural || productType.name,
         url: typePath,
         enContentAvailable: typeReady(productType),
@@ -289,15 +296,17 @@ export async function resolveSeoPage(
       ...base(
         "product",
         pagePath,
-        (
-          (english && product.seo_title_en.trim()) ||
-          product.seo_title.trim() ||
-          `${name} · ${category}${site.titleSuffix}`
+        (english
+          ? product.seo_title_en.trim() ||
+            (product.name.en.trim() ? product.name.en + site.titleSuffix : site.name)
+          : product.seo_title.trim() || `${name} · ${category}${site.titleSuffix}`
         ).trim(),
-        (
-          (english && product.seo_description_en.trim()) ||
-          product.seo_description.trim() ||
-          description
+        (english
+          ? product.seo_description_en.trim() ||
+            product.description.en.trim() ||
+            product.short_description_en?.trim() ||
+            ""
+          : product.seo_description.trim() || description
         ).trim(),
       ),
       enContentAvailable: productReady(product),

@@ -34,6 +34,7 @@ it.runIf(site.locales.includes("en"))(
   async () => {
     const enCache = createLocaleCache(async () => messages);
     await enCache.get("en");
+    await enCache.get(site.defaultLocale);
     for (const [route, path] of [
       [Home, "/en"],
       [Products, "/en/products"],

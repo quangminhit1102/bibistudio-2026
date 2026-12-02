@@ -36,6 +36,28 @@ const bodyOf = (html) => html.slice(html.indexOf("<body"));
 const documentOf = (html) => new JSDOM(html).window.document;
 const endpoint = (base, path) => base + "/api/seo/render?path=" + encodeURIComponent(path);
 
+test("HTML language rewriting never edits a lang= token inside another attribute", () => {
+  for (const attributes of [
+    'data-token=\' lang="vi" \' lang="vi"',
+    'data-token=" lang=vi "',
+    'data-token=" lang=vi " LANG=vi',
+  ]) {
+    const input = shell.replace('lang="vi"', attributes);
+    const before = documentOf(input).documentElement.getAttribute("data-token");
+    const doc = documentOf(
+      renderSeoShell(input, {
+        title: "EN",
+        canonical: "https://example.test/en",
+        language: "en",
+        meta: [],
+        jsonLd: [],
+      }),
+    );
+    assert.equal(doc.documentElement.lang, "en");
+    assert.equal(doc.documentElement.getAttribute("data-token"), before);
+  }
+});
+
 test("localized head markup escapes alternates, preserves shell/body and only removes owned stale alternates", () => {
   const head = {
     title: "Localized",

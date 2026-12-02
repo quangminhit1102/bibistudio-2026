@@ -17,7 +17,6 @@ import {
   getCollectionBySlug,
   getProductType,
   getProductTypeBySlug,
-  getProductTypeSeoImage,
   taxonomy,
   type Taxonomy,
 } from "./catalogue-taxonomy";
@@ -34,6 +33,7 @@ export const SITE_NAME = site.name;
 export type SeoContext = {
   locale: string;
   translate: Translate;
+  defaultTranslate?: Translate;
   taxonomy?: Taxonomy;
   path?: string;
 };
@@ -152,7 +152,7 @@ const productReady = (product: SeoProduct) => {
 };
 const typeReady = (type: ReturnType<typeof getProductType>) =>
   Boolean(
-    (type.seoContent?.name ?? type.name.en).trim() &&
+    (type.seoContent?.plural ?? type.plural.en).trim() &&
     (type.seoContent?.description ?? type.tagline.en).trim(),
   );
 const collectionReady = (collection: NonNullable<ReturnType<typeof getCollectionBySlug>>) =>
@@ -179,6 +179,7 @@ export function staticHead(
   posts: PostView[] = [],
   page = 1,
 ): RouteHead {
+  if (path === "/blog" && english(ctx)) ctx = { ...ctx, translate: ctx.defaultTranslate! };
   const seoSite = getSeoSite(ctx);
   const kinds = {
     "/": "home",
@@ -218,19 +219,11 @@ export function typeHead(ctx: SeoContext, typeId: string, products: Product[]): 
       kind: "productType",
       path: "/products/" + encodeURIComponent(type.slug),
       title:
-        selected(
-          ctx,
-          type.seoContent?.plural ?? type.plural.en,
-          selected(
-            ctx,
-            type.seoContent?.name ?? type.name.en,
-            english(ctx) ? tx(type.name) : tx(type.plural),
-          ),
-        ) + site.seo.titleSuffix,
+        selected(ctx, type.seoContent?.plural ?? type.plural.en, tx(type.plural)) +
+        site.seo.titleSuffix,
       description: selected(ctx, type.seoContent?.description ?? type.tagline.en, tx(type.tagline)),
       enContentAvailable: typeReady(type),
-      image:
-        type.seoImage === undefined ? getProductTypeSeoImage(typeId) : (type.seoImage ?? undefined),
+      image: type.seoImage ?? undefined,
       breadcrumbs: [],
       items: productItems(
         products.filter((p) => p.productType === type.id),
@@ -267,10 +260,16 @@ export function productHead(
       )
     : tx(product.description);
   const resolved = resolveSeo({
-    seoTitle: selected(ctx, seo?.seo_title_en, seo?.seo_title ?? ""),
-    seoDescription: selected(ctx, seo?.seo_description_en, seo?.seo_description ?? ""),
-    title: `${name} · ${category}${site.seo.titleSuffix}`,
-    shortDescription: description,
+    seoTitle: english(ctx) ? seo?.seo_title_en : seo?.seo_title,
+    seoDescription: english(ctx) ? seo?.seo_description_en : seo?.seo_description,
+    title: english(ctx)
+      ? raw.name.en.trim()
+        ? raw.name.en + site.seo.titleSuffix
+        : site.name
+      : `${name} · ${category}${site.seo.titleSuffix}`,
+    shortDescription: english(ctx)
+      ? raw.description.en.trim() || raw.short_description_en?.trim() || ""
+      : description,
   });
   return pageHead(
     {
@@ -284,11 +283,7 @@ export function productHead(
         ...(getProductTypeBySlug(type.slug, ctx.taxonomy)
           ? [
               {
-                name: selected(
-                  ctx,
-                  type.seoContent?.plural ?? type.plural.en,
-                  selected(ctx, type.seoContent?.name ?? type.name.en, tx(type.plural)),
-                ),
+                name: selected(ctx, type.seoContent?.plural ?? type.plural.en, tx(type.plural)),
                 url: "/products/" + encodeURIComponent(type.slug),
                 enContentAvailable: typeReady(type),
               },
@@ -343,7 +338,7 @@ export function collectionHead(ctx: SeoContext, id: string, products: Product[])
 }
 
 export function postHead(ctx: SeoContext, post: PostView): RouteHead {
-  const { translate } = ctx;
+  const translate = english(ctx) ? ctx.defaultTranslate! : ctx.translate;
   const path = "/blog/" + encodeURIComponent(post.slug);
   const date = new Date(post.date.includes(" ") ? post.date.replace(" ", "T") + "Z" : post.date);
   const resolved = resolveSeo({

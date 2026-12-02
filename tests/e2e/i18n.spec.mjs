@@ -73,6 +73,21 @@ test(
             : route.abort(),
         );
         const page = await context.newPage();
+        await page.addInitScript(() => {
+          let seen = false;
+          window.__seoHandoffGap = false;
+          const observer = new MutationObserver(() => {
+            const ssr = document.querySelector(
+              'meta[data-seo="ssr"][name="robots"][content*="noindex"]',
+            );
+            seen ||= Boolean(ssr);
+            if (!seen) return;
+            const protectedHead = document.querySelector('meta[name="robots"][content*="noindex"]');
+            if (!protectedHead) window.__seoHandoffGap = true;
+            if (!ssr && protectedHead) observer.disconnect();
+          });
+          observer.observe(document, { childList: true, subtree: true });
+        });
         page.setDefaultTimeout(30000);
         const requests = [];
         page.on("request", (request) => requests.push(request.url()));
@@ -81,11 +96,12 @@ test(
         return { page, context, requests, response };
       }
       async function committed(page, locale, path) {
+        const blog = locale === "en" && path.startsWith("/en/blog");
         await page.waitForFunction(
           (locale) =>
             document.documentElement.lang === locale &&
             window.__TSR_ROUTER__?.state.status === "idle",
-          locale,
+          blog ? "vi" : locale,
         );
         await page.locator("header nav a").first().waitFor({ state: "attached" });
         assert.equal(
@@ -120,13 +136,18 @@ test(
           await page.waitForFunction(
             (expected) =>
               document.querySelector('link[rel="canonical"]')?.getAttribute("href") === expected,
-            site.url + path,
+            site.url + (blog ? path.slice(3) : path),
           );
           assert.equal(
             await page.locator('meta[property="og:locale"]').getAttribute("content"),
-            "en_US",
+            blog ? "vi_VN" : "en_US",
           );
           assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 0);
+          assert.equal(
+            await page.evaluate(() => window.__seoHandoffGap),
+            false,
+            "initial managed handoff never drops noindex",
+          );
         }
       }
       const navigate = (page, locale, to = "about") =>
@@ -135,6 +156,25 @@ test(
             window.__TSR_ROUTER__.navigate({ to: `/{-$locale}/${to}`, params: { locale } }),
           { locale, to },
         );
+
+      await t.test(
+        "EN blog retains VI metadata and document language after hydration and navigation",
+        async () => {
+          const state = await pageAt("/en/blog");
+          try {
+            await committed(state.page, "en", "/en/blog");
+            assert.equal(await state.page.title(), messages.vi["blog.metaTitle"]);
+            assert.equal(
+              await state.page.locator('meta[name="description"]').getAttribute("content"),
+              messages.vi["blog.metaDescription"],
+            );
+            await navigate(state.page, "en", "about");
+            await committed(state.page, "en", "/en/about");
+          } finally {
+            await state.context.close();
+          }
+        },
+      );
 
       await t.test(
         "cold VI excludes EN; direct EN home/about/contact/product/type render their dictionary and fallback",

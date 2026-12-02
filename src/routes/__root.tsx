@@ -17,7 +17,7 @@ import { publicLinkOptions } from "@/lib/locale-path";
 
 import appCss from "../styles.css?url";
 import { useSiteTranslation, useSiteI18n } from "@/lib/use-site-translation";
-import { site } from "@/platform/site";
+import { site, localeResourceError } from "@/platform/site";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { FloatingContact } from "../components/floating-contact";
 import { isAdminPath } from "../lib/admin-boundary";
@@ -92,13 +92,25 @@ export const Route = createRootRouteWithContext<{
   beforeLoad: async ({ context, location }) => {
     const seoPath = (location.href ?? location.pathname).split(/[?#]/)[0];
     const locale = bootstrapLocale(seoPath);
+    const page = resolveFoundationPath(seoPath, {
+      defaultLocale: site.defaultLocale,
+      locales: site.locales,
+    });
+    const prefix = seoPath.split("/")[1];
+    const seoLocale =
+      page && (page.path === "/blog" || page.path.startsWith("/blog/"))
+        ? site.defaultLocale
+        : prefix !== site.defaultLocale && site.locales.includes(prefix)
+          ? prefix
+          : locale;
     try {
       await context.localeCache.get(locale);
+      if (seoLocale !== locale) await context.localeCache.get(seoLocale);
     } catch (error) {
       await context.localeCache.get(site.defaultLocale).catch(() => {});
       throw error;
     }
-    return { locale, seoPath };
+    return { locale, seoPath, ...(seoLocale !== locale ? { seoLocale } : {}) };
   },
   head: ({ matches, match: { context } }) => {
     const hasLoadedChild = matches
@@ -281,7 +293,7 @@ function CommittedLocale({ children }: { children: ReactNode }) {
   if (!i18n)
     return (
       <div role="alert">
-        <h1>Unable to load this page</h1>
+        <h1>{localeResourceError}</h1>
       </div>
     );
   return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
