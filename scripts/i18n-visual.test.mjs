@@ -12,23 +12,24 @@ const visual = await import("./i18n-visual.mjs").catch((error) => {
   return {};
 });
 
-test("build normalization replaces only enumerated identities, simultaneously", () => {
-  assert.equal(typeof visual.normalizeBuildIdentity, "function");
-  assert.equal(
-    visual.normalizeBuildIdentity("a.js b.js untouched-aabbcc.js  x", {
-      "a.js": "b.js",
-      "b.js": "c.js",
-    }),
-    "b.js c.js untouched-aabbcc.js  x",
-  );
-  assert.equal(visual.normalizeBuildIdentity("", {}), "");
-  assert.throws(() => visual.normalizeBuildIdentity("x", { "": "x" }));
-  for (const key of ["VN", "/products", "class", " ", "defaced"])
-    assert.throws(() => visual.normalizeBuildIdentity("VN", { [key]: "EN" }));
-  assert.equal(
-    visual.normalizeBuildIdentity("abcdef1 abcdef1234", { abcdef1: "123abcd" }),
-    "123abcd abcdef1234",
-  );
+test("non-head content cannot disappear through HTML parser repair", async (t) => {
+  const f = await fixture(t);
+  for (const field of ["head", "response"]) {
+    const old = "<head><title>VN</title></head>";
+    const changed = "<head><title>VN</title><p>EVIL</p><script>alert(1)</script></head>";
+    await writeFile(join(f.baseline, field + ".html"), old);
+    await writeFile(join(f.candidate, field + ".html"), changed);
+    await assert.rejects(f.compare(), /outside head/);
+    await writeFile(join(f.candidate, field + ".html"), old);
+  }
+});
+
+test("ambiguous hyphenated basenames never collapse into a different bundle", async (t) => {
+  const f = await fixture(t);
+  const tag = (path) => `<script type="module" src="${path}"></script>`;
+  await writeFile(join(f.baseline, "head.html"), tag("/assets/x-y-123456.js"));
+  await writeFile(join(f.candidate, "head.html"), tag("/assets/x-12345678.js"));
+  expectDifferent(await f.compare());
 });
 
 test("loopback asset ports require exact declared full-URL identities", async (t) => {

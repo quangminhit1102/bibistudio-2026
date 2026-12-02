@@ -14,31 +14,9 @@ const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 const save = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + "\n");
 
-export function normalizeBuildIdentity(html, replacements) {
-  const keys = Object.keys(replacements);
-  const identity =
-    /^(?:(?=[a-f0-9]*\d)[a-f0-9]{7,40}|(?:local|release)-[a-f0-9]{7,40}|(?:https?:\/\/[^\s<>"']+\/)?[\w./~@-]+\.(?:m?js|css|avif|webp|jpe?g|png|svg|woff2?))$/;
-  assert(
-    keys.every(
-      (key) =>
-        identity.test(key) &&
-        typeof replacements[key] === "string" &&
-        identity.test(replacements[key]),
-    ),
-    "Only explicit asset/release identities may be replaced",
-  );
-  if (!keys.length) return html;
-  const pattern = keys
-    .sort((a, b) => b.length - a.length)
-    .map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return html.replace(
-    new RegExp(`(?<![\\w./~@-])(?:${pattern.join("|")})(?![\\w./~@-])`, "g"),
-    (key) => replacements[key],
-  );
-}
-
 function headParts(html, replacements) {
   const document = new JSDOM(html, { includeNodeLocations: true });
+  assert(!document.window.document.body.innerHTML.trim(), "Parsed content outside head");
   const assets = [],
     nodes = [];
   for (const node of document.window.document.head.childNodes) {
@@ -73,7 +51,7 @@ function headParts(html, replacements) {
         (node.nodeName === "LINK" &&
           ["modulepreload", "stylesheet"].includes(node.getAttribute("rel")))) &&
       (node.nodeName !== "SCRIPT" || Boolean(location.endTag));
-    const canonicalPath = path.replace(/-[A-Za-z0-9_-]{8}(?=\.(?:m?js|css)$)/, "-BUILDHASH");
+    const canonicalPath = path.replace(/-[A-Za-z0-9_]{8}(?=\.(?:m?js|css)$)/, "-BUILDHASH");
     if (asset) {
       const normalizedAttribute =
         attributeValue[1] + attributeValue[2] + canonicalPath + attributeValue[2];
