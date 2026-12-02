@@ -16,6 +16,7 @@ export const E2E_SUITES = [
   "visitor-relay",
   "seo",
   "seo-parity",
+  "i18n",
 ];
 export const DEFAULT_E2E_SUITES = E2E_SUITES.filter((suite) => suite !== "seo-parity");
 

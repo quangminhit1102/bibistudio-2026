@@ -12,6 +12,30 @@ const visual = await import("./i18n-visual.mjs").catch((error) => {
   return {};
 });
 
+test("paired geometry is an exact identity gate and remains visible in evidence", async (t) => {
+  const f = await fixture(t);
+  const geometry = [["MAIN", 0, 0, 412, 823]];
+  for (const dir of [f.baseline, f.candidate])
+    await writeFile(
+      join(dir, "manifest.json"),
+      JSON.stringify({
+        ...f.manifest,
+        cases: f.manifest.cases.map((entry) => ({ ...entry, geometry })),
+      }),
+    );
+  assert.equal((await f.compare()).cases[0].geometryEquality, true);
+  await writeFile(
+    join(f.candidate, "manifest.json"),
+    JSON.stringify({
+      ...f.manifest,
+      cases: f.manifest.cases.map((entry) => ({ ...entry, geometry: [["MAIN", 0, 0, 413, 823]] })),
+    }),
+  );
+  const result = await f.compare();
+  assert.equal(result.status, "DIFFERENT");
+  assert(result.cases[0].differences.includes("geometry"));
+});
+
 test("non-head content cannot disappear through HTML parser repair", async (t) => {
   const f = await fixture(t);
   for (const field of ["head", "response"]) {

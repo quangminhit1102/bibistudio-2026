@@ -199,6 +199,8 @@ export async function compareCaptures(
     assert.deepEqual(entry.viewport, other.viewport, "Viewport differs");
     const differences = [];
     const assetChanges = {};
+    const identities = { baseline: {}, candidate: {} };
+    let classEquality;
     for (const field of [
       "response",
       "head",
@@ -211,6 +213,15 @@ export async function compareCaptures(
           [candidateDir, other],
         ].map(([dir, item]) => readFile(inside(dir, item.files[field]), "utf8")),
       );
+      identities.baseline[field + "Sha256"] = hash(a);
+      identities.candidate[field + "Sha256"] = hash(b);
+      if (field === "dom") {
+        const classes = (html) =>
+          [...new JSDOM(html).window.document.querySelectorAll("*")].map((node) =>
+            node.getAttribute("class"),
+          );
+        classEquality = JSON.stringify(classes(a)) === JSON.stringify(classes(b));
+      }
       if (field === "head" || field === "clientHead") {
         const oldHead = headParts(a, replacements),
           newHead = headParts(b, candidateReplacements);
@@ -249,6 +260,11 @@ export async function compareCaptures(
         if (a.data.subarray(i, i + 4).compare(b.data.subarray(i, i + 4))) changedPixels++;
     }
     if (changedPixels) differences.push("pixels");
+    const geometryEquality =
+      entry.geometry && other.geometry
+        ? JSON.stringify(entry.geometry) === JSON.stringify(other.geometry)
+        : null;
+    if (geometryEquality === false) differences.push("geometry");
     const reproduction = control?.cases.find((item) => item.key === entry.key);
     const isKnownPair = (item) =>
       item?.errors.length === 2 &&
@@ -270,6 +286,13 @@ export async function compareCaptures(
     if (differences.length) result.status = "DIFFERENT";
     result.cases.push({
       key: entry.key,
+      path: entry.path,
+      viewport: entry.viewport,
+      state: entry.state,
+      identities,
+      classEquality,
+      geometryEquality,
+      requests: { baseline: entry.requests ?? null, candidate: other.requests ?? null },
       changedPixels,
       differences,
       knownBaselineErrors,
@@ -417,6 +440,14 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fo
         const page = await context.newPage();
         const errors = [],
           pending = new Set();
+        const requests = [];
+        page.on("request", (request) =>
+          requests.push({
+            url: request.url(),
+            type: request.resourceType(),
+            method: request.method(),
+          }),
+        );
         await context.route("**/*", async (route) => {
           const request = route.request();
           if (
@@ -498,6 +529,10 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fo
                 activeSlides: [
                   ...document.querySelectorAll('[role="group"] [aria-current="true"]'),
                 ].map((node) => node.getAttribute("aria-label")),
+                geometry: [...document.querySelectorAll("#root, #root *")].map((node) => {
+                  const box = node.getBoundingClientRect();
+                  return [node.tagName, box.x, box.y, box.width, box.height];
+                }),
                 virtualNow: Date.now(),
               };
             });
@@ -522,6 +557,8 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fo
               elapsed,
               virtualNow: observed.virtualNow,
               activeSlides: observed.activeSlides,
+              geometry: observed.geometry,
+              requests: [...requests],
               errors: [...errors],
               responseSha256: hash(raw),
               domSha256: hash(observed.dom),
