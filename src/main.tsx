@@ -10,13 +10,14 @@ import "./styles.css";
 
 const localeCache = createLocaleCache();
 async function initialize(isCurrent: () => boolean) {
-  const initialI18n = await localeCache.get(
-    bootstrapLocale(window.location.pathname, import.meta.env.VITE_ROUTER_BASEPATH || "/"),
-  );
+  const [initialI18n, { getRouter }] = await Promise.all([
+    localeCache.get(
+      bootstrapLocale(window.location.pathname, import.meta.env.VITE_ROUTER_BASEPATH || "/"),
+    ),
+    import("./router"),
+  ]);
   if (!isCurrent()) return null;
   bindCompatibilityTranslator(translatorFor(initialI18n));
-  const { getRouter } = await import("./router");
-  if (!isCurrent()) return null;
   const router = getRouter({ localeCache, initialI18n });
   removeServerSeoTags(document);
   return <RouterProvider router={router} />;

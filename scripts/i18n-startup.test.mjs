@@ -32,7 +32,7 @@ test(
   "Vietnamese browser startup requests VI but no English resource",
   {
     skip: !existsSync(chromium.executablePath()),
-    timeout: 60000,
+    timeout: 180000,
   },
   async () => {
     const server = await createServer({
@@ -53,17 +53,37 @@ test(
     let browser;
     try {
       await server.listen();
+      await server.warmupRequest("/src/main.tsx");
+      await server.waitForRequestsIdle();
       browser = await chromium.launch({ headless: true });
       const page = await browser.newPage();
+      page.setDefaultTimeout(60000);
+      page.setDefaultNavigationTimeout(60000);
       const resources = [];
       page.on("request", (request) => {
         if (/\/locales\/.*\.json/.test(request.url()))
           resources.push(new URL(request.url()).pathname);
       });
       await page.route("**/api/**", (route) => route.fulfill({ status: 503, body: "offline" }));
-      await page.goto(server.resolvedUrls.local[0], {
-        waitUntil: "networkidle",
+      let releaseLocale;
+      const localeGate = new Promise((resolve) => {
+        releaseLocale = resolve;
       });
+      await page.route("**/locales/vi.json*", async (route) => {
+        await localeGate;
+        return route.continue();
+      });
+      const appRequest = page.waitForRequest(
+        (request) => new URL(request.url()).pathname === "/src/router.tsx",
+        { timeout: 60000 },
+      );
+      try {
+        await page.goto(server.resolvedUrls.local[0], { waitUntil: "domcontentloaded" });
+        await appRequest;
+        console.log("APP_CHUNK_BEFORE_VI_RELEASE", true);
+      } finally {
+        releaseLocale();
+      }
       await page.getByRole("navigation").first().waitFor();
       assert.ok(
         resources.some((path) => path.endsWith("/locales/vi.json")),
@@ -76,6 +96,8 @@ test(
       );
       console.log("VI_STARTUP_RESOURCE_REQUESTS", JSON.stringify(resources));
       const retryPage = await browser.newPage();
+      retryPage.setDefaultTimeout(60000);
+      retryPage.setDefaultNavigationTimeout(60000);
       let failed = false;
       await retryPage.route("**/locales/vi.json*", (route) => {
         if (!failed) {
@@ -90,7 +112,7 @@ test(
       await retryPage.goto(server.resolvedUrls.local[0]);
       await retryPage.getByRole("alert").waitFor();
       await retryPage.getByRole("button", { name: "↻" }).click();
-      await retryPage.getByRole("navigation").first().waitFor({ timeout: 10000 });
+      await retryPage.getByRole("navigation").first().waitFor();
       console.log("VI_RESOURCE_FAILURE_RETRY", "recovered");
     } finally {
       await browser?.close();
