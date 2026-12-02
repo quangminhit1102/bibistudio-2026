@@ -8,5 +8,6 @@ declare module "i18next" {
     returnNull: false;
     strictKeyChecks: true;
     keySeparator: false;
+    nsSeparator: false;
   }
 }
