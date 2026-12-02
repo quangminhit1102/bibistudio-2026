@@ -3,7 +3,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as contentApi from "@/lib/content-api";
 import { getRouter } from "@/router";
-import { createLocaleCache, translatorFor } from "@/lib/i18n";
+import { bootstrapLocale, createLocaleCache, translatorFor } from "@/lib/i18n";
 import { bindCompatibilityTranslator, t } from "@/lib/messages";
 import { loadLocaleResources, site } from "@/platform/site";
 import { taxonomy } from "@/lib/catalogue-taxonomy";
@@ -12,6 +12,8 @@ import { getAllBlogPosts } from "@/data/blog";
 import { localizedHref } from "@/lib/locale-path";
 import { Route as Root } from "@/routes/__root";
 import { mainRootHead } from "../fixtures/main-root-head";
+import { fromJSON, toJSONAsync } from "seroval";
+import { Route as Public } from "@/routes/{-$locale}";
 
 vi.mock("@/lib/content-api", async (original) => ({
   ...(await original<typeof import("@/lib/content-api")>()),
@@ -50,6 +52,31 @@ const paths = [
 ];
 
 describe("optional public locale routing", () => {
+  it.each(["/about", "/en/about", "/admin/login", "/unknown"])(
+    "serializes beforeLoad contexts for Start hydration at %s",
+    async (path) => {
+      const router = routerAt(path);
+      const rootContext = await Root.options.beforeLoad!({
+        context: router.options.context,
+        location: { pathname: path },
+      } as never);
+      const contexts = [rootContext];
+      if (path === "/about" || (path === "/en/about" && site.locales.includes("en"))) {
+        contexts.push(
+          await Public.options.beforeLoad!({
+            context: router.options.context,
+            params: { locale: path === "/en/about" ? "en" : undefined },
+          } as never),
+        );
+      }
+      const restored = fromJSON(await toJSONAsync(contexts));
+      expect(restored).toEqual(contexts);
+      expect(contexts[0]).toEqual({ locale: bootstrapLocale(path) });
+      for (const context of contexts) {
+        expect(context).not.toHaveProperty("i18n");
+      }
+    },
+  );
   it.runIf(site.locales.includes("en"))(
     "keeps prefixed nested-miss heads noindex even when their fallback locale is VI",
     async () => {
@@ -129,7 +156,7 @@ describe("optional public locale routing", () => {
           context: { localeCache: cache() },
           location: { pathname: "/en/about" },
         } as never);
-        expect(result).toHaveProperty("i18n.language", "en");
+        expect(result).toEqual({ locale: "en" });
       } finally {
         vi.unstubAllEnvs();
       }
@@ -154,7 +181,7 @@ describe("optional public locale routing", () => {
     expect(router.state.location.pathname).toBe(path);
     expect(router.state.matches.at(-1)?.routeId).toContain("/{-$locale}/");
     expect(router.state.matches.at(-1)?.context.locale).toBe(site.defaultLocale);
-    expect(router.state.matches.at(-1)?.context.i18n.language).toBe(site.defaultLocale);
+    expect(router.state.matches.at(-1)?.context.locale).toBe(site.defaultLocale);
   });
 
   it.each(paths)("matches or rejects EN %s according to site configuration", async (path) => {
@@ -167,7 +194,7 @@ describe("optional public locale routing", () => {
     } else {
       expect(router.state.matches.at(-1)?.routeId).toContain("/{-$locale}/");
       expect(router.state.matches.at(-1)?.context.locale).toBe("en");
-      expect(router.state.matches.at(-1)?.context.i18n.language).toBe("en");
+      expect(router.state.matches.at(-1)?.context.locale).toBe("en");
     }
   });
 
@@ -327,8 +354,8 @@ describe("optional public locale routing", () => {
       const first = routerAt("/en/about");
       const second = routerAt("/about");
       await Promise.all([first.load(), second.load()]);
-      expect(first.state.matches.at(-1)?.context.i18n.language).toBe("en");
-      expect(second.state.matches.at(-1)?.context.i18n.language).toBe(site.defaultLocale);
+      expect(first.state.matches.at(-1)?.context.locale).toBe("en");
+      expect(second.state.matches.at(-1)?.context.locale).toBe(site.defaultLocale);
       const view = render(<RouterProvider router={first} />);
       await waitFor(() => expect(document.documentElement.lang).toBe("en"));
       await act(async () => {
@@ -343,7 +370,7 @@ describe("optional public locale routing", () => {
         first.history.forward();
       });
       await waitFor(() => expect(document.documentElement.lang).toBe(site.defaultLocale));
-      expect(second.state.matches.at(-1)?.context.i18n.language).toBe(site.defaultLocale);
+      expect(second.state.matches.at(-1)?.context.locale).toBe(site.defaultLocale);
       expect(view.container.querySelector("a a")).toBeNull();
     },
   );

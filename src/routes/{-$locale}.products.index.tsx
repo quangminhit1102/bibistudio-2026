@@ -1,4 +1,4 @@
-import { translatorFor } from "@/lib/i18n";
+import { i18nFor, translatorFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
@@ -28,9 +28,9 @@ export const Route = createFileRoute("/{-$locale}/products/")({
         loaderData?.products,
         undefined,
         undefined,
-        translatorFor(context.i18n),
+        translatorFor(i18nFor(context)),
       ),
-      context.i18n.language,
+      context.locale,
     ),
   component: ProductsPage,
 });

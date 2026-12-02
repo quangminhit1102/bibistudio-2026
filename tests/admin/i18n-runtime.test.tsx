@@ -2,7 +2,7 @@ import { memo, useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
-import { createLocaleCache, translatorFor } from "@/lib/i18n";
+import { createLocaleCache, i18nFor, translatorFor } from "@/lib/i18n";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { loadLocaleResources, site } from "@/platform/site";
 import { LocaleStartup } from "@/components/locale-startup";
@@ -46,8 +46,10 @@ describe("isolated locale runtime", () => {
     );
     await Promise.all(routers.map((router) => router.load()));
     expect(get).toHaveBeenCalledWith(site.defaultLocale);
-    expect(routers[0].state.matches.at(-1)?.context.i18n).toBe(viInstance);
-    expect(routers[1].state.matches.at(-1)?.context.i18n).toBe(site.locales.includes("en") ? en : viInstance);
+    expect(i18nFor(routers[0].state.matches.at(-1)!.context)).toBe(viInstance);
+    expect(i18nFor(routers[1].state.matches.at(-1)!.context)).toBe(
+      site.locales.includes("en") ? en : viInstance,
+    );
     expect(getSeoSite(translatorFor(en)).staticPages["/"].title).toBe("English head");
     expect(getSeoSite(translatorFor(viInstance)).staticPages["/"].title).toBe(base["home.title"]);
     expect(t("home.title")).toBe(before);
@@ -56,7 +58,7 @@ describe("isolated locale runtime", () => {
       localeCache: cache,
     });
     await unbootstrapped.load();
-    expect(unbootstrapped.state.matches.at(-1)?.context.i18n.language).toBe(site.defaultLocale);
+    expect(unbootstrapped.state.matches.at(-1)?.context.locale).toBe(site.defaultLocale);
   });
   it("selects only configured public locale URLs, not admin/invalid routes", () => {
     expect(bootstrapLocale("/vi/about")).toBe("vi");
@@ -101,13 +103,17 @@ describe("isolated locale runtime", () => {
       return locale === "en" ? { ...base, "nav.home": "Home" } : base;
     });
     const cache = createLocaleCache(load);
+    expect(() => cache.read("vi")).toThrow("not initialized");
     const first = cache.get("vi");
     expect(cache.get("vi")).toBe(first);
     const instance = await first;
+    expect(cache.read("vi")).toBe(instance);
     expect(load.mock.calls).toEqual([["vi"]]);
     expect(instance.languages).toEqual(["vi"]);
     expect(translatorFor(instance)("nav.home")).toBe("Trang chủ");
     const en = await cache.get("en");
+    expect(cache.read("en")).toBe(en);
+    expect(cache.read("vi")).toBe(instance);
     expect(translatorFor(en)("nav.home")).toBe("Home");
     expect(translatorFor(en)("nav.contact")).toBe(translatorFor(instance)("nav.contact"));
     expect(instance.language).toBe("vi");
@@ -117,8 +123,58 @@ describe("isolated locale runtime", () => {
     const load = vi.fn(loadLocaleResources).mockRejectedValueOnce(new Error("resource offline"));
     const cache = createLocaleCache(load);
     await expect(cache.get("vi")).rejects.toThrow("resource offline");
+    expect(() => cache.read("vi")).toThrow("not initialized");
     expect(translatorFor(await cache.get("vi"))("nav.home")).toBe("Trang chủ");
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["/about", "/en/about", "/en/admin", "/unknown"])(
+    "warms a cold Start hydration registry before heads and providers at %s",
+    async (path) => {
+      const { getRouter } = await import("@/router");
+      const load = vi.fn(loadLocaleResources);
+      const localeCache = createLocaleCache(load);
+      const router = getRouter({
+        history: createMemoryHistory({ initialEntries: [path] }),
+        localeCache,
+      });
+      const locale = bootstrapLocale(path);
+      expect(() => i18nFor({ locale, localeCache })).toThrow("not initialized");
+      await router.options.hydrate?.(undefined);
+      expect(i18nFor({ locale, localeCache }).language).toBe(locale);
+      expect(load.mock.calls).toEqual([[locale]]);
+    },
+  );
+
+  it.each(["/about", "/en/about", "/en/about/x", "/en/admin", "/unknown"])(
+    "transports locale names and warms the isolated client registry at %s",
+    async (path) => {
+      const { getRouter } = await import("@/router");
+      const history = () => createMemoryHistory({ initialEntries: [path] });
+      const server = getRouter({ history: history() });
+      await server.load();
+      const data = await server.options.dehydrate!();
+      expect(data).toEqual({ locales: [bootstrapLocale(path)] });
+      const client = getRouter({ history: history() });
+      await client.options.hydrate!(JSON.parse(JSON.stringify(data)));
+      for (const locale of data.locales) {
+        expect(client.options.context.localeCache.read(locale).language).toBe(locale);
+      }
+    },
+  );
+
+  it("rejects failed hydration warmup and permits retry without caching failure", async () => {
+    const { getRouter } = await import("@/router");
+    const load = vi.fn(loadLocaleResources).mockRejectedValueOnce(new Error("resource offline"));
+    const localeCache = createLocaleCache(load);
+    const router = getRouter({
+      history: createMemoryHistory({ initialEntries: ["/about"] }),
+      localeCache,
+    });
+    await expect(router.options.hydrate!({ locales: [site.defaultLocale] })).rejects.toThrow("resource offline");
+    expect(() => localeCache.read(site.defaultLocale)).toThrow("not initialized");
+    await router.options.hydrate!({ locales: [site.defaultLocale] });
+    expect(localeCache.read(site.defaultLocale).language).toBe(site.defaultLocale);
   });
 
   it("updates memoized descendants without remounting state and isolates sibling providers", async () => {

@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { translatorFor } from "@/lib/i18n";
+import { i18nFor, translatorFor } from "@/lib/i18n";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=journal";
@@ -22,20 +22,20 @@ export const Route = createFileRoute("/{-$locale}/blog/$slug")({
     return {
       post:
         source.from === "api"
-          ? toPublicPost(source.value, translatorFor(context.i18n))
+          ? toPublicPost(source.value, translatorFor(i18nFor(context)))
           : staticPostToView(source.value),
     };
   },
   head: ({ params, loaderData, match: { context } }) =>
     withFoundationRouteNoindex(
       loaderData
-        ? postHead(loaderData.post, translatorFor(context.i18n))
+        ? postHead(loaderData.post, translatorFor(i18nFor(context)))
         : notFoundHead(
             "/blog/" + encodeURIComponent(params.slug),
-            translatorFor(context.i18n)("blog.notFoundMetaTitle"),
-            translatorFor(context.i18n),
+            translatorFor(i18nFor(context))("blog.notFoundMetaTitle"),
+            translatorFor(i18nFor(context)),
           ),
-      context.i18n.language,
+      context.locale,
     ),
   notFoundComponent: PostNotFound,
   component: PostPage,

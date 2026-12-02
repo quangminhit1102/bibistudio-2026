@@ -1,4 +1,4 @@
-import { translatorFor } from "@/lib/i18n";
+import { i18nFor, translatorFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { getAllProducts, type Product } from "@/data/catalogue";
 import { loadTaxonomy } from "@/lib/catalogue-taxonomy";
@@ -14,8 +14,8 @@ export const Route = createFileRoute("/{-$locale}/")({
   },
   head: ({ match: { context } }) =>
     withFoundationRouteNoindex(
-      staticHead("/", undefined, undefined, undefined, translatorFor(context.i18n)),
-      context.i18n.language,
+      staticHead("/", undefined, undefined, undefined, translatorFor(i18nFor(context))),
+      context.locale,
     ),
   component: Home,
 });

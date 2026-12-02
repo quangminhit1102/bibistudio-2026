@@ -1,4 +1,4 @@
-import { translatorFor } from "@/lib/i18n";
+import { i18nFor, translatorFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PageShell, PageIntro } from "@/components/page-shell";
@@ -8,7 +8,7 @@ import { useSiteTranslation } from "@/lib/use-site-translation";
 export const Route = createFileRoute("/api-test")({
   head: ({ match: { context } }) => ({
     meta: [
-      { title: translatorFor(context.i18n)("apiTest.metaTitle") },
+      { title: translatorFor(i18nFor(context))("apiTest.metaTitle") },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

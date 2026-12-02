@@ -5,13 +5,19 @@ import type { Messages } from "@/platform/site-contract";
 import type { Translate } from "./messages";
 import { isPublicPagePath } from "../../backend/src/seo/public-path";
 
-export type LocaleCache = { get(locale: string): Promise<i18n> };
+export type LocaleCache = { get(locale: string): Promise<i18n>; read(locale: string): i18n };
 
 export function createLocaleCache(
   load: (locale: string) => Promise<Messages> = loadLocaleResources,
 ): LocaleCache {
   const instances = new Map<string, Promise<i18n>>();
+  const ready = new Map<string, i18n>();
   return {
+    read(locale) {
+      const instance = ready.get(locale);
+      if (!instance) throw new Error(`Site translations are not initialized for ${locale}`);
+      return instance;
+    },
     get(locale) {
       let pending = instances.get(locale);
       if (!pending) {
@@ -35,6 +41,7 @@ export function createLocaleCache(
               skipOnVariables: true,
             },
           });
+          ready.set(locale, instance);
           return instance;
         })().catch((error) => {
           instances.delete(locale);
@@ -45,6 +52,10 @@ export function createLocaleCache(
       return pending;
     },
   };
+}
+
+export function i18nFor(context: { locale: string; localeCache: LocaleCache }): i18n {
+  return context.localeCache.read(context.locale);
 }
 
 export function translatorFor(instance: i18n): Translate {

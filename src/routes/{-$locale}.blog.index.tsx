@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { translatorFor } from "@/lib/i18n";
+import { i18nFor, translatorFor } from "@/lib/i18n";
 import { publicLinkOptions } from "@/lib/locale-path";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
   loader: async ({ deps, context }) => {
     const api = await getPublicPosts();
     const posts: PostView[] = api
-      ? api.map((post) => toPublicPost(post, translatorFor(context.i18n)))
+      ? api.map((post) => toPublicPost(post, translatorFor(i18nFor(context))))
       : getAllBlogPosts().map(staticPostToView);
     const sorted = [...posts].sort(
       (a, b) =>
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
     const postPage = paginate(sorted, deps.page, POSTS_PER_PAGE);
     if (deps.page > postPage.totalPages) {
       throw redirect({
-        ...publicLinkOptions({ to: "/blog" }, context.i18n.language),
+        ...publicLinkOptions({ to: "/blog" }, context.locale),
         search: { page: postPage.totalPages },
       });
     }
@@ -52,9 +52,9 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
         [],
         loaderData?.postPage.items,
         loaderData?.postPage.page,
-        translatorFor(context.i18n),
+        translatorFor(i18nFor(context)),
       ),
-      context.i18n.language,
+      context.locale,
     ),
   component: BlogIndexPage,
 });

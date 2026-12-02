@@ -11,7 +11,7 @@ import type { AnyRouteMatch, ErrorComponentProps } from "@tanstack/react-router"
 import { useEffect, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import type { i18n } from "i18next";
-import { bootstrapLocale, translatorFor, type LocaleCache } from "@/lib/i18n";
+import { bootstrapLocale, i18nFor, translatorFor, type LocaleCache } from "@/lib/i18n";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { publicLinkOptions } from "@/lib/locale-path";
 import { useTranslation } from "react-i18next";
@@ -90,12 +90,8 @@ export const Route = createRootRouteWithContext<{
 }>()({
   beforeLoad: async ({ context, location }) => {
     const locale = bootstrapLocale(location.pathname);
-    return {
-      i18n:
-        context.initialI18n?.language === locale
-          ? context.initialI18n
-          : await context.localeCache.get(locale),
-    };
+    await context.localeCache.get(locale);
+    return { locale };
   },
   head: ({ matches, match: { context } }) => {
     const prefixed = matches.some(
@@ -120,7 +116,7 @@ export const Route = createRootRouteWithContext<{
         ? notFoundHead(
             typeof window === "undefined" ? "/" : window.location.pathname,
             undefined,
-            translatorFor(context.i18n),
+            translatorFor(i18nFor(context)),
           )
         : undefined;
     return {
@@ -131,7 +127,7 @@ export const Route = createRootRouteWithContext<{
         { name: "author", content: site.name },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
-        ...((prefixed || context.i18n.language !== site.defaultLocale) && !missing
+        ...((prefixed || context.locale !== site.defaultLocale) && !missing
           ? [{ name: "robots", content: "noindex, follow" }]
           : []),
         ...(missing?.meta ?? []),
@@ -222,8 +218,8 @@ function CommittedLocale({ children }: { children: ReactNode }) {
   const i18n = useRouterState({
     select: (state): i18n | undefined => {
       for (let index = state.matches.length - 1; index >= 0; index--) {
-        const instance = state.matches[index].context.i18n;
-        if (instance) return instance;
+        const locale = state.matches[index].context.locale;
+        if (locale) return router.options.context.localeCache.read(locale);
       }
       return router.options.context.initialI18n;
     },

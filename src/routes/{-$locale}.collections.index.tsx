@@ -1,4 +1,4 @@
-import { translatorFor } from "@/lib/i18n";
+import { i18nFor, translatorFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
@@ -23,8 +23,8 @@ export const Route = createFileRoute("/{-$locale}/collections/")({
   },
   head: ({ match: { context } }) =>
     withFoundationRouteNoindex(
-      staticHead("/collections", undefined, undefined, undefined, translatorFor(context.i18n)),
-      context.i18n.language,
+      staticHead("/collections", undefined, undefined, undefined, translatorFor(i18nFor(context))),
+      context.locale,
     ),
   component: CollectionsPage,
 });
