@@ -5,7 +5,7 @@ import type { Pool } from "mysql2/promise";
 import type { Clock } from "../config";
 import { createContentPublicService } from "../content/public-service";
 
-export type BodySnapshot = { path: string; reads: Record<string, unknown> };
+export type BodySnapshot = { path: string; reads: Record<string, unknown>; year?: number };
 let activeWorkers = 0;
 
 export function renderBodyWorker(snapshot: BodySnapshot, timeout = 1500): Promise<string> {
@@ -63,6 +63,7 @@ export async function renderBody(
   ]);
   const snapshot: BodySnapshot = {
     path,
+    year: new Date().getFullYear(),
     reads: {
       "/api/public/product-types": types,
       "/api/public/collections": collections,

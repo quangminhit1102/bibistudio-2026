@@ -7,6 +7,7 @@ import { getRouter } from "./router";
 import { removeServerSeoTags } from "./lib/seo-handoff";
 import { setInitialPublicReads } from "./lib/content-api";
 import { loadTaxonomy } from "./lib/catalogue-taxonomy";
+import { setInitialYear } from "./lib/current-year";
 import "./styles.css";
 
 const router = getRouter();
@@ -29,6 +30,7 @@ async function start() {
       const snapshot = JSON.parse(state.textContent ?? "");
       if (snapshot.path !== location.pathname + location.search)
         throw new Error("Body URL changed");
+      setInitialYear(snapshot.year);
       setInitialPublicReads(snapshot.reads);
       await loadTaxonomy();
       await hydrate(router);

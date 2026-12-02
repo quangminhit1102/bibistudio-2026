@@ -4,6 +4,7 @@ import { ArrowUpRight, MapPin } from "lucide-react";
 import { Reveal } from "./brand/reveal";
 import { tx } from "@/data/catalogue";
 import { useTaxonomy } from "@/lib/catalogue-taxonomy";
+import { useCurrentYear } from "@/lib/current-year";
 import { t } from "@/lib/messages";
 import { mailHref, siteLocation, telHref } from "@/lib/site-contact";
 import { BrandLogo, site } from "@/platform/site";
@@ -27,6 +28,7 @@ const linkCls = "group inline-flex items-center gap-1.5 text-[14px] text-foregro
 
 export function SiteFooter() {
   const { productTypes, collections } = useTaxonomy();
+  const year = useCurrentYear();
   return (
     <footer className="relative overflow-hidden border-t border-border bg-background">
       <div className="mx-auto max-w-[1280px] px-5 pt-20 sm:px-6 lg:px-12">
@@ -98,7 +100,7 @@ export function SiteFooter() {
 
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-5 pb-24 pt-5 text-[11px] tracking-wider text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 xl:pb-5 lg:px-12">
-          <p>© {new Date().getFullYear()} {site.name}{site.tagline ? ` · ${site.tagline}` : ""}</p>
+          <p>© {year} {site.name}{site.tagline ? ` · ${site.tagline}` : ""}</p>
           <AnalyticsPrivacyControl />
           <p className="flex gap-5">
             <Link to="/about" className="hover:text-foreground">{t("nav.about")}</Link>

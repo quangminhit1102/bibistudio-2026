@@ -8,8 +8,10 @@ import {
 import { getRouter } from "./router";
 import { setInitialPublicReads } from "./lib/content-api";
 import { loadTaxonomy } from "./lib/catalogue-taxonomy";
+import { setInitialYear } from "./lib/current-year";
 
 async function render() {
+  setInitialYear(workerData.year);
   setInitialPublicReads(workerData.reads);
   await loadTaxonomy();
   const handler = createRequestHandler({
