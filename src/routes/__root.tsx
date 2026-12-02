@@ -98,15 +98,25 @@ export const Route = createRootRouteWithContext<{
     };
   },
   head: ({ matches, match: { context } }) => {
-    const prefixed = matches.some((match: AnyRouteMatch) =>
-      match.params?.locale !== site.defaultLocale && site.locales.includes(match.params?.locale),
+    const prefixed = matches.some(
+      (match: AnyRouteMatch) =>
+        match.params?.locale !== site.defaultLocale && site.locales.includes(match.params?.locale),
     );
-    const hasLoadedChild = matches.slice(1).some((match: AnyRouteMatch) =>
-      match.routeId !== "/{-$locale}" && match.status !== "notFound" &&
-      (match.routeId !== "/{-$locale}/" || match.status === "success"),
+    const hasLoadedChild = matches
+      .slice(1)
+      .some(
+        (match: AnyRouteMatch) =>
+          match.routeId !== "/{-$locale}" &&
+          match.status !== "notFound" &&
+          (match.routeId !== "/{-$locale}/" || match.status === "success"),
+      );
+    const invalidLocale = matches.some(
+      (match: AnyRouteMatch) =>
+        match.params?.locale !== undefined &&
+        (match.params.locale === site.defaultLocale || !site.locales.includes(match.params.locale)),
     );
     const missing =
-      matches[0]?._notFound && !hasLoadedChild
+      invalidLocale || (matches[0]?._notFound && !hasLoadedChild)
         ? notFoundHead(
             typeof window === "undefined" ? "/" : window.location.pathname,
             undefined,

@@ -21,7 +21,7 @@ import type { PostView } from "./content-adapter";
 import type { PublicProductShape } from "./content-api";
 import { resolveSeo } from "./content-seo";
 import { t, type Translate } from "./messages";
-import { foundationSnapshotMessages } from "../../backend/src/seo/foundation-locale";
+import { foundationSnapshotMessages } from "@/platform/seo-messages";
 
 export const SITE_URL = site.url;
 export const SITE_NAME = site.name;

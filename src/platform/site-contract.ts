@@ -191,8 +191,8 @@ export function defineCatalogue(config: CatalogueConfig): CatalogueConfig {
   return deepFreeze(structuredClone(config));
 }
 
-/** Every text the public interface asks its site for. `{name}` marks a value filled in by the caller. */
-export const messageKeys = [
+/** Keys retained by the v1 SEO snapshot protocol. */
+export const foundationMessageKeys = [
   "nav.home",
   "nav.products",
   "nav.collections",
@@ -242,11 +242,6 @@ export const messageKeys = [
   "backToTop",
   "language.heading",
   "language.soon",
-  "language.vietnamese",
-  "language.english",
-  "language.viShort",
-  "language.enShort",
-  "language.headerSoon",
   "home.title",
   "home.description",
   "about.title",
@@ -347,6 +342,16 @@ export const messageKeys = [
   "heroSlides.choose",
   "pagination.page",
   "pagination.label",
+] as const satisfies readonly MessageKey[];
+
+/** Every text the public interface asks its site for. `{name}` marks a value filled in by the caller. */
+export const messageKeys = [
+  ...foundationMessageKeys,
+  "language.vietnamese",
+  "language.english",
+  "language.viShort",
+  "language.enShort",
+  "language.headerSoon",
   "homePage.collection.explore",
   "homePage.hero.alt",
   "homePage.hero.label",

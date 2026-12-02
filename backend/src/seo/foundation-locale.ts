@@ -65,21 +65,3 @@ export function withFoundationNoindex(head: HeadModel, prefixed: boolean): HeadM
     ],
   };
 }
-
-export function foundationSnapshotMessages(
-  messages: Record<string, string>,
-): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(messages).filter(
-      ([key]) =>
-        !/^(?:homePage|aboutPage|contactPage)\./.test(key) &&
-        ![
-          "language.vietnamese",
-          "language.english",
-          "language.viShort",
-          "language.enShort",
-          "language.headerSoon",
-        ].includes(key),
-    ),
-  );
-}
