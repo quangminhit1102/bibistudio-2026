@@ -1,0 +1,204 @@
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+
+function documentParts(html) {
+  const dom = new JSDOM(html, { includeNodeLocations: true });
+  const head = dom.window.document.head;
+  const location = dom.nodeLocation(head);
+  if (!location?.startTag || !location?.endTag) {
+    dom.window.close();
+    throw new Error("Missing explicit head or parsed content outside head");
+  }
+  return { dom, head, start: location.startTag.endOffset, end: location.endTag.startOffset };
+}
+
+function raw(parts, node) {
+  const location = parts.dom.nodeLocation(node);
+  return parts.html.slice(location.startOffset, location.endOffset);
+}
+
+function withLanguage(json) {
+  const value = JSON.parse(json);
+  assert(value && !Array.isArray(value) && typeof value === "object", "Expected schema object");
+  if (Object.hasOwn(value, "inLanguage")) return json;
+  assert(json.endsWith("}"), "Schema serialization must remain unchanged");
+  return json.slice(0, -1) + (Object.keys(value).length ? "," : "") + '"inLanguage":"vi"}';
+}
+
+function edit(html, edits) {
+  let boundary = html.length;
+  for (const { start, end, text } of edits.sort((a, b) => b.start - a.start)) {
+    assert(end <= boundary, "Overlapping head edits");
+    html = html.slice(0, start) + text + html.slice(end);
+    boundary = start;
+  }
+  return html;
+}
+
+function pairedEdits(before, after, selector, variants) {
+  const left = [...before.head.querySelectorAll(selector)];
+  const right = [...after.head.querySelectorAll(selector)];
+  assert.equal(left.length, right.length, "Changed SEO node count");
+  return left.map((node, index) => {
+    const original = raw(before, node);
+    const actual = raw(after, right[index]);
+    assert(variants(original, node).includes(actual), "Unauthorized meta/schema delta");
+    const location = after.dom.nodeLocation(right[index]);
+    return { start: location.startOffset, end: location.endOffset, text: original };
+  });
+}
+
+export function assertViIdentity(beforeHtml, afterHtml, { alternates = [] } = {}) {
+  if (!beforeHtml.includes("<head")) {
+    assert.equal(afterHtml, beforeHtml);
+    return;
+  }
+  const before = { ...documentParts(beforeHtml), html: beforeHtml };
+  let after;
+  try {
+    after = { ...documentParts(afterHtml), html: afterHtml };
+    assert.equal(
+      afterHtml.slice(0, after.start),
+      beforeHtml.slice(0, before.start),
+      "Changed HTML opening",
+    );
+    assert.equal(
+      afterHtml.slice(after.end),
+      beforeHtml.slice(before.end),
+      "Changed body or closing head",
+    );
+    const edits = pairedEdits(before, after, 'meta[property="og:locale"]', (original, node) => {
+      assert.equal(node.getAttribute("content"), "vi", "Baseline locale must remain VI");
+      return [original, original.replace(/content=(["'])vi\1/, "content=$1vi_VN$1")];
+    });
+    edits.push(
+      ...pairedEdits(before, after, 'script[type="application/ld+json"]', (original, node) => {
+        const json = node.textContent;
+        const location = before.dom.nodeLocation(node);
+        const start = location.startTag.endOffset - location.startOffset;
+        const end = location.endTag.startOffset - location.startOffset;
+        return [original, original.slice(0, start) + withLanguage(json) + original.slice(end)];
+      }),
+    );
+    assert.equal(
+      before.head.querySelectorAll('link[rel="alternate"]').length,
+      0,
+      "Unexpected baseline alternates",
+    );
+    const links = [...after.head.querySelectorAll('link[rel="alternate"]')];
+    if (links.length) {
+      const canonical = new URL(
+        before.head.querySelector('link[rel="canonical"]').getAttribute("href"),
+      );
+      assert.equal(links.length, alternates.length, "Unauthorized alternate count/publication");
+      const languages = new Set();
+      for (const [index, link] of links.entries()) {
+        const expected = alternates[index];
+        const language = link.getAttribute("hreflang");
+        const href = link.getAttribute("href");
+        assert(
+          ["vi", "en", "x-default"].includes(language) && !languages.has(language),
+          "Invalid/duplicate language",
+        );
+        languages.add(language);
+        assert.deepEqual({ hreflang: language, href }, expected, "Wrong alternate target/order");
+        const url = new URL(href);
+        assert.equal(url.origin, canonical.origin, "Foreign alternate origin");
+        assert(!url.username && !url.password && !url.hash, "Invalid alternate URL");
+        if (language !== "en")
+          assert.equal(href, canonical.href, "VI/x-default must be canonical VI");
+        else
+          assert.equal(
+            href,
+            canonical.origin +
+              "/en" +
+              (canonical.pathname === "/" ? "" : canonical.pathname) +
+              canonical.search,
+          );
+        assert(
+          [...link.attributes].every(({ name }) =>
+            ["rel", "hreflang", "href", "data-seo"].includes(name),
+          ),
+          "Extra alternate attribute",
+        );
+        assert(
+          !link.hasAttribute("data-seo") || link.getAttribute("data-seo") === "ssr",
+          "Invalid managed marker",
+        );
+        const tag = raw(after, link);
+        assert(
+          /^<link\s+(?:(?:rel|hreflang|href|data-seo)\s*=\s*(?:"[^"]*"|'[^']*')\s*)+\/?>$/i.test(
+            tag,
+          ),
+          "Invalid alternate markup",
+        );
+        const attributes = [...tag.matchAll(/([a-z-]+)\s*=\s*(?:"[^"]*"|'[^']*')/gi)].map((match) =>
+          match[1].toLowerCase(),
+        );
+        assert.equal(new Set(attributes).size, attributes.length, "Duplicate alternate attribute");
+        const location = after.dom.nodeLocation(link);
+        const end = location.endOffset + (afterHtml[location.endOffset] === "\n" ? 1 : 0);
+        edits.push({ start: location.startOffset, end, text: "" });
+      }
+    }
+    assert.equal(edit(afterHtml, edits), beforeHtml, "Unapproved VI head/HTML change");
+  } finally {
+    before.dom.window.close();
+    after?.dom.window.close();
+  }
+}
+
+export function routeHeadHtml(head) {
+  const escape = (value) =>
+    String(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+  const attributes = (record) =>
+    Object.entries(record)
+      .map(([key, value]) => ` ${key === "hrefLang" ? "hreflang" : key}="${escape(value)}"`)
+      .join("");
+  const meta = head.meta.map((record) => {
+    if (Object.hasOwn(record, "title")) {
+      const { title, ...rest } = record;
+      return `<title${attributes(rest)}>${escape(title)}</title>`;
+    }
+    return `<meta${attributes(record)}>`;
+  });
+  const links = head.links.map((record) => `<link${attributes(record)}>`);
+  const scripts = head.scripts.map(
+    ({ children, ...record }) => `<script${attributes(record)}>${children}</script>`,
+  );
+  return (
+    "<!doctype html><html><head>" +
+    [...meta, ...links, ...scripts].join("\n") +
+    "\n</head><body></body></html>"
+  );
+}
+
+export function approvedViHead(html) {
+  const parts = { ...documentParts(html), html };
+  try {
+    const edits = [];
+    for (const node of parts.head.querySelectorAll('meta[property="og:locale"]')) {
+      const location = parts.dom.nodeLocation(node);
+      edits.push({
+        start: location.startOffset,
+        end: location.endOffset,
+        text: raw(parts, node).replace('content="vi"', 'content="vi_VN"'),
+      });
+    }
+    for (const node of parts.head.querySelectorAll('script[type="application/ld+json"]')) {
+      const location = parts.dom.nodeLocation(node);
+      edits.push({
+        start: location.startTag.endOffset,
+        end: location.endTag.startOffset,
+        text: withLanguage(node.textContent),
+      });
+    }
+    return edit(html, edits);
+  } finally {
+    parts.dom.window.close();
+  }
+}
