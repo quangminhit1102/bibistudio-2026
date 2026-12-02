@@ -1,6 +1,16 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import path, { join, resolve } from "node:path";
+
+export function isPathInside(root, file, paths = path) {
+  const relative = paths.relative(paths.resolve(root), paths.resolve(file));
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(".." + paths.sep) &&
+    !paths.isAbsolute(relative)
+  );
+}
 
 export async function loadSharp() {
   try {
@@ -75,7 +85,7 @@ export async function validateResponsiveAssets(frontend) {
     throw new Error("Responsive manifest hash mismatch");
   for (const image of JSON.parse(bytes)) {
     const original = resolve(frontend, "." + image.source);
-    if (!original.startsWith(resolve(frontend) + "/"))
+    if (!isPathInside(frontend, original))
       throw new Error("Invalid original image path");
     await readFile(original);
     for (const variant of image.variants) {

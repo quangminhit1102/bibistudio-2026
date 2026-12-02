@@ -2,10 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { buildImageVariants, validateResponsiveAssets } from "./responsive-images.mjs";
+import { buildImageVariants, isPathInside, validateResponsiveAssets } from "./responsive-images.mjs";
+
+test("image containment handles native Windows and POSIX paths without prefix collisions", () => {
+  for (const [paths, root] of [[win32, "C:\\site"], [posix, "/site"]]) {
+    assert.equal(isPathInside(root, paths.join(root, "public", "image.jpg"), paths), true);
+    assert.equal(isPathInside(root, paths.join(root, "..image.jpg"), paths), true);
+    assert.equal(isPathInside(root, root, paths), false);
+    assert.equal(isPathInside(root, paths.join(root, "..", "image.jpg"), paths), false);
+    assert.equal(isPathInside(root, root + "-other/image.jpg", paths), false);
+  }
+  assert.equal(isPathInside("C:\\site", "D:\\site\\image.jpg", win32), false);
+});
 
 test("an empty image allowlist does not require generation", async () => {
   assert.deepEqual(

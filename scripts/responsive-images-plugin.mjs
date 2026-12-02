@@ -4,7 +4,7 @@ import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
-import { buildImageVariants, loadSharp } from "./responsive-images.mjs";
+import { buildImageVariants, isPathInside, loadSharp } from "./responsive-images.mjs";
 
 const moduleId = "\0responsive-manifest";
 export function responsiveImagesPlugin({
@@ -57,7 +57,7 @@ export function responsiveImagesPlugin({
       const settings = { widths: config.widths, quality: config.quality };
       const processImage = async (source, index) => {
         const file = resolve(root, source);
-        if (!file.startsWith(resolve(root) + "/")) throw new Error("Image outside site source");
+        if (!isPathInside(root, file)) throw new Error("Image outside site source");
         const bytes = await readFile(file);
         const key = createHash("sha256")
           .update(bytes)
