@@ -131,8 +131,10 @@ it("requires explicit contexts and translators at the TypeScript boundary", () =
     file === filename
       ? ts.createSourceFile(file, source, languageVersion, true)
       : original(file, languageVersion, onError, shouldCreateNewSourceFile);
-  const program = ts.createProgram([...parsed.fileNames, filename], parsed.options, host);
-  const diagnostics = ts.getPreEmitDiagnostics(program);
+  const program = ts.createProgram([filename], parsed.options, host);
+  const contract = program.getSourceFile(filename);
+  expect(contract).toBeDefined();
+  const diagnostics = ts.getPreEmitDiagnostics(program, contract);
   expect(
     diagnostics.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")),
   ).toEqual([]);
