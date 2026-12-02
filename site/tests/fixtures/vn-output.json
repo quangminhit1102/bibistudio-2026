@@ -1,0 +1,1655 @@
+{
+  "messages": {
+    "nav.home": "Trang chủ",
+    "nav.products": "Sản phẩm",
+    "nav.collections": "Bộ sưu tập",
+    "nav.journal": "Nhật ký",
+    "nav.about": "Về BiBi",
+    "nav.contact": "Liên hệ",
+    "header.productTypes": "Loại sản phẩm",
+    "header.viewAll": "Xem tất cả",
+    "header.openMenu": "Mở menu",
+    "header.closeMenu": "Đóng menu",
+    "header.home": "BiBi Studio — Trang chủ",
+    "header.mainNav": "Điều hướng chính",
+    "header.mobileNav": "Menu di động",
+    "header.call": "Gọi BiBi Studio",
+    "footer.sloganStart": "Little things,",
+    "footer.sloganAccent": "made to touch",
+    "footer.sloganEnd": "your heart.",
+    "footer.about": "Một studio nhỏ làm đồ giấy lấy cảm hứng từ Việt Nam — mỗi sản phẩm bắt đầu từ một câu chuyện.",
+    "footer.story": "Câu chuyện BiBi",
+    "footer.map": "Bản đồ BiBi Studio",
+    "footer.apiTest": "Kiểm tra API",
+    "search.open": "Tìm sản phẩm",
+    "search.placeholder": "Tìm sổ tay, thiệp, magnet…",
+    "search.keyword": "Từ khóa",
+    "search.close": "Đóng tìm kiếm",
+    "search.results": "{count} kết quả",
+    "search.empty": "Không tìm thấy mẫu nào — thử từ khóa khác nhé.",
+    "card.featured": "Nổi bật",
+    "card.empty": "Chưa có sản phẩm nào ở đây — sắp ra mắt.",
+    "contact.phone": "Điện thoại",
+    "contact.email": "Email",
+    "contactBand.title": "Bạn thích một sản phẩm?",
+    "contactBand.accent": "Hãy trò chuyện cùng BiBi.",
+    "contactBand.text": "Gọi điện, nhắn Zalo hoặc gửi email — BiBi Studio sẽ phản hồi bạn sớm nhất.",
+    "contactBand.action": "Liên hệ BiBi Studio",
+    "productBar.message": "Chào BiBi Studio, mình quan tâm đến mẫu \"{name}\".",
+    "productBar.copied": "Đã chép lời nhắn — dán vào Zalo để gửi",
+    "productBar.about": "Liên hệ về mẫu",
+    "productBar.call": "Gọi",
+    "productBar.chat": "Nhắn tin",
+    "floating.label": "Liên hệ mua hàng",
+    "floating.call": "Gọi ngay",
+    "floating.phone": "Hotline: 0392 969 000",
+    "floating.zalo": "Chat Zalo: 0392 969 000",
+    "floating.facebook": "Fanpage BiBi Studio",
+    "floating.messenger": "Nhắn tin Messenger",
+    "backToTop": "Lên đầu trang",
+    "language.heading": "Ngôn ngữ / Language",
+    "language.soon": "Sắp ra mắt",
+    "home.title": "BiBi Studio — Little things, made to touch your heart",
+    "home.description": "BiBi Studio sáng tạo sổ tay, thiệp, postcard, bao thư, giấy viết thư và magnet lấy cảm hứng từ Việt Nam và những câu chuyện nhỏ.",
+    "about.title": "Về BiBi Studio — Touch your heart",
+    "about.description": "BiBi Studio là studio đồ giấy sáng tạo: sổ tay, thiệp, postcard và giấy viết thư lấy cảm hứng từ Việt Nam.",
+    "contact.title": "Liên hệ — BiBi Studio",
+    "products.metaTitle": "Sản phẩm — BiBi Studio",
+    "products.metaDescription": "Danh mục sản phẩm BiBi Studio: sổ tay, thiệp, postcard, bao thư, giấy viết thư và magnet.",
+    "products.eyebrow": "Catalogue",
+    "products.heading": "Sản phẩm",
+    "products.lead": "Khám phá các sản phẩm giấy của BiBi Studio theo loại sản phẩm hoặc theo bộ sưu tập.",
+    "products.sort": "Sắp xếp",
+    "products.sortNewest": "Mới nhất",
+    "products.sortCollection": "Theo bộ sưu tập",
+    "products.sortName": "Tên A–Z",
+    "products.filterType": "Loại",
+    "products.filterCollection": "Bộ sưu tập",
+    "products.filterAll": "Tất cả",
+    "products.searchPlaceholder": "Tìm theo tên sản phẩm…",
+    "products.searchLabel": "Tìm sản phẩm",
+    "products.filterOpen": "Lọc",
+    "products.filterOpenCount": "Lọc ({count})",
+    "products.showing": "Đang xem {shown} / {total} sản phẩm",
+    "products.filterClear": "Xóa lọc",
+    "products.filterTitle": "Bộ lọc",
+    "products.filterClose": "Đóng bộ lọc",
+    "products.filterApply": "Xem {count} sản phẩm",
+    "product.notFoundTitle": "Không tìm thấy sản phẩm",
+    "product.notFoundLead": "Sản phẩm này không tồn tại hoặc đã được chuyển.",
+    "product.viewAll": "Xem tất cả sản phẩm",
+    "product.collection": "Bộ sưu tập {name}",
+    "product.askTitle": "Bạn quan tâm đến sản phẩm này?",
+    "product.askText": "Liên hệ BiBi Studio để được tư vấn chi tiết.",
+    "product.askAction": "Liên hệ BiBi Studio",
+    "product.related": "Cùng bộ sưu tập {name}",
+    "collection.metaTitle": "{name} — Bộ sưu tập BiBi Studio",
+    "collection.notFoundTitle": "Không tìm thấy bộ sưu tập",
+    "collection.viewAll": "Xem tất cả bộ sưu tập",
+    "collection.eyebrow": "Bộ sưu tập · {name}",
+    "collection.count": "{count} mẫu trong bộ sưu tập",
+    "collection.groupCount": "{count} mẫu",
+    "collection.comingSoon": "Sắp ra mắt",
+    "collection.groupNav": "Chọn {label}",
+    "collection.products": "Sản phẩm trong bộ sưu tập",
+    "collection.next": "Chương tiếp theo",
+    "collections.metaTitle": "Bộ sưu tập — BiBi Studio",
+    "collections.metaDescription": "Bảy câu chuyện của BiBi Studio: Khám phá Việt Nam, Món ăn Việt Nam, Áo dài, Thiệp chúc mừng và hơn thế nữa.",
+    "collections.eyebrow": "Collections",
+    "collections.heading": "Mỗi bộ sưu tập là một chương.",
+    "collections.lead": "Những câu chuyện về nơi chốn, hương vị và khoảnh khắc — kể lại bằng giấy.",
+    "collections.count": "{count} sản phẩm · Khám phá",
+    "blog.metaTitle": "Nhật ký — BiBi Studio",
+    "blog.metaDescription": "Khám phá cảm hứng, hướng dẫn và câu chuyện xoay quanh sổ tay, scrapbook, bút và phụ kiện journaling tại BiBi Studio.",
+    "blog.heading": "Nhật ký BiBi Studio",
+    "blog.lead": "Cảm hứng, mẹo viết tay và những câu chuyện nhỏ xoay quanh sổ tay, scrapbook & phụ kiện journaling.",
+    "blog.notFoundMetaTitle": "Không tìm thấy bài viết — BiBi Studio",
+    "blog.notFoundTitle": "Không tìm thấy bài viết",
+    "blog.viewAll": "Xem tất cả bài viết",
+    "blog.toc": "Mục lục",
+    "blog.topic": "Chủ đề:",
+    "blog.back": "← Quay lại Nhật ký",
+    "apiTest.metaTitle": "Kiểm tra API — BiBi Studio",
+    "apiTest.unreachable": "Không kết nối được API",
+    "apiTest.eyebrow": "KIỂM TRA KỸ THUẬT",
+    "apiTest.heading": "Kết nối React và API",
+    "apiTest.lead": "Trang thử nghiệm công khai dành cho việc kiểm tra và phát hành BiBi Studio.",
+    "apiTest.loading": "Đang kết nối API…",
+    "apiTest.error": "Lỗi kết nối: {error}",
+    "apiTest.matched": "Kết nối thành công — phiên bản FE và BE khớp nhau.",
+    "apiTest.mismatched": "Đã kết nối nhưng phiên bản FE và BE chưa khớp.",
+    "apiTest.retry": "Thử lại",
+    "notFound.metaTitle": "Không tìm thấy — BiBi Studio",
+    "notFound.title": "Page not found",
+    "notFound.text": "The page you're looking for doesn't exist or has been moved.",
+    "error.title": "This page didn't load",
+    "error.text": "Something went wrong on our end. You can try refreshing or head back home.",
+    "error.retry": "Try again",
+    "goHome": "Go home",
+    "close": "Đóng",
+    "privacy.title": "Quyền riêng tư khi truy cập",
+    "privacy.text": "BiBi ghi nhận các trang và sản phẩm được quan tâm bằng cookie riêng trong tối đa 90 ngày. Khi có nguồn phù hợp, website lưu IP công khai và ước lượng quốc gia; không thu thập vị trí chính xác hoặc nội dung biểu mẫu. Không liên kết với tài khoản quản trị.",
+    "privacy.allow": "Cho phép ghi nhận trang và sản phẩm quan tâm",
+    "privacy.signal": "Đã tắt theo lựa chọn DNT/GPC của trình duyệt.",
+    "privacy.note": "Tắt sẽ dừng ghi nhận mới và xóa cookie analytics của trình duyệt này. Lịch sử đã ghi nhận vẫn được giữ; cookie đăng nhập không bị ảnh hưởng.",
+    "gallery.fullscreen": "Xem toàn màn hình",
+    "gallery.fullscreenImage": "Xem ảnh {number} toàn màn hình",
+    "gallery.image": "Ảnh {number}",
+    "gallery.dialog": "Xem ảnh sản phẩm",
+    "gallery.previousImage": "Ảnh trước",
+    "gallery.nextImage": "Ảnh sau",
+    "gallery.previous": "Trước",
+    "gallery.next": "Sau",
+    "placeholder.label": "{label} — hình ảnh sắp có",
+    "placeholder.text": "Hình ảnh sắp có",
+    "magnifier.hover": "Rê chuột để xem cận",
+    "magnifier.zoomOut": "Chạm 2 lần để thu nhỏ",
+    "magnifier.zoomIn": "Chạm 2 lần để phóng to",
+    "heroSlides.choose": "Chọn ảnh",
+    "pagination.page": "Trang {page}",
+    "pagination.label": "Phân trang",
+    "contact.description": "Liên hệ BiBi Studio qua điện thoại, Zalo, email hoặc Facebook, và xem bản đồ vị trí tại Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh."
+  },
+  "pages": {
+    "home": {
+      "markupSha256": "f37bb4b770d603e55209e344322cee82a978925bac77dd6de24edac1cf560858",
+      "textNodes": [
+        "BiBi Studio",
+        "Made with heart",
+        "Trang chủ",
+        "Sản phẩm",
+        "Bộ sưu tập",
+        "Nhật ký",
+        "Về BiBi",
+        "Liên hệ",
+        "VN",
+        "BiBi Studio · Touch your heart",
+        "Little ",
+        "things, ",
+        "made ",
+        "to ",
+        "touch ",
+        "your ",
+        "heart. ",
+        "Sổ tay, thiệp và giấy viết thư — những món đồ giấy nhỏ, lấy cảm hứng từ Việt Nam.",
+        "Khám phá bộ sưu tập",
+        "Xem sản phẩm",
+        "Paper can hold",
+        "a memory.",
+        "Một lời nhắn nhỏ. Một nơi ta nhớ. Một cảm xúc ta muốn giữ.",
+        "BiBi Studio tạo nên những món đồ giấy cho khoảnh khắc thường ngày, lấy cảm hứng từ Việt Nam, thiên nhiên và những câu chuyện nhỏ.",
+        "Explore Collections",
+        "Tất cả ",
+        "Khám phá Việt Nam",
+        "Những miền đất, hương vị và câu chuyện thường ngày của Việt Nam.",
+        "Khám phá ",
+        "Món ăn Việt Nam",
+        "Hương vị quen thuộc, được nhớ lại trên giấy.",
+        "Khám phá ",
+        "Áo dài",
+        "Nét thanh lịch Việt, tái hiện trên giấy.",
+        "Khám phá ",
+        "Sổ tay tạo động lực",
+        "Những lời nhắc nhỏ cho ngày bình thường.",
+        "Khám phá ",
+        "Thiệp ép hoa khô",
+        "Hoa thật được ép khô, dán từng cánh tay.",
+        "Khám phá ",
+        "Thiệp chúc mừng",
+        "Lời chúc cho những khoảnh khắc ý nghĩa.",
+        "Khám phá ",
+        "BiBi Studio",
+        "Thiệp xoắn",
+        "Hình ảnh sắp có",
+        "Thiệp xoắn",
+        "Tấm thiệp mở ra một bất ngờ nhỏ.",
+        "Khám phá ",
+        "Mẫu nổi bật",
+        "Trên bàn của BiBi",
+        "Tất cả ",
+        "Nổi bật",
+        "Sổ tay",
+        "Bún bò Huế",
+        "Món ăn Việt Nam",
+        "Nổi bật",
+        "Sổ tay",
+        "Bánh mì",
+        "Món ăn Việt Nam",
+        "Nổi bật",
+        "Sổ tay",
+        "Cà phê sữa đá",
+        "Món ăn Việt Nam",
+        "Nổi bật",
+        "Sổ tay",
+        "Sổ tay bản đồ Sài Gòn",
+        "Khám phá Việt Nam",
+        "Nổi bật",
+        "Sổ tay",
+        "Life Is Better When You're Laughing",
+        "Sổ tay tạo động lực",
+        "Nổi bật",
+        "Sổ tay",
+        "Dream Big, Work Hard",
+        "Sổ tay tạo động lực",
+        "Nổi bật",
+        "Sổ tay",
+        "I Choose To Be Happy",
+        "Sổ tay tạo động lực",
+        "Nổi bật",
+        "Sổ tay",
+        "Trái Đất Tròn, Không Gì Là Không Thể",
+        "Sổ tay tạo động lực",
+        "Nổi bật",
+        "Sổ tay",
+        "Enjoy Today",
+        "Sổ tay tạo động lực",
+        "Nổi bật",
+        "Sổ tay",
+        "Sun Will Rise",
+        "Sổ tay tạo động lực",
+        "What we make",
+        "Sáu dòng sản phẩm giấy, mỗi dòng là một cách để lưu giữ khoảnh khắc.",
+        "01",
+        "Sổ tay",
+        "Những khoảng giấy nhỏ cho suy nghĩ lớn.",
+        "02",
+        "Thiệp",
+        "Lời muốn nói, gửi trong một tấm thiệp.",
+        "03",
+        "Postcard",
+        "Một khung hình nhỏ để gửi đi xa.",
+        "04",
+        "Bao thư",
+        "Giữ trọn lời nhắn bên trong.",
+        "05",
+        "Giấy viết thư",
+        "Cho những lá thư viết tay.",
+        "06",
+        "Magnet",
+        "Một mảnh ký ức trên cửa tủ lạnh.",
+        "Câu chuyện nổi bật",
+        "Việt Nam,",
+        "qua từng trang giấy.",
+        "Việt Nam qua lăng kính của giấy: phố cổ, mái ngói, dòng sông và nhịp sống thường ngày.",
+        "Sổ tay",
+        "Sổ tay bản đồ Đà Nẵng",
+        "Khám phá Việt Nam",
+        "Sổ tay",
+        "Sổ tay bản đồ Hà Giang",
+        "Khám phá Việt Nam",
+        "Nổi bật",
+        "Sổ tay",
+        "Sổ tay bản đồ Sài Gòn",
+        "Khám phá Việt Nam",
+        "Sổ tay",
+        "Sổ tay bản đồ Cà Mau",
+        "Khám phá Việt Nam",
+        "Khám phá Việt Nam ",
+        "Gợi ý quà",
+        "Một tấm thiệp cho mỗi dịp",
+        "Chọn dịp bạn đang chuẩn bị — BiBi gợi ý những mẫu thiệp hợp nhất.",
+        "01",
+        "8/3 — Quốc tế Phụ nữ",
+        "12 mẫu",
+        "02",
+        "Sinh nhật",
+        "Sắp ra mắt",
+        "03",
+        "20/10 — Phụ nữ Việt Nam",
+        "Sắp ra mắt",
+        "04",
+        "20/11 — Nhà giáo Việt Nam",
+        "Sắp ra mắt",
+        "05",
+        "Giáng sinh",
+        "Sắp ra mắt",
+        "06",
+        "Lì xì Tết",
+        "Sắp ra mắt",
+        "07",
+        "Valentine 14/2",
+        "Sắp ra mắt",
+        "08",
+        "Cảm ơn & chúc mừng",
+        "Sắp ra mắt",
+        "Ngoài đời thật",
+        "Chụp tay, trên bàn của BiBi.",
+        "Bún bò Huế",
+        "Trà đá vỉa hè",
+        "Bún chả Hà Nội",
+        "Hủ tiếu gõ",
+        "Bánh mì",
+        "Bánh xèo miền Tây",
+        "Cà phê sữa đá",
+        "Cơm tấm",
+        "Về BiBi Studio",
+        "Một studio nhỏ làm đồ giấy — nơi mỗi sản phẩm bắt đầu từ một câu chuyện, một nơi chốn, hay một cảm xúc muốn được giữ lại.",
+        "Đọc thêm",
+        "Liên hệ",
+        "Bạn thích một sản phẩm?",
+        "Hãy trò chuyện cùng BiBi.",
+        "Gọi điện, nhắn Zalo hoặc gửi email — BiBi Studio sẽ phản hồi bạn sớm nhất.",
+        "Liên hệ BiBi Studio",
+        "Điện thoại",
+        "0392 969 000",
+        "Email",
+        "bibistudio@gmail.com",
+        "Zalo",
+        "0392 969 000",
+        "Facebook",
+        "BiBi Studio",
+        "Messenger",
+        "Nhắn tin",
+        "BiBi Studio",
+        "Made with heart",
+        "Little things, ",
+        "made to touch",
+        " your heart.",
+        "Một studio nhỏ làm đồ giấy lấy cảm hứng từ Việt Nam — mỗi sản phẩm bắt đầu từ một câu chuyện.",
+        "Câu chuyện BiBi ",
+        "Sản phẩm",
+        "Sổ tay",
+        "Thiệp",
+        "Postcard",
+        "Bao thư",
+        "Giấy viết thư",
+        "Magnet",
+        "Nhật ký",
+        "Bộ sưu tập",
+        "Khám phá Việt Nam",
+        "Món ăn Việt Nam",
+        "Sổ tay tạo động lực",
+        "Áo dài",
+        "Thiệp chúc mừng",
+        "Thiệp ép hoa khô",
+        "Thiệp xoắn",
+        "Liên hệ",
+        "0392 969 000",
+        "bibistudio@gmail.com",
+        "Zalo",
+        "Facebook",
+        "Messenger",
+        "Đường sách Nguyễn Văn Bình",
+        "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+        "© 2026 BiBi Studio · Touch your heart",
+        "Quyền riêng tư khi truy cập",
+        "BiBi ghi nhận các trang và sản phẩm được quan tâm bằng cookie riêng trong tối đa 90 ngày. Khi có nguồn phù hợp, website lưu IP công khai và ước lượng quốc gia; không thu thập vị trí chính xác hoặc nội dung biểu mẫu. Không liên kết với tài khoản quản trị.",
+        "Cho phép ghi nhận trang và sản phẩm quan tâm",
+        "Tắt sẽ dừng ghi nhận mới và xóa cookie analytics của trình duyệt này. Lịch sử đã ghi nhận vẫn được giữ; cookie đăng nhập không bị ảnh hưởng.",
+        "Về BiBi",
+        "Liên hệ",
+        "Kiểm tra API"
+      ],
+      "headings": [
+        "<h1 class=\"mt-6 font-display text-[3.35rem] font-normal leading-[0.98] text-foreground sm:text-6xl md:text-7xl\"><span class=\"\"><span class=\"inline-block overflow-hidden pb-[0.08em] align-bottom\"><span class=\"inline-block animate-word\" style=\"animation-delay:300ms\">Little&nbsp;</span></span><span class=\"inline-block overflow-hidden pb-[0.08em] align-bottom\"><span class=\"inline-block animate-word\" style=\"animation-delay:370ms\">things,&nbsp;</span></span></span><br><em class=\"text-kraft\"><span class=\"\"><span class=\"inline-block overflow-hidden pb-[0.08em] align-bottom\"><span class=\"inline-block animate-word\" style=\"animation-delay:460ms\">made&nbsp;</span></span><span class=\"inline-block overflow-hidden pb-[0.08em] align-bottom\"><span class=\"inline-block animate-word\" style=\"animation-delay:530ms\">to&nbsp;</span></span><span class=\"inline-block overflow-hidden pb-[0.08em] align-bottom\"><span class=\"inline-block animate-word\" style=\"animation-delay:600ms\">touch&nbsp;</span></span></span></em><br><span class=\"\"><span class=\"inline-block overflow-hidden pb-[0.08em] align-bottom\"><span class=\"inline-block animate-word\" style=\"animation-delay:680ms\">your&nbsp;</span></span><span class=\"inline-block overflow-hidden pb-[0.08em] align-bottom\"><span class=\"inline-block animate-word\" style=\"animation-delay:750ms\">heart.&nbsp;</span></span></span></h1>",
+        "<h2 class=\"font-display text-5xl uppercase leading-[1] tracking-tight text-foreground md:text-7xl\">Paper can hold<br>a memory.</h2>",
+        "<h2 class=\"eyebrow text-foreground\">Explore Collections</h2>",
+        "<h3 class=\"font-display leading-tight text-foreground text-4xl md:text-5xl\">Khám phá Việt Nam</h3>",
+        "<h3 class=\"font-display leading-tight text-foreground text-2xl\">Món ăn Việt Nam</h3>",
+        "<h3 class=\"font-display leading-tight text-foreground text-2xl\">Áo dài</h3>",
+        "<h3 class=\"font-display leading-tight text-foreground text-2xl\">Sổ tay tạo động lực</h3>",
+        "<h3 class=\"font-display leading-tight text-foreground text-2xl\">Thiệp ép hoa khô</h3>",
+        "<h3 class=\"font-display leading-tight text-foreground text-2xl\">Thiệp chúc mừng</h3>",
+        "<h3 class=\"font-display leading-tight text-foreground text-2xl\">Thiệp xoắn</h3>",
+        "<h2 class=\"mt-3 font-display text-4xl leading-none md:text-6xl\">Trên bàn của BiBi</h2>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Bún bò Huế</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Bánh mì</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Cà phê sữa đá</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Sổ tay bản đồ Sài Gòn</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Life Is Better When You're Laughing</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Dream Big, Work Hard</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">I Choose To Be Happy</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Trái Đất Tròn, Không Gì Là Không Thể</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Enjoy Today</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Sun Will Rise</h3>",
+        "<h2 class=\"font-display text-5xl leading-none md:text-6xl\">What we make</h2>",
+        "<h2 class=\"mt-5 font-display text-5xl leading-[1.02] md:text-6xl\">Việt Nam,<br><em class=\"text-kraft\">qua từng trang giấy.</em></h2>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Sổ tay bản đồ Đà Nẵng</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Sổ tay bản đồ Hà Giang</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Sổ tay bản đồ Sài Gòn</h3>",
+        "<h3 class=\"mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl\">Sổ tay bản đồ Cà Mau</h3>",
+        "<h2 class=\"mt-3 font-display text-4xl leading-none md:text-6xl\">Một tấm thiệp cho mỗi dịp</h2>",
+        "<h2 class=\"mt-3 font-display text-4xl leading-none md:text-6xl\">Chụp tay, trên bàn của BiBi.</h2>",
+        "<h2 class=\"mt-5 font-display text-[2.35rem] leading-[1.05] text-foreground sm:text-4xl md:text-6xl\">Bạn thích một sản phẩm?<br><em class=\"text-kraft\">Hãy trò chuyện cùng BiBi.</em></h2>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Sản phẩm</h3>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Bộ sưu tập</h3>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Liên hệ</h3>"
+      ],
+      "links": [
+        {
+          "href": "/",
+          "text": "BiBi StudioMade with heart"
+        },
+        {
+          "href": "/",
+          "text": "Trang chủ"
+        },
+        {
+          "href": "/products",
+          "text": "Sản phẩm"
+        },
+        {
+          "href": "/collections",
+          "text": "Bộ sưu tập"
+        },
+        {
+          "href": "/blog",
+          "text": "Nhật ký"
+        },
+        {
+          "href": "/about",
+          "text": "Về BiBi"
+        },
+        {
+          "href": "/contact",
+          "text": "Liên hệ"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": ""
+        },
+        {
+          "href": "/collections",
+          "text": "Khám phá bộ sưu tập"
+        },
+        {
+          "href": "/products",
+          "text": "Xem sản phẩm"
+        },
+        {
+          "href": "/collections",
+          "text": "Tất cả "
+        },
+        {
+          "href": "/collections/explore-vietnam",
+          "text": "Khám phá Việt NamNhững miền đất, hương vị và câu chuyện thường ngày của Việt Nam.Khám phá "
+        },
+        {
+          "href": "/collections/vietnamese-food",
+          "text": "Món ăn Việt NamHương vị quen thuộc, được nhớ lại trên giấy.Khám phá "
+        },
+        {
+          "href": "/collections/ao-dai",
+          "text": "Áo dàiNét thanh lịch Việt, tái hiện trên giấy.Khám phá "
+        },
+        {
+          "href": "/collections/motivation",
+          "text": "Sổ tay tạo động lựcNhững lời nhắc nhỏ cho ngày bình thường.Khám phá "
+        },
+        {
+          "href": "/collections/pressed-flower-cards",
+          "text": "Thiệp ép hoa khôHoa thật được ép khô, dán từng cánh tay.Khám phá "
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "Thiệp chúc mừngLời chúc cho những khoảnh khắc ý nghĩa.Khám phá "
+        },
+        {
+          "href": "/collections/spiral-cards",
+          "text": "BiBi StudioThiệp xoắnHình ảnh sắp cóThiệp xoắnTấm thiệp mở ra một bất ngờ nhỏ.Khám phá "
+        },
+        {
+          "href": "/products",
+          "text": "Tất cả "
+        },
+        {
+          "href": "/products/bun-bo-hue-notebook",
+          "text": "Nổi bậtSổ tayBún bò HuếMón ăn Việt Nam"
+        },
+        {
+          "href": "/products/banh-mi-notebook",
+          "text": "Nổi bậtSổ tayBánh mìMón ăn Việt Nam"
+        },
+        {
+          "href": "/products/ca-phe-sua-da-notebook",
+          "text": "Nổi bậtSổ tayCà phê sữa đáMón ăn Việt Nam"
+        },
+        {
+          "href": "/products/sai-gon-map-notebook",
+          "text": "Nổi bậtSổ taySổ tay bản đồ Sài GònKhám phá Việt Nam"
+        },
+        {
+          "href": "/products/life-is-better-laughing-notebook",
+          "text": "Nổi bậtSổ tayLife Is Better When You're LaughingSổ tay tạo động lực"
+        },
+        {
+          "href": "/products/dream-big-work-hard-notebook",
+          "text": "Nổi bậtSổ tayDream Big, Work HardSổ tay tạo động lực"
+        },
+        {
+          "href": "/products/choose-to-be-happy-notebook",
+          "text": "Nổi bậtSổ tayI Choose To Be HappySổ tay tạo động lực"
+        },
+        {
+          "href": "/products/trai-dat-tron-notebook",
+          "text": "Nổi bậtSổ tayTrái Đất Tròn, Không Gì Là Không ThểSổ tay tạo động lực"
+        },
+        {
+          "href": "/products/enjoy-today-notebook",
+          "text": "Nổi bậtSổ tayEnjoy TodaySổ tay tạo động lực"
+        },
+        {
+          "href": "/products/sun-will-rise-notebook",
+          "text": "Nổi bậtSổ taySun Will RiseSổ tay tạo động lực"
+        },
+        {
+          "href": "/products/notebooks",
+          "text": "01Sổ tayNhững khoảng giấy nhỏ cho suy nghĩ lớn."
+        },
+        {
+          "href": "/products/greeting-cards",
+          "text": "02ThiệpLời muốn nói, gửi trong một tấm thiệp."
+        },
+        {
+          "href": "/products/postcards",
+          "text": "03PostcardMột khung hình nhỏ để gửi đi xa."
+        },
+        {
+          "href": "/products/envelopes",
+          "text": "04Bao thưGiữ trọn lời nhắn bên trong."
+        },
+        {
+          "href": "/products/letter-paper",
+          "text": "05Giấy viết thưCho những lá thư viết tay."
+        },
+        {
+          "href": "/products/magnets",
+          "text": "06MagnetMột mảnh ký ức trên cửa tủ lạnh."
+        },
+        {
+          "href": "/products/da-nang-map-notebook",
+          "text": "Sổ taySổ tay bản đồ Đà NẵngKhám phá Việt Nam"
+        },
+        {
+          "href": "/products/ha-giang-map-notebook",
+          "text": "Sổ taySổ tay bản đồ Hà GiangKhám phá Việt Nam"
+        },
+        {
+          "href": "/products/sai-gon-map-notebook",
+          "text": "Nổi bậtSổ taySổ tay bản đồ Sài GònKhám phá Việt Nam"
+        },
+        {
+          "href": "/products/ca-mau-map-notebook",
+          "text": "Sổ taySổ tay bản đồ Cà MauKhám phá Việt Nam"
+        },
+        {
+          "href": "/collections/explore-vietnam",
+          "text": "Khám phá Việt Nam "
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "018/3 — Quốc tế Phụ nữ12 mẫu"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "02Sinh nhậtSắp ra mắt"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "0320/10 — Phụ nữ Việt NamSắp ra mắt"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "0420/11 — Nhà giáo Việt NamSắp ra mắt"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "05Giáng sinhSắp ra mắt"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "06Lì xì TếtSắp ra mắt"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "07Valentine 14/2Sắp ra mắt"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "08Cảm ơn & chúc mừngSắp ra mắt"
+        },
+        {
+          "href": "/products/bun-bo-hue-notebook",
+          "text": "Bún bò Huế"
+        },
+        {
+          "href": "/products/tra-da-via-he-notebook",
+          "text": "Trà đá vỉa hè"
+        },
+        {
+          "href": "/products/bun-cha-ha-noi-notebook",
+          "text": "Bún chả Hà Nội"
+        },
+        {
+          "href": "/products/hu-tieu-go-notebook",
+          "text": "Hủ tiếu gõ"
+        },
+        {
+          "href": "/products/banh-mi-notebook",
+          "text": "Bánh mì"
+        },
+        {
+          "href": "/products/banh-xeo-notebook",
+          "text": "Bánh xèo miền Tây"
+        },
+        {
+          "href": "/products/ca-phe-sua-da-notebook",
+          "text": "Cà phê sữa đá"
+        },
+        {
+          "href": "/products/com-tam-notebook",
+          "text": "Cơm tấm"
+        },
+        {
+          "href": "/about",
+          "text": "Đọc thêm"
+        },
+        {
+          "href": "/contact",
+          "text": "Liên hệ BiBi Studio"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": "Điện thoại0392 969 000"
+        },
+        {
+          "href": "mailto:bibistudio@gmail.com",
+          "text": "Emailbibistudio@gmail.com"
+        },
+        {
+          "href": "https://zalo.me/0392969000",
+          "text": "Zalo0392 969 000"
+        },
+        {
+          "href": "https://www.facebook.com/bidiary",
+          "text": "FacebookBiBi Studio"
+        },
+        {
+          "href": "https://m.me/bidiary",
+          "text": "MessengerNhắn tin"
+        },
+        {
+          "href": "/about",
+          "text": "Câu chuyện BiBi "
+        },
+        {
+          "href": "/products/notebooks",
+          "text": "Sổ tay"
+        },
+        {
+          "href": "/products/greeting-cards",
+          "text": "Thiệp"
+        },
+        {
+          "href": "/products/postcards",
+          "text": "Postcard"
+        },
+        {
+          "href": "/products/envelopes",
+          "text": "Bao thư"
+        },
+        {
+          "href": "/products/letter-paper",
+          "text": "Giấy viết thư"
+        },
+        {
+          "href": "/products/magnets",
+          "text": "Magnet"
+        },
+        {
+          "href": "/blog",
+          "text": "Nhật ký"
+        },
+        {
+          "href": "/collections/explore-vietnam",
+          "text": "Khám phá Việt Nam"
+        },
+        {
+          "href": "/collections/vietnamese-food",
+          "text": "Món ăn Việt Nam"
+        },
+        {
+          "href": "/collections/motivation",
+          "text": "Sổ tay tạo động lực"
+        },
+        {
+          "href": "/collections/ao-dai",
+          "text": "Áo dài"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "Thiệp chúc mừng"
+        },
+        {
+          "href": "/collections/pressed-flower-cards",
+          "text": "Thiệp ép hoa khô"
+        },
+        {
+          "href": "/collections/spiral-cards",
+          "text": "Thiệp xoắn"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": "0392 969 000"
+        },
+        {
+          "href": "mailto:bibistudio@gmail.com",
+          "text": "bibistudio@gmail.com"
+        },
+        {
+          "href": "https://zalo.me/0392969000",
+          "text": "Zalo"
+        },
+        {
+          "href": "https://www.facebook.com/bidiary",
+          "text": "Facebook"
+        },
+        {
+          "href": "https://m.me/bidiary",
+          "text": "Messenger"
+        },
+        {
+          "href": "https://www.google.com/maps/search/?api=1&query=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh",
+          "text": "Đường sách Nguyễn Văn BìnhPhường Bến Nghé, Quận 1, TP. Hồ Chí Minh"
+        },
+        {
+          "href": "/about",
+          "text": "Về BiBi"
+        },
+        {
+          "href": "/contact",
+          "text": "Liên hệ"
+        },
+        {
+          "href": "/api-test",
+          "text": "Kiểm tra API"
+        }
+      ],
+      "images": [
+        {
+          "tag": "IMG",
+          "src": "/site/assets/hero-desk.jpg",
+          "alt": "Sổ tay, postcard, bao thư và giấy viết thư BiBi Studio trên bàn gỗ",
+          "title": null,
+          "loading": "eager"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/motivation-notebooks-main.jpeg",
+          "alt": "",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/greeting-cards-main.jpg",
+          "alt": "",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/pressed-flower-cards-main.jpg",
+          "alt": "",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/collection-explore-vietnam.webp",
+          "alt": "",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/collection-explore-vietnam.webp",
+          "alt": "Khám phá Việt Nam",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/collection-vietnamese-food.webp",
+          "alt": "Món ăn Việt Nam",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/collection-ao-dai.webp",
+          "alt": "Áo dài",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/motivation-notebooks-main.jpeg",
+          "alt": "Sổ tay tạo động lực",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/pressed-flower-cards-main.jpg",
+          "alt": "Thiệp ép hoa khô",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/greeting-cards-main.jpg",
+          "alt": "Thiệp chúc mừng",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-bun-bo-hue.webp",
+          "alt": "Bún bò Huế — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-bun-bo-hue-detail.webp",
+          "alt": "",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-banh-mi.webp",
+          "alt": "Bánh mì — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-banh-mi-detail.webp",
+          "alt": "",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-ca-phe.webp",
+          "alt": "Cà phê sữa đá — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-ca-phe-detail.webp",
+          "alt": "",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-map-sai-gon-mockup.webp",
+          "alt": "Sổ tay bản đồ Sài Gòn — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/motivation-life-laughing.jpeg",
+          "alt": "Life Is Better When You're Laughing — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/motivation-dream-big.jpeg",
+          "alt": "Dream Big, Work Hard — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/motivation-choose-happy.jpeg",
+          "alt": "I Choose To Be Happy — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/motivation-trai-dat-tron.jpeg",
+          "alt": "Trái Đất Tròn, Không Gì Là Không Thể — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/motivation-enjoy-today.jpeg",
+          "alt": "Enjoy Today — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/motivation-sun-will-rise.jpeg",
+          "alt": "Sun Will Rise — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/collection-explore-vietnam.webp",
+          "alt": "Khám phá Việt Nam",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-map-da-nang-mockup.webp",
+          "alt": "Sổ tay bản đồ Đà Nẵng — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-map-ha-giang-mockup.webp",
+          "alt": "Sổ tay bản đồ Hà Giang — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-map-sai-gon-mockup.webp",
+          "alt": "Sổ tay bản đồ Sài Gòn — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-map-ca-mau-mockup.webp",
+          "alt": "Sổ tay bản đồ Cà Mau — sản phẩm BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-bun-bo-hue-detail.webp",
+          "alt": "Bún bò Huế — ảnh chụp thật",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-tra-da-detail.webp",
+          "alt": "Trà đá vỉa hè — ảnh chụp thật",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-bun-cha-detail.webp",
+          "alt": "Bún chả Hà Nội — ảnh chụp thật",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-hu-tieu-detail.webp",
+          "alt": "Hủ tiếu gõ — ảnh chụp thật",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-banh-mi-detail.webp",
+          "alt": "Bánh mì — ảnh chụp thật",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-banh-xeo-detail.webp",
+          "alt": "Bánh xèo miền Tây — ảnh chụp thật",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-ca-phe-detail.webp",
+          "alt": "Cà phê sữa đá — ảnh chụp thật",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-com-tam-detail.webp",
+          "alt": "Cơm tấm — ảnh chụp thật",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IFRAME",
+          "src": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+          "alt": null,
+          "title": "Bản đồ BiBi Studio",
+          "loading": "lazy"
+        }
+      ]
+    },
+    "about": {
+      "markupSha256": "1003c581fff8164505c07487ba6b3c3416093b3a3a69ef8a2a9f96542b4a7d95",
+      "textNodes": [
+        "BiBi Studio",
+        "Made with heart",
+        "Trang chủ",
+        "Sản phẩm",
+        "Bộ sưu tập",
+        "Nhật ký",
+        "Về BiBi",
+        "Liên hệ",
+        "VN",
+        "Về BiBi Studio",
+        "Một thế giới nhỏ làm từ giấy.",
+        "Touch your heart — chạm đến trái tim qua những món đồ giấy nhỏ bé.",
+        "Câu chuyện của chúng tôi",
+        "Giấy có thể giữ một kỷ niệm.",
+        "BiBi Studio bắt đầu từ niềm tin rằng những điều nhỏ bé vẫn có thể chạm đến trái tim.",
+        "Đó có thể là một trang sổ giữ lại ý tưởng vừa đến, một tấm thiệp thay lời muốn nói, hay một hình ảnh quen thuộc khiến ta nhớ về một nơi từng đi qua. Với BiBi, đồ giấy không chỉ để sử dụng — chúng còn là cách ta nâng niu ký ức và trao đi sự quan tâm.",
+        "Cảm hứng của studio đến từ Việt Nam rất đỗi đời thường: một ly cà phê sữa đá, hàng quán ven đường, mái phố cũ, dòng sông, tà áo dài và những công trình đã trở thành dấu nhớ của mỗi thành phố. Những hình ảnh ấy được kể lại bằng màu sắc ấm áp, gần gũi và một chút hoài niệm.",
+        "Chúng tôi tin rằng trong một thế giới di chuyển rất nhanh, người ta vẫn cần những điều chậm rãi: một trang giấy mịn dưới ngòi bút, một tấm bưu thiếp ai đó gửi từ xa về, hay một tờ giấy nhớ trên bàn làm việc mang chút hơi ấm của phố phường.",
+        "Điều BiBi tin",
+        "Ba điều chúng tôi luôn giữ khi làm đồ giấy.",
+        "01",
+        "Kể chuyện bằng hình",
+        "Mỗi sản phẩm bắt đầu từ một câu chuyện — một con phố, một món ăn, một giai điệu của Sài Gòn hay một tà áo dài. Trước khi cầm bút, chúng tôi tự hỏi: món đồ này sẽ gợi nhớ điều gì?",
+        "02",
+        "Vẽ tay và tỉ mỉ",
+        "Họa tiết, bảng màu và chữ viết đều được vẽ và chọn lựa riêng cho từng dòng sản phẩm. Chúng tôi chấp nhận làm chậm hơn để từng đường nét thật sự gần gũi và có hồn.",
+        "03",
+        "Nhỏ nhưng có tâm",
+        "Một tấm thiệp hay một trang sổ có thể nhỏ, nhưng được chăm chút từ khâu chọn giấy đến khâu hoàn thiện. Những điều nhỏ bé, khi được nâng niu, sẽ chạm đến trái tim sâu hơn.",
+        "Những câu chuyện mang theo",
+        "Từ Việt Nam, dành cho những người yêu điều chân thành.",
+        "Mỗi dòng sản phẩm là một cách kể chuyện khác nhau. Sổ tay dành cho những suy nghĩ riêng; thiệp dành cho lời nhắn gửi; postcard và magnet trở thành một mảnh ký ức nhỏ từ nơi chốn mình yêu.",
+        "BiBi Studio mong rằng khi cầm một sản phẩm trên tay, bạn sẽ nhận ra một hương vị, một góc phố hoặc một cảm xúc quen thuộc — và muốn giữ nó gần mình lâu hơn.",
+        "Cách một món đồ ra đời",
+        "Từ một câu chuyện đến một món đồ nhỏ.",
+        "Bước 1",
+        "Gather — Gom nhặt",
+        "Chúng tôi đi, nhìn, chụp ảnh và ghi lại những khoảnh khắc đời thường của Việt Nam: quán cà phê góc phố, bến nước, mái chùa, làn áo dài.",
+        "Bước 2",
+        "Sketch — Phác thảo",
+        "Từ những ghi chú đó, họa tiết và bố cục được vẽ phác bằng tay. Ở giai đoạn này, BiBi cố giữ sự tự nhiên và chân thật trong từng nét.",
+        "Bước 3",
+        "Tell — Kể lại",
+        "Bản thảo được chuyển thành sản phẩm: trang bìa, thiệp, postcard hay magnet — nơi câu chuyện được kể lại bằng màu sắc ấm áp và hoài niệm.",
+        "Bước 4",
+        "Touch — Chạm",
+        "Sản phẩm cuối cùng đến tay người dùng: một món đồ giấy nhỏ để viết, để tặng, để dán lên tủ lạnh — và để giữ một kỷ niệm lại gần mình hơn.",
+        "Góc nhìn sản phẩm",
+        "Những mảnh Việt Nam, dựng bằng giấy.",
+        "Explore Vietnam",
+        "Cà phê",
+        "Hội An",
+        "Hồ Gươm",
+        "Touch your heart",
+        "“Chúng tôi làm những món đồ nhỏ, để những câu chuyện và tình cảm có một nơi ở lại.”",
+        "Khám phá",
+        "Xem tất cả sản phẩm",
+        "→",
+        "Bộ sưu tập",
+        "Các chương của BiBi",
+        "→",
+        "Liên hệ",
+        "Bạn thích một sản phẩm?",
+        "Hãy trò chuyện cùng BiBi.",
+        "Gọi điện, nhắn Zalo hoặc gửi email — BiBi Studio sẽ phản hồi bạn sớm nhất.",
+        "Liên hệ BiBi Studio",
+        "Điện thoại",
+        "0392 969 000",
+        "Email",
+        "bibistudio@gmail.com",
+        "Zalo",
+        "0392 969 000",
+        "Facebook",
+        "BiBi Studio",
+        "Messenger",
+        "Nhắn tin",
+        "BiBi Studio",
+        "Made with heart",
+        "Little things, ",
+        "made to touch",
+        " your heart.",
+        "Một studio nhỏ làm đồ giấy lấy cảm hứng từ Việt Nam — mỗi sản phẩm bắt đầu từ một câu chuyện.",
+        "Câu chuyện BiBi ",
+        "Sản phẩm",
+        "Sổ tay",
+        "Thiệp",
+        "Postcard",
+        "Bao thư",
+        "Giấy viết thư",
+        "Magnet",
+        "Nhật ký",
+        "Bộ sưu tập",
+        "Khám phá Việt Nam",
+        "Món ăn Việt Nam",
+        "Sổ tay tạo động lực",
+        "Áo dài",
+        "Thiệp chúc mừng",
+        "Thiệp ép hoa khô",
+        "Thiệp xoắn",
+        "Liên hệ",
+        "0392 969 000",
+        "bibistudio@gmail.com",
+        "Zalo",
+        "Facebook",
+        "Messenger",
+        "Đường sách Nguyễn Văn Bình",
+        "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+        "© 2026 BiBi Studio · Touch your heart",
+        "Quyền riêng tư khi truy cập",
+        "BiBi ghi nhận các trang và sản phẩm được quan tâm bằng cookie riêng trong tối đa 90 ngày. Khi có nguồn phù hợp, website lưu IP công khai và ước lượng quốc gia; không thu thập vị trí chính xác hoặc nội dung biểu mẫu. Không liên kết với tài khoản quản trị.",
+        "Cho phép ghi nhận trang và sản phẩm quan tâm",
+        "Tắt sẽ dừng ghi nhận mới và xóa cookie analytics của trình duyệt này. Lịch sử đã ghi nhận vẫn được giữ; cookie đăng nhập không bị ảnh hưởng.",
+        "Về BiBi",
+        "Liên hệ",
+        "Kiểm tra API"
+      ],
+      "headings": [
+        "<h1 class=\"mt-5 max-w-4xl font-display text-4xl leading-[1.02] text-foreground animate-rise sm:text-5xl md:text-7xl\">Một thế giới nhỏ làm từ giấy.</h1>",
+        "<h2 class=\"mt-4 font-display text-4xl leading-tight md:text-5xl\">Giấy có thể giữ một kỷ niệm.</h2>",
+        "<h2 class=\"mt-4 font-display text-4xl leading-tight md:text-5xl\">Ba điều chúng tôi luôn giữ khi làm đồ giấy.</h2>",
+        "<h3 class=\"mt-4 text-xl font-medium\">Kể chuyện bằng hình</h3>",
+        "<h3 class=\"mt-4 text-xl font-medium\">Vẽ tay và tỉ mỉ</h3>",
+        "<h3 class=\"mt-4 text-xl font-medium\">Nhỏ nhưng có tâm</h3>",
+        "<h2 class=\"font-display text-4xl leading-tight md:text-5xl\">Từ Việt Nam, dành cho những người yêu điều chân thành.</h2>",
+        "<h2 class=\"mt-4 font-display text-4xl leading-tight md:text-5xl\">Từ một câu chuyện đến một món đồ nhỏ.</h2>",
+        "<h3 class=\"mt-3 font-display text-2xl\">Gather — Gom nhặt</h3>",
+        "<h3 class=\"mt-3 font-display text-2xl\">Sketch — Phác thảo</h3>",
+        "<h3 class=\"mt-3 font-display text-2xl\">Tell — Kể lại</h3>",
+        "<h3 class=\"mt-3 font-display text-2xl\">Touch — Chạm</h3>",
+        "<h2 class=\"mt-4 font-display text-4xl leading-tight md:text-5xl\">Những mảnh Việt Nam, dựng bằng giấy.</h2>",
+        "<h2 class=\"mt-5 font-display text-[2.35rem] leading-[1.05] text-foreground sm:text-4xl md:text-6xl\">Bạn thích một sản phẩm?<br><em class=\"text-kraft\">Hãy trò chuyện cùng BiBi.</em></h2>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Sản phẩm</h3>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Bộ sưu tập</h3>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Liên hệ</h3>"
+      ],
+      "links": [
+        {
+          "href": "/",
+          "text": "BiBi StudioMade with heart"
+        },
+        {
+          "href": "/",
+          "text": "Trang chủ"
+        },
+        {
+          "href": "/products",
+          "text": "Sản phẩm"
+        },
+        {
+          "href": "/collections",
+          "text": "Bộ sưu tập"
+        },
+        {
+          "href": "/blog",
+          "text": "Nhật ký"
+        },
+        {
+          "href": "/about",
+          "text": "Về BiBi"
+        },
+        {
+          "href": "/contact",
+          "text": "Liên hệ"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": ""
+        },
+        {
+          "href": "/products",
+          "text": "Khám pháXem tất cả sản phẩm→"
+        },
+        {
+          "href": "/collections",
+          "text": "Bộ sưu tậpCác chương của BiBi→"
+        },
+        {
+          "href": "/contact",
+          "text": "Liên hệ BiBi Studio"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": "Điện thoại0392 969 000"
+        },
+        {
+          "href": "mailto:bibistudio@gmail.com",
+          "text": "Emailbibistudio@gmail.com"
+        },
+        {
+          "href": "https://zalo.me/0392969000",
+          "text": "Zalo0392 969 000"
+        },
+        {
+          "href": "https://www.facebook.com/bidiary",
+          "text": "FacebookBiBi Studio"
+        },
+        {
+          "href": "https://m.me/bidiary",
+          "text": "MessengerNhắn tin"
+        },
+        {
+          "href": "/about",
+          "text": "Câu chuyện BiBi "
+        },
+        {
+          "href": "/products/notebooks",
+          "text": "Sổ tay"
+        },
+        {
+          "href": "/products/greeting-cards",
+          "text": "Thiệp"
+        },
+        {
+          "href": "/products/postcards",
+          "text": "Postcard"
+        },
+        {
+          "href": "/products/envelopes",
+          "text": "Bao thư"
+        },
+        {
+          "href": "/products/letter-paper",
+          "text": "Giấy viết thư"
+        },
+        {
+          "href": "/products/magnets",
+          "text": "Magnet"
+        },
+        {
+          "href": "/blog",
+          "text": "Nhật ký"
+        },
+        {
+          "href": "/collections/explore-vietnam",
+          "text": "Khám phá Việt Nam"
+        },
+        {
+          "href": "/collections/vietnamese-food",
+          "text": "Món ăn Việt Nam"
+        },
+        {
+          "href": "/collections/motivation",
+          "text": "Sổ tay tạo động lực"
+        },
+        {
+          "href": "/collections/ao-dai",
+          "text": "Áo dài"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "Thiệp chúc mừng"
+        },
+        {
+          "href": "/collections/pressed-flower-cards",
+          "text": "Thiệp ép hoa khô"
+        },
+        {
+          "href": "/collections/spiral-cards",
+          "text": "Thiệp xoắn"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": "0392 969 000"
+        },
+        {
+          "href": "mailto:bibistudio@gmail.com",
+          "text": "bibistudio@gmail.com"
+        },
+        {
+          "href": "https://zalo.me/0392969000",
+          "text": "Zalo"
+        },
+        {
+          "href": "https://www.facebook.com/bidiary",
+          "text": "Facebook"
+        },
+        {
+          "href": "https://m.me/bidiary",
+          "text": "Messenger"
+        },
+        {
+          "href": "https://www.google.com/maps/search/?api=1&query=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh",
+          "text": "Đường sách Nguyễn Văn BìnhPhường Bến Nghé, Quận 1, TP. Hồ Chí Minh"
+        },
+        {
+          "href": "/about",
+          "text": "Về BiBi"
+        },
+        {
+          "href": "/contact",
+          "text": "Liên hệ"
+        },
+        {
+          "href": "/api-test",
+          "text": "Kiểm tra API"
+        }
+      ],
+      "images": [
+        {
+          "tag": "IMG",
+          "src": "/site/assets/about/watercolor-notebook-collection.webp",
+          "alt": "Thế giới hình ảnh và sản phẩm giấy BiBi Studio",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/site/assets/about/illustrated-postcard-collection.webp",
+          "alt": "Bộ sưu tập sổ tay và đồ giấy lấy cảm hứng từ Việt Nam",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/collection-explore-vietnam.webp",
+          "alt": "Bộ sưu tập Explore Vietnam",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/notebook-ca-phe.webp",
+          "alt": "Sổ tay minh họa ly cà phê Việt",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/card-hoi-an.webp",
+          "alt": "Thiệp minh họa phố cổ Hội An",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IMG",
+          "src": "/catalogue/magnet-ho-guom.webp",
+          "alt": "Magnet Hồ Gươm",
+          "title": null,
+          "loading": "lazy"
+        },
+        {
+          "tag": "IFRAME",
+          "src": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+          "alt": null,
+          "title": "Bản đồ BiBi Studio",
+          "loading": "lazy"
+        }
+      ]
+    },
+    "contact": {
+      "markupSha256": "c9509cca5c8b63b1d7b1c625aa2dbd6119fb5ff276d12629ec80388c28d99f88",
+      "textNodes": [
+        "BiBi Studio",
+        "Made with heart",
+        "Trang chủ",
+        "Sản phẩm",
+        "Bộ sưu tập",
+        "Nhật ký",
+        "Về BiBi",
+        "Liên hệ",
+        "VN",
+        "Liên hệ",
+        "Hãy trò chuyện cùng BiBi.",
+        "Bạn quan tâm đến một sản phẩm, muốn hợp tác hay đặt làm riêng? Liên hệ với chúng tôi qua bất kỳ kênh nào dưới đây.",
+        "0392 969 000",
+        "bibistudio@gmail.com",
+        "Điện thoại",
+        "0392 969 000",
+        "Email",
+        "bibistudio@gmail.com",
+        "Zalo",
+        "0392 969 000",
+        "Facebook",
+        "BiBi Studio",
+        "Messenger",
+        "Nhắn tin",
+        "Bản đồ",
+        "Ghé BiBi ở Đường sách.",
+        "BiBi Studio hay có mặt ở Đường sách Nguyễn Văn Bình — nơi những trang sổ, tấm thiệp và postcard của studio đến gần bạn đọc hơn. Bạn muốn ghé qua hay hẹn gặp BiBi ở đó?",
+        "Vị trí",
+        "Đường sách Nguyễn Văn Bình",
+        "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+        "Chỉ đường",
+        "Mở trong Google Maps",
+        "BiBi Studio",
+        "Made with heart",
+        "Little things, ",
+        "made to touch",
+        " your heart.",
+        "Một studio nhỏ làm đồ giấy lấy cảm hứng từ Việt Nam — mỗi sản phẩm bắt đầu từ một câu chuyện.",
+        "Câu chuyện BiBi ",
+        "Sản phẩm",
+        "Sổ tay",
+        "Thiệp",
+        "Postcard",
+        "Bao thư",
+        "Giấy viết thư",
+        "Magnet",
+        "Nhật ký",
+        "Bộ sưu tập",
+        "Khám phá Việt Nam",
+        "Món ăn Việt Nam",
+        "Sổ tay tạo động lực",
+        "Áo dài",
+        "Thiệp chúc mừng",
+        "Thiệp ép hoa khô",
+        "Thiệp xoắn",
+        "Liên hệ",
+        "0392 969 000",
+        "bibistudio@gmail.com",
+        "Zalo",
+        "Facebook",
+        "Messenger",
+        "Đường sách Nguyễn Văn Bình",
+        "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+        "© 2026 BiBi Studio · Touch your heart",
+        "Quyền riêng tư khi truy cập",
+        "BiBi ghi nhận các trang và sản phẩm được quan tâm bằng cookie riêng trong tối đa 90 ngày. Khi có nguồn phù hợp, website lưu IP công khai và ước lượng quốc gia; không thu thập vị trí chính xác hoặc nội dung biểu mẫu. Không liên kết với tài khoản quản trị.",
+        "Cho phép ghi nhận trang và sản phẩm quan tâm",
+        "Tắt sẽ dừng ghi nhận mới và xóa cookie analytics của trình duyệt này. Lịch sử đã ghi nhận vẫn được giữ; cookie đăng nhập không bị ảnh hưởng.",
+        "Về BiBi",
+        "Liên hệ",
+        "Kiểm tra API"
+      ],
+      "headings": [
+        "<h1 class=\"mt-5 max-w-4xl font-display text-4xl leading-[1.02] text-foreground animate-rise sm:text-5xl md:text-7xl\">Hãy trò chuyện cùng BiBi.</h1>",
+        "<h2 class=\"mt-4 font-display text-4xl leading-tight md:text-5xl\">Ghé BiBi ở Đường sách.</h2>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Sản phẩm</h3>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Bộ sưu tập</h3>",
+        "<h3 class=\"eyebrow mb-6 flex items-center gap-3 text-foreground\"><span class=\"h-px w-6 bg-kraft\"></span>Liên hệ</h3>"
+      ],
+      "links": [
+        {
+          "href": "/",
+          "text": "BiBi StudioMade with heart"
+        },
+        {
+          "href": "/",
+          "text": "Trang chủ"
+        },
+        {
+          "href": "/products",
+          "text": "Sản phẩm"
+        },
+        {
+          "href": "/collections",
+          "text": "Bộ sưu tập"
+        },
+        {
+          "href": "/blog",
+          "text": "Nhật ký"
+        },
+        {
+          "href": "/about",
+          "text": "Về BiBi"
+        },
+        {
+          "href": "/contact",
+          "text": "Liên hệ"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": ""
+        },
+        {
+          "href": "tel:0392969000",
+          "text": "0392 969 000"
+        },
+        {
+          "href": "mailto:bibistudio@gmail.com",
+          "text": "bibistudio@gmail.com"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": "Điện thoại0392 969 000"
+        },
+        {
+          "href": "mailto:bibistudio@gmail.com",
+          "text": "Emailbibistudio@gmail.com"
+        },
+        {
+          "href": "https://zalo.me/0392969000",
+          "text": "Zalo0392 969 000"
+        },
+        {
+          "href": "https://www.facebook.com/bidiary",
+          "text": "FacebookBiBi Studio"
+        },
+        {
+          "href": "https://m.me/bidiary",
+          "text": "MessengerNhắn tin"
+        },
+        {
+          "href": "https://www.google.com/maps/dir/?api=1&destination=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh",
+          "text": "Chỉ đường"
+        },
+        {
+          "href": "https://www.google.com/maps/search/?api=1&query=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh",
+          "text": "Mở trong Google Maps"
+        },
+        {
+          "href": "/about",
+          "text": "Câu chuyện BiBi "
+        },
+        {
+          "href": "/products/notebooks",
+          "text": "Sổ tay"
+        },
+        {
+          "href": "/products/greeting-cards",
+          "text": "Thiệp"
+        },
+        {
+          "href": "/products/postcards",
+          "text": "Postcard"
+        },
+        {
+          "href": "/products/envelopes",
+          "text": "Bao thư"
+        },
+        {
+          "href": "/products/letter-paper",
+          "text": "Giấy viết thư"
+        },
+        {
+          "href": "/products/magnets",
+          "text": "Magnet"
+        },
+        {
+          "href": "/blog",
+          "text": "Nhật ký"
+        },
+        {
+          "href": "/collections/explore-vietnam",
+          "text": "Khám phá Việt Nam"
+        },
+        {
+          "href": "/collections/vietnamese-food",
+          "text": "Món ăn Việt Nam"
+        },
+        {
+          "href": "/collections/motivation",
+          "text": "Sổ tay tạo động lực"
+        },
+        {
+          "href": "/collections/ao-dai",
+          "text": "Áo dài"
+        },
+        {
+          "href": "/collections/greeting-cards",
+          "text": "Thiệp chúc mừng"
+        },
+        {
+          "href": "/collections/pressed-flower-cards",
+          "text": "Thiệp ép hoa khô"
+        },
+        {
+          "href": "/collections/spiral-cards",
+          "text": "Thiệp xoắn"
+        },
+        {
+          "href": "tel:0392969000",
+          "text": "0392 969 000"
+        },
+        {
+          "href": "mailto:bibistudio@gmail.com",
+          "text": "bibistudio@gmail.com"
+        },
+        {
+          "href": "https://zalo.me/0392969000",
+          "text": "Zalo"
+        },
+        {
+          "href": "https://www.facebook.com/bidiary",
+          "text": "Facebook"
+        },
+        {
+          "href": "https://m.me/bidiary",
+          "text": "Messenger"
+        },
+        {
+          "href": "https://www.google.com/maps/search/?api=1&query=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh",
+          "text": "Đường sách Nguyễn Văn BìnhPhường Bến Nghé, Quận 1, TP. Hồ Chí Minh"
+        },
+        {
+          "href": "/about",
+          "text": "Về BiBi"
+        },
+        {
+          "href": "/contact",
+          "text": "Liên hệ"
+        },
+        {
+          "href": "/api-test",
+          "text": "Kiểm tra API"
+        }
+      ],
+      "images": [
+        {
+          "tag": "IFRAME",
+          "src": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+          "alt": null,
+          "title": "Bản đồ Đường sách Nguyễn Văn Bình, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+          "loading": "lazy"
+        },
+        {
+          "tag": "IFRAME",
+          "src": "https://www.google.com/maps?q=%C4%90%C6%B0%E1%BB%9Dng%20s%C3%A1ch%20Nguy%E1%BB%85n%20V%C4%83n%20B%C3%ACnh%2C%20Qu%E1%BA%ADn%201%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh&z=16&output=embed",
+          "alt": null,
+          "title": "Bản đồ BiBi Studio",
+          "loading": "lazy"
+        }
+      ]
+    }
+  }
+}

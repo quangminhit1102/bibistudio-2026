@@ -1,0 +1,253 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, readFile, rm, cp } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { PNG } from "pngjs";
+import { chromium } from "playwright";
+
+const visual = await import("./i18n-visual.mjs").catch((error) => {
+  if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+  return {};
+});
+
+test("build normalization replaces only enumerated identities, simultaneously", () => {
+  assert.equal(typeof visual.normalizeBuildIdentity, "function");
+  assert.equal(
+    visual.normalizeBuildIdentity("a.js b.js untouched-aabbcc.js  x", {
+      "a.js": "b.js",
+      "b.js": "c.js",
+    }),
+    "b.js c.js untouched-aabbcc.js  x",
+  );
+  assert.equal(visual.normalizeBuildIdentity("", {}), "");
+  assert.throws(() => visual.normalizeBuildIdentity("x", { "": "x" }));
+});
+
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), "i18n-comparator-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const baseline = join(root, "baseline"),
+    candidate = join(root, "candidate");
+  const pixel = new PNG({ width: 2, height: 2 });
+  pixel.data.fill(255);
+  const markup =
+    '<main class="page"><h1>Hello <em>VN</em></h1><a href="/products">Go</a><img src="/a.webp" alt="A" loading="lazy"></main>';
+  const manifest = {
+    schema: 1,
+    sourceSha: "a".repeat(40),
+    environment: {
+      chromeSha256: "chrome",
+      fixtureIdentity: "seed",
+      mediaIdentity: "media",
+      fontsSha256: "fonts",
+    },
+    cases: [
+      {
+        key: "/:mobile:initial",
+        path: "/",
+        device: "mobile",
+        state: "initial",
+        viewport: { width: 412, height: 823 },
+        files: {
+          response: "response.html",
+          head: "head.html",
+          dom: "dom.html",
+          screenshot: "view.png",
+        },
+        readiness: { fonts: "loaded", images: [] },
+        errors: [],
+      },
+    ],
+  };
+  for (const dir of [baseline, candidate]) {
+    await mkdir(dir);
+    await Promise.all([
+      writeFile(join(dir, "manifest.json"), JSON.stringify(manifest)),
+      writeFile(join(dir, "response.html"), '<script src="/assets/a.js"></script>'),
+      writeFile(join(dir, "head.html"), "<title>VN</title>"),
+      writeFile(join(dir, "dom.html"), markup),
+      writeFile(join(dir, "view.png"), PNG.sync.write(pixel)),
+    ]);
+  }
+  const compare = (options) =>
+    visual.compareCaptures(baseline, candidate, join(root, "result"), options);
+  return { baseline, candidate, compare, markup, manifest, pixel };
+}
+
+test("self comparison records exact zero differences and writes evidence", async (t) => {
+  assert.equal(typeof visual.compareCaptures, "function");
+  const f = await fixture(t);
+  const result = await f.compare();
+  assert.equal(result.status, "MATCH");
+  assert.equal(result.cases[0].changedPixels, 0);
+  assert.deepEqual(result.cases[0].differences, []);
+});
+
+for (const [name, mutate] of [
+  ["one space", (s) => s.replace("Hello ", "Hello  ")],
+  ["class", (s) => s.replace('class="page"', 'class="other"')],
+  ["href", (s) => s.replace('href="/products"', 'href="/en/products"')],
+  ["image attribute", (s) => s.replace('loading="lazy"', 'loading="eager"')],
+  [
+    "heading node boundary",
+    (s) => s.replace("Hello <em>VN</em>", "<span>Hello </span><em>VN</em>"),
+  ],
+]) {
+  test(`comparison rejects changed ${name}`, async (t) => {
+    assert.equal(typeof visual.compareCaptures, "function");
+    const f = await fixture(t);
+    await writeFile(join(f.candidate, "dom.html"), mutate(f.markup));
+    const result = await f.compare();
+    assert.equal(result.status, "DIFFERENT");
+    assert.deepEqual(result.cases[0].differences, ["dom"]);
+  });
+}
+
+test("one changed pixel fails even when DOM matches", async (t) => {
+  assert.equal(typeof visual.compareCaptures, "function");
+  const f = await fixture(t);
+  f.pixel.data[0] = 0;
+  await writeFile(join(f.candidate, "view.png"), PNG.sync.write(f.pixel));
+  const result = await f.compare();
+  assert.equal(result.status, "DIFFERENT");
+  assert.equal(result.cases[0].changedPixels, 1);
+  assert.deepEqual(result.cases[0].differences, ["pixels"]);
+});
+
+test("only declared raw HTML identity changes are tolerated; head remains exact", async (t) => {
+  assert.equal(typeof visual.compareCaptures, "function");
+  const f = await fixture(t);
+  await writeFile(join(f.candidate, "response.html"), '<script src="/assets/b.js"></script>');
+  assert.equal((await f.compare()).status, "DIFFERENT");
+  assert.equal(
+    (await f.compare({ replacements: { "/assets/a.js": "/assets/b.js" } })).status,
+    "MATCH",
+  );
+  await writeFile(join(f.candidate, "head.html"), "<title>EN</title>");
+  assert.deepEqual(
+    (await f.compare({ replacements: { "/assets/a.js": "/assets/b.js" } })).cases[0].differences,
+    ["head"],
+  );
+});
+
+test("empty, mismatched, unsafe or incomplete captures fail closed", async (t) => {
+  assert.equal(typeof visual.compareCaptures, "function");
+  const f = await fixture(t);
+  for (const manifest of [
+    { ...f.manifest, cases: [] },
+    { ...f.manifest, environment: { ...f.manifest.environment, fixtureIdentity: "other" } },
+    { ...f.manifest, cases: [{ ...f.manifest.cases[0], key: "missing-state" }] },
+    {
+      ...f.manifest,
+      cases: [
+        { ...f.manifest.cases[0], files: { ...f.manifest.cases[0].files, dom: "../escape" } },
+      ],
+    },
+  ]) {
+    await writeFile(join(f.candidate, "manifest.json"), JSON.stringify(manifest));
+    await assert.rejects(f.compare());
+  }
+  await writeFile(join(f.candidate, "manifest.json"), JSON.stringify(f.manifest));
+  await rm(join(f.candidate, "dom.html"));
+  await assert.rejects(f.compare());
+});
+
+test("browser errors and image/font readiness failures cannot produce MATCH", async (t) => {
+  assert.equal(typeof visual.compareCaptures, "function");
+  const f = await fixture(t);
+  f.manifest.cases[0].errors.push({ type: "pageerror", message: "broken" });
+  await writeFile(join(f.candidate, "manifest.json"), JSON.stringify(f.manifest));
+  assert.equal((await f.compare()).status, "DIFFERENT");
+  assert.equal(
+    JSON.parse(await readFile(join(f.candidate, "manifest.json"))).cases[0].errors.length,
+    1,
+  );
+  f.manifest.cases[0].errors = [];
+  for (const readiness of [
+    { fonts: "loading", images: [] },
+    { fonts: "loaded", images: [{ complete: false, naturalWidth: 0 }] },
+    { fonts: "loaded", images: [{ complete: true, naturalWidth: 0 }] },
+  ]) {
+    f.manifest.cases[0].readiness = readiness;
+    await writeFile(join(f.candidate, "manifest.json"), JSON.stringify(f.manifest));
+    const result = await f.compare();
+    assert.equal(result.status, "DIFFERENT");
+    assert.deepEqual(result.cases[0].differences, ["readiness"]);
+  }
+});
+
+test("redirect archival records headers without trying to read a nonexistent body", async () => {
+  assert.equal(typeof visual.responseResource, "function");
+  const result = await visual.responseResource({
+    status: () => 302,
+    url: () => "https://example.test/redirect",
+    headers: () => ({ location: "/final" }),
+    request: () => ({ resourceType: () => "document" }),
+    body: () => {
+      throw new Error("Redirect has no body");
+    },
+  });
+  assert.equal(result.status, 302);
+  assert.equal(result.location, "/final");
+  assert.equal(result.body, null);
+});
+
+test(
+  "capture waits for finite CSS effects without disabling infinite motion",
+  { timeout: 10000 },
+  async () => {
+    assert.equal(typeof visual.settleMotion, "function");
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(
+        '<style>@keyframes fade{from{opacity:0}to{opacity:1}}#finite{animation:fade 150ms forwards}#infinite{animation:fade 1s infinite}</style><div id="finite">Finite</div><div id="infinite">Infinite</div>',
+      );
+      await visual.settleMotion(page);
+      assert.equal(
+        await page.locator("#finite").evaluate((node) => getComputedStyle(node).opacity),
+        "1",
+      );
+      assert.equal(
+        await page.locator("#infinite").evaluate((node) => node.getAnimations()[0].playState),
+        "running",
+      );
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test("only the exact paired home exception reproduced by independent pinned main is accepted", async (t) => {
+  const f = await fixture(t);
+  const errors = [
+    {
+      type: "console",
+      message: "Unexpected duplicate view-transition-name: product-sai-gon-map-notebook",
+    },
+    {
+      type: "pageerror",
+      message: "Transition was aborted because of invalid state. Animation start failed",
+    },
+  ];
+  f.manifest.cases[0].errors = errors;
+  for (const dir of [f.baseline, f.candidate])
+    await writeFile(join(dir, "manifest.json"), JSON.stringify(f.manifest));
+  const control = join(f.baseline, "../control");
+  await cp(f.baseline, control, { recursive: true });
+  assert.equal((await f.compare()).status, "DIFFERENT");
+  assert.equal((await f.compare({ baselineErrorsDir: control })).status, "MATCH");
+  for (const altered of [
+    errors.slice(0, 1),
+    [...errors, ...errors],
+    [...errors, { type: "pageerror", message: "new failure" }],
+  ]) {
+    f.manifest.cases[0].errors = altered;
+    await writeFile(join(f.candidate, "manifest.json"), JSON.stringify(f.manifest));
+    assert.equal((await f.compare({ baselineErrorsDir: control })).status, "DIFFERENT");
+  }
+  f.manifest.sourceSha = "b".repeat(40);
+  await writeFile(join(control, "manifest.json"), JSON.stringify(f.manifest));
+  await assert.rejects(f.compare({ baselineErrorsDir: control }));
+});
