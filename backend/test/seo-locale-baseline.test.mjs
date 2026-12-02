@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { JSDOM } from "jsdom";
 import { writeSeoSite } from "../../scripts/seo-site.mjs";
 import { createApp } from "../dist/app.js";
 import { migrateContent } from "../dist/content/schema.js";
@@ -85,6 +86,41 @@ function assertHeaders(response, transport, method) {
   return expected;
 }
 
+function assertLocalizedMissing(before, after, path) {
+  const original = new JSDOM(before);
+  const actual = new JSDOM(after);
+  try {
+    const doc = actual.window.document;
+    const canonical = baseline.site.origin + "/en" + path;
+    const previous = original.window.document.querySelector('link[rel="canonical"]').href;
+    assert.equal(doc.documentElement.lang, "en");
+    assert.equal(doc.querySelectorAll('link[rel="canonical"]').length, 1);
+    assert.equal(doc.querySelector('link[rel="canonical"]').href, canonical);
+    assert.equal(doc.querySelector('meta[property="og:url"]').content, canonical);
+    assert.equal(doc.querySelector('meta[property="og:locale"]').content, "en_US");
+    assert.equal(doc.querySelector('meta[name="robots"]').content, "noindex, follow");
+    assert.equal(doc.querySelectorAll("link[hreflang]").length, 0);
+    const normalized = after
+      .replace('<html lang="en">', '<html lang="vi">')
+      .replace(
+        `<link data-seo="ssr" rel="canonical" href="${canonical}">`,
+        `<link data-seo="ssr" rel="canonical" href="${previous}">`,
+      )
+      .replace(
+        `property="og:url" content="${canonical}"`,
+        `property="og:url" content="${previous}"`,
+      )
+      .replace('property="og:locale" content="en_US"', 'property="og:locale" content="vi_VN"');
+    assertViIdentity(before, normalized, {
+      assetNames: headerControl.assetNames,
+      providerPreloads: true,
+    });
+  } finally {
+    original.window.close();
+    actual.window.close();
+  }
+}
+
 test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isolated DB", async (t) => {
   const f = await createAuthFixture(t, { visitorHistory: false });
   await migrateContent(f.pool, new URL("../content-migrations/", import.meta.url).pathname);
@@ -148,11 +184,20 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
         const expected = assertHeaders(response, transport, method);
         const body = await response.text();
         if (method === "HEAD") assert.equal(body, "");
-        else
-          assertViIdentity(expected.body, body, {
-            assetNames: headerControl.assetNames,
-            providerPreloads: true,
-          });
+        else {
+          assertLocalizedMissing(expected.body, body, path);
+          if (transport === "/en/unknown") {
+            for (const changed of [
+              body.replace('<html lang="en">', '<html lang="vi">'),
+              body.replace('id="root"', 'id="changed"'),
+              body.replace(
+                'property="og:locale" content="en_US"',
+                'property="og:locale" content="vi"',
+              ),
+            ])
+              assert.throws(() => assertLocalizedMissing(expected.body, changed, path));
+          }
+        }
         prefixedMisses++;
       }
     }

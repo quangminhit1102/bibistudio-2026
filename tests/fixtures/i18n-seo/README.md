@@ -57,13 +57,24 @@ optional exceptions are:
   219,238 → 219,787 gzip JS bytes (+549 B), 44 → 46 JS requests (+2).
 - Exactly `og:locale` content `vi` → `vi_VN`, keeping its other bytes.
 - Append `"inLanguage":"vi"` as the last property of an existing root JSON-LD
-  object, with a comma only when needed. Existing language fields stay byte-identical; no
+  page-level object (`WebSite`, `WebPage`, `Article`, `CollectionPage`), with a
+  comma only when needed. Organization, Product and BreadcrumbList stay unchanged.
+  Existing language fields stay byte-identical; no
   object is added, removed, reordered or reserialized.
 - Add the caller's explicitly authorized alternate cluster, with unique
   `vi`/`en`/`x-default` languages, the original canonical origin, correct VI and
   x-default targets, and the matching `/en` target. The original baseline
   remains valid with no added links. No EN cluster is implicitly authorized.
   Per-page production fixtures allow at most VI/x-default, never EN.
+
+Task 8 localizes the 24 prefixed-miss responses without changing either frozen
+fixture. Those EN-only assertions require literal `lang="en"`, EN self-canonical
+and og:url, `og:locale="en_US"`, noindex meta, no alternates and the original
+status/headers. Only these asserted language/canonical source spans are restored
+to their pinned values before the same strict whole-document comparison. Title,
+description, organization, body, assets, CSP and all remaining bytes remain pinned.
+Mutation controls reject wrong language/OG locale and body drift. None of this
+normalization applies to the 84 VI responses.
 
 The HTML parser only locates original source spans; it never serializes the
 document for comparison. Parser-repaired stray head content, extra/duplicate

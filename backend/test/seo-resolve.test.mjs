@@ -2,10 +2,122 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveSeoPage } from "../dist/seo/resolve.js";
 import { buildSeoHead } from "../dist/seo/model.js";
-import { createSeoFixture } from "./helpers/seo.mjs";
+import { createSeoFixture, localizedSeoSite } from "./helpers/seo.mjs";
 
 const resolve = (fixture, path) => resolveSeoPage(fixture.pool, path, fixture.site, fixture.clock);
 const urls = (page) => page.items.map((item) => item.url);
+
+test("explicit locale resolves raw EN product overrides and fallback without mutating the site", async (t) => {
+  const f = await createSeoFixture(t);
+  const site = localizedSeoSite(f.site, true);
+  const before = structuredClone(site);
+  const en = (path) => resolveSeoPage(f.pool, path, site, f.clock, "en");
+  await f.pool.query(
+    "UPDATE products SET name_en=?,description_en=?,short_description_en=?,seo_title=?,seo_description=?,seo_title_en=?,seo_description_en=? WHERE slug='p-000'",
+    [
+      "English product",
+      "English body",
+      "English short",
+      "VI override",
+      "VI SEO",
+      "EN override",
+      "EN SEO",
+    ],
+  );
+  let page = await en("/products/p-000");
+  assert.equal(page.title, "EN override");
+  assert.equal(page.description, "EN SEO");
+  assert.equal(page.product.name, "English product");
+  assert.equal(page.product.description, "English body");
+  assert.equal(page.enContentAvailable, true);
+  assert.equal(page.breadcrumbs[0].name, "English products");
+  await f.pool.query(
+    "UPDATE products SET seo_title_en=' ',seo_description_en='' WHERE slug='p-000'",
+  );
+  page = await en("/products/p-000");
+  assert.equal(page.title, "VI override");
+  assert.equal(page.description, "VI SEO");
+  await f.pool.query(
+    "UPDATE products SET seo_title='',seo_description='',description_en=' ' WHERE slug='p-000'",
+  );
+  page = await en("/products/p-000");
+  assert.equal(page.title, "English product · Paper" + site.titleSuffix);
+  assert.equal(page.description, "English short");
+  assert.equal(
+    page.enContentAvailable,
+    false,
+    "short copy/SEO cannot qualify a missing long description",
+  );
+  await f.pool.query("UPDATE products SET short_description_en='',name_en=' ' WHERE slug='p-000'");
+  page = await en("/products/p-000");
+  assert.equal(page.product.name, "Product 000");
+  assert.equal(page.description, "Description 000");
+  const [vi, english] = await Promise.all([
+    resolveSeoPage(f.pool, "/about", site, f.clock),
+    en("/about"),
+  ]);
+  assert.equal(vi.title, site.staticPages["/about"].title);
+  assert.equal(english.title, site.localeVariants.en.staticPages["/about"].title);
+  assert.equal((await en("/products/p-001")).enContentAvailable, false);
+  await f.pool.query("UPDATE product_types SET name=''");
+  const viProduct = await resolveSeoPage(f.pool, "/products/p-000", site, f.clock);
+  assert.equal(viProduct.product.category, "paper-code");
+  assert.equal(viProduct.title, "Product 000 · paper-code" + site.titleSuffix);
+  await assert.rejects(() => resolveSeoPage(f.pool, "/about", site, f.clock, "fr"), /locale/i);
+  assert.deepEqual(site, before);
+});
+
+test("localized taxonomy and item names use the served row's own raw EN completeness", async (t) => {
+  const f = await createSeoFixture(t);
+  const site = localizedSeoSite(f.site, true);
+  const en = (path) => resolveSeoPage(f.pool, path, site, f.clock, "en");
+  await f.pool.query("UPDATE product_types SET translations=?", [
+    JSON.stringify({
+      vi: { plural: "Paper goods" },
+      en: { name: "English paper", plural: "English papers", tagline: "English type intro" },
+    }),
+  ]);
+  await f.pool.query("UPDATE product_categories SET translations=?", [
+    JSON.stringify({ en: { name: "English stories", intro: "English collection intro" } }),
+  ]);
+  await f.pool.query(
+    "UPDATE products SET name_en='English item',description_en='English body' WHERE slug='p-000'",
+  );
+  const type = await en("/products/paper");
+  assert.equal(type.title, "English papers" + site.titleSuffix);
+  assert.equal(type.description, "English type intro");
+  assert.equal(type.enContentAvailable, true);
+  assert.equal(type.items[0].name, "English item");
+  assert.equal(
+    (await en("/products")).items.find((p) => p.url === "/products/p-000").name,
+    "English item",
+  );
+  const collection = await en("/collections/stories");
+  assert.equal(collection.title, "English collection English stories");
+  assert.equal(collection.description, "English collection intro");
+  assert.equal(collection.enContentAvailable, true);
+  assert.equal((await en("/collections")).items[0].name, "English stories");
+  await f.pool.query("UPDATE products SET slug='paper' WHERE slug='p-000'");
+  await f.pool.query("UPDATE product_types SET translations='{}'");
+  for (const path of ["/products", "/collections/stories"]) {
+    const item = (await en(path)).items.find((item) => item.url === "/products/paper");
+    assert.equal(
+      item.enContentAvailable,
+      false,
+      "a schema target follows the active type's readiness, not the colliding product",
+    );
+  }
+  assert.equal(
+    (await en("/products/paper")).enContentAvailable,
+    false,
+    "translated colliding product cannot qualify the type",
+  );
+  await f.pool.query("UPDATE product_types SET active=0");
+  assert.equal((await en("/products/paper")).kind, "product");
+  assert.equal((await en("/products/paper")).enContentAvailable, true);
+  await f.pool.query("UPDATE products SET status='draft' WHERE slug='paper'");
+  assert.equal(await en("/products/paper"), null);
+});
 
 test("resolves all ten public route kinds using active site and published DB content", async (t) => {
   const f = await createSeoFixture(t);

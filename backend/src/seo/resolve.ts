@@ -60,15 +60,69 @@ function contentUrl(root: "products" | "collections" | "blog", slug: string): st
   return parseRequest(`/${root}/${encodeURIComponent(slug)}`)?.path;
 }
 
-function productName(product: { name: { vi: string; en: string } }): string {
-  return product.name.vi || product.name.en;
+function productName(product: { name: { vi: string; en: string } }, english = false): string {
+  return (
+    (english && product.name.en.trim() ? product.name.en : "") || product.name.vi || product.name.en
+  );
 }
 
-function productItems(products: { slug: string; name: { vi: string; en: string } }[]) {
+function productReady(product: { name: { en: string }; description: { en: string } }): boolean {
+  return Boolean(product.name.en.trim() && product.description.en.trim());
+}
+
+function productItems(
+  products: { slug: string; name: { vi: string; en: string }; description: { en: string } }[],
+  english = false,
+  typeAvailability?: ReadonlyMap<string, boolean>,
+) {
   return products.flatMap((product) => {
     const url = contentUrl("products", product.slug);
-    return url ? [{ name: productName(product), url }] : [];
+    return url
+      ? [
+          {
+            name: productName(product, english),
+            url,
+            ...(english
+              ? { enContentAvailable: typeAvailability?.get(product.slug) ?? productReady(product) }
+              : {}),
+          },
+        ]
+      : [];
   });
+}
+
+export function seoSiteForLocale(site: SeoSite, locale: string): SeoSite {
+  const config = site.foundationLocales ?? { defaultLocale: site.locale, locales: [site.locale] };
+  if (!config.locales.includes(locale)) throw new Error("Unsupported SEO locale");
+  const variant = site.localeVariants?.[locale];
+  if (!variant) return site;
+  const text = (value: string | undefined, fallback: string) => (value?.trim() ? value : fallback);
+  return {
+    ...site,
+    locale,
+    messages: {
+      ...site.messages,
+      ...Object.fromEntries(Object.entries(variant.messages).filter(([, value]) => value.trim())),
+    },
+    staticPages: Object.fromEntries(
+      Object.entries(site.staticPages).map(([path, page]) => {
+        const localized = variant.staticPages[path as StaticPath];
+        return [
+          path,
+          {
+            ...page,
+            ...localized,
+            title: text(localized?.title, page.title),
+            description: text(localized?.description, page.description),
+          },
+        ];
+      }),
+    ) as SeoSite["staticPages"],
+    notFound: {
+      title: text(variant.notFound.title, site.notFound.title),
+      description: text(variant.notFound.description, site.notFound.description),
+    },
+  };
 }
 
 function isoDate(value: string | null): string | undefined {
@@ -88,11 +142,31 @@ export async function resolveSeoPage(
   requestPath: string,
   site: SeoSite,
   clock: Clock,
+  locale = site.foundationLocales?.defaultLocale ?? site.locale,
 ): Promise<SeoPage | null> {
+  site = seoSiteForLocale(site, locale);
+  const english =
+    locale === "en" && locale !== (site.foundationLocales?.defaultLocale ?? site.locale);
+  const translated = (
+    value: { name: string; tagline: string; translations: Record<string, Record<string, string>> },
+    field: string,
+    fallback: string,
+  ) =>
+    english && value.translations.en?.[field]?.trim() ? value.translations.en[field] : fallback;
+  const typeReady = (value: { translations: Record<string, Record<string, string>> }) =>
+    Boolean(value.translations.en?.name?.trim() && value.translations.en?.tagline?.trim());
+  const collectionReady = (value: { translations: Record<string, Record<string, string>> }) =>
+    Boolean(value.translations.en?.name?.trim() && value.translations.en?.intro?.trim());
   const request = parseRequest(requestPath);
   if (!request) return null;
   const { path, segments } = request;
   const service = createContentPublicService(pool, clock);
+  let typesRead: ReturnType<typeof service.listProductTypes> | undefined;
+  const productTypes = () => (typesRead ??= service.listProductTypes());
+  const targetAvailability = async () =>
+    english
+      ? new Map((await productTypes()).map((type) => [type.slug, typeReady(type)]))
+      : undefined;
   const base = (
     kind: SeoPage["kind"],
     pagePath: string,
@@ -109,11 +183,23 @@ export async function resolveSeoPage(
       site.staticPages[staticPath].description,
     );
     if (path === "/products")
-      page.items = productItems([...(await service.listProducts())].reverse().slice(0, 12));
+      page.items = productItems(
+        [...(await service.listProducts())].reverse().slice(0, 12),
+        english,
+        await targetAvailability(),
+      );
     if (path === "/collections")
       page.items = (await service.listCollections()).flatMap((collection) => {
         const url = contentUrl("collections", collection.slug);
-        return url ? [{ name: collection.name, url }] : [];
+        return url
+          ? [
+              {
+                name: translated(collection, "name", collection.name),
+                url,
+                enContentAvailable: collectionReady(collection),
+              },
+            ]
+          : [];
       });
     if (path === "/blog") {
       const posts = [...(await service.listPosts())].sort(
@@ -137,7 +223,7 @@ export async function resolveSeoPage(
   if (segments.length !== 2) return null;
   const [root, slug] = segments;
   if (root === "products") {
-    const types = await service.listProductTypes();
+    const types = await productTypes();
     const type = types.find((value) => value.slug === slug);
     if (type) {
       const pagePath = contentUrl("products", type.slug);
@@ -146,12 +232,17 @@ export async function resolveSeoPage(
         ...base(
           "productType",
           pagePath,
-          (type.translations.vi?.plural || type.name) + site.titleSuffix,
-          type.tagline,
+          (english
+            ? translated(type, "plural", translated(type, "name", type.name))
+            : type.translations.vi?.plural || type.name) + site.titleSuffix,
+          translated(type, "tagline", type.tagline),
         ),
+        enContentAvailable: typeReady(type),
         image: type.image ?? undefined,
         items: productItems(
           (await service.listProducts()).filter((product) => product.product_type === type.code),
+          english,
+          await targetAvailability(),
         ),
       };
     }
@@ -160,10 +251,20 @@ export async function resolveSeoPage(
     const pagePath = contentUrl("products", product.slug);
     if (!pagePath) return null;
     const productType = types.find((value) => value.code === product.product_type);
-    const category = productType?.name || product.product_type;
-    const name = productName(product);
+    const category =
+      (productType ? translated(productType, "name", productType.name) : "") ||
+      product.product_type;
+    const name = productName(product, english);
     const description =
-      product.description.vi || product.short_description || product.description.en;
+      (english &&
+        (product.description.en.trim()
+          ? product.description.en
+          : product.short_description_en?.trim()
+            ? product.short_description_en
+            : "")) ||
+      product.description.vi ||
+      product.short_description ||
+      product.description.en;
     const key = "product:" + product.slug;
     const cover = primaryImage(site, key, product.images[0]);
     const images = Object.hasOwn(site.imageOverrides, key)
@@ -171,21 +272,35 @@ export async function resolveSeoPage(
         ? [cover]
         : []
       : [...product.images];
-    const breadcrumbs = [{ name: site.messages["products.heading"], url: "/products" }];
+    const breadcrumbs: SeoPage["breadcrumbs"] = [
+      { name: site.messages["products.heading"], url: "/products" },
+    ];
     const typePath = productType && contentUrl("products", productType.slug);
     if (productType && typePath)
       breadcrumbs.push({
-        name: productType.translations.vi?.plural || productType.name,
+        name: english
+          ? translated(productType, "plural", translated(productType, "name", productType.name))
+          : productType.translations.vi?.plural || productType.name,
         url: typePath,
+        enContentAvailable: typeReady(productType),
       });
-    breadcrumbs.push({ name, url: pagePath });
+    breadcrumbs.push({ name, url: pagePath, enContentAvailable: productReady(product) });
     return {
       ...base(
         "product",
         pagePath,
-        (product.seo_title.trim() || `${name} · ${category}${site.titleSuffix}`).trim(),
-        (product.seo_description.trim() || description).trim(),
+        (
+          (english && product.seo_title_en.trim()) ||
+          product.seo_title.trim() ||
+          `${name} · ${category}${site.titleSuffix}`
+        ).trim(),
+        (
+          (english && product.seo_description_en.trim()) ||
+          product.seo_description.trim() ||
+          description
+        ).trim(),
       ),
+      enContentAvailable: productReady(product),
       image: cover,
       breadcrumbs,
       product: { name, category, images, description },
@@ -197,16 +312,20 @@ export async function resolveSeoPage(
     if (!collection) return null;
     const pagePath = contentUrl("collections", collection.slug);
     if (!pagePath) return null;
-    const title = site.messages["collection.metaTitle"].replaceAll("{name}", () => collection.name);
+    const name = translated(collection, "name", collection.name);
+    const title = site.messages["collection.metaTitle"].replaceAll("{name}", () => name);
     return {
-      ...base("collection", pagePath, title, collection.tagline),
+      ...base("collection", pagePath, title, translated(collection, "intro", collection.tagline)),
+      enContentAvailable: collectionReady(collection),
       image: collection.image ?? primaryImage(site, "collection:" + collection.slug, null),
       breadcrumbs: [
         { name: site.messages["nav.collections"], url: "/collections" },
-        { name: collection.name, url: pagePath },
+        { name, url: pagePath, enContentAvailable: collectionReady(collection) },
       ],
       items: productItems(
         (await service.listProducts()).filter((product) => product.collection === collection.slug),
+        english,
+        await targetAvailability(),
       ),
     };
   }

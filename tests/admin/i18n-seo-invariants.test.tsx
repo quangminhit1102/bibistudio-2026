@@ -150,7 +150,7 @@ describe("immutable PR2 Vietnamese SEO control", () => {
     ],
     [
       "removed named chunk",
-      (html: string) => html.replace(/    <link[^\n]+site-ABCDEFGH[^\n]+\n/, ""),
+      (html: string) => html.replace(/ {4}<link[^\n]+site-ABCDEFGH[^\n]+\n/, ""),
     ],
     [
       "duplicate named chunk",
@@ -184,7 +184,7 @@ describe("immutable PR2 Vietnamese SEO control", () => {
       "unrelated entry",
       (html: string) => html.replace(/cpanel-[A-Za-z0-9_-]+\.js/, "other-ABCDEFGH.js"),
     ],
-    ["missing entry", (html: string) => html.replace(/    <script type="module"[^\n]+\n/, "")],
+    ["missing entry", (html: string) => html.replace(/ {4}<script type="module"[^\n]+\n/, "")],
     [
       "extra asset",
       (html: string) =>
