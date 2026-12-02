@@ -17,7 +17,7 @@ const save = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + "
 export function normalizeBuildIdentity(html, replacements) {
   const keys = Object.keys(replacements);
   const identity =
-    /^(?:[a-f0-9]{7,40}|(?:local|release)-[a-f0-9]{7,40}|(?:https?:\/\/[^\s<>"']+\/)?[\w./~@-]+\.(?:m?js|css|avif|webp|jpe?g|png|svg|woff2?))$/;
+    /^(?:(?=[a-f0-9]*\d)[a-f0-9]{7,40}|(?:local|release)-[a-f0-9]{7,40}|(?:https?:\/\/[^\s<>"']+\/)?[\w./~@-]+\.(?:m?js|css|avif|webp|jpe?g|png|svg|woff2?))$/;
   assert(
     keys.every(
       (key) =>
@@ -31,7 +31,10 @@ export function normalizeBuildIdentity(html, replacements) {
   const pattern = keys
     .sort((a, b) => b.length - a.length)
     .map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return html.replace(new RegExp(pattern.join("|"), "g"), (key) => replacements[key]);
+  return html.replace(
+    new RegExp(`(?<![\\w./~@-])(?:${pattern.join("|")})(?![\\w./~@-])`, "g"),
+    (key) => replacements[key],
+  );
 }
 
 function headParts(html, replacements) {
@@ -44,13 +47,14 @@ function headParts(html, replacements) {
     if (!location || (node.nodeType === 3 && !node.textContent.trim())) continue;
     const raw = normalized.slice(location.startOffset, location.endOffset);
     const path = node.getAttribute?.("src") ?? node.getAttribute?.("href") ?? "";
-    const bundled = /(?:^|\/)assets\/[\w./-]+\.(?:m?js|css)$/.test(path);
+    const bundled = /^\/assets\/[\w./-]+\.(?:m?js|css)$/.test(path);
     const asset =
       bundled &&
       ((node.nodeName === "SCRIPT" && node.getAttribute("type") === "module") ||
         (node.nodeName === "LINK" &&
           ["modulepreload", "stylesheet"].includes(node.getAttribute("rel"))));
-    (asset ? assets : nodes).push(raw);
+    const canonicalPath = path.replace(/-[A-Za-z0-9_-]{8}(?=\.(?:m?js|css)$)/, "-BUILDHASH");
+    (asset ? assets : nodes).push(asset ? raw.replace(path, canonicalPath) : raw);
   }
   document.window.close();
   return { assets: assets.sort(), nodes: nodes.sort() };
@@ -118,7 +122,7 @@ export async function compareCaptures(
   baselineDir,
   candidateDir,
   outDir,
-  { replacements = {}, baselineErrorsDir } = {},
+  { replacements = {}, baselineErrorsDir, declaredAssetRemovals = [] } = {},
 ) {
   const [before, after] = await Promise.all(
     [baselineDir, candidateDir].map((dir) => json(join(dir, "manifest.json"))),
@@ -148,6 +152,7 @@ export async function compareCaptures(
     baselineSha: before.sourceSha,
     candidateSha: after.sourceSha,
     replacements,
+    declaredAssetRemovals,
     cases: [],
   };
   for (const entry of before.cases) {
@@ -176,7 +181,10 @@ export async function compareCaptures(
           added: newHead.assets.filter((tag) => !oldHead.assets.includes(tag)),
           removed: oldHead.assets.filter((tag) => !newHead.assets.includes(tag)),
         };
-        if (JSON.stringify(oldHead.nodes) !== JSON.stringify(newHead.nodes))
+        if (
+          JSON.stringify(oldHead.nodes) !== JSON.stringify(newHead.nodes) ||
+          assetChanges[field].removed.some((tag) => !declaredAssetRemovals.includes(tag))
+        )
           differences.push(field);
       } else if (
         field === "response"
@@ -508,6 +516,7 @@ if (isMain(import.meta.url)) {
         "fixture-manifest",
         "replacements",
         "baseline-errors",
+        "asset-removals",
         "artifact",
       ].map((key) => [key, { type: "string" }]),
     ),
@@ -535,6 +544,7 @@ if (isMain(import.meta.url)) {
       {
         replacements: values.replacements ? await json(values.replacements) : {},
         baselineErrorsDir: values["baseline-errors"],
+        declaredAssetRemovals: values["asset-removals"] ? await json(values["asset-removals"]) : [],
       },
     );
     console.log(
@@ -548,6 +558,6 @@ if (isMain(import.meta.url)) {
     if (result.status !== "MATCH") process.exitCode = 1;
   } else
     throw new Error(
-      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--baseline-errors DIR] (see docs/i18n-visual.md)",
+      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] (see docs/i18n-visual.md)",
     );
 }

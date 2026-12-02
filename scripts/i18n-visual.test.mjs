@@ -23,8 +23,52 @@ test("build normalization replaces only enumerated identities, simultaneously", 
   );
   assert.equal(visual.normalizeBuildIdentity("", {}), "");
   assert.throws(() => visual.normalizeBuildIdentity("x", { "": "x" }));
-  for (const key of ["VN", "/products", "class", " "])
+  for (const key of ["VN", "/products", "class", " ", "defaced"])
     assert.throws(() => visual.normalizeBuildIdentity("VN", { [key]: "EN" }));
+  assert.equal(
+    visual.normalizeBuildIdentity("abcdef1 abcdef1234", { abcdef1: "123abcd" }),
+    "123abcd abcdef1234",
+  );
+});
+
+for (const [name, tag] of [
+  [
+    "foreign origin",
+    '<script type="module" src="https://other.test/assets/app-12345678.js"></script>',
+  ],
+  ["nested assets path", '<script type="module" src="/foo/assets/app-12345678.js"></script>'],
+  ["stylesheet media", '<link rel="stylesheet" href="/assets/app-12345678.css" media="print">'],
+  ["inline asset script", '<script type="module" src="/assets/app-12345678.js">alert(1)</script>'],
+  ["removed stylesheet", ""],
+]) {
+  test(`head assets reject ${name}`, async (t) => {
+    const f = await fixture(t);
+    const base = name.includes("stylesheet")
+      ? '<link rel="stylesheet" href="/assets/app-12345678.css">'
+      : '<script type="module" src="/assets/app-12345678.js"></script>';
+    await writeFile(join(f.baseline, "head.html"), "<title>VN</title>" + base);
+    await writeFile(join(f.candidate, "head.html"), "<title>VN</title>" + tag);
+    expectDifferent(await f.compare());
+  });
+}
+
+function expectDifferent(result) {
+  assert.equal(result.status, "DIFFERENT");
+  assert.ok(result.cases[0].differences.includes("head"));
+}
+
+test("only hashed filenames normalize; removals require exact declared tags", async (t) => {
+  const f = await fixture(t);
+  const tag = '<link rel="stylesheet" href="/assets/entry-12345678.css">';
+  await writeFile(join(f.baseline, "head.html"), tag);
+  await writeFile(join(f.candidate, "head.html"), tag.replace("12345678", "abcdef12"));
+  assert.equal((await f.compare()).status, "MATCH");
+  await writeFile(join(f.candidate, "head.html"), "");
+  expectDifferent(await f.compare());
+  assert.equal(
+    (await f.compare({ declaredAssetRemovals: [tag.replace("12345678", "BUILDHASH")] })).status,
+    "MATCH",
+  );
 });
 
 async function fixture(t) {
