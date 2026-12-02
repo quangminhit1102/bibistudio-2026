@@ -44,7 +44,8 @@ the original alongside a responsive variant.
 | `site/site.config.ts`        | Tên, domain (`https://`, không có đường dẫn), ngôn ngữ, liên hệ, SEO, font, tên admin và các module admin |
 | `site/catalogue.config.ts`   | Thuộc tính sản phẩm, cách nhóm sản phẩm trong một bộ sưu tập, phần riêng của trang từng bộ sưu tập        |
 | `site/customers.config.ts`   | `extraFields`: các trường mở rộng của khách hàng dùng chung cho form, chi tiết, file mẫu và import Excel  |
-| `site/messages/vi.ts`        | Mọi chữ của giao diện công khai. Thiếu một khóa thì kiểm tra kiểu và build đều báo tên khóa               |
+| `site/locales/vi.json`       | Từ điển mặc định dạng JSON phẳng: chữ giao diện, nội dung home/about/contact và mẫu SEO. Thiếu/thừa khóa làm test/build lỗi |
+| `site/locales/en.json`       | Chỉ cần khi `locales` có `en`; cùng tập khóa với VI. Giá trị rỗng dùng VI ngay khi biên dịch, không tải thêm VI lúc chạy |
 | `site/pages/home.tsx`        | Thân trang chủ (nhận `products`), `about.tsx` và `contact.tsx` tương tự                                   |
 | `site/theme.css`             | Màu, bo góc và font                                                                                       |
 | `site/assets/brand-logo.tsx` | `BrandMark` và `BrandLogo`                                                                                |
@@ -123,4 +124,43 @@ Muốn thử một site khác mà không thay `site/`: `node scripts/new-site.mj
 - **Dữ liệu mẫu và ảnh:** sản phẩm và bài viết mẫu (`src/data`), ảnh trong `public/catalogue`, `public/journal`, và `public/favicon.svg`, `public/bibi-logo.svg`, `public/zalo.png` vẫn là của site gốc và đi theo mọi bản build. Site mới phải thay các file này trong `public/` và nhập dữ liệu của mình qua admin. Việc chuyển chúng vào `site/` chờ sửa xong dữ liệu ảnh trên production ([content-image-refs.md](content-image-refs.md)).
 - **Deploy:** workflow production, đường dẫn hosting và công cụ deploy cPanel vẫn mang giá trị của site gốc. Site mới cần hosting, secret và biến repo riêng, và phải sửa các giá trị đó theo [build-and-deploy.md](build-and-deploy.md) cho tới khi phần deploy đọc cấu hình từ `site/`.
 - **Tên kỹ thuật nội bộ** có `bibi` (biến môi trường `BIBI_`, cookie, header, khóa lưu trữ) giữ nguyên; coi đó là tên mã của nền tảng.
-- **Ngôn ngữ:** chữ giao diện đọc từ `messages/vi.ts`; admin chỉ có tiếng Việt.
+- **Ngôn ngữ:** giao diện công khai đọc từ `locales/*.json` qua `src/platform/site.ts`; admin vẫn chỉ có tiếng Việt. Nội dung DB và SEO song ngữ hoàn chỉnh nằm ngoài PR nền tảng này.
+
+## Hợp đồng locale và kiểm tra payload
+
+Site mới chỉ cần `locales/vi.json`, với `defaultLocale: "vi"` và `locales: ["vi"]`.
+Không cần thư mục `messages/`, adapter TypeScript cũ hoặc `en.json` không cấu hình.
+Khi thêm locale, khai mã trong `site.config.ts` rồi tạo `locales/<mã>.json` đủ cùng
+tập khóa và placeholder `{name}` như từ điển mặc định. Build Vite kiểm tra thiếu,
+thừa khóa và file ngay cả khi bỏ qua TypeScript. Không đặt JSON trong `public/`.
+
+Chỉ `src/platform/site.ts` là cửa vào locale cho lõi; không import trực tiếp
+`@site/locales/*` hay đường dẫn tương đối tới `site/` trong component/hook.
+`SITE_DIR` chọn cùng thư mục cho dev/build/test. Vite phát mỗi từ điển hiệu dụng
+thành một module JS có hash, được import bất đồng bộ. VI khởi động chỉ tải VI;
+EN chỉ tải EN đã gộp fallback lúc build, không tải thêm VI. Cache được giữ trong
+một lần chạy ứng dụng; đổi locale không remount cả trang.
+
+URL mặc định không có tiền tố; `/en/...` chỉ dành cho các route công khai. Admin
+không được dịch; `/en/admin` trả 404. Lựa chọn English trên switcher vẫn bị khóa
+đến PR 3, không gây fetch khi hover. Prefetch route có chủ đích có thể tải từ điển
+nhưng không được đổi locale đang hiển thị. SEO EN tạm noindex và dùng canonical
+VI; xem [i18n-foundation-seo.md](i18n-foundation-seo.md).
+
+```bash
+node --test scripts/new-site.test.mjs scripts/site-html.test.mjs scripts/site-boundary.test.mjs scripts/site-locales-bundle.test.mjs
+I18N_BUILD_DIR=dist-cpanel node --test scripts/site-locales-bundle.test.mjs
+SITE_DIR=tests/fixtures/site-blank node scripts/check.mjs blank-site
+npm run check
+```
+
+Không đặt `I18N_BUILD_DIR` thì bộ bundle test luôn dùng fixture hermetic, không
+phụ thuộc artifact có sẵn. Khi đặt biến, đường dẫn phải chứa `.vite/manifest.json`
+(ví dụ `dist-cpanel` hoặc `<bản đóng gói>/frontend`); chọn `SITE_DIR` tương ứng nếu
+không phải site mặc định. Gate kiểm tra cạnh import tĩnh/chuyển tiếp, dictionary
+async còn truy cập được, bản sao eager/raw và thiếu chunk. Kích thước báo là tổng
+gzip riêng từng file JS/CSS trong closure, khử trùng lặp, không phải tổng cả thư
+mục assets. `entryStatic` chỉ gồm entry + import tĩnh; `startupStatic` cộng closure
+app/router tải ngay khi khởi động, tránh che chi phí bằng tách dynamic import.
+So sánh main/candidate bằng cùng phép đo; không áp ngân sách byte tùy ý. Phần tăng
+hợp lệ là i18next/react-i18next và glue đã đo, không phải EN hoặc hai bản VI.

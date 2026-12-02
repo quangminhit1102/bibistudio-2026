@@ -75,6 +75,20 @@ test("allows @site imports only in the platform entry point", async () => {
   assert.match(found[0].reason, /@site/);
 });
 
+test("static and lazy locale imports obey the unchanged site entry boundary", async () => {
+  const found = await violations({
+    "src/lib/eager.ts": 'import en from "@site/locales/en.json";',
+    "src/lib/lazy.ts": 'export const load = () => import("@site/locales/vi.json");',
+    "src/lib/relative.ts": 'export const load = () => import("../../site/locales/vi.json");',
+    "src/platform/site.ts": 'export const load = () => import("@site/locales/vi.json");',
+  });
+  assert.deepEqual(
+    found.map((value) => value.file),
+    ["src/lib/eager.ts", "src/lib/lazy.ts", "src/lib/relative.ts"],
+  );
+  assert.match(found[2].reason, /SITE_DIR/);
+});
+
 test("allows @site imports in every file of a folder listed with a trailing slash", async () => {
   const found = await violations(
     {
