@@ -459,6 +459,90 @@ test("approved VI head comparison is pinned to main and cannot hide mixed or unr
   await assert.rejects(f.compare({ approvedViHead: true }), /main|baseline/i);
 });
 
+test("approved inline route-head language pins the entire root DOM and upgrades every page script", async (t) => {
+  const f = await fixture(t);
+  const frozen = JSON.parse(
+    await readFile(new URL("../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url)),
+  );
+  await writeFile(
+    join(f.baseline, "manifest.json"),
+    JSON.stringify({ ...f.manifest, sourceSha: frozen.sourceSha }),
+  );
+  const script = (text) => `<script type="application/ld+json">${text}</script>`;
+  const breadcrumb = script('{"@type":"BreadcrumbList","itemListElement":[]}');
+  const product = script('{"@type":"Product","name":"VN"}');
+  const organization = script('{"@type":"Organization","name":"VN"}');
+  const website = script('{"@type":"WebSite","inLanguage":"vi"}');
+  const page = script('{"@type":"CollectionPage","name":"VN"}');
+  const article = script('{"@type":"Article","headline":"VN"}');
+  const pageVi = script('{"@type":"CollectionPage","name":"VN","inLanguage":"vi"}');
+  const articleVi = script('{"@type":"Article","headline":"VN","inLanguage":"vi"}');
+  const body = '<main class="same"><p>Visible VN</p></main></div>';
+  const prefix = '<div id="root">' + breadcrumb + product + organization + website;
+  const before = prefix + page + article + body;
+  const after = prefix + pageVi + articleVi + body;
+  await writeFile(join(f.baseline, "dom.html"), before);
+  await writeFile(join(f.candidate, "dom.html"), after);
+  assert.equal((await f.compare()).status, "DIFFERENT");
+  assert.equal((await f.compare({ approvedViHead: true })).status, "MATCH");
+  for (const changed of [
+    after.replace("Visible VN", "Visible EN"),
+    after.replace('class="same"', 'class="changed"'),
+    after.replace('id="root"', 'id="other"'),
+    after.replace(
+      pageVi,
+      pageVi.replace('type="application/ld+json"', 'type="application/ld+json" id="new"'),
+    ),
+    after.replace(pageVi, ""),
+    after.replace(pageVi, pageVi + pageVi),
+    prefix + articleVi + pageVi + body,
+    prefix + pageVi + body.replace("</main>", articleVi + "</main>"),
+    prefix + "<div>" + pageVi + articleVi + "</div>" + body,
+    after.replace(pageVi, page),
+    after.replace(articleVi, article),
+    after.replace('"inLanguage":"vi"', '"inLanguage":"en"'),
+    after.replace('"name":"VN","inLanguage"', '"name":"EN","inLanguage"'),
+    after.replace(product, script('{"@type":"Product","name":"VN","inLanguage":"vi"}')),
+    after.replace(organization, script('{"@type":"Organization","name":"VN","inLanguage":"vi"}')),
+    after.replace(
+      breadcrumb,
+      script('{"@type":"BreadcrumbList","itemListElement":[],"inLanguage":"vi"}'),
+    ),
+    after.replace(pageVi, pageVi.replace('{"@type"', '{ "@type"')),
+    after.replace(pageVi, pageVi + "\n"),
+  ]) {
+    await writeFile(join(f.candidate, "dom.html"), changed);
+    const rejected = await f.compare({ approvedViHead: true });
+    assert.equal(rejected.status, "DIFFERENT", changed);
+    assert.ok(rejected.cases[0].differences.includes("dom"));
+  }
+  for (const unchanged of [before, '<div id="root"><main>Empty head</main></div>']) {
+    await writeFile(join(f.baseline, "dom.html"), unchanged);
+    await writeFile(join(f.candidate, "dom.html"), unchanged);
+    assert.equal((await f.compare({ approvedViHead: true })).status, "MATCH");
+  }
+  for (const [left, right] of [
+    [
+      '<div id="root"><main>' + page + "</main></div>",
+      '<div id="root"><main>' + pageVi + "</main></div>",
+    ],
+    [
+      '<div id="root"><p>Before</p>' + page + "</div>",
+      '<div id="root"><p>Before</p>' + pageVi + "</div>",
+    ],
+    [
+      '<div id="root">' + page.replace("<script ", '<script id="other" ') + "</div>",
+      '<div id="root">' + pageVi.replace("<script ", '<script id="other" ') + "</div>",
+    ],
+  ]) {
+    await writeFile(join(f.baseline, "dom.html"), left);
+    await writeFile(join(f.candidate, "dom.html"), right);
+    const rejected = await f.compare({ approvedViHead: true });
+    assert.equal(rejected.status, "DIFFERENT");
+    assert.ok(rejected.cases[0].differences.includes("dom"));
+  }
+});
+
 test("shared capture seed preserves artifact provenance and permits only empty EN SEO defaults", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "i18n-shared-seed-"));
   t.after(() => rm(root, { recursive: true, force: true }));

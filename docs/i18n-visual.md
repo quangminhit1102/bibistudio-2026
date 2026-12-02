@@ -14,7 +14,14 @@ requires the frozen Task 1 main SHA and reuses its page-level upgrade function.
 Each raw head/response must match either the entire old VI head or the complete
 approved `og:locale=vi_VN` / page-level `inLanguage=vi` upgrade. Mixed documents,
 Organization/Product/BreadcrumbList language changes, new robots/canonical/
-title/description/alternate nodes and every body/DOM/pixel change still fail.
+title/description/alternate nodes and every other body/DOM/pixel change still fail.
+The approved inline exception applies that same append-only language upgrade
+to the contiguous route-head JSON-LD script prefix immediately inside the exact
+`<div id="root">` opening. Each script must have only the original
+`type="application/ld+json"` attribute. Placement, count, order, attributes,
+serialization and all remaining DOM bytes stay literal; nested, later or
+attributed scripts do not qualify. The entire prefix must be old or fully
+upgraded, never mixed. Organization/Product/BreadcrumbList remain unchanged.
 Production has no EN alternates because publication remains VI-only. This mode
 is recorded in `comparison.json`; it does not rewrite the archived evidence.
 Retain the existing narrowly declared asset identities/removals separately;

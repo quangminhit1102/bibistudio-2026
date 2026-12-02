@@ -72,6 +72,14 @@ function responseWithoutBundleAssets(html, replacements) {
   );
 }
 
+function approvedInlineRouteHead(html) {
+  const prefix =
+    /^<div id="root">((?:<script type="application\/ld\+json">[\s\S]*?<\/script>)*)/.exec(html);
+  if (!prefix?.[1]) return html;
+  const upgraded = approvedViHead("<head>" + prefix[1] + "</head>").slice(6, -7);
+  return '<div id="root">' + upgraded + html.slice(prefix[0].length);
+}
+
 export async function createFixtureManifest({ artifactDir, sourceRoot, seedInput }) {
   const release = await json(join(artifactDir, "manifest.json"));
   assert.match(release.sourceSha, /^[a-f0-9]{40}$/);
@@ -276,7 +284,7 @@ export async function compareCaptures(
             (!allowViHead ||
               approvedViHead(responseWithoutBundleAssets(a, replacements)) !==
                 responseWithoutBundleAssets(b, candidateReplacements))
-          : a !== b
+          : a !== b && (!allowViHead || approvedInlineRouteHead(a) !== b)
       )
         differences.push(field);
     }
