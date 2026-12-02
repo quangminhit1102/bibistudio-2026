@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { isPublicPagePath } from "../../backend/src/seo/model";
 import {
   localizedHref,
   publicLinkOptions,
@@ -9,6 +10,23 @@ import {
 } from "@/lib/locale-path";
 
 const config = vi.hoisted(() => ({ defaultLocale: "vi", locales: ["vi", "en"] }));
+
+it.each([
+  [[], true],
+  [["products"], true],
+  [["products", "notebooks"], true],
+  [["collections", "stories"], true],
+  [["blog", "article"], true],
+  [["about"], true],
+  [["contact"], true],
+  [["unknown"], false],
+  [["admin"], false],
+  [["about", "nested"], false],
+  [["products", ""], false],
+  [["products", "a", "b"], false],
+] as const)("shared public path grammar %j → %s", (segments, expected) => {
+  expect(isPublicPagePath(segments)).toBe(expected);
+});
 vi.mock("@/platform/site", () => ({ site: config }));
 
 beforeEach(() => {

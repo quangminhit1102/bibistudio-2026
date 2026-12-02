@@ -1,15 +1,6 @@
-import type { HeadModel } from "./model";
+import { isPublicPagePath, type HeadModel } from "./model";
 
 type FoundationLocales = { defaultLocale: string; locales: string[] };
-
-function publicPath(segments: string[]): boolean {
-  return (
-    segments.length === 0 ||
-    (segments.length === 1 &&
-      ["products", "collections", "blog", "about", "contact"].includes(segments[0])) ||
-    (segments.length === 2 && ["products", "collections", "blog"].includes(segments[0]))
-  );
-}
 
 export function resolveFoundationPath(
   path: string,
@@ -49,10 +40,12 @@ export function resolveFoundationPath(
     return null;
   const first = segments[0];
   if (config.locales.includes(first)) {
-    if (first === config.defaultLocale || !publicPath(segments.slice(1))) return null;
+    if (first === config.defaultLocale || !isPublicPagePath(segments.slice(1))) return null;
     return { locale: first, path: "/" + raw.slice(1).join("/") + suffix, prefixed: true };
   }
-  return publicPath(segments) ? { locale: config.defaultLocale, path, prefixed: false } : null;
+  return isPublicPagePath(segments)
+    ? { locale: config.defaultLocale, path, prefixed: false }
+    : null;
 }
 
 export function withFoundationNoindex(head: HeadModel, prefixed: boolean): HeadModel {

@@ -3,6 +3,7 @@ import { initReactI18next } from "react-i18next";
 import { loadLocaleResources, site } from "@/platform/site";
 import type { Messages } from "@/platform/site-contract";
 import type { Translate } from "./messages";
+import { isPublicPagePath } from "../../backend/src/seo/model";
 
 export type LocaleCache = { get(locale: string): Promise<i18n> };
 
@@ -59,10 +60,7 @@ export function bootstrapLocale(pathname: string, basepath = "/"): string {
       ? pathname.slice(base.length)
       : pathname;
   const [locale, ...segments] = path.split("/").filter(Boolean);
-  const publicPath =
-    !segments.length ||
-    (["products", "collections", "blog"].includes(segments[0]) && segments.length <= 2) ||
-    (["about", "contact"].includes(segments[0]) && segments.length === 1);
+  const publicPath = isPublicPagePath(segments);
   return locale !== site.defaultLocale && site.locales.includes(locale) && publicPath
     ? locale
     : site.defaultLocale;

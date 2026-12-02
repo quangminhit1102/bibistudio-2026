@@ -1,5 +1,6 @@
 import { site } from "@/platform/site";
 import type { SiteConfig } from "@/platform/site-contract";
+import { isPublicPagePath } from "../../backend/src/seo/model";
 
 export function resolveLocale(
   param: string | undefined,
@@ -56,23 +57,14 @@ export function publicLinkOptions(
   };
 }
 
-const staticPaths = new Set<string>([
-  "/",
-  "/products",
-  "/collections",
-  "/blog",
-  "/about",
-  "/contact",
-]);
 const mediaExtension =
   /\.(?:avif|webp|jpe?g|png|gif|svg|ico|bmp|tiff?|woff2?|ttf|otf|eot|mp[34]|webm|ogg|wav|pdf|zip|css|m?js|json|xml|txt|map)$/i;
 
 function isPublicPath(path: string): boolean {
   const normalized = path.replace(/\/$/, "") || "/";
   return (
-    staticPaths.has(normalized) ||
-    (/^\/(?:products|collections|blog)\/[^/]+$/.test(normalized) &&
-      !mediaExtension.test(normalized))
+    isPublicPagePath(normalized === "/" ? [] : normalized.slice(1).split("/")) &&
+    !mediaExtension.test(normalized)
   );
 }
 
