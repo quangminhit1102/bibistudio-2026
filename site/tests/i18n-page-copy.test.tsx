@@ -47,12 +47,12 @@ vi.mock("@tanstack/react-router", () => ({
     ...props
   }: {
     to: string;
-    params?: { slug?: string };
+    params?: { slug?: string; locale?: string };
     children: ReactNode;
     activeOptions?: unknown;
     activeProps?: unknown;
   }) => (
-    <a {...props} href={to.replace("$slug", params?.slug ?? "")}>
+    <a {...props} href={(to.replace("/{-$locale}", params?.locale ? `/${params.locale}` : "") || "/").replace("$slug", params?.slug ?? "")}>
       {children}
     </a>
   ),

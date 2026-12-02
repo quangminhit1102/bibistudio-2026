@@ -1,5 +1,6 @@
+import { Link as RouterLink } from "@tanstack/react-router";
 // Magazine-style footer: brand story · products · collections · contact & map.
-import { Link } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { Reveal } from "./brand/reveal";
 import { tx } from "@/data/catalogue";
@@ -104,7 +105,7 @@ export function SiteFooter() {
           <p className="flex gap-5">
             <Link to="/about" className="hover:text-foreground">{t("nav.about")}</Link>
             <Link to="/contact" className="hover:text-foreground">{t("nav.contact")}</Link>
-            <Link to="/api-test" className="hover:text-foreground">{t("footer.apiTest")}</Link>
+            <RouterLink to="/api-test" className="hover:text-foreground">{t("footer.apiTest")}</RouterLink>
           </p>
         </div>
       </div>

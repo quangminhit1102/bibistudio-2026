@@ -21,7 +21,7 @@ export type PublicTo =
   | "/contact";
 
 type DynamicPublicTo = "/products/$slug" | "/collections/$slug" | "/blog/$slug";
-type StaticPublicTo = Exclude<PublicTo, DynamicPublicTo>;
+export type StaticPublicTo = Exclude<PublicTo, DynamicPublicTo>;
 
 export type PublicDestination =
   { to: StaticPublicTo; params?: never } | { to: DynamicPublicTo; params: { slug: string } };

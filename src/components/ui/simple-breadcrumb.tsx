@@ -1,5 +1,6 @@
+import type { StaticPublicTo } from "@/lib/locale-path";
 // src/components/ui/simple-breadcrumb.tsx
-import { Link } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -10,7 +11,7 @@ import {
 } from "./breadcrumb";
 import React from "react";
 
-export type Crumb = { label: string; to?: string; slug?: string };
+export type Crumb = { label: string; to?: StaticPublicTo; slug?: string };
 
 export function SimpleBreadcrumb({ crumbs }: { crumbs: Crumb[] }) {
   return (
@@ -26,7 +27,7 @@ export function SimpleBreadcrumb({ crumbs }: { crumbs: Crumb[] }) {
                   <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
                 ) : crumb.to ? (
                   <BreadcrumbLink asChild>
-                    <Link to={crumb.to as "/"} className="hover:text-accent">
+                    <Link to={crumb.to} className="hover:text-accent">
                       {crumb.label}
                     </Link>
                   </BreadcrumbLink>

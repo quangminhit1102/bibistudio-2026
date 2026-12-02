@@ -1,11 +1,12 @@
+import type { StaticPublicTo } from "@/lib/locale-path";
 // src/components/ui/pagination.tsx
-import { Link } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 type PaginationProps = {
-  to: string;
+  to: StaticPublicTo;
   page: number;
   totalPages: number;
   search: (targetPage: number) => Record<string, unknown>;

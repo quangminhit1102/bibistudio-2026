@@ -1,5 +1,6 @@
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { translatorFor } from "@/lib/i18n";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=journal";
 import { useMemo } from "react";
@@ -14,7 +15,7 @@ import { LazyImage } from "@/components/ui/lazy-image";
 import { postHead, notFoundHead } from "@/lib/seo";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
-export const Route = createFileRoute("/blog/$slug")({
+export const Route = createFileRoute("/{-$locale}/blog/$slug")({
   loader: async ({ params, context }) => {
     const source = pickSource(await findPublicPost(params.slug), () => getBlogPost(params.slug));
     if (!source) throw notFound();

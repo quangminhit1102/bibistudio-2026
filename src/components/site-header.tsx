@@ -1,7 +1,8 @@
+import type { StaticPublicTo } from "@/lib/locale-path";
 // Brand-catalogue header: home · products · collections · journal · about · contact · search · language.
 import { ArrowRight, Menu, Phone, X } from "lucide-react";
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { LanguageSwitcher } from "./language-switcher";
 import { QuickSearch } from "./quick-search";
 import { telHref } from "@/lib/site-contact";
@@ -50,7 +51,7 @@ function MegaPanel({ kind, onDone }: { kind: Mega; onDone: () => void }) {
 
 export function SiteHeader() {
   const t = useSiteTranslation();
-  const nav: { to: string; label: string; mega?: Mega }[] = [
+  const nav: { to: StaticPublicTo; label: string; mega?: Mega }[] = [
     { to: "/", label: t("nav.home") },
     { to: "/products", label: t("nav.products"), mega: "products" },
     { to: "/collections", label: t("nav.collections"), mega: "collections" },

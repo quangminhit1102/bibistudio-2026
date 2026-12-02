@@ -1,5 +1,6 @@
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { translatorFor } from "@/lib/i18n";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import { loadResponsiveImages as loadImageManifest } from "@/lib/responsive-manifest?lazy-scope=collection";
 import { PageShell } from "@/components/page-shell";
@@ -16,7 +17,7 @@ import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
-export const Route = createFileRoute("/collections/$slug")({
+export const Route = createFileRoute("/{-$locale}/collections/$slug")({
   loader: async ({ params }) => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     const c = getCollectionBySlug(params.slug);

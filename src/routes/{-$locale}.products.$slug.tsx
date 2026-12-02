@@ -1,5 +1,6 @@
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { translatorFor } from "@/lib/i18n";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { CatalogueCard, CatalogueGrid, productTransitionName } from "@/components/catalogue-card";
 import { ProductGallery, Slider } from "@/components/product-gallery";
@@ -37,7 +38,7 @@ function relatedFromList(product: Product, list: Product[], n = 8): Product[] {
 }
 
 // /products/<type-slug> → listing by product type; /products/<product-slug> → product detail.
-export const Route = createFileRoute("/products/$slug")({
+export const Route = createFileRoute("/{-$locale}/products/$slug")({
   loader: async ({ params }) => {
     // The type list decides what this URL is. A slug that is not a type in the list at hand
     // is most likely a product, so its detail is requested alongside the lists.

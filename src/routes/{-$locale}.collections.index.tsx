@@ -1,5 +1,6 @@
 import { translatorFor } from "@/lib/i18n";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
@@ -15,7 +16,7 @@ import { staticHead } from "@/lib/seo";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=collections";
 
-export const Route = createFileRoute("/collections/")({
+export const Route = createFileRoute("/{-$locale}/collections/")({
   loader: async () => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };

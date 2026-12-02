@@ -1,5 +1,7 @@
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { translatorFor } from "@/lib/i18n";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { publicLinkOptions } from "@/lib/locale-path";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=journal";
 import { z } from "zod";
@@ -20,7 +22,7 @@ const blogSearchSchema = z.object({
   page: z.coerce.number().int().min(1).catch(1),
 });
 
-export const Route = createFileRoute("/blog/")({
+export const Route = createFileRoute("/{-$locale}/blog/")({
   validateSearch: blogSearchSchema,
   loaderDeps: ({ search }) => ({
     page: search.page,
@@ -37,7 +39,7 @@ export const Route = createFileRoute("/blog/")({
     const postPage = paginate(sorted, deps.page, POSTS_PER_PAGE);
     if (deps.page > postPage.totalPages) {
       throw redirect({
-        to: "/blog",
+        ...publicLinkOptions({ to: "/blog" }, context.i18n.language),
         search: { page: postPage.totalPages },
       });
     }

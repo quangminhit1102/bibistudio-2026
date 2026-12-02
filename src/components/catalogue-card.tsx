@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
 import { type Product, tx } from "@/data/catalogue";
 import { getCollection, getProductType, useTaxonomy } from "@/lib/catalogue-taxonomy";

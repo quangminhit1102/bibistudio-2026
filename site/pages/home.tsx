@@ -1,5 +1,5 @@
 // BiBi Studio's home page.
-import { Link } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { PageShell } from "@/components/page-shell";

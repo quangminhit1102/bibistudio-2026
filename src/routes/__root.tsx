@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
-  Link,
   createRootRouteWithContext,
   useRouter,
   useRouterState,
@@ -12,7 +11,10 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import type { i18n } from "i18next";
-import { translatorFor, type LocaleCache } from "@/lib/i18n";
+import { bootstrapLocale, translatorFor, type LocaleCache } from "@/lib/i18n";
+import { LocalizedLink as Link } from "@/components/localized-link";
+import { publicLinkOptions } from "@/lib/locale-path";
+import { useTranslation } from "react-i18next";
 import { bindCompatibilityTranslator } from "@/lib/messages";
 
 import appCss from "../styles.css?url";
@@ -49,6 +51,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const t = useSiteTranslation();
   console.error(error);
   const router = useRouter();
+  const { i18n } = useTranslation();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -69,7 +72,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             {t("error.retry")}
           </button>
           <a
-            href="/"
+            href={router.buildLocation(publicLinkOptions({ to: "/" }, i18n.language)).href}
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             {t("goHome")}
@@ -85,12 +88,18 @@ export const Route = createRootRouteWithContext<{
   localeCache: LocaleCache;
   initialI18n?: i18n;
 }>()({
-  beforeLoad: async ({ context }) => ({
-    i18n: context.initialI18n ?? (await context.localeCache.get(site.defaultLocale)),
-  }),
+  beforeLoad: async ({ context, location }) => {
+    const locale = bootstrapLocale(location.pathname, import.meta.env.VITE_ROUTER_BASEPATH || "/");
+    return {
+      i18n:
+        context.initialI18n?.language === locale
+          ? context.initialI18n
+          : await context.localeCache.get(locale),
+    };
+  },
   head: ({ matches, match: { context } }) => {
     const missing =
-      matches.length === 1 && matches[0]._notFound
+      matches[0]?._notFound
         ? notFoundHead(
             typeof window === "undefined" ? "/" : window.location.pathname,
             undefined,
@@ -127,8 +136,16 @@ export const Route = createRootRouteWithContext<{
 
   shellComponent: RootShell,
   component: RootComponent,
-  notFoundComponent: NotFoundComponent,
-  errorComponent: ErrorComponent,
+  notFoundComponent: () => (
+    <CommittedLocale>
+      <NotFoundComponent />
+    </CommittedLocale>
+  ),
+  errorComponent: (props) => (
+    <CommittedLocale>
+      <ErrorComponent {...props} />
+    </CommittedLocale>
+  ),
 });
 
 function RootShell({ children }: { children: ReactNode }) {
@@ -180,11 +197,27 @@ function ImageFade() {
   return null;
 }
 
-function RootComponent() {
-  const { queryClient, i18n } = Route.useRouteContext();
+function CommittedLocale({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const i18n = useRouterState({
+    select: (state): i18n | undefined => {
+      for (let index = state.matches.length - 1; index >= 0; index--) {
+        const instance = state.matches[index].context.i18n;
+        if (instance) return instance;
+      }
+      return router.options.context.initialI18n;
+    },
+  });
   useEffect(() => {
+    if (!i18n) return;
     bindCompatibilityTranslator(translatorFor(i18n));
+    document.documentElement.lang = i18n.language;
   }, [i18n]);
+  return i18n ? <I18nextProvider i18n={i18n}>{children}</I18nextProvider> : <>{children}</>;
+}
+
+function RootComponent() {
+  const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({
     select: (state) =>
       state.matches.every((match) => match.status === "success") ? state.location.pathname : "",
@@ -195,7 +228,7 @@ function RootComponent() {
   });
 
   return (
-    <I18nextProvider i18n={i18n}>
+    <CommittedLocale>
       <QueryClientProvider client={queryClient}>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
@@ -203,6 +236,6 @@ function RootComponent() {
         {!admin && <FloatingContact />}
         {!admin && <ImageFade />}
       </QueryClientProvider>
-    </I18nextProvider>
+    </CommittedLocale>
   );
 }

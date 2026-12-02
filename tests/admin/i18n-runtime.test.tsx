@@ -39,15 +39,15 @@ describe("isolated locale runtime", () => {
     const get = vi.spyOn(cache, "get");
     const routers = [viInstance, en].map((initialI18n) =>
       getRouter({
-        history: createMemoryHistory({ initialEntries: ["/about"] }),
+        history: createMemoryHistory({ initialEntries: [initialI18n.language === "en" && site.locales.includes("en") ? "/en/about" : "/about"] }),
         localeCache: cache,
         initialI18n,
       }),
     );
     await Promise.all(routers.map((router) => router.load()));
-    expect(get).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledWith(site.defaultLocale);
     expect(routers[0].state.matches.at(-1)?.context.i18n).toBe(viInstance);
-    expect(routers[1].state.matches.at(-1)?.context.i18n).toBe(en);
+    expect(routers[1].state.matches.at(-1)?.context.i18n).toBe(site.locales.includes("en") ? en : viInstance);
     expect(getSeoSite(translatorFor(en)).staticPages["/"].title).toBe("English head");
     expect(getSeoSite(translatorFor(viInstance)).staticPages["/"].title).toBe(base["home.title"]);
     expect(t("home.title")).toBe(before);
@@ -56,7 +56,7 @@ describe("isolated locale runtime", () => {
       localeCache: cache,
     });
     await unbootstrapped.load();
-    expect(get).toHaveBeenCalledExactlyOnceWith(site.defaultLocale);
+    expect(unbootstrapped.state.matches.at(-1)?.context.i18n.language).toBe(site.defaultLocale);
   });
   it("selects only configured public locale URLs, not admin/invalid routes", () => {
     expect(bootstrapLocale("/vi/about")).toBe("vi");

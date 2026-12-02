@@ -16,7 +16,7 @@ import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 const PAGE = 12;
 
-export const Route = createFileRoute("/products/")({
+export const Route = createFileRoute("/{-$locale}/products/")({
   loader: async () => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };

@@ -7,7 +7,7 @@ import { toPublicProduct } from "@/lib/content-adapter";
 import { staticHead } from "@/lib/seo";
 import HomePage from "@/platform/pages/home";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/{-$locale}/")({
   loader: async () => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };

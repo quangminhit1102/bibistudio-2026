@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { Mail, Phone } from "lucide-react";
 import { mailHref, telHref } from "@/lib/site-contact";
 import { site } from "@/platform/site";
