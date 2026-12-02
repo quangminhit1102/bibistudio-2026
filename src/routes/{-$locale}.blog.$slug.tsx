@@ -12,7 +12,7 @@ import { findPublicPost, pickSource } from "@/lib/content-api";
 import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
 import { renderArticle, slugifyHeading, type TocItem } from "@/lib/content-html";
 import { LazyImage } from "@/components/ui/lazy-image";
-import { postHead, notFoundHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, postHead, notFoundHead } from "@/lib/seo";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export const Route = createFileRoute("/{-$locale}/blog/$slug")({
@@ -27,13 +27,16 @@ export const Route = createFileRoute("/{-$locale}/blog/$slug")({
     };
   },
   head: ({ params, loaderData, match: { context } }) =>
-    loaderData
-      ? postHead(loaderData.post, translatorFor(context.i18n))
-      : notFoundHead(
-          "/blog/" + encodeURIComponent(params.slug),
-          translatorFor(context.i18n)("blog.notFoundMetaTitle"),
-          translatorFor(context.i18n),
-        ),
+    withFoundationRouteNoindex(
+      loaderData
+        ? postHead(loaderData.post, translatorFor(context.i18n))
+        : notFoundHead(
+            "/blog/" + encodeURIComponent(params.slug),
+            translatorFor(context.i18n)("blog.notFoundMetaTitle"),
+            translatorFor(context.i18n),
+          ),
+      context.i18n.language,
+    ),
   notFoundComponent: PostNotFound,
   component: PostPage,
 });

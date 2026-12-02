@@ -12,7 +12,7 @@ import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
-import { staticHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=collections";
 
@@ -22,7 +22,10 @@ export const Route = createFileRoute("/{-$locale}/collections/")({
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
   head: ({ match: { context } }) =>
-    staticHead("/collections", undefined, undefined, undefined, translatorFor(context.i18n)),
+    withFoundationRouteNoindex(
+      staticHead("/collections", undefined, undefined, undefined, translatorFor(context.i18n)),
+      context.i18n.language,
+    ),
   component: CollectionsPage,
 });
 

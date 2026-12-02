@@ -4,7 +4,7 @@ import * as sharedModel from "../../backend/src/seo/model";
 import { buildSeoHead } from "../../backend/src/seo/model";
 import { makeSeoSite } from "../../scripts/seo-site.mjs";
 import { site, loadLocaleResources } from "@/platform/site";
-import { getSeoSite, toRouteHead, notFoundHead } from "@/lib/seo";
+import { getSeoSite, toRouteHead, notFoundHead, withFoundationRouteNoindex } from "@/lib/seo";
 import { Route as Home } from "@/routes/{-$locale}.index";
 import { Route as Products } from "@/routes/{-$locale}.products.index";
 import { Route as Detail } from "@/routes/{-$locale}.products.$slug";
@@ -25,6 +25,36 @@ import { t } from "@/lib/messages";
 const seoSite = getSeoSite();
 const match = { context: { i18n: await createLocaleCache().get(site.defaultLocale) } };
 const messages = await loadLocaleResources(site.defaultLocale);
+
+it("temporary EN route guard preserves canonical, metadata and default model identity", async () => {
+  const head = notFoundHead("/blog/missing", "Article missing");
+  expect(withFoundationRouteNoindex(head, site.defaultLocale)).toBe(head);
+  const en = withFoundationRouteNoindex(head, "en");
+  expect(en.links).toBe(head.links);
+  expect(en.scripts).toBe(head.scripts);
+  expect(en.meta.filter((meta) => meta.name === "robots")).toEqual([
+    { name: "robots", content: "noindex, follow" },
+  ]);
+  const instance = await createLocaleCache(async () => messages).get("en");
+  for (const route of [
+    Home,
+    Products,
+    Collections,
+    Blog,
+    About,
+    Contact,
+    Detail,
+    Collection,
+    Post,
+  ]) {
+    const result = await route.options.head!({
+      match: { context: { i18n: instance } },
+      params: { locale: "en", slug: "missing" },
+    } as never);
+    expect(result?.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
+    expect(result?.links?.find((link) => link.rel === "canonical")?.href).not.toContain("/en/");
+  }
+});
 
 it("retains the original route-specific missing tab titles and only catches path errors", async () => {
   for (const [route, title] of [

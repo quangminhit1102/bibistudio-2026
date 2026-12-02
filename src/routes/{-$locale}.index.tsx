@@ -4,7 +4,7 @@ import { getAllProducts, type Product } from "@/data/catalogue";
 import { loadTaxonomy } from "@/lib/catalogue-taxonomy";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { staticHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
 import HomePage from "@/platform/pages/home";
 
 export const Route = createFileRoute("/{-$locale}/")({
@@ -13,7 +13,10 @@ export const Route = createFileRoute("/{-$locale}/")({
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
   head: ({ match: { context } }) =>
-    staticHead("/", undefined, undefined, undefined, translatorFor(context.i18n)),
+    withFoundationRouteNoindex(
+      staticHead("/", undefined, undefined, undefined, translatorFor(context.i18n)),
+      context.i18n.language,
+    ),
   component: Home,
 });
 

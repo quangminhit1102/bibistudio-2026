@@ -114,6 +114,9 @@ export const Route = createRootRouteWithContext<{
         { name: "author", content: site.name },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
+        ...(context.i18n.language !== site.defaultLocale && !missing
+          ? [{ name: "robots", content: "noindex, follow" }]
+          : []),
         ...(missing?.meta ?? []),
       ],
       links: [

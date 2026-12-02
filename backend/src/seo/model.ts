@@ -20,6 +20,7 @@ export type SeoSite = {
   >;
   notFound: { title: string; description: string };
   imageOverrides: Record<string, string>;
+  foundationLocales?: { defaultLocale: string; locales: string[] };
 };
 
 export type SeoPage = {

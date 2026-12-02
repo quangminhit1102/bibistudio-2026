@@ -9,7 +9,7 @@ import { ContactBand } from "@/components/contact-cta";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
 import { SplitWords } from "@/components/brand/motion";
-import { collectionHead, notFoundHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, collectionHead, notFoundHead } from "@/lib/seo";
 import { getAllProducts, tx, type Product } from "@/data/catalogue";
 import { getCollectionBySlug, loadTaxonomy, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { attributeValue, collectionPage, groupAttribute, text } from "@/lib/catalogue-attributes";
@@ -26,13 +26,16 @@ export const Route = createFileRoute("/{-$locale}/collections/$slug")({
     return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts(), imageManifest };
   },
   head: ({ loaderData, params, match: { context } }) =>
-    loaderData
-      ? collectionHead(loaderData.id, loaderData.products, translatorFor(context.i18n))
-      : notFoundHead(
-          "/collections/" + encodeURIComponent(params.slug),
-          undefined,
-          translatorFor(context.i18n),
-        ),
+    withFoundationRouteNoindex(
+      loaderData
+        ? collectionHead(loaderData.id, loaderData.products, translatorFor(context.i18n))
+        : notFoundHead(
+            "/collections/" + encodeURIComponent(params.slug),
+            undefined,
+            translatorFor(context.i18n),
+          ),
+      context.i18n.language,
+    ),
   notFoundComponent: CollectionNotFound,
   component: CollectionPage,
 });

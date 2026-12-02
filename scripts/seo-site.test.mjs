@@ -7,6 +7,54 @@ import { makeSeoSite, writeSeoSite, renderRobots, validateShareImages } from "./
 import { loadSiteConfig, loadSiteMessages, renderSiteHtml, siteHtmlPlugin } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
 import seoRouting from "../ops/seo-routing.cjs";
+import ts from "typescript";
+
+test("foundation config is the only snapshot difference from main f629bf6", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "seo-main-parity-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { foundationLocales, ...snapshot } = await writeSeoSite({
+    siteDir: "site",
+    outputFile: join(dir, "site.json"),
+  });
+  const config = await loadSiteConfig("site");
+  assert.deepEqual(foundationLocales, {
+    defaultLocale: config.defaultLocale,
+    locales: config.locales,
+  });
+  assert.equal(
+    JSON.stringify(snapshot, null, 2) + "\n",
+    await readFile("site/tests/fixtures/seo-main.json", "utf8"),
+  );
+  const legacy = JSON.parse(await readFile("site/tests/fixtures/seo-main.json", "utf8"));
+  const load = async (file) =>
+    import(
+      "data:text/javascript;base64," +
+        Buffer.from(
+          ts.transpileModule(await readFile(file, "utf8"), {
+            compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+          }).outputText,
+        ).toString("base64")
+    );
+  const { buildSeoHead } = await load("backend/src/seo/model.ts");
+  const { renderSeoShell } = await load("backend/src/seo/render.ts");
+  const shell =
+    '<!doctype html><html lang="vi"><head><title>Old</title><meta charset="utf-8"><link rel="stylesheet" href="/assets/main.css"></head><body><div id="root"></div></body></html>';
+  for (const [path, kind] of [
+    ["/", "home"],
+    ["/products", "products"],
+    ["/collections", "collections"],
+    ["/blog", "blog"],
+    ["/about", "about"],
+    ["/contact", "contact"],
+  ]) {
+    const page = { kind, path, ...legacy.staticPages[path], breadcrumbs: [] };
+    assert.equal(
+      renderSeoShell(shell, buildSeoHead({ ...snapshot, foundationLocales }, page)),
+      renderSeoShell(shell, buildSeoHead(legacy, page)),
+      path,
+    );
+  }
+});
 
 test("every configured share image matches the release static-file rewrite and exists in public", async () => {
   const template = await readFile("ops/frontend.htaccess.template", "utf8");
@@ -82,7 +130,13 @@ test("site-snapshot-follows-SITE_DIR and packages only public normalized data", 
       assert.equal(snapshot.staticPages["/"].title, messages["home.title"]);
       assert.equal(snapshot.notFound.title, messages["notFound.metaTitle"]);
       assert.equal(snapshot.notFound.description, config.seo.description);
-      assert.deepEqual(snapshot.messages, messages);
+      for (const [key, value] of Object.entries(snapshot.messages))
+        assert.equal(value, messages[key]);
+      assert.equal(snapshot.messages["homePage.hero.label"], undefined);
+      assert.deepEqual(snapshot.foundationLocales, {
+        defaultLocale: config.defaultLocale,
+        locales: config.locales,
+      });
       assert.equal(snapshot.locale, config.defaultLocale);
       assert.equal(snapshot.admin, undefined);
       assert.equal(snapshot.fonts, undefined);

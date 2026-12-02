@@ -11,7 +11,7 @@ import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
-import { staticHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 const PAGE = 12;
@@ -22,12 +22,15 @@ export const Route = createFileRoute("/{-$locale}/products/")({
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
   head: ({ loaderData, match: { context } }) =>
-    staticHead(
-      "/products",
-      loaderData?.products,
-      undefined,
-      undefined,
-      translatorFor(context.i18n),
+    withFoundationRouteNoindex(
+      staticHead(
+        "/products",
+        loaderData?.products,
+        undefined,
+        undefined,
+        translatorFor(context.i18n),
+      ),
+      context.i18n.language,
     ),
   component: ProductsPage,
 });

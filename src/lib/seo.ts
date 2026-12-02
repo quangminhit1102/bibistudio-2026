@@ -21,6 +21,7 @@ import type { PostView } from "./content-adapter";
 import type { PublicProductShape } from "./content-api";
 import { resolveSeo } from "./content-seo";
 import { t, type Translate } from "./messages";
+import { foundationSnapshotMessages } from "../../backend/src/seo/foundation-locale";
 
 export const SITE_URL = site.url;
 export const SITE_NAME = site.name;
@@ -41,7 +42,9 @@ export function getSeoSite(translate: Translate = t): SeoSite {
     description: site.seo.description,
     locale: site.defaultLocale,
     titleSuffix: site.seo.titleSuffix,
-    messages: Object.fromEntries(messageKeys.map((key) => [key, translate(key)])),
+    messages: foundationSnapshotMessages(
+      Object.fromEntries(messageKeys.map((key) => [key, translate(key)])),
+    ),
     ...(site.seo.logo ? { logo: site.seo.logo } : {}),
     ...(site.seo.ogImage ? { ogImage: site.seo.ogImage } : {}),
     contactPoint: {
@@ -69,6 +72,7 @@ export function getSeoSite(translate: Translate = t): SeoSite {
     ) as SeoSite["staticPages"],
     notFound: { title: translate("notFound.metaTitle"), description: site.seo.description },
     imageOverrides: {},
+    foundationLocales: { defaultLocale: site.defaultLocale, locales: [...site.locales] },
   };
 }
 
@@ -93,6 +97,17 @@ export function toRouteHead(head: HeadModel): {
 }
 
 export type RouteHead = ReturnType<typeof toRouteHead>;
+
+export function withFoundationRouteNoindex(head: RouteHead, locale: string): RouteHead {
+  if (locale === site.defaultLocale) return head;
+  return {
+    ...head,
+    meta: [
+      ...head.meta.filter((meta) => meta.name !== "robots"),
+      { name: "robots", content: "noindex, follow" },
+    ],
+  };
+}
 
 function pageHead(page: SeoPage, translate: Translate): RouteHead {
   return toRouteHead(buildSeoHead(getSeoSite(translate), page));

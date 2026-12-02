@@ -19,7 +19,7 @@ import {
 import { findPublicProduct, getPublicProducts, pickSource } from "@/lib/content-api";
 import { attributeRows } from "@/lib/catalogue-attributes";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { productHead, typeHead, notFoundHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, productHead, typeHead, notFoundHead } from "@/lib/seo";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
@@ -70,15 +70,18 @@ export const Route = createFileRoute("/{-$locale}/products/$slug")({
     return { kind: "product" as const, product, related, seo: source.value };
   },
   head: ({ loaderData, params, match: { context } }) =>
-    !loaderData
-      ? notFoundHead(
-          "/products/" + encodeURIComponent(params.slug),
-          undefined,
-          translatorFor(context.i18n),
-        )
-      : loaderData.kind === "type"
-        ? typeHead(loaderData.typeId, loaderData.products, translatorFor(context.i18n))
-        : productHead(loaderData.product, loaderData.seo, translatorFor(context.i18n)),
+    withFoundationRouteNoindex(
+      !loaderData
+        ? notFoundHead(
+            "/products/" + encodeURIComponent(params.slug),
+            undefined,
+            translatorFor(context.i18n),
+          )
+        : loaderData.kind === "type"
+          ? typeHead(loaderData.typeId, loaderData.products, translatorFor(context.i18n))
+          : productHead(loaderData.product, loaderData.seo, translatorFor(context.i18n)),
+      context.i18n.language,
+    ),
   notFoundComponent: ProductNotFound,
   component: ProductRoute,
 });

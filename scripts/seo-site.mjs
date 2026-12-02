@@ -6,6 +6,16 @@ import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
 import { root } from "./runtime.mjs";
 
+const { foundationSnapshotMessages } = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(
+      ts.transpileModule(
+        await readFile(join(root, "backend/src/seo/foundation-locale.ts"), "utf8"),
+        { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+      ).outputText,
+    ).toString("base64")
+);
+
 // The pure model lives in a CommonJS package; build scripts run before its dist exists.
 const { seoOrigin, resolveShareImage } = await import(
   "data:text/javascript;base64," +
@@ -43,7 +53,7 @@ export function makeSeoSite(siteConfig, messages, imageOverrides) {
     description: siteConfig.seo.description,
     locale: siteConfig.defaultLocale,
     titleSuffix: siteConfig.seo.titleSuffix,
-    messages: texts,
+    messages: foundationSnapshotMessages(texts),
     ...(siteConfig.seo.logo ? { logo: siteConfig.seo.logo } : {}),
     ...(siteConfig.seo.ogImage ? { ogImage: siteConfig.seo.ogImage } : {}),
     contactPoint: {
@@ -69,6 +79,10 @@ export function makeSeoSite(siteConfig, messages, imageOverrides) {
     ),
     notFound: { title: texts["notFound.metaTitle"], description: siteConfig.seo.description },
     imageOverrides,
+    foundationLocales: {
+      defaultLocale: siteConfig.defaultLocale,
+      locales: [...siteConfig.locales],
+    },
   });
 }
 
