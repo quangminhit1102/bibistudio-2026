@@ -1,4 +1,7 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
+import { i18nFor, translatorFor } from "@/lib/i18n";
+import { publicLinkOptions } from "@/lib/locale-path";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=journal";
 import { z } from "zod";
@@ -12,21 +15,23 @@ import { getAllBlogPosts } from "@/data/blog";
 import { paginate, POSTS_PER_PAGE, type Paged } from "@/data/pagination";
 import { getPublicPosts } from "@/lib/content-api";
 import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
-import { staticHead } from "@/lib/seo";
-import { t } from "@/lib/messages";
+import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 const blogSearchSchema = z.object({
   page: z.coerce.number().int().min(1).catch(1),
 });
 
-export const Route = createFileRoute("/blog/")({
+export const Route = createFileRoute("/{-$locale}/blog/")({
   validateSearch: blogSearchSchema,
   loaderDeps: ({ search }) => ({
     page: search.page,
   }),
-  loader: async ({ deps }) => {
+  loader: async ({ deps, context }) => {
     const api = await getPublicPosts();
-    const posts: PostView[] = api ? api.map(toPublicPost) : getAllBlogPosts().map(staticPostToView);
+    const posts: PostView[] = api
+      ? api.map((post) => toPublicPost(post, translatorFor(i18nFor(context))))
+      : getAllBlogPosts().map(staticPostToView);
     const sorted = [...posts].sort(
       (a, b) =>
         (b.date ? new Date(b.date).getTime() : 0) - (a.date ? new Date(a.date).getTime() : 0),
@@ -34,14 +39,23 @@ export const Route = createFileRoute("/blog/")({
     const postPage = paginate(sorted, deps.page, POSTS_PER_PAGE);
     if (deps.page > postPage.totalPages) {
       throw redirect({
-        to: "/blog",
+        ...publicLinkOptions({ to: "/blog" }, context.locale),
         search: { page: postPage.totalPages },
       });
     }
     return { postPage };
   },
-  head: ({ loaderData }) =>
-    staticHead("/blog", [], loaderData?.postPage.items, loaderData?.postPage.page),
+  head: ({ loaderData, match: { context } }) =>
+    withFoundationRouteNoindex(
+      staticHead(
+        "/blog",
+        [],
+        loaderData?.postPage.items,
+        loaderData?.postPage.page,
+        translatorFor(i18nFor(context)),
+      ),
+      context.locale,
+    ),
   component: BlogIndexPage,
 });
 
@@ -65,6 +79,7 @@ function BlogIndexPage() {
 }
 
 function BlogIndexContent() {
+  const t = useSiteTranslation();
   const { postPage }: { postPage: Paged<PostView> } = Route.useLoaderData();
   const search = Route.useSearch();
 

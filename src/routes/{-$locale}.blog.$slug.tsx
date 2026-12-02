@@ -1,4 +1,6 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
+import { i18nFor, translatorFor } from "@/lib/i18n";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=journal";
 import { useMemo } from "react";
@@ -10,26 +12,37 @@ import { findPublicPost, pickSource } from "@/lib/content-api";
 import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
 import { renderArticle, slugifyHeading, type TocItem } from "@/lib/content-html";
 import { LazyImage } from "@/components/ui/lazy-image";
-import { postHead, notFoundHead } from "@/lib/seo";
-import { t } from "@/lib/messages";
+import { withFoundationRouteNoindex, postHead, notFoundHead } from "@/lib/seo";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
-export const Route = createFileRoute("/blog/$slug")({
-  loader: async ({ params }) => {
+export const Route = createFileRoute("/{-$locale}/blog/$slug")({
+  loader: async ({ params, context }) => {
     const source = pickSource(await findPublicPost(params.slug), () => getBlogPost(params.slug));
     if (!source) throw notFound();
     return {
-      post: source.from === "api" ? toPublicPost(source.value) : staticPostToView(source.value),
+      post:
+        source.from === "api"
+          ? toPublicPost(source.value, translatorFor(i18nFor(context)))
+          : staticPostToView(source.value),
     };
   },
-  head: ({ params, loaderData }) =>
-    loaderData
-      ? postHead(loaderData.post)
-      : notFoundHead("/blog/" + encodeURIComponent(params.slug), t("blog.notFoundMetaTitle")),
+  head: ({ params, loaderData, match: { context } }) =>
+    withFoundationRouteNoindex(
+      loaderData
+        ? postHead(loaderData.post, translatorFor(i18nFor(context)))
+        : notFoundHead(
+            "/blog/" + encodeURIComponent(params.slug),
+            translatorFor(i18nFor(context))("blog.notFoundMetaTitle"),
+            translatorFor(i18nFor(context)),
+          ),
+      context.locale,
+    ),
   notFoundComponent: PostNotFound,
   component: PostPage,
 });
 
 function PostNotFound() {
+  const t = useSiteTranslation();
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
@@ -58,6 +71,7 @@ function formatDate(iso: string) {
 const proseClasses = "article-body";
 
 function Toc({ toc }: { toc: TocItem[] }) {
+  const t = useSiteTranslation();
   return (
     <nav
       aria-label={t("blog.toc")}
@@ -93,6 +107,7 @@ function PostPage() {
 }
 
 function PostContent() {
+  const t = useSiteTranslation();
   const { post }: { post: PostView } = Route.useLoaderData();
 
   const article = useMemo(

@@ -1,5 +1,6 @@
 // BiBi Studio's contact page.
 import { MapPin, Navigation } from "lucide-react";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { ContactLinks } from "@/components/contact-cta";
 import { Reveal } from "@/components/brand/reveal";
@@ -10,12 +11,13 @@ const contact = site.contact;
 const studioLocation = siteLocation(site);
 
 export default function ContactPage() {
+  const t = useSiteTranslation();
   return (
     <PageShell>
       <PageIntro
-        eyebrow="Liên hệ"
-        title="Hãy trò chuyện cùng BiBi."
-        lead="Bạn quan tâm đến một sản phẩm, muốn hợp tác hay đặt làm riêng? Liên hệ với chúng tôi qua bất kỳ kênh nào dưới đây."
+        eyebrow={t("contactPage.intro.eyebrow")}
+        title={t("contactPage.intro.title")}
+        lead={t("contactPage.intro.lead")}
       />
       <section className="mx-auto grid max-w-[1280px] gap-14 px-5 pb-28 sm:px-6 md:grid-cols-2 lg:px-12">
         <div>
@@ -39,13 +41,12 @@ export default function ContactPage() {
         <section className="border-t border-border bg-secondary/50">
           <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-6 md:py-28 lg:px-12">
             <Reveal className="max-w-2xl">
-              <p className="eyebrow">Bản đồ</p>
+              <p className="eyebrow">{t("contactPage.map.eyebrow")}</p>
               <h2 className="mt-4 font-display text-4xl leading-tight md:text-5xl">
-                Ghé BiBi ở Đường sách.
+                {t("contactPage.map.heading")}
               </h2>
               <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-muted-foreground">
-                BiBi Studio hay có mặt ở Đường sách Nguyễn Văn Bình — nơi những trang sổ, tấm thiệp
-                và postcard của studio đến gần bạn đọc hơn. Bạn muốn ghé qua hay hẹn gặp BiBi ở đó?
+                {t("contactPage.map.body")}
               </p>
             </Reveal>
 
@@ -53,7 +54,10 @@ export default function ContactPage() {
               <Reveal className="min-w-0">
                 <div className="h-full border border-border bg-surface p-2">
                   <iframe
-                    title={`Bản đồ ${studioLocation.name}, ${studioLocation.address}`}
+                    title={t("contactPage.map.title", {
+                      name: studioLocation.name,
+                      address: studioLocation.address,
+                    })}
                     src={studioLocation.embed}
                     loading="lazy"
                     referrerPolicy="strict-origin-when-cross-origin"
@@ -66,7 +70,7 @@ export default function ContactPage() {
               <Reveal delay={120} className="min-w-0">
                 <div className="flex h-full flex-col justify-between border border-border bg-surface p-7 sm:p-8">
                   <div>
-                    <span className="eyebrow">Vị trí</span>
+                    <span className="eyebrow">{t("contactPage.location.eyebrow")}</span>
                     <p className="mt-4 font-display text-2xl leading-snug text-foreground">
                       {studioLocation.name}
                     </p>
@@ -82,7 +86,7 @@ export default function ContactPage() {
                       className="inline-flex min-h-12 w-full items-center justify-center gap-3 bg-foreground px-6 py-3.5 text-[12px] font-medium uppercase tracking-[0.22em] text-background transition hover:bg-accent"
                     >
                       <Navigation className="h-4 w-4 shrink-0" aria-hidden />
-                      Chỉ đường
+                      {t("contactPage.location.directions")}
                     </a>
                     <a
                       href={studioLocation.maps}
@@ -91,7 +95,7 @@ export default function ContactPage() {
                       className="inline-flex min-h-12 w-full items-center justify-center gap-3 border border-border px-6 py-3.5 text-[12px] font-medium uppercase tracking-[0.22em] text-foreground transition hover:border-kraft hover:text-kraft"
                     >
                       <MapPin className="h-4 w-4 shrink-0" aria-hidden />
-                      Mở trong Google Maps
+                      {t("contactPage.location.maps")}
                     </a>
                   </div>
                 </div>

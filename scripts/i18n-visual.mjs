@@ -1,0 +1,695 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdir, readFile, writeFile, stat, readdir } from "node:fs/promises";
+import { resolve, join, relative, isAbsolute, dirname } from "node:path";
+import { parseArgs } from "node:util";
+import { PNG } from "pngjs";
+import { chromium } from "playwright";
+import { SEO_ROUTES, classifyBaselineErrors } from "./seo-evidence.mjs";
+import { isMain } from "./runtime.mjs";
+import { JSDOM } from "jsdom";
+
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const json = async (path) => JSON.parse(await readFile(path, "utf8"));
+const save = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + "\n");
+
+function headParts(html, replacements) {
+  const document = new JSDOM(html, { includeNodeLocations: true });
+  assert(!document.window.document.body.innerHTML.trim(), "Parsed content outside head");
+  const assets = [],
+    nodes = [];
+  for (const node of document.window.document.head.childNodes) {
+    const location = document.nodeLocation(node);
+    if (!location || (node.nodeType === 3 && !node.textContent.trim())) continue;
+    const raw = html.slice(location.startOffset, location.endOffset);
+    const sourceAttribute = node.nodeName === "SCRIPT" ? "src" : "href";
+    const originalPath = node.getAttribute?.(sourceAttribute) ?? "";
+    const path = Object.hasOwn(replacements, originalPath)
+      ? replacements[originalPath]
+      : originalPath;
+    const attributeLocation = location.attrs?.[sourceAttribute];
+    const attributeText = attributeLocation
+      ? html.slice(attributeLocation.startOffset, attributeLocation.endOffset)
+      : "";
+    const attributeValue = /^((?:src|href)\s*=\s*)(["']?)(.*?)\2$/is.exec(attributeText);
+    const bundled = /^\/assets\/[\w./-]+\.(?:m?js|css)$/.test(path);
+    const scriptPreload =
+      node.nodeName === "LINK" &&
+      node.getAttribute("rel") === "modulepreload" &&
+      node.getAttribute("as") === "script";
+    const attributes =
+      node.nodeName === "SCRIPT"
+        ? ["type", "src", "crossorigin", "integrity"]
+        : ["rel", "href", "crossorigin", "integrity", ...(scriptPreload ? ["as"] : [])];
+    const asset =
+      bundled &&
+      attributeValue?.[3] === originalPath &&
+      !node.textContent &&
+      [...node.attributes].every(({ name }) => attributes.includes(name)) &&
+      ((node.nodeName === "SCRIPT" && node.getAttribute("type") === "module") ||
+        (node.nodeName === "LINK" &&
+          ["modulepreload", "stylesheet"].includes(node.getAttribute("rel")))) &&
+      (node.nodeName !== "SCRIPT" || Boolean(location.endTag));
+    const canonicalPath = path.replace(/-[A-Za-z0-9_]{8}(?=\.(?:m?js|css)$)/, "-BUILDHASH");
+    if (asset) {
+      const normalizedAttribute =
+        attributeValue[1] + attributeValue[2] + canonicalPath + attributeValue[2];
+      const start = attributeLocation.startOffset - location.startOffset;
+      const end = attributeLocation.endOffset - location.startOffset;
+      assets.push(raw.slice(0, start) + normalizedAttribute + raw.slice(end));
+    } else nodes.push(raw);
+  }
+  document.window.close();
+  return { assets: assets.sort(), nodes: nodes.sort() };
+}
+
+function responseWithoutBundleAssets(html, replacements) {
+  return html.replace(
+    /(<head\b[^>]*>)[\s\S]*?<\/head>/i,
+    (head, open) => open + headParts(head, replacements).nodes.join("") + "</head>",
+  );
+}
+
+export async function createFixtureManifest({ artifactDir, sourceRoot }) {
+  const release = await json(join(artifactDir, "manifest.json"));
+  assert.match(release.sourceSha, /^[a-f0-9]{40}$/);
+  const seed = await readFile(join(artifactDir, "backend/content-seed.json"));
+  const media = [];
+  async function scan(dir, prefix = "") {
+    for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
+      if (entry.isDirectory()) await scan(join(dir, entry.name), prefix + entry.name + "/");
+      else if (/\.(avif|webp|jpg|png|svg|woff2?)$/.test(entry.name))
+        media.push([prefix + entry.name, hash(await readFile(join(dir, entry.name)))]);
+    }
+  }
+  await scan(join(artifactDir, "frontend"));
+  return {
+    sourceSha: release.sourceSha,
+    sourceRoot: resolve(sourceRoot),
+    artifact: resolve(artifactDir),
+    fixtureIdentity: hash(seed),
+    seedSha256: hash(seed),
+    mediaIdentity: hash(JSON.stringify(media)),
+    mediaFiles: media.length,
+    clock: "2026-11-29T12:00:00.000Z",
+  };
+}
+
+function inside(dir, name) {
+  assert.equal(typeof name, "string", "Missing evidence filename");
+  const path = resolve(dir, name);
+  const part = relative(resolve(dir), path);
+  assert(part && !part.startsWith("..") && !isAbsolute(part), "Unsafe evidence filename");
+  return path;
+}
+
+function validate(manifest) {
+  assert.equal(manifest.schema, 1);
+  assert.match(manifest.sourceSha, /^[a-f0-9]{40}$/);
+  for (const name of ["chromeSha256", "fixtureIdentity", "mediaIdentity", "fontsSha256"])
+    assert(manifest.environment?.[name], "Missing environment identity: " + name);
+  assert(manifest.cases?.length, "Empty capture");
+  assert.equal(new Set(manifest.cases.map((entry) => entry.key)).size, manifest.cases.length);
+  for (const entry of manifest.cases) {
+    assert.equal(entry.key, `${entry.path}:${entry.device}:${entry.state}`);
+    assert(entry.viewport?.width > 0 && entry.viewport?.height > 0);
+    assert(Array.isArray(entry.errors));
+    assert(entry.readiness && Array.isArray(entry.readiness.images));
+  }
+}
+
+export async function compareCaptures(
+  baselineDir,
+  candidateDir,
+  outDir,
+  {
+    replacements = {},
+    candidateReplacements = {},
+    baselineErrorsDir,
+    declaredAssetRemovals = [],
+  } = {},
+) {
+  const [before, after] = await Promise.all(
+    [baselineDir, candidateDir].map((dir) => json(join(dir, "manifest.json"))),
+  );
+  validate(before);
+  validate(after);
+  for (const [manifest, identities] of [
+    [before, replacements],
+    [after, candidateReplacements],
+  ]) {
+    for (const [from, to] of Object.entries(identities)) {
+      assert(
+        /^https?:\/\//.test(from) &&
+          typeof to === "string" &&
+          /^\/assets\/[\w./-]+\.(?:m?js|css)$/.test(to),
+        "Only capture-origin asset identities mapped to unchanged /assets/ paths are allowed",
+      );
+      const url = new URL(from);
+      assert.equal(
+        url.origin,
+        new URL(manifest.baseUrl).origin,
+        "Only capture-origin assets may become root-relative",
+      );
+      assert.match(url.pathname, /^\/assets\/[\w./-]+\.(?:m?js|css)$/);
+      assert.equal(
+        url.pathname,
+        to,
+        "Capture-origin normalization must retain the exact asset path",
+      );
+      assert.equal(
+        from,
+        url.origin + to,
+        "Capture-origin asset identities must retain the exact URL path",
+      );
+    }
+  }
+  let control;
+  if (baselineErrorsDir) {
+    assert.notEqual(
+      resolve(baselineErrorsDir),
+      resolve(baselineDir),
+      "Independent main capture required",
+    );
+    control = await json(join(baselineErrorsDir, "manifest.json"));
+    validate(control);
+    assert.equal(control.sourceSha, before.sourceSha, "Error reproduction must be pinned main");
+    assert.deepEqual(control.environment, before.environment);
+  }
+  assert.deepEqual(before.environment, after.environment, "Capture environment/fixture differs");
+  assert.deepEqual(
+    before.cases.map((entry) => entry.key).sort(),
+    after.cases.map((entry) => entry.key).sort(),
+    "Capture states differ",
+  );
+  const result = {
+    status: "MATCH",
+    baselineSha: before.sourceSha,
+    candidateSha: after.sourceSha,
+    replacements,
+    candidateReplacements,
+    declaredAssetRemovals,
+    cases: [],
+  };
+  for (const entry of before.cases) {
+    const other = after.cases.find((candidate) => candidate.key === entry.key);
+    assert.deepEqual(entry.viewport, other.viewport, "Viewport differs");
+    const differences = [];
+    const assetChanges = {};
+    const identities = { baseline: {}, candidate: {} };
+    let classEquality;
+    for (const field of [
+      "response",
+      "head",
+      "dom",
+      ...(entry.files.clientHead || other.files.clientHead ? ["clientHead"] : []),
+    ]) {
+      const [a, b] = await Promise.all(
+        [
+          [baselineDir, entry],
+          [candidateDir, other],
+        ].map(([dir, item]) => readFile(inside(dir, item.files[field]), "utf8")),
+      );
+      identities.baseline[field + "Sha256"] = hash(a);
+      identities.candidate[field + "Sha256"] = hash(b);
+      if (field === "dom") {
+        const classes = (html) =>
+          [...new JSDOM(html).window.document.querySelectorAll("*")].map((node) =>
+            node.getAttribute("class"),
+          );
+        classEquality = JSON.stringify(classes(a)) === JSON.stringify(classes(b));
+      }
+      if (field === "head" || field === "clientHead") {
+        const oldHead = headParts(a, replacements),
+          newHead = headParts(b, candidateReplacements);
+        assetChanges[field] = {
+          baseline: oldHead.assets,
+          candidate: newHead.assets,
+          added: newHead.assets.filter((tag) => !oldHead.assets.includes(tag)),
+          removed: oldHead.assets.filter((tag) => !newHead.assets.includes(tag)),
+        };
+        if (
+          JSON.stringify(oldHead.nodes) !== JSON.stringify(newHead.nodes) ||
+          assetChanges[field].removed.some((tag) => !declaredAssetRemovals.includes(tag))
+        )
+          differences.push(field);
+      } else if (
+        field === "response"
+          ? responseWithoutBundleAssets(a, replacements) !==
+            responseWithoutBundleAssets(b, candidateReplacements)
+          : a !== b
+      )
+        differences.push(field);
+    }
+    const [a, b] = await Promise.all(
+      [
+        [baselineDir, entry],
+        [candidateDir, other],
+      ].map(async ([dir, item]) =>
+        PNG.sync.read(await readFile(inside(dir, item.files.screenshot))),
+      ),
+    );
+    let changedPixels = 0;
+    if (a.width !== b.width || a.height !== b.height) {
+      changedPixels = Math.max(a.width * a.height, b.width * b.height);
+    } else {
+      for (let i = 0; i < a.data.length; i += 4)
+        if (a.data.subarray(i, i + 4).compare(b.data.subarray(i, i + 4))) changedPixels++;
+    }
+    if (changedPixels) differences.push("pixels");
+    const geometryEquality =
+      entry.geometry && other.geometry
+        ? JSON.stringify(entry.geometry) === JSON.stringify(other.geometry)
+        : null;
+    if (geometryEquality === false) differences.push("geometry");
+    const reproduction = control?.cases.find((item) => item.key === entry.key);
+    const isKnownPair = (item) =>
+      item?.errors.length === 2 &&
+      classifyBaselineErrors(
+        item.path,
+        item.errors.map((error) => ({ ...error, role: "baseline" })),
+      ).every((error) => error.knownBaseline);
+    const knownBaselineErrors = [entry, other, reproduction].every(isKnownPair);
+    if ([entry, other].some((item) => item.errors.length) && !knownBaselineErrors)
+      differences.push("browserErrors");
+    if (
+      [entry, other].some(
+        (item) =>
+          item.readiness.fonts !== "loaded" ||
+          item.readiness.images.some((image) => !image.complete || image.naturalWidth <= 0),
+      )
+    )
+      differences.push("readiness");
+    if (differences.length) result.status = "DIFFERENT";
+    result.cases.push({
+      key: entry.key,
+      path: entry.path,
+      viewport: entry.viewport,
+      state: entry.state,
+      identities,
+      classEquality,
+      geometryEquality,
+      requests: { baseline: entry.requests ?? null, candidate: other.requests ?? null },
+      changedPixels,
+      differences,
+      knownBaselineErrors,
+      assetChanges,
+    });
+  }
+  await mkdir(outDir, { recursive: true });
+  await save(join(outDir, "comparison.json"), result);
+  await save(join(outDir, "head-assets.json"), {
+    rule: "Only bundled /assets/*.js module scripts and modulepreload/stylesheet links are transport assets. Non-asset head nodes remain exact (order-insensitive); head formatting-only whitespace is excluded. Asset additions/removals are retained, not pixel or semantic exemptions.",
+    replacements,
+    cases: result.cases.map(({ key, assetChanges }) => ({ key, ...assetChanges })),
+  });
+  return result;
+}
+
+export async function responseResource(response) {
+  const resource = {
+    url: response.url(),
+    status: response.status(),
+    type: response.request().resourceType(),
+    contentType: response.headers()["content-type"],
+  };
+  if (resource.status >= 300 && resource.status < 400)
+    return { ...resource, location: response.headers().location, body: null };
+  const body = await response.body();
+  return { ...resource, body, sha256: hash(body) };
+}
+
+export async function loadFontFixture(manifestPath) {
+  const manifest = await json(manifestPath);
+  const origin = new URL(manifest.baseUrl).origin;
+  const resources = new Map();
+  for (const resource of manifest.resources) {
+    if (!["font", "stylesheet"].includes(resource.type) || new URL(resource.url).origin === origin)
+      continue;
+    assert.equal(resource.status, 200, "Font fixture must contain successful resources");
+    assert.match(resource.sha256, /^[a-f0-9]{64}$/);
+    const body = await readFile(join(dirname(manifestPath), "resources", resource.sha256));
+    assert.equal(hash(body), resource.sha256, "Font fixture hash mismatch: " + resource.url);
+    resources.set(resource.url, { ...resource, body });
+  }
+  return {
+    resources,
+    sha256: hash(
+      JSON.stringify([...resources.values()].map(({ url, sha256 }) => [url, sha256]).sort()),
+    ),
+  };
+}
+
+export async function settleMotion(page) {
+  await page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(animation.effect.getTiming().iterations))
+        .map((animation) => animation.finished.catch(() => {})),
+    );
+  });
+}
+
+export function captureScreenshot(page, path) {
+  return page.screenshot({
+    path,
+    animations: "allow",
+    caret: "initial",
+    style: "input, textarea, [contenteditable] { caret-color: transparent !important; }",
+  });
+}
+
+async function settle(page) {
+  await page.locator("main h1").waitFor();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      [...document.images]
+        .filter((image) => {
+          const box = image.getBoundingClientRect();
+          return box.top < innerHeight && box.bottom > 0 && box.width > 0;
+        })
+        .map((image) => image.decode()),
+    );
+  });
+}
+
+export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fontManifest }) {
+  assert(
+    ["127.0.0.1", "localhost", "[::1]"].includes(new URL(baseUrl).hostname),
+    "Capture requires a local isolated server",
+  );
+  assert(fontManifest, "Capture requires an archived --font-manifest for deterministic fonts");
+  const fontFixture = await loadFontFixture(fontManifest);
+  await mkdir(outDir, { recursive: true });
+  try {
+    await stat(join(outDir, "manifest.json"));
+    throw new Error("Refusing to overwrite an immutable capture");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  const fixture = await json(fixtureManifest);
+  const sourceSha = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: sourceRoot,
+    encoding: "utf8",
+  }).trim();
+  assert.equal(
+    execFileSync("git", ["status", "--porcelain"], { cwd: sourceRoot, encoding: "utf8" }).trim(),
+    "",
+    "Source worktree must be clean",
+  );
+  assert.equal(fixture.sourceSha, sourceSha, "Artifact/source identity mismatch");
+  const manifest = {
+    schema: 1,
+    sourceSha,
+    sourceRoot,
+    baseUrl,
+    fixture,
+    fontFixture: { manifest: resolve(fontManifest), sha256: fontFixture.sha256 },
+    environment: {
+      fixtureIdentity: fixture.fixtureIdentity,
+      mediaIdentity: fixture.mediaIdentity,
+      chromeSha256: hash(await readFile(chromium.executablePath())),
+      fontsSha256: hash(execFileSync("fc-list")),
+    },
+    resources: [],
+    cases: [],
+  };
+  const browser = await chromium.launch({ headless: true });
+  manifest.chromeVersion = browser.version();
+  const persist = () => save(join(outDir, "manifest.json"), manifest);
+  const resources = new Map();
+  await mkdir(join(outDir, "resources"), { recursive: true });
+  try {
+    for (const [routeIndex, path] of SEO_ROUTES.entries()) {
+      for (const device of ["mobile", "desktop"]) {
+        const viewport =
+          device === "mobile" ? { width: 412, height: 823 } : { width: 1440, height: 1000 };
+        const context = await browser.newContext({
+          viewport,
+          deviceScaleFactor: 1,
+          locale: "vi-VN",
+          timezoneId: "Asia/Ho_Chi_Minh",
+          reducedMotion: "no-preference",
+          serviceWorkers: "block",
+        });
+        const page = await context.newPage();
+        const errors = [],
+          pending = new Set();
+        const requests = [];
+        page.on("request", (request) =>
+          requests.push({
+            url: request.url(),
+            type: request.resourceType(),
+            method: request.method(),
+          }),
+        );
+        await context.route("**/*", async (route) => {
+          const request = route.request();
+          if (
+            !["font", "stylesheet"].includes(request.resourceType()) ||
+            new URL(request.url()).origin === new URL(baseUrl).origin
+          )
+            return route.continue();
+          try {
+            const resource = fontFixture.resources.get(request.url());
+            assert(resource, "Missing archived font resource: " + request.url());
+            return await route.fulfill({
+              status: resource.status,
+              contentType: resource.contentType,
+              body: resource.body,
+            });
+          } catch (error) {
+            errors.push({ type: "resource", url: request.url(), message: error.message });
+            return route.abort();
+          }
+        });
+        page.on("pageerror", (error) => errors.push({ type: "pageerror", message: error.message }));
+        page.on("console", (message) => {
+          if (message.type() === "error") errors.push({ type: "console", message: message.text() });
+        });
+        page.on("response", (response) => {
+          const request = response.request();
+          if (["document", "image", "font", "stylesheet"].includes(request.resourceType())) {
+            const job = (async () => {
+              try {
+                const { body, ...resource } = await responseResource(response);
+                if (body) await writeFile(join(outDir, "resources", resource.sha256), body);
+                resources.set(response.url(), resource);
+              } catch (error) {
+                errors.push({ type: "resource", url: response.url(), message: error.message });
+              }
+            })();
+            pending.add(job);
+            job.finally(() => pending.delete(job));
+          }
+        });
+        try {
+          await page.clock.install({ time: new Date("2026-11-29T12:00:00Z") });
+          const response = await page.goto(baseUrl + path, { waitUntil: "networkidle" });
+          assert.equal(response.status(), 200, "Public baseline route must return 200: " + path);
+          const raw = await response.text();
+          const serverHead = raw.match(/<head\b[^>]*>[\s\S]*?<\/head>/i)?.[0];
+          assert(serverHead, "Missing server-rendered head");
+          await settle(page);
+          await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
+          const checkpoint = await page.evaluate(() => Date.now());
+          const shot = async (state, elapsed) => {
+            await settle(page);
+            await settleMotion(page);
+            const prefix = `${String(routeIndex).padStart(2, "0")}-${device}-${state}`;
+            const files = {
+              response: prefix + ".response.html",
+              head: prefix + ".head.html",
+              dom: prefix + ".dom.html",
+              screenshot: prefix + ".png",
+              body: prefix + ".body.html",
+              clientHead: prefix + ".client-head.html",
+            };
+            const observed = await page.evaluate(() => {
+              const images = [...document.images]
+                .filter((image) => {
+                  const box = image.getBoundingClientRect();
+                  return box.top < innerHeight && box.bottom > 0 && box.width > 0;
+                })
+                .map((image) => ({
+                  src: image.currentSrc,
+                  complete: image.complete,
+                  naturalWidth: image.naturalWidth,
+                }));
+              return {
+                dom: document.querySelector("#root").outerHTML,
+                body: document.body.outerHTML,
+                head: document.head.outerHTML,
+                readiness: { fonts: document.fonts.status, images },
+                activeSlides: [
+                  ...document.querySelectorAll('[role="group"] [aria-current="true"]'),
+                ].map((node) => node.getAttribute("aria-label")),
+                geometry: [...document.querySelectorAll("#root, #root *")].map((node) => {
+                  const box = node.getBoundingClientRect();
+                  return [node.tagName, box.x, box.y, box.width, box.height];
+                }),
+                virtualNow: Date.now(),
+              };
+            });
+            await Promise.all([
+              writeFile(join(outDir, files.response), raw),
+              writeFile(join(outDir, files.head), serverHead),
+              writeFile(join(outDir, files.clientHead), observed.head),
+              writeFile(join(outDir, files.dom), observed.dom),
+              writeFile(join(outDir, files.body), observed.body),
+              captureScreenshot(page, join(outDir, files.screenshot)),
+            ]);
+            const screenshot = PNG.sync.read(await readFile(join(outDir, files.screenshot)));
+            manifest.cases.push({
+              key: `${path}:${device}:${state}`,
+              path,
+              device,
+              state,
+              viewport,
+              files,
+              readiness: observed.readiness,
+              checkpoint,
+              elapsed,
+              virtualNow: observed.virtualNow,
+              activeSlides: observed.activeSlides,
+              geometry: observed.geometry,
+              requests: [...requests],
+              errors: [...errors],
+              responseSha256: hash(raw),
+              domSha256: hash(observed.dom),
+              pixelCount: screenshot.width * screenshot.height,
+            });
+            await persist();
+          };
+          await shot("initial", 0);
+          if (path === "/") {
+            await page.clock.runFor(5500);
+            await shot("carousel-5500", 5500);
+            if (device === "mobile")
+              await page
+                .getByRole("button", { name: "Mở menu", exact: true })
+                .click({ force: true });
+            else await page.locator('header nav a[href="/products"]').hover({ force: true });
+            await page.clock.runFor(400);
+            await shot("menu", 5900);
+            if (device === "mobile")
+              await page
+                .getByRole("button", { name: "Đóng menu", exact: true })
+                .click({ force: true });
+            else await page.mouse.move(1400, 900);
+            await page
+              .getByRole("button", { name: "Tìm sản phẩm", exact: true })
+              .click({ force: true });
+            await page.getByRole("textbox").fill("sổ");
+            await page.clock.runFor(600);
+            await shot("search", 6500);
+          }
+          if (path === "/products/bun-bo-hue-notebook") {
+            await page
+              .getByRole("button", {
+                name: device === "mobile" ? "Xem ảnh 1 toàn màn hình" : "Xem toàn màn hình",
+                exact: true,
+              })
+              .click({ force: true });
+            await page.clock.runFor(400);
+            await shot("gallery", 400);
+            await page.keyboard.press("ArrowRight");
+            await page.clock.runFor(400);
+            await shot("gallery-next", 800);
+          }
+          await Promise.all(pending);
+          for (const entry of manifest.cases.filter(
+            (entry) => entry.path === path && entry.device === device,
+          ))
+            entry.errors = [...errors];
+        } finally {
+          await context.close();
+        }
+      }
+    }
+    manifest.resources = [...resources.values()];
+    validate(manifest);
+    manifest.status = manifest.cases.some((entry) => entry.errors.length)
+      ? "CAPTURED_WITH_ERRORS"
+      : "CAPTURED";
+    await persist();
+    return manifest;
+  } finally {
+    manifest.resources = [...resources.values()];
+    await persist();
+    await browser.close();
+  }
+}
+
+if (isMain(import.meta.url)) {
+  const {
+    positionals: [command],
+    values,
+  } = parseArgs({
+    allowPositionals: true,
+    options: Object.fromEntries(
+      [
+        "base-url",
+        "out",
+        "baseline",
+        "candidate",
+        "source-root",
+        "fixture-manifest",
+        "font-manifest",
+        "replacements",
+        "candidate-replacements",
+        "baseline-errors",
+        "asset-removals",
+        "artifact",
+      ].map((key) => [key, { type: "string" }]),
+    ),
+  });
+  if (command === "fixture") {
+    const fixture = await createFixtureManifest({
+      artifactDir: resolve(values.artifact),
+      sourceRoot: resolve(values["source-root"] ?? "."),
+    });
+    await save(resolve(values.out), fixture);
+    console.log("I18N_FIXTURE", fixture.sourceSha, fixture.mediaFiles);
+  } else if (command === "capture") {
+    const result = await capture({
+      baseUrl: values["base-url"],
+      outDir: resolve(values.out),
+      sourceRoot: resolve(values["source-root"] ?? "."),
+      fixtureManifest: resolve(values["fixture-manifest"]),
+      fontManifest: values["font-manifest"] ? resolve(values["font-manifest"]) : undefined,
+    });
+    console.log("I18N_CAPTURE", result.status, result.cases.length);
+  } else if (command === "compare") {
+    const result = await compareCaptures(
+      resolve(values.baseline),
+      resolve(values.candidate),
+      resolve(values.out),
+      {
+        replacements: values.replacements ? await json(values.replacements) : {},
+        candidateReplacements: values["candidate-replacements"]
+          ? await json(values["candidate-replacements"])
+          : {},
+        baselineErrorsDir: values["baseline-errors"],
+        declaredAssetRemovals: values["asset-removals"] ? await json(values["asset-removals"]) : [],
+      },
+    );
+    console.log(
+      "I18N_COMPARISON",
+      result.status,
+      JSON.stringify({
+        cases: result.cases.length,
+        changedPixels: result.cases.reduce((sum, entry) => sum + entry.changedPixels, 0),
+      }),
+    );
+    if (result.status !== "MATCH") process.exitCode = 1;
+  } else
+    throw new Error(
+      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE --font-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--candidate-replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] (see docs/i18n-visual.md)",
+    );
+}

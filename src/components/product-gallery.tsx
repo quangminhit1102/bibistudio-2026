@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { Magnifier } from "@/components/brand/motion";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 /** Product gallery: magnifier + thumbnails on desktop, swipe row + dots on phones, fullscreen viewer on both. */
 export function ProductGallery({ images, alt, transitionName }: { images: string[]; alt: string; transitionName: string }) {
+  const t = useSiteTranslation();
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
   const row = useRef<HTMLDivElement>(null);
@@ -84,6 +85,7 @@ export function ProductGallery({ images, alt, transitionName }: { images: string
 }
 
 function Lightbox({ images, alt, start, onClose }: { images: string[]; alt: string; start: number; onClose: (i: number) => void }) {
+  const t = useSiteTranslation();
   const [i, setI] = useState(start);
   const n = images.length;
   const go = useCallback((d: number) => setI((v) => (v + d + n) % n), [n]);
@@ -142,6 +144,7 @@ function Lightbox({ images, alt, start, onClose }: { images: string[]; alt: stri
 }
 
 function NavBtn({ side, onClick, children }: { side: "left" | "right"; onClick: () => void; children: ReactNode }) {
+  const t = useSiteTranslation();
   return (
     <button
       onClick={onClick}
@@ -155,6 +158,7 @@ function NavBtn({ side, onClick, children }: { side: "left" | "right"; onClick: 
 
 /** Horizontal slider with arrow buttons. */
 export function Slider({ children, label }: { children: ReactNode; label: string }) {
+  const t = useSiteTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const by = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.8, behavior: "smooth" });
   return (

@@ -1,6 +1,7 @@
 // The contract between the reusable core and one brand's `site/` directory.
 import type { Product } from "@/data/catalogue";
 import type { ShareImage, StaticPath } from "../../backend/src/seo/model";
+import type { DefaultLocaleResources } from "./site";
 import { customerImportHeaders, normalizeCustomerImportHeader } from "./customer-import-headers.ts";
 
 export type NavItem = { to: string; label: string };
@@ -190,8 +191,8 @@ export function defineCatalogue(config: CatalogueConfig): CatalogueConfig {
   return deepFreeze(structuredClone(config));
 }
 
-/** Every text the public interface asks its site for. `{name}` marks a value filled in by the caller. */
-export const messageKeys = [
+/** Keys retained by the v1 SEO snapshot protocol. */
+export const foundationMessageKeys = [
   "nav.home",
   "nav.products",
   "nav.collections",
@@ -341,16 +342,157 @@ export const messageKeys = [
   "heroSlides.choose",
   "pagination.page",
   "pagination.label",
-] as const;
-export type MessageKey = (typeof messageKeys)[number];
+] as const satisfies readonly MessageKey[];
+
+/** Every text the public interface asks its site for. `{name}` marks a value filled in by the caller. */
+export const messageKeys = [
+  ...foundationMessageKeys,
+  "language.vietnamese",
+  "language.english",
+  "language.viShort",
+  "language.enShort",
+  "language.headerSoon",
+  "homePage.collection.explore",
+  "homePage.hero.alt",
+  "homePage.hero.label",
+  "homePage.hero.eyebrow",
+  "homePage.hero.firstLine",
+  "homePage.hero.accentLine",
+  "homePage.hero.lastLine",
+  "homePage.hero.lead",
+  "homePage.hero.collections",
+  "homePage.hero.products",
+  "homePage.statement.firstLine",
+  "homePage.statement.lastLine",
+  "homePage.statement.accent",
+  "homePage.statement.body",
+  "homePage.collections.heading",
+  "homePage.collections.all",
+  "homePage.featured.eyebrow",
+  "homePage.featured.heading",
+  "homePage.featured.all",
+  "homePage.types.heading",
+  "homePage.types.lead",
+  "homePage.story.eyebrow",
+  "homePage.story.firstLine",
+  "homePage.story.accentLine",
+  "homePage.story.explore",
+  "homePage.occasion.eyebrow",
+  "homePage.occasion.heading",
+  "homePage.occasion.lead",
+  "homePage.photos.eyebrow",
+  "homePage.photos.heading",
+  "homePage.about.eyebrow",
+  "homePage.about.body",
+  "homePage.about.action",
+  "homePage.occasion.count",
+  "homePage.occasion.comingSoon",
+  "homePage.photos.alt",
+  "aboutPage.values.story.title",
+  "aboutPage.values.story.body",
+  "aboutPage.values.craft.title",
+  "aboutPage.values.craft.body",
+  "aboutPage.values.care.title",
+  "aboutPage.values.care.body",
+  "aboutPage.steps.gather.label",
+  "aboutPage.steps.gather.title",
+  "aboutPage.steps.gather.body",
+  "aboutPage.steps.sketch.label",
+  "aboutPage.steps.sketch.title",
+  "aboutPage.steps.sketch.body",
+  "aboutPage.steps.tell.label",
+  "aboutPage.steps.tell.title",
+  "aboutPage.steps.tell.body",
+  "aboutPage.steps.touch.label",
+  "aboutPage.steps.touch.title",
+  "aboutPage.steps.touch.body",
+  "aboutPage.gallery.explore.alt",
+  "aboutPage.gallery.explore.caption",
+  "aboutPage.gallery.coffee.alt",
+  "aboutPage.gallery.coffee.caption",
+  "aboutPage.gallery.hoiAn.alt",
+  "aboutPage.gallery.hoiAn.caption",
+  "aboutPage.gallery.hoGuom.alt",
+  "aboutPage.gallery.hoGuom.caption",
+  "aboutPage.intro.eyebrow",
+  "aboutPage.intro.title",
+  "aboutPage.intro.lead",
+  "aboutPage.hero.alt",
+  "aboutPage.story.eyebrow",
+  "aboutPage.story.heading",
+  "aboutPage.story.accent",
+  "aboutPage.story.memory",
+  "aboutPage.story.inspiration",
+  "aboutPage.story.slow",
+  "aboutPage.values.eyebrow",
+  "aboutPage.values.heading",
+  "aboutPage.products.alt",
+  "aboutPage.products.eyebrow",
+  "aboutPage.products.heading",
+  "aboutPage.products.kinds",
+  "aboutPage.products.memory",
+  "aboutPage.process.eyebrow",
+  "aboutPage.process.heading",
+  "aboutPage.gallery.eyebrow",
+  "aboutPage.gallery.heading",
+  "aboutPage.quote.eyebrow",
+  "aboutPage.quote.body",
+  "aboutPage.explore.eyebrow",
+  "aboutPage.explore.products",
+  "aboutPage.explore.collectionsEyebrow",
+  "aboutPage.explore.collections",
+  "contactPage.intro.eyebrow",
+  "contactPage.intro.title",
+  "contactPage.intro.lead",
+  "contactPage.map.eyebrow",
+  "contactPage.map.heading",
+  "contactPage.map.body",
+  "contactPage.location.eyebrow",
+  "contactPage.location.directions",
+  "contactPage.location.maps",
+  "contactPage.map.title",
+] as const satisfies readonly MessageKey[];
+export type MessageKey = keyof DefaultLocaleResources;
 export type Messages = Record<MessageKey, string>;
 
 /** Checks that a site words every text; the build stops on the first site that does not. */
 export function defineMessages(messages: Messages): Messages {
+  if (!messages || typeof messages !== "object" || Array.isArray(messages))
+    throw new Error("Site messages must be a flat string dictionary");
   const given: Record<string, unknown> = messages;
   const missing = messageKeys.filter((key) => typeof given[key] !== "string");
   if (missing.length) throw new Error(`Site messages lack: ${missing.join(", ")}`);
+  const unexpected = Object.keys(given).filter(
+    (key) => !(messageKeys as readonly string[]).includes(key),
+  );
+  if (unexpected.length)
+    throw new Error(`Site messages have unexpected keys: ${unexpected.join(", ")}`);
   return messages;
+}
+
+export function materializeSiteMessages<T extends Record<string, string>>(
+  messages: T,
+  config: SiteConfig,
+): T {
+  const values: Record<string, string | undefined> = {
+    siteName: config.name,
+    siteShortName: config.shortName,
+    sitePhoneDisplay: config.contact?.phoneDisplay,
+    siteTitleSuffix: config.seo?.titleSuffix,
+  };
+  return Object.fromEntries(
+    Object.entries(messages).map(([key, text]) => [
+      key,
+      text.replace(
+        /\{(siteName|siteShortName|sitePhoneDisplay|siteTitleSuffix)\}/g,
+        (_token, name: string) => {
+          const value = values[name];
+          if (typeof value !== "string") throw new Error(`Missing site constant ${name} at ${key}`);
+          return value;
+        },
+      ),
+    ]),
+  ) as T;
 }
 
 /** What the home route hands to the site's home page. */

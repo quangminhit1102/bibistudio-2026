@@ -7,11 +7,12 @@
 import { resolve } from "node:path";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { responsiveImagesPlugin } from "./scripts/responsive-images-plugin.mjs";
+import { siteLocalesPlugin } from "./scripts/site-locales-plugin.mjs";
 
 export default defineConfig({
   // `@site` is the active brand directory; CSS imports need the alias here, not only in tsconfig.
   vite: {
-    plugins: [responsiveImagesPlugin()],
+    plugins: [siteLocalesPlugin(), responsiveImagesPlugin()],
     resolve: { alias: { "@site": resolve(process.cwd(), process.env.SITE_DIR ?? "site") } },
   },
   tanstackStart: {

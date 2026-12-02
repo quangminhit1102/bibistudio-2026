@@ -6,7 +6,9 @@ import * as api from "@/lib/content-api";
 import { getProductType, loadTaxonomy, resetTaxonomy } from "@/lib/catalogue-taxonomy";
 import { getAllProducts, productTypes } from "@/data/catalogue";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { collectionHead, productHead, seoSite, toRouteHead, typeHead } from "@/lib/seo";
+import { collectionHead, productHead, getSeoSite, toRouteHead, typeHead } from "@/lib/seo";
+
+const seoSite = getSeoSite();
 
 it("DB collection intro and product description/images match the actual client adapters", async () => {
   const known = getAllProducts()[0];

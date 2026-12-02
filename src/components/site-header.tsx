@@ -1,26 +1,20 @@
+import type { StaticPublicTo } from "@/lib/locale-path";
 // Brand-catalogue header: home · products · collections · journal · about · contact · search · language.
 import { ArrowRight, Menu, Phone, X } from "lucide-react";
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { LanguageSwitcher } from "./language-switcher";
 import { QuickSearch } from "./quick-search";
 import { telHref } from "@/lib/site-contact";
 import { BrandLogo, site } from "@/platform/site";
 import { tx } from "@/data/catalogue";
 import { useTaxonomy } from "@/lib/catalogue-taxonomy";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 type Mega = "products" | "collections";
-const nav: { to: string; label: string; mega?: Mega }[] = [
-  { to: "/", label: t("nav.home") },
-  { to: "/products", label: t("nav.products"), mega: "products" },
-  { to: "/collections", label: t("nav.collections"), mega: "collections" },
-  { to: "/blog", label: t("nav.journal") },
-  { to: "/about", label: t("nav.about") },
-  { to: "/contact", label: t("nav.contact") },
-];
 
 function MegaPanel({ kind, onDone }: { kind: Mega; onDone: () => void }) {
+  const t = useSiteTranslation();
   const { productTypes, collections } = useTaxonomy();
   const items =
     kind === "products"
@@ -56,6 +50,15 @@ function MegaPanel({ kind, onDone }: { kind: Mega; onDone: () => void }) {
 }
 
 export function SiteHeader() {
+  const t = useSiteTranslation();
+  const nav: { to: StaticPublicTo; label: string; mega?: Mega }[] = [
+    { to: "/", label: t("nav.home") },
+    { to: "/products", label: t("nav.products"), mega: "products" },
+    { to: "/collections", label: t("nav.collections"), mega: "collections" },
+    { to: "/blog", label: t("nav.journal") },
+    { to: "/about", label: t("nav.about") },
+    { to: "/contact", label: t("nav.contact") },
+  ];
   const [open, setOpen] = useState(false);
   const [mega, setMega] = useState<Mega | null>(null);
   return (

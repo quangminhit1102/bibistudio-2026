@@ -1,9 +1,10 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
+import { siteLocalesPlugin } from "./scripts/site-locales-plugin.mjs";
 const siteDir = process.env.SITE_DIR ?? "site";
 export default defineConfig({
-  plugins: [react()],
+  plugins: [siteLocalesPlugin({ siteDir }), react()],
   resolve: {
     alias: {
       "@site": fileURLToPath(new URL(siteDir, import.meta.url)),

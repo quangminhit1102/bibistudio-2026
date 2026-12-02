@@ -1,11 +1,12 @@
+import type { StaticPublicTo } from "@/lib/locale-path";
 // src/components/ui/pagination.tsx
-import { Link } from "@tanstack/react-router";
-import { t } from "@/lib/messages";
+import { LocalizedLink as Link } from "@/components/localized-link";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 type PaginationProps = {
-  to: string;
+  to: StaticPublicTo;
   page: number;
   totalPages: number;
   search: (targetPage: number) => Record<string, unknown>;
@@ -34,6 +35,7 @@ const activeClass = "border-accent bg-accent text-white";
 const disabledClass = "cursor-not-allowed text-muted-foreground/40";
 
 export function Pagination({ to, page, totalPages, search }: PaginationProps) {
+  const t = useSiteTranslation();
   if (totalPages <= 1) return null;
 
   const link = (n: number, children: ReactNode, extraClass = "") => (

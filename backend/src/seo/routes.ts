@@ -3,6 +3,7 @@ import type { Pool, QueryOptions, QueryResult, QueryValues } from "mysql2/promis
 import { systemClock, type Clock } from "../config";
 import { buildSeoHead, type HeadModel, type SeoPage, type SeoSite } from "./model";
 import { resolveSeoPage } from "./resolve";
+import { resolveFoundationPath, withFoundationNoindex } from "./foundation-locale";
 import { renderSeoShell } from "./render";
 import { buildSitemapFiles, createSitemapCache, iterateSitemapEntries } from "./sitemap";
 
@@ -184,28 +185,62 @@ export function seoRoutes({
       res.status(400).type("html").send(shell);
       return;
     }
-    if (!pool) {
-      res.status(200).type("html").send(shell);
+    const foundation = site.foundationLocales
+      ? resolveFoundationPath(path, site.foundationLocales)
+      : { path, prefixed: false };
+    const effectivePath = foundation?.path ?? path;
+    const prefix =
+      site.foundationLocales &&
+      resolveFoundationPath(
+        path.split(/[?#]/, 1)[0].split("/", 2).join("/"),
+        site.foundationLocales,
+      );
+    const prefixed = foundation?.prefixed ?? (prefix?.prefixed || false);
+    if (prefixed) res.set("X-Robots-Tag", "noindex, follow");
+    const fallback = () => {
+      if (!prefixed) {
+        res.status(200).type("html").send(shell);
+        return;
+      }
+      try {
+        res
+          .status(200)
+          .type("html")
+          .send(
+            renderSeoShell(shell, withFoundationNoindex(missingHead(site, effectivePath), true)),
+          );
+      } catch {
+        res.status(503).type("html").send(shell);
+      }
+    };
+    if (!pool && (foundation || !prefixed)) {
+      fallback();
       return;
     }
     let page: SeoPage | null;
     try {
-      const reads = boundedReads(pool, performance.now() + requestBudgetMs);
-      page = await withinDeadline(resolveSeoPage(reads, path, site, clock));
+      if (!foundation) page = null;
+      else {
+        const reads = boundedReads(pool!, performance.now() + requestBudgetMs);
+        page = await withinDeadline(resolveSeoPage(reads, effectivePath, site, clock));
+      }
     } catch {
       console.warn("SEO render unavailable", "db");
-      res.status(200).type("html").send(shell);
+      fallback();
       return;
     }
     try {
-      const head = page ? buildSeoHead(site, page) : missingHead(site, path);
+      const head = withFoundationNoindex(
+        page ? buildSeoHead(site, page) : missingHead(site, effectivePath),
+        prefixed,
+      );
       res
         .status(page ? 200 : 404)
         .type("html")
         .send(renderSeoShell(shell, head));
     } catch {
       console.warn("SEO render unavailable", "shell");
-      res.status(200).type("html").send(shell);
+      fallback();
     }
   });
   return router;

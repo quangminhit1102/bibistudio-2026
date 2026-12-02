@@ -2,7 +2,7 @@
 // switch off for users who prefer reduced motion.
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { lensGeometry, type LensGeometry } from "@/lib/magnifier-geometry";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -157,6 +157,7 @@ export function FilmStrip({ children, header }: { children: ReactNode; header?: 
 
 /** Product image with a hover magnifier (desktop) and double-tap zoom (touch). */
 export function Magnifier({ src, alt, className = "", style }: { src: string; alt: string; className?: string; style?: CSSProperties }) {
+  const t = useSiteTranslation();
   const lensSize = 176;
   const [lens, setLens] = useState<LensGeometry | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);

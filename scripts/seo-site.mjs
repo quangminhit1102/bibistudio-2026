@@ -2,6 +2,7 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { defineMessages } from "../src/platform/site-contract.ts";
+import { foundationSnapshotMessages } from "../src/platform/seo-messages.ts";
 import { loadSiteConfig, loadSiteMessages } from "./site-html.mjs";
 import { buildContentImageOverrides, readCatalogueAssets } from "./generate-content-seed.mjs";
 import { root } from "./runtime.mjs";
@@ -43,7 +44,7 @@ export function makeSeoSite(siteConfig, messages, imageOverrides) {
     description: siteConfig.seo.description,
     locale: siteConfig.defaultLocale,
     titleSuffix: siteConfig.seo.titleSuffix,
-    messages: texts,
+    messages: foundationSnapshotMessages(texts),
     ...(siteConfig.seo.logo ? { logo: siteConfig.seo.logo } : {}),
     ...(siteConfig.seo.ogImage ? { ogImage: siteConfig.seo.ogImage } : {}),
     contactPoint: {
@@ -69,6 +70,10 @@ export function makeSeoSite(siteConfig, messages, imageOverrides) {
     ),
     notFound: { title: texts["notFound.metaTitle"], description: siteConfig.seo.description },
     imageOverrides,
+    foundationLocales: {
+      defaultLocale: siteConfig.defaultLocale,
+      locales: [...siteConfig.locales],
+    },
   });
 }
 

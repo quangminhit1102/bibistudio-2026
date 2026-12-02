@@ -9,23 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ApiTestRouteImport } from './routes/api-test'
-import { Route as ContactRouteImport } from './routes/contact'
+import { Route as Char123LocaleChar125RouteImport } from './routes/{-$locale}'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AdminCustomersRouteImport } from './routes/admin.customers'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
-import { Route as BlogIndexRouteImport } from './routes/blog.index'
-import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
-import { Route as CollectionsIndexRouteImport } from './routes/collections.index'
-import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
-import { Route as ProductsIndexRouteImport } from './routes/products.index'
-import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
+import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}.index'
+import { Route as Char123LocaleChar125AboutRouteImport } from './routes/{-$locale}.about'
+import { Route as Char123LocaleChar125ContactRouteImport } from './routes/{-$locale}.contact'
 import { Route as AdminAccountsIndexRouteImport } from './routes/admin.accounts.index'
 import { Route as AdminAccountsPermissionsRouteImport } from './routes/admin.accounts.permissions'
 import { Route as AdminAccountsRolesRouteImport } from './routes/admin.accounts.roles'
@@ -75,6 +70,12 @@ import { Route as AdminSettingsAppearanceRouteImport } from './routes/admin.sett
 import { Route as AdminSettingsGeneralRouteImport } from './routes/admin.settings.general'
 import { Route as AdminSettingsProfileRouteImport } from './routes/admin.settings.profile'
 import { Route as AdminSettingsSecurityRouteImport } from './routes/admin.settings.security'
+import { Route as Char123LocaleChar125BlogIndexRouteImport } from './routes/{-$locale}.blog.index'
+import { Route as Char123LocaleChar125BlogSlugRouteImport } from './routes/{-$locale}.blog.$slug'
+import { Route as Char123LocaleChar125CollectionsIndexRouteImport } from './routes/{-$locale}.collections.index'
+import { Route as Char123LocaleChar125CollectionsSlugRouteImport } from './routes/{-$locale}.collections.$slug'
+import { Route as Char123LocaleChar125ProductsIndexRouteImport } from './routes/{-$locale}.products.index'
+import { Route as Char123LocaleChar125ProductsSlugRouteImport } from './routes/{-$locale}.products.$slug'
 import { Route as AdminAccountsUsersIdRouteImport } from './routes/admin.accounts.users.$id'
 import { Route as AdminAnalyticsVisitorsIdRouteImport } from './routes/admin.analytics.visitors.$id'
 import { Route as AdminBookstoreBooksIdRouteImport } from './routes/admin.bookstore.books.$id'
@@ -90,16 +91,6 @@ import { Route as AdminBookstoreBooksIdEditRouteImport } from './routes/admin.bo
 import { Route as AdminContentPostsIdEditRouteImport } from './routes/admin.content.posts.$id.edit'
 import { Route as AdminSalesSlipsIdEditRouteImport } from './routes/admin.sales.slips.$id.edit'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AboutRoute = AboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -110,9 +101,9 @@ const ApiTestRoute = ApiTestRouteImport.update({
   path: '/api-test',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
+const Char123LocaleChar125Route = Char123LocaleChar125RouteImport.update({
+  id: '/{-$locale}',
+  path: '/{-$locale}',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -145,36 +136,24 @@ const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => AdminRoute,
 } as any)
-const BlogIndexRoute = BlogIndexRouteImport.update({
-  id: '/blog/',
-  path: '/blog/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogSlugRoute = BlogSlugRouteImport.update({
-  id: '/blog/$slug',
-  path: '/blog/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CollectionsIndexRoute = CollectionsIndexRouteImport.update({
-  id: '/collections/',
-  path: '/collections/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
-  id: '/collections/$slug',
-  path: '/collections/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProductsIndexRoute = ProductsIndexRouteImport.update({
-  id: '/products/',
-  path: '/products/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProductsSlugRoute = ProductsSlugRouteImport.update({
-  id: '/products/$slug',
-  path: '/products/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const Char123LocaleChar125IndexRoute =
+  Char123LocaleChar125IndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
+const Char123LocaleChar125AboutRoute =
+  Char123LocaleChar125AboutRouteImport.update({
+    id: '/about',
+    path: '/about',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
+const Char123LocaleChar125ContactRoute =
+  Char123LocaleChar125ContactRouteImport.update({
+    id: '/contact',
+    path: '/contact',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
 const AdminAccountsIndexRoute = AdminAccountsIndexRouteImport.update({
   id: '/accounts/',
   path: '/accounts/',
@@ -425,6 +404,42 @@ const AdminSettingsSecurityRoute = AdminSettingsSecurityRouteImport.update({
   path: '/settings/security',
   getParentRoute: () => AdminRoute,
 } as any)
+const Char123LocaleChar125BlogIndexRoute =
+  Char123LocaleChar125BlogIndexRouteImport.update({
+    id: '/blog/',
+    path: '/blog/',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
+const Char123LocaleChar125BlogSlugRoute =
+  Char123LocaleChar125BlogSlugRouteImport.update({
+    id: '/blog/$slug',
+    path: '/blog/$slug',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
+const Char123LocaleChar125CollectionsIndexRoute =
+  Char123LocaleChar125CollectionsIndexRouteImport.update({
+    id: '/collections/',
+    path: '/collections/',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
+const Char123LocaleChar125CollectionsSlugRoute =
+  Char123LocaleChar125CollectionsSlugRouteImport.update({
+    id: '/collections/$slug',
+    path: '/collections/$slug',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
+const Char123LocaleChar125ProductsIndexRoute =
+  Char123LocaleChar125ProductsIndexRouteImport.update({
+    id: '/products/',
+    path: '/products/',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
+const Char123LocaleChar125ProductsSlugRoute =
+  Char123LocaleChar125ProductsSlugRouteImport.update({
+    id: '/products/$slug',
+    path: '/products/$slug',
+    getParentRoute: () => Char123LocaleChar125Route,
+  } as any)
 const AdminAccountsUsersIdRoute = AdminAccountsUsersIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -500,23 +515,18 @@ const AdminSalesSlipsIdEditRoute = AdminSalesSlipsIdEditRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/api-test': typeof ApiTestRoute
-  '/contact': typeof ContactRoute
+  '/{-$locale}': typeof Char123LocaleChar125RouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/customers': typeof AdminCustomersRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
-  '/blog/$slug': typeof BlogSlugRoute
-  '/collections/$slug': typeof CollectionsSlugRoute
-  '/products/$slug': typeof ProductsSlugRoute
+  '/{-$locale}/about': typeof Char123LocaleChar125AboutRoute
+  '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
   '/admin/': typeof AdminIndexRoute
-  '/blog/': typeof BlogIndexRoute
-  '/collections/': typeof CollectionsIndexRoute
-  '/products/': typeof ProductsIndexRoute
+  '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/admin/accounts/permissions': typeof AdminAccountsPermissionsRoute
   '/admin/accounts/roles': typeof AdminAccountsRolesRoute
   '/admin/accounts/users': typeof AdminAccountsUsersRouteWithChildren
@@ -558,6 +568,9 @@ export interface FileRoutesByFullPath {
   '/admin/settings/general': typeof AdminSettingsGeneralRoute
   '/admin/settings/profile': typeof AdminSettingsProfileRoute
   '/admin/settings/security': typeof AdminSettingsSecurityRoute
+  '/{-$locale}/blog/$slug': typeof Char123LocaleChar125BlogSlugRoute
+  '/{-$locale}/collections/$slug': typeof Char123LocaleChar125CollectionsSlugRoute
+  '/{-$locale}/products/$slug': typeof Char123LocaleChar125ProductsSlugRoute
   '/admin/accounts/': typeof AdminAccountsIndexRoute
   '/admin/analytics/': typeof AdminAnalyticsIndexRoute
   '/admin/bookstore/': typeof AdminBookstoreIndexRoute
@@ -566,6 +579,9 @@ export interface FileRoutesByFullPath {
   '/admin/products/': typeof AdminProductsIndexRoute
   '/admin/sales/': typeof AdminSalesIndexRoute
   '/admin/settings/': typeof AdminSettingsIndexRoute
+  '/{-$locale}/blog/': typeof Char123LocaleChar125BlogIndexRoute
+  '/{-$locale}/collections/': typeof Char123LocaleChar125CollectionsIndexRoute
+  '/{-$locale}/products/': typeof Char123LocaleChar125ProductsIndexRoute
   '/admin/accounts/users/$id': typeof AdminAccountsUsersIdRoute
   '/admin/analytics/visitors/$id': typeof AdminAnalyticsVisitorsIdRoute
   '/admin/bookstore/books/$id': typeof AdminBookstoreBooksIdRouteWithChildren
@@ -582,22 +598,16 @@ export interface FileRoutesByFullPath {
   '/admin/sales/slips/$id/edit': typeof AdminSalesSlipsIdEditRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/api-test': typeof ApiTestRoute
-  '/contact': typeof ContactRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/customers': typeof AdminCustomersRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
-  '/blog/$slug': typeof BlogSlugRoute
-  '/collections/$slug': typeof CollectionsSlugRoute
-  '/products/$slug': typeof ProductsSlugRoute
+  '/{-$locale}/about': typeof Char123LocaleChar125AboutRoute
+  '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
   '/admin': typeof AdminIndexRoute
-  '/blog': typeof BlogIndexRoute
-  '/collections': typeof CollectionsIndexRoute
-  '/products': typeof ProductsIndexRoute
+  '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/admin/accounts/permissions': typeof AdminAccountsPermissionsRoute
   '/admin/accounts/roles': typeof AdminAccountsRolesRoute
   '/admin/accounts/users': typeof AdminAccountsUsersRouteWithChildren
@@ -639,6 +649,9 @@ export interface FileRoutesByTo {
   '/admin/settings/general': typeof AdminSettingsGeneralRoute
   '/admin/settings/profile': typeof AdminSettingsProfileRoute
   '/admin/settings/security': typeof AdminSettingsSecurityRoute
+  '/{-$locale}/blog/$slug': typeof Char123LocaleChar125BlogSlugRoute
+  '/{-$locale}/collections/$slug': typeof Char123LocaleChar125CollectionsSlugRoute
+  '/{-$locale}/products/$slug': typeof Char123LocaleChar125ProductsSlugRoute
   '/admin/accounts': typeof AdminAccountsIndexRoute
   '/admin/analytics': typeof AdminAnalyticsIndexRoute
   '/admin/bookstore': typeof AdminBookstoreIndexRoute
@@ -647,6 +660,9 @@ export interface FileRoutesByTo {
   '/admin/products': typeof AdminProductsIndexRoute
   '/admin/sales': typeof AdminSalesIndexRoute
   '/admin/settings': typeof AdminSettingsIndexRoute
+  '/{-$locale}/blog': typeof Char123LocaleChar125BlogIndexRoute
+  '/{-$locale}/collections': typeof Char123LocaleChar125CollectionsIndexRoute
+  '/{-$locale}/products': typeof Char123LocaleChar125ProductsIndexRoute
   '/admin/accounts/users/$id': typeof AdminAccountsUsersIdRoute
   '/admin/analytics/visitors/$id': typeof AdminAnalyticsVisitorsIdRoute
   '/admin/bookstore/books/$id': typeof AdminBookstoreBooksIdRouteWithChildren
@@ -664,23 +680,18 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/api-test': typeof ApiTestRoute
-  '/contact': typeof ContactRoute
+  '/{-$locale}': typeof Char123LocaleChar125RouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/customers': typeof AdminCustomersRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
-  '/blog/$slug': typeof BlogSlugRoute
-  '/collections/$slug': typeof CollectionsSlugRoute
-  '/products/$slug': typeof ProductsSlugRoute
+  '/{-$locale}/about': typeof Char123LocaleChar125AboutRoute
+  '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
   '/admin/': typeof AdminIndexRoute
-  '/blog/': typeof BlogIndexRoute
-  '/collections/': typeof CollectionsIndexRoute
-  '/products/': typeof ProductsIndexRoute
+  '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/admin/accounts/permissions': typeof AdminAccountsPermissionsRoute
   '/admin/accounts/roles': typeof AdminAccountsRolesRoute
   '/admin/accounts/users': typeof AdminAccountsUsersRouteWithChildren
@@ -722,6 +733,9 @@ export interface FileRoutesById {
   '/admin/settings/general': typeof AdminSettingsGeneralRoute
   '/admin/settings/profile': typeof AdminSettingsProfileRoute
   '/admin/settings/security': typeof AdminSettingsSecurityRoute
+  '/{-$locale}/blog/$slug': typeof Char123LocaleChar125BlogSlugRoute
+  '/{-$locale}/collections/$slug': typeof Char123LocaleChar125CollectionsSlugRoute
+  '/{-$locale}/products/$slug': typeof Char123LocaleChar125ProductsSlugRoute
   '/admin/accounts/': typeof AdminAccountsIndexRoute
   '/admin/analytics/': typeof AdminAnalyticsIndexRoute
   '/admin/bookstore/': typeof AdminBookstoreIndexRoute
@@ -730,6 +744,9 @@ export interface FileRoutesById {
   '/admin/products/': typeof AdminProductsIndexRoute
   '/admin/sales/': typeof AdminSalesIndexRoute
   '/admin/settings/': typeof AdminSettingsIndexRoute
+  '/{-$locale}/blog/': typeof Char123LocaleChar125BlogIndexRoute
+  '/{-$locale}/collections/': typeof Char123LocaleChar125CollectionsIndexRoute
+  '/{-$locale}/products/': typeof Char123LocaleChar125ProductsIndexRoute
   '/admin/accounts/users/$id': typeof AdminAccountsUsersIdRoute
   '/admin/analytics/visitors/$id': typeof AdminAnalyticsVisitorsIdRoute
   '/admin/bookstore/books/$id': typeof AdminBookstoreBooksIdRouteWithChildren
@@ -748,23 +765,18 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/about'
     | '/admin'
     | '/api-test'
-    | '/contact'
+    | '/{-$locale}'
     | '/admin/audit-logs'
     | '/admin/customers'
     | '/admin/dashboard'
     | '/admin/login'
     | '/admin/notifications'
-    | '/blog/$slug'
-    | '/collections/$slug'
-    | '/products/$slug'
+    | '/{-$locale}/about'
+    | '/{-$locale}/contact'
     | '/admin/'
-    | '/blog/'
-    | '/collections/'
-    | '/products/'
+    | '/{-$locale}/'
     | '/admin/accounts/permissions'
     | '/admin/accounts/roles'
     | '/admin/accounts/users'
@@ -806,6 +818,9 @@ export interface FileRouteTypes {
     | '/admin/settings/general'
     | '/admin/settings/profile'
     | '/admin/settings/security'
+    | '/{-$locale}/blog/$slug'
+    | '/{-$locale}/collections/$slug'
+    | '/{-$locale}/products/$slug'
     | '/admin/accounts/'
     | '/admin/analytics/'
     | '/admin/bookstore/'
@@ -814,6 +829,9 @@ export interface FileRouteTypes {
     | '/admin/products/'
     | '/admin/sales/'
     | '/admin/settings/'
+    | '/{-$locale}/blog/'
+    | '/{-$locale}/collections/'
+    | '/{-$locale}/products/'
     | '/admin/accounts/users/$id'
     | '/admin/analytics/visitors/$id'
     | '/admin/bookstore/books/$id'
@@ -830,22 +848,16 @@ export interface FileRouteTypes {
     | '/admin/sales/slips/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/about'
     | '/api-test'
-    | '/contact'
     | '/admin/audit-logs'
     | '/admin/customers'
     | '/admin/dashboard'
     | '/admin/login'
     | '/admin/notifications'
-    | '/blog/$slug'
-    | '/collections/$slug'
-    | '/products/$slug'
+    | '/{-$locale}/about'
+    | '/{-$locale}/contact'
     | '/admin'
-    | '/blog'
-    | '/collections'
-    | '/products'
+    | '/{-$locale}'
     | '/admin/accounts/permissions'
     | '/admin/accounts/roles'
     | '/admin/accounts/users'
@@ -887,6 +899,9 @@ export interface FileRouteTypes {
     | '/admin/settings/general'
     | '/admin/settings/profile'
     | '/admin/settings/security'
+    | '/{-$locale}/blog/$slug'
+    | '/{-$locale}/collections/$slug'
+    | '/{-$locale}/products/$slug'
     | '/admin/accounts'
     | '/admin/analytics'
     | '/admin/bookstore'
@@ -895,6 +910,9 @@ export interface FileRouteTypes {
     | '/admin/products'
     | '/admin/sales'
     | '/admin/settings'
+    | '/{-$locale}/blog'
+    | '/{-$locale}/collections'
+    | '/{-$locale}/products'
     | '/admin/accounts/users/$id'
     | '/admin/analytics/visitors/$id'
     | '/admin/bookstore/books/$id'
@@ -911,23 +929,18 @@ export interface FileRouteTypes {
     | '/admin/sales/slips/$id/edit'
   id:
     | '__root__'
-    | '/'
-    | '/about'
     | '/admin'
     | '/api-test'
-    | '/contact'
+    | '/{-$locale}'
     | '/admin/audit-logs'
     | '/admin/customers'
     | '/admin/dashboard'
     | '/admin/login'
     | '/admin/notifications'
-    | '/blog/$slug'
-    | '/collections/$slug'
-    | '/products/$slug'
+    | '/{-$locale}/about'
+    | '/{-$locale}/contact'
     | '/admin/'
-    | '/blog/'
-    | '/collections/'
-    | '/products/'
+    | '/{-$locale}/'
     | '/admin/accounts/permissions'
     | '/admin/accounts/roles'
     | '/admin/accounts/users'
@@ -969,6 +982,9 @@ export interface FileRouteTypes {
     | '/admin/settings/general'
     | '/admin/settings/profile'
     | '/admin/settings/security'
+    | '/{-$locale}/blog/$slug'
+    | '/{-$locale}/collections/$slug'
+    | '/{-$locale}/products/$slug'
     | '/admin/accounts/'
     | '/admin/analytics/'
     | '/admin/bookstore/'
@@ -977,6 +993,9 @@ export interface FileRouteTypes {
     | '/admin/products/'
     | '/admin/sales/'
     | '/admin/settings/'
+    | '/{-$locale}/blog/'
+    | '/{-$locale}/collections/'
+    | '/{-$locale}/products/'
     | '/admin/accounts/users/$id'
     | '/admin/analytics/visitors/$id'
     | '/admin/bookstore/books/$id'
@@ -994,35 +1013,13 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   ApiTestRoute: typeof ApiTestRoute
-  ContactRoute: typeof ContactRoute
-  BlogSlugRoute: typeof BlogSlugRoute
-  CollectionsSlugRoute: typeof CollectionsSlugRoute
-  ProductsSlugRoute: typeof ProductsSlugRoute
-  BlogIndexRoute: typeof BlogIndexRoute
-  CollectionsIndexRoute: typeof CollectionsIndexRoute
-  ProductsIndexRoute: typeof ProductsIndexRoute
+  Char123LocaleChar125Route: typeof Char123LocaleChar125RouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/about': {
-      id: '/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof AboutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin': {
       id: '/admin'
       path: '/admin'
@@ -1037,11 +1034,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTestRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
+    '/{-$locale}': {
+      id: '/{-$locale}'
+      path: '/{-$locale}'
+      fullPath: '/{-$locale}'
+      preLoaderRoute: typeof Char123LocaleChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -1086,47 +1083,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNotificationsRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/blog/': {
-      id: '/blog/'
-      path: '/blog'
-      fullPath: '/blog/'
-      preLoaderRoute: typeof BlogIndexRouteImport
-      parentRoute: typeof rootRouteImport
+    '/{-$locale}/': {
+      id: '/{-$locale}/'
+      path: '/'
+      fullPath: '/{-$locale}/'
+      preLoaderRoute: typeof Char123LocaleChar125IndexRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
     }
-    '/blog/$slug': {
-      id: '/blog/$slug'
-      path: '/blog/$slug'
-      fullPath: '/blog/$slug'
-      preLoaderRoute: typeof BlogSlugRouteImport
-      parentRoute: typeof rootRouteImport
+    '/{-$locale}/about': {
+      id: '/{-$locale}/about'
+      path: '/about'
+      fullPath: '/{-$locale}/about'
+      preLoaderRoute: typeof Char123LocaleChar125AboutRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
     }
-    '/collections/': {
-      id: '/collections/'
-      path: '/collections'
-      fullPath: '/collections/'
-      preLoaderRoute: typeof CollectionsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/collections/$slug': {
-      id: '/collections/$slug'
-      path: '/collections/$slug'
-      fullPath: '/collections/$slug'
-      preLoaderRoute: typeof CollectionsSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/products/': {
-      id: '/products/'
-      path: '/products'
-      fullPath: '/products/'
-      preLoaderRoute: typeof ProductsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/products/$slug': {
-      id: '/products/$slug'
-      path: '/products/$slug'
-      fullPath: '/products/$slug'
-      preLoaderRoute: typeof ProductsSlugRouteImport
-      parentRoute: typeof rootRouteImport
+    '/{-$locale}/contact': {
+      id: '/{-$locale}/contact'
+      path: '/contact'
+      fullPath: '/{-$locale}/contact'
+      preLoaderRoute: typeof Char123LocaleChar125ContactRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
     }
     '/admin/accounts/': {
       id: '/admin/accounts/'
@@ -1470,6 +1446,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/settings/security'
       preLoaderRoute: typeof AdminSettingsSecurityRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/{-$locale}/blog/': {
+      id: '/{-$locale}/blog/'
+      path: '/blog'
+      fullPath: '/{-$locale}/blog/'
+      preLoaderRoute: typeof Char123LocaleChar125BlogIndexRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
+    }
+    '/{-$locale}/blog/$slug': {
+      id: '/{-$locale}/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/{-$locale}/blog/$slug'
+      preLoaderRoute: typeof Char123LocaleChar125BlogSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
+    }
+    '/{-$locale}/collections/': {
+      id: '/{-$locale}/collections/'
+      path: '/collections'
+      fullPath: '/{-$locale}/collections/'
+      preLoaderRoute: typeof Char123LocaleChar125CollectionsIndexRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
+    }
+    '/{-$locale}/collections/$slug': {
+      id: '/{-$locale}/collections/$slug'
+      path: '/collections/$slug'
+      fullPath: '/{-$locale}/collections/$slug'
+      preLoaderRoute: typeof Char123LocaleChar125CollectionsSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
+    }
+    '/{-$locale}/products/': {
+      id: '/{-$locale}/products/'
+      path: '/products'
+      fullPath: '/{-$locale}/products/'
+      preLoaderRoute: typeof Char123LocaleChar125ProductsIndexRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
+    }
+    '/{-$locale}/products/$slug': {
+      id: '/{-$locale}/products/$slug'
+      path: '/products/$slug'
+      fullPath: '/{-$locale}/products/$slug'
+      preLoaderRoute: typeof Char123LocaleChar125ProductsSlugRouteImport
+      parentRoute: typeof Char123LocaleChar125Route
     }
     '/admin/accounts/users/$id': {
       id: '/admin/accounts/users/$id'
@@ -1834,18 +1852,40 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface Char123LocaleChar125RouteChildren {
+  Char123LocaleChar125AboutRoute: typeof Char123LocaleChar125AboutRoute
+  Char123LocaleChar125ContactRoute: typeof Char123LocaleChar125ContactRoute
+  Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
+  Char123LocaleChar125BlogSlugRoute: typeof Char123LocaleChar125BlogSlugRoute
+  Char123LocaleChar125CollectionsSlugRoute: typeof Char123LocaleChar125CollectionsSlugRoute
+  Char123LocaleChar125ProductsSlugRoute: typeof Char123LocaleChar125ProductsSlugRoute
+  Char123LocaleChar125BlogIndexRoute: typeof Char123LocaleChar125BlogIndexRoute
+  Char123LocaleChar125CollectionsIndexRoute: typeof Char123LocaleChar125CollectionsIndexRoute
+  Char123LocaleChar125ProductsIndexRoute: typeof Char123LocaleChar125ProductsIndexRoute
+}
+
+const Char123LocaleChar125RouteChildren: Char123LocaleChar125RouteChildren = {
+  Char123LocaleChar125AboutRoute: Char123LocaleChar125AboutRoute,
+  Char123LocaleChar125ContactRoute: Char123LocaleChar125ContactRoute,
+  Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
+  Char123LocaleChar125BlogSlugRoute: Char123LocaleChar125BlogSlugRoute,
+  Char123LocaleChar125CollectionsSlugRoute:
+    Char123LocaleChar125CollectionsSlugRoute,
+  Char123LocaleChar125ProductsSlugRoute: Char123LocaleChar125ProductsSlugRoute,
+  Char123LocaleChar125BlogIndexRoute: Char123LocaleChar125BlogIndexRoute,
+  Char123LocaleChar125CollectionsIndexRoute:
+    Char123LocaleChar125CollectionsIndexRoute,
+  Char123LocaleChar125ProductsIndexRoute:
+    Char123LocaleChar125ProductsIndexRoute,
+}
+
+const Char123LocaleChar125RouteWithChildren =
+  Char123LocaleChar125Route._addFileChildren(Char123LocaleChar125RouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   ApiTestRoute: ApiTestRoute,
-  ContactRoute: ContactRoute,
-  BlogSlugRoute: BlogSlugRoute,
-  CollectionsSlugRoute: CollectionsSlugRoute,
-  ProductsSlugRoute: ProductsSlugRoute,
-  BlogIndexRoute: BlogIndexRoute,
-  CollectionsIndexRoute: CollectionsIndexRoute,
-  ProductsIndexRoute: ProductsIndexRoute,
+  Char123LocaleChar125Route: Char123LocaleChar125RouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

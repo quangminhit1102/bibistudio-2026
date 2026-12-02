@@ -1,4 +1,6 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
+import { i18nFor, translatorFor } from "@/lib/i18n";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { CatalogueCard, CatalogueGrid, productTransitionName } from "@/components/catalogue-card";
 import { ProductGallery, Slider } from "@/components/product-gallery";
@@ -17,8 +19,8 @@ import {
 import { findPublicProduct, getPublicProducts, pickSource } from "@/lib/content-api";
 import { attributeRows } from "@/lib/catalogue-attributes";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { productHead, typeHead, notFoundHead } from "@/lib/seo";
-import { t } from "@/lib/messages";
+import { withFoundationRouteNoindex, productHead, typeHead, notFoundHead } from "@/lib/seo";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 
@@ -36,7 +38,7 @@ function relatedFromList(product: Product, list: Product[], n = 8): Product[] {
 }
 
 // /products/<type-slug> → listing by product type; /products/<product-slug> → product detail.
-export const Route = createFileRoute("/products/$slug")({
+export const Route = createFileRoute("/{-$locale}/products/$slug")({
   loader: async ({ params }) => {
     // The type list decides what this URL is. A slug that is not a type in the list at hand
     // is most likely a product, so its detail is requested alongside the lists.
@@ -67,17 +69,25 @@ export const Route = createFileRoute("/products/$slug")({
       : relatedProducts(product, 8);
     return { kind: "product" as const, product, related, seo: source.value };
   },
-  head: ({ loaderData, params }) =>
-    !loaderData
-      ? notFoundHead("/products/" + encodeURIComponent(params.slug))
-      : loaderData.kind === "type"
-        ? typeHead(loaderData.typeId, loaderData.products)
-        : productHead(loaderData.product, loaderData.seo),
+  head: ({ loaderData, params, match: { context } }) =>
+    withFoundationRouteNoindex(
+      !loaderData
+        ? notFoundHead(
+            "/products/" + encodeURIComponent(params.slug),
+            undefined,
+            translatorFor(i18nFor(context)),
+          )
+        : loaderData.kind === "type"
+          ? typeHead(loaderData.typeId, loaderData.products, translatorFor(i18nFor(context)))
+          : productHead(loaderData.product, loaderData.seo, translatorFor(i18nFor(context))),
+      context.locale,
+    ),
   notFoundComponent: ProductNotFound,
   component: ProductRoute,
 });
 
 function ProductNotFound() {
+  const t = useSiteTranslation();
   return (
     <PageShell>
       <PageIntro
@@ -115,6 +125,7 @@ function ProductContent() {
 }
 
 function TypeListing({ typeId, products }: { typeId: string; products: Product[] }) {
+  const t = useSiteTranslation();
   useTaxonomy();
   const type = getProductType(typeId);
   return (
@@ -129,6 +140,7 @@ function TypeListing({ typeId, products }: { typeId: string; products: Product[]
 }
 
 function ProductDetail({ product, related }: { product: Product; related: Product[] }) {
+  const t = useSiteTranslation();
   const p = product;
   useTaxonomy();
   const type = getProductType(p.productType);

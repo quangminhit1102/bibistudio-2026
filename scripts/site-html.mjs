@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { defineMessages } from "../src/platform/site-contract.ts";
+import { materializeSiteMessages } from "../src/platform/site-contract.ts";
+import { readSiteLocales } from "./site-locales.mjs";
 
 const escapeHtml = (value) =>
   String(value)
@@ -37,11 +38,12 @@ export function renderSiteHtml(html, site) {
 }
 
 /** Files the core imports from every site, besides its two configs. */
-const siteFiles = ["messages/vi.ts", "pages/home.tsx", "pages/about.tsx", "pages/contact.tsx"];
+const siteFiles = ["pages/home.tsx", "pages/about.tsx", "pages/contact.tsx"];
 
 export async function loadSiteMessages(siteDir = process.env.SITE_DIR ?? "site") {
-  const module = await import(pathToFileURL(resolve(siteDir, "messages/vi.ts")).href);
-  return defineMessages(module.default);
+  const config = await loadSiteConfig(siteDir);
+  const resources = await readSiteLocales(siteDir, config);
+  return materializeSiteMessages(resources[config.defaultLocale], config);
 }
 
 export async function loadSiteConfig(siteDir = process.env.SITE_DIR ?? "site") {
@@ -53,10 +55,12 @@ export async function loadSiteConfig(siteDir = process.env.SITE_DIR ?? "site") {
     const path = resolve(siteDir, name);
     if (!existsSync(path)) throw new Error(`Site file not found: ${path}`);
   }
-  const load = async (path) => (await import(pathToFileURL(path).href)).default;
+  const load = async (path) =>
+    (await import(pathToFileURL(path).href + "?v=" + (await stat(path)).mtimeMs)).default;
   // The cPanel build does not type-check the site, so its texts are checked here.
-  await loadSiteMessages(siteDir);
-  return load(file);
+  const config = await load(file);
+  await readSiteLocales(siteDir, config);
+  return config;
 }
 
 /** Vite plugin: renders the HTML entry with the active site's values. */

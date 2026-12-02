@@ -2,10 +2,11 @@ import { Phone } from "lucide-react";
 import { useState } from "react";
 import { socialLink, telHref } from "@/lib/site-contact";
 import { site } from "@/platform/site";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 /** Phone-only bar pinned to the bottom of a product page; replaces the floating contact buttons there. */
 export function ProductContactBar({ name }: { name: string }) {
+  const t = useSiteTranslation();
   const message = t("productBar.message", { name });
   const zalo = socialLink(site, "zalo");
   const messenger = socialLink(site, "messenger");

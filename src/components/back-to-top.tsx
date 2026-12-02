@@ -1,8 +1,9 @@
 import { ArrowUp } from "lucide-react";
 import { useEffect, useState } from "react";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export function BackToTop() {
+  const t = useSiteTranslation();
   const [show, setShow] = useState(false);
   useEffect(() => {
     const on = () => setShow(window.scrollY > 1200);

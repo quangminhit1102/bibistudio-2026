@@ -1,3 +1,4 @@
+import { i18nFor, translatorFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
@@ -8,28 +9,33 @@ import { getAllProducts, tx, type Product } from "@/data/catalogue";
 import { loadTaxonomy, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
-import { staticHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 const PAGE = 12;
 
-export const Route = createFileRoute("/products/")({
+export const Route = createFileRoute("/{-$locale}/products/")({
   loader: async () => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
-  head: ({ loaderData }) => staticHead("/products", loaderData?.products),
+  head: ({ loaderData, match: { context } }) =>
+    withFoundationRouteNoindex(
+      staticHead(
+        "/products",
+        loaderData?.products,
+        undefined,
+        undefined,
+        translatorFor(i18nFor(context)),
+      ),
+      context.locale,
+    ),
   component: ProductsPage,
 });
 
 type Sort = "newest" | "collection" | "name";
-const sorts: { id: Sort; label: string }[] = [
-  { id: "newest", label: t("products.sortNewest") },
-  { id: "collection", label: t("products.sortCollection") },
-  { id: "name", label: t("products.sortName") },
-];
 
 function Pill({
   active,
@@ -64,6 +70,12 @@ function ProductsPage() {
 }
 
 function ProductsContent() {
+  const t = useSiteTranslation();
+  const sorts: { id: Sort; label: string }[] = [
+    { id: "newest", label: t("products.sortNewest") },
+    { id: "collection", label: t("products.sortCollection") },
+    { id: "name", label: t("products.sortName") },
+  ];
   const { products }: { products: Product[] } = Route.useLoaderData();
   const { productTypes, collections } = useTaxonomy();
   const [type, setType] = useState(ALL);

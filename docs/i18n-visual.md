@@ -1,0 +1,46 @@
+# Vietnamese output baseline
+
+Use a clean committed source worktree, its packaged release, and a loopback-only isolated SEO server (see `tests/e2e/helpers/seo-server.mjs`). Seed the isolated DB from that release's `backend/content-seed.json`, use its frontend/media and SEO snapshot, and set the fixture clock to `2026-11-29T12:00:00.000Z`. Never point the fixture at production. The generated identity hashes the seed input, not arbitrary live database contents; an edited database is not the same fixture.
+
+Generate provenance before capture; no hand-written manifest is needed:
+
+```sh
+node scripts/i18n-visual.mjs fixture --artifact /absolute/packaged-release --source-root /absolute/clean-source --out /persistent/fixture.json
+node scripts/i18n-visual.mjs capture --base-url http://127.0.0.1:PORT --out /persistent/baseline --source-root /absolute/clean-source --fixture-manifest /persistent/fixture.json --font-manifest /persistent/original-baseline/manifest.json
+node scripts/i18n-visual.mjs compare --baseline /persistent/baseline --candidate /persistent/candidate --out /persistent/comparison --replacements /persistent/identities.json --baseline-errors /persistent/independent-main
+```
+
+`--source-root` defaults to the current directory. Artifact source SHA must match its clean source root. `fixture` derives seed/media hashes and the source SHA from the packaged artifact and writes the requested file. Keep it with the raw capture. Only the exact legacy home transition-error pair may use `--baseline-errors`; that capture must be independent and pinned to the baseline's SHA and environment.
+
+Media identity preserves the original baseline's sorted `(relativePath, sha256)` entries for `avif|webp|jpg|png|svg|woff|woff2` files. Do not change this extension selection for a candidate alone; expanding it requires a new baseline/control pair.
+
+Bundled head assets must start at `/assets/`, not another origin or a nested prefix. Full tag text (including inline script content and every attribute) is compared after replacing only an unambiguous eight-character Vite filename hash with `BUILDHASH`. Hashes containing hyphens remain literal: without a bundle naming manifest, a suffix such as `-y-123456` cannot safely be distinguished from part of the basename. This conservative rule can require an explicit removal/addition declaration for a renamed hash, but cannot merge unrelated basenames. New asset tags are retained in the manifest. A missing or changed old tag fails unless its exact normalized tag is explicitly listed in a JSON array supplied with `--asset-removals FILE`; retain that declaration with the evidence. Never declare a stylesheet removal merely to hide changed attributes.
+
+Vite's dynamic `modulepreload as="script"` links follow the same full-tag rule. To classify their absolute same-origin URLs as bundled assets, enumerate each complete URL → unchanged `/assets/...` pathname in the relevant side's identity file: `--replacements FILE` for baseline, `--candidate-replacements FILE` for candidate. The comparator verifies every entry against that capture's `baseUrl`, rejects nested paths, query/fragment/credential additions and path changes, and retains both identity maps. It never strips an origin implicitly. Replacements apply only to the `src`/`href` value of valid bundled asset nodes, not other attributes, metadata, favicons, inline script content or response/body text. Unknown/foreign origins, `as="style"`, extra attributes and undeclared removed tags remain failures.
+
+Both replacement JSON files accept only complete capture-origin HTTP(S) asset URLs mapped to their exact unchanged `/assets/*.js|css` pathname. Every other entry is rejected, including filename renames, relative paths, image URLs, foreign origins and release identifiers. The eight-character Vite filename hash is handled only inside valid asset nodes. A renamed bundle basename requires an explicit retained removal/addition declaration, not an identity rewrite. Non-asset metadata and all response/body text remain literal.
+
+Bundled `/assets/*.js` module scripts and modulepreload links, and `/assets/*.css` stylesheet links, are declared transport nodes: adding i18next chunks is allowed. `head-assets.json` and `comparison.json` retain normalized old/new tags plus additions/removals separately. All other head nodes are compared exactly as an order-insensitive collection, including their internal text/attributes. Formatting-only whitespace between head nodes is excluded; title/description/JSON-LD, external font stylesheets, preloads, canonicals and rendered DOM are not exempt. Response bodies remain literal. Client heads are compared when captured.
+
+Captures retain original bytes, screenshots and errors. A self-comparison is a harness sanity check, not cross-render determinism or feature parity. Finite CSS effects settle naturally; infinite motion and application timers are not disabled.
+
+Head parsing fails closed if HTML parser repair puts any supplied head content into the body (for example stray prose or a `<p>` followed by a script). Such content is never silently dropped from comparison. The old general-purpose string identity replacement API has been removed; all comparison identity entries use the strict asset-source policy above.
+
+## Repeatable font and origin inputs
+
+Screenshots use a screenshot-only `caret-color: transparent` stylesheet to omit only the native blinking insertion cursor. It follows browser wall-clock blinking even with the application clock paused. The pinned-font independent run exposed this separately: 36 pixels at x=88, y=28–63 in the mobile search input, with identical DOM. The original baseline's caret was already absent. Playwright's `caret: "hide"` was rejected because it leaves empty inline style attributes on inputs; the screenshot-only stylesheet leaves the DOM byte-identical. Application animations remain `allow`, and focus, DOM, styles, timers and effect settlement are unchanged.
+
+`--font-manifest` is required. Supply the original baseline capture's manifest and keep its adjacent `resources/` directory. The capture replays its successful cross-origin stylesheet/font responses, verifying each content-addressed body before starting Chromium. Missing requests abort and are retained as resource errors; there is no live-font fallback. Local application CSS and assets are never replayed. The capture retains the source manifest path and a sorted URL/body-hash identity in `fontFixture`; response bytes are archived again normally. This pins test inputs, not application rendering, timers, CSS or screenshots.
+
+The unchanged main build initially differed in four states because the same Google Fonts stylesheet URL intermittently returned two different CSS/font variants. `document.fonts.ready` cannot make different font bytes equivalent. Replaying only those two archived variants reproduced each original screenshot exactly:
+
+| Route / viewport                                         | Changed pixels | Region                                   |
+| -------------------------------------------------------- | -------------: | ---------------------------------------- |
+| `/products/notebooks`, 1440×1000                         |            310 | Header text, eyebrow, card labels        |
+| `/collections`, 412×823                                  |            130 | Header text and eyebrow                  |
+| `/blog/5-thoi-quen-viet-tay-de-song-cham-hon`, 1440×1000 |           1556 | Header, article heading and small labels |
+| `/about`, 412×823                                        |            151 | Header and small section labels          |
+
+The original baseline used only the `ef8c7197…` stylesheet and is preserved. The independent control also archived `c10fda68…`, using different font URLs and bytes. Extra frames and 100 ms of virtual time did not change the pixels. Two more live same-build captures reproduced 371 differing pixels in two states; the changing route set reflects the changing external response, not a deterministic application difference. Evidence is under `/home/ubuntu/repos/seo-audit-artifacts/i18n/pr1/` in `diagnostic-diffs/`, `diagnostic-crops/`, `same-build-font-counterfactual/` and `same-build-repro-comparison/`.
+
+Independent loopback servers may use different ports. Enumerate each side's **complete observed asset URL** to its unchanged pathname (for example `http://127.0.0.1:45679/assets/lazy-12345678.js` → `/assets/lazy-12345678.js`) using that side's identity file. Retain the JSON; only a valid bundled node's source attribute can use it. Mapping one origin directly to another is rejected. Do not normalize an entire origin, turn foreign-origin tags into bundled `/assets/` tags, or rewrite DOM/routes. Same-origin capture on a fixed port is another valid option.

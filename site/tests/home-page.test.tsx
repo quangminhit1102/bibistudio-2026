@@ -7,7 +7,7 @@ import HomePage from "@/platform/pages/home";
 const hidden = vi.hoisted(() => ({ ids: [] as string[] }));
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, params }: { children: ReactNode; params?: { slug?: string } }) => (
+  Link: ({ children, params }: { children: ReactNode; params?: { slug?: string; locale?: string } }) => (
     <a href={`/${params?.slug ?? ""}`}>{children}</a>
   ),
 }));

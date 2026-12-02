@@ -1,0 +1,85 @@
+import { site } from "@/platform/site";
+import type { SiteConfig } from "@/platform/site-contract";
+import { isPublicPagePath } from "../../backend/src/seo/public-path";
+
+export function resolveLocale(
+  param: string | undefined,
+  config: Pick<SiteConfig, "defaultLocale" | "locales">,
+): string | null {
+  if (param === undefined) return config.defaultLocale;
+  return param !== config.defaultLocale && config.locales.includes(param) ? param : null;
+}
+
+export type PublicTo =
+  | "/"
+  | "/products"
+  | "/products/$slug"
+  | "/collections"
+  | "/collections/$slug"
+  | "/blog"
+  | "/blog/$slug"
+  | "/about"
+  | "/contact";
+
+type DynamicPublicTo = "/products/$slug" | "/collections/$slug" | "/blog/$slug";
+export type StaticPublicTo = Exclude<PublicTo, DynamicPublicTo>;
+
+export type PublicDestination =
+  { to: StaticPublicTo; params?: never } | { to: DynamicPublicTo; params: { slug: string } };
+
+export type LocalizedDestination = {
+  [To in PublicTo]: {
+    to: To extends "/" ? "/{-$locale}" : `/{-$locale}${To}`;
+    params: To extends DynamicPublicTo
+      ? { locale: string | undefined; slug: string }
+      : { locale: string | undefined };
+  };
+}[PublicTo];
+
+function localeParam(locale: string): string | undefined {
+  if (!site.locales.includes(locale)) throw new Error(`Unsupported locale: ${locale}`);
+  return locale === site.defaultLocale ? undefined : locale;
+}
+
+export function publicLinkOptions(
+  destination: PublicDestination,
+  locale: string,
+): LocalizedDestination {
+  const prefix = localeParam(locale);
+  if (destination.params)
+    return {
+      to: `/{-$locale}${destination.to}`,
+      params: { locale: prefix, slug: destination.params.slug },
+    };
+  return {
+    to: destination.to === "/" ? "/{-$locale}" : `/{-$locale}${destination.to}`,
+    params: { locale: prefix },
+  };
+}
+
+const mediaExtension =
+  /\.(?:avif|webp|jpe?g|png|gif|svg|ico|bmp|tiff?|woff2?|ttf|otf|eot|mp[34]|webm|ogg|wav|pdf|zip|css|m?js|json|xml|txt|map)$/i;
+
+function isPublicPath(path: string): boolean {
+  const normalized = path.replace(/\/$/, "") || "/";
+  return (
+    isPublicPagePath(normalized === "/" ? [] : normalized.slice(1).split("/")) &&
+    !mediaExtension.test(normalized)
+  );
+}
+
+export function localizedHref(path: string, locale: string): string {
+  const $locale = localeParam(locale);
+  if (!path.startsWith("/") || path.startsWith("//")) return path;
+  const suffixAt = path.search(/[?#]/);
+  const pathname = suffixAt === -1 ? path : path.slice(0, suffixAt);
+  const suffix = suffixAt === -1 ? "" : path.slice(suffixAt);
+  const appPath = pathname;
+  const prefix = /^\/([^/]+)(\/.*)?$/.exec(appPath);
+  const sourceLocale = prefix ? resolveLocale(prefix[1], site) : null;
+  const publicPath = sourceLocale ? prefix![2] || "/" : appPath;
+  if (!isPublicPath(publicPath)) return path;
+  if (sourceLocale === locale || (!sourceLocale && $locale === undefined)) return path;
+  const localizedPath = $locale ? `/${$locale}${publicPath === "/" ? "" : publicPath}` : publicPath;
+  return localizedPath + suffix;
+}

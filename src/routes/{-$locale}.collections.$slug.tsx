@@ -1,4 +1,6 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
+import { i18nFor, translatorFor } from "@/lib/i18n";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import { loadResponsiveImages as loadImageManifest } from "@/lib/responsive-manifest?lazy-scope=collection";
 import { PageShell } from "@/components/page-shell";
@@ -7,15 +9,15 @@ import { ContactBand } from "@/components/contact-cta";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
 import { SplitWords } from "@/components/brand/motion";
-import { collectionHead, notFoundHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, collectionHead, notFoundHead } from "@/lib/seo";
 import { getAllProducts, tx, type Product } from "@/data/catalogue";
 import { getCollectionBySlug, loadTaxonomy, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { attributeValue, collectionPage, groupAttribute, text } from "@/lib/catalogue-attributes";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
-export const Route = createFileRoute("/collections/$slug")({
+export const Route = createFileRoute("/{-$locale}/collections/$slug")({
   loader: async ({ params }) => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     const c = getCollectionBySlug(params.slug);
@@ -23,11 +25,24 @@ export const Route = createFileRoute("/collections/$slug")({
     const imageManifest = await loadImageManifest(c.id);
     return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts(), imageManifest };
   },
-  head: ({ loaderData, params }) =>
-    loaderData
-      ? collectionHead(loaderData.id, loaderData.products)
-      : notFoundHead("/collections/" + encodeURIComponent(params.slug)),
-  notFoundComponent: () => (
+  head: ({ loaderData, params, match: { context } }) =>
+    withFoundationRouteNoindex(
+      loaderData
+        ? collectionHead(loaderData.id, loaderData.products, translatorFor(i18nFor(context)))
+        : notFoundHead(
+            "/collections/" + encodeURIComponent(params.slug),
+            undefined,
+            translatorFor(i18nFor(context)),
+          ),
+      context.locale,
+    ),
+  notFoundComponent: CollectionNotFound,
+  component: CollectionPage,
+});
+
+function CollectionNotFound() {
+  const t = useSiteTranslation();
+  return (
     <PageShell>
       <div className="mx-auto max-w-[1280px] px-6 py-28 lg:px-12">
         <h1 className="font-display text-5xl">{t("collection.notFoundTitle")}</h1>
@@ -36,9 +51,8 @@ export const Route = createFileRoute("/collections/$slug")({
         </Link>
       </div>
     </PageShell>
-  ),
-  component: CollectionPage,
-});
+  );
+}
 
 function CollectionPage() {
   const { imageManifest } = Route.useLoaderData();
@@ -50,6 +64,7 @@ function CollectionPage() {
 }
 
 function CollectionContent() {
+  const t = useSiteTranslation();
   const { id, products }: { id: string; products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();
   // The loader found it; a list reloaded without it falls back to the first collection.

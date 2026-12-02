@@ -1,4 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { i18nFor, translatorFor } from "@/lib/i18n";
+import { createFileRoute } from "@tanstack/react-router";
+import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
@@ -8,18 +10,22 @@ import { getAllProducts, tx, type Product } from "@/data/catalogue";
 import { loadTaxonomy, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 
-import { staticHead } from "@/lib/seo";
+import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=collections";
 
-export const Route = createFileRoute("/collections/")({
+export const Route = createFileRoute("/{-$locale}/collections/")({
   loader: async () => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
-  head: () => staticHead("/collections"),
+  head: ({ match: { context } }) =>
+    withFoundationRouteNoindex(
+      staticHead("/collections", undefined, undefined, undefined, translatorFor(i18nFor(context))),
+      context.locale,
+    ),
   component: CollectionsPage,
 });
 
@@ -32,6 +38,7 @@ function CollectionsPage() {
 }
 
 function CollectionsContent() {
+  const t = useSiteTranslation();
   const { products }: { products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();
   const countByCollection = (id: string) => products.filter((p) => p.collection === id).length;

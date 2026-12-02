@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { t } from "@/lib/messages";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { Parallax, prefersReducedMotion } from "./motion";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 export type HeroSlide = { src: string; alt: string; label?: string; slug?: string };
 export function HeroSlides({ slides }: { slides: HeroSlide[] }) {
+  const t = useSiteTranslation();
   const [index, setIndex] = useState(0);
   useEffect(() => {
     if (prefersReducedMotion() || slides.length < 2) return;
