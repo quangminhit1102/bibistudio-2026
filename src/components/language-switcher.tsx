@@ -67,6 +67,7 @@ export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) 
   }, [open]);
 
   const active = languages.find((l) => l.code === lang) ?? languages[0];
+  if (!active) return null;
   const ActiveFlag = active.Flag;
 
   // Drawer: simple vertical list without a popup
