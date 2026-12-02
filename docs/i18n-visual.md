@@ -24,6 +24,8 @@ Captures retain original bytes, screenshots and errors. A self-comparison is a h
 
 ## Repeatable font and origin inputs
 
+Screenshots use Playwright's `caret: "hide"` to omit only the native blinking insertion cursor. It follows browser wall-clock blinking even with the application clock paused. The pinned-font independent run exposed this separately: 36 pixels at x=88, y=28–63 in the mobile search input, with identical DOM. The original baseline's caret was already absent. Application animations remain `allow`, and focus, DOM, styles, timers and effect settlement are unchanged.
+
 `--font-manifest` is required. Supply the original baseline capture's manifest and keep its adjacent `resources/` directory. The capture replays its successful cross-origin stylesheet/font responses, verifying each content-addressed body before starting Chromium. Missing requests abort and are retained as resource errors; there is no live-font fallback. Local application CSS and assets are never replayed. The capture retains the source manifest path and a sorted URL/body-hash identity in `fontFixture`; response bytes are archived again normally. This pins test inputs, not application rendering, timers, CSS or screenshots.
 
 The unchanged main build initially differed in four states because the same Google Fonts stylesheet URL intermittently returned two different CSS/font variants. `document.fonts.ready` cannot make different font bytes equivalent. Replaying only those two archived variants reproduced each original screenshot exactly:

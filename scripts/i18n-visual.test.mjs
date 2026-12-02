@@ -92,6 +92,14 @@ test("font fixture pins archived remote stylesheets and fonts with byte validati
   await assert.rejects(visual.loadFontFixture(join(f.baseline, "missing.json")), /ENOENT/);
 });
 
+test("screenshots exclude the native blinking caret without disabling application animations", async () => {
+  const calls = [];
+  assert.equal(typeof visual.captureScreenshot, "function");
+  const page = { screenshot: async (options) => calls.push(options) };
+  await visual.captureScreenshot(page, "search.png");
+  assert.deepEqual(calls, [{ path: "search.png", animations: "allow", caret: "hide" }]);
+});
+
 for (const [name, tag] of [
   [
     "foreign origin",

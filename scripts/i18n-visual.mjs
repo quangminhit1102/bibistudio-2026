@@ -291,6 +291,10 @@ export async function settleMotion(page) {
   });
 }
 
+export function captureScreenshot(page, path) {
+  return page.screenshot({ path, animations: "allow", caret: "hide" });
+}
+
 async function settle(page) {
   await page.locator("main h1").waitFor();
   await page.evaluate(async () => {
@@ -458,11 +462,7 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fo
               writeFile(join(outDir, files.clientHead), observed.head),
               writeFile(join(outDir, files.dom), observed.dom),
               writeFile(join(outDir, files.body), observed.body),
-              page.screenshot({
-                path: join(outDir, files.screenshot),
-                animations: "allow",
-                caret: "initial",
-              }),
+              captureScreenshot(page, join(outDir, files.screenshot)),
             ]);
             const screenshot = PNG.sync.read(await readFile(join(outDir, files.screenshot)));
             manifest.cases.push({
