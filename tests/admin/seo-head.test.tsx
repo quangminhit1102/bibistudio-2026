@@ -23,7 +23,9 @@ import { paginate } from "@/data/pagination";
 import { t } from "@/lib/messages";
 
 const seoSite = getSeoSite();
-const match = { context: { i18n: await createLocaleCache().get(site.defaultLocale) } };
+const localeCache = createLocaleCache();
+await localeCache.get(site.defaultLocale);
+const match = { context: { locale: site.defaultLocale, localeCache } };
 const messages = await loadLocaleResources(site.defaultLocale);
 
 it("temporary EN route guard preserves canonical, metadata and default model identity", async () => {
@@ -35,7 +37,8 @@ it("temporary EN route guard preserves canonical, metadata and default model ide
   expect(en.meta.filter((meta) => meta.name === "robots")).toEqual([
     { name: "robots", content: "noindex, follow" },
   ]);
-  const instance = await createLocaleCache(async () => messages).get("en");
+  const enCache = createLocaleCache(async () => messages);
+  await enCache.get("en");
   for (const route of [
     Home,
     Products,
@@ -48,7 +51,7 @@ it("temporary EN route guard preserves canonical, metadata and default model ide
     Post,
   ]) {
     const result = await route.options.head!({
-      match: { context: { i18n: instance } },
+      match: { context: { locale: "en", localeCache: enCache } },
       params: { locale: "en", slug: "missing" },
     } as never);
     expect(result?.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
