@@ -47,13 +47,13 @@ export default defineSite({
     },
     pageImages: {
       "/": {
-        url: "/share/hero-desk.jpg",
+        url: "/share-home.jpg",
         width: 1920,
         height: 1152,
         alt: "Sổ tay, postcard, bao thư và giấy viết thư BiBi Studio trên bàn gỗ",
       },
       "/about": {
-        url: "/share/about-watercolor.webp",
+        url: "/share-about.webp",
         width: 1536,
         height: 1024,
         alt: "Bộ sưu tập sổ tay màu nước BiBi Studio",

@@ -8,11 +8,11 @@ import { catalogue, site } from "@/platform/site";
 describe("site config", () => {
   it("keeps static client share tags consistent with the configured canonical images", () => {
     for (const [path, url, width, height] of [
-      ["/", "/share/hero-desk.jpg", 1920, 1152],
+      ["/", "/share-home.jpg", 1920, 1152],
       ["/products", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
       ["/collections", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
       ["/blog", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
-      ["/about", "/share/about-watercolor.webp", 1536, 1024],
+      ["/about", "/share-about.webp", 1536, 1024],
       ["/contact", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
     ] as const) {
       const tags = Object.fromEntries(
