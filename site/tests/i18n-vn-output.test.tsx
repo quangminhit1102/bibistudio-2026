@@ -73,14 +73,14 @@ function outputRecord(dictionary: typeof messages) {
 
 describe("frozen Vietnamese public output (main f629bf6)", () => {
   it("retains all 149 messages and page text-node/heading/link/image boundaries", async () => {
-    await expect(JSON.stringify(outputRecord(messages), null, 2) + "\n").toMatchFileSnapshot(
-      "./fixtures/vn-output.json",
+    expect(outputRecord(messages)).toEqual(
+      JSON.parse(readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8")),
     );
   });
   it("permits newly extracted keys without rewriting the frozen old-key baseline", async () => {
     const expanded = { ...messages, "future.pageKey": "Newly extracted copy" };
-    await expect(JSON.stringify(outputRecord(expanded), null, 2) + "\n").toMatchFileSnapshot(
-      "./fixtures/vn-output.json",
+    expect(outputRecord(expanded)).toEqual(
+      JSON.parse(readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8")),
     );
   });
 });

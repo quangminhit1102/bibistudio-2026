@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PNG } from "pngjs";
 import { chromium } from "playwright";
+import { existsSync } from "node:fs";
 
 const visual = await import("./i18n-visual.mjs").catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
@@ -22,6 +23,8 @@ test("build normalization replaces only enumerated identities, simultaneously", 
   );
   assert.equal(visual.normalizeBuildIdentity("", {}), "");
   assert.throws(() => visual.normalizeBuildIdentity("x", { "": "x" }));
+  for (const key of ["VN", "/products", "class", " "])
+    assert.throws(() => visual.normalizeBuildIdentity("VN", { [key]: "EN" }));
 });
 
 async function fixture(t) {
@@ -115,7 +118,7 @@ test("one changed pixel fails even when DOM matches", async (t) => {
   assert.deepEqual(result.cases[0].differences, ["pixels"]);
 });
 
-test("only declared raw HTML identity changes are tolerated; head remains exact", async (t) => {
+test("declared head identities and bundle assets are recorded; non-asset head nodes stay exact", async (t) => {
   assert.equal(typeof visual.compareCaptures, "function");
   const f = await fixture(t);
   await writeFile(join(f.candidate, "response.html"), '<script src="/assets/b.js"></script>');
@@ -124,11 +127,33 @@ test("only declared raw HTML identity changes are tolerated; head remains exact"
     (await f.compare({ replacements: { "/assets/a.js": "/assets/b.js" } })).status,
     "MATCH",
   );
-  await writeFile(join(f.candidate, "head.html"), "<title>EN</title>");
-  assert.deepEqual(
-    (await f.compare({ replacements: { "/assets/a.js": "/assets/b.js" } })).cases[0].differences,
-    ["head"],
+  const baselineHead =
+    '<head><title>VN</title><link rel="stylesheet" href="/assets/a.css"><script type="module" src="/assets/a.js"></script></head>';
+  const candidateHead =
+    '<head><title>VN</title><link rel="stylesheet" href="/assets/b.css"><script type="module" src="/assets/b.js"></script><link rel="modulepreload" href="/assets/i18next.js"></head>';
+  await writeFile(join(f.baseline, "head.html"), baselineHead);
+  await writeFile(join(f.candidate, "head.html"), candidateHead);
+  await writeFile(
+    join(f.baseline, "response.html"),
+    "<html>" + baselineHead + "<body></body></html>",
   );
+  await writeFile(
+    join(f.candidate, "response.html"),
+    "<html>" + candidateHead + "<body></body></html>",
+  );
+  const options = {
+    replacements: { "/assets/a.js": "/assets/b.js", "/assets/a.css": "/assets/b.css" },
+  };
+  const result = await f.compare(options);
+  assert.equal(result.status, "MATCH");
+  assert.equal(result.cases[0].assetChanges.head.added.length, 1);
+  assert.equal(result.cases[0].assetChanges.head.removed.length, 0);
+  assert.match(
+    await readFile(join(f.baseline, "../result/head-assets.json"), "utf8"),
+    /i18next.js/,
+  );
+  await writeFile(join(f.candidate, "head.html"), "<title>EN</title>");
+  assert.deepEqual((await f.compare(options)).cases[0].differences, ["head"]);
 });
 
 test("empty, mismatched, unsafe or incomplete captures fail closed", async (t) => {
@@ -193,9 +218,29 @@ test("redirect archival records headers without trying to read a nonexistent bod
   assert.equal(result.body, null);
 });
 
+test("fixture command derives persistent provenance from the packaged artifact", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "i18n-fixture-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(join(dir, "frontend/assets"), { recursive: true });
+  await mkdir(join(dir, "backend"));
+  await writeFile(join(dir, "manifest.json"), JSON.stringify({ sourceSha: "a".repeat(40) }));
+  await writeFile(join(dir, "backend/content-seed.json"), "{}");
+  await writeFile(join(dir, "frontend/assets/font.woff2"), "font");
+  const fixture = await visual.createFixtureManifest({ artifactDir: dir, sourceRoot: dir });
+  assert.equal(fixture.sourceSha, "a".repeat(40));
+  assert.equal(fixture.mediaFiles, 1);
+  assert.match(fixture.fixtureIdentity, /^[a-f0-9]{64}$/);
+  assert.match(fixture.mediaIdentity, /^[a-f0-9]{64}$/);
+  await rm(join(dir, "backend/content-seed.json"));
+  await assert.rejects(
+    visual.createFixtureManifest({ artifactDir: dir, sourceRoot: dir }),
+    /ENOENT/,
+  );
+});
+
 test(
   "capture waits for finite CSS effects without disabling infinite motion",
-  { timeout: 10000 },
+  { timeout: 10000, skip: !existsSync(chromium.executablePath()) },
   async () => {
     assert.equal(typeof visual.settleMotion, "function");
     const browser = await chromium.launch({ headless: true });

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile, stat } from "node:fs/promises";
+import { mkdir, readFile, writeFile, stat, readdir } from "node:fs/promises";
 import { resolve, join, relative, isAbsolute } from "node:path";
 import { parseArgs } from "node:util";
 import { PNG } from "pngjs";
 import { chromium } from "playwright";
 import { SEO_ROUTES, classifyBaselineErrors } from "./seo-evidence.mjs";
 import { isMain } from "./runtime.mjs";
+import { JSDOM } from "jsdom";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
@@ -15,12 +16,79 @@ const save = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + "
 
 export function normalizeBuildIdentity(html, replacements) {
   const keys = Object.keys(replacements);
-  assert(keys.every((key) => key && typeof replacements[key] === "string" && replacements[key]));
+  const identity =
+    /^(?:[a-f0-9]{7,40}|(?:local|release)-[a-f0-9]{7,40}|(?:https?:\/\/[^\s<>"']+\/)?[\w./~@-]+\.(?:m?js|css|avif|webp|jpe?g|png|svg|woff2?))$/;
+  assert(
+    keys.every(
+      (key) =>
+        identity.test(key) &&
+        typeof replacements[key] === "string" &&
+        identity.test(replacements[key]),
+    ),
+    "Only explicit asset/release identities may be replaced",
+  );
   if (!keys.length) return html;
   const pattern = keys
     .sort((a, b) => b.length - a.length)
     .map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   return html.replace(new RegExp(pattern.join("|"), "g"), (key) => replacements[key]);
+}
+
+function headParts(html, replacements) {
+  const normalized = normalizeBuildIdentity(html, replacements);
+  const document = new JSDOM(normalized, { includeNodeLocations: true });
+  const assets = [],
+    nodes = [];
+  for (const node of document.window.document.head.childNodes) {
+    const location = document.nodeLocation(node);
+    if (!location || (node.nodeType === 3 && !node.textContent.trim())) continue;
+    const raw = normalized.slice(location.startOffset, location.endOffset);
+    const path = node.getAttribute?.("src") ?? node.getAttribute?.("href") ?? "";
+    const bundled = /(?:^|\/)assets\/[\w./-]+\.(?:m?js|css)$/.test(path);
+    const asset =
+      bundled &&
+      ((node.nodeName === "SCRIPT" && node.getAttribute("type") === "module") ||
+        (node.nodeName === "LINK" &&
+          ["modulepreload", "stylesheet"].includes(node.getAttribute("rel"))));
+    (asset ? assets : nodes).push(raw);
+  }
+  document.window.close();
+  return { assets: assets.sort(), nodes: nodes.sort() };
+}
+
+function responseWithoutBundleAssets(html, replacements) {
+  const normalized = normalizeBuildIdentity(html, replacements);
+  return normalized.replace(
+    /(<head\b[^>]*>)[\s\S]*?<\/head>/i,
+    (head, open) => open + headParts(head, {}).nodes.join("") + "</head>",
+  );
+}
+
+export async function createFixtureManifest({ artifactDir, sourceRoot }) {
+  const release = await json(join(artifactDir, "manifest.json"));
+  assert.match(release.sourceSha, /^[a-f0-9]{40}$/);
+  const seed = await readFile(join(artifactDir, "backend/content-seed.json"));
+  const media = [];
+  async function scan(dir, prefix = "") {
+    for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
+      if (entry.isDirectory()) await scan(join(dir, entry.name), prefix + entry.name + "/");
+      else if (/\.(avif|webp|jpe?g|png|svg|woff2?)$/.test(entry.name))
+        media.push([prefix + entry.name, hash(await readFile(join(dir, entry.name)))]);
+    }
+  }
+  await scan(join(artifactDir, "frontend"));
+  return {
+    sourceSha: release.sourceSha,
+    sourceRoot: resolve(sourceRoot),
+    artifact: resolve(artifactDir),
+    fixtureIdentity: hash(seed),
+    seedSha256: hash(seed),
+    mediaIdentity: hash(JSON.stringify(media)),
+    mediaFiles: media.length,
+    clock: "2026-11-29T12:00:00.000Z",
+  };
 }
 
 function inside(dir, name) {
@@ -86,14 +154,35 @@ export async function compareCaptures(
     const other = after.cases.find((candidate) => candidate.key === entry.key);
     assert.deepEqual(entry.viewport, other.viewport, "Viewport differs");
     const differences = [];
-    for (const field of ["response", "head", "dom"]) {
+    const assetChanges = {};
+    for (const field of [
+      "response",
+      "head",
+      "dom",
+      ...(entry.files.clientHead || other.files.clientHead ? ["clientHead"] : []),
+    ]) {
       const [a, b] = await Promise.all(
         [
           [baselineDir, entry],
           [candidateDir, other],
         ].map(([dir, item]) => readFile(inside(dir, item.files[field]), "utf8")),
       );
-      if ((field === "response" ? normalizeBuildIdentity(a, replacements) : a) !== b)
+      if (field === "head" || field === "clientHead") {
+        const oldHead = headParts(a, replacements),
+          newHead = headParts(b, {});
+        assetChanges[field] = {
+          baseline: oldHead.assets,
+          candidate: newHead.assets,
+          added: newHead.assets.filter((tag) => !oldHead.assets.includes(tag)),
+          removed: oldHead.assets.filter((tag) => !newHead.assets.includes(tag)),
+        };
+        if (JSON.stringify(oldHead.nodes) !== JSON.stringify(newHead.nodes))
+          differences.push(field);
+      } else if (
+        field === "response"
+          ? responseWithoutBundleAssets(a, replacements) !== responseWithoutBundleAssets(b, {})
+          : a !== b
+      )
         differences.push(field);
     }
     const [a, b] = await Promise.all(
@@ -131,10 +220,21 @@ export async function compareCaptures(
     )
       differences.push("readiness");
     if (differences.length) result.status = "DIFFERENT";
-    result.cases.push({ key: entry.key, changedPixels, differences, knownBaselineErrors });
+    result.cases.push({
+      key: entry.key,
+      changedPixels,
+      differences,
+      knownBaselineErrors,
+      assetChanges,
+    });
   }
   await mkdir(outDir, { recursive: true });
   await save(join(outDir, "comparison.json"), result);
+  await save(join(outDir, "head-assets.json"), {
+    rule: "Only bundled /assets/*.js module scripts and modulepreload/stylesheet links are transport assets. Non-asset head nodes remain exact (order-insensitive); head formatting-only whitespace is excluded. Asset additions/removals are retained, not pixel or semantic exemptions.",
+    replacements,
+    cases: result.cases.map(({ key, assetChanges }) => ({ key, ...assetChanges })),
+  });
   return result;
 }
 
@@ -408,10 +508,18 @@ if (isMain(import.meta.url)) {
         "fixture-manifest",
         "replacements",
         "baseline-errors",
+        "artifact",
       ].map((key) => [key, { type: "string" }]),
     ),
   });
-  if (command === "capture") {
+  if (command === "fixture") {
+    const fixture = await createFixtureManifest({
+      artifactDir: resolve(values.artifact),
+      sourceRoot: resolve(values["source-root"] ?? "."),
+    });
+    await save(resolve(values.out), fixture);
+    console.log("I18N_FIXTURE", fixture.sourceSha, fixture.mediaFiles);
+  } else if (command === "capture") {
     const result = await capture({
       baseUrl: values["base-url"],
       outDir: resolve(values.out),
@@ -440,6 +548,6 @@ if (isMain(import.meta.url)) {
     if (result.status !== "MATCH") process.exitCode = 1;
   } else
     throw new Error(
-      "Usage: i18n-visual.mjs capture --base-url URL --out DIR --source-root DIR --fixture-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE]",
+      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--baseline-errors DIR] (see docs/i18n-visual.md)",
     );
 }
