@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check } from "lucide-react";
 import { useSiteTranslation } from "@/lib/use-site-translation";
+import { availableLocales, site } from "@/platform/site";
 
 export type Language = "vi" | "en";
 
@@ -44,15 +45,14 @@ function UkFlag({ className = "size-4" }: { className?: string }) {
   );
 }
 
-const languages = [
-  { code: "vi" as Language, label: "Tiếng Việt", short: "VN", Flag: VietnamFlag },
-  { code: "en" as Language, label: "English", short: "EN", soon: true, Flag: UkFlag },
-];
-
 export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) {
   const t = useSiteTranslation();
+  const languages = [
+    { code: "vi" as Language, label: t("language.vietnamese"), short: t("language.viShort"), Flag: VietnamFlag },
+    { code: "en" as Language, label: t("language.english"), short: t("language.enShort"), soon: true, Flag: UkFlag },
+  ].filter((language) => availableLocales.includes(language.code));
   const [open, setOpen] = useState(false);
-  const [lang] = useState<Language>("vi");
+  const lang = site.defaultLocale;
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -147,7 +147,7 @@ export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) 
                 </div>
                 {l.soon && (
                   <span className="rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-tighter text-accent-foreground">
-                    Soon
+                    {t("language.headerSoon")}
                   </span>
                 )}
               </div>

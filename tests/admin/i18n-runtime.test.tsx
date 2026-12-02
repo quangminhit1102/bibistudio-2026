@@ -10,6 +10,19 @@ import { bootstrapLocale } from "@/lib/i18n";
 import { bindCompatibilityTranslator, t } from "@/lib/messages";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { getSeoSite } from "@/lib/seo";
+import { LanguageSwitcher } from "@/components/language-switcher";
+
+it("shows only configured language choices in both switcher variants", async () => {
+  const resources = await loadLocaleResources(site.defaultLocale);
+  const instance = await createLocaleCache().get(site.defaultLocale);
+  for (const variant of ["header", "drawer"] as const) {
+    const view = render(<I18nextProvider i18n={instance}><LanguageSwitcher variant={variant} /></I18nextProvider>);
+    if (variant === "header") fireEvent.click(view.getByRole("button"));
+    expect(Boolean(view.queryByText(resources["language.english"]))).toBe(site.locales.includes("en"));
+    expect(view.container.querySelector("a,[tabindex],[aria-disabled]")).toBeNull();
+    view.unmount();
+  }
+});
 
 describe("isolated locale runtime", () => {
   it("keeps separate router/head contexts and never binds a completed prefetch", async () => {

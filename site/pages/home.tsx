@@ -1,6 +1,7 @@
 // BiBi Studio's home page.
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
+import { useSiteTranslation } from "@/lib/use-site-translation";
 import { PageShell } from "@/components/page-shell";
 import { Reveal } from "@/components/brand/reveal";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
@@ -30,6 +31,7 @@ function CollectionTile({
   big?: boolean;
   sizes: string;
 }) {
+  const t = useSiteTranslation();
   return (
     <Link to="/collections/$slug" params={{ slug: c.slug }} className={`group block ${className}`}>
       <div className="overflow-hidden">
@@ -59,7 +61,8 @@ function CollectionTile({
           <p className="mt-1.5 max-w-sm text-[13px] text-muted-foreground">{tx(c.tagline)}</p>
         </div>
         <span className="eyebrow flex shrink-0 items-center gap-2 text-foreground transition group-hover:gap-3">
-          Khám phá <ArrowRight className="size-3.5" />
+          {t("homePage.collection.explore")}
+          <ArrowRight className="size-3.5" />
         </span>
       </div>
     </Link>
@@ -75,6 +78,7 @@ export default function HomePage(props: HomePageProps) {
 }
 
 function HomeContent({ products }: HomePageProps) {
+  const t = useSiteTranslation();
   const { productTypes, collections } = useTaxonomy();
   // A collection the admin has hidden is undefined here, and its tile or section is left out.
   const find = (id: string) => collections.find((c) => c.id === id);
@@ -89,8 +93,8 @@ function HomeContent({ products }: HomePageProps) {
   const heroSlides: Slide[] = [
     {
       src: heroImg,
-      alt: "Sổ tay, postcard, bao thư và giấy viết thư BiBi Studio trên bàn gỗ",
-      label: "Bàn giấy của BiBi",
+      alt: t("homePage.hero.alt"),
+      label: t("homePage.hero.label"),
     },
     ...[motivation, cards, flowers, ev].flatMap((c) =>
       c?.image ? [{ src: c.image, alt: tx(c.name), label: tx(c.name), slug: c.slug }] : [],
@@ -106,32 +110,32 @@ function HomeContent({ products }: HomePageProps) {
           <div className="flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12">
             <BrandMark className="h-12 w-auto self-start text-kraft animate-rise" />
             <p className="eyebrow mt-8 animate-rise [animation-delay:150ms]">
-              BiBi Studio · Touch your heart
+              {t("homePage.hero.eyebrow")}
             </p>
             <h1 className="mt-6 font-display text-[3.35rem] font-normal leading-[0.98] text-foreground sm:text-6xl md:text-7xl">
-              <SplitWords text="Little things," delay={300} />
+              <SplitWords text={t("homePage.hero.firstLine")} delay={300} />
               <br />
               <em className="text-kraft">
-                <SplitWords text="made to touch" delay={460} />
+                <SplitWords text={t("homePage.hero.accentLine")} delay={460} />
               </em>
               <br />
-              <SplitWords text="your heart." delay={680} />
+              <SplitWords text={t("homePage.hero.lastLine")} delay={680} />
             </h1>
             <p className="mt-8 max-w-sm text-[15px] leading-relaxed text-muted-foreground animate-rise [animation-delay:500ms]">
-              Sổ tay, thiệp và giấy viết thư — những món đồ giấy nhỏ, lấy cảm hứng từ Việt Nam.
+              {t("homePage.hero.lead")}
             </p>
             <div className="mt-10 flex flex-col items-start gap-6 animate-rise [animation-delay:700ms] sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 to="/collections"
                 className="bg-foreground px-7 py-3.5 text-[12px] font-medium uppercase tracking-[0.22em] text-background transition hover:bg-accent"
               >
-                Khám phá bộ sưu tập
+                {t("homePage.hero.collections")}
               </Link>
               <Link
                 to="/products"
                 className="text-[12px] font-medium uppercase tracking-[0.22em] underline underline-offset-8 hover:text-accent"
               >
-                Xem sản phẩm
+                {t("homePage.hero.products")}
               </Link>
             </div>
           </div>
@@ -143,17 +147,15 @@ function HomeContent({ products }: HomePageProps) {
       <section className="mx-auto max-w-[1280px] px-6 py-28 md:py-40 lg:px-12">
         <Reveal className="grid gap-12 md:grid-cols-[7fr_5fr] md:items-end">
           <h2 className="font-display text-5xl uppercase leading-[1] tracking-tight text-foreground md:text-7xl">
-            Paper can hold
-            <br />a memory.
+            {t("homePage.statement.firstLine")}
+            <br />
+            {t("homePage.statement.lastLine")}
           </h2>
           <div className="space-y-5 text-[15px] leading-relaxed text-muted-foreground">
             <p className="font-display text-2xl italic leading-snug text-foreground">
-              Một lời nhắn nhỏ. Một nơi ta nhớ. Một cảm xúc ta muốn giữ.
+              {t("homePage.statement.accent")}
             </p>
-            <p>
-              BiBi Studio tạo nên những món đồ giấy cho khoảnh khắc thường ngày, lấy cảm hứng từ
-              Việt Nam, thiên nhiên và những câu chuyện nhỏ.
-            </p>
+            <p>{t("homePage.statement.body")}</p>
           </div>
         </Reveal>
       </section>
@@ -161,9 +163,10 @@ function HomeContent({ products }: HomePageProps) {
       {/* Collections */}
       <section className="mx-auto max-w-[1280px] px-6 pb-28 lg:px-12">
         <Reveal className="mb-12 flex items-end justify-between border-b border-border pb-6">
-          <h2 className="eyebrow text-foreground">Explore Collections</h2>
+          <h2 className="eyebrow text-foreground">{t("homePage.collections.heading")}</h2>
           <Link to="/collections" className="eyebrow flex items-center gap-2 hover:text-foreground">
-            Tất cả <ArrowRight className="size-3.5" />
+            {t("homePage.collections.all")}
+            <ArrowRight className="size-3.5" />
           </Link>
         </Reveal>
         {ev && (
@@ -240,16 +243,17 @@ function HomeContent({ products }: HomePageProps) {
           header={
             <div className="mx-auto mb-10 flex w-full max-w-[1280px] items-end justify-between gap-6 px-5 sm:px-6 lg:px-12">
               <div>
-                <p className="eyebrow">Mẫu nổi bật</p>
+                <p className="eyebrow">{t("homePage.featured.eyebrow")}</p>
                 <h2 className="mt-3 font-display text-4xl leading-none md:text-6xl">
-                  Trên bàn của BiBi
+                  {t("homePage.featured.heading")}
                 </h2>
               </div>
               <Link
                 to="/products"
                 className="eyebrow flex shrink-0 items-center gap-2 hover:text-foreground"
               >
-                Tất cả <ArrowRight className="size-3.5" />
+                {t("homePage.featured.all")}
+                <ArrowRight className="size-3.5" />
               </Link>
             </div>
           }
@@ -270,10 +274,10 @@ function HomeContent({ products }: HomePageProps) {
       <section className="bg-secondary/60">
         <div className="mx-auto max-w-[1280px] px-6 py-28 lg:px-12">
           <Reveal className="mb-14 grid gap-6 md:grid-cols-2 md:items-end">
-            <h2 className="font-display text-5xl leading-none md:text-6xl">What we make</h2>
-            <p className="max-w-md text-[15px] text-muted-foreground">
-              Sáu dòng sản phẩm giấy, mỗi dòng là một cách để lưu giữ khoảnh khắc.
-            </p>
+            <h2 className="font-display text-5xl leading-none md:text-6xl">
+              {t("homePage.types.heading")}
+            </h2>
+            <p className="max-w-md text-[15px] text-muted-foreground">{t("homePage.types.lead")}</p>
           </Reveal>
           <ol className="divide-y divide-border border-y border-border">
             {productTypes.map((t, i) => (
@@ -315,11 +319,11 @@ function HomeContent({ products }: HomePageProps) {
               />
             </Parallax>
             <div>
-              <p className="eyebrow">Câu chuyện nổi bật</p>
+              <p className="eyebrow">{t("homePage.story.eyebrow")}</p>
               <h2 className="mt-5 font-display text-5xl leading-[1.02] md:text-6xl">
-                Việt Nam,
+                {t("homePage.story.firstLine")}
                 <br />
-                <em className="text-kraft">qua từng trang giấy.</em>
+                <em className="text-kraft">{t("homePage.story.accentLine")}</em>
               </h2>
               <p className="mt-6 max-w-md text-[15px] leading-relaxed text-muted-foreground">
                 {tx(ev.intro)}
@@ -334,7 +338,8 @@ function HomeContent({ products }: HomePageProps) {
                 params={{ slug: ev.slug }}
                 className="mt-10 inline-flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.22em] underline underline-offset-8"
               >
-                Khám phá Việt Nam <ArrowRight className="size-3.5" />
+                {t("homePage.story.explore")}
+                <ArrowRight className="size-3.5" />
               </Link>
             </div>
           </Reveal>
@@ -346,13 +351,13 @@ function HomeContent({ products }: HomePageProps) {
         <section className="mx-auto max-w-[1280px] px-5 py-24 sm:px-6 lg:px-12">
           <Reveal className="mb-10 grid gap-4 md:grid-cols-2 md:items-end">
             <div>
-              <p className="eyebrow">Gợi ý quà</p>
+              <p className="eyebrow">{t("homePage.occasion.eyebrow")}</p>
               <h2 className="mt-3 font-display text-4xl leading-none md:text-6xl">
-                Một tấm thiệp cho mỗi dịp
+                {t("homePage.occasion.heading")}
               </h2>
             </div>
             <p className="max-w-md text-[15px] text-muted-foreground md:justify-self-end">
-              Chọn dịp bạn đang chuẩn bị — BiBi gợi ý những mẫu thiệp hợp nhất.
+              {t("homePage.occasion.lead")}
             </p>
           </Reveal>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -374,7 +379,9 @@ function HomeContent({ products }: HomePageProps) {
                         {text(o.label)}
                       </span>
                       <span className="mt-1 block text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                        {n ? `${n} mẫu` : "Sắp ra mắt"}
+                        {n
+                          ? t("homePage.occasion.count", { count: n })
+                          : t("homePage.occasion.comingSoon")}
                       </span>
                     </span>
                   </Link>
@@ -390,10 +397,10 @@ function HomeContent({ products }: HomePageProps) {
         <section className="bg-foreground py-24 text-background">
           <Reveal className="mx-auto mb-10 max-w-[1280px] px-5 sm:px-6 lg:px-12">
             <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-background/60">
-              Ngoài đời thật
+              {t("homePage.photos.eyebrow")}
             </p>
             <h2 className="mt-3 font-display text-4xl leading-none md:text-6xl">
-              Chụp tay, trên bàn của BiBi.
+              {t("homePage.photos.heading")}
             </h2>
           </Reveal>
           <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 sm:px-6 lg:px-12">
@@ -413,7 +420,7 @@ function HomeContent({ products }: HomePageProps) {
                     coverRatio="4/5"
                     sizes="(min-width: 1024px) 22vw, (min-width: 640px) 38vw, 70vw"
                     src={p.images[1]}
-                    alt={`${tx(p.name)} — ảnh chụp thật`}
+                    alt={t("homePage.photos.alt", { name: tx(p.name) })}
                     loading="lazy"
                     className="aspect-[4/5] w-full object-cover transition duration-1000 ease-out group-hover:scale-[1.05]"
                   />
@@ -428,16 +435,15 @@ function HomeContent({ products }: HomePageProps) {
       {/* About */}
       <section className="border-t border-border">
         <Reveal className="mx-auto max-w-3xl px-6 py-28 text-center">
-          <p className="eyebrow">Về BiBi Studio</p>
+          <p className="eyebrow">{t("homePage.about.eyebrow")}</p>
           <p className="mt-6 font-display text-3xl leading-snug md:text-4xl">
-            Một studio nhỏ làm đồ giấy — nơi mỗi sản phẩm bắt đầu từ một câu chuyện, một nơi chốn,
-            hay một cảm xúc muốn được giữ lại.
+            {t("homePage.about.body")}
           </p>
           <Link
             to="/about"
             className="mt-10 inline-block text-[12px] font-medium uppercase tracking-[0.22em] underline underline-offset-8"
           >
-            Đọc thêm
+            {t("homePage.about.action")}
           </Link>
         </Reveal>
       </section>

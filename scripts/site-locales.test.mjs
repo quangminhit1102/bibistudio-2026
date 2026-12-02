@@ -12,19 +12,24 @@ import {
 } from "./site-locales.mjs";
 
 const original = JSON.parse(await readFile("site/tests/fixtures/vn-output.json", "utf8")).messages;
+const reference = JSON.parse(await readFile("site/locales/vi.json", "utf8"));
 const config = { defaultLocale: "vi", locales: ["vi", "en"] };
 async function tree(t) {
   const dir = await mkdtemp(join(tmpdir(), "site-locales-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await mkdir(join(dir, "locales"));
   for (const locale of config.locales)
-    await writeFile(join(dir, "locales", locale + ".json"), JSON.stringify(original));
+    await writeFile(join(dir, "locales", locale + ".json"), JSON.stringify(reference));
   return dir;
 }
 
 test("all 149 migrated default values match the immutable VN baseline", async () => {
   assert.equal(Object.keys(original).length, 149);
-  assert.deepEqual(await loadSiteMessages("site"), original);
+  const messages = await loadSiteMessages("site");
+  assert.deepEqual(
+    Object.fromEntries(Object.keys(original).map((key) => [key, messages[key]])),
+    original,
+  );
   const raw = JSON.parse(await readFile("site/locales/vi.json", "utf8"));
   assert.equal(raw["header.home"], "{siteName} — Trang chủ");
 });
@@ -62,18 +67,18 @@ test("empty EN falls back exactly without mutating inputs or other placeholders"
 
 test("configured locale files and canonical core keys are required", async (t) => {
   const dir = await tree(t);
-  assert.deepEqual((await readSiteLocales(dir, config)).en, original);
+  assert.deepEqual((await readSiteLocales(dir, config)).en, reference);
   await rm(join(dir, "locales/en.json"));
   await assert.rejects(readSiteLocales(dir, config), /en.*ENOENT|ENOENT.*en/);
   await writeFile(join(dir, "locales/en.json"), "{");
   await assert.rejects(readSiteLocales(dir, config), /en.*JSON|JSON.*en/);
-  await writeFile(join(dir, "locales/en.json"), JSON.stringify(original));
+  await writeFile(join(dir, "locales/en.json"), JSON.stringify(reference));
   await writeFile(
     join(dir, "locales/vi.json"),
-    JSON.stringify({ ...original, "new.pageKey": "New" }),
+    JSON.stringify({ ...reference, "new.pageKey": "New" }),
   );
   await assert.rejects(readSiteLocales(dir, config), /new.pageKey/);
-  await writeFile(join(dir, "locales/vi.json"), JSON.stringify({ ...original, "nav.home": "" }));
+  await writeFile(join(dir, "locales/vi.json"), JSON.stringify({ ...reference, "nav.home": "" }));
   await assert.rejects(readSiteLocales(dir, config), /vi.*nav.home/);
 });
 
@@ -99,12 +104,12 @@ test("blank site owns a complete single-locale dictionary without EN", async () 
   const cfg = await loadSiteConfig("tests/fixtures/site-blank");
   const resources = await readSiteLocales("tests/fixtures/site-blank", cfg);
   assert.deepEqual(Object.keys(resources), ["vi"]);
-  assert.deepEqual(Object.keys(resources.vi).sort(), Object.keys(original).sort());
+  assert.deepEqual(Object.keys(resources.vi).sort(), Object.keys(reference).sort());
   assert.doesNotMatch(JSON.stringify(resources), /BiBi/);
 });
 
 test("runtime defineMessages rejects unexpected and non-string values", () => {
-  assert.throws(() => defineMessages({ ...original, extra: "bad" }), /extra/);
-  assert.throws(() => defineMessages({ ...original, "nav.home": {} }), /nav.home/);
+  assert.throws(() => defineMessages({ ...reference, extra: "bad" }), /extra/);
+  assert.throws(() => defineMessages({ ...reference, "nav.home": {} }), /nav.home/);
   for (const value of [null, [], "bad"]) assert.throws(() => defineMessages(value));
 });
