@@ -166,9 +166,9 @@ test("both transports localize published/withheld heads, unknowns and blog while
         assert.deepEqual(
           crumb.itemListElement.map((item) => item.item),
           [
-            site.origin + "/en/products",
+            site.origin + (published ? "/en/products" : "/products"),
             site.origin + "/products/paper",
-            site.origin + "/en/products/p-000",
+            site.origin + (published ? "/en/products/p-000" : "/products/p-000"),
           ],
         );
       }
@@ -178,7 +178,10 @@ test("both transports localize published/withheld heads, unknowns and blog while
           .find((node) => node["@type"] === "CollectionPage");
         assert.deepEqual(
           listing.mainEntity.itemListElement.map((item) => item.url),
-          [site.origin + "/products/gi%E1%BA%A5y", site.origin + "/en/products/p-000"],
+          [
+            site.origin + "/products/gi%E1%BA%A5y",
+            site.origin + (published ? "/en/products/p-000" : "/products/p-000"),
+          ],
         );
       }
       if (path.startsWith("/en/about"))
