@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile, stat, readdir } from "node:fs/promises";
-import { resolve, join, relative, isAbsolute } from "node:path";
+import { resolve, join, relative, isAbsolute, dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { PNG } from "pngjs";
 import { chromium } from "playwright";
@@ -259,6 +259,27 @@ export async function responseResource(response) {
   return { ...resource, body, sha256: hash(body) };
 }
 
+export async function loadFontFixture(manifestPath) {
+  const manifest = await json(manifestPath);
+  const origin = new URL(manifest.baseUrl).origin;
+  const resources = new Map();
+  for (const resource of manifest.resources) {
+    if (!["font", "stylesheet"].includes(resource.type) || new URL(resource.url).origin === origin)
+      continue;
+    assert.equal(resource.status, 200, "Font fixture must contain successful resources");
+    assert.match(resource.sha256, /^[a-f0-9]{64}$/);
+    const body = await readFile(join(dirname(manifestPath), "resources", resource.sha256));
+    assert.equal(hash(body), resource.sha256, "Font fixture hash mismatch: " + resource.url);
+    resources.set(resource.url, { ...resource, body });
+  }
+  return {
+    resources,
+    sha256: hash(
+      JSON.stringify([...resources.values()].map(({ url, sha256 }) => [url, sha256]).sort()),
+    ),
+  };
+}
+
 export async function settleMotion(page) {
   await page.evaluate(async () => {
     await Promise.all(
@@ -285,11 +306,13 @@ async function settle(page) {
   });
 }
 
-export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest }) {
+export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fontManifest }) {
   assert(
     ["127.0.0.1", "localhost", "[::1]"].includes(new URL(baseUrl).hostname),
     "Capture requires a local isolated server",
   );
+  assert(fontManifest, "Capture requires an archived --font-manifest for deterministic fonts");
+  const fontFixture = await loadFontFixture(fontManifest);
   await mkdir(outDir, { recursive: true });
   try {
     await stat(join(outDir, "manifest.json"));
@@ -314,6 +337,7 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest }) 
     sourceRoot,
     baseUrl,
     fixture,
+    fontFixture: { manifest: resolve(fontManifest), sha256: fontFixture.sha256 },
     environment: {
       fixtureIdentity: fixture.fixtureIdentity,
       mediaIdentity: fixture.mediaIdentity,
@@ -344,6 +368,26 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest }) 
         const page = await context.newPage();
         const errors = [],
           pending = new Set();
+        await context.route("**/*", async (route) => {
+          const request = route.request();
+          if (
+            !["font", "stylesheet"].includes(request.resourceType()) ||
+            new URL(request.url()).origin === new URL(baseUrl).origin
+          )
+            return route.continue();
+          try {
+            const resource = fontFixture.resources.get(request.url());
+            assert(resource, "Missing archived font resource: " + request.url());
+            return await route.fulfill({
+              status: resource.status,
+              contentType: resource.contentType,
+              body: resource.body,
+            });
+          } catch (error) {
+            errors.push({ type: "resource", url: request.url(), message: error.message });
+            return route.abort();
+          }
+        });
         page.on("pageerror", (error) => errors.push({ type: "pageerror", message: error.message }));
         page.on("console", (message) => {
           if (message.type() === "error") errors.push({ type: "console", message: message.text() });
@@ -514,6 +558,7 @@ if (isMain(import.meta.url)) {
         "candidate",
         "source-root",
         "fixture-manifest",
+        "font-manifest",
         "replacements",
         "baseline-errors",
         "asset-removals",
@@ -534,6 +579,7 @@ if (isMain(import.meta.url)) {
       outDir: resolve(values.out),
       sourceRoot: resolve(values["source-root"] ?? "."),
       fixtureManifest: resolve(values["fixture-manifest"]),
+      fontManifest: values["font-manifest"] ? resolve(values["font-manifest"]) : undefined,
     });
     console.log("I18N_CAPTURE", result.status, result.cases.length);
   } else if (command === "compare") {
@@ -558,6 +604,6 @@ if (isMain(import.meta.url)) {
     if (result.status !== "MATCH") process.exitCode = 1;
   } else
     throw new Error(
-      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] (see docs/i18n-visual.md)",
+      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE --font-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] (see docs/i18n-visual.md)",
     );
 }

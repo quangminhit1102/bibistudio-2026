@@ -6,7 +6,7 @@ Generate provenance before capture; no hand-written manifest is needed:
 
 ```sh
 node scripts/i18n-visual.mjs fixture --artifact /absolute/packaged-release --source-root /absolute/clean-source --out /persistent/fixture.json
-node scripts/i18n-visual.mjs capture --base-url http://127.0.0.1:PORT --out /persistent/baseline --source-root /absolute/clean-source --fixture-manifest /persistent/fixture.json
+node scripts/i18n-visual.mjs capture --base-url http://127.0.0.1:PORT --out /persistent/baseline --source-root /absolute/clean-source --fixture-manifest /persistent/fixture.json --font-manifest /persistent/original-baseline/manifest.json
 node scripts/i18n-visual.mjs compare --baseline /persistent/baseline --candidate /persistent/candidate --out /persistent/comparison --replacements /persistent/identities.json --baseline-errors /persistent/independent-main
 ```
 
@@ -21,3 +21,20 @@ The replacement JSON maps explicit asset filenames/paths or hex release identifi
 Bundled `/assets/*.js` module scripts and modulepreload links, and `/assets/*.css` stylesheet links, are declared transport nodes: adding i18next chunks is allowed. `head-assets.json` and `comparison.json` retain normalized old/new tags plus additions/removals separately. All other head nodes are compared exactly as an order-insensitive collection, including their internal text/attributes. Formatting-only whitespace between head nodes is excluded; title/description/JSON-LD, external font stylesheets, preloads, canonicals and rendered DOM are not exempt. Response bodies remain literal. Client heads are compared when captured.
 
 Captures retain original bytes, screenshots and errors. A self-comparison is a harness sanity check, not cross-render determinism or feature parity. Finite CSS effects settle naturally; infinite motion and application timers are not disabled.
+
+## Repeatable font and origin inputs
+
+`--font-manifest` is required. Supply the original baseline capture's manifest and keep its adjacent `resources/` directory. The capture replays its successful cross-origin stylesheet/font responses, verifying each content-addressed body before starting Chromium. Missing requests abort and are retained as resource errors; there is no live-font fallback. Local application CSS and assets are never replayed. The capture retains the source manifest path and a sorted URL/body-hash identity in `fontFixture`; response bytes are archived again normally. This pins test inputs, not application rendering, timers, CSS or screenshots.
+
+The unchanged main build initially differed in four states because the same Google Fonts stylesheet URL intermittently returned two different CSS/font variants. `document.fonts.ready` cannot make different font bytes equivalent. Replaying only those two archived variants reproduced each original screenshot exactly:
+
+| Route / viewport                                         | Changed pixels | Region                                   |
+| -------------------------------------------------------- | -------------: | ---------------------------------------- |
+| `/products/notebooks`, 1440×1000                         |            310 | Header text, eyebrow, card labels        |
+| `/collections`, 412×823                                  |            130 | Header text and eyebrow                  |
+| `/blog/5-thoi-quen-viet-tay-de-song-cham-hon`, 1440×1000 |           1556 | Header, article heading and small labels |
+| `/about`, 412×823                                        |            151 | Header and small section labels          |
+
+The original baseline used only the `ef8c7197…` stylesheet and is preserved. The independent control also archived `c10fda68…`, using different font URLs and bytes. Extra frames and 100 ms of virtual time did not change the pixels. Two more live same-build captures reproduced 371 differing pixels in two states; the changing route set reflects the changing external response, not a deterministic application difference. Evidence is under `/home/ubuntu/repos/seo-audit-artifacts/i18n/pr1/` in `diagnostic-diffs/`, `diagnostic-crops/`, `same-build-font-counterfactual/` and `same-build-repro-comparison/`.
+
+Independent loopback servers may use different ports. Keep absolute dynamic modulepreload URLs literal unless their **complete asset URL** is explicitly mapped in `--replacements` (for example `http://127.0.0.1:45679/assets/lazy-12345678.js` → `http://127.0.0.1:46675/assets/lazy-12345678.js`). Enumerate each observed URL, retain the JSON, and change no attributes. Do not normalize an entire origin, turn foreign-origin tags into bundled `/assets/` tags, or rewrite DOM/routes. Same-origin capture on a fixed port is another valid option.

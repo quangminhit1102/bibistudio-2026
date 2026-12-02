@@ -31,6 +31,67 @@ test("build normalization replaces only enumerated identities, simultaneously", 
   );
 });
 
+test("loopback asset ports require exact declared full-URL identities", async (t) => {
+  const f = await fixture(t);
+  const oldUrl = "http://127.0.0.1:45679/assets/lazy-12345678.js";
+  const newUrl = "http://127.0.0.1:46675/assets/lazy-12345678.js";
+  const tag = (url) => `<link rel="modulepreload" as="script" crossorigin="" href="${url}">`;
+  await writeFile(join(f.baseline, "head.html"), tag(oldUrl));
+  await writeFile(join(f.candidate, "head.html"), tag(newUrl));
+  expectDifferent(await f.compare());
+  assert.equal((await f.compare({ replacements: { [oldUrl]: newUrl } })).status, "MATCH");
+  await writeFile(join(f.candidate, "head.html"), tag(newUrl).replace('as="script"', 'as="style"'));
+  expectDifferent(await f.compare({ replacements: { [oldUrl]: newUrl } }));
+});
+
+test("font fixture pins archived remote stylesheets and fonts with byte validation", async (t) => {
+  const f = await fixture(t);
+  assert.equal(typeof visual.loadFontFixture, "function");
+  const { createHash } = await import("node:crypto");
+  const bytes = Buffer.from("pinned-font-bytes");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  await mkdir(join(f.baseline, "resources"));
+  await writeFile(join(f.baseline, "resources", sha256), bytes);
+  f.manifest.baseUrl = "http://127.0.0.1:45679";
+  f.manifest.resources = [
+    {
+      type: "font",
+      url: "https://fonts.example/font.woff2",
+      status: 200,
+      contentType: "font/woff2",
+      sha256,
+    },
+    {
+      type: "stylesheet",
+      url: "https://fonts.example/css",
+      status: 200,
+      contentType: "text/css",
+      sha256,
+    },
+    {
+      type: "stylesheet",
+      url: f.manifest.baseUrl + "/assets/app.css",
+      status: 200,
+      sha256: "not-an-external-font",
+    },
+  ];
+  const file = join(f.baseline, "manifest.json");
+  await writeFile(file, JSON.stringify(f.manifest));
+  const fontFixture = await visual.loadFontFixture(file);
+  assert.equal(fontFixture.resources.size, 2);
+  assert.deepEqual(fontFixture.resources.get("https://fonts.example/font.woff2").body, bytes);
+  assert.match(fontFixture.sha256, /^[a-f0-9]{64}$/);
+  assert.equal((await visual.loadFontFixture(file)).sha256, fontFixture.sha256);
+  await writeFile(join(f.baseline, "resources", sha256), "changed");
+  await assert.rejects(visual.loadFontFixture(file), /hash mismatch/);
+  await rm(join(f.baseline, "resources", sha256));
+  await assert.rejects(visual.loadFontFixture(file), /ENOENT/);
+  f.manifest.resources = [];
+  await writeFile(file, JSON.stringify(f.manifest));
+  assert.equal((await visual.loadFontFixture(file)).resources.size, 0);
+  await assert.rejects(visual.loadFontFixture(join(f.baseline, "missing.json")), /ENOENT/);
+});
+
 for (const [name, tag] of [
   [
     "foreign origin",
