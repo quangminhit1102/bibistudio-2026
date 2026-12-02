@@ -11,11 +11,10 @@ import type { AnyRouteMatch, ErrorComponentProps } from "@tanstack/react-router"
 import { useEffect, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import type { i18n } from "i18next";
-import { bootstrapLocale, i18nFor, translatorFor, type LocaleCache } from "@/lib/i18n";
+import { seoContextFor, bootstrapLocale, type LocaleCache } from "@/lib/i18n";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { publicLinkOptions } from "@/lib/locale-path";
 import { useTranslation } from "react-i18next";
-import { bindCompatibilityTranslator } from "@/lib/messages";
 
 import appCss from "../styles.css?url";
 import { useSiteTranslation } from "@/lib/use-site-translation";
@@ -114,9 +113,8 @@ export const Route = createRootRouteWithContext<{
     const missing =
       invalidLocale || (matches[0]?._notFound && !hasLoadedChild)
         ? notFoundHead(
+            seoContextFor(context),
             typeof window === "undefined" ? "/" : window.location.pathname,
-            undefined,
-            translatorFor(i18nFor(context)),
           )
         : undefined;
     return {
@@ -226,7 +224,6 @@ function CommittedLocale({ children }: { children: ReactNode }) {
   });
   useEffect(() => {
     if (!i18n) return;
-    bindCompatibilityTranslator(translatorFor(i18n));
     document.documentElement.lang = i18n.language;
   }, [i18n]);
   return i18n ? <I18nextProvider i18n={i18n}>{children}</I18nextProvider> : <>{children}</>;

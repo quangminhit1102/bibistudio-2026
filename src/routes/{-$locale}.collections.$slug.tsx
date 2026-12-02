@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor } from "@/lib/i18n";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import { loadResponsiveImages as loadImageManifest } from "@/lib/responsive-manifest?lazy-scope=collection";
@@ -28,12 +28,8 @@ export const Route = createFileRoute("/{-$locale}/collections/$slug")({
   head: ({ loaderData, params, match: { context } }) =>
     withFoundationRouteNoindex(
       loaderData
-        ? collectionHead(loaderData.id, loaderData.products, translatorFor(i18nFor(context)))
-        : notFoundHead(
-            "/collections/" + encodeURIComponent(params.slug),
-            undefined,
-            translatorFor(i18nFor(context)),
-          ),
+        ? collectionHead(seoContextFor(context), loaderData.id, loaderData.products)
+        : notFoundHead(seoContextFor(context), "/collections/" + encodeURIComponent(params.slug)),
       context.locale,
     ),
   notFoundComponent: CollectionNotFound,

@@ -1,4 +1,4 @@
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
@@ -22,10 +22,7 @@ export const Route = createFileRoute("/{-$locale}/collections/")({
     return { products: api ? api.map(toPublicProduct) : getAllProducts() };
   },
   head: ({ match: { context } }) =>
-    withFoundationRouteNoindex(
-      staticHead("/collections", undefined, undefined, undefined, translatorFor(i18nFor(context))),
-      context.locale,
-    ),
+    withFoundationRouteNoindex(staticHead(seoContextFor(context), "/collections"), context.locale),
   component: CollectionsPage,
 });
 

@@ -1,4 +1,4 @@
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
@@ -23,13 +23,7 @@ export const Route = createFileRoute("/{-$locale}/products/")({
   },
   head: ({ loaderData, match: { context } }) =>
     withFoundationRouteNoindex(
-      staticHead(
-        "/products",
-        loaderData?.products,
-        undefined,
-        undefined,
-        translatorFor(i18nFor(context)),
-      ),
+      staticHead(seoContextFor(context), "/products", loaderData?.products),
       context.locale,
     ),
   component: ProductsPage,

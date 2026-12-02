@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor, i18nFor, translatorFor } from "@/lib/i18n";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=journal";
@@ -29,11 +29,11 @@ export const Route = createFileRoute("/{-$locale}/blog/$slug")({
   head: ({ params, loaderData, match: { context } }) =>
     withFoundationRouteNoindex(
       loaderData
-        ? postHead(loaderData.post, translatorFor(i18nFor(context)))
+        ? postHead(seoContextFor(context), loaderData.post)
         : notFoundHead(
+            seoContextFor(context),
             "/blog/" + encodeURIComponent(params.slug),
             translatorFor(i18nFor(context))("blog.notFoundMetaTitle"),
-            translatorFor(i18nFor(context)),
           ),
       context.locale,
     ),

@@ -11,6 +11,12 @@ import {
 } from "@tanstack/react-router";
 import { removeServerSeoTags } from "@/lib/seo-handoff";
 import { staticHead, SITE_URL } from "@/lib/seo";
+import { createLocaleCache, seoContextFor } from "@/lib/i18n";
+import { site } from "@/platform/site";
+
+const localeCache = createLocaleCache();
+await localeCache.get(site.defaultLocale);
+const ctx = seoContextFor({ locale: site.defaultLocale, localeCache });
 
 const original = document.head.innerHTML;
 afterEach(() => {
@@ -56,18 +62,18 @@ it("hands off to real HeadContent once and tracks navigation, history and a supe
   const products = createRoute({
     getParentRoute: () => root,
     path: "/products",
-    head: () => staticHead("/products"),
+    head: () => staticHead(ctx, "/products"),
   });
   const about = createRoute({
     getParentRoute: () => root,
     path: "/about",
-    head: () => staticHead("/about"),
+    head: () => staticHead(ctx, "/about"),
   });
   const slow = createRoute({
     getParentRoute: () => root,
     path: "/slow",
     loader: () => delayed,
-    head: () => staticHead("/contact"),
+    head: () => staticHead(ctx, "/contact"),
   });
   const router = createRouter({
     routeTree: root.addChildren([products, about, slow]),

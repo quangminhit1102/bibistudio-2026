@@ -7,8 +7,13 @@ import { getProductType, loadTaxonomy, resetTaxonomy } from "@/lib/catalogue-tax
 import { getAllProducts, productTypes } from "@/data/catalogue";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { collectionHead, productHead, getSeoSite, toRouteHead, typeHead } from "@/lib/seo";
+import { createLocaleCache, seoContextFor } from "@/lib/i18n";
+import { site } from "@/platform/site";
 
-const seoSite = getSeoSite();
+const localeCache = createLocaleCache();
+await localeCache.get(site.defaultLocale);
+const ctx = seoContextFor({ locale: site.defaultLocale, localeCache });
+const seoSite = getSeoSite(ctx);
 
 it("DB collection intro and product description/images match the actual client adapters", async () => {
   const known = getAllProducts()[0];
@@ -70,12 +75,12 @@ it("DB collection intro and product description/images match the actual client a
     };
     const collection = await resolveSeoPage(pool, "/collections/parity-collection", site, clock);
     expect(collection?.description).toBe("DB description is the intro");
-    expect(collectionHead("parity-collection", views)).toEqual(
+    expect(collectionHead(ctx, "parity-collection", views)).toEqual(
       toRouteHead(buildSeoHead(site, collection!)),
     );
     for (let index = 0; index < products.length; index++) {
       const page = await resolveSeoPage(pool, "/products/" + products[index].slug, site, clock);
-      expect(productHead(views[index], publicProducts[index])).toEqual(
+      expect(productHead(ctx, views[index], publicProducts[index])).toEqual(
         toRouteHead(buildSeoHead(site, page!)),
       );
     }
@@ -111,7 +116,7 @@ it.each([null, "/db-type.webp"])(
       expect(getProductType(bundled.id).image).toBe(image ?? bundled.image);
       const page = await resolveSeoPage(pool, "/products/renamed-type", seoSite, clock);
       expect(page?.kind).toBe("productType");
-      const client = typeHead(bundled.id, []);
+      const client = typeHead(ctx, bundled.id, []);
       expect(client).toEqual(toRouteHead(buildSeoHead(seoSite, page!)));
       const images = client.meta.filter(
         (meta) =>

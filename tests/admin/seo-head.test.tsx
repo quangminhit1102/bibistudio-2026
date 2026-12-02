@@ -1,4 +1,4 @@
-import { createLocaleCache } from "@/lib/i18n";
+import { createLocaleCache, seoContextFor } from "@/lib/i18n";
 import { expect, it, vi } from "vitest";
 import * as sharedModel from "../../backend/src/seo/model";
 import { buildSeoHead } from "../../backend/src/seo/model";
@@ -20,16 +20,17 @@ import { taxonomy } from "@/lib/catalogue-taxonomy";
 import { getAllBlogPosts } from "@/data/blog";
 import { staticPostToView, toPublicPost } from "@/lib/content-adapter";
 import { paginate } from "@/data/pagination";
-import { t } from "@/lib/messages";
 
-const seoSite = getSeoSite();
 const localeCache = createLocaleCache();
 await localeCache.get(site.defaultLocale);
 const match = { context: { locale: site.defaultLocale, localeCache } };
+const ctx = seoContextFor(match.context);
+const t = ctx.translate;
+const seoSite = getSeoSite(ctx);
 const messages = await loadLocaleResources(site.defaultLocale);
 
 it("temporary EN route guard preserves canonical, metadata and default model identity", async () => {
-  const head = notFoundHead("/blog/missing", "Article missing");
+  const head = notFoundHead(ctx, "/blog/missing", "Article missing");
   expect(withFoundationRouteNoindex(head, site.defaultLocale)).toBe(head);
   const en = withFoundationRouteNoindex(head, "en");
   expect(en.links).toBe(head.links);
@@ -68,12 +69,12 @@ it("retains the original route-specific missing tab titles and only catches path
     const head = await route.options.head!({ match, params: { slug: "missing" } } as never);
     expect(head?.meta).toContainEqual({ title });
   }
-  expect(notFoundHead("/../bad").links[0].href).toBe(site.url + "/");
+  expect(notFoundHead(ctx, "/../bad").links[0].href).toBe(site.url + "/");
   const spy = vi.spyOn(sharedModel, "buildSeoHead").mockImplementationOnce(() => {
     throw new Error("unrelated model failure");
   });
   try {
-    expect(() => notFoundHead("/missing")).toThrow("unrelated model failure");
+    expect(() => notFoundHead(ctx, "/missing")).toThrow("unrelated model failure");
   } finally {
     spy.mockRestore();
   }
@@ -124,18 +125,21 @@ it("keeps the article's staff author rather than the root brand metadata", async
 it.each([null, ""])(
   "an API article without a staff author (%s) uses Organization metadata only",
   async (author_name) => {
-    const post = toPublicPost({
-      slug: "db-only-authorless",
-      title: "Story",
-      excerpt: null,
-      category_name: null,
-      author_name,
-      publish_at: null,
-      read_time: null,
-      cover_url: null,
-      seo_title: "",
-      seo_description: "",
-    });
+    const post = toPublicPost(
+      {
+        slug: "db-only-authorless",
+        title: "Story",
+        excerpt: null,
+        category_name: null,
+        author_name,
+        publish_at: null,
+        read_time: null,
+        cover_url: null,
+        seo_title: "",
+        seo_description: "",
+      },
+      ctx.translate,
+    );
     expect(post.author).toBe(author_name ?? site.name);
     const head = await Post.options.head!({
       match,

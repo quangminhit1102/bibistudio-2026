@@ -3,6 +3,7 @@ import { initReactI18next } from "react-i18next";
 import { loadLocaleResources, site } from "@/platform/site";
 import type { Messages } from "@/platform/site-contract";
 import type { Translate } from "./messages";
+import type { SeoContext } from "./seo";
 import { isPublicPagePath } from "../../backend/src/seo/public-path";
 
 export type LocaleCache = { get(locale: string): Promise<i18n>; read(locale: string): i18n };
@@ -62,6 +63,10 @@ export function translatorFor(instance: i18n): Translate {
   if (!instance.isInitialized) throw new Error("Site translations are not initialized");
   const translate = instance.getFixedT(instance.language, "translation");
   return (key, values) => translate(key, values ?? {});
+}
+
+export function seoContextFor(context: { locale: string; localeCache: LocaleCache }): SeoContext {
+  return { locale: context.locale, translate: translatorFor(i18nFor(context)) };
 }
 
 export function bootstrapLocale(pathname: string, basepath = "/"): string {

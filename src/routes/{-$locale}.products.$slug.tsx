@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor } from "@/lib/i18n";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { CatalogueCard, CatalogueGrid, productTransitionName } from "@/components/catalogue-card";
@@ -72,14 +72,10 @@ export const Route = createFileRoute("/{-$locale}/products/$slug")({
   head: ({ loaderData, params, match: { context } }) =>
     withFoundationRouteNoindex(
       !loaderData
-        ? notFoundHead(
-            "/products/" + encodeURIComponent(params.slug),
-            undefined,
-            translatorFor(i18nFor(context)),
-          )
+        ? notFoundHead(seoContextFor(context), "/products/" + encodeURIComponent(params.slug))
         : loaderData.kind === "type"
-          ? typeHead(loaderData.typeId, loaderData.products, translatorFor(i18nFor(context)))
-          : productHead(loaderData.product, loaderData.seo, translatorFor(i18nFor(context))),
+          ? typeHead(seoContextFor(context), loaderData.typeId, loaderData.products)
+          : productHead(seoContextFor(context), loaderData.product, loaderData.seo),
       context.locale,
     ),
   notFoundComponent: ProductNotFound,

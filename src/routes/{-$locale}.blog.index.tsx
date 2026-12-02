@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor, i18nFor, translatorFor } from "@/lib/i18n";
 import { publicLinkOptions } from "@/lib/locale-path";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
@@ -48,11 +48,11 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
   head: ({ loaderData, match: { context } }) =>
     withFoundationRouteNoindex(
       staticHead(
+        seoContextFor(context),
         "/blog",
         [],
         loaderData?.postPage.items,
         loaderData?.postPage.page,
-        translatorFor(i18nFor(context)),
       ),
       context.locale,
     ),

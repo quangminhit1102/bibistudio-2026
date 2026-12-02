@@ -20,11 +20,13 @@ import {
 import type { PostView } from "./content-adapter";
 import type { PublicProductShape } from "./content-api";
 import { resolveSeo } from "./content-seo";
-import { t, type Translate } from "./messages";
+import type { Translate } from "./messages";
 import { foundationSnapshotMessages } from "@/platform/seo-messages";
 
 export const SITE_URL = site.url;
 export const SITE_NAME = site.name;
+
+export type SeoContext = { locale: string; translate: Translate };
 
 const staticKeys = {
   "/": ["home.title", "home.description"],
@@ -35,7 +37,7 @@ const staticKeys = {
   "/contact": ["contact.title", "contact.description"],
 } as const;
 
-export function getSeoSite(translate: Translate = t): SeoSite {
+export function getSeoSite({ translate }: SeoContext): SeoSite {
   return {
     origin: site.url,
     name: site.name,
@@ -109,19 +111,19 @@ export function withFoundationRouteNoindex(head: RouteHead, locale: string): Rou
   };
 }
 
-function pageHead(page: SeoPage, translate: Translate): RouteHead {
-  return toRouteHead(buildSeoHead(getSeoSite(translate), page));
+function pageHead(page: SeoPage, ctx: SeoContext): RouteHead {
+  return toRouteHead(buildSeoHead(getSeoSite(ctx), page));
 }
 
-export function notFoundHead(path = "/", title?: string, translate: Translate = t): RouteHead {
-  const seoSite = getSeoSite(translate);
+export function notFoundHead(ctx: SeoContext, path = "/", title?: string): RouteHead {
+  const seoSite = getSeoSite(ctx);
   title ??= seoSite.notFound.title;
   const page: SeoPage = { kind: "notFound", path, ...seoSite.notFound, title, breadcrumbs: [] };
   try {
-    return pageHead(page, translate);
+    return pageHead(page, ctx);
   } catch (error) {
     if (!(error instanceof Error) || error.message !== "Invalid SEO path") throw error;
-    return pageHead({ ...page, path: "/" }, translate);
+    return pageHead({ ...page, path: "/" }, ctx);
   }
 }
 
@@ -133,13 +135,13 @@ function productItems(products: Product[]) {
 }
 
 export function staticHead(
+  ctx: SeoContext,
   path: keyof SeoSite["staticPages"],
   products: Product[] = [],
   posts: PostView[] = [],
   page = 1,
-  translate: Translate = t,
 ): RouteHead {
-  const seoSite = getSeoSite(translate);
+  const seoSite = getSeoSite(ctx);
   const kinds = {
     "/": "home",
     "/products": "products",
@@ -166,11 +168,11 @@ export function staticHead(
       breadcrumbs: [],
       items,
     },
-    translate,
+    ctx,
   );
 }
 
-export function typeHead(typeId: string, products: Product[], translate: Translate = t): RouteHead {
+export function typeHead(ctx: SeoContext, typeId: string, products: Product[]): RouteHead {
   const type = getProductType(typeId);
   return pageHead(
     {
@@ -182,15 +184,16 @@ export function typeHead(typeId: string, products: Product[], translate: Transla
       breadcrumbs: [],
       items: productItems(products.filter((p) => p.productType === type.id)),
     },
-    translate,
+    ctx,
   );
 }
 
 export function productHead(
+  ctx: SeoContext,
   product: Product,
   seo: Pick<PublicProductShape, "seo_title" | "seo_description"> | null,
-  translate: Translate = t,
 ): RouteHead {
+  const { translate } = ctx;
   const type = getProductType(product.productType);
   const path = "/products/" + encodeURIComponent(product.slug);
   const description = tx(product.description);
@@ -220,18 +223,14 @@ export function productHead(
         images: getProduct(product.slug) ? product.images.slice(0, 1) : [...product.images],
       },
     },
-    translate,
+    ctx,
   );
 }
 
-export function collectionHead(
-  id: string,
-  products: Product[],
-  translate: Translate = t,
-): RouteHead {
+export function collectionHead(ctx: SeoContext, id: string, products: Product[]): RouteHead {
+  const { translate } = ctx;
   const collection = getCollectionBySlug(id);
-  if (!collection)
-    return notFoundHead("/collections/" + encodeURIComponent(id), undefined, translate);
+  if (!collection) return notFoundHead(ctx, "/collections/" + encodeURIComponent(id));
   const path = "/collections/" + encodeURIComponent(collection.slug);
   return pageHead(
     {
@@ -246,11 +245,12 @@ export function collectionHead(
       ],
       items: productItems(products.filter((p) => p.collection === collection.id)),
     },
-    translate,
+    ctx,
   );
 }
 
-export function postHead(post: PostView, translate: Translate = t): RouteHead {
+export function postHead(ctx: SeoContext, post: PostView): RouteHead {
+  const { translate } = ctx;
   const path = "/blog/" + encodeURIComponent(post.slug);
   const date = new Date(post.date.includes(" ") ? post.date.replace(" ", "T") + "Z" : post.date);
   const resolved = resolveSeo({
@@ -276,7 +276,7 @@ export function postHead(post: PostView, translate: Translate = t): RouteHead {
         datePublished: Number.isFinite(+date) ? date.toISOString() : undefined,
       },
     },
-    translate,
+    ctx,
   );
 }
 

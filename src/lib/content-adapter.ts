@@ -3,7 +3,7 @@ import { getBlogPost, type ContentBlock } from "@/data/blog";
 import { getProduct } from "@/data/catalogue";
 import type { Product } from "@/data/catalogue";
 import { selectOptions } from "./catalogue-attributes";
-import { t, type Translate } from "./messages";
+import type { Translate } from "./messages";
 import { site } from "@/platform/site";
 
 // Map the public API content shapes to the shapes the existing public components
@@ -64,7 +64,7 @@ export type PostView = {
 // The list endpoint sends summaries without the article body; only the detail has `content`.
 export function toPublicPost(
   api: PublicPostSummary & { content?: string },
-  translate: Translate = t,
+  translate: Translate,
 ): PostView {
   const legacy = getBlogPost(api.slug);
   return {
