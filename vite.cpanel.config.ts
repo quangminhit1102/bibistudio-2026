@@ -7,6 +7,7 @@ import tsConfigPaths from "vite-tsconfig-paths";
 import { tanStackRouterCodeSplitter, tanstackRouterGenerator } from "@tanstack/router-plugin/vite";
 import { siteHtmlPlugin } from "./scripts/site-html.mjs";
 import { responsiveImagesPlugin } from "./scripts/responsive-images-plugin.mjs";
+import { siteLocalesPlugin } from "./scripts/site-locales-plugin.mjs";
 
 const emitCpanelIndex = (): Plugin => {
   let outputDir = "";
@@ -48,6 +49,7 @@ export default defineConfig(({ mode }: ConfigEnv) => {
       },
     },
     plugins: [
+      siteLocalesPlugin({ siteDir }),
       responsiveImagesPlugin({ siteDir }),
       // Each route's component loads on demand; loaders and head stay in the entry chunk.
       tanstackRouterGenerator({ target: "react" }),

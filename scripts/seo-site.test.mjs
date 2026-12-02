@@ -177,6 +177,16 @@ test("snapshot rejects missing messages and write errors, and never alters the r
   );
 });
 
+test("JSON migration preserves every default SEO message and compiled site constant", async () => {
+  const original = JSON.parse(
+    await readFile("site/tests/fixtures/vn-output.json", "utf8"),
+  ).messages;
+  const config = await loadSiteConfig("site");
+  assert.deepEqual(makeSeoSite(config, await loadSiteMessages("site"), {}).messages, original);
+  const raw = JSON.parse(await readFile("site/locales/vi.json", "utf8"));
+  assert.equal(raw["home.title"].includes("{siteName}"), true);
+});
+
 test("image overrides reuse static source extraction, resolve asset helpers and preserve explicit empty legacy images", async () => {
   const catalogue =
     'throw new Error("never execute"); const products=[p("same","A","A","type","collection","D","D",[assetUrl(main.url)]) ,p("empty","E","E","type","collection","D","D",[])]; const collections=[{slug:"same",image:assetUrl(main.url)}];';

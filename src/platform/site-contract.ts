@@ -1,6 +1,7 @@
 // The contract between the reusable core and one brand's `site/` directory.
 import type { Product } from "@/data/catalogue";
 import type { ShareImage, StaticPath } from "../../backend/src/seo/model";
+import type { DefaultLocaleResources } from "./site";
 import { customerImportHeaders, normalizeCustomerImportHeader } from "./customer-import-headers.ts";
 
 export type NavItem = { to: string; label: string };
@@ -341,16 +342,48 @@ export const messageKeys = [
   "heroSlides.choose",
   "pagination.page",
   "pagination.label",
-] as const;
-export type MessageKey = (typeof messageKeys)[number];
+] as const satisfies readonly MessageKey[];
+export type MessageKey = keyof DefaultLocaleResources;
 export type Messages = Record<MessageKey, string>;
 
 /** Checks that a site words every text; the build stops on the first site that does not. */
 export function defineMessages(messages: Messages): Messages {
+  if (!messages || typeof messages !== "object" || Array.isArray(messages))
+    throw new Error("Site messages must be a flat string dictionary");
   const given: Record<string, unknown> = messages;
   const missing = messageKeys.filter((key) => typeof given[key] !== "string");
   if (missing.length) throw new Error(`Site messages lack: ${missing.join(", ")}`);
+  const unexpected = Object.keys(given).filter(
+    (key) => !(messageKeys as readonly string[]).includes(key),
+  );
+  if (unexpected.length)
+    throw new Error(`Site messages have unexpected keys: ${unexpected.join(", ")}`);
   return messages;
+}
+
+export function materializeSiteMessages<T extends Record<string, string>>(
+  messages: T,
+  config: SiteConfig,
+): T {
+  const values: Record<string, string | undefined> = {
+    siteName: config.name,
+    siteShortName: config.shortName,
+    sitePhoneDisplay: config.contact?.phoneDisplay,
+    siteTitleSuffix: config.seo?.titleSuffix,
+  };
+  return Object.fromEntries(
+    Object.entries(messages).map(([key, text]) => [
+      key,
+      text.replace(
+        /\{(siteName|siteShortName|sitePhoneDisplay|siteTitleSuffix)\}/g,
+        (_token, name: string) => {
+          const value = values[name];
+          if (typeof value !== "string") throw new Error(`Missing site constant ${name} at ${key}`);
+          return value;
+        },
+      ),
+    ]),
+  ) as T;
 }
 
 /** What the home route hands to the site's home page. */

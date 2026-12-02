@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { messages } from "@/platform/site";
+import { loadLocaleResources } from "@/platform/site";
+import type { Messages } from "@/platform/site-contract";
 import { getAllProducts } from "@/data/catalogue";
 import HomePage from "@/platform/pages/home";
 import AboutPage from "@/platform/pages/about";
@@ -57,7 +58,7 @@ function pageRecord(element: ReactNode) {
   };
 }
 
-function outputRecord(dictionary: typeof messages) {
+function outputRecord(dictionary: Messages) {
   const frozen = JSON.parse(readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8"));
   return {
     messages: Object.fromEntries(
@@ -73,11 +74,13 @@ function outputRecord(dictionary: typeof messages) {
 
 describe("frozen Vietnamese public output (main f629bf6)", () => {
   it("retains all 149 messages and page text-node/heading/link/image boundaries", async () => {
+    const messages = await loadLocaleResources("vi");
     expect(outputRecord(messages)).toEqual(
       JSON.parse(readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8")),
     );
   });
   it("permits newly extracted keys without rewriting the frozen old-key baseline", async () => {
+    const messages = await loadLocaleResources("vi");
     const expanded = { ...messages, "future.pageKey": "Newly extracted copy" };
     expect(outputRecord(expanded)).toEqual(
       JSON.parse(readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8")),
