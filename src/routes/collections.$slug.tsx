@@ -1,4 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import { loadResponsiveImages as loadImageManifest } from "@/lib/responsive-manifest?lazy-scope=collection";
 import { PageShell } from "@/components/page-shell";
 import { CatalogueGrid } from "@/components/catalogue-card";
 import { ContactBand } from "@/components/contact-cta";
@@ -18,7 +20,8 @@ export const Route = createFileRoute("/collections/$slug")({
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
     const c = getCollectionBySlug(params.slug);
     if (!c) throw notFound();
-    return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts() };
+    const imageManifest = await loadImageManifest(c.id);
+    return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts(), imageManifest };
   },
   head: ({ loaderData, params }) =>
     loaderData
@@ -38,6 +41,15 @@ export const Route = createFileRoute("/collections/$slug")({
 });
 
 function CollectionPage() {
+  const { imageManifest } = Route.useLoaderData();
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <CollectionContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function CollectionContent() {
   const { id, products }: { id: string; products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();
   // The loader found it; a list reloaded without it falls back to the first collection.
@@ -92,7 +104,14 @@ function CollectionPage() {
           </div>
           <div className="overflow-hidden">
             {c.image ? (
-              <img
+              <ResponsiveImage
+                coverRatio={signature ? undefined : "4/5"}
+                sizes={
+                  signature
+                    ? ({ width, height }) =>
+                        `(min-width: 1024px) max(58.34vw, ${(60 * width) / height}vh), max(100vw, ${(60 * width) / height}vh)`
+                    : "(min-width: 1280px) 568px, (min-width: 1024px) calc((100vw - 144px) / 2), (min-width: 768px) calc((100vw - 96px) / 2), calc(100vw - 48px)"
+                }
                 src={c.image}
                 alt={tx(c.name)}
                 className={`w-full object-cover animate-settle animate-unveil ${signature ? "h-full min-h-[60vh]" : "aspect-[4/5]"}`}
@@ -223,7 +242,9 @@ function CollectionPage() {
           </div>
           <div className="overflow-hidden">
             {next.image ? (
-              <img
+              <ResponsiveImage
+                coverRatio="16/9"
+                sizes="(min-width: 1280px) 620px, (min-width: 1024px) calc((100vw - 144px) * 6 / 11), (min-width: 768px) calc((100vw - 96px) * 6 / 11), calc(100vw - 40px)"
                 src={next.image}
                 alt={tx(next.name)}
                 loading="lazy"

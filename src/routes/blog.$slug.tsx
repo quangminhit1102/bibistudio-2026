@@ -1,4 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=journal";
 import { useMemo } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -83,6 +85,14 @@ function Toc({ toc }: { toc: TocItem[] }) {
 }
 
 function PostPage() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <PostContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function PostContent() {
   const { post }: { post: PostView } = Route.useLoaderData();
 
   const article = useMemo(
@@ -116,6 +126,8 @@ function PostPage() {
           <div className="mx-auto max-w-[1400px]">
             {post.coverImage ? (
               <LazyImage
+                coverRatio="21/9"
+                sizes="(min-width: 1400px) 1400px, 100vw"
                 src={post.coverImage}
                 alt={post.title}
                 aspectRatio="auto"
@@ -207,6 +219,8 @@ function PostPage() {
                     return (
                       <figure key={index} className="my-8">
                         <LazyImage
+                          coverRatio="3/2"
+                          sizes="(min-width: 768px) 720px, calc(100vw - 32px)"
                           src={block.src}
                           alt={block.alt}
                           className="aspect-[3/2] w-full rounded-sm object-cover"

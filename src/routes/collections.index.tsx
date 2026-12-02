@@ -11,6 +11,8 @@ import { toPublicProduct } from "@/lib/content-adapter";
 import { t } from "@/lib/messages";
 
 import { staticHead } from "@/lib/seo";
+import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=collections";
 
 export const Route = createFileRoute("/collections/")({
   loader: async () => {
@@ -22,6 +24,14 @@ export const Route = createFileRoute("/collections/")({
 });
 
 function CollectionsPage() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <CollectionsContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function CollectionsContent() {
   const { products }: { products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();
   const countByCollection = (id: string) => products.filter((p) => p.collection === id).length;
@@ -43,7 +53,9 @@ function CollectionsPage() {
               <div className="overflow-hidden">
                 <div className="transition duration-700 ease-out group-hover:scale-[1.04]">
                   {c.image ? (
-                    <img
+                    <ResponsiveImage
+                      coverRatio="5/4"
+                      sizes="(min-width: 1280px) 576px, (min-width: 1024px) calc((100vw - 128px) / 2), (min-width: 768px) calc((100vw - 80px) / 2), calc(100vw - 48px)"
                       src={c.image}
                       alt={tx(c.name)}
                       loading="lazy"

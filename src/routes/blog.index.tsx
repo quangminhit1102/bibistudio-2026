@@ -1,4 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=journal";
 import { z } from "zod";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -55,6 +57,14 @@ function formatDate(iso: string) {
 }
 
 function BlogIndexPage() {
+  return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <BlogIndexContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function BlogIndexContent() {
   const { postPage }: { postPage: Paged<PostView> } = Route.useLoaderData();
   const search = Route.useSearch();
 
@@ -90,6 +100,8 @@ function BlogIndexPage() {
               >
                 <Link to="/blog/$slug" params={{ slug: post.slug }}>
                   <LazyImage
+                    coverRatio="1"
+                    sizes="(min-width: 1280px) 373.34px, (min-width: 1024px) calc((100vw - 160px) / 3), (min-width: 768px) calc((100vw - 64px) / 2), calc(100vw - 32px)"
                     src={post.coverImage}
                     alt={post.title}
                     className="aspect-square w-full object-cover transition duration-500 group-hover:scale-[1.03]"

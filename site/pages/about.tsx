@@ -5,6 +5,8 @@ import { Reveal } from "@/components/brand/reveal";
 import { ContactBand } from "@/components/contact-cta";
 import notebookCollectionImage from "../assets/about/watercolor-notebook-collection.webp";
 import postcardCollectionImage from "../assets/about/illustrated-postcard-collection.webp";
+import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import imageManifest from "@/lib/responsive-manifest?scope=about";
 
 const values = [
   {
@@ -64,6 +66,14 @@ const gallery = [
 
 export default function AboutPage() {
   return (
+    <ResponsiveImages.Provider value={imageManifest}>
+      <AboutContent />
+    </ResponsiveImages.Provider>
+  );
+}
+
+function AboutContent() {
+  return (
     <PageShell>
       <PageIntro
         eyebrow="Về BiBi Studio"
@@ -73,7 +83,8 @@ export default function AboutPage() {
 
       <section className="mx-auto max-w-[1280px] px-5 sm:px-6 lg:px-12">
         <Reveal>
-          <img
+          <ResponsiveImage
+            sizes="(min-width: 1280px) 1184px, (min-width: 1024px) calc(100vw - 96px), (min-width: 640px) calc(100vw - 48px), calc(100vw - 40px)"
             src={notebookCollectionImage}
             alt="Thế giới hình ảnh và sản phẩm giấy BiBi Studio"
             loading="lazy"
@@ -137,7 +148,9 @@ export default function AboutPage() {
       {/* Sản phẩm & câu chuyện */}
       <section className="mx-auto grid max-w-[1280px] gap-12 px-5 py-20 sm:px-6 md:grid-cols-2 md:items-center md:py-28 lg:px-12">
         <Reveal className="overflow-hidden">
-          <img
+          <ResponsiveImage
+            coverRatio="4/3"
+            sizes="(min-width: 1280px) 568px, (min-width: 1024px) calc((100vw - 144px) / 2), (min-width: 768px) calc((100vw - 96px) / 2), (min-width: 640px) calc(100vw - 48px), calc(100vw - 40px)"
             src={postcardCollectionImage}
             alt="Bộ sưu tập sổ tay và đồ giấy lấy cảm hứng từ Việt Nam"
             loading="lazy"
@@ -198,7 +211,9 @@ export default function AboutPage() {
           {gallery.map((g, i) => (
             <Reveal key={g.src} delay={i * 100} className="group">
               <div className="overflow-hidden">
-                <img
+                <ResponsiveImage
+                  coverRatio="4/5"
+                  sizes="(min-width: 1280px) 281px, (min-width: 1024px) calc((100vw - 156px) / 4), (min-width: 640px) calc((100vw - 68px) / 2), calc((100vw - 56px) / 2)"
                   src={g.src}
                   alt={g.alt}
                   loading="lazy"

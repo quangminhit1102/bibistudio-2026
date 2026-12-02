@@ -6,10 +6,14 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { resolve } from "node:path";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { responsiveImagesPlugin } from "./scripts/responsive-images-plugin.mjs";
 
 export default defineConfig({
   // `@site` is the active brand directory; CSS imports need the alias here, not only in tsconfig.
-  vite: { resolve: { alias: { "@site": resolve(process.cwd(), process.env.SITE_DIR ?? "site") } } },
+  vite: {
+    plugins: [responsiveImagesPlugin()],
+    resolve: { alias: { "@site": resolve(process.cwd(), process.env.SITE_DIR ?? "site") } },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
