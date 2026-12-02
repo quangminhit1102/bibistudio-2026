@@ -3,10 +3,35 @@ import { renderHook, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEditorSession } from "../../src/features/admin/shared/forms/editor-session";
 const state = vi.hoisted(() => ({
-  row: { id: "p", name: "Original", revision: 1, createdAt: "x", updatedAt: "x" },
+  row: {
+    id: "p",
+    name: "Original",
+    revision: 1,
+    createdAt: "x",
+    updatedAt: "x",
+    seoTitle: "VI title",
+    seoDescription: "VI description",
+    seoTitleEn: "Old EN",
+    seoDescriptionEn: "Old EN description",
+  },
   update: vi.fn(async () => {}),
   dirty: false,
 }));
+it.each(["Edited EN", ""])(
+  "sends only the changed product EN override with its captured revision: %j",
+  async (seoTitleEn) => {
+    state.update.mockClear();
+    state.row = { ...state.row, revision: 7 };
+    const query = new QueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={query}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useEditorSession("products", "p"), { wrapper });
+    await act(async () => result.current.save({ ...state.row, seoTitleEn }));
+    expect(state.update).toHaveBeenCalledWith("p", { seoTitleEn }, 7);
+    query.clear();
+  },
+);
 vi.mock("../../src/features/admin/services/context", () => ({
   useAdmin: () => ({
     session: { userId: "u", roleId: "super-admin" },
@@ -22,6 +47,8 @@ vi.mock("../../src/features/admin/shared/forms/unsaved-guard", () => ({
   },
 }));
 it("holds the original revision across refetches and excludes protected input fields", async () => {
+  state.update.mockClear();
+  state.row = { ...state.row, revision: 1 };
   const query = new QueryClient();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={query}>{children}</QueryClientProvider>

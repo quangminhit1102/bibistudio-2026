@@ -47,18 +47,27 @@ test("product EN SEO defaults, partial updates and clears preserve VI, attribute
     edited,
   );
   assert.equal((await service.listProducts({}, actor)).items[0].seoTitleEn, "English title");
-  const omitted = await service.updateProduct(
+  const viEdited = await service.updateProduct(
     created.id,
-    { seoTitleEn: "" },
+    { seoTitle: "SEO VI edited" },
     edited.revision,
     actor,
   );
-  assert.equal(omitted.seoTitleEn, "");
-  assert.equal(omitted.seoDescriptionEn, "English description");
+  assert.equal(viEdited.seoTitle, "SEO VI edited");
+  assert.equal(viEdited.seoTitleEn, edited.seoTitleEn);
+  assert.equal(viEdited.seoDescriptionEn, edited.seoDescriptionEn);
+  const titleCleared = await service.updateProduct(
+    created.id,
+    { seoTitleEn: "" },
+    viEdited.revision,
+    actor,
+  );
+  assert.equal(titleCleared.seoTitleEn, "");
+  assert.equal(titleCleared.seoDescriptionEn, "English description");
   const cleared = await service.updateProduct(
     created.id,
     { seoDescriptionEn: "", shortDescriptionEn: null },
-    omitted.revision,
+    titleCleared.revision,
     actor,
   );
   for (const key of [
@@ -70,7 +79,7 @@ test("product EN SEO defaults, partial updates and clears preserve VI, attribute
     "reserved",
     "attributes",
   ])
-    assert.deepEqual(cleared[key], created[key], key);
+    assert.deepEqual(cleared[key], viEdited[key], key);
   assert.equal(cleared.seoDescriptionEn, "");
   assert.equal(cleared.shortDescriptionEn, null);
   await assert.rejects(
@@ -98,7 +107,7 @@ test("product EN SEO defaults, partial updates and clears preserve VI, attribute
     "SELECT COUNT(*) n FROM audit_logs WHERE target_id=? AND action='product.update'",
     [created.id],
   );
-  assert.equal(audit.n, 3);
+  assert.equal(audit.n, 4);
   await f.pool.query("UPDATE content_schema_migrations SET state='dirty' WHERE version=5");
   await assert.rejects(
     service.updateProduct(created.id, { seoTitleEn: "not ready" }, cleared.revision, actor),

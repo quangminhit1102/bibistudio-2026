@@ -3,6 +3,21 @@ import { it, expect } from "vitest";
 import { createAdminStore } from "../../src/features/admin/demo/store";
 import { ensureDataset } from "../../src/features/admin/demo/registry";
 import { createEntityService } from "../../src/features/admin/services/entity-service";
+import { productConfig } from "../../src/features/admin/products/config";
+it("declares optional English SEO controls and empty defaults for the product editor", () => {
+  for (const [key, label, type] of [
+    ["seoTitleEn", "Tiêu đề SEO (English)", "text"],
+    ["seoDescriptionEn", "Mô tả SEO (English)", "textarea"],
+  ] as const) {
+    expect(productConfig.defaults[key]).toBe("");
+    expect(productConfig.fields.find((field) => field.key === key)).toMatchObject({
+      key,
+      label,
+      type,
+    });
+    expect(productConfig.fields.find((field) => field.key === key)?.required).not.toBe(true);
+  }
+});
 it("demo EN SEO fields validate and round-trip independently of Vietnamese and stock", async () => {
   const store = createAdminStore("product-en-seo");
   try {

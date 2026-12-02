@@ -33,9 +33,16 @@ export function useEditorSession(entity: "posts" | "products", id?: string) {
     blocker,
     save: async (values: FormValues) => {
       if (!canEdit) throw new Error("Bạn không có quyền chỉnh sửa dữ liệu này.");
+      const original = snapshot as unknown as FormValues | null;
       const editable = Object.fromEntries(
         config.fields
-          .filter((f) => Object.hasOwn(values, f.key))
+          .filter(
+            (f) =>
+              Object.hasOwn(values, f.key) &&
+              (entity !== "products" ||
+                !original ||
+                JSON.stringify(values[f.key]) !== JSON.stringify(original[f.key])),
+          )
           .map((f) => [f.key, values[f.key]]),
       );
       const service = runtime.service(entity);

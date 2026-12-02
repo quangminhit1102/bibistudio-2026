@@ -176,6 +176,103 @@ test(
         assert.equal(await page.getByRole("dialog").count(), 0);
       }
 
+      await go("/admin/products/create");
+      await heading("Thêm sản phẩm").waitFor();
+      await page.getByLabel(/^Tên sản phẩm\s*\*?$/).fill("Kiểm chứng SEO tiếng Anh");
+      await page.getByLabel(/^Mã sản phẩm\s*\*?$/).fill("940004");
+      await page.getByLabel("Mô tả (Tiếng Việt)", { exact: true }).fill("Mô tả giữ nguyên.");
+      await page
+        .getByRole("combobox", { name: /^Loại sản phẩm\s*\*?$/ })
+        .selectOption({ index: 1 });
+      await page.getByRole("combobox", { name: /^Bộ sưu tập\s*\*?$/ }).selectOption({ index: 1 });
+      const openSeo = () =>
+        page
+          .locator("summary")
+          .filter({ hasText: /^Thiết lập SEO$/ })
+          .click();
+      const enTitle = () => page.getByLabel(/^Tiêu đề SEO \(English\)/);
+      const enDescription = () => page.getByLabel(/^Mô tả SEO \(English\)/);
+      const productResponse = (method) =>
+        page.waitForResponse(
+          (response) =>
+            response.url().includes("/api/products") && response.request().method() === method,
+        );
+      await openSeo();
+      assert.equal(await enTitle().inputValue(), "");
+      assert.equal(await enDescription().inputValue(), "");
+      await enTitle().fill("Initial English title");
+      await enDescription().fill("Initial English description");
+      const createdResponse = productResponse("POST");
+      await page.getByRole("button", { name: "Tạo sản phẩm", exact: true }).click();
+      const createdHttp = await createdResponse;
+      assert.equal(createdHttp.status(), 201);
+      const createdProduct = await createdHttp.json();
+      await page.waitForURL((url) => url.pathname === "/admin/products/list");
+      const editProduct = async () => {
+        await go(`/admin/products/${createdProduct.id}/edit`);
+        await heading("Chỉnh sửa sản phẩm").waitFor();
+        await openSeo();
+      };
+      await editProduct();
+      assert.equal(await enTitle().inputValue(), "Initial English title");
+      assert.equal(await enDescription().inputValue(), "Initial English description");
+      assert.equal(await unloadBlocked(), false);
+      for (const [field, length] of [
+        [enTitle, 101],
+        [enDescription, 321],
+      ]) {
+        await field().fill("X".repeat(length));
+        const rejected = productResponse("PUT");
+        await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
+        assert.equal((await rejected).status(), 400);
+        await page.locator(".a-field").filter({ has: field() }).getByRole("alert").waitFor();
+        assert.equal(await field().inputValue(), "X".repeat(length));
+        assert.equal(await unloadBlocked(), true);
+        await field().fill(
+          field === enTitle ? "Initial English title" : "Initial English description",
+        );
+      }
+      await enTitle().fill("T".repeat(100));
+      await enDescription().fill("D".repeat(320));
+      const updatedResponse = productResponse("PUT");
+      await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
+      const updatedHttp = await updatedResponse;
+      assert.equal(updatedHttp.status(), 200);
+      assert.deepEqual(updatedHttp.request().postDataJSON(), {
+        seoTitleEn: "T".repeat(100),
+        seoDescriptionEn: "D".repeat(320),
+        revision: createdProduct.revision,
+      });
+      const updatedProduct = await updatedHttp.json();
+      assert.equal(updatedProduct.revision, createdProduct.revision + 1);
+      assert.equal(updatedProduct.seoTitle, createdProduct.seoTitle);
+      assert.equal(updatedProduct.seoDescription, createdProduct.seoDescription);
+      await page.waitForURL((url) => url.pathname === "/admin/products/list");
+      await editProduct();
+      assert.equal(await enTitle().inputValue(), "T".repeat(100));
+      assert.equal(await enDescription().inputValue(), "D".repeat(320));
+      await enTitle().fill("");
+      const clearedResponse = productResponse("PUT");
+      await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
+      const clearedHttp = await clearedResponse;
+      assert.equal(clearedHttp.status(), 200);
+      assert.deepEqual(clearedHttp.request().postDataJSON(), {
+        seoTitleEn: "",
+        revision: updatedProduct.revision,
+      });
+      const clearedProduct = await clearedHttp.json();
+      assert.equal(clearedProduct.revision, updatedProduct.revision + 1);
+      assert.equal(clearedProduct.seoTitleEn, "");
+      assert.equal(clearedProduct.seoDescriptionEn, "D".repeat(320));
+      await page.waitForURL((url) => url.pathname === "/admin/products/list");
+      await editProduct();
+      assert.equal(await enTitle().inputValue(), "");
+      assert.equal(await enDescription().inputValue(), "D".repeat(320));
+      assert.equal(await unloadBlocked(), false);
+      console.log(
+        "TASK_4_PRODUCT_SEO_ROUNDTRIP_OK create/edit/reload/clear; 100/320 limits; unchanged VI excluded from PUT; revisions/dirty state",
+      );
+
       // Edit a real nonempty seeded article, including the date-only seed representation.
       await go("/admin/content/posts");
       await page.locator('a[href^="/admin/content/posts/journal-"]').first().click();
