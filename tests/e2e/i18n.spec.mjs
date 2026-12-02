@@ -132,7 +132,7 @@ test(
         );
 
       await t.test(
-        "cold VI excludes EN; direct EN home/about/contact/product resolve their dictionary and fallback",
+        "cold VI excludes EN; direct EN home/about/contact/product/type render their dictionary and fallback",
         async () => {
           for (const path of [
             "/",
@@ -148,6 +148,29 @@ test(
             assert.equal(state.response.status(), 200, path);
             await committed(state.page, locale, path);
             assert.deepEqual(localeRequests(state.requests), [locale], path);
+            if (path === "/en/products/notebooks") {
+              const type = seed.productTypes.find((type) => type.slug === "notebooks");
+              assert(type, "seed contains notebooks type");
+              await state.page
+                .getByRole("heading", {
+                  level: 1,
+                  name: type.translations?.vi?.plural || type.name,
+                  exact: true,
+                })
+                .waitFor();
+              const products = seed.products.filter((product) => product.productType === type.code);
+              assert(products.length > 0, "notebooks listing is nonempty");
+              for (const product of products.slice(0, 2))
+                await state.page
+                  .locator(`a[href="/en/products/${product.slug}"]`)
+                  .first()
+                  .waitFor();
+              await state.page.waitForFunction(() =>
+                window.__TSR_ROUTER__.state.matches.some(
+                  (match) => match.loaderData?.kind === "type",
+                ),
+              );
+            }
             if (locale === "en")
               assert(
                 (await state.page
