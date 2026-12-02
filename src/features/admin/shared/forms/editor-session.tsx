@@ -34,25 +34,34 @@ export function useEditorSession(entity: "posts" | "products", id?: string) {
     save: async (values: FormValues) => {
       if (!canEdit) throw new Error("Bạn không có quyền chỉnh sửa dữ liệu này.");
       const original = snapshot as unknown as FormValues | null;
+      const baseline =
+        original && entity === "products"
+          ? {
+              ...original,
+              seoTitleEn: original.seoTitleEn ?? "",
+              seoDescriptionEn: original.seoDescriptionEn ?? "",
+            }
+          : original;
       const editable = Object.fromEntries(
         config.fields
           .filter(
             (f) =>
               Object.hasOwn(values, f.key) &&
               (entity !== "products" ||
-                !original ||
-                JSON.stringify(values[f.key]) !== JSON.stringify(original[f.key])),
+                !baseline ||
+                JSON.stringify(values[f.key]) !== JSON.stringify(baseline[f.key])),
           )
           .map((f) => [f.key, values[f.key]]),
       );
       const service = runtime.service(entity);
-      if (id && snapshot)
-        await service.update(
-          id,
-          editable as Partial<CreateInput<typeof entity>>,
-          snapshot.revision,
-        );
-      else
+      if (id && snapshot) {
+        if (entity !== "products" || Object.keys(editable).length > 0)
+          await service.update(
+            id,
+            editable as Partial<CreateInput<typeof entity>>,
+            snapshot.revision,
+          );
+      } else
         await service.create({
           ...config.defaults,
           ...editable,
