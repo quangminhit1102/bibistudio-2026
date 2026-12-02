@@ -3,7 +3,24 @@ import { test } from "node:test";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { STAGES, E2E_SUITES, DEFAULT_E2E_SUITES, assertSiteBuild, selectStages } from "./check.mjs";
+import {
+  STAGES,
+  E2E_SUITES,
+  DEFAULT_E2E_SUITES,
+  SERIAL_BACKEND_SCRIPTS,
+  assertSiteBuild,
+  selectStages,
+} from "./check.mjs";
+
+test("startup browser and stateful dev probes run outside the parallel backend pool", async () => {
+  assert.deepEqual(SERIAL_BACKEND_SCRIPTS, [
+    "i18n-startup.test.mjs",
+    "dev.test.mjs",
+    "dev-relay.test.mjs",
+  ]);
+  const scripts = await readdir(new URL("./", import.meta.url));
+  for (const name of SERIAL_BACKEND_SCRIPTS) assert.ok(scripts.includes(name));
+});
 
 test("no arguments selects every stage and automatic browser suite in order", () => {
   assert.deepEqual(STAGES, ["static", "admin", "blank-site", "backend", "e2e"]);

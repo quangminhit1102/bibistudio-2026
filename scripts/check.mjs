@@ -21,6 +21,11 @@ export const E2E_SUITES = [
 export const DEFAULT_E2E_SUITES = E2E_SUITES.filter(
   (suite) => !["seo-parity", "i18n"].includes(suite),
 );
+export const SERIAL_BACKEND_SCRIPTS = [
+  "i18n-startup.test.mjs",
+  "dev.test.mjs",
+  "dev-relay.test.mjs",
+];
 
 /** `check.mjs` runs everything; `check.mjs <stage>` one stage; `check.mjs e2e <suite>` one browser suite. */
 export function selectStages(args) {
@@ -113,15 +118,15 @@ const stageRunners = {
         ...(await readdir(join(root, "scripts"))),
       ]),
     ]
-      .filter((n) => n.endsWith(".test.mjs") && !["dev.test.mjs", "dev-relay.test.mjs"].includes(n))
+      .filter((n) => n.endsWith(".test.mjs") && !SERIAL_BACKEND_SCRIPTS.includes(n))
       .map((n) => `scripts/${n}`);
     const backend = (await readdir(join(root, "backend/test")))
       .filter((n) => n.endsWith(".test.mjs"))
       .map((n) => `backend/test/${n}`);
     await testDatabase();
     await run(process.execPath, ["--test", ...scripts, ...backend, "src/lib/api-demo.test.ts"]);
-    await run(process.execPath, ["--test", "scripts/dev.test.mjs"]);
-    await run(process.execPath, ["--test", "scripts/dev-relay.test.mjs"]);
+    for (const script of SERIAL_BACKEND_SCRIPTS)
+      await run(process.execPath, ["--test", `scripts/${script}`]);
   },
   async e2e(suites) {
     await countryDataset();
