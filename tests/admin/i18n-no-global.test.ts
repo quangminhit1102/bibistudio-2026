@@ -1,12 +1,20 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
 import ts from "typescript";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import * as messages from "@/lib/messages";
 import { createLocaleCache, translatorFor } from "@/lib/i18n";
 import { loadLocaleResources, site } from "@/platform/site";
 import { getSeoSite, staticHead } from "@/lib/seo";
 import { toPublicPost } from "@/lib/content-adapter";
+
+vi.mock("@/platform/site", async (original) => {
+  const actual = await original<typeof import("@/platform/site")>();
+  return {
+    ...actual,
+    site: { ...actual.site, locales: [...new Set([...actual.site.locales, "en"])] },
+  };
+});
 
 it("exposes only pure interpolation, never an active translator or binder", () => {
   expect(Object.keys(messages).sort()).toEqual(["fill"]);

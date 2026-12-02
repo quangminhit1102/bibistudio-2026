@@ -8,7 +8,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import type { AnyRouteMatch, ErrorComponentProps } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import type { i18n } from "i18next";
 import { seoContextFor, bootstrapLocale, type LocaleCache } from "@/lib/i18n";
@@ -25,6 +25,7 @@ import { VisitorTracking } from "../components/visitor-tracking";
 import { notFoundHead } from "@/lib/seo";
 import { SEO_OG_LOCALES } from "../../backend/src/seo/model";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
+import { removeServerSeoTags } from "@/lib/seo-handoff";
 
 function NotFoundComponent() {
   const t = useSiteTranslation();
@@ -173,12 +174,24 @@ export const Route = createRootRouteWithContext<{
   ),
 });
 
+function ServerSeoHandoff() {
+  const ready = useRouterState({
+    select: (state) =>
+      state.matches.some((match) => match.links?.some((link) => link?.rel === "canonical")),
+  });
+  useLayoutEffect(() => {
+    if (ready) removeServerSeoTags(document);
+  }, [ready]);
+  return null;
+}
+
 function RootShell({ children }: { children: ReactNode }) {
   const language = useRouterState({ select: (state) => documentLanguage(state.matches) });
   if (import.meta.env.VITE_BIBI_CSR === "true") {
     return (
       <>
         <HeadContent />
+        <ServerSeoHandoff />
         {children}
       </>
     );
