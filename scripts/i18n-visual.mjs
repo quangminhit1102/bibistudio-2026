@@ -292,7 +292,12 @@ export async function settleMotion(page) {
 }
 
 export function captureScreenshot(page, path) {
-  return page.screenshot({ path, animations: "allow", caret: "hide" });
+  return page.screenshot({
+    path,
+    animations: "allow",
+    caret: "initial",
+    style: "input, textarea, [contenteditable] { caret-color: transparent !important; }",
+  });
 }
 
 async function settle(page) {

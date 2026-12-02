@@ -97,7 +97,14 @@ test("screenshots exclude the native blinking caret without disabling applicatio
   assert.equal(typeof visual.captureScreenshot, "function");
   const page = { screenshot: async (options) => calls.push(options) };
   await visual.captureScreenshot(page, "search.png");
-  assert.deepEqual(calls, [{ path: "search.png", animations: "allow", caret: "hide" }]);
+  assert.deepEqual(calls, [
+    {
+      path: "search.png",
+      animations: "allow",
+      caret: "initial",
+      style: "input, textarea, [contenteditable] { caret-color: transparent !important; }",
+    },
+  ]);
 });
 
 for (const [name, tag] of [
@@ -372,6 +379,13 @@ test(
         await page.locator("#infinite").evaluate((node) => node.getAnimations()[0].playState),
         "running",
       );
+      await page.setContent(
+        '<input type="checkbox"><input id="search" value="BiBi"><textarea>Text</textarea><div contenteditable="true">Text</div>',
+      );
+      await page.locator("#search").focus();
+      const before = await page.locator("body").innerHTML();
+      await visual.captureScreenshot(page);
+      assert.equal(await page.locator("body").innerHTML(), before);
     } finally {
       await browser.close();
     }
