@@ -74,7 +74,7 @@ export async function createFixtureManifest({ artifactDir, sourceRoot }) {
       a.name.localeCompare(b.name),
     )) {
       if (entry.isDirectory()) await scan(join(dir, entry.name), prefix + entry.name + "/");
-      else if (/\.(avif|webp|jpe?g|png|svg|woff2?)$/.test(entry.name))
+      else if (/\.(avif|webp|jpg|png|svg|woff2?)$/.test(entry.name))
         media.push([prefix + entry.name, hash(await readFile(join(dir, entry.name)))]);
     }
   }

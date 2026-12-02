@@ -12,6 +12,8 @@ node scripts/i18n-visual.mjs compare --baseline /persistent/baseline --candidate
 
 `--source-root` defaults to the current directory. Artifact source SHA must match its clean source root. `fixture` derives seed/media hashes and the source SHA from the packaged artifact and writes the requested file. Keep it with the raw capture. Only the exact legacy home transition-error pair may use `--baseline-errors`; that capture must be independent and pinned to the baseline's SHA and environment.
 
+Media identity preserves the original baseline's sorted `(relativePath, sha256)` entries for `avif|webp|jpg|png|svg|woff|woff2` files. Do not change this extension selection for a candidate alone; expanding it requires a new baseline/control pair.
+
 The replacement JSON maps explicit asset filenames/paths or hex release identifiers, never words, markup, routes or whitespace. Replacements are simultaneous and retained in comparison evidence. They apply to response and head transport identities, never rendered DOM.
 
 Bundled `/assets/*.js` module scripts and modulepreload links, and `/assets/*.css` stylesheet links, are declared transport nodes: adding i18next chunks is allowed. `head-assets.json` and `comparison.json` retain normalized old/new tags plus additions/removals separately. All other head nodes are compared exactly as an order-insensitive collection, including their internal text/attributes. Formatting-only whitespace between head nodes is excluded; title/description/JSON-LD, external font stylesheets, preloads, canonicals and rendered DOM are not exempt. Response bodies remain literal. Client heads are compared when captured.

@@ -226,6 +226,7 @@ test("fixture command derives persistent provenance from the packaged artifact",
   await writeFile(join(dir, "manifest.json"), JSON.stringify({ sourceSha: "a".repeat(40) }));
   await writeFile(join(dir, "backend/content-seed.json"), "{}");
   await writeFile(join(dir, "frontend/assets/font.woff2"), "font");
+  await writeFile(join(dir, "frontend/assets/unused.jpeg"), "legacy-unindexed");
   const fixture = await visual.createFixtureManifest({ artifactDir: dir, sourceRoot: dir });
   assert.equal(fixture.sourceSha, "a".repeat(40));
   assert.equal(fixture.mediaFiles, 1);
