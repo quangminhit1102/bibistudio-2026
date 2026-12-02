@@ -1,6 +1,6 @@
 import { Link, type LinkOptions } from "@tanstack/react-router";
 import type { ComponentProps, ReactElement } from "react";
-import { useTranslation } from "react-i18next";
+import { useSiteI18n } from "@/lib/use-site-translation";
 import {
   publicLinkOptions,
   type PublicDestination,
@@ -15,7 +15,7 @@ export function LocalizedLink(
       "to" | "params" | "from"
     >,
 ): ReactElement {
-  const { i18n } = useTranslation();
+  const i18n = useSiteI18n();
   const options = publicLinkOptions(props, i18n.language) satisfies LinkOptions<
     ReturnType<typeof getRouter>,
     string,

@@ -14,6 +14,52 @@ import { loadLocaleResources, site } from "@/platform/site";
 import { getRouter } from "@/router";
 import { Route as Root } from "@/routes/__root";
 
+vi.mock("@/platform/site", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/platform/site")>();
+  return {
+    ...original,
+    site: { ...original.site, locales: [...new Set([...original.site.locales, "en"])] },
+  };
+});
+
+it.each([false, true])(
+  "renders a Start-style root error after EN loading fails (default preloaded: %s)",
+  async (preloaded) => {
+    const base = await loadLocaleResources(site.defaultLocale);
+    const load = vi.fn(async (locale: string) => {
+      if (locale === "en") throw new Error("controlled EN resource failure");
+      return { ...base, "error.title": "Default locale error" };
+    });
+    const localeCache = createLocaleCache(load);
+    if (preloaded) await localeCache.get(site.defaultLocale);
+    const router = getRouter({
+      localeCache,
+      history: createMemoryHistory({ initialEntries: ["/en/about"] }),
+    });
+    expect(router.options.context.initialI18n).toBeUndefined();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await router.load();
+      const ErrorComponent = Root.options.errorComponent as ComponentType<ErrorComponentProps>;
+      render(
+        <RouterContextProvider router={router}>
+          {createElement(ErrorComponent, {
+            error: new Error("controlled EN resource failure"),
+            reset() {},
+            info: { componentStack: "" },
+          })}
+        </RouterContextProvider>,
+      );
+      expect(await screen.findByText("Default locale error")).toBeInTheDocument();
+      expect(document.documentElement.lang).toBe(site.defaultLocale);
+      expect(load.mock.calls.filter(([locale]) => locale === site.defaultLocale)).toHaveLength(1);
+      expect(getI18n()).not.toBe(localeCache.read(site.defaultLocale));
+    } finally {
+      errors.mockRestore();
+    }
+  },
+);
+
 it("does not register a react-i18next global when independent locale caches initialize", async () => {
   const previous = getI18n();
   await createLocaleCache().get(site.defaultLocale);

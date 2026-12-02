@@ -14,10 +14,9 @@ import type { i18n } from "i18next";
 import { seoContextFor, bootstrapLocale, type LocaleCache } from "@/lib/i18n";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { publicLinkOptions } from "@/lib/locale-path";
-import { useTranslation } from "react-i18next";
 
 import appCss from "../styles.css?url";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteTranslation, useSiteI18n } from "@/lib/use-site-translation";
 import { site } from "@/platform/site";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { FloatingContact } from "../components/floating-contact";
@@ -50,7 +49,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const t = useSiteTranslation();
   console.error(error);
   const router = useRouter();
-  const { i18n } = useTranslation();
+  const i18n = useSiteI18n();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -89,7 +88,12 @@ export const Route = createRootRouteWithContext<{
 }>()({
   beforeLoad: async ({ context, location }) => {
     const locale = bootstrapLocale(location.pathname);
-    await context.localeCache.get(locale);
+    try {
+      await context.localeCache.get(locale);
+    } catch (error) {
+      await context.localeCache.get(site.defaultLocale);
+      throw error;
+    }
     return { locale };
   },
   head: ({ matches, match: { context } }) => {
@@ -215,16 +219,19 @@ function CommittedLocale({ children }: { children: ReactNode }) {
   const router = useRouter();
   const i18n = useRouterState({
     select: (state): i18n => {
-      for (let index = state.matches.length - 1; index >= 0; index--) {
-        const locale = state.matches[index].context.locale;
-        if (locale) return router.options.context.localeCache.read(locale);
+      const { localeCache, initialI18n } = router.options.context;
+      try {
+        for (let index = state.matches.length - 1; index >= 0; index--) {
+          const locale = state.matches[index].context.locale;
+          if (locale) return localeCache.read(locale);
+        }
+        return (
+          initialI18n ??
+          localeCache.read(bootstrapLocale(state.location.pathname, router.options.basepath))
+        );
+      } catch {
+        return initialI18n ?? localeCache.read(site.defaultLocale);
       }
-      return (
-        router.options.context.initialI18n ??
-        router.options.context.localeCache.read(
-          bootstrapLocale(state.location.pathname, router.options.basepath),
-        )
-      );
     },
   });
   useEffect(() => {
