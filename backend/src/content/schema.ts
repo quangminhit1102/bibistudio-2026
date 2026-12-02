@@ -37,6 +37,7 @@ interface MigrationStep {
   sql: string;
   target: string;
   create: boolean;
+  verifyFromVersion?: number;
 }
 
 interface MigrationAsset {
@@ -159,7 +160,7 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
       version: 5,
       name: fifth.name,
       checksum: digest(fifth.sql),
-      steps: [{ sql: fifthStatements[0], target: "products", create: false }],
+      steps: [{ sql: fifthStatements[0], target: "products", create: false, verifyFromVersion: 3 }],
       verifyTargets: ["products"],
     },
   ];
@@ -313,6 +314,13 @@ export async function migrateContent(
         : {};
       for (let i = previous?.completed_steps ?? 0; i < asset.steps.length; i++) {
         const step = asset.steps[i];
+        if (step.verifyFromVersion !== undefined) {
+          const owner = list.find((a) => a.version === step.verifyFromVersion)!;
+          const row = (await history(c)).find((r) => r.version === owner.version);
+          if (row?.state !== "complete" || row.completed_steps !== owner.steps.length)
+            throw new Error("Dirty content schema; manual inspection required");
+          await verify(c, row, { ...owner, verifyTargets: [step.target] });
+        }
         if (step.create && (await fingerprint(c, step.target)))
           throw new Error("Unrecorded content DDL; manual inspection required");
         await c.query(step.sql);

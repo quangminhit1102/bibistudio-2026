@@ -423,6 +423,16 @@ test("version 5 owns product DDL drift and rejects invalid completed step counts
   assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
 });
 
+test("migration 5 cannot adopt pre-existing products DDL drift as its new fingerprint", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await applyFour(f.pool);
+  await f.pool.query("ALTER TABLE products MODIFY COLUMN seo_title VARCHAR(101) NOT NULL DEFAULT ''");
+  await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content DDL drift/);
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+  assert.equal((await columnsOf(f.pool, "products")).includes("seo_title_en"), false);
+});
+
 test("a dirty fifth migration resumes only by explicit request before or after its ALTER", async (t) => {
   const f = await createAuthFixture(t, { visitorHistory: false });
   const schema = await import("../dist/content/schema.js");
@@ -448,7 +458,7 @@ test("a partially applied fifth ALTER is never silently repaired or replayed", a
   await f.pool.query("ALTER TABLE products ADD COLUMN seo_title_en VARCHAR(100) NOT NULL DEFAULT ''");
   await f.pool.execute("INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(5,?,'dirty',0,'{}')", [digest(sql)]);
   await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content schema/);
-  await assert.rejects(schema.migrateContent(f.pool, directory, { resumeDirty: true }), { code: "ER_DUP_FIELDNAME" });
+  await assert.rejects(schema.migrateContent(f.pool, directory, { resumeDirty: true }), /Dirty content DDL drift/);
   assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
   const [[row]] = await f.pool.query("SELECT state,completed_steps FROM content_schema_migrations WHERE version=5");
   assert.deepEqual({ ...row }, { state: "dirty", completed_steps: 0 });
