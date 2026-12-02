@@ -15,6 +15,38 @@ await localeCache.get(site.defaultLocale);
 const ctx = seoContextFor({ locale: site.defaultLocale, localeCache });
 const seoSite = getSeoSite(ctx);
 
+it("browser-imported policy and head model support published and withheld EN without global state", async () => {
+  const { decideSeoLocale } = await import("../../backend/src/seo/locale-policy");
+  const page = {
+    kind: "product" as const,
+    path: "/products/caf%C3%A9",
+    title: "English title",
+    description: "English copy",
+    breadcrumbs: [],
+    enContentAvailable: true,
+  };
+  for (const published of [false, true]) {
+    const configured = {
+      ...seoSite,
+      foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+      localePublication: {
+        indexableLocales: published ? ["vi", "en"] : ["vi"],
+        readyStaticPaths: {},
+      },
+    };
+    const decision = decideSeoLocale(configured, page, "en");
+    const head = buildSeoHead(configured, page, decision);
+    expect(head.canonical).toBe(seoSite.origin + "/en/products/caf%C3%A9");
+    expect(head.language).toBe("en");
+    expect(head.alternates?.map((a) => a.hreflang)).toEqual(
+      published ? ["vi", "en", "x-default"] : [],
+    );
+    expect(head.meta.find((m) => m.name === "robots")?.content).toBe(
+      published ? undefined : "noindex, follow",
+    );
+  }
+});
+
 it("DB collection intro and product description/images match the actual client adapters", async () => {
   const known = getAllProducts()[0];
   const products = [known.slug, "db-only-parity", "db-empty-parity"].map((slug, index) => ({

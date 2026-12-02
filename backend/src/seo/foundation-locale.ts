@@ -6,6 +6,7 @@ type FoundationLocales = { defaultLocale: string; locales: string[] };
 export function resolveFoundationPath(
   path: string,
   config: FoundationLocales,
+  allowMissing = false,
 ): { locale: string; path: string; prefixed: boolean } | null {
   const boundary = path.search(/[?#]/);
   const pathname = boundary < 0 ? path : path.slice(0, boundary);
@@ -41,10 +42,12 @@ export function resolveFoundationPath(
     return null;
   const first = segments[0];
   if (config.locales.includes(first)) {
-    if (first === config.defaultLocale || !isPublicPagePath(segments.slice(1))) return null;
+    if (first === config.defaultLocale)
+      return allowMissing ? { locale: first, path, prefixed: false } : null;
+    if (!allowMissing && !isPublicPagePath(segments.slice(1))) return null;
     return { locale: first, path: "/" + raw.slice(1).join("/") + suffix, prefixed: true };
   }
-  return isPublicPagePath(segments)
+  return allowMissing || isPublicPagePath(segments)
     ? { locale: config.defaultLocale, path, prefixed: false }
     : null;
 }

@@ -50,6 +50,7 @@ export type SeoSite = {
 };
 
 export type SeoPage = {
+  enContentAvailable?: boolean;
   kind:
     | "home"
     | "products"
@@ -85,7 +86,18 @@ export type SeoPage = {
   updatedAt?: string;
 };
 
+export type SeoLocaleDecision = {
+  locale: string;
+  contentLanguage: string;
+  canonicalPath: string;
+  ogLocale: string;
+  indexable: boolean;
+  alternates: { hreflang: string; href: string }[];
+};
+
 export type HeadModel = {
+  language?: string;
+  alternates?: SeoLocaleDecision["alternates"];
   title: string;
   canonical: string;
   meta: { name?: string; property?: string; content: string }[];
@@ -113,7 +125,7 @@ function hasControlCharacters(value: string): boolean {
   });
 }
 
-function pageUrl(origin: string, path: string): URL {
+export function seoPageUrl(origin: string, path: string): URL {
   if (
     !path.startsWith("/") ||
     path.startsWith("//") ||
@@ -174,15 +186,19 @@ export function resolveShareImage(
       (image.alt !== undefined && !image.alt.trim())
     )
       return undefined;
-    return { ...image, url: pageUrl(origin, url.pathname).href };
+    return { ...image, url: seoPageUrl(origin, url.pathname).href };
   } catch {
     return undefined;
   }
 }
 
-export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
+export function buildSeoHead(
+  site: SeoSite,
+  page: SeoPage,
+  decision?: SeoLocaleDecision,
+): HeadModel {
   const origin = seoOrigin(site.origin);
-  const url = pageUrl(origin, page.path);
+  const url = seoPageUrl(origin, decision?.canonicalPath ?? page.path);
   const requestedPage = url.searchParams.get("page") ?? "";
   const pageNumber = /^\d+$/.test(requestedPage) ? Number(requestedPage) : 1;
   url.search = "";
@@ -192,8 +208,29 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
   const canonical = url.href;
   const title = page.title.trim() ? page.title : site.name;
   const description = page.description.trim() ? page.description : site.description;
+  const defaultLocale = site.foundationLocales?.defaultLocale ?? site.locale;
+  const locales = site.foundationLocales?.locales ?? [defaultLocale];
+  const unprefixedPath = (path: string) => {
+    const segments = path.split("/");
+    return locales.includes(decodeURIComponent(segments[1]))
+      ? "/" + segments.slice(2).join("/")
+      : path;
+  };
+  const contentUrl = (path: string) => {
+    const value = seoPageUrl(
+      origin,
+      path.startsWith(origin + "/") ? path.slice(origin.length) : path,
+    );
+    if (decision) {
+      const base = unprefixedPath(value.pathname).replace(/\/$/, "") || "/";
+      const locale = ["blog", "article"].includes(page.kind) ? defaultLocale : decision.locale;
+      value.pathname = locale === defaultLocale ? base : `/${locale}${base === "/" ? "" : base}`;
+    }
+    return value.href;
+  };
+  const staticPath = decision ? unprefixedPath(url.pathname) : url.pathname;
   const share = ["home", "products", "collections", "blog", "about", "contact"].includes(page.kind)
-    ? resolveShareImage(origin, site.staticPages[url.pathname as StaticPath]?.image ?? site.ogImage)
+    ? resolveShareImage(origin, site.staticPages[staticPath as StaticPath]?.image ?? site.ogImage)
     : undefined;
   const image = imageUrl(origin, page.image) ?? share?.url;
   const meta: HeadModel["meta"] = [
@@ -207,7 +244,7 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
     },
     { property: "og:url", content: canonical },
     { property: "og:site_name", content: site.name },
-    { property: "og:locale", content: site.locale },
+    { property: "og:locale", content: decision?.ogLocale ?? site.locale },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: description },
@@ -230,7 +267,8 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
     meta.push({ name: "author", content: page.article.author });
   if (site.googleSiteVerification?.trim())
     meta.push({ name: "google-site-verification", content: site.googleSiteVerification });
-  if (page.kind === "notFound") meta.push({ name: "robots", content: "noindex, follow" });
+  if (page.kind === "notFound" || (decision && !decision.indexable))
+    meta.push({ name: "robots", content: "noindex, follow" });
 
   const organizationId = origin + "/#organization";
   const logo = imageUrl(origin, site.logo);
@@ -252,9 +290,9 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
     jsonLd.push({
       "@context": "https://schema.org",
       "@type": "WebSite",
-      url: origin + "/",
+      url: decision ? canonical : origin + "/",
       name: site.name,
-      inLanguage: site.locale,
+      inLanguage: decision?.contentLanguage ?? site.locale,
       publisher: { "@id": organizationId },
     });
   if (["product", "collection", "article"].includes(page.kind) && page.breadcrumbs.length)
@@ -265,10 +303,7 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
         "@type": "ListItem",
         position: index + 1,
         name: crumb.name,
-        item: pageUrl(
-          origin,
-          crumb.url.startsWith(origin + "/") ? crumb.url.slice(origin.length) : crumb.url,
-        ).href,
+        item: contentUrl(crumb.url),
       })),
     });
   if (page.kind === "product" && page.product) {
@@ -325,12 +360,21 @@ export function buildSeoHead(site: SeoSite, page: SeoPage): HeadModel {
           "@type": "ListItem",
           position: index + 1,
           name: item.name,
-          url: pageUrl(
-            origin,
-            item.url.startsWith(origin + "/") ? item.url.slice(origin.length) : item.url,
-          ).href,
+          url: contentUrl(item.url),
         })),
       },
     });
-  return { title, canonical, meta, jsonLd };
+  if (decision) for (const node of jsonLd) node.inLanguage = decision.contentLanguage;
+  return {
+    title,
+    canonical,
+    meta,
+    jsonLd,
+    ...(decision
+      ? {
+          language: decision.contentLanguage,
+          alternates: decision.alternates.map((link) => ({ ...link })),
+        }
+      : {}),
+  };
 }
