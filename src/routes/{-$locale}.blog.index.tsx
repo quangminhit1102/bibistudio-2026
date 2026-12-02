@@ -15,7 +15,7 @@ import { getAllBlogPosts } from "@/data/blog";
 import { paginate, POSTS_PER_PAGE, type Paged } from "@/data/pagination";
 import { getPublicPosts } from "@/lib/content-api";
 import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
-import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
+import { staticHead } from "@/lib/seo";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
 const blogSearchSchema = z.object({
@@ -46,15 +46,12 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
     return { postPage };
   },
   head: ({ loaderData, match: { context } }) =>
-    withFoundationRouteNoindex(
-      staticHead(
-        seoContextFor(context),
-        "/blog",
-        [],
-        loaderData?.postPage.items,
-        loaderData?.postPage.page,
-      ),
-      context.locale,
+    staticHead(
+      seoContextFor(context),
+      "/blog",
+      [],
+      loaderData?.postPage.items,
+      loaderData?.postPage.page,
     ),
   component: BlogIndexPage,
 });

@@ -117,11 +117,16 @@ test(
               document.querySelectorAll('meta[name="robots"][content="noindex, follow"]').length ===
                 1 && !document.querySelector('[data-seo="ssr"]'),
           );
-          assert(
-            !new URL(
-              await page.locator('link[rel="canonical"]').getAttribute("href"),
-            ).pathname.startsWith("/en"),
+          await page.waitForFunction(
+            (expected) =>
+              document.querySelector('link[rel="canonical"]')?.getAttribute("href") === expected,
+            site.url + path,
           );
+          assert.equal(
+            await page.locator('meta[property="og:locale"]').getAttribute("content"),
+            "en_US",
+          );
+          assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 0);
         }
       }
       const navigate = (page, locale, to = "about") =>

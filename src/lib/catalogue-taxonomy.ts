@@ -16,8 +16,13 @@ import {
   type PublicProductTypeShape,
 } from "./content-api";
 
-export type TypeView = Omit<ProductType, "id"> & { id: string };
-export type CollectionView = Omit<Collection, "id"> & { id: string };
+type SeoContent = { name?: string; plural?: string; description?: string };
+export type TypeView = Omit<ProductType, "id"> & {
+  id: string;
+  seoContent?: SeoContent;
+  seoImage?: string | null;
+};
+export type CollectionView = Omit<Collection, "id"> & { id: string; seoContent?: SeoContent };
 export type Taxonomy = { productTypes: TypeView[]; collections: CollectionView[] };
 
 const bundled: Taxonomy = { productTypes: bundledTypes, collections: bundledCollections };
@@ -43,6 +48,12 @@ function toType(api: PublicProductTypeShape): TypeView {
     },
     tagline: localized(api, "tagline", api.tagline),
     image: api.image ?? bundledTypes.find((t) => t.id === api.code)?.image,
+    seoContent: {
+      name: api.translations?.en?.name ?? "",
+      plural: api.translations?.en?.plural ?? "",
+      description: api.translations?.en?.tagline ?? "",
+    },
+    seoImage: api.image ?? null,
   };
 }
 
@@ -55,6 +66,10 @@ function toCollection(api: PublicCollectionShape): CollectionView {
     // A collection's description column is its intro.
     intro: localized(api, "intro", api.tagline),
     image: api.image ?? bundledCollections.find((c) => c.id === api.slug)?.image,
+    seoContent: {
+      name: api.translations?.en?.name ?? "",
+      description: api.translations?.en?.intro ?? "",
+    },
   };
 }
 
@@ -106,16 +121,16 @@ const own = (id: string): Localized => ({ vi: id, en: id });
 const none: Localized = { vi: "", en: "" };
 
 /** A type or collection outside the lists is labelled with its own id. */
-export const getProductType = (id: string): TypeView =>
-  current.productTypes.find((t) => t.id === id) ?? {
+export const getProductType = (id: string, source: Taxonomy = current): TypeView =>
+  source.productTypes.find((t) => t.id === id) ?? {
     id,
     slug: id,
     name: own(id),
     plural: own(id),
     tagline: none,
   };
-export const getProductTypeBySlug = (slug: string) =>
-  current.productTypes.find((t) => t.slug === slug);
+export const getProductTypeBySlug = (slug: string, source: Taxonomy = current) =>
+  source.productTypes.find((t) => t.slug === slug);
 export const getProductTypeSeoImage = (id: string): string | undefined =>
   productTypeSeoImages.get(id) ?? undefined;
 export const getCollection = (id: string): CollectionView =>
@@ -126,8 +141,8 @@ export const getCollection = (id: string): CollectionView =>
     tagline: none,
     intro: none,
   };
-export const getCollectionBySlug = (slug: string) =>
-  current.collections.find((c) => c.slug === slug);
+export const getCollectionBySlug = (slug: string, source: Taxonomy = current) =>
+  source.collections.find((c) => c.slug === slug);
 
 /** Tests only: back to the bundled lists. */
 export function resetTaxonomy() {

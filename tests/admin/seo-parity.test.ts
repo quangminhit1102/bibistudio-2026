@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { resolveSeoPage } from "../../backend/src/seo/resolve";
 import { buildSeoHead } from "../../backend/src/seo/model";
+import { decideSeoLocale } from "../../backend/src/seo/locale-policy";
 import { createContentPublicService } from "../../backend/src/content/public-service";
 import * as api from "@/lib/content-api";
 import { getProductType, loadTaxonomy, resetTaxonomy } from "@/lib/catalogue-taxonomy";
@@ -108,12 +109,12 @@ it("DB collection intro and product description/images match the actual client a
     const collection = await resolveSeoPage(pool, "/collections/parity-collection", site, clock);
     expect(collection?.description).toBe("DB description is the intro");
     expect(collectionHead(ctx, "parity-collection", views)).toEqual(
-      toRouteHead(buildSeoHead(site, collection!)),
+      toRouteHead(buildSeoHead(site, collection!, decideSeoLocale(site, collection!, ctx.locale))),
     );
     for (let index = 0; index < products.length; index++) {
       const page = await resolveSeoPage(pool, "/products/" + products[index].slug, site, clock);
       expect(productHead(ctx, views[index], publicProducts[index])).toEqual(
-        toRouteHead(buildSeoHead(site, page!)),
+        toRouteHead(buildSeoHead(site, page!, decideSeoLocale(site, page!, ctx.locale))),
       );
     }
   } finally {
@@ -149,7 +150,9 @@ it.each([null, "/db-type.webp"])(
       const page = await resolveSeoPage(pool, "/products/renamed-type", seoSite, clock);
       expect(page?.kind).toBe("productType");
       const client = typeHead(ctx, bundled.id, []);
-      expect(client).toEqual(toRouteHead(buildSeoHead(seoSite, page!)));
+      expect(client).toEqual(
+        toRouteHead(buildSeoHead(seoSite, page!, decideSeoLocale(seoSite, page!, ctx.locale))),
+      );
       const images = client.meta.filter(
         (meta) =>
           ("property" in meta && meta.property === "og:image") ||

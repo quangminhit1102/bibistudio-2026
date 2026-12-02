@@ -70,7 +70,7 @@ describe("optional public locale routing", () => {
       }
       const restored = fromJSON(await toJSONAsync(contexts));
       expect(restored).toEqual(contexts);
-      expect(contexts[0]).toEqual({ locale: bootstrapLocale(path) });
+      expect(contexts[0]).toEqual({ locale: bootstrapLocale(path), seoPath: path });
       for (const context of contexts) {
         expect(context).not.toHaveProperty("i18n");
       }
@@ -157,7 +157,7 @@ describe("optional public locale routing", () => {
           context: { localeCache: cache() },
           location: { pathname: "/en/about" },
         } as never);
-        expect(result).toEqual({ locale: "en" });
+        expect(result).toEqual({ locale: "en", seoPath: "/en/about" });
       } finally {
         vi.unstubAllEnvs();
       }
@@ -206,6 +206,8 @@ describe("optional public locale routing", () => {
     "/vi/about",
     "/xx/about",
     "/en/en/about",
+    "/%65n/about",
+    "/e%6e/about",
   ])("404s %s without matching private routes", async (path) => {
     const router = routerAt(path);
     await router.load();

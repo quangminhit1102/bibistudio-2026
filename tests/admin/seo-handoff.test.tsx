@@ -43,6 +43,16 @@ it("only removes marked head tags, is harmless twice, and tolerates an empty doc
   ).not.toThrow();
 });
 
+it("removes stale managed language alternates without removing marked non-SEO assets", () => {
+  document.head.innerHTML =
+    '<link data-seo="ssr" rel="alternate" hreflang="en" href="/en/about"><link data-seo="ssr" rel="canonical" href="/about"><link data-seo="ssr" id="sheet" rel="stylesheet" href="/theme.css"><link data-seo="ssr" id="icon" rel="icon" href="/favicon.svg"><link id="rss" rel="alternate" type="application/rss+xml" href="/feed"><script data-seo="ssr" id="vendor">/* keep */</script>';
+  removeServerSeoTags(document);
+  expect(document.head.querySelector("link[hreflang]")).toBeNull();
+  expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+  for (const id of ["sheet", "icon", "rss", "vendor"])
+    expect(document.getElementById(id)).not.toBeNull();
+});
+
 it("hands off to real HeadContent once and tracks navigation, history and a superseded slow loader", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   document.head.innerHTML =

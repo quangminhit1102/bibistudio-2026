@@ -20,7 +20,14 @@ function localized(value: { vi: string; en: string }, fallbackVi = ""): { vi: st
   return { vi, en };
 }
 
-export function toPublicProduct(api: PublicProductShape): Product {
+export type SeoProduct = Product & {
+  seoContent?: Pick<
+    PublicProductShape,
+    "name" | "description" | "short_description" | "short_description_en"
+  >;
+};
+
+export function toPublicProduct(api: PublicProductShape): SeoProduct {
   const legacy = getProduct(api.slug);
   return {
     id: api.slug,
@@ -40,6 +47,12 @@ export function toPublicProduct(api: PublicProductShape): Product {
     featured: api.featured,
     sortOrder: api.sort_order,
     status: "published",
+    seoContent: {
+      name: api.name,
+      description: api.description,
+      short_description: api.short_description,
+      short_description_en: api.short_description_en,
+    },
   };
 }
 

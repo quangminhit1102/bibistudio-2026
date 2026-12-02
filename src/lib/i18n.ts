@@ -4,6 +4,7 @@ import type { Messages } from "@/platform/site-contract";
 import type { Translate } from "./messages";
 import type { SeoContext } from "./seo";
 import { isPublicPagePath } from "../../backend/src/seo/public-path";
+import type { Taxonomy } from "./catalogue-taxonomy";
 
 export type LocaleCache = { get(locale: string): Promise<i18n>; read(locale: string): i18n };
 
@@ -64,8 +65,16 @@ export function translatorFor(instance: i18n): Translate {
   return (key, values) => translate(key, values ?? {});
 }
 
-export function seoContextFor(context: { locale: string; localeCache: LocaleCache }): SeoContext {
-  return { locale: context.locale, translate: translatorFor(i18nFor(context)) };
+export function seoContextFor(
+  context: { locale: string; localeCache: LocaleCache; seoPath?: string },
+  taxonomy?: Taxonomy,
+): SeoContext {
+  return {
+    locale: context.locale,
+    translate: translatorFor(i18nFor(context)),
+    ...(context.seoPath ? { path: context.seoPath } : {}),
+    ...(taxonomy ? { taxonomy } : {}),
+  };
 }
 
 export function bootstrapLocale(pathname: string, basepath = "/"): string {

@@ -23,6 +23,8 @@ import { FloatingContact } from "../components/floating-contact";
 import { isAdminPath } from "../lib/admin-boundary";
 import { VisitorTracking } from "../components/visitor-tracking";
 import { notFoundHead } from "@/lib/seo";
+import { SEO_OG_LOCALES } from "../../backend/src/seo/model";
+import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
 
 function NotFoundComponent() {
   const t = useSiteTranslation();
@@ -87,20 +89,17 @@ export const Route = createRootRouteWithContext<{
   initialI18n?: i18n;
 }>()({
   beforeLoad: async ({ context, location }) => {
-    const locale = bootstrapLocale(location.pathname);
+    const seoPath = (location.href ?? location.pathname).split(/[?#]/)[0];
+    const locale = bootstrapLocale(seoPath);
     try {
       await context.localeCache.get(locale);
     } catch (error) {
       await context.localeCache.get(site.defaultLocale).catch(() => {});
       throw error;
     }
-    return { locale };
+    return { locale, seoPath };
   },
   head: ({ matches, match: { context } }) => {
-    const prefixed = matches.some(
-      (match: AnyRouteMatch) =>
-        match.params?.locale !== site.defaultLocale && site.locales.includes(match.params?.locale),
-    );
     const hasLoadedChild = matches
       .slice(1)
       .some(
@@ -112,13 +111,24 @@ export const Route = createRootRouteWithContext<{
     const invalidLocale = matches.some(
       (match: AnyRouteMatch) =>
         match.params?.locale !== undefined &&
-        (match.params.locale === site.defaultLocale || !site.locales.includes(match.params.locale)),
+        (match.params.locale === site.defaultLocale ||
+          !site.locales.includes(match.params.locale) ||
+          (context.seoPath && context.seoPath.split("/")[1] !== match.params.locale)),
     );
+    const prefix = context.seoPath?.split("/")[1];
+    const invalidAlternate =
+      prefix &&
+      prefix !== site.defaultLocale &&
+      site.locales.includes(prefix) &&
+      !resolveFoundationPath(context.seoPath, {
+        defaultLocale: site.defaultLocale,
+        locales: site.locales,
+      });
     const missing =
-      invalidLocale || (matches[0]?._notFound && !hasLoadedChild)
+      invalidLocale || invalidAlternate || (matches[0]?._notFound && !hasLoadedChild)
         ? notFoundHead(
             seoContextFor(context),
-            typeof window === "undefined" ? "/" : window.location.pathname,
+            context.seoPath ?? (typeof window === "undefined" ? "/" : window.location.pathname),
           )
         : undefined;
     return {
@@ -129,9 +139,6 @@ export const Route = createRootRouteWithContext<{
         { name: "author", content: site.name },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
-        ...((prefixed || context.locale !== site.defaultLocale) && !missing
-          ? [{ name: "robots", content: "noindex, follow" }]
-          : []),
         ...(missing?.meta ?? []),
       ],
       links: [
@@ -167,6 +174,7 @@ export const Route = createRootRouteWithContext<{
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const language = useRouterState({ select: (state) => documentLanguage(state.matches) });
   if (import.meta.env.VITE_BIBI_CSR === "true") {
     return (
       <>
@@ -176,7 +184,7 @@ function RootShell({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <html lang={site.defaultLocale}>
+    <html lang={language}>
       <head>
         <HeadContent />
       </head>
@@ -215,8 +223,24 @@ function ImageFade() {
   return null;
 }
 
+function documentLanguage(matches: AnyRouteMatch[]): string {
+  for (const match of [...matches].reverse()) {
+    const signal = match.meta?.find(
+      (meta) => meta && "property" in meta && meta.property === "og:locale",
+    );
+    if (signal && "content" in signal) {
+      const language = site.locales.find(
+        (locale) => (SEO_OG_LOCALES[locale] ?? locale.replaceAll("-", "_")) === signal.content,
+      );
+      if (language) return language;
+    }
+  }
+  return matches.at(-1)?.context.locale ?? site.defaultLocale;
+}
+
 function CommittedLocale({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const language = useRouterState({ select: (state) => documentLanguage(state.matches) });
   const i18n = useRouterState({
     select: (state): i18n | undefined => {
       const { localeCache, initialI18n } = router.options.context;
@@ -239,8 +263,8 @@ function CommittedLocale({ children }: { children: ReactNode }) {
     },
   });
   useEffect(() => {
-    if (i18n) document.documentElement.lang = i18n.language;
-  }, [i18n]);
+    if (i18n) document.documentElement.lang = language;
+  }, [i18n, language]);
   if (!i18n)
     return (
       <div role="alert">

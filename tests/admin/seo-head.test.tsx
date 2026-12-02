@@ -3,8 +3,8 @@ import { expect, it, vi } from "vitest";
 import * as sharedModel from "../../backend/src/seo/model";
 import { buildSeoHead } from "../../backend/src/seo/model";
 import { makeSeoSite } from "../../scripts/seo-site.mjs";
-import { site, loadLocaleResources } from "@/platform/site";
-import { getSeoSite, toRouteHead, notFoundHead, withFoundationRouteNoindex } from "@/lib/seo";
+import { site, loadLocaleResources, localePublication } from "@/platform/site";
+import { getSeoSite, toRouteHead, notFoundHead } from "@/lib/seo";
 import { Route as Home } from "@/routes/{-$locale}.index";
 import { Route as Products } from "@/routes/{-$locale}.products.index";
 import { Route as Detail } from "@/routes/{-$locale}.products.$slug";
@@ -29,36 +29,31 @@ const t = ctx.translate;
 const seoSite = getSeoSite(ctx);
 const messages = await loadLocaleResources(site.defaultLocale);
 
-it("temporary EN route guard preserves canonical, metadata and default model identity", async () => {
-  const head = notFoundHead(ctx, "/blog/missing", "Article missing");
-  expect(withFoundationRouteNoindex(head, site.defaultLocale)).toBe(head);
-  const en = withFoundationRouteNoindex(head, "en");
-  expect(en.links).toBe(head.links);
-  expect(en.scripts).toBe(head.scripts);
-  expect(en.meta.filter((meta) => meta.name === "robots")).toEqual([
-    { name: "robots", content: "noindex, follow" },
-  ]);
-  const enCache = createLocaleCache(async () => messages);
-  await enCache.get("en");
-  for (const route of [
-    Home,
-    Products,
-    Collections,
-    Blog,
-    About,
-    Contact,
-    Detail,
-    Collection,
-    Post,
-  ]) {
-    const result = await route.options.head!({
-      match: { context: { locale: "en", localeCache: enCache } },
-      params: { locale: "en", slug: "missing" },
-    } as never);
-    expect(result?.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
-    expect(result?.links?.find((link) => link.rel === "canonical")?.href).not.toContain("/en/");
-  }
-});
+it.runIf(site.locales.includes("en"))(
+  "EN route heads use self-canonical policy and remain noindex before publication",
+  async () => {
+    const enCache = createLocaleCache(async () => messages);
+    await enCache.get("en");
+    for (const [route, path] of [
+      [Home, "/en"],
+      [Products, "/en/products"],
+      [Collections, "/en/collections"],
+      [Blog, "/blog"],
+      [About, "/en/about"],
+      [Contact, "/en/contact"],
+      [Detail, "/en/products/missing"],
+      [Collection, "/en/collections/missing"],
+      [Post, "/en/blog/missing"],
+    ] as const) {
+      const result = await route.options.head!({
+        match: { context: { locale: "en", localeCache: enCache } },
+        params: { locale: "en", slug: "missing" },
+      } as never);
+      expect(result?.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
+      expect(result?.links?.find((link) => link.rel === "canonical")?.href).toBe(site.url + path);
+    }
+  },
+);
 
 it("retains the original route-specific missing tab titles and only catches path errors", async () => {
   for (const [route, title] of [
@@ -109,7 +104,7 @@ it("empty listing and missing detail heads stay valid without mutating loader da
 });
 
 it("normalizes the active site exactly like the server snapshot, without image overrides", () => {
-  expect(seoSite).toEqual(makeSeoSite(site, messages, {}));
+  expect(seoSite).toEqual({ ...makeSeoSite(site, messages, {}), localePublication });
 });
 
 it("keeps the article's staff author rather than the root brand metadata", async () => {
