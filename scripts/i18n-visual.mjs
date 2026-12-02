@@ -38,15 +38,23 @@ export function normalizeBuildIdentity(html, replacements) {
 }
 
 function headParts(html, replacements) {
-  const normalized = normalizeBuildIdentity(html, replacements);
-  const document = new JSDOM(normalized, { includeNodeLocations: true });
+  const document = new JSDOM(html, { includeNodeLocations: true });
   const assets = [],
     nodes = [];
   for (const node of document.window.document.head.childNodes) {
     const location = document.nodeLocation(node);
     if (!location || (node.nodeType === 3 && !node.textContent.trim())) continue;
-    const raw = normalized.slice(location.startOffset, location.endOffset);
-    const path = node.getAttribute?.("src") ?? node.getAttribute?.("href") ?? "";
+    const raw = html.slice(location.startOffset, location.endOffset);
+    const sourceAttribute = node.nodeName === "SCRIPT" ? "src" : "href";
+    const originalPath = node.getAttribute?.(sourceAttribute) ?? "";
+    const path = Object.hasOwn(replacements, originalPath)
+      ? replacements[originalPath]
+      : originalPath;
+    const attributeLocation = location.attrs?.[sourceAttribute];
+    const attributeText = attributeLocation
+      ? html.slice(attributeLocation.startOffset, attributeLocation.endOffset)
+      : "";
+    const attributeValue = /^((?:src|href)\s*=\s*)(["']?)(.*?)\2$/is.exec(attributeText);
     const bundled = /^\/assets\/[\w./-]+\.(?:m?js|css)$/.test(path);
     const scriptPreload =
       node.nodeName === "LINK" &&
@@ -58,6 +66,7 @@ function headParts(html, replacements) {
         : ["rel", "href", "crossorigin", "integrity", ...(scriptPreload ? ["as"] : [])];
     const asset =
       bundled &&
+      attributeValue?.[3] === originalPath &&
       !node.textContent &&
       [...node.attributes].every(({ name }) => attributes.includes(name)) &&
       ((node.nodeName === "SCRIPT" && node.getAttribute("type") === "module") ||
@@ -65,17 +74,22 @@ function headParts(html, replacements) {
           ["modulepreload", "stylesheet"].includes(node.getAttribute("rel")))) &&
       (node.nodeName !== "SCRIPT" || Boolean(location.endTag));
     const canonicalPath = path.replace(/-[A-Za-z0-9_-]{8}(?=\.(?:m?js|css)$)/, "-BUILDHASH");
-    (asset ? assets : nodes).push(asset ? raw.replace(path, canonicalPath) : raw);
+    if (asset) {
+      const normalizedAttribute =
+        attributeValue[1] + attributeValue[2] + canonicalPath + attributeValue[2];
+      const start = attributeLocation.startOffset - location.startOffset;
+      const end = attributeLocation.endOffset - location.startOffset;
+      assets.push(raw.slice(0, start) + normalizedAttribute + raw.slice(end));
+    } else nodes.push(raw);
   }
   document.window.close();
   return { assets: assets.sort(), nodes: nodes.sort() };
 }
 
 function responseWithoutBundleAssets(html, replacements) {
-  const normalized = normalizeBuildIdentity(html, replacements);
-  return normalized.replace(
+  return html.replace(
     /(<head\b[^>]*>)[\s\S]*?<\/head>/i,
-    (head, open) => open + headParts(head, {}).nodes.join("") + "</head>",
+    (head, open) => open + headParts(head, replacements).nodes.join("") + "</head>",
   );
 }
 
@@ -150,7 +164,12 @@ export async function compareCaptures(
     [after, candidateReplacements],
   ]) {
     for (const [from, to] of Object.entries(identities)) {
-      if (!/^https?:/.test(from) || !to.startsWith("/assets/")) continue;
+      assert(
+        /^https?:\/\//.test(from) &&
+          typeof to === "string" &&
+          /^\/assets\/[\w./-]+\.(?:m?js|css)$/.test(to),
+        "Only capture-origin asset identities mapped to unchanged /assets/ paths are allowed",
+      );
       const url = new URL(from);
       assert.equal(
         url.origin,
@@ -162,6 +181,11 @@ export async function compareCaptures(
         url.pathname,
         to,
         "Capture-origin normalization must retain the exact asset path",
+      );
+      assert.equal(
+        from,
+        url.origin + to,
+        "Capture-origin asset identities must retain the exact URL path",
       );
     }
   }

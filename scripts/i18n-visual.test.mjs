@@ -36,12 +36,25 @@ test("loopback asset ports require exact declared full-URL identities", async (t
   const oldUrl = "http://127.0.0.1:45679/assets/lazy-12345678.js";
   const newUrl = "http://127.0.0.1:46675/assets/lazy-12345678.js";
   const tag = (url) => `<link rel="modulepreload" as="script" crossorigin="" href="${url}">`;
+  await writeFile(
+    join(f.baseline, "manifest.json"),
+    JSON.stringify({ ...f.manifest, baseUrl: "http://127.0.0.1:45679" }),
+  );
+  await writeFile(
+    join(f.candidate, "manifest.json"),
+    JSON.stringify({ ...f.manifest, baseUrl: "http://127.0.0.1:46675" }),
+  );
   await writeFile(join(f.baseline, "head.html"), tag(oldUrl));
   await writeFile(join(f.candidate, "head.html"), tag(newUrl));
   expectDifferent(await f.compare());
-  assert.equal((await f.compare({ replacements: { [oldUrl]: newUrl } })).status, "MATCH");
+  await assert.rejects(f.compare({ replacements: { [oldUrl]: newUrl } }), /identities/);
+  const identities = {
+    replacements: { [oldUrl]: "/assets/lazy-12345678.js" },
+    candidateReplacements: { [newUrl]: "/assets/lazy-12345678.js" },
+  };
+  assert.equal((await f.compare(identities)).status, "MATCH");
   await writeFile(join(f.candidate, "head.html"), tag(newUrl).replace('as="script"', 'as="style"'));
-  expectDifferent(await f.compare({ replacements: { [oldUrl]: newUrl } }));
+  expectDifferent(await f.compare(identities));
 });
 
 test("dynamic preloads need separate exact URL identities on both capture sides", async (t) => {
@@ -100,6 +113,91 @@ test("dynamic preloads need separate exact URL identities on both capture sides"
     }),
     /exact asset path/,
   );
+});
+
+for (const [name, before, after, candidateMap] of [
+  [
+    "foreign script",
+    '<script src="a.js"></script>',
+    '<script src="https://cdn.test/b.js"></script>',
+    { "https://cdn.test/b.js": "a.js" },
+  ],
+  [
+    "favicon",
+    '<link rel="icon" href="/old.svg">',
+    '<link rel="icon" href="/new.svg">',
+    { "/new.svg": "/old.svg" },
+  ],
+]) {
+  for (const side of ["replacements", "candidateReplacements"]) {
+    test(`${side} rejects the changed ${name} masking probe`, async (t) => {
+      const f = await fixture(t);
+      await writeFile(join(f.baseline, "head.html"), before);
+      await writeFile(join(f.candidate, "head.html"), after);
+      const mappings =
+        side === "candidateReplacements"
+          ? candidateMap
+          : Object.fromEntries(Object.entries(candidateMap).map(([from, to]) => [to, from]));
+      await assert.rejects(f.compare({ [side]: mappings }), /identities/);
+    });
+  }
+}
+
+for (const side of ["replacements", "candidateReplacements"]) {
+  for (const field of ["head", "response"]) {
+    test(`${side} cannot rewrite non-asset ${field} nodes even with valid identities`, async (t) => {
+      const f = await fixture(t);
+      const absolute = "http://127.0.0.1:45679/assets/app-12345678.js";
+      const relative = "/assets/app-12345678.js";
+      await Promise.all(
+        [f.baseline, f.candidate].map((dir) =>
+          writeFile(
+            join(dir, "manifest.json"),
+            JSON.stringify({ ...f.manifest, baseUrl: "http://127.0.0.1:45679" }),
+          ),
+        ),
+      );
+      const wrap = (path) => `<head><title>${path}</title><link rel="icon" href="${path}"></head>`;
+      await writeFile(
+        join(f.baseline, field + ".html"),
+        wrap(side === "replacements" ? absolute : relative),
+      );
+      await writeFile(
+        join(f.candidate, field + ".html"),
+        wrap(side === "replacements" ? relative : absolute),
+      );
+      const result = await f.compare({ [side]: { [absolute]: relative } });
+      assert.equal(result.status, "DIFFERENT");
+      assert.ok(result.cases[0].differences.includes(field));
+    });
+  }
+}
+
+test("valid asset identities cannot rewrite body strings or other asset attributes", async (t) => {
+  const f = await fixture(t);
+  const absolute = "http://127.0.0.1:45679/assets/app-12345678.js";
+  const relative = "/assets/app-12345678.js";
+  await writeFile(
+    join(f.candidate, "manifest.json"),
+    JSON.stringify({ ...f.manifest, baseUrl: "http://127.0.0.1:45679" }),
+  );
+  await writeFile(
+    join(f.baseline, "response.html"),
+    `<head><title>VN</title></head><body>${relative}</body>`,
+  );
+  await writeFile(
+    join(f.candidate, "response.html"),
+    `<head><title>VN</title></head><body>${absolute}</body>`,
+  );
+  const options = { candidateReplacements: { [absolute]: relative } };
+  let result = await f.compare(options);
+  assert.equal(result.status, "DIFFERENT");
+  assert.deepEqual(result.cases[0].differences, ["response"]);
+  const tag = (path) => `<script type="module" crossorigin="${path}" src="${path}"></script>`;
+  await writeFile(join(f.baseline, "head.html"), tag(relative));
+  await writeFile(join(f.candidate, "head.html"), tag(absolute));
+  result = await f.compare(options);
+  assert.ok(result.cases[0].differences.includes("head"));
 });
 
 test("font fixture pins archived remote stylesheets and fonts with byte validation", async (t) => {
@@ -296,19 +394,19 @@ test("one changed pixel fails even when DOM matches", async (t) => {
   assert.deepEqual(result.cases[0].differences, ["pixels"]);
 });
 
-test("declared head identities and bundle assets are recorded; non-asset head nodes stay exact", async (t) => {
+test("hashed bundle assets are recorded; non-asset head nodes and response bodies stay exact", async (t) => {
   assert.equal(typeof visual.compareCaptures, "function");
   const f = await fixture(t);
   await writeFile(join(f.candidate, "response.html"), '<script src="/assets/b.js"></script>');
   assert.equal((await f.compare()).status, "DIFFERENT");
-  assert.equal(
-    (await f.compare({ replacements: { "/assets/a.js": "/assets/b.js" } })).status,
-    "MATCH",
+  await assert.rejects(
+    f.compare({ replacements: { "/assets/a.js": "/assets/b.js" } }),
+    /identities/,
   );
   const baselineHead =
-    '<head><title>VN</title><link rel="stylesheet" href="/assets/a.css"><script type="module" src="/assets/a.js"></script></head>';
+    '<head><title>VN</title><link rel="stylesheet" href="/assets/a-12345678.css"><script type="module" src="/assets/a-12345678.js"></script></head>';
   const candidateHead =
-    '<head><title>VN</title><link rel="stylesheet" href="/assets/b.css"><script type="module" src="/assets/b.js"></script><link rel="modulepreload" href="/assets/i18next.js"></head>';
+    '<head><title>VN</title><link rel="stylesheet" href="/assets/a-abcdef12.css"><script type="module" src="/assets/a-abcdef12.js"></script><link rel="modulepreload" href="/assets/i18next.js"></head>';
   await writeFile(join(f.baseline, "head.html"), baselineHead);
   await writeFile(join(f.candidate, "head.html"), candidateHead);
   await writeFile(
@@ -319,9 +417,7 @@ test("declared head identities and bundle assets are recorded; non-asset head no
     join(f.candidate, "response.html"),
     "<html>" + candidateHead + "<body></body></html>",
   );
-  const options = {
-    replacements: { "/assets/a.js": "/assets/b.js", "/assets/a.css": "/assets/b.css" },
-  };
+  const options = {};
   const result = await f.compare(options);
   assert.equal(result.status, "MATCH");
   assert.equal(result.cases[0].assetChanges.head.added.length, 1);
