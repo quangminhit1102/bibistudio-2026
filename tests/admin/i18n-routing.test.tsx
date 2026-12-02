@@ -10,6 +10,8 @@ import { taxonomy } from "@/lib/catalogue-taxonomy";
 import { getAllProducts } from "@/data/catalogue";
 import { getAllBlogPosts } from "@/data/blog";
 import { localizedHref } from "@/lib/locale-path";
+import { Route as Root } from "@/routes/__root";
+import { mainRootHead } from "../fixtures/main-root-head";
 
 vi.mock("@/lib/content-api", async (original) => ({
   ...(await original<typeof import("@/lib/content-api")>()),
@@ -48,6 +50,27 @@ const paths = [
 ];
 
 describe("optional public locale routing", () => {
+  it.each([["/about/x", true], ["/admin/nope", true], ["/unknown", false], ["/foo/bar", false], ["/vi", false]] as const)(
+    "keeps main's complete root head for %s", async (path, mainHasNonRootMatch) => {
+      const previous = window.location.href;
+      window.history.replaceState({}, "", path);
+      try {
+        const router = routerAt(path);
+        await router.load();
+        bindCompatibilityTranslator(translatorFor(await router.options.context.localeCache.get(site.defaultLocale)));
+        const expected = mainRootHead({ matches: mainHasNonRootMatch ? [{ _notFound: true }, {}] : [{ _notFound: true }] });
+        const actual = await Root.options.head!({ matches: router.state.matches, match: router.state.matches[0] } as never);
+        expect(actual, JSON.stringify(router.state.matches.map(match => [match.routeId, match.status]))).toEqual(expected);
+      } finally { window.history.replaceState({}, "", previous); }
+    },
+  );
+  it.runIf(site.locales.includes("en"))("root locale input is already app-relative even if the mount is /en", async () => {
+    vi.stubEnv("VITE_ROUTER_BASEPATH", "/en");
+    try {
+      const result = await Root.options.beforeLoad!({ context: { localeCache: cache() }, location: { pathname: "/en/about" } } as never);
+      expect(result).toHaveProperty("i18n.language", "en");
+    } finally { vi.unstubAllEnvs(); }
+  });
   it("keeps root-404 canonical metadata when the optional parent also matches", async () => {
     const previous = window.location.href;
     window.history.replaceState({}, "", "/unknown");

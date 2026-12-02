@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import type { ErrorComponentProps } from "@tanstack/react-router";
+import type { AnyRouteMatch, ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import type { i18n } from "i18next";
@@ -89,7 +89,7 @@ export const Route = createRootRouteWithContext<{
   initialI18n?: i18n;
 }>()({
   beforeLoad: async ({ context, location }) => {
-    const locale = bootstrapLocale(location.pathname, import.meta.env.VITE_ROUTER_BASEPATH || "/");
+    const locale = bootstrapLocale(location.pathname);
     return {
       i18n:
         context.initialI18n?.language === locale
@@ -98,8 +98,12 @@ export const Route = createRootRouteWithContext<{
     };
   },
   head: ({ matches, match: { context } }) => {
+    const hasLoadedChild = matches.slice(1).some((match: AnyRouteMatch) =>
+      match.routeId !== "/{-$locale}" && match.status !== "notFound" &&
+      (match.routeId !== "/{-$locale}/" || match.status === "success"),
+    );
     const missing =
-      matches[0]?._notFound
+      matches[0]?._notFound && !hasLoadedChild
         ? notFoundHead(
             typeof window === "undefined" ? "/" : window.location.pathname,
             undefined,
