@@ -543,6 +543,74 @@ test("approved inline route-head language pins the entire root DOM and upgrades 
   }
 });
 
+for (const boundary of [
+  {
+    name: "start anchor",
+    open: '\n<div id="root">',
+    first:
+      '<script type="application/ld+json">[{"@type":"Thing","name":"Body-owned graph"}]</script>',
+    gap: "",
+    attribute: "",
+  },
+  {
+    name: "attributes after type",
+    open: '<div id="root">',
+    first: "",
+    gap: "",
+    attribute: ' data-owner="body"',
+  },
+  {
+    name: "non-greedy script body",
+    open: '<div id="root">',
+    first:
+      '<script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":[]}</script>',
+    gap: '<script type="text/plain">Body-owned boundary</script>',
+    attribute: "",
+  },
+  {
+    name: "root identity",
+    open: "<div>",
+    first:
+      '<script type="application/ld+json">[{"@type":"Thing","name":"Body-owned graph"}]</script>',
+    gap: "",
+    attribute: "",
+  },
+  {
+    name: "whitespace between scripts",
+    open: '<div id="root">',
+    first:
+      '<script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":[]}</script>',
+    gap: "\n",
+    attribute: "",
+  },
+]) {
+  test(`shared odd-shape inline route-head boundary: ${boundary.name}`, async (t) => {
+    const f = await fixture(t);
+    const frozen = JSON.parse(
+      await readFile(
+        new URL("../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url),
+        "utf8",
+      ),
+    );
+    await writeFile(
+      join(f.baseline, "manifest.json"),
+      JSON.stringify({ ...f.manifest, sourceSha: frozen.sourceSha }),
+    );
+    const openScript = '<script type="application/ld+json"' + boundary.attribute + ">";
+    const prefix = boundary.open + boundary.first + boundary.gap + openScript;
+    const suffix = '</script><main class="same">Visible VN</main></div>';
+    const before = prefix + '{"@type":"CollectionPage","name":"VN"}' + suffix;
+    const after = prefix + '{"@type":"CollectionPage","name":"VN","inLanguage":"vi"}' + suffix;
+    await writeFile(join(f.baseline, "dom.html"), before);
+    await writeFile(join(f.candidate, "dom.html"), before);
+    assert.equal((await f.compare({ approvedViHead: true })).status, "MATCH");
+    await writeFile(join(f.candidate, "dom.html"), after);
+    const rejected = await f.compare({ approvedViHead: true });
+    assert.equal(rejected.status, "DIFFERENT");
+    assert.ok(rejected.cases[0].differences.includes("dom"));
+  });
+}
+
 test("shared capture seed preserves artifact provenance and permits only empty EN SEO defaults", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "i18n-shared-seed-"));
   t.after(() => rm(root, { recursive: true, force: true }));
