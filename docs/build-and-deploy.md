@@ -49,6 +49,26 @@ check need no tool changes; production acceptance must still verify LiteSpeed.
 
 ### Locale-aware runtime sitemap (PR 2)
 
+PR 2 ships bilingual-capable infrastructure, not an approved English indexing
+release. Minh's decisions are: keep production EN noindex until PR 3; qualify
+static pages by raw EN SEO title/description and products by raw EN name/long
+description; use `vi_VN` plus page-level `inLanguage`; never advertise EN blog
+copies; permit only the fifth-content-migration allowlist change in
+`ops/content-metadata.cjs`. Organization/Product/BreadcrumbList nodes do not gain
+`inLanguage`; Organization identity stays identical across locales.
+
+The explicit manual acceptance gate is `node scripts/check.mjs e2e i18n`.
+It builds separate withheld/published test artifacts (test-only copy and
+publication configuration), edits/reads a real isolated EN product, compares
+both GET/HEAD render transports, no-JS and hydrated heads with sitemap output,
+and checks a one-locale blank artifact. Its fixture artifacts/receipt live in
+ignored `.releases/i18n-*` paths. It is not added to CI or the default suite
+registry. `npm run check`, blank-site, the frozen VI HTTP/header identity gate
+and `docs/i18n-visual.md` remain separate acceptance requirements. Keep final
+screenshots, raw captures, comparison and source/artifact/migration/config
+hashes outside git. Local acceptance does not close the hosted owner receipt,
+migrate production, approve translations, enable the switcher or activate EN.
+
 The runtime sitemap uses the same `indexableLocales` publication gate and raw
 availability policy as page heads. Production remains VI-only until PR 3 owner
 approval. Enabling EN publication alone does not qualify untranslated pages:

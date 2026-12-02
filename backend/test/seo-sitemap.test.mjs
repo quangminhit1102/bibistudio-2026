@@ -26,6 +26,16 @@ const sitemapServer = (t, f, pool = f.pool) => {
   return serve(t, app);
 };
 
+test("unknown static snapshot paths are skipped rather than cast into page kinds", async (t) => {
+  const f = await createSeoFixture(t, { productCount: 0, postCount: 0 });
+  f.site.staticPages["/not-a-static-page"] = { title: "Unknown", description: "Unknown" };
+  const entries = await collect(
+    iterateSitemapEntries({ query: async () => [[]] }, f.site, f.clock),
+  );
+  assert.equal(entries.length, 6);
+  assert.ok(!entries.some((entry) => entry.loc.includes("not-a-static-page")));
+});
+
 test("only published raw EN evidence forms reciprocal sitemap pairs; type slugs remain authoritative", async (t) => {
   const f = await createSeoFixture(t, { productCount: 8 });
   const site = localizedSeoSite(f.site, true);

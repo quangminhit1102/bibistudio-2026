@@ -2,6 +2,7 @@ import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
 import { seoOrigin, type SeoPage, type SeoSite } from "./model";
 import { decideSeoLocale } from "./locale-policy";
+import { productReady, typeReady, collectionReady } from "./resolve";
 
 export type SitemapEntry = {
   loc: string;
@@ -46,7 +47,14 @@ function contentUrl(base: string, root: string, slug: string): string | undefine
   }
 }
 
-const hasText = (value: unknown): boolean => typeof value === "string" && Boolean(value.trim());
+const staticKinds = {
+  "/": "home",
+  "/products": "products",
+  "/collections": "collections",
+  "/blog": "blog",
+  "/about": "about",
+  "/contact": "contact",
+} as const satisfies Record<string, SeoPage["kind"]>;
 
 function englishTranslation(value: unknown): Record<string, unknown> {
   try {
@@ -90,9 +98,11 @@ export async function* iterateSitemapEntries(
     }
   }
   for (const path of Object.keys(site.staticPages)) {
+    if (!Object.hasOwn(staticKinds, path)) continue;
+    const kind = staticKinds[path as keyof typeof staticKinds];
     const loc = new URL(path, base).href;
     seen.add(loc);
-    yield* localizedEntries(path, path === "/" ? "home" : (path.slice(1) as SeoPage["kind"]));
+    yield* localizedEntries(path, kind);
   }
   for (const [table, root, kind, predicate, parameters, columns] of [
     ["product_types", "products", "productType", "active=1", [], ",translations"],
@@ -121,10 +131,10 @@ export async function* iterateSitemapEntries(
         const english = englishTranslation(row.translations);
         const ready =
           kind === "product"
-            ? hasText(row.name_en) && hasText(row.description_en)
+            ? productReady({ name: { en: row.name_en }, description: { en: row.description_en } })
             : kind === "productType"
-              ? hasText(english.plural) && hasText(english.tagline)
-              : kind === "collection" && hasText(english.name) && hasText(english.intro);
+              ? typeReady({ translations: { en: english } })
+              : kind === "collection" && collectionReady({ translations: { en: english } });
         yield* localizedEntries(new URL(loc).pathname, kind, ready, date);
       }
       if (rows.length < 500) break;

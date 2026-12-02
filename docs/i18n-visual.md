@@ -1,5 +1,41 @@
 # Vietnamese output baseline
 
+## PR 2 final acceptance
+
+Capture fresh main and candidate runs for all ten `SEO_ROUTES`, both 412×823 and
+1440×1000 and all 30 established states. Use the original archived font manifest,
+the fixed clock below, unchanged seed input and an independent pinned main run
+for the existing exact home transition-error pair. Do not suppress errors,
+timers, motion, images, classes or readiness checks. Keep raw screenshots,
+response/head/client-head/DOM bytes, asset identities and manifests outside git.
+
+The comparator remains strict by default. `compare --approved-vi-head true`
+requires the frozen Task 1 main SHA and reuses its page-level upgrade function.
+Each raw head/response must match either the entire old VI head or the complete
+approved `og:locale=vi_VN` / page-level `inLanguage=vi` upgrade. Mixed documents,
+Organization/Product/BreadcrumbList language changes, new robots/canonical/
+title/description/alternate nodes and every body/DOM/pixel change still fail.
+Production has no EN alternates because publication remains VI-only. This mode
+is recorded in `comparison.json`; it does not rewrite the archived evidence.
+Retain the existing narrowly declared asset identities/removals separately;
+do not turn them into a head/schema-byte exception.
+
+Task 3 added only empty `seoTitleEn`/`seoDescriptionEn` seed defaults. For a
+shared immutable DB fixture, both `fixture` commands may explicitly use
+`--seed-input /absolute/main-artifact/backend/content-seed.json`. Seed both
+isolated databases from exactly that input. The command rejects any other seed
+difference, preserves each packaged `artifactSeedSha256`, and records the
+actual input path/hash and `seedCompatibility`. This is not permission to edit
+content, stock, images or provenance, nor to relabel a PR 1 artifact as PR 2.
+
+Before approval retain a receipt binding clean source HEAD, packaged manifest
+and file hashes, migration checksums, production and test publication configs,
+route/viewport/state list, comparator manifest/hash and screenshot hashes. Run
+`npm run check`, `node scripts/check.mjs blank-site`, and the explicit manual
+`node scripts/check.mjs e2e i18n`. The latter also builds test-only EN-published
+fixtures; a readable screenshot of those heads/XML is evidence of mechanics,
+not owner-approved translations, indexing, UI switch activation or deployment.
+
 Use a clean committed source worktree, its packaged release, and a loopback-only isolated SEO server (see `tests/e2e/helpers/seo-server.mjs`). Seed the isolated DB from that release's `backend/content-seed.json`, use its frontend/media and SEO snapshot, and set the fixture clock to `2026-11-29T12:00:00.000Z`. Never point the fixture at production. The generated identity hashes the seed input, not arbitrary live database contents; an edited database is not the same fixture.
 
 Generate provenance before capture; no hand-written manifest is needed:

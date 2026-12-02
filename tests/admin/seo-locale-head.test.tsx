@@ -311,6 +311,7 @@ it("cold Start hydration serializes and warms both UI and VI blog metadata local
   const root = await Root.options.beforeLoad!({
     context,
     location: { pathname: "/en/blog" },
+    matches: [{ staticData: { seoKind: "blog" } }],
   } as never);
   const child = await Public.options.beforeLoad!({
     context: { ...context, ...root },
@@ -348,11 +349,22 @@ it.each(["/en/blog", "/en/blog/post-000"])(
     const context = await Root.options.beforeLoad!({
       context: { localeCache },
       location: { href: path, pathname: path },
+      matches: [{ staticData: { seoKind: path.endsWith("post-000") ? "article" : "blog" } }],
     } as never);
     expect(context).toMatchObject({ locale: "en", seoLocale: "vi" });
     expect(localeCache.read("vi").language).toBe("vi");
   },
 );
+
+it("uses the matched route kind rather than inferring blog metadata from a URL segment", async () => {
+  const localeCache = createLocaleCache(() => loadLocaleResources(site.defaultLocale));
+  const context = await Root.options.beforeLoad!({
+    context: { localeCache },
+    location: { pathname: "/en/about" },
+    matches: [{ staticData: { seoKind: "article" } }],
+  } as never);
+  expect(context).toMatchObject({ locale: "en", seoLocale: "vi" });
+});
 
 it("real Start beforeLoad contexts serialize and cold hydration recovers EN SEO without global instances", async () => {
   const context = { localeCache: cache };

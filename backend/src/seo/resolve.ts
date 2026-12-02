@@ -66,9 +66,19 @@ function productName(product: { name: { vi: string; en: string } }, english = fa
   );
 }
 
-function productReady(product: { name: { en: string }; description: { en: string } }): boolean {
-  return Boolean(product.name.en.trim() && product.description.en.trim());
+const hasText = (value: unknown): boolean => typeof value === "string" && Boolean(value.trim());
+
+export function productReady(product: {
+  name: { en: unknown };
+  description: { en: unknown };
+}): boolean {
+  return hasText(product.name.en) && hasText(product.description.en);
 }
+
+export const typeReady = (value: { translations: Record<string, Record<string, unknown>> }) =>
+  hasText(value.translations.en?.plural) && hasText(value.translations.en?.tagline);
+export const collectionReady = (value: { translations: Record<string, Record<string, unknown>> }) =>
+  hasText(value.translations.en?.name) && hasText(value.translations.en?.intro);
 
 function productItems(
   products: { slug: string; name: { vi: string; en: string }; description: { en: string } }[],
@@ -159,10 +169,6 @@ export async function resolveSeoPage(
     fallback: string,
   ) =>
     english && value.translations.en?.[field]?.trim() ? value.translations.en[field] : fallback;
-  const typeReady = (value: { translations: Record<string, Record<string, string>> }) =>
-    Boolean(value.translations.en?.plural?.trim() && value.translations.en?.tagline?.trim());
-  const collectionReady = (value: { translations: Record<string, Record<string, string>> }) =>
-    Boolean(value.translations.en?.name?.trim() && value.translations.en?.intro?.trim());
   const service = createContentPublicService(pool, clock);
   let typesRead: ReturnType<typeof service.listProductTypes> | undefined;
   const productTypes = () => (typesRead ??= service.listProductTypes());

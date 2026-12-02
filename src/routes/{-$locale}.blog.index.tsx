@@ -23,6 +23,7 @@ const blogSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/{-$locale}/blog/")({
+  staticData: { seoKind: "blog" },
   validateSearch: blogSearchSchema,
   loaderDeps: ({ search }) => ({
     page: search.page,

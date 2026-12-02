@@ -379,6 +379,120 @@ async function fixture(t) {
   return { baseline, candidate, compare, markup, manifest, pixel };
 }
 
+test("approved VI head comparison is pinned to main and cannot hide mixed or unrelated changes", async (t) => {
+  const f = await fixture(t);
+  const frozen = JSON.parse(
+    await readFile(new URL("../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url), "utf8"),
+  );
+  const before =
+    '<head><title>VN</title><meta property="og:locale" content="vi"><script type="application/ld+json">{"@type":"WebPage","name":"VN"}</script><script type="application/ld+json">{"@type":"Organization","name":"VN"}</script></head>';
+  const after = before
+    .replace('content="vi"', 'content="vi_VN"')
+    .replace('"@type":"WebPage","name":"VN"}', '"@type":"WebPage","name":"VN","inLanguage":"vi"}');
+  for (const [dir, head] of [
+    [f.baseline, before],
+    [f.candidate, after],
+  ]) {
+    const manifest = {
+      ...f.manifest,
+      sourceSha: dir === f.baseline ? frozen.sourceSha : "b".repeat(40),
+    };
+    manifest.cases = manifest.cases.map((entry) => ({
+      ...entry,
+      files: { ...entry.files, clientHead: "client-head.html" },
+    }));
+    await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
+    await writeFile(join(dir, "head.html"), head);
+    await writeFile(join(dir, "client-head.html"), head);
+    await writeFile(
+      join(dir, "response.html"),
+      '<html lang="vi">' + head + "<body>Untouched</body></html>",
+    );
+  }
+  expectDifferent(await f.compare());
+  assert.equal((await f.compare({ approvedViHead: true })).status, "MATCH");
+  for (const changed of [
+    after.replace("<title>VN", "<title>Changed"),
+    after.replace('content="vi_VN"', 'content="vi"'),
+    after.replace('"inLanguage":"vi"', '"inLanguage":"en"'),
+    after.replace(
+      '"@type":"Organization","name":"VN"',
+      '"@type":"Organization","name":"VN","inLanguage":"vi"',
+    ),
+    after.replace("</head>", '<meta name="robots" content="noindex"></head>'),
+    after.replace("</head>", '<link rel="canonical" href="https://example.test/changed"></head>'),
+    after.replace(
+      "</head>",
+      '<link rel="alternate" hreflang="en" href="https://example.test/en"></head>',
+    ),
+  ]) {
+    for (const field of ["head.html", "client-head.html", "response.html"]) {
+      const original = await readFile(join(f.candidate, field), "utf8");
+      await writeFile(
+        join(f.candidate, field),
+        field === "response.html"
+          ? '<html lang="vi">' + changed + "<body>Untouched</body></html>"
+          : changed,
+      );
+      const rejected = await f.compare({ approvedViHead: true });
+      assert.equal(rejected.status, "DIFFERENT");
+      assert.ok(
+        rejected.cases[0].differences.includes(
+          field === "client-head.html" ? "clientHead" : field.split(".")[0],
+        ),
+      );
+      await writeFile(join(f.candidate, field), original);
+    }
+  }
+  const response = await readFile(join(f.candidate, "response.html"), "utf8");
+  await writeFile(join(f.candidate, "response.html"), response.replace('lang="vi"', 'lang="en"'));
+  assert.equal((await f.compare({ approvedViHead: true })).status, "DIFFERENT");
+  await writeFile(join(f.candidate, "response.html"), response);
+  await writeFile(join(f.candidate, "dom.html"), f.markup.replace("Hello", "Changed"));
+  assert.equal((await f.compare({ approvedViHead: true })).status, "DIFFERENT");
+  await writeFile(join(f.candidate, "dom.html"), f.markup);
+  const changedPixel = PNG.sync.read(PNG.sync.write(f.pixel));
+  changedPixel.data[0] = 0;
+  await writeFile(join(f.candidate, "view.png"), PNG.sync.write(changedPixel));
+  assert.equal((await f.compare({ approvedViHead: true })).cases[0].changedPixels, 1);
+  await writeFile(join(f.baseline, "manifest.json"), JSON.stringify(f.manifest));
+  await assert.rejects(f.compare({ approvedViHead: true }), /main|baseline/i);
+});
+
+test("shared capture seed preserves artifact provenance and permits only empty EN SEO defaults", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "i18n-shared-seed-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, "backend"));
+  await mkdir(join(root, "frontend"));
+  await writeFile(join(root, "manifest.json"), JSON.stringify({ sourceSha: "a".repeat(40) }));
+  const source = { products: [{ name: "VN", seoTitle: "VI" }], posts: [] };
+  const packaged = {
+    products: [{ ...source.products[0], seoTitleEn: "", seoDescriptionEn: "" }],
+    posts: [],
+  };
+  const shared = join(root, "shared.json");
+  await writeFile(shared, JSON.stringify(source));
+  await writeFile(join(root, "backend/content-seed.json"), JSON.stringify(packaged));
+  const result = await visual.createFixtureManifest({
+    artifactDir: root,
+    sourceRoot: root,
+    seedInput: shared,
+  });
+  assert.equal(result.seedInput, shared);
+  assert.equal(result.seedCompatibility, "empty-product-en-seo-defaults");
+  assert.notEqual(result.seedSha256, result.artifactSeedSha256);
+  for (const mutation of [
+    { name: "Changed", seoTitle: "VI" },
+    { ...source.products[0], seoTitleEn: "Nonempty" },
+  ]) {
+    await writeFile(shared, JSON.stringify({ ...source, products: [mutation] }));
+    await assert.rejects(
+      visual.createFixtureManifest({ artifactDir: root, sourceRoot: root, seedInput: shared }),
+      /seed/i,
+    );
+  }
+});
+
 test("self comparison records exact zero differences and writes evidence", async (t) => {
   assert.equal(typeof visual.compareCaptures, "function");
   const f = await fixture(t);

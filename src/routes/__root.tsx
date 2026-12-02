@@ -90,20 +90,22 @@ export const Route = createRootRouteWithContext<{
   localeCache: LocaleCache;
   initialI18n?: i18n;
 }>()({
-  beforeLoad: async ({ context, location }) => {
+  beforeLoad: async ({ context, location, matches }) => {
     const seoPath = (location.href ?? location.pathname).split(/[?#]/)[0];
     const locale = bootstrapLocale(seoPath);
-    const page = resolveFoundationPath(seoPath, {
-      defaultLocale: site.defaultLocale,
-      locales: site.locales,
-    });
+    const blog = matches?.some(
+      ({ staticData }) =>
+        staticData &&
+        "seoKind" in staticData &&
+        typeof staticData.seoKind === "string" &&
+        isBlogSeoContent(staticData.seoKind),
+    );
     const prefix = seoPath.split("/")[1];
-    const seoLocale =
-      page && isBlogSeoContent(page.path.split("/")[1])
-        ? site.defaultLocale
-        : prefix !== site.defaultLocale && site.locales.includes(prefix)
-          ? prefix
-          : locale;
+    const seoLocale = blog
+      ? site.defaultLocale
+      : prefix !== site.defaultLocale && site.locales.includes(prefix)
+        ? prefix
+        : locale;
     try {
       await context.localeCache.get(locale);
       if (seoLocale !== locale) await context.localeCache.get(seoLocale);

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
@@ -13,6 +13,11 @@ import { startSeoArtifactServer } from "./helpers/seo-server.mjs";
 import { loadSiteConfig } from "../../scripts/site-html.mjs";
 import { readSiteLocales } from "../../scripts/site-locales.mjs";
 import { materializeSiteMessages } from "../../src/platform/site-contract.ts";
+import { createContentService } from "../../backend/dist/content/service.js";
+import { JSDOM } from "jsdom";
+import { createHash } from "node:crypto";
+
+let acceptanceArtifact;
 
 test(
   "isolated i18n artifacts: dictionaries, links, history, races, retry and blank-site boundary",
@@ -21,6 +26,7 @@ test(
     const cleanup = [];
     let browser;
     const artifact = process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
+    acceptanceArtifact = artifact;
     const fixture = await createAuthFixture(
       { after: (fn) => cleanup.push(fn) },
       { visitorControls: true },
@@ -433,6 +439,20 @@ test(
           );
           const blankServer = await startSeoArtifactServer({ artifactDir: blank, dbEnv });
           cleanup.push(() => blankServer.close());
+          const blankXml = await (await fetch(blankServer.baseUrl + "/sitemap.xml")).text();
+          assert.equal(
+            blankXml,
+            await (await fetch(blankServer.baseUrl + "/api/seo/sitemap.xml")).text(),
+          );
+          const blankSitemap = new JSDOM(blankXml, { contentType: "application/xml" }).window
+            .document;
+          assert.ok(blankSitemap.querySelectorAll("url").length > 0);
+          assert.ok(
+            [...blankSitemap.querySelectorAll("loc")].every(
+              (node) => !new URL(node.textContent).pathname.startsWith("/en"),
+            ),
+          );
+          assert.doesNotMatch(blankXml, /xmlns:xhtml|xhtml:link/);
           const context = await browser.newContext();
           cleanup.push(() => context.close());
           await context.route("**/*", (route) =>
@@ -468,5 +488,170 @@ test(
       await browser?.close();
       for (const close of cleanup.reverse()) await close();
     }
+  },
+);
+
+test(
+  "published and withheld artifacts agree across DB, SSR, HEAD, no-JS, hydration and sitemap",
+  { timeout: 300000 },
+  async (t) => {
+    const withheld =
+      acceptanceArtifact ?? process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
+    const source = resolve(".releases/i18n-published-site");
+    await mkdir(resolve(".releases"), { recursive: true });
+    for (const directory of ["src", "scripts"])
+      await symlink(resolve(directory), resolve(".releases", directory), "dir").catch((error) => {
+        if (error.code !== "EEXIST") throw error;
+      });
+    await rm(source, { recursive: true, force: true });
+    await cp(resolve("site"), source, { recursive: true });
+    const config = await readFile(join(source, "site.config.ts"), "utf8");
+    assert.equal(config.match(/indexableLocales: \["vi"\]/g)?.length, 1);
+    await writeFile(
+      join(source, "site.config.ts"),
+      config.replace('indexableLocales: ["vi"]', 'indexableLocales: ["vi", "en"]'),
+    );
+    const english = JSON.parse(await readFile(join(source, "locales/en.json"), "utf8"));
+    const vietnamese = JSON.parse(await readFile(join(source, "locales/vi.json"), "utf8"));
+    for (const key of ["about.title", "about.description"])
+      english[key] =
+        "TEST ONLY English SEO; not approved copy. " +
+        [...vietnamese[key].matchAll(/\{[^{}]+\}/g)].map(([placeholder]) => placeholder).join(" ");
+    await writeFile(join(source, "locales/en.json"), JSON.stringify(english, null, 2) + "\n");
+    const previous = process.env.SITE_DIR;
+    let published;
+    try {
+      process.env.SITE_DIR = source;
+      published = (await buildRelease({ outputDir: resolve(".releases/i18n-published") }))
+        .bundleDir;
+    } finally {
+      if (previous === undefined) delete process.env.SITE_DIR;
+      else process.env.SITE_DIR = previous;
+    }
+    const f = await createAuthFixture(t, { visitorControls: true });
+    await migrateContent(f.pool, resolve("backend/content-migrations"));
+    const seed = JSON.parse(await readFile(join(withheld, "backend/content-seed.json"), "utf8"));
+    await seedContent(f.pool, seed);
+    const login = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+    const actor = await f.auth.authenticate(login.accessToken);
+    const product = await createContentService(f.pool, f.clock).createProduct(
+      {
+        productCode: "941111",
+        slug: "test-english-seo-evidence",
+        status: "published",
+        name: "Sản phẩm thử nghiệm",
+        description: "Nội dung tiếng Việt giữ nguyên.",
+        productType: seed.productTypes[0].code,
+        collection: seed.productCategories[0].slug,
+        nameEn: "TEST ONLY English product",
+        descriptionEn: "TEST ONLY complete English product body.",
+        seoTitleEn: "TEST ONLY English product SEO",
+        seoDescriptionEn: "TEST ONLY English product search description.",
+      },
+      actor,
+    );
+    const browser = await chromium.launch({ headless: true });
+    t.after(() => browser.close());
+    const receipts = [];
+    for (const [enabled, artifactDir] of [
+      [false, withheld],
+      [true, published],
+    ]) {
+      const server = await startSeoArtifactServer({
+        artifactDir,
+        dbEnv: {
+          NODE_ENV: "test",
+          DB_HOST: f.dbConfig.host,
+          DB_PORT: String(f.dbConfig.port),
+          DB_NAME: f.dbConfig.database,
+          DB_USER: f.dbConfig.user,
+          DB_PASSWORD: f.dbConfig.password,
+          AUTH_JWT_SECRET: randomBytes(32).toString("hex"),
+          ANALYTICS_ID_SECRET: randomBytes(32).toString("hex"),
+          AUTH_COOKIE_SECURE: "false",
+          AUTH_ALLOWED_ORIGINS: "http://127.0.0.1:1",
+        },
+      });
+      t.after(() => server.close());
+      const site = JSON.parse(await readFile(join(artifactDir, "backend/seo-site.json"), "utf8"));
+      const path = "/en/products/" + product.slug;
+      const canonical = site.origin + path;
+      const expected = enabled ? ["vi", "en", "x-default"] : [];
+      const check = (document) => {
+        assert.equal(document.querySelector('link[rel="canonical"]').href, canonical);
+        assert.equal(document.querySelector('meta[property="og:locale"]').content, "en_US");
+        assert.equal(
+          document.querySelector('meta[name="robots"]')?.content ?? null,
+          enabled ? null : "noindex, follow",
+        );
+        assert.deepEqual(
+          [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+            (node) => node.hreflang,
+          ),
+          expected,
+        );
+        assert.equal(document.title, product.seoTitleEn);
+      };
+      let raw;
+      for (const transport of [path, "/api/seo/render?path=" + encodeURIComponent(path)]) {
+        const get = await fetch(server.baseUrl + transport);
+        assert.equal(get.status, 200);
+        raw = await get.text();
+        check(new JSDOM(raw).window.document);
+        const head = await fetch(server.baseUrl + transport, { method: "HEAD" });
+        assert.equal(head.status, 200);
+        assert.equal(await head.text(), "");
+        for (const header of ["content-type", "content-length", "cache-control", "x-robots-tag"])
+          assert.equal(head.headers.get(header), get.headers.get(header));
+      }
+      for (const javaScriptEnabled of [false, true]) {
+        const context = await browser.newContext({ javaScriptEnabled, serviceWorkers: "block" });
+        try {
+          await context.route("**/*", (route) =>
+            new URL(route.request().url()).origin === server.baseUrl
+              ? route.continue()
+              : route.abort(),
+          );
+          const page = await context.newPage();
+          await page.goto(server.baseUrl + path, { waitUntil: "networkidle" });
+          if (javaScriptEnabled)
+            await page.waitForFunction(
+              () =>
+                window.__TSR_ROUTER__?.state.status === "idle" &&
+                !document.querySelector('[data-seo="ssr"]'),
+            );
+          check(new JSDOM(await page.content()).window.document);
+        } finally {
+          await context.close();
+        }
+      }
+      const xml = await (await fetch(server.baseUrl + "/sitemap.xml")).text();
+      assert.equal(xml, await (await fetch(server.baseUrl + "/api/seo/sitemap.xml")).text());
+      const sitemap = new JSDOM(xml, { contentType: "application/xml" }).window.document;
+      const englishUrls = [...sitemap.querySelectorAll("url > loc")]
+        .map((node) => node.textContent)
+        .filter((loc) => new URL(loc).pathname.startsWith("/en"));
+      assert.equal(englishUrls.includes(site.origin + path), enabled);
+      assert.equal(englishUrls.includes(site.origin + "/en/about"), enabled);
+      assert.ok(!englishUrls.some((loc) => new URL(loc).pathname.startsWith("/en/blog")));
+      if (!enabled) assert.doesNotMatch(xml, /xmlns:xhtml|xhtml:link/);
+      receipts.push({
+        enabled,
+        artifactDir,
+        sourceSha: JSON.parse(await readFile(join(artifactDir, "manifest.json"), "utf8")).sourceSha,
+        publication: site.localePublication,
+        productPath: path,
+        headSha256: createHash("sha256").update(raw).digest("hex"),
+        sitemapSha256: createHash("sha256").update(xml).digest("hex"),
+      });
+    }
+    await mkdir(resolve(".releases/i18n-acceptance"), { recursive: true });
+    await writeFile(
+      resolve(".releases/i18n-acceptance/publication-receipt.json"),
+      JSON.stringify(receipts, null, 2) + "\n",
+    );
+    console.log(
+      "I18N_PUBLICATION_MATRIX_OK withheld/published; real EN product; both GET/HEAD transports; no-JS/hydration; blank sitemap remains VI-only",
+    );
   },
 );

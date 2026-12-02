@@ -16,6 +16,7 @@ import { postHead, notFoundHead } from "@/lib/seo";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export const Route = createFileRoute("/{-$locale}/blog/$slug")({
+  staticData: { seoKind: "article" },
   loader: async ({ params, context }) => {
     const source = pickSource(await findPublicPost(params.slug), () => getBlogPost(params.slug));
     if (!source) throw notFound();

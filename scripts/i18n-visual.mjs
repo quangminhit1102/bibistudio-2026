@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { SEO_ROUTES, classifyBaselineErrors } from "./seo-evidence.mjs";
 import { isMain } from "./runtime.mjs";
 import { JSDOM } from "jsdom";
+import { approvedViHead } from "../tests/fixtures/i18n-seo/head-delta.mjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
@@ -71,10 +72,24 @@ function responseWithoutBundleAssets(html, replacements) {
   );
 }
 
-export async function createFixtureManifest({ artifactDir, sourceRoot }) {
+export async function createFixtureManifest({ artifactDir, sourceRoot, seedInput }) {
   const release = await json(join(artifactDir, "manifest.json"));
   assert.match(release.sourceSha, /^[a-f0-9]{40}$/);
-  const seed = await readFile(join(artifactDir, "backend/content-seed.json"));
+  const packagedSeed = await readFile(join(artifactDir, "backend/content-seed.json"));
+  const seed = seedInput ? await readFile(seedInput) : packagedSeed;
+  const defaultsOnly = (bytes) => {
+    const value = JSON.parse(bytes.toString());
+    for (const product of value.products ?? []) {
+      for (const key of ["seoTitleEn", "seoDescriptionEn"])
+        if (product[key] === "") delete product[key];
+    }
+    return value;
+  };
+  assert.deepEqual(
+    defaultsOnly(seed),
+    defaultsOnly(packagedSeed),
+    "Shared seed differs beyond empty EN SEO defaults",
+  );
   const media = [];
   async function scan(dir, prefix = "") {
     for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
@@ -92,6 +107,9 @@ export async function createFixtureManifest({ artifactDir, sourceRoot }) {
     artifact: resolve(artifactDir),
     fixtureIdentity: hash(seed),
     seedSha256: hash(seed),
+    artifactSeedSha256: hash(packagedSeed),
+    seedInput: resolve(seedInput ?? join(artifactDir, "backend/content-seed.json")),
+    seedCompatibility: seed.equals(packagedSeed) ? "identical" : "empty-product-en-seo-defaults",
     mediaIdentity: hash(JSON.stringify(media)),
     mediaFiles: media.length,
     clock: "2026-11-29T12:00:00.000Z",
@@ -130,6 +148,7 @@ export async function compareCaptures(
     candidateReplacements = {},
     baselineErrorsDir,
     declaredAssetRemovals = [],
+    approvedViHead: allowViHead = false,
   } = {},
 ) {
   const [before, after] = await Promise.all(
@@ -137,6 +156,16 @@ export async function compareCaptures(
   );
   validate(before);
   validate(after);
+  if (allowViHead) {
+    const frozen = await json(
+      new URL("../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url),
+    );
+    assert.equal(
+      before.sourceSha,
+      frozen.sourceSha,
+      "Approved VI head comparison requires pinned main baseline",
+    );
+  }
   for (const [manifest, identities] of [
     [before, replacements],
     [after, candidateReplacements],
@@ -192,6 +221,7 @@ export async function compareCaptures(
     replacements,
     candidateReplacements,
     declaredAssetRemovals,
+    approvedViHead: allowViHead,
     cases: [],
   };
   for (const entry of before.cases) {
@@ -232,14 +262,20 @@ export async function compareCaptures(
           removed: oldHead.assets.filter((tag) => !newHead.assets.includes(tag)),
         };
         if (
-          JSON.stringify(oldHead.nodes) !== JSON.stringify(newHead.nodes) ||
+          (JSON.stringify(oldHead.nodes) !== JSON.stringify(newHead.nodes) &&
+            (!allowViHead ||
+              JSON.stringify(headParts(approvedViHead(a), replacements).nodes) !==
+                JSON.stringify(newHead.nodes))) ||
           assetChanges[field].removed.some((tag) => !declaredAssetRemovals.includes(tag))
         )
           differences.push(field);
       } else if (
         field === "response"
           ? responseWithoutBundleAssets(a, replacements) !==
-            responseWithoutBundleAssets(b, candidateReplacements)
+              responseWithoutBundleAssets(b, candidateReplacements) &&
+            (!allowViHead ||
+              approvedViHead(responseWithoutBundleAssets(a, replacements)) !==
+                responseWithoutBundleAssets(b, candidateReplacements))
           : a !== b
       )
         differences.push(field);
@@ -646,6 +682,8 @@ if (isMain(import.meta.url)) {
         "baseline-errors",
         "asset-removals",
         "artifact",
+        "seed-input",
+        "approved-vi-head",
       ].map((key) => [key, { type: "string" }]),
     ),
   });
@@ -653,6 +691,7 @@ if (isMain(import.meta.url)) {
     const fixture = await createFixtureManifest({
       artifactDir: resolve(values.artifact),
       sourceRoot: resolve(values["source-root"] ?? "."),
+      seedInput: values["seed-input"] ? resolve(values["seed-input"]) : undefined,
     });
     await save(resolve(values.out), fixture);
     console.log("I18N_FIXTURE", fixture.sourceSha, fixture.mediaFiles);
@@ -677,6 +716,7 @@ if (isMain(import.meta.url)) {
           : {},
         baselineErrorsDir: values["baseline-errors"],
         declaredAssetRemovals: values["asset-removals"] ? await json(values["asset-removals"]) : [],
+        approvedViHead: values["approved-vi-head"] === "true",
       },
     );
     console.log(
