@@ -48,11 +48,18 @@ function headParts(html, replacements) {
     const raw = normalized.slice(location.startOffset, location.endOffset);
     const path = node.getAttribute?.("src") ?? node.getAttribute?.("href") ?? "";
     const bundled = /^\/assets\/[\w./-]+\.(?:m?js|css)$/.test(path);
+    const attributes =
+      node.nodeName === "SCRIPT"
+        ? ["type", "src", "crossorigin", "integrity"]
+        : ["rel", "href", "crossorigin", "integrity"];
     const asset =
       bundled &&
+      !node.textContent &&
+      [...node.attributes].every(({ name }) => attributes.includes(name)) &&
       ((node.nodeName === "SCRIPT" && node.getAttribute("type") === "module") ||
         (node.nodeName === "LINK" &&
-          ["modulepreload", "stylesheet"].includes(node.getAttribute("rel"))));
+          ["modulepreload", "stylesheet"].includes(node.getAttribute("rel")))) &&
+      (node.nodeName !== "SCRIPT" || Boolean(location.endTag));
     const canonicalPath = path.replace(/-[A-Za-z0-9_-]{8}(?=\.(?:m?js|css)$)/, "-BUILDHASH");
     (asset ? assets : nodes).push(asset ? raw.replace(path, canonicalPath) : raw);
   }

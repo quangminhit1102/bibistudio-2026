@@ -276,6 +276,35 @@ test("declared head identities and bundle assets are recorded; non-asset head no
   assert.deepEqual((await f.compare(options)).cases[0].differences, ["head"]);
 });
 
+for (const [name, tag] of [
+  ["plain module", '<script type="module" src="/assets/new.js"></script>'],
+  ["plain preload", '<link rel="modulepreload" href="/assets/new.js">'],
+  ["plain stylesheet", '<link rel="stylesheet" href="/assets/new.css">'],
+]) {
+  test(`new ${name} asset is retained and accepted`, async (t) => {
+    const f = await fixture(t);
+    await writeFile(join(f.candidate, "head.html"), "<title>VN</title>" + tag);
+    const result = await f.compare();
+    assert.equal(result.status, "MATCH");
+    assert.deepEqual(result.cases[0].assetChanges.head.added, [tag]);
+  });
+}
+
+for (const [name, tag] of [
+  ["stylesheet media", '<link rel="stylesheet" href="/assets/new.css" media="print">'],
+  ["preload media", '<link rel="modulepreload" href="/assets/new.js" media="print">'],
+  ["inline script", '<script type="module" src="/assets/new.js">alert(1)</script>'],
+  ["event handler", '<script type="module" src="/assets/new.js" onload="alert(1)"></script>'],
+  ["unclosed script", '<script type="module" src="/assets/new.js">'],
+  ["non-module script", '<script src="/assets/new.js"></script>'],
+]) {
+  test(`new asset with ${name} is rejected`, async (t) => {
+    const f = await fixture(t);
+    await writeFile(join(f.candidate, "head.html"), "<title>VN</title>" + tag);
+    expectDifferent(await f.compare());
+  });
+}
+
 test("empty, mismatched, unsafe or incomplete captures fail closed", async (t) => {
   assert.equal(typeof visual.compareCaptures, "function");
   const f = await fixture(t);
