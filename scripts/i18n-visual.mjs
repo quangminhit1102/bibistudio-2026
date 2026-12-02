@@ -48,10 +48,14 @@ function headParts(html, replacements) {
     const raw = normalized.slice(location.startOffset, location.endOffset);
     const path = node.getAttribute?.("src") ?? node.getAttribute?.("href") ?? "";
     const bundled = /^\/assets\/[\w./-]+\.(?:m?js|css)$/.test(path);
+    const scriptPreload =
+      node.nodeName === "LINK" &&
+      node.getAttribute("rel") === "modulepreload" &&
+      node.getAttribute("as") === "script";
     const attributes =
       node.nodeName === "SCRIPT"
         ? ["type", "src", "crossorigin", "integrity"]
-        : ["rel", "href", "crossorigin", "integrity"];
+        : ["rel", "href", "crossorigin", "integrity", ...(scriptPreload ? ["as"] : [])];
     const asset =
       bundled &&
       !node.textContent &&
@@ -129,13 +133,38 @@ export async function compareCaptures(
   baselineDir,
   candidateDir,
   outDir,
-  { replacements = {}, baselineErrorsDir, declaredAssetRemovals = [] } = {},
+  {
+    replacements = {},
+    candidateReplacements = {},
+    baselineErrorsDir,
+    declaredAssetRemovals = [],
+  } = {},
 ) {
   const [before, after] = await Promise.all(
     [baselineDir, candidateDir].map((dir) => json(join(dir, "manifest.json"))),
   );
   validate(before);
   validate(after);
+  for (const [manifest, identities] of [
+    [before, replacements],
+    [after, candidateReplacements],
+  ]) {
+    for (const [from, to] of Object.entries(identities)) {
+      if (!/^https?:/.test(from) || !to.startsWith("/assets/")) continue;
+      const url = new URL(from);
+      assert.equal(
+        url.origin,
+        new URL(manifest.baseUrl).origin,
+        "Only capture-origin assets may become root-relative",
+      );
+      assert.match(url.pathname, /^\/assets\/[\w./-]+\.(?:m?js|css)$/);
+      assert.equal(
+        url.pathname,
+        to,
+        "Capture-origin normalization must retain the exact asset path",
+      );
+    }
+  }
   let control;
   if (baselineErrorsDir) {
     assert.notEqual(
@@ -159,6 +188,7 @@ export async function compareCaptures(
     baselineSha: before.sourceSha,
     candidateSha: after.sourceSha,
     replacements,
+    candidateReplacements,
     declaredAssetRemovals,
     cases: [],
   };
@@ -181,7 +211,7 @@ export async function compareCaptures(
       );
       if (field === "head" || field === "clientHead") {
         const oldHead = headParts(a, replacements),
-          newHead = headParts(b, {});
+          newHead = headParts(b, candidateReplacements);
         assetChanges[field] = {
           baseline: oldHead.assets,
           candidate: newHead.assets,
@@ -195,7 +225,8 @@ export async function compareCaptures(
           differences.push(field);
       } else if (
         field === "response"
-          ? responseWithoutBundleAssets(a, replacements) !== responseWithoutBundleAssets(b, {})
+          ? responseWithoutBundleAssets(a, replacements) !==
+            responseWithoutBundleAssets(b, candidateReplacements)
           : a !== b
       )
         differences.push(field);
@@ -572,6 +603,7 @@ if (isMain(import.meta.url)) {
         "fixture-manifest",
         "font-manifest",
         "replacements",
+        "candidate-replacements",
         "baseline-errors",
         "asset-removals",
         "artifact",
@@ -601,6 +633,9 @@ if (isMain(import.meta.url)) {
       resolve(values.out),
       {
         replacements: values.replacements ? await json(values.replacements) : {},
+        candidateReplacements: values["candidate-replacements"]
+          ? await json(values["candidate-replacements"])
+          : {},
         baselineErrorsDir: values["baseline-errors"],
         declaredAssetRemovals: values["asset-removals"] ? await json(values["asset-removals"]) : [],
       },
@@ -616,6 +651,6 @@ if (isMain(import.meta.url)) {
     if (result.status !== "MATCH") process.exitCode = 1;
   } else
     throw new Error(
-      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE --font-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] (see docs/i18n-visual.md)",
+      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE --font-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--candidate-replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] (see docs/i18n-visual.md)",
     );
 }

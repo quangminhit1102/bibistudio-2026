@@ -44,6 +44,64 @@ test("loopback asset ports require exact declared full-URL identities", async (t
   expectDifferent(await f.compare({ replacements: { [oldUrl]: newUrl } }));
 });
 
+test("dynamic preloads need separate exact URL identities on both capture sides", async (t) => {
+  const f = await fixture(t);
+  const oldUrl = "http://127.0.0.1:45679/assets/lazy-12345678.js";
+  const newUrl = "http://127.0.0.1:46675/assets/lazy-abcdef12.js";
+  const addedUrl = "http://127.0.0.1:46675/assets/locale-12345678.js";
+  const tag = (url) => `<link rel="modulepreload" as="script" crossorigin="" href="${url}">`;
+  await writeFile(
+    join(f.baseline, "manifest.json"),
+    JSON.stringify({ ...f.manifest, baseUrl: "http://127.0.0.1:45679" }),
+  );
+  await writeFile(
+    join(f.candidate, "manifest.json"),
+    JSON.stringify({ ...f.manifest, baseUrl: "http://127.0.0.1:46675" }),
+  );
+  await writeFile(join(f.baseline, "head.html"), tag(oldUrl));
+  await writeFile(join(f.candidate, "head.html"), tag(newUrl) + tag(addedUrl));
+  const replacements = { [oldUrl]: "/assets/lazy-12345678.js" };
+  const candidateReplacements = {
+    [newUrl]: "/assets/lazy-abcdef12.js",
+    [addedUrl]: "/assets/locale-12345678.js",
+  };
+  expectDifferent(await f.compare());
+  expectDifferent(await f.compare({ replacements }));
+  const result = await f.compare({ replacements, candidateReplacements });
+  assert.equal(result.status, "MATCH");
+  assert.deepEqual(result.candidateReplacements, candidateReplacements);
+  assert.deepEqual(result.cases[0].assetChanges.head.added, [tag("/assets/locale-BUILDHASH.js")]);
+  await writeFile(
+    join(f.candidate, "head.html"),
+    tag(newUrl) + tag(addedUrl).replace('as="script"', 'as="style"'),
+  );
+  expectDifferent(await f.compare({ replacements, candidateReplacements }));
+  await assert.rejects(f.compare({ candidateReplacements: { VN: "EN" } }), /identities/);
+  await assert.rejects(
+    f.compare({
+      candidateReplacements: {
+        "https://other.test/assets/locale-12345678.js": "/assets/locale-12345678.js",
+      },
+    }),
+    /capture-origin/,
+  );
+  await assert.rejects(
+    f.compare({
+      candidateReplacements: {
+        "http://127.0.0.1:46675/foo/assets/locale-12345678.js": "/assets/locale-12345678.js",
+      },
+    }),
+  );
+  await assert.rejects(
+    f.compare({
+      candidateReplacements: {
+        [newUrl]: "/assets/changed-abcdef12.js",
+      },
+    }),
+    /exact asset path/,
+  );
+});
+
 test("font fixture pins archived remote stylesheets and fonts with byte validation", async (t) => {
   const f = await fixture(t);
   assert.equal(typeof visual.loadFontFixture, "function");
