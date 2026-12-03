@@ -7,10 +7,89 @@ import { PNG } from "pngjs";
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { SEO_ROUTES } from "./seo-evidence.mjs";
 
 const visual = await import("./i18n-visual.mjs").catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
   return {};
+});
+
+test("transport declarations require exact ordered tags and declared producer files", () => {
+  const oldTag = '<link rel="modulepreload" crossorigin href="/assets/i18next-12345678.js">';
+  const newTag = '<link rel="modulepreload" crossorigin href="/assets/public-path-87654321.js">';
+  const declaration = {
+    baseline: { files: { "assets/i18next-12345678.js": "hash" } },
+    candidate: { files: { "assets/public-path-87654321.js": "hash" } },
+    cases: { case: { head: { baseline: [oldTag], candidate: [newTag] } } },
+  };
+  assert(visual.matchesTransport(declaration, "case", "head", oldTag, newTag));
+  for (const mutated of [
+    newTag.replace("public-path", "unrelated"),
+    newTag.replace("87654321", "12345678"),
+    newTag.replace("crossorigin", 'crossorigin="anonymous"'),
+    newTag + newTag,
+    newTag + '<link rel="modulepreload" href="/assets/unexpected-12345678.js">',
+    "",
+  ])
+    assert.equal(visual.matchesTransport(declaration, "case", "head", oldTag, mutated), false);
+  assert.equal(visual.matchesTransport(declaration, "unknown", "head", oldTag, newTag), false);
+  const two = structuredClone(declaration);
+  two.cases.case.head.candidate.push(oldTag);
+  two.candidate.files["assets/i18next-12345678.js"] = "hash";
+  assert.equal(visual.matchesTransport(two, "case", "head", oldTag, oldTag + newTag), false);
+  delete declaration.candidate.files["assets/public-path-87654321.js"];
+  assert.equal(visual.matchesTransport(declaration, "case", "head", oldTag, newTag), false);
+});
+
+test("PR3 rejects arbitrary and empty transport declarations before producer lookup", async (t) => {
+  const f = await fixture(t);
+  for (const transportDeclaration of [{}, { schema: 1, cases: {} }])
+    await assert.rejects(
+      f.compare({ approvedPr3: true, transportDeclaration }),
+      /Unapproved transport declaration/,
+    );
+});
+
+test("transport producer pins release, Vite inventory and exact file bytes", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "transport-producer-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, "frontend/.vite"), { recursive: true });
+  await mkdir(join(root, "frontend/assets"));
+  const digest = (value) => createHash("sha256").update(value).digest("hex");
+  const release = JSON.stringify({ sourceSha: "a".repeat(40) });
+  const vite = JSON.stringify({ entry: { file: "assets/entry-12345678.js" } });
+  await writeFile(join(root, "manifest.json"), release);
+  await writeFile(join(root, "frontend/.vite/manifest.json"), vite);
+  await writeFile(join(root, "frontend/assets/entry-12345678.js"), "chunk");
+  const producer = {
+    sourceSha: "a".repeat(40),
+    releaseSha256: digest(release),
+    viteSha256: digest(vite),
+    files: { "assets/entry-12345678.js": digest("chunk") },
+  };
+  await visual.verifyTransportProducer(producer, root, producer.sourceSha);
+  for (const field of ["sourceSha", "releaseSha256", "viteSha256"])
+    await assert.rejects(
+      visual.verifyTransportProducer({ ...producer, [field]: "bad" }, root, producer.sourceSha),
+      /Transport/,
+    );
+  await assert.rejects(
+    visual.verifyTransportProducer({ ...producer, files: {} }, root, producer.sourceSha),
+    /Empty/,
+  );
+  await assert.rejects(
+    visual.verifyTransportProducer(
+      { ...producer, files: { "assets/unknown.js": digest("chunk") } },
+      root,
+      producer.sourceSha,
+    ),
+    /absent/,
+  );
+  await writeFile(join(root, "frontend/assets/entry-12345678.js"), "changed");
+  await assert.rejects(
+    visual.verifyTransportProducer(producer, root, producer.sourceSha),
+    /file differs/,
+  );
 });
 
 test("PR3 preserves metadata order without changing the PR2 default", () => {
@@ -978,6 +1057,126 @@ test("self comparison records exact zero differences and writes evidence", async
   assert.equal(result.status, "MATCH");
   assert.equal(result.cases[0].changedPixels, 0);
   assert.deepEqual(result.cases[0].differences, []);
+});
+
+test("PR3 shared seed accepts EN-only edits but pins both non-EN projections to the frozen seed", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "i18n-pr3-seed-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, "backend"));
+  await mkdir(join(root, "frontend"));
+  await writeFile(join(root, "manifest.json"), JSON.stringify({ sourceSha: "a".repeat(40) }));
+  const source = JSON.parse(
+    await readFile(new URL("../backend/content-seed.json", import.meta.url), "utf8"),
+  );
+  const packaged = structuredClone(source);
+  packaged.products[0].nameEn = "A different English name";
+  packaged.products[0].descriptionEn = "";
+  packaged.products[0].materialEn = "English material wording";
+  packaged.products[0].formatEn = "English format wording";
+  packaged.productCategories[0].translations.en.intro = "A different English introduction";
+  const shared = join(root, "shared.json"),
+    artifactSeed = join(root, "backend/content-seed.json");
+  const prepare = async (left, right) => {
+    await writeFile(shared, JSON.stringify(left));
+    await writeFile(artifactSeed, JSON.stringify(right));
+  };
+  const options = { artifactDir: root, sourceRoot: root, seedInput: shared, approvedPr3: true };
+  await prepare(source, packaged);
+  const result = await visual.createFixtureManifest(options);
+  assert.equal(result.seedCompatibility, "pr3-en-only");
+  assert.equal(
+    result.nonEnSeedSha256,
+    "a43c9820bd0f17a0ed45983b74d48020573a1ca958c7f9486141d9f8d496ea7a",
+  );
+  assert.equal(result.artifactNonEnSeedSha256, result.nonEnSeedSha256);
+  assert.notEqual(result.seedSha256, result.artifactSeedSha256);
+  await assert.rejects(visual.createFixtureManifest({ ...options, approvedPr3: false }), /seed/i);
+  const mutations = [
+    (seed) => {
+      seed.products[0].name += " changed";
+    },
+    (seed) => {
+      seed.products[0].productCode += "0";
+    },
+    (seed) => {
+      seed.products[0].imageIds = ["/changed.webp"];
+    },
+    (seed) => {
+      seed.products[0].materialVi = "Changed Vietnamese material";
+    },
+    (seed) => {
+      seed.products[0].dimensions = "Changed dimensions";
+    },
+    (seed) => {
+      seed.products[0].unknownFactEn = "Not a declared English field";
+    },
+    (seed) => {
+      seed.productTypes[0].code += "-changed";
+    },
+    (seed) => {
+      seed.productCategories[0].slug += "-changed";
+    },
+    (seed) => {
+      seed.productCategories[0].translations.fr = { name: "changed" };
+    },
+    (seed) => {
+      seed.posts[0].content += "changed";
+    },
+  ];
+  for (const mutate of mutations)
+    for (const side of ["shared", "packaged", "both"]) {
+      const left = structuredClone(source),
+        right = structuredClone(packaged);
+      if (side !== "packaged") mutate(left);
+      if (side !== "shared") mutate(right);
+      await prepare(left, right);
+      await assert.rejects(visual.createFixtureManifest(options), /non-EN seed/i, side);
+    }
+});
+
+test("locale provenance stays outside the strict frozen capture environment", async (t) => {
+  const f = await fixture(t);
+  const localeProvenance = {
+    browserLocale: "vi-VN",
+    storedPreference: null,
+    preferenceSource: "fresh-browser-context",
+  };
+  await writeFile(
+    join(f.candidate, "manifest.json"),
+    JSON.stringify({ ...f.manifest, localeProvenance }),
+  );
+  assert.equal((await f.compare()).status, "MATCH");
+  await writeFile(
+    join(f.candidate, "manifest.json"),
+    JSON.stringify({
+      ...f.manifest,
+      localeProvenance: { ...localeProvenance, browserLocale: "en-US" },
+    }),
+  );
+  await assert.rejects(f.compare(), /locale provenance/i);
+  await writeFile(
+    join(f.candidate, "manifest.json"),
+    JSON.stringify({
+      ...f.manifest,
+      environment: { ...f.manifest.environment, browserLocale: "vi-VN" },
+    }),
+  );
+  await assert.rejects(f.compare(), /environment/i);
+});
+
+test("explicit capture locales retain the default route matrix and reject unconfigured locales", () => {
+  const foundation = { defaultLocale: "fr", locales: ["fr", "de"] };
+  const original = [...SEO_ROUTES];
+  assert.deepEqual(visual.captureRoutePaths(foundation), original);
+  assert.deepEqual(visual.captureRoutePaths(foundation, "fr"), original);
+  assert.deepEqual(
+    visual.captureRoutePaths(foundation, "de"),
+    original.map((path) => "/de" + (path === "/" ? "" : path)),
+  );
+  for (const locale of ["", "en", "de/../admin"])
+    assert.throws(() => visual.captureRoutePaths(foundation, locale), /locale/i);
+  assert.throws(() => visual.captureRoutePaths({ defaultLocale: "fr", locales: [] }), /locale/i);
+  assert.deepEqual(SEO_ROUTES, original);
 });
 
 for (const [name, mutate] of [

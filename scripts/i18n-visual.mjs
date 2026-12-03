@@ -87,7 +87,33 @@ function approvedInlineRouteHead(html) {
   return '<div id="root">' + upgraded + html.slice(prefix[0].length);
 }
 
-export async function createFixtureManifest({ artifactDir, sourceRoot, seedInput }) {
+const frozenNonEnSeedSha256 = "a43c9820bd0f17a0ed45983b74d48020573a1ca958c7f9486141d9f8d496ea7a";
+
+function nonEnSeedIdentity(bytes) {
+  const seed = JSON.parse(bytes.toString());
+  for (const product of seed.products ?? [])
+    for (const field of [
+      "nameEn",
+      "shortDescriptionEn",
+      "descriptionEn",
+      "materialEn",
+      "formatEn",
+      "imageAltEn",
+      "seoTitleEn",
+      "seoDescriptionEn",
+    ])
+      delete product[field];
+  for (const records of [seed.productTypes, seed.productCategories])
+    for (const record of records ?? []) if (record.translations) delete record.translations.en;
+  return hash(JSON.stringify(seed));
+}
+
+export async function createFixtureManifest({
+  artifactDir,
+  sourceRoot,
+  seedInput,
+  approvedPr3 = false,
+}) {
   const release = await json(join(artifactDir, "manifest.json"));
   assert.match(release.sourceSha, /^[a-f0-9]{40}$/);
   const packagedSeed = await readFile(join(artifactDir, "backend/content-seed.json"));
@@ -100,11 +126,28 @@ export async function createFixtureManifest({ artifactDir, sourceRoot, seedInput
     }
     return value;
   };
-  assert.deepEqual(
-    defaultsOnly(seed),
-    defaultsOnly(packagedSeed),
-    "Shared seed differs beyond empty EN SEO defaults",
-  );
+  let seedCompatibility = seed.equals(packagedSeed) ? "identical" : "empty-product-en-seo-defaults";
+  const nonEnSeedSha256 = nonEnSeedIdentity(seed);
+  const artifactNonEnSeedSha256 = nonEnSeedIdentity(packagedSeed);
+  if (approvedPr3) {
+    assert.equal(
+      nonEnSeedSha256,
+      frozenNonEnSeedSha256,
+      "Shared non-EN seed differs from frozen PR3 seed",
+    );
+    assert.equal(
+      artifactNonEnSeedSha256,
+      frozenNonEnSeedSha256,
+      "Packaged non-EN seed differs from frozen PR3 seed",
+    );
+    if (!seed.equals(packagedSeed)) seedCompatibility = "pr3-en-only";
+  } else {
+    assert.deepEqual(
+      defaultsOnly(seed),
+      defaultsOnly(packagedSeed),
+      "Shared seed differs beyond empty EN SEO defaults",
+    );
+  }
   const media = [];
   async function scan(dir, prefix = "") {
     for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
@@ -124,7 +167,9 @@ export async function createFixtureManifest({ artifactDir, sourceRoot, seedInput
     seedSha256: hash(seed),
     artifactSeedSha256: hash(packagedSeed),
     seedInput: resolve(seedInput ?? join(artifactDir, "backend/content-seed.json")),
-    seedCompatibility: seed.equals(packagedSeed) ? "identical" : "empty-product-en-seo-defaults",
+    seedCompatibility,
+    nonEnSeedSha256,
+    artifactNonEnSeedSha256,
     mediaIdentity: hash(JSON.stringify(media)),
     mediaFiles: media.length,
     clock: "2026-11-29T12:00:00.000Z",
@@ -139,8 +184,100 @@ function inside(dir, name) {
   return path;
 }
 
+export function transportTags(html, replacements = {}) {
+  const dom = new JSDOM(html, { includeNodeLocations: true });
+  const tags = [];
+  for (const node of dom.window.document.head.children) {
+    const location = dom.nodeLocation(node);
+    if (!location) continue;
+    let raw = html.slice(location.startOffset, location.endOffset);
+    const parts = headParts(raw, replacements);
+    if (parts.assets.length !== 1 || parts.nodes.length) continue;
+    const attribute = node.nodeName === "SCRIPT" ? "src" : "href";
+    const value = node.getAttribute(attribute);
+    if (Object.hasOwn(replacements, value)) {
+      const span = location.attrs[attribute];
+      const original = html.slice(span.startOffset, span.endOffset);
+      const offset = span.startOffset - location.startOffset;
+      raw =
+        raw.slice(0, offset) +
+        original.replace(value, replacements[value]) +
+        raw.slice(span.endOffset - location.startOffset);
+    }
+    tags.push(raw);
+  }
+  dom.window.close();
+  return tags;
+}
+
+export async function verifyTransportProducer(producer, artifact, sourceSha) {
+  assert.equal(producer.sourceSha, sourceSha, "Transport producer source differs");
+  const release = await readFile(join(artifact, "manifest.json"));
+  assert.equal(hash(release), producer.releaseSha256, "Transport release manifest differs");
+  assert.equal(JSON.parse(release).sourceSha, sourceSha, "Transport release source differs");
+  const manifest = await readFile(join(artifact, "frontend/.vite/manifest.json"));
+  assert.equal(hash(manifest), producer.viteSha256, "Transport Vite manifest differs");
+  const outputs = new Set(
+    Object.values(JSON.parse(manifest)).flatMap((entry) => [
+      entry.file,
+      ...(entry.css ?? []),
+      ...(entry.assets ?? []),
+    ]),
+  );
+  assert(Object.keys(producer.files).length, "Empty transport producer");
+  for (const [file, expected] of Object.entries(producer.files)) {
+    assert(outputs.has(file), "Transport file absent from producer manifest: " + file);
+    assert.equal(
+      hash(await readFile(inside(join(artifact, "frontend"), file))),
+      expected,
+      "Transport producer file differs: " + file,
+    );
+  }
+}
+
+export function matchesTransport(
+  declaration,
+  key,
+  field,
+  baseline,
+  candidate,
+  replacements = {},
+  candidateReplacements = {},
+) {
+  const expected = declaration.cases[key]?.[field];
+  if (!expected) return false;
+  for (const [side, html, mapping] of [
+    ["baseline", baseline, replacements],
+    ["candidate", candidate, candidateReplacements],
+  ]) {
+    const actual = transportTags(html, mapping);
+    if (!expected[side]?.length || new Set(expected[side]).size !== expected[side].length)
+      return false;
+    if (JSON.stringify(actual) !== JSON.stringify(expected[side])) return false;
+    for (const tag of actual) {
+      const path = /(?:href|src)=["'](\/assets\/[^"']+)["']/.exec(tag)?.[1];
+      if (!path || !Object.hasOwn(declaration[side].files, path.slice(1))) return false;
+    }
+  }
+  return true;
+}
+
 function validate(manifest) {
   assert.equal(manifest.schema, 1);
+  if (manifest.localeProvenance) {
+    const { routeLocale, ...browserProvenance } = manifest.localeProvenance;
+    if (routeLocale !== undefined)
+      assert.match(
+        routeLocale,
+        /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i,
+        "Invalid route locale provenance",
+      );
+    assert.deepEqual(
+      browserProvenance,
+      { browserLocale: "vi-VN", storedPreference: null, preferenceSource: "fresh-browser-context" },
+      "Invalid VI locale provenance",
+    );
+  }
   assert.match(manifest.sourceSha, /^[a-f0-9]{40}$/);
   for (const name of ["chromeSha256", "fixtureIdentity", "mediaIdentity", "fontsSha256"])
     assert(manifest.environment?.[name], "Missing environment identity: " + name);
@@ -167,6 +304,7 @@ export async function compareCaptures(
     approvedPr3 = false,
     pr3Published = false,
     pr3Baseline,
+    transportDeclaration,
   } = {},
 ) {
   const [before, after] = await Promise.all(
@@ -174,6 +312,30 @@ export async function compareCaptures(
   );
   validate(before);
   validate(after);
+  if (transportDeclaration) {
+    assert(approvedPr3, "Transport declaration requires PR3 mode");
+    assert.equal(
+      hash(JSON.stringify(transportDeclaration)),
+      "f3c75b851ece84eea91aaf4b4e6351daf3b33a1e353a25abbfa0b314ac0b6112",
+      "Unapproved transport declaration",
+    );
+    assert.equal(transportDeclaration.schema, 1);
+    assert.deepEqual(
+      Object.keys(transportDeclaration.cases),
+      before.cases.map(({ key }) => key),
+      "Transport declaration states differ",
+    );
+    await verifyTransportProducer(
+      transportDeclaration.baseline,
+      before.fixture.artifact,
+      before.sourceSha,
+    );
+    await verifyTransportProducer(
+      transportDeclaration.candidate,
+      after.fixture.artifact,
+      after.sourceSha,
+    );
+  }
   let pr3;
   if (approvedPr3) {
     assert(!allowViHead, "PR2 and PR3 comparison modes cannot be combined");
@@ -327,8 +489,30 @@ export async function compareCaptures(
             (!allowViHead ||
               JSON.stringify(headParts(approvedViHead(a), replacements).nodes) !==
                 JSON.stringify(newHead.nodes))) ||
-          assetChanges[field].removed.some((tag) => !declaredAssetRemovals.includes(tag)) ||
-          (pin && assetChanges[field].added.length)
+          (transportDeclaration &&
+            !matchesTransport(
+              transportDeclaration,
+              entry.key,
+              field,
+              a,
+              b,
+              replacements,
+              candidateReplacements,
+            )) ||
+          ((assetChanges[field].removed.some((tag) => !declaredAssetRemovals.includes(tag)) ||
+            (pin && assetChanges[field].added.length)) &&
+            !(
+              transportDeclaration &&
+              matchesTransport(
+                transportDeclaration,
+                entry.key,
+                field,
+                a,
+                b,
+                replacements,
+                candidateReplacements,
+              )
+            ))
         )
           differences.push(field);
       } else if (
@@ -501,6 +685,14 @@ async function settle(page) {
   });
 }
 
+export function captureRoutePaths(foundation, locale = foundation.defaultLocale) {
+  assert(foundation.locales.includes(locale), "Unconfigured capture locale");
+  assert.match(locale, /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i, "Invalid capture locale");
+  return SEO_ROUTES.map((path) =>
+    locale === foundation.defaultLocale ? path : "/" + locale + (path === "/" ? "" : path),
+  );
+}
+
 export async function capture({
   baseUrl,
   outDir,
@@ -508,6 +700,7 @@ export async function capture({
   fixtureManifest,
   fontManifest,
   approvedPr3 = false,
+  locale,
 }) {
   assert(
     ["127.0.0.1", "localhost", "[::1]"].includes(new URL(baseUrl).hostname),
@@ -523,6 +716,22 @@ export async function capture({
     if (error.code !== "ENOENT") throw error;
   }
   const fixture = await json(fixtureManifest);
+  const site = await json(join(fixture.artifact, "backend/seo-site.json"));
+  const foundation = site.foundationLocales;
+  locale ??= foundation.defaultLocale;
+  const routes = captureRoutePaths(foundation, locale);
+  const defaults = await json(join(sourceRoot, "site/locales", foundation.defaultLocale + ".json"));
+  const messages = await json(join(sourceRoot, "site/locales", locale + ".json"));
+  const label = (key, args = {}) =>
+    Object.entries(args).reduce(
+      (text, [name, value]) => text.replaceAll("{" + name + "}", String(value)),
+      messages[key]?.trim() || defaults[key],
+    );
+  const seed = await json(fixture.seedInput);
+  const query =
+    locale === foundation.defaultLocale
+      ? "sổ"
+      : (seed.products[0].nameEn || seed.products[0].name).split(/\s+/)[0];
   const sourceSha = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: sourceRoot,
     encoding: "utf8",
@@ -541,8 +750,13 @@ export async function capture({
     baseUrl,
     fixture,
     fontFixture: { manifest: resolve(fontManifest), sha256: fontFixture.sha256 },
-    environment: {
+    localeProvenance: {
+      routeLocale: locale,
       browserLocale: "vi-VN",
+      storedPreference: null,
+      preferenceSource: "fresh-browser-context",
+    },
+    environment: {
       fixtureIdentity: fixture.fixtureIdentity,
       mediaIdentity: fixture.mediaIdentity,
       chromeSha256: hash(await readFile(chromium.executablePath())),
@@ -557,7 +771,8 @@ export async function capture({
   const resources = new Map();
   await mkdir(join(outDir, "resources"), { recursive: true });
   try {
-    for (const [routeIndex, path] of SEO_ROUTES.entries()) {
+    for (const [routeIndex, path] of routes.entries()) {
+      const defaultPath = SEO_ROUTES[routeIndex];
       for (const device of ["mobile", "desktop"]) {
         const viewport =
           device === "mobile" ? { width: 412, height: 823 } : { width: 1440, height: 1000 };
@@ -798,37 +1013,43 @@ export async function capture({
             await persist();
           };
           await shot("initial", 0);
-          if (approvedPr3 && path === "/" && device === "desktop") {
+          if (approvedPr3 && defaultPath === "/" && device === "desktop") {
             await page.locator('header button[aria-haspopup="listbox"]').click();
             await shot("language", 0);
             await page.locator('header button[aria-haspopup="listbox"]').click();
           }
-          if (path === "/") {
+          if (defaultPath === "/") {
             await page.clock.runFor(5500);
             await shot("carousel-5500", 5500);
             if (device === "mobile")
               await page
-                .getByRole("button", { name: "Mở menu", exact: true })
+                .getByRole("button", { name: label("header.openMenu"), exact: true })
                 .click({ force: true });
-            else await page.locator('header nav a[href="/products"]').hover({ force: true });
+            else
+              await page
+                .locator(`header nav a[href="${routes[SEO_ROUTES.indexOf("/products")]}"]`)
+                .hover({ force: true });
             await page.clock.runFor(400);
             await shot("menu", 5900);
             if (device === "mobile")
               await page
-                .getByRole("button", { name: "Đóng menu", exact: true })
+                .getByRole("button", { name: label("header.closeMenu"), exact: true })
                 .click({ force: true });
             else await page.mouse.move(1400, 900);
             await page
-              .getByRole("button", { name: "Tìm sản phẩm", exact: true })
+              .getByRole("button", { name: label("search.open"), exact: true })
               .click({ force: true });
-            await page.getByRole("textbox").fill("sổ");
+            await page.getByRole("textbox").fill(query);
             await page.clock.runFor(600);
             await shot("search", 6500);
           }
-          if (path === "/products/bun-bo-hue-notebook") {
+          if (defaultPath === "/products/bun-bo-hue-notebook") {
             await page
               .getByRole("button", {
-                name: device === "mobile" ? "Xem ảnh 1 toàn màn hình" : "Xem toàn màn hình",
+                name:
+                  device === "mobile"
+                    ? label("gallery.fullscreenImage", { number: 1 })
+                    : label("gallery.fullscreen"),
                 exact: true,
               })
               .click({ force: true });
@@ -886,6 +1107,8 @@ if (isMain(import.meta.url)) {
         "approved-vi-head",
         "approved-pr3",
         "pr3-publication",
+        "locale",
+        "transport-declaration",
       ].map((key) => [key, { type: "string" }]),
     ),
   });
@@ -901,6 +1124,7 @@ if (isMain(import.meta.url)) {
       artifactDir: resolve(values.artifact),
       sourceRoot: resolve(values["source-root"] ?? "."),
       seedInput: values["seed-input"] ? resolve(values["seed-input"]) : undefined,
+      approvedPr3: values["approved-pr3"] === "true",
     });
     await save(resolve(values.out), fixture);
     console.log("I18N_FIXTURE", fixture.sourceSha, fixture.mediaFiles);
@@ -912,6 +1136,7 @@ if (isMain(import.meta.url)) {
       fixtureManifest: resolve(values["fixture-manifest"]),
       fontManifest: values["font-manifest"] ? resolve(values["font-manifest"]) : undefined,
       approvedPr3: values["approved-pr3"] === "true",
+      locale: values.locale,
     });
     console.log("I18N_CAPTURE", result.status, result.cases.length);
   } else if (command === "compare") {
@@ -926,6 +1151,9 @@ if (isMain(import.meta.url)) {
           : {},
         baselineErrorsDir: values["baseline-errors"],
         declaredAssetRemovals: values["asset-removals"] ? await json(values["asset-removals"]) : [],
+        transportDeclaration: values["transport-declaration"]
+          ? await json(values["transport-declaration"])
+          : undefined,
         approvedViHead: values["approved-vi-head"] === "true",
         approvedPr3: values["approved-pr3"] === "true",
         pr3Published: values["pr3-publication"] === "published",

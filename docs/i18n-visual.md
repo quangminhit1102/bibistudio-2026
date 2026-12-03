@@ -18,9 +18,31 @@ both document requests after replacement, with an internal same-origin referrer
 on the localized request; do not interpret those raw hits as two client visits.
 Final PR3 comparisons use `--pr3-publication published`. Visual control and candidate contexts
 must pin `locale: "vi-VN"` (the harness already does so); captures now record
-`environment.browserLocale` in their manifest. Do not simulate a human English
+`localeProvenance` (browser locale and fresh-context preference) outside the
+immutable `environment` object. Its equality check remains strict. Do not simulate a human English
 browser in the VI baseline harness or change its storage midway through a capture.
 Only the isolated i18n E2E human-visit fixtures override `navigator.webdriver`.
+
+`capture --locale en` explicitly selects a configured locale, prefixes the same
+ten routes (including the VI-only blog mirrors), and uses site-owned dictionary
+labels for menu/search/gallery interactions. Omitting it preserves the default
+VI route/state matrix. `localeProvenance.routeLocale` records this selection;
+the browser stays `vi-VN` in a fresh context. English capture is layout evidence,
+not a VI pixel comparison or approval of blog translation/publication.
+
+The approved Task 14 transport declaration is `docs/i18n-transport-assets.json`.
+Pass `compare --approved-pr3 true --pr3-publication published
+--transport-declaration docs/i18n-transport-assets.json` along with the original
+capture/identity/error-control arguments. Its canonical digest is pinned in the
+comparator: it authorizes only the observed original-main and `d54cc8f` producer
+pair, not future builds. Both release and Vite manifests, source SHAs and every
+referenced producer file are verified before comparison. Full raw transport-tag
+sequences (after exact origin-to-path replacement only) must match each declared
+state, preserving order, attributes, names, hashes and duplicates. Missing/extra
+tags, unrelated renames, altered attributes/order or producer bytes fail closed.
+Metadata nodes, publication clusters, response, DOM, geometry, pixel and selector
+rules are unchanged. Do not regenerate this declaration to bless another build;
+any new producer pair requires explicit review and approval.
 
 ## PR 2 final acceptance
 
@@ -57,6 +79,16 @@ isolated databases from exactly that input. The command rejects any other seed
 difference, preserves each packaged `artifactSeedSha256`, and records the
 actual input path/hash and `seedCompatibility`. This is not permission to edit
 content, stock, images or provenance, nor to relabel a PR 1 artifact as PR 2.
+
+For PR3 only, `fixture --approved-pr3 true` accepts English seed edits when both
+the shared input and packaged seed retain the frozen non-English projection hash
+`a43c9820bd0f17a0ed45983b74d48020573a1ca958c7f9486141d9f8d496ea7a`.
+Only the eight declared product EN fields and `translations.en` on types/collections
+are omitted from that projection. All other fields, array order and unknown keys
+remain protected, including unknown keys ending in `En`. Both projection hashes,
+both complete seed hashes and `seedCompatibility: "pr3-en-only"` are recorded.
+Use the exact frozen shared seed for the VI DB and its fixture identity. This
+does not change the immutable environment, pixel, DOM, head or selector rules.
 
 Before approval retain a receipt binding clean source HEAD, packaged manifest
 and file hashes, migration checksums, production and test publication configs,
