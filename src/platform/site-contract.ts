@@ -15,6 +15,7 @@ export type SocialLink = {
 export type SiteLocation = {
   name: string;
   address: string;
+  addressTranslations?: Record<string, string>;
   lat: number;
   lng: number;
   /** Free-text place query used to build map links. */

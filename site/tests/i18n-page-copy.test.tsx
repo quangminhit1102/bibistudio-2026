@@ -13,6 +13,7 @@ import { getAllProducts } from "@/data/catalogue";
 import { siteLocation, telHref, mailHref } from "@/lib/site-contact";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { SiteHeader } from "@/components/site-header";
+import { FloatingContact } from "@/components/floating-contact";
 import { QuickSearch } from "@/components/quick-search";
 import { ContactBand } from "@/components/contact-cta";
 import { ProductContactBar } from "@/components/product-contact-bar";
@@ -77,6 +78,47 @@ const pages = {
 };
 
 describe("English shared chrome", () => {
+  it("retains the exact VI search field classes while English gets placeholder-only sizing", async () => {
+    const instance = await createLocaleCache().get("vi");
+    const view = render(
+      <I18nextProvider i18n={instance}>
+        <QuickSearch />
+      </I18nextProvider>,
+    );
+    fireEvent.click(view.getByRole("button"));
+    expect(view.getByRole("textbox")).toHaveAttribute(
+      "class",
+      "min-w-0 flex-1 bg-transparent font-display text-3xl outline-none placeholder:text-muted-foreground/60 md:text-5xl",
+    );
+  });
+
+  it.each(["vi", "en"])("localizes displayed addresses only for %s", async (locale) => {
+    const instance = await createLocaleCache().get(locale);
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <I18nextProvider i18n={instance}>
+        <ContactPage />
+        <FloatingContact />
+      </I18nextProvider>,
+    );
+    const view = within(container);
+    const address = "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh";
+    const englishAddress = address + " (District 1, Ho Chi Minh City)";
+    expect(
+      view.getAllByText(locale === "en" ? englishAddress : address, { exact: true }),
+    ).toHaveLength(2);
+    expect(
+      view.queryByText(locale === "en" ? address : englishAddress, { exact: true }),
+    ).toBeNull();
+    if (locale === "en") {
+      expect(view.getByTitle(`${site.name} on the map`).tagName).toBe("IFRAME");
+      expect(container.querySelector(".floating-contact")).toHaveAttribute(
+        "aria-label",
+        "Order inquiries",
+      );
+    }
+  });
+
   it("renders full navigation and drawer labels through an explicit EN provider", async () => {
     const instance = await createLocaleCache().get("en");
     const user = userEvent.setup();
@@ -120,7 +162,7 @@ describe("English shared chrome", () => {
     await user.click(screen.getByRole("button", { name: "Search products" }));
     const search = screen.getByRole("dialog", { name: "Search products" });
     const input = within(search).getByRole("textbox", { name: "Search term" });
-    expect(input).toHaveAttribute("placeholder", "Search products…");
+    expect(input).toHaveAttribute("placeholder", "Search notebooks, cards, magnets…");
     expect(within(search).queryByText(/Results:/)).toBeNull();
     await user.type(input, "Bun Bo Hue");
     expect(within(search).getByText(/^Results: \d+$/)).toBeInTheDocument();

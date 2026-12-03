@@ -18,7 +18,13 @@ export function mapLinks(location: SiteLocation) {
   };
 }
 
-export function siteLocation(site: WithContact) {
+export function siteLocation(site: WithContact, locale?: string) {
   const location = site.contact.location;
-  return location ? { ...location, ...mapLinks(location) } : undefined;
+  if (!location) return undefined;
+  const translated = locale ? location.addressTranslations?.[locale] : undefined;
+  return {
+    ...location,
+    address: typeof translated === "string" && translated.trim() ? translated : location.address,
+    ...mapLinks(location),
+  };
 }

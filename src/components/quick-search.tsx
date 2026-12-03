@@ -3,13 +3,14 @@ import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAllProducts, tx } from "@/data/catalogue";
 import { getProductType, useTaxonomy } from "@/lib/catalogue-taxonomy";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
 
 /** Search icon that opens a full-screen overlay listing matching products with thumbnails. */
 export function QuickSearch({ className = "" }: { className?: string }) {
   const t = useSiteTranslation();
+  const locale = useSiteI18n().language;
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -49,7 +50,7 @@ export function QuickSearch({ className = "" }: { className?: string }) {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder={t("search.placeholder")}
-                className="min-w-0 flex-1 bg-transparent font-display text-3xl outline-none placeholder:text-muted-foreground/60 md:text-5xl"
+                className={`min-w-0 flex-1 bg-transparent font-display text-3xl outline-none placeholder:text-muted-foreground/60 md:text-5xl${locale === "en" ? " placeholder:text-base sm:placeholder:text-2xl lg:placeholder:text-5xl" : ""}`}
                 aria-label={t("search.keyword")}
               />
               <button onClick={close} aria-label={t("search.close")} className="grid size-11 shrink-0 place-items-center"><X className="size-5" /></button>
