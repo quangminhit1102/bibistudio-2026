@@ -13,7 +13,8 @@ import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-ada
 import { renderArticle, slugifyHeading, type TocItem } from "@/lib/content-html";
 import { LazyImage } from "@/components/ui/lazy-image";
 import { postHead, notFoundHead } from "@/lib/seo";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
+import { articleHref } from "@/lib/locale-path";
 
 export const Route = createFileRoute("/{-$locale}/blog/$slug")({
   staticData: { seoKind: "article" },
@@ -106,11 +107,15 @@ function PostPage() {
 
 function PostContent() {
   const t = useSiteTranslation();
+  const { language } = useSiteI18n();
   const { post }: { post: PostView } = Route.useLoaderData();
 
   const article = useMemo(
-    () => (post.content.kind === "html" ? renderArticle(post.content.html) : null),
-    [post],
+    () =>
+      post.content.kind === "html"
+        ? renderArticle(post.content.html, (href) => articleHref(href, language))
+        : null,
+    [post, language],
   );
 
   const blocksToc: TocItem[] =

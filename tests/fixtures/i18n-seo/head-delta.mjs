@@ -101,14 +101,14 @@ function normalizeProviderPreloads(before, html) {
       return html;
     const original = raw(before, old[0]);
     const originalHref = old[0].getAttribute("href");
-    const nodes = ["i18next", "preload-helper", "site"].map((name) => {
+    const nodes = [["i18next", "public-path"], ["preload-helper"], ["site"]].map((names) => {
       const matches = [...after.head.querySelectorAll(selector)].filter((node) =>
-        node.getAttribute("href")?.startsWith(`/assets/${name}-`),
+        names.some((name) => node.getAttribute("href")?.startsWith(`/assets/${name}-`)),
       );
-      assert.equal(matches.length, 1, `Expected exactly one ${name} preload`);
+      assert.equal(matches.length, 1, `Expected exactly one ${names.join("/")} preload`);
       const href = matches[0].getAttribute("href");
       assert(
-        new RegExp(`^/assets/${name}-[A-Za-z0-9_-]{8}\\.js$`).test(href),
+        new RegExp(`^/assets/(?:${names.join("|")})-[A-Za-z0-9_-]{8}\\.js$`).test(href),
         "Invalid provider preload asset",
       );
       assert.equal(

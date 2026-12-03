@@ -29,10 +29,16 @@ export function slugifyHeading(text: string, index: number): string {
   return `${base || "muc"}-${index}`;
 }
 
-export function renderArticle(raw: string): RenderedArticle {
+export function renderArticle(raw: string, mapHref?: (href: string) => string): RenderedArticle {
   if (typeof document === "undefined") return { html: "", toc: [] };
   const host = document.implementation.createHTMLDocument("").createElement("div");
   host.innerHTML = readRichContent(raw);
+  if (mapHref) {
+    for (const anchor of host.querySelectorAll("a[href]")) {
+      const href = anchor.getAttribute("href")!;
+      anchor.setAttribute("href", mapHref(href));
+    }
+  }
   for (const img of host.querySelectorAll("img")) {
     const src = img.getAttribute("src") ?? "";
     if (!src.startsWith("bibi-media:")) continue;

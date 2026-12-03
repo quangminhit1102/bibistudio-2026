@@ -183,6 +183,82 @@ test(
       );
 
       await t.test(
+        "EN article body follows EN public links but keeps blog links Vietnamese",
+        async () => {
+          const login = await fixture.auth.login({
+            username: "admin",
+            password: fixture.secrets.masterPassword,
+          });
+          const actor = await fixture.auth.authenticate(login.accessToken);
+          const service = createContentService(fixture.pool, fixture.clock);
+          const content = JSON.stringify({
+            format: "html-v1",
+            html: '<h2>Nội dung tiếng Việt</h2><p><a href="/about?ref=article#story">Body about</a><a href="/blog?page=2#list">Body journal</a><a href="https://example.test/about?q=1#x" target="_blank">Body external</a></p>',
+          });
+          const post = await service.createPost(
+            {
+              slug: "article-link-fixture",
+              title: "Bài thử liên kết",
+              excerpt: "Nội dung giữ nguyên",
+              content,
+              status: "published",
+              publishAt: "2020-01-01T00:00:00Z",
+            },
+            actor,
+          );
+          const path = "/en/blog/article-link-fixture";
+          const state = await pageAt(path);
+          try {
+            const body = state.page.locator(".article-body");
+            await body.getByRole("link", { name: "Body about" }).waitFor();
+            assert.equal(
+              await body.getByRole("link", { name: "Body about" }).getAttribute("href"),
+              "/en/about?ref=article#story",
+            );
+            assert.equal(
+              await body.getByRole("link", { name: "Body journal" }).getAttribute("href"),
+              "/blog?page=2#list",
+            );
+            assert.equal(
+              await body.getByRole("link", { name: "Body external" }).getAttribute("href"),
+              "https://example.test/about?q=1#x",
+            );
+            assert.equal(
+              await body.getByRole("link", { name: "Body external" }).getAttribute("rel"),
+              "noopener noreferrer",
+            );
+            assert.equal(await body.locator("h2").textContent(), "Nội dung tiếng Việt");
+            await state.page.waitForFunction(() => !document.querySelector('[data-seo="ssr"]'));
+            assert.equal(await state.page.locator("html").getAttribute("lang"), "vi");
+            assert.equal(
+              await state.page.locator('link[rel="canonical"]').getAttribute("href"),
+              site.url + "/blog/article-link-fixture",
+            );
+            assert.equal(
+              await state.page.locator('meta[name="robots"]').getAttribute("content"),
+              "noindex, follow",
+            );
+            assert.equal(await state.page.locator('link[rel="alternate"][hreflang]').count(), 0);
+            await Promise.all([
+              state.page.waitForURL("**/en/about?ref=article#story"),
+              body.getByRole("link", { name: "Body about" }).click(),
+            ]);
+            await committed(state.page, "en", "/en/about");
+            await state.page.goBack();
+            await body.getByRole("link", { name: "Body journal" }).waitFor();
+            await Promise.all([
+              state.page.waitForURL("**/blog?page=2#list"),
+              body.getByRole("link", { name: "Body journal" }).click(),
+            ]);
+            await committed(state.page, "vi", "/blog");
+            assert.equal((await service.getPost(post.id, actor)).content, content);
+          } finally {
+            await state.context.close();
+          }
+        },
+      );
+
+      await t.test(
         "cold VI excludes EN; direct EN home/about/contact/product/type render their dictionary and fallback",
         async () => {
           for (const path of [
@@ -205,7 +281,7 @@ test(
               await state.page
                 .getByRole("heading", {
                   level: 1,
-                  name: type.translations?.vi?.plural || type.name,
+                  name: type.translations.en.plural,
                   exact: true,
                 })
                 .waitFor();
