@@ -7,7 +7,7 @@ import { I18nextProvider } from "react-i18next";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { createLocaleCache } from "@/lib/i18n";
+import { createLocaleCache, translatorFor } from "@/lib/i18n";
 import { loadLocaleResources, site } from "@/platform/site";
 import { getAllProducts } from "@/data/catalogue";
 import { siteLocation, telHref, mailHref } from "@/lib/site-contact";
@@ -50,6 +50,7 @@ vi.mock("@tanstack/react-router", () => ({
     children,
     activeOptions: _options,
     activeProps: _active,
+    viewTransition: _transition,
     ...props
   }: {
     to: string;
@@ -57,6 +58,7 @@ vi.mock("@tanstack/react-router", () => ({
     children: ReactNode;
     activeOptions?: unknown;
     activeProps?: unknown;
+    viewTransition?: unknown;
   }) => (
     <a
       {...props}
@@ -76,6 +78,97 @@ const pages = {
   about: <AboutPage />,
   contact: <ContactPage />,
 };
+
+describe("English Home copy", () => {
+  const en: Record<string, string> = JSON.parse(readFileSync("site/locales/en.json", "utf8"));
+  const viCopy: Record<string, string> = JSON.parse(readFileSync("site/locales/vi.json", "utf8"));
+  const keys = Object.keys(viCopy).filter((key) => key.startsWith("homePage."));
+  const placeholders = (text: string) =>
+    [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+
+  it("owns exactly 36 raw translations, preserving interpolation and dictionary structure", () => {
+    expect(keys).toHaveLength(36);
+    expect(Object.keys(en).sort()).toEqual(Object.keys(viCopy).sort());
+    for (const key of keys) {
+      expect(en[key].trim(), key).not.toBe("");
+      expect(en[key], key).not.toMatch(/\b(?:TODO|TBD)\b|^EN_/i);
+      expect(placeholders(en[key]), key).toEqual(placeholders(viCopy[key]));
+    }
+  });
+
+  it.each([false, true])(
+    "renders real EN Home copy and emphasis with empty products: %s",
+    async (empty) => {
+      const instance = await createLocaleCache().get("en");
+      splitCalls.length = 0;
+      heroCalls.length = 0;
+      const container = document.createElement("div");
+      container.innerHTML = renderToStaticMarkup(
+        <I18nextProvider i18n={instance}>
+          <HomePage products={empty ? [] : getAllProducts()} />
+        </I18nextProvider>,
+      );
+      const view = within(container);
+      expect(splitCalls).toEqual([
+        { text: "Little things,", delay: 300 },
+        { text: "made to touch", delay: 460 },
+        { text: "your heart.", delay: 680 },
+      ]);
+      const hero = view.getByRole("heading", { level: 1 });
+      expect(hero.querySelectorAll("br")).toHaveLength(2);
+      expect(hero.querySelector("em")).toHaveTextContent("made to touch");
+      expect(
+        view.getByText("Notebooks, cards, and writing paper — a little inspiration from Vietnam."),
+      ).toBeTruthy();
+      expect(view.getByRole("link", { name: "Explore collections" })).toHaveAttribute(
+        "href",
+        "/en/collections",
+      );
+      expect(view.getByRole("link", { name: "View products" })).toHaveAttribute(
+        "href",
+        "/en/products",
+      );
+      expect(
+        view.getByText("A little note. A place we miss. A feeling worth keeping."),
+      ).toBeTruthy();
+      for (const label of ["On BiBi's desk", "What we make", "A card for every occasion"])
+        expect(view.getByRole("heading", { name: label })).toBeTruthy();
+      const story = view.getByRole("heading", { name: /Vietnam,.*one page at a time\./ });
+      expect(story.querySelector("em")).toHaveTextContent("one page at a time.");
+      expect(view.getByRole("link", { name: "Explore Khám phá Việt Nam" })).toHaveAttribute(
+        "href",
+        "/en/collections/explore-vietnam",
+      );
+      expect(view.getByRole("link", { name: "Read our story" })).toHaveAttribute(
+        "href",
+        "/en/about",
+      );
+      expect(heroCalls[0][0]).toMatchObject({
+        alt: "BiBi Studio notebooks, postcards, envelopes, and writing paper on a wooden desk",
+        label: "BiBi's desk",
+      });
+      expect(
+        view.getByRole("img", {
+          name: "BiBi Studio notebooks, postcards, envelopes, and writing paper on a wooden desk",
+        }),
+      ).toBeTruthy();
+      expect(view.getByRole("group", { name: "Choose image" })).toBeTruthy();
+      if (empty) expect(view.getAllByText("Coming soon").length).toBeGreaterThan(0);
+      else {
+        expect(view.getByRole("heading", { name: "Photographed on BiBi's desk." })).toBeTruthy();
+        expect(container.querySelector('img[alt$="— real-life photo"]')).not.toBeNull();
+      }
+    },
+  );
+
+  it("uses count-neutral occasion copy for zero, one and many, preserving Vietnamese names", async () => {
+    const t = translatorFor(await createLocaleCache().get("en"));
+    for (const count of [0, 1, 24])
+      expect(t("homePage.occasion.count", { count })).toBe(`Designs: ${count}`);
+    expect(t("homePage.photos.alt", { name: "Bún bò Huế" })).toBe("Bún bò Huế — real-life photo");
+    expect(t("homePage.occasion.comingSoon")).toBe("Coming soon");
+  });
+});
 
 describe("English shared chrome", () => {
   it("retains the exact VI search field classes while English gets placeholder-only sizing", async () => {
