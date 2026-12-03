@@ -1,6 +1,6 @@
 // BiBi Studio's contact page.
 import { MapPin, Navigation } from "lucide-react";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { ContactLinks } from "@/components/contact-cta";
 import { Reveal } from "@/components/brand/reveal";
@@ -8,10 +8,10 @@ import { mailHref, siteLocation, telHref } from "@/lib/site-contact";
 import { site } from "@/platform/site";
 
 const contact = site.contact;
-const studioLocation = siteLocation(site);
 
 export default function ContactPage() {
   const t = useSiteTranslation();
+  const studioLocation = siteLocation(site, useSiteI18n().language);
   return (
     <PageShell>
       <PageIntro

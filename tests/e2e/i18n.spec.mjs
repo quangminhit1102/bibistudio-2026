@@ -16,8 +16,235 @@ import { materializeSiteMessages } from "../../src/platform/site-contract.ts";
 import { createContentService } from "../../backend/dist/content/service.js";
 import { JSDOM } from "jsdom";
 import { createHash } from "node:crypto";
+import { addI18nLiveFixtures } from "./helpers/i18n-live-fixtures.mjs";
+import { settleMotion } from "../../scripts/i18n-visual.mjs";
 
 let acceptanceArtifact;
+const humanUserAgent = (browser) =>
+  `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version()} Safari/537.36`;
+
+test(
+  "live-only EN display stays independent of readiness across cold SSR and client history",
+  { timeout: 180000 },
+  async (t) => {
+    const artifact = process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
+    acceptanceArtifact = artifact;
+    const f = await createAuthFixture(t, { visitorControls: true });
+    await migrateContent(f.pool, resolve("backend/content-migrations"));
+    const fixture = addI18nLiveFixtures(
+      JSON.parse(await readFile(join(artifact, "backend/content-seed.json"), "utf8")),
+    );
+    await seedContent(f.pool, fixture.seed);
+    const site = JSON.parse(await readFile(join(artifact, "backend/seo-site.json"), "utf8"));
+    assert.deepEqual(site.localePublication.indexableLocales, ["vi", "en"]);
+    const server = await startSeoArtifactServer({
+      artifactDir: artifact,
+      dbEnv: {
+        NODE_ENV: "test",
+        DB_HOST: f.dbConfig.host,
+        DB_PORT: String(f.dbConfig.port),
+        DB_NAME: f.dbConfig.database,
+        DB_USER: f.dbConfig.user,
+        DB_PASSWORD: f.dbConfig.password,
+        AUTH_JWT_SECRET: randomBytes(32).toString("hex"),
+        ANALYTICS_ID_SECRET: randomBytes(32).toString("hex"),
+        AUTH_COOKIE_SECURE: "false",
+        AUTH_ALLOWED_ORIGINS: "http://127.0.0.1:1",
+      },
+    });
+    t.after(() => server.close());
+    const cases = [
+      ...fixture.products.map((p) => ({
+        path: "/products/" + encodeURIComponent(p.slug),
+        heading: p.nameEn.trim() || p.name,
+        titleName: p.nameEn.trim() || site.name,
+        body: p.descriptionEn.trim() || p.description,
+        ready: p.ready,
+      })),
+      ...fixture.taxonomies.flatMap(({ key, slug, ready }) => [
+        {
+          path: "/products/" + slug,
+          heading: key === "empty" ? "VI live type empty" : "LIVE Types " + key,
+          body: ready ? "LIVE English type story." : "VI live type story " + key,
+          ready,
+        },
+        {
+          path: "/collections/" + slug,
+          heading: key === "empty" ? "VI live collection empty" : "LIVE Collection " + key,
+          body: ready ? "LIVE English collection story." : "VI live collection story " + key,
+          ready,
+        },
+      ]),
+    ];
+    const checkHead = (document, entry, locale) => {
+      assert.equal(document.querySelectorAll("title").length, 1);
+      assert.equal(document.querySelectorAll('link[rel="canonical"]').length, 1);
+      assert.equal(
+        document.querySelector('link[rel="canonical"]').href,
+        site.origin + (locale === "en" ? "/en" : "") + entry.path,
+      );
+      assert.equal(
+        document.querySelector('meta[name="robots"]')?.content ?? null,
+        locale === "en" && !entry.ready ? "noindex, follow" : null,
+      );
+      assert.equal(
+        document.querySelectorAll('meta[name="robots"]').length,
+        locale === "en" && !entry.ready ? 1 : 0,
+      );
+      assert.equal(
+        document.querySelectorAll('link[rel="alternate"][hreflang]').length,
+        entry.ready ? 3 : 0,
+      );
+      if (locale === "en")
+        assert.ok(
+          document.title.includes(entry.titleName ?? entry.heading),
+          document.title + " / " + (entry.titleName ?? entry.heading),
+        );
+      assert.ok(!document.title.includes("collision product must not win"));
+    };
+    await Promise.all(
+      cases.flatMap((entry) =>
+        ["vi", "en"].map(async (locale) => {
+          const path = (locale === "en" ? "/en" : "") + entry.path;
+          for (const transport of [path, "/api/seo/render?path=" + encodeURIComponent(path)]) {
+            const response = await fetch(server.baseUrl + transport);
+            assert.equal(response.status, 200, path);
+            const document = new JSDOM(await response.text()).window.document;
+            checkHead(document, entry, locale);
+            const head = await fetch(server.baseUrl + transport, { method: "HEAD" });
+            assert.equal(head.status, response.status);
+            assert.equal(await head.text(), "");
+            assert.equal(head.headers.get("x-robots-tag"), response.headers.get("x-robots-tag"));
+          }
+        }),
+      ),
+    );
+    const xml = await (await fetch(server.baseUrl + "/sitemap.xml")).text();
+    const urls = [
+      ...new JSDOM(xml, { contentType: "application/xml" }).window.document.querySelectorAll(
+        "url > loc",
+      ),
+    ].map((n) => n.textContent);
+    for (const entry of cases)
+      assert.equal(
+        urls.filter((loc) => loc === site.origin + "/en" + entry.path).length,
+        entry.ready ? 1 : 0,
+        entry.path,
+      );
+    for (const path of [
+      "/en/products/i18n-live-missing",
+      "/en/collections/i18n-live-missing",
+      "/en/about/extra",
+    ]) {
+      for (const transport of [path, "/api/seo/render?path=" + encodeURIComponent(path)]) {
+        const response = await fetch(server.baseUrl + transport);
+        assert.equal(response.status, 404, path);
+        const doc = new JSDOM(await response.text()).window.document;
+        assert.equal(doc.querySelector('meta[name="robots"]').content, "noindex, follow");
+        assert.equal(doc.querySelectorAll('link[rel="alternate"][hreflang]').length, 0);
+      }
+    }
+    for (const transport of ["/en/products/%ZZ", "/api/seo/render?path=%2Fen%2Fproducts%2F%25ZZ"]) {
+      const response = await fetch(server.baseUrl + transport);
+      assert.equal(response.status, 400);
+      assert.doesNotMatch(await response.text(), /hreflang=/);
+    }
+    const browser = await chromium.launch({ headless: true });
+    t.after(() => browser.close());
+    for (const javaScriptEnabled of [false, true]) {
+      const context = await browser.newContext({
+        javaScriptEnabled,
+        locale: "vi-VN",
+        serviceWorkers: "block",
+      });
+      try {
+        await context.route("**/*", (route) =>
+          new URL(route.request().url()).origin === server.baseUrl
+            ? route.continue()
+            : route.abort(),
+        );
+        const page = await context.newPage();
+        const errors = [];
+        let phase = "cold";
+        page.on("pageerror", (error) => errors.push({ phase, message: error.message }));
+        for (const entry of cases) {
+          assert.equal(
+            (
+              await page.goto(server.baseUrl + "/en" + entry.path, {
+                waitUntil: "domcontentloaded",
+              })
+            ).status(),
+            200,
+          );
+          if (javaScriptEnabled) {
+            await page
+              .getByRole("heading", { level: 1, name: entry.heading, exact: true })
+              .waitFor();
+            if (entry.body)
+              await page.locator("main").getByText(entry.body, { exact: true }).waitFor();
+            await page.waitForFunction(() => !document.querySelector('[data-seo="ssr"]'));
+          }
+          checkHead(new JSDOM(await page.content()).window.document, entry, "en");
+        }
+        if (javaScriptEnabled) {
+          const partial = cases[1],
+            complete = cases[0];
+          const navigate = (to) =>
+            page.evaluate((to) => window.__TSR_ROUTER__.navigate({ to }), to);
+          const settled = async (entry) => {
+            await page.waitForURL("**/en" + entry.path);
+            await page
+              .getByRole("heading", { level: 1, name: entry.heading, exact: true })
+              .waitFor();
+            await page.waitForFunction(() => window.__TSR_ROUTER__?.state.status === "idle");
+            await page.evaluate(
+              () =>
+                new Promise((resolve) =>
+                  requestAnimationFrame(() => requestAnimationFrame(resolve)),
+                ),
+            );
+            await settleMotion(page);
+            checkHead(new JSDOM(await page.content()).window.document, entry, "en");
+          };
+          phase = "history";
+          await navigate("/en" + partial.path);
+          await settled(partial);
+          await navigate("/en" + complete.path);
+          await settled(complete);
+          await page.goBack();
+          await settled(partial);
+          await page.goForward();
+          await settled(complete);
+          phase = "list";
+          await page.goto(server.baseUrl + "/en/products", { waitUntil: "networkidle" });
+          await page.locator("main input").fill(partial.heading);
+          await page.getByRole("link").filter({ hasText: partial.heading }).first().waitFor();
+          phase = "unavailable";
+          await page.route("**/api/public/products/" + fixture.products[0].slug, (route) =>
+            route.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: '{"error":"test-only unavailable"}',
+            }),
+          );
+          await page.goto(server.baseUrl + "/en" + complete.path, { waitUntil: "networkidle" });
+          await page.getByRole("heading", { name: "Product not found", exact: true }).waitFor();
+          assert.equal(
+            await page.locator('meta[name="robots"]').getAttribute("content"),
+            "noindex, follow",
+          );
+          assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 0);
+        }
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    }
+    console.log(
+      "I18N_LIVE_MATRIX_OK 5 real products + 6 taxonomies; complete/partial/empty/whitespace/Unicode/collision; cold concurrent GET/HEAD both transports; no-JS/hydration; visible fallback; history; missing/error",
+    );
+  },
+);
 
 test(
   "isolated i18n artifacts: dictionaries, links, history, races, retry and blank-site boundary",
@@ -25,7 +252,8 @@ test(
   async (t) => {
     const cleanup = [];
     let browser;
-    const artifact = process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
+    const artifact =
+      acceptanceArtifact ?? process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
     acceptanceArtifact = artifact;
     const fixture = await createAuthFixture(
       { after: (fn) => cleanup.push(fn) },
@@ -67,10 +295,12 @@ test(
           .filter((url) => [resourcePath("vi"), resourcePath("en")].includes(new URL(url).pathname))
           .map((url) => (new URL(url).pathname === resourcePath("vi") ? "vi" : "en"));
       browser = await chromium.launch({ headless: true });
-      async function pageAt(path, { mobile = false, configure } = {}) {
+      async function pageAt(path, { mobile = false, configure, locale = "vi-VN", userAgent } = {}) {
         const context = await browser.newContext({
           viewport: mobile ? { width: 412, height: 823 } : { width: 1440, height: 1000 },
           serviceWorkers: "block",
+          locale,
+          userAgent: userAgent ?? humanUserAgent(browser),
         });
         cleanup.push(() => context.close());
         await context.route("**/*", (route) =>
@@ -134,10 +364,12 @@ test(
         }
         assert(links.some((link) => link.text === messages[locale]["nav.home"]));
         if (locale === "en") {
+          const indexable = site.seo.indexableLocales.includes("en") && !blog;
           await page.waitForFunction(
-            () =>
+            (count) =>
               document.querySelectorAll('meta[name="robots"][content="noindex, follow"]').length ===
-                1 && !document.querySelector('[data-seo="ssr"]'),
+                count && !document.querySelector('[data-seo="ssr"]'),
+            indexable ? 0 : 1,
           );
           await page.waitForFunction(
             (expected) =>
@@ -148,7 +380,10 @@ test(
             await page.locator('meta[property="og:locale"]').getAttribute("content"),
             blog ? "vi_VN" : "en_US",
           );
-          assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 0);
+          assert.equal(
+            await page.locator('link[rel="alternate"][hreflang]').count(),
+            indexable ? 3 : 0,
+          );
           assert.equal(
             await page.evaluate(() => window.__seoHandoffGap),
             false,
@@ -163,6 +398,345 @@ test(
           { locale, to },
         );
 
+      const human = async (_context, page) => {
+        await page.addInitScript(() => {
+          Object.defineProperty(navigator, "webdriver", { get: () => false });
+          new MutationObserver(() => {
+            if (
+              location.pathname === "/about" &&
+              window.__TSR_ROUTER__ &&
+              document.getElementById("root")?.childNodes.length
+            )
+              sessionStorage.setItem("i18n.viMounted", "yes");
+          }).observe(document, { childList: true, subtree: true });
+        });
+      };
+      await t.test(
+        "blocked preference storage keeps an English-browser VI visit on VI across reload",
+        async () => {
+          const state = await pageAt("/about", {
+            locale: "en-US",
+            configure: async (context, page) => {
+              await human(context, page);
+              await page.addInitScript(() => {
+                Storage.prototype.setItem = () => {
+                  throw new Error("test-only blocked storage");
+                };
+              });
+            },
+          });
+          await committed(state.page, "vi", "/about");
+          await state.page.reload();
+          await committed(state.page, "vi", "/about");
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await state.context.close();
+        },
+      );
+      for (const path of [
+        "/products/" + seed.products[0].slug,
+        "/products/" + seed.productTypes[0].slug,
+        "/collections/" + seed.productCategories[0].slug,
+      ]) {
+        await t.test("ready catalogue browser visit replaces to /en" + path, async () => {
+          const state = await pageAt(path, { locale: "en-US", configure: human });
+          await committed(state.page, "en", "/en" + path);
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "en",
+          );
+          await state.context.close();
+        });
+      }
+      await t.test("Back after automatic replacement returns to the preceding page", async () => {
+        const state = await pageAt("/blog", { locale: "en-US", configure: human });
+        await state.page.goto(server.baseUrl + "/about");
+        await committed(state.page, "en", "/en/about");
+        await state.page.goBack();
+        await state.page.waitForURL("**/blog");
+        assert.equal(new URL(state.page.url()).pathname, "/blog");
+        await state.context.close();
+      });
+      await t.test(
+        "en-US first visit replaces to the ready counterpart before VI mounts, preserves query/hash, and remembers explicit VI",
+        async () => {
+          const state = await pageAt("/about?campaign=%2F#story", {
+            locale: "en-US",
+            configure: human,
+          });
+          const { page } = state;
+          await committed(page, "en", "/en/about");
+          assert.equal(
+            new URL(page.url()).search + new URL(page.url()).hash,
+            "?campaign=%2F#story",
+          );
+          assert.equal(await page.evaluate(() => sessionStorage.getItem("i18n.viMounted")), null);
+          assert.deepEqual(localeRequests(state.requests), ["en"]);
+          await page
+            .getByRole("button", { name: messages.en["language.enShort"], exact: true })
+            .click();
+          await page
+            .getByRole("option", { name: new RegExp(messages.en["language.vietnamese"]) })
+            .press("Enter");
+          await committed(page, "vi", "/about");
+          assert.equal(
+            new URL(page.url()).search + new URL(page.url()).hash,
+            "?campaign=%2F#story",
+          );
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "vi",
+          );
+          await page.reload();
+          await committed(page, "vi", "/about");
+          await page.goto(server.baseUrl + "/contact");
+          await committed(page, "vi", "/contact");
+          await state.context.close();
+        },
+      );
+      await t.test(
+        "vi-VN stays, direct EN arrival records preference, and webdriver skips detection",
+        async () => {
+          const viState = await pageAt("/about", { configure: human });
+          await committed(viState.page, "vi", "/about");
+          assert.equal(
+            await viState.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "vi",
+          );
+          assert.deepEqual(localeRequests(viState.requests), ["vi"]);
+          await viState.context.close();
+          const direct = await pageAt("/en/about", { locale: "en-US", configure: human });
+          await committed(direct.page, "en", "/en/about");
+          assert.equal(
+            await direct.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "en",
+          );
+          await direct.context.close();
+          const automated = await pageAt("/about", { locale: "en-US" });
+          await committed(automated.page, "vi", "/about");
+          assert.equal(
+            await automated.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await automated.context.close();
+        },
+      );
+      for (const userAgent of [
+        "Googlebot",
+        "Bingbot",
+        "BingPreview",
+        "Google-InspectionTool",
+        "AdsBot-Google",
+        "Storebot",
+        "GoogleOther",
+        "Applebot",
+        "DuckDuckBot",
+        "Baiduspider",
+        "YandexBot",
+        "crawler",
+        "spider",
+        "Lighthouse",
+        "PageSpeed",
+        "Chrome-Lighthouse",
+        "facebookexternalhit",
+        "Facebot",
+        "Twitterbot",
+        "Slackbot",
+        "Discordbot",
+        "TelegramBot",
+        "LinkedInBot",
+        "Pinterestbot",
+        "WhatsApp",
+        "Zalo",
+      ]) {
+        await t.test(`${userAgent} never redirects an English-browser visit`, async () => {
+          const state = await pageAt("/about", { locale: "en-US", userAgent, configure: human });
+          await committed(state.page, "vi", "/about");
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await state.context.close();
+        });
+      }
+      for (const path of [
+        "/admin/login",
+        "/blog",
+        "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+        "/products/does-not-exist",
+      ]) {
+        await t.test(`${path} is excluded from automatic detection`, async () => {
+          const state = await pageAt(path + "?campaign=%2F#story", {
+            locale: "en-US",
+            configure: human,
+          });
+          await state.page.waitForFunction(() => window.__TSR_ROUTER__?.state.status === "idle");
+          assert.equal(new URL(state.page.url()).pathname, path);
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await state.context.close();
+        });
+      }
+      await t.test(
+        "an unready first page stores nothing so a later ready page still redirects",
+        async () => {
+          const slug = seed.products[0].slug;
+          let productRequests = 0;
+          const state = await pageAt(`/products/${slug}`, {
+            locale: "en-US",
+            configure: async (context, page) => {
+              await human(context, page);
+              await context.route(`**/api/public/products/${slug}`, async (route) => {
+                productRequests++;
+                const response = await route.fetch();
+                const value = await response.json();
+                value.description.en = "";
+                await route.fulfill({ response, json: value });
+              });
+            },
+          });
+          await committed(state.page, "vi", `/products/${slug}`);
+          assert.deepEqual(localeRequests(state.requests), ["vi"]);
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          const beforeReload = productRequests;
+          await state.page.reload();
+          await committed(state.page, "vi", `/products/${slug}`);
+          assert.equal(
+            productRequests,
+            beforeReload + 1,
+            "reload only fetches route data, not detection readiness",
+          );
+          await state.page.goto(server.baseUrl + "/about?later=ready#story");
+          await committed(state.page, "en", "/en/about");
+          assert.equal(
+            new URL(state.page.url()).search + new URL(state.page.url()).hash,
+            "?later=ready#story",
+          );
+          await state.context.close();
+        },
+      );
+      await t.test(
+        "a timed-out lookup mounts VI without storing a preference or following a late answer",
+        async () => {
+          const slug = seed.products[0].slug;
+          let release;
+          const held = new Promise((resolve) => {
+            release = resolve;
+          });
+          let requests = 0;
+          const state = await pageAt(`/products/${slug}`, {
+            locale: "en-US",
+            configure: async (context, page) => {
+              await human(context, page);
+              await context.route(`**/api/public/products/${slug}`, async (route) => {
+                if (++requests === 1) await held;
+                await route.continue();
+              });
+            },
+          });
+          try {
+            await committed(state.page, "vi", `/products/${slug}`);
+            assert.equal(
+              await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+              null,
+            );
+            const response = state.page.waitForResponse((response) =>
+              response.url().endsWith(`/api/public/products/${slug}`),
+            );
+            release();
+            await (await response).finished();
+            assert.equal(new URL(state.page.url()).pathname, `/products/${slug}`);
+            assert.equal(
+              await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+              null,
+            );
+          } finally {
+            release();
+            await state.context.close();
+          }
+        },
+      );
+      await t.test(
+        "mobile drawer switches deliberately both ways and closes after activation",
+        async () => {
+          const path = `/products/${seed.products[0].slug}`;
+          const state = await pageAt(path + "?campaign=%2F#photo", { mobile: true });
+          const { page } = state;
+          await committed(page, "vi", path);
+          await page
+            .getByRole("button", { name: messages.vi["header.openMenu"], exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: messages.vi["language.english"], exact: true })
+            .click();
+          await committed(page, "en", "/en" + path);
+          assert.equal(
+            new URL(page.url()).search + new URL(page.url()).hash,
+            "?campaign=%2F#photo",
+          );
+          assert.equal(
+            await page.getByRole("navigation", { name: messages.en["header.mobileNav"] }).count(),
+            0,
+          );
+          await page
+            .getByRole("button", { name: messages.en["header.openMenu"], exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: messages.en["language.vietnamese"], exact: true })
+            .press("Space");
+          await committed(page, "vi", path);
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "vi",
+          );
+          assert.equal(
+            new URL(page.url()).search + new URL(page.url()).hash,
+            "?campaign=%2F#photo",
+          );
+          await state.context.close();
+        },
+      );
+      if (process.env.I18N_SCREENSHOT_DIR) {
+        await mkdir(process.env.I18N_SCREENSHOT_DIR, { recursive: true });
+        for (const locale of ["vi", "en"])
+          for (const mobile of [false, true]) {
+            await t.test(`open ${locale} home switcher at ${mobile ? 412 : 1440}px`, async () => {
+              const state = await pageAt(locale === "vi" ? "/" : "/en", { mobile });
+              await committed(state.page, locale, locale === "vi" ? "/" : "/en");
+              await state.page.evaluate(() => document.fonts.ready);
+              await state.page.waitForFunction(() =>
+                [...document.querySelectorAll("h1 .animate-word")].every((word) =>
+                  word.getAnimations().every((animation) => animation.playState === "finished"),
+                ),
+              );
+              await state.page
+                .getByRole("button", {
+                  name: messages[locale][mobile ? "header.openMenu" : `language.${locale}Short`],
+                  exact: true,
+                })
+                .click();
+              await state.page
+                .getByText(messages[locale]["language.english"], { exact: true })
+                .last()
+                .waitFor({ state: "visible" });
+              await state.page.screenshot({
+                path: join(
+                  process.env.I18N_SCREENSHOT_DIR,
+                  `${locale}-home-open-${mobile ? 412 : 1440}.png`,
+                ),
+              });
+              await state.context.close();
+            });
+          }
+      }
+
       await t.test(
         "EN blog retains VI metadata and document language after hydration and navigation",
         async () => {
@@ -176,6 +750,82 @@ test(
             );
             await navigate(state.page, "en", "about");
             await committed(state.page, "en", "/en/about");
+          } finally {
+            await state.context.close();
+          }
+        },
+      );
+
+      await t.test(
+        "EN article body follows EN public links but keeps blog links Vietnamese",
+        async () => {
+          const login = await fixture.auth.login({
+            username: "admin",
+            password: fixture.secrets.masterPassword,
+          });
+          const actor = await fixture.auth.authenticate(login.accessToken);
+          const service = createContentService(fixture.pool, fixture.clock);
+          const content = JSON.stringify({
+            format: "html-v1",
+            html: '<h2>Nội dung tiếng Việt</h2><p><a href="/about?ref=article#story">Body about</a><a href="/blog?page=2#list">Body journal</a><a href="https://example.test/about?q=1#x" target="_blank">Body external</a></p>',
+          });
+          const post = await service.createPost(
+            {
+              slug: "article-link-fixture",
+              title: "Bài thử liên kết",
+              excerpt: "Nội dung giữ nguyên",
+              content,
+              status: "published",
+              publishAt: "2020-01-01T00:00:00Z",
+            },
+            actor,
+          );
+          const path = "/en/blog/article-link-fixture";
+          const state = await pageAt(path);
+          try {
+            const body = state.page.locator(".article-body");
+            await body.getByRole("link", { name: "Body about" }).waitFor();
+            assert.equal(
+              await body.getByRole("link", { name: "Body about" }).getAttribute("href"),
+              "/en/about?ref=article#story",
+            );
+            assert.equal(
+              await body.getByRole("link", { name: "Body journal" }).getAttribute("href"),
+              "/blog?page=2#list",
+            );
+            assert.equal(
+              await body.getByRole("link", { name: "Body external" }).getAttribute("href"),
+              "https://example.test/about?q=1#x",
+            );
+            assert.equal(
+              await body.getByRole("link", { name: "Body external" }).getAttribute("rel"),
+              "noopener noreferrer",
+            );
+            assert.equal(await body.locator("h2").textContent(), "Nội dung tiếng Việt");
+            await state.page.waitForFunction(() => !document.querySelector('[data-seo="ssr"]'));
+            assert.equal(await state.page.locator("html").getAttribute("lang"), "vi");
+            assert.equal(
+              await state.page.locator('link[rel="canonical"]').getAttribute("href"),
+              site.url + "/blog/article-link-fixture",
+            );
+            assert.equal(
+              await state.page.locator('meta[name="robots"]').getAttribute("content"),
+              "noindex, follow",
+            );
+            assert.equal(await state.page.locator('link[rel="alternate"][hreflang]').count(), 0);
+            await Promise.all([
+              state.page.waitForURL("**/en/about?ref=article#story"),
+              body.getByRole("link", { name: "Body about" }).click(),
+            ]);
+            await committed(state.page, "en", "/en/about");
+            await state.page.goBack();
+            await body.getByRole("link", { name: "Body journal" }).waitFor();
+            await Promise.all([
+              state.page.waitForURL("**/blog?page=2#list"),
+              body.getByRole("link", { name: "Body journal" }).click(),
+            ]);
+            await committed(state.page, "vi", "/blog");
+            assert.equal((await service.getPost(post.id, actor)).content, content);
           } finally {
             await state.context.close();
           }
@@ -205,7 +855,7 @@ test(
               await state.page
                 .getByRole("heading", {
                   level: 1,
-                  name: type.translations?.vi?.plural || type.name,
+                  name: type.translations.en.plural,
                   exact: true,
                 })
                 .waitFor();
@@ -254,7 +904,7 @@ test(
         },
       );
       await t.test(
-        "real link clicks and browser Back/Forward restore locale and cached dictionaries; English stays inert",
+        "explicit switching and browser Back/Forward restore locale and cached dictionaries",
         async () => {
           const state = await pageAt("/about");
           const { page } = state;
@@ -265,15 +915,15 @@ test(
           const english = page.getByRole("option", {
             name: new RegExp(messages.vi["language.english"]),
           });
-          assert.equal(await english.locator("a,button").count(), 0);
           await english.hover();
-          await english.click();
-          await page.waitForTimeout(150);
           await committed(page, "vi", "/about");
           assert.deepEqual(localeRequests(state.requests), ["vi"]);
-          await page.mouse.click(10, 500);
-          await navigate(page, "en");
+          await english.press("Enter");
           await committed(page, "en", "/en/about");
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "en",
+          );
           await page.locator('header nav a[href="/en/contact"]').first().click();
           await committed(page, "en", "/en/contact");
           await page.goBack();
@@ -453,8 +1103,15 @@ test(
             ),
           );
           assert.doesNotMatch(blankXml, /xmlns:xhtml|xhtml:link/);
-          const context = await browser.newContext();
+          const context = await browser.newContext({
+            locale: "en-US",
+            userAgent: humanUserAgent(browser),
+            viewport: { width: 412, height: 823 },
+          });
           cleanup.push(() => context.close());
+          await context.addInitScript(() =>
+            Object.defineProperty(navigator, "webdriver", { get: () => false }),
+          );
           await context.route("**/*", (route) =>
             new URL(route.request().url()).origin === blankServer.baseUrl
               ? route.continue()
@@ -469,6 +1126,34 @@ test(
           );
           assert.match(await page.locator("body").textContent(), /Northwind/);
           assert.equal(await page.locator("html").getAttribute("lang"), "vi");
+          assert.equal(new URL(page.url()).pathname, "/");
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          assert.equal(
+            await page.locator('link[rel="alternate"][hreflang], a[href^="/en"]').count(),
+            0,
+          );
+          const blankSite = await loadSiteConfig("tests/fixtures/site-blank");
+          assert.equal(blankSite.i18n?.autoDetect?.enabled ?? false, false);
+          const blankResources = await readSiteLocales(
+            resolve("tests/fixtures/site-blank"),
+            blankSite,
+          );
+          const blankMessages = materializeSiteMessages(blankResources.vi, blankSite);
+          assert.equal(
+            await page
+              .getByRole("button", { name: blankMessages["language.english"], exact: true })
+              .count(),
+            0,
+          );
+          assert.equal(
+            await page
+              .getByRole("option", { name: blankMessages["language.english"], exact: true })
+              .count(),
+            0,
+          );
           assert.equal(
             (
               await page.goto(blankServer.baseUrl + "/en/about", { waitUntil: "networkidle" })
@@ -495,9 +1180,9 @@ test(
   "published and withheld artifacts agree across DB, SSR, HEAD, no-JS, hydration and sitemap",
   { timeout: 300000 },
   async (t) => {
-    const withheld =
+    const published =
       acceptanceArtifact ?? process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
-    const source = resolve(".releases/i18n-published-site");
+    const source = resolve(".releases/i18n-withheld-site");
     await mkdir(resolve(".releases"), { recursive: true });
     for (const directory of ["src", "scripts"])
       await symlink(resolve(directory), resolve(".releases", directory), "dir").catch((error) => {
@@ -506,24 +1191,16 @@ test(
     await rm(source, { recursive: true, force: true });
     await cp(resolve("site"), source, { recursive: true });
     const config = await readFile(join(source, "site.config.ts"), "utf8");
-    assert.equal(config.match(/indexableLocales: \["vi"\]/g)?.length, 1);
+    assert.equal(config.match(/indexableLocales: \["vi", "en"\]/g)?.length, 1);
     await writeFile(
       join(source, "site.config.ts"),
-      config.replace('indexableLocales: ["vi"]', 'indexableLocales: ["vi", "en"]'),
+      config.replace('indexableLocales: ["vi", "en"]', 'indexableLocales: ["vi"]'),
     );
-    const english = JSON.parse(await readFile(join(source, "locales/en.json"), "utf8"));
-    const vietnamese = JSON.parse(await readFile(join(source, "locales/vi.json"), "utf8"));
-    for (const key of ["about.title", "about.description"])
-      english[key] =
-        "TEST ONLY English SEO; not approved copy. " +
-        [...vietnamese[key].matchAll(/\{[^{}]+\}/g)].map(([placeholder]) => placeholder).join(" ");
-    await writeFile(join(source, "locales/en.json"), JSON.stringify(english, null, 2) + "\n");
     const previous = process.env.SITE_DIR;
-    let published;
+    let withheld;
     try {
       process.env.SITE_DIR = source;
-      published = (await buildRelease({ outputDir: resolve(".releases/i18n-published") }))
-        .bundleDir;
+      withheld = (await buildRelease({ outputDir: resolve(".releases/i18n-withheld") })).bundleDir;
     } finally {
       if (previous === undefined) delete process.env.SITE_DIR;
       else process.env.SITE_DIR = previous;

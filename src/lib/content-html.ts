@@ -1,4 +1,4 @@
-import { readRichContent } from "@/features/admin/content/rich-content";
+import { readRichContent, safeLink } from "@/features/admin/content/rich-content";
 
 // Client-side rendering of a blog post's `html-v1` envelope. `readRichContent` unwraps the
 // envelope and sanitizes via DOMPurify (the same sanitize path the admin editor uses). The
@@ -29,10 +29,17 @@ export function slugifyHeading(text: string, index: number): string {
   return `${base || "muc"}-${index}`;
 }
 
-export function renderArticle(raw: string): RenderedArticle {
+export function renderArticle(raw: string, mapHref?: (href: string) => string): RenderedArticle {
   if (typeof document === "undefined") return { html: "", toc: [] };
   const host = document.implementation.createHTMLDocument("").createElement("div");
   host.innerHTML = readRichContent(raw);
+  if (mapHref) {
+    for (const anchor of host.querySelectorAll("a[href]")) {
+      const href = anchor.getAttribute("href")!;
+      const mapped = mapHref(href);
+      if (safeLink(mapped)) anchor.setAttribute("href", mapped);
+    }
+  }
   for (const img of host.querySelectorAll("img")) {
     const src = img.getAttribute("src") ?? "";
     if (!src.startsWith("bibi-media:")) continue;

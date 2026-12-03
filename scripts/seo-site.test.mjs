@@ -13,15 +13,21 @@ test("snapshot variants separate localized display from raw SEO eligibility and 
   const dir = await mkdtemp(join(tmpdir(), "seo-variants-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const snapshot = await writeSeoSite({ siteDir: "site", outputFile: join(dir, "site.json") });
-  assert.deepEqual(snapshot.localePublication.indexableLocales, ["vi"]);
+  assert.deepEqual(snapshot.localePublication.indexableLocales, ["vi", "en"]);
   assert.deepEqual(Object.keys(snapshot.localeVariants), ["vi", "en"]);
   assert.equal(snapshot.localeVariants.vi.ogLocale, "vi_VN");
   assert.equal(snapshot.localeVariants.en.ogLocale, "en_US");
   assert.equal(
     snapshot.localeVariants.en.staticPages["/about"].title,
-    snapshot.staticPages["/about"].title,
+    `About ${snapshot.name} — Touch your heart`,
   );
-  assert.equal(snapshot.localePublication.readyStaticPaths.en.includes("/about"), false);
+  assert.deepEqual([...snapshot.localePublication.readyStaticPaths.en].sort(), [
+    "/",
+    "/about",
+    "/collections",
+    "/contact",
+    "/products",
+  ]);
   assert.equal(Object.hasOwn(snapshot.localeVariants.en.messages, "homePage.hero.line1"), false);
   const config = await loadSiteConfig("site");
   const messages = await loadSiteMessages("site");
@@ -74,7 +80,7 @@ test("only foundation and locale descriptors extend the unchanged main f629bf6 s
     locales: config.locales,
   });
   assert.deepEqual(localeVariants.vi.staticPages, snapshot.staticPages);
-  assert.deepEqual(localePublication.indexableLocales, ["vi"]);
+  assert.deepEqual(localePublication.indexableLocales, ["vi", "en"]);
   assert.equal(
     JSON.stringify(snapshot, null, 2) + "\n",
     await readFile("site/tests/fixtures/seo-main.json", "utf8"),
@@ -173,9 +179,14 @@ test("site-snapshot-follows-SITE_DIR and packages only public normalized data", 
       assert.equal(snapshot.name, config.name);
       assert.equal(snapshot.origin, config.url);
       assert.equal(snapshot.titleSuffix, config.seo.titleSuffix);
-      assert.deepEqual(snapshot.ogImage, config.seo.ogImage);
+      const imageWithoutTranslations = (image) => {
+        if (!image || typeof image === "string") return image;
+        const { altTranslations, ...original } = image;
+        return original;
+      };
+      assert.deepEqual(snapshot.ogImage, imageWithoutTranslations(config.seo.ogImage));
       for (const [path, page] of Object.entries(snapshot.staticPages))
-        assert.deepEqual(page.image, config.seo.pageImages?.[path]);
+        assert.deepEqual(page.image, imageWithoutTranslations(config.seo.pageImages?.[path]));
       assert.equal(snapshot.staticPages["/about"].title, messages["about.title"]);
       assert.equal(snapshot.staticPages["/contact"].description, messages["contact.description"]);
       assert.equal(snapshot.staticPages["/products"].title, messages["products.metaTitle"]);

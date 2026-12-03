@@ -1,11 +1,12 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { Mail, Phone } from "lucide-react";
-import { mailHref, telHref } from "@/lib/site-contact";
+import { contactText, mailHref, telHref } from "@/lib/site-contact";
 import { site } from "@/platform/site";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 
 export function ContactLinks({ className = "" }: { className?: string }) {
   const t = useSiteTranslation();
+  const { language } = useSiteI18n();
   const items = [
     {
       label: t("contact.phone"),
@@ -16,7 +17,7 @@ export function ContactLinks({ className = "" }: { className?: string }) {
     { label: t("contact.email"), value: site.contact.email, href: mailHref(site), Icon: Mail },
     ...site.contact.social.map((link) => ({
       label: link.label,
-      value: link.display ?? link.label,
+      value: contactText(link.displayTranslations?.[language], link.display ?? link.label),
       href: link.href,
     })),
   ];

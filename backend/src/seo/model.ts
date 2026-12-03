@@ -18,6 +18,8 @@ export type SeoLocalePublication = {
 
 export type SeoLocaleVariant = {
   locale: string;
+  description?: string;
+  ogImage?: string | ShareImage;
   ogLocale: string;
   messages: Record<string, string>;
   staticPages: SeoSite["staticPages"];

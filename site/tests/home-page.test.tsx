@@ -14,6 +14,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const hidden = vi.hoisted(() => ({ ids: [] as string[] }));
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => null,
   Link: ({
     children,
     params,

@@ -1,5 +1,7 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, RouterContextProvider, RouterProvider } from "@tanstack/react-router";
+import { I18nextProvider } from "react-i18next";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as contentApi from "@/lib/content-api";
 import { getRouter } from "@/router";
@@ -51,6 +53,44 @@ const paths = [
 ];
 
 describe("optional public locale routing", () => {
+  it.runIf(site.locales.includes("en"))(
+    "switches locales without reserializing repeated or encoded query parameters",
+    async () => {
+      const suffix = "?a=1&a=2&slash=%2f&space=a+b&empty=&bare#story%2Fpart";
+      const router = routerAt("/about" + suffix);
+      await router.load();
+      const instance = await router.options.context.localeCache.get(site.defaultLocale);
+      const view = render(
+        <RouterContextProvider router={router}>
+          <I18nextProvider i18n={instance}>
+            <LanguageSwitcher />
+          </I18nextProvider>
+        </RouterContextProvider>,
+      );
+      const choose = async (label: string, locale: string) => {
+        fireEvent.click(view.getByRole("button", { name: messages["language.change"] }));
+        fireEvent.click(view.getByRole("option", { name: label }));
+        await waitFor(() => expect(router.state.matches.at(-1)?.context.locale).toBe(locale));
+        view.rerender(
+          <RouterContextProvider router={router}>
+            <I18nextProvider i18n={router.options.context.localeCache.read(locale)}>
+              <LanguageSwitcher />
+            </I18nextProvider>
+          </RouterContextProvider>,
+        );
+      };
+      await choose(messages["language.english"], "en");
+      expect(router.history.location.href).toBe("/en/about" + suffix);
+      await choose(messages["language.vietnamese"], "vi");
+      expect(router.history.location.href).toBe("/about" + suffix);
+      await act(async () => {
+        router.history.back();
+        await router.load();
+      });
+      await waitFor(() => expect(router.state.matches.at(-1)?.context.locale).toBe("en"));
+      expect(router.history.location.href).toBe("/en/about" + suffix);
+    },
+  );
   it.each(["/about", "/en/about", "/admin/login", "/unknown"])(
     "serializes beforeLoad contexts for Start hydration at %s",
     async (path) => {

@@ -176,11 +176,13 @@ test(
       );
       assert.ok(advertised.length > 6);
       assert.equal(new Set(advertised).size, advertised.length);
-      assert.ok(
-        advertised.every((loc) => !new URL(loc).pathname.startsWith("/en")),
-        "production publication gate remains VI-only",
+      const enPublished = site.localePublication.indexableLocales.includes("en");
+      assert.equal(
+        advertised.some((loc) => new URL(loc).pathname.startsWith("/en")),
+        enPublished,
       );
-      assert.doesNotMatch(sitemapBody, /xmlns:xhtml|xhtml:link/);
+      assert.equal(/xmlns:xhtml|xhtml:link/.test(sitemapBody), enPublished);
+      assert.ok(advertised.every((loc) => !new URL(loc).pathname.startsWith("/en/blog")));
       for (const path of [
         "/about",
         "/products/" + products[0].slug,
@@ -188,13 +190,19 @@ test(
         "/collections/" + collections[0].slug,
       ]) {
         assert.ok(advertised.includes(site.origin + path));
+        if (enPublished) assert.ok(advertised.includes(site.origin + "/en" + path));
         for (const transport of [path, "/api/seo/render?path=" + encodeURIComponent(path)]) {
           const response = await fetch(server.baseUrl + transport);
           assert.equal(response.status, 200);
           const doc = new JSDOM(await response.text()).window.document;
           assert.equal(doc.querySelector('link[rel="canonical"]').href, site.origin + path);
           assert.doesNotMatch(doc.querySelector('meta[name="robots"]')?.content ?? "", /noindex/);
-          assert.equal(doc.querySelectorAll('link[rel="alternate"][hreflang]').length, 0);
+          assert.deepEqual(
+            [...doc.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+              (link) => link.hreflang,
+            ),
+            enPublished ? ["vi", "en", "x-default"] : [],
+          );
         }
       }
       const paths = [

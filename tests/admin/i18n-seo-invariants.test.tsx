@@ -12,6 +12,10 @@ import {
 } from "../fixtures/i18n-seo/head-delta.mjs";
 import { eligibilityCases, publicationCases } from "../fixtures/i18n-seo/policy";
 import { makeSeoSite } from "../../scripts/seo-site.mjs";
+import { withoutPublication } from "../fixtures/i18n-translations/delta.mjs";
+import { decideSeoLocale } from "../../backend/src/seo/locale-policy";
+import { createElement, Fragment } from "react";
+import { render } from "@testing-library/react";
 import defaultSite from "../../site/site.config";
 import { materializeSiteMessages } from "../../src/platform/site-contract";
 
@@ -40,6 +44,112 @@ const currentSite = makeSeoSite(
 );
 
 describe("immutable PR2 Vietnamese SEO control", () => {
+  it.each(["public-path", "locale-path"])(
+    "accepts only the verified %s provider alias with exact preload slots",
+    (name) => {
+      const alias = providerShell.replace(
+        "/assets/i18next-ABCDEFGH.js",
+        `/assets/${name}-ABCDEFGH.js`,
+      );
+      assertViIdentity(baseline.shell, alias, providerAssets);
+      for (const changed of [
+        alias.replace(`${name}-ABCDEFGH`, "unrelated-ABCDEFGH"),
+        alias.replace(`${name}-ABCDEFGH`, `${name}-short`),
+        alias.replace(`crossorigin href="/assets/${name}`, `href="/assets/${name}`),
+        alias.replace(`${name}-ABCDEFGH.js`, "site-ABCDEFGH.js"),
+        alias.replace("preload-helper-ABCDEFGH.js", "i18next-ABCDEFGH.js"),
+        alias.replace(
+          newProviderPreloads.split("\n    ")[1],
+          newProviderPreloads.split("\n    ")[1] +
+            '\n    <link rel="modulepreload" crossorigin href="/assets/i18next-ABCDEFGH.js">',
+        ),
+      ])
+        expect(() => assertViIdentity(baseline.shell, changed, providerAssets)).toThrow();
+    },
+  );
+  it("accepts real React client-head serialization without relaxing server marker/newline rules", () => {
+    const initialHead = document.head.innerHTML;
+    const client = (published: boolean) => {
+      const configured: Parameters<typeof buildSeoHead>[0] = {
+        ...currentSite,
+        foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+        localePublication: {
+          indexableLocales: published ? ["vi", "en"] : ["vi"],
+          readyStaticPaths: { en: ["/"] },
+        },
+      };
+      const model = buildSeoHead(
+        configured,
+        home.page,
+        decideSeoLocale(configured, home.page, "vi"),
+      );
+      return createElement(
+        Fragment,
+        null,
+        ...toRouteHead(model).links.map((props, key) => createElement("link", { ...props, key })),
+      );
+    };
+    const view = render(client(false));
+    try {
+      const original = `<head>${document.head.innerHTML}</head>`;
+      view.rerender(client(true));
+      const actual = `<head>${document.head.innerHTML}</head>`;
+      expect(document.head.querySelectorAll('link[rel="alternate"]')).toHaveLength(3);
+      expect(
+        withoutPublication(actual, {
+          origin: baseline.site.origin,
+          path: "/",
+          published: true,
+          eligible: true,
+        }),
+      ).toBe(original);
+      expect(() =>
+        withoutPublication(actual.replace('rel="canonical"', 'data-seo="ssr" rel="canonical"'), {
+          origin: baseline.site.origin,
+          path: "/",
+          published: true,
+          eligible: true,
+        }),
+      ).toThrow(/placement\/bytes/);
+    } finally {
+      view.unmount();
+      document.head.innerHTML = initialHead;
+    }
+  });
+  it.each([false, true])(
+    "composes the exact PR3 publication delta with the frozen PR2 validator: %s",
+    (published) => {
+      const configured: Parameters<typeof buildSeoHead>[0] = {
+        ...currentSite,
+        foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+        localePublication: {
+          indexableLocales: published ? ["vi", "en"] : ["vi"],
+          readyStaticPaths: { en: ["/"] },
+        },
+      };
+      const model = buildSeoHead(
+        configured,
+        home.page,
+        decideSeoLocale(configured, home.page, "vi"),
+      );
+      const response = renderSeoShell(baseline.shell, model);
+      const normalized = withoutPublication(response, {
+        origin: baseline.site.origin,
+        path: "/",
+        published,
+        eligible: true,
+      });
+      assertViIdentity(home.response, normalized);
+      expect(() =>
+        withoutPublication(response, {
+          origin: baseline.site.origin,
+          path: "/",
+          published: !published,
+          eligible: true,
+        }),
+      ).toThrow();
+    },
+  );
   it("checks the current default site snapshot, not frozen site inputs", () => {
     expect(currentSite).toEqual(baseline.site);
   });

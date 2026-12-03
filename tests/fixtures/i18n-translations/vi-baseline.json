@@ -1,0 +1,621 @@
+{
+  "sourceSha": "35158f94d09f97bdb15a02829b3c1f1c10dc50a0",
+  "origin": "https://bibistudio.vn",
+  "environment": {
+    "fixtureIdentity": "c0db4079b44769aabd357240900d17c47bf537af78579ba29b1715d31c4fdcab",
+    "mediaIdentity": "91cc02e8a170879e6f74108a3b89157f7c28681c6747dfa7be4340db35c04f64",
+    "chromeSha256": "377a9fc07b495c3b8d0ab8ec1fdfd153641759f9756fea34d8dfce4de82f5025",
+    "fontsSha256": "e657ada7fe84f702cc19d420410b7fd88a5331b5dd708ecb4cc03fc2a9b0624b"
+  },
+  "eligiblePaths": [
+    "/",
+    "/products",
+    "/products/notebooks",
+    "/products/bun-bo-hue-notebook",
+    "/collections",
+    "/collections/explore-vietnam",
+    "/about",
+    "/contact"
+  ],
+  "artifactSeedSha256": "c0db4079b44769aabd357240900d17c47bf537af78579ba29b1715d31c4fdcab",
+  "cases": [
+    {
+      "key": "/:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "285d394bd150fbc8dbc7269dff6c6686232cd5037d3701bd2e5068ff3a6c2a63"
+      },
+      "original": {
+        "dom": "285d394bd150fbc8dbc7269dff6c6686232cd5037d3701bd2e5068ff3a6c2a63",
+        "geometry": "9604ae4cd239b0c0778df8c112cd9a941970f0244df97bbc200e400b765c27f2",
+        "pixels": "92d66b10dec01cec37fec4cde4c39a3d5b878d8b2b4c5bc6489ad19623709e94"
+      }
+    },
+    {
+      "key": "/:mobile:carousel-5500",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "6236934f6094e5f21f354d0a30b599f1feec27c4167c5717b13f40909980e29c"
+      },
+      "original": {
+        "dom": "6236934f6094e5f21f354d0a30b599f1feec27c4167c5717b13f40909980e29c",
+        "geometry": "cff282258e446b245da4502f90be182168f363b4bf64594a192f5aefcf6cd302",
+        "pixels": "8d0daf74fc21c1cd2b760f6e0abc51a16eda075c74a99817b8d474d04d4ce30e"
+      }
+    },
+    {
+      "key": "/:mobile:menu",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "6cde6ecd86712e2823e29ae17547b7428a0088b0cd512db1b8f7ee6f5cb3d291"
+      },
+      "original": {
+        "dom": "6cde6ecd86712e2823e29ae17547b7428a0088b0cd512db1b8f7ee6f5cb3d291",
+        "geometry": "6d9916ac5993b717b0421e6829373a3364c2b4ac7d000a4ee7ee34b97e8d125f",
+        "pixels": "391a62a4e8da4f89792503c8638725686f5abf8c4f850ca520d8c690e6fc3242"
+      },
+      "enabled": {
+        "dom": "3d6405bb53ae89fb60dcab01cb262ac880aa5f22f5f5a71af1a98ebb193c4d14",
+        "geometry": "ca59ac09f5aeb256f1f599fc5aa97043cb8313b1595efc1d195f96174fab65aa",
+        "pixels": "9bcb74b6c1cc71815518c6ae6f2263b41db1f4fb42627d65fdf55fe3401734e7"
+      },
+      "selector": {
+        "before": "<div class=\"flex items-center justify-between rounded-md px-3 py-2.5 text-muted-foreground opacity-60\"><div class=\"flex items-center gap-3\"><svg viewBox=\"0 0 60 40\" class=\"size-5 shrink-0 rounded-sm shadow-sm\" aria-hidden=\"true\"><rect width=\"60\" height=\"40\" fill=\"#012169\"></rect><path d=\"M0 0 L60 40 M60 0 L0 40\" stroke=\"white\" stroke-width=\"8\" fill=\"none\"></path><path d=\"M0 0 L60 40 M60 0 L0 40\" stroke=\"#C8102E\" stroke-width=\"5\" fill=\"none\"></path><path d=\"M30 0 V40 M0 20 H60\" stroke=\"white\" stroke-width=\"13\" fill=\"none\"></path><path d=\"M30 0 V40 M0 20 H60\" stroke=\"#C8102E\" stroke-width=\"8\" fill=\"none\"></path></svg><span class=\"text-sm font-medium\">English</span></div><span class=\"rounded-md bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground\">Sắp ra mắt</span></div>",
+        "after": "<button type=\"button\" class=\"flex items-center justify-between rounded-md px-3 py-2.5 text-muted-foreground w-full text-left\"><div class=\"flex items-center gap-3\"><svg viewBox=\"0 0 60 40\" class=\"size-5 shrink-0 rounded-sm shadow-sm\" aria-hidden=\"true\"><rect width=\"60\" height=\"40\" fill=\"#012169\"></rect><path d=\"M0 0 L60 40 M60 0 L0 40\" stroke=\"white\" stroke-width=\"8\" fill=\"none\"></path><path d=\"M0 0 L60 40 M60 0 L0 40\" stroke=\"#C8102E\" stroke-width=\"5\" fill=\"none\"></path><path d=\"M30 0 V40 M0 20 H60\" stroke=\"white\" stroke-width=\"13\" fill=\"none\"></path><path d=\"M30 0 V40 M0 20 H60\" stroke=\"#C8102E\" stroke-width=\"8\" fill=\"none\"></path></svg><span class=\"text-sm font-medium\">English</span></div></button>",
+        "dom": "3d6405bb53ae89fb60dcab01cb262ac880aa5f22f5f5a71af1a98ebb193c4d14",
+        "geometry": "ca59ac09f5aeb256f1f599fc5aa97043cb8313b1595efc1d195f96174fab65aa",
+        "pixels": "9bcb74b6c1cc71815518c6ae6f2263b41db1f4fb42627d65fdf55fe3401734e7",
+        "screenshot": "00-mobile-menu.enabled.png",
+        "bounds": [
+          24,
+          559,
+          364,
+          40
+        ],
+        "outsidePixels": 0
+      }
+    },
+    {
+      "key": "/:mobile:search",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "e3851312a2522c0b61ceb2f6fb187d9db3f223277072a9c8890cc447824466a7"
+      },
+      "original": {
+        "dom": "e3851312a2522c0b61ceb2f6fb187d9db3f223277072a9c8890cc447824466a7",
+        "geometry": "f3311a534cd05991adae4d41fd7b59367f21dcf5eb198f2bee7ecc66000f2521",
+        "pixels": "23aa7ba253773c75258f0d8cb7d638bca21239cb63e442400bbb2fb041ba2e0a"
+      }
+    },
+    {
+      "key": "/:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "2e8bd9d055de069652d008a41e1e2563262dddd754b251fc8475ff6c73c63c51"
+      },
+      "original": {
+        "dom": "2e8bd9d055de069652d008a41e1e2563262dddd754b251fc8475ff6c73c63c51",
+        "geometry": "f248c56e7c10e1a5ae47481e00ec49dc335a53068c5c76ecabbafc1d624ab307",
+        "pixels": "560573465bce7f2b791012c7d79b1c8b19e6de4abd6b2a2339a875263954cd66"
+      }
+    },
+    {
+      "key": "/:desktop:language",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "7e9941e97653cd3bf063716117c61430b34d2c102b8315d7a61fef63438f033a"
+      },
+      "original": {
+        "dom": "7e9941e97653cd3bf063716117c61430b34d2c102b8315d7a61fef63438f033a",
+        "geometry": "3dc9f2515453a307b90d8a128dff57c89eaeaf814765e0faff98ec2267889857",
+        "pixels": "1dd2ca5c9b05b4a5619c0ff28c222c50289ed70224a4a8ff5b92f8729fe6e9a8"
+      },
+      "enabled": {
+        "dom": "4c7a32f3ba4ba7653a90f1220c3411b8c7f16f7bd6dd777294dcc9e6410b2e21",
+        "geometry": "6a52c783c0a1987ad48b377ab3008351967fd0e0397e809f60622ac1436bbd9b",
+        "pixels": "65e0b597c31301cc979a92df881ea3ab7e5625881c107eae63d488c382149714"
+      },
+      "selector": {
+        "before": "<div role=\"option\" aria-selected=\"false\" class=\"flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground opacity-60\"><div class=\"flex items-center gap-2.5\"><svg viewBox=\"0 0 60 40\" class=\"size-5 shrink-0 rounded-sm shadow-sm\" aria-hidden=\"true\"><rect width=\"60\" height=\"40\" fill=\"#012169\"></rect><path d=\"M0 0 L60 40 M60 0 L0 40\" stroke=\"white\" stroke-width=\"8\" fill=\"none\"></path><path d=\"M0 0 L60 40 M60 0 L0 40\" stroke=\"#C8102E\" stroke-width=\"5\" fill=\"none\"></path><path d=\"M30 0 V40 M0 20 H60\" stroke=\"white\" stroke-width=\"13\" fill=\"none\"></path><path d=\"M30 0 V40 M0 20 H60\" stroke=\"#C8102E\" stroke-width=\"8\" fill=\"none\"></path></svg><span>English</span></div><span class=\"rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-tighter text-accent-foreground\">Soon</span></div>",
+        "after": "<button type=\"button\" role=\"option\" aria-selected=\"false\" class=\"flex items-center justify-between rounded-md px-3 py-2 text-sm text-muted-foreground w-full text-left\"><div class=\"flex items-center gap-2.5\"><svg viewBox=\"0 0 60 40\" class=\"size-5 shrink-0 rounded-sm shadow-sm\" aria-hidden=\"true\"><rect width=\"60\" height=\"40\" fill=\"#012169\"></rect><path d=\"M0 0 L60 40 M60 0 L0 40\" stroke=\"white\" stroke-width=\"8\" fill=\"none\"></path><path d=\"M0 0 L60 40 M60 0 L0 40\" stroke=\"#C8102E\" stroke-width=\"5\" fill=\"none\"></path><path d=\"M30 0 V40 M0 20 H60\" stroke=\"white\" stroke-width=\"13\" fill=\"none\"></path><path d=\"M30 0 V40 M0 20 H60\" stroke=\"#C8102E\" stroke-width=\"8\" fill=\"none\"></path></svg><span>English</span></div></button>",
+        "dom": "4c7a32f3ba4ba7653a90f1220c3411b8c7f16f7bd6dd777294dcc9e6410b2e21",
+        "geometry": "6a52c783c0a1987ad48b377ab3008351967fd0e0397e809f60622ac1436bbd9b",
+        "pixels": "65e0b597c31301cc979a92df881ea3ab7e5625881c107eae63d488c382149714",
+        "screenshot": "00-desktop-language.enabled.png",
+        "bounds": [
+          1125,
+          104,
+          182,
+          36
+        ],
+        "outsidePixels": 0
+      }
+    },
+    {
+      "key": "/:desktop:carousel-5500",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "31adfb3ec9ccf09a52cd2f67251597c9f5f7e9b1c82110eeefaaba1535283318"
+      },
+      "original": {
+        "dom": "31adfb3ec9ccf09a52cd2f67251597c9f5f7e9b1c82110eeefaaba1535283318",
+        "geometry": "232a21b7e372109623b5b649213cd8042ac208496a3603b47e4524d690053d4f",
+        "pixels": "6bddc1df1dbfbc63cb2a992ed045995e1286396da483c078faab11c01086e1cd"
+      }
+    },
+    {
+      "key": "/:desktop:menu",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "2fc1cf537a282004d5fd9a3d61ea76a8c88f1bba47769bcc8e2eb497219385dd"
+      },
+      "original": {
+        "dom": "2fc1cf537a282004d5fd9a3d61ea76a8c88f1bba47769bcc8e2eb497219385dd",
+        "geometry": "870f888c1e52fd39e7c0a00fc2213a139b245eff4f621c6e4875465b793f1a3e",
+        "pixels": "abc8102981de9bbab960388ea9a4afa07749b28ed8e3e21c8a685f08b1a0d759"
+      }
+    },
+    {
+      "key": "/:desktop:search",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "e4626896f7b8265ab9b5320fb1dab4680f2b2ef7d27edf8310b61635974ffb67",
+        "head": "899dae3feaee1d3aa657f276e9d847a5c5c4083eafdb0e90d86b6f8bff9c3a79",
+        "clientHead": "08a89e459ea214dcd1c5bcf19cb1050ab161b586c068c81f901d282b1e8f00fe",
+        "dom": "9365306028f6f99875a7515da70ed373e6f9b215a38b3932d147b6ebf4cd2341"
+      },
+      "original": {
+        "dom": "9365306028f6f99875a7515da70ed373e6f9b215a38b3932d147b6ebf4cd2341",
+        "geometry": "54dd6403caabab9ed9692c92a10d76294c300a1daea5211b35d62c51406a4886",
+        "pixels": "4de5aff287da067bcebc1f307211af654af52395996cbaab24178df0482a9bc8"
+      }
+    },
+    {
+      "key": "/products:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "5b3cc694b9e41a0047a09a97299b80b4349fdc1b73ef97f509c32f9ae872a6f8",
+        "head": "2c21860c2f55884d7e2c6457b55d97e2582661b7c659390febdf42709719b656",
+        "clientHead": "f6f0478a057e505546a707d664a989994316c9ac0f4ebd162ff1581da6fc6325",
+        "dom": "4824b1ed86f3b2db9a6210f01fb6ee42913e965e1d2cde0c8e28c6d27aa1e7dd"
+      },
+      "original": {
+        "dom": "4824b1ed86f3b2db9a6210f01fb6ee42913e965e1d2cde0c8e28c6d27aa1e7dd",
+        "geometry": "d139f2afafbb4b7e0107c0de5e49376a29d4c01ff22561bea1eb0c5b21fac0d3",
+        "pixels": "6572f493745dfcfe541b4c977f872c0e6601bd09139d6e65d1bbcd9c9b8e5ab2"
+      }
+    },
+    {
+      "key": "/products:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "5b3cc694b9e41a0047a09a97299b80b4349fdc1b73ef97f509c32f9ae872a6f8",
+        "head": "2c21860c2f55884d7e2c6457b55d97e2582661b7c659390febdf42709719b656",
+        "clientHead": "f6f0478a057e505546a707d664a989994316c9ac0f4ebd162ff1581da6fc6325",
+        "dom": "d3d42d853d388df55dd02931b1a27236f87261a108e87fe4188012cbbd9bf318"
+      },
+      "original": {
+        "dom": "d3d42d853d388df55dd02931b1a27236f87261a108e87fe4188012cbbd9bf318",
+        "geometry": "030835637f00642e84bb0cc2e338a44a377e1744364776413bf34a579f2ffc58",
+        "pixels": "df5e8a70b6a3a7c6e2e0f09b94c8f532ae170d188eac257160e4f49eaf2fa20d"
+      }
+    },
+    {
+      "key": "/products/notebooks:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "0b98bb58a40a91f0c3473a5eb0573d023d484ea7c3c39e13095aa7653b6cdab0",
+        "head": "a4934b0397775396d6f39f9beef43fef30fd3ba43e655630e8cd8d75b953d0f5",
+        "clientHead": "b100cc59de3812689afc2329f1b89abb7cc811d0477ca19bf27162fc1ea598b0",
+        "dom": "fb4a643478c45a9c021c85d387832143cdb5a7ff51eb17eafa717dc05a811e67"
+      },
+      "original": {
+        "dom": "fb4a643478c45a9c021c85d387832143cdb5a7ff51eb17eafa717dc05a811e67",
+        "geometry": "c0d4ee8e4de737472f0f25f5efba23352f2b7d43323162a686197371e4ac609f",
+        "pixels": "d7765b625a1513a6899219c154e596de4605e64983805ffddd16ab3c82f6a3ea"
+      }
+    },
+    {
+      "key": "/products/notebooks:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "0b98bb58a40a91f0c3473a5eb0573d023d484ea7c3c39e13095aa7653b6cdab0",
+        "head": "a4934b0397775396d6f39f9beef43fef30fd3ba43e655630e8cd8d75b953d0f5",
+        "clientHead": "b100cc59de3812689afc2329f1b89abb7cc811d0477ca19bf27162fc1ea598b0",
+        "dom": "c029622f926800cd86399e6109e7824055ff50c02b6e49add14c2c1e01d0ee07"
+      },
+      "original": {
+        "dom": "c029622f926800cd86399e6109e7824055ff50c02b6e49add14c2c1e01d0ee07",
+        "geometry": "1036e89a5713d23a0674f1a1b8220b18b321ffbd280afc2e0fbc6b345ea9ab15",
+        "pixels": "c611c3c92ad0a658e174a1f3a42808a37dd3d7999399dfa7cfdda6378279a82c"
+      }
+    },
+    {
+      "key": "/products/bun-bo-hue-notebook:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "ee888a79182caa69070f7a48a4e82f967a5c763f6444b285369b31710bb1c695",
+        "head": "0d3ac9447654e2f3432060abd76f079a0dd7f24892c11e1c84fe0a66517eb573",
+        "clientHead": "33355fd81e8d0e1bf0f18c445128082b415eb1e7cd3da21947e200a69e6457bf",
+        "dom": "3c6a2516455cb37c50f35f3067d8b985552db030005d5f5ae55185cc4236a741"
+      },
+      "original": {
+        "dom": "3c6a2516455cb37c50f35f3067d8b985552db030005d5f5ae55185cc4236a741",
+        "geometry": "3ec158263845a1f233b6f724e31a8b31e0971327a98cfd3822bac6c32ed4431a",
+        "pixels": "4e45376ab5d9004f5c27cbbb2c0ac197dc1e5df27b0815c8dec92adf33b4f9ed"
+      }
+    },
+    {
+      "key": "/products/bun-bo-hue-notebook:mobile:gallery",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "ee888a79182caa69070f7a48a4e82f967a5c763f6444b285369b31710bb1c695",
+        "head": "0d3ac9447654e2f3432060abd76f079a0dd7f24892c11e1c84fe0a66517eb573",
+        "clientHead": "33355fd81e8d0e1bf0f18c445128082b415eb1e7cd3da21947e200a69e6457bf",
+        "dom": "df127f9ce9e45342cc9f60794ac23fb51235f0ac605f532ea1a8f264389f159a"
+      },
+      "original": {
+        "dom": "df127f9ce9e45342cc9f60794ac23fb51235f0ac605f532ea1a8f264389f159a",
+        "geometry": "debe62d75028c4ae1cdbb922829d9fc5aa8d49d69ce52241579ac186efb95e17",
+        "pixels": "99ce8dcb0ab2a51adc7c6beee3e1449a100fb835c1879f74889cd07526c9da1c"
+      }
+    },
+    {
+      "key": "/products/bun-bo-hue-notebook:mobile:gallery-next",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "ee888a79182caa69070f7a48a4e82f967a5c763f6444b285369b31710bb1c695",
+        "head": "0d3ac9447654e2f3432060abd76f079a0dd7f24892c11e1c84fe0a66517eb573",
+        "clientHead": "33355fd81e8d0e1bf0f18c445128082b415eb1e7cd3da21947e200a69e6457bf",
+        "dom": "5ed4338945b8e33e19ea7170068aca115400b0feb69aae35d6c6513ab6e30a3f"
+      },
+      "original": {
+        "dom": "5ed4338945b8e33e19ea7170068aca115400b0feb69aae35d6c6513ab6e30a3f",
+        "geometry": "f20cdbc213092b823c78131fd1bdd5a291761ad5122df79ea1457c065703250e",
+        "pixels": "2d4c6ab619c7c3def32f6af75aa619c30be5cba905053b0a0d6acce6c1f87056"
+      }
+    },
+    {
+      "key": "/products/bun-bo-hue-notebook:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "ee888a79182caa69070f7a48a4e82f967a5c763f6444b285369b31710bb1c695",
+        "head": "0d3ac9447654e2f3432060abd76f079a0dd7f24892c11e1c84fe0a66517eb573",
+        "clientHead": "33355fd81e8d0e1bf0f18c445128082b415eb1e7cd3da21947e200a69e6457bf",
+        "dom": "3f7e19101f4fe0206750fd1c29fcc87e339cdc1e098b73f98e0012126507604f"
+      },
+      "original": {
+        "dom": "3f7e19101f4fe0206750fd1c29fcc87e339cdc1e098b73f98e0012126507604f",
+        "geometry": "e0bba1e31fa98374fcc316974eee018d9c572f3ce7eb12d353d27746b8bf84b7",
+        "pixels": "eb3fb38fca3f817825058136e47a6667e2e4894f1e825abc4b6ae5ef6548964f"
+      }
+    },
+    {
+      "key": "/products/bun-bo-hue-notebook:desktop:gallery",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "ee888a79182caa69070f7a48a4e82f967a5c763f6444b285369b31710bb1c695",
+        "head": "0d3ac9447654e2f3432060abd76f079a0dd7f24892c11e1c84fe0a66517eb573",
+        "clientHead": "33355fd81e8d0e1bf0f18c445128082b415eb1e7cd3da21947e200a69e6457bf",
+        "dom": "1c81d05234b9c2adf6805d087d8dae00ba906f26f00aea0fdd66d3803ee44610"
+      },
+      "original": {
+        "dom": "1c81d05234b9c2adf6805d087d8dae00ba906f26f00aea0fdd66d3803ee44610",
+        "geometry": "2280d46fb48f0b2917a646b9ac490e6847b89a2052a9926e743f690cbbf1c410",
+        "pixels": "e9a607eb6b37976614ed8eee41966945578d2379a799d14bb0152027af577b99"
+      }
+    },
+    {
+      "key": "/products/bun-bo-hue-notebook:desktop:gallery-next",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "ee888a79182caa69070f7a48a4e82f967a5c763f6444b285369b31710bb1c695",
+        "head": "0d3ac9447654e2f3432060abd76f079a0dd7f24892c11e1c84fe0a66517eb573",
+        "clientHead": "33355fd81e8d0e1bf0f18c445128082b415eb1e7cd3da21947e200a69e6457bf",
+        "dom": "bdacfa90b199c0db5d08c215b6dd0bf6dabc9f7a80c105ad7a3ec702f4f3ef32"
+      },
+      "original": {
+        "dom": "bdacfa90b199c0db5d08c215b6dd0bf6dabc9f7a80c105ad7a3ec702f4f3ef32",
+        "geometry": "2280d46fb48f0b2917a646b9ac490e6847b89a2052a9926e743f690cbbf1c410",
+        "pixels": "0b91a08a2322aa1223513551afead82f7068ba90502f911745c5eeaef3ac1c04"
+      }
+    },
+    {
+      "key": "/collections:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "037c2ff512f07ec985a8668d30e5272f438b57de96910a98e3f00f59c2141be0",
+        "head": "0785e078dda1cd3d09ae410184796b7fd67be6102aa1bb0576f4cdecdfeb6177",
+        "clientHead": "05e9208fd795d7989c7300589f26dc059280258cb229e68fa3d38bdcbe29cc81",
+        "dom": "f355e8629fcf6d0675036ba481edf23194d491f64ad5c7a811fcf0b887162f7f"
+      },
+      "original": {
+        "dom": "f355e8629fcf6d0675036ba481edf23194d491f64ad5c7a811fcf0b887162f7f",
+        "geometry": "69bb9516c0cec9cde2abf4f6f6c9ca9361c5ec85f001126a23c2413876558b6b",
+        "pixels": "48bf4bbe219fff2510f6306bf21d6fb23900f04c5dcf578debf925a2d8c9c709"
+      }
+    },
+    {
+      "key": "/collections:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "037c2ff512f07ec985a8668d30e5272f438b57de96910a98e3f00f59c2141be0",
+        "head": "0785e078dda1cd3d09ae410184796b7fd67be6102aa1bb0576f4cdecdfeb6177",
+        "clientHead": "05e9208fd795d7989c7300589f26dc059280258cb229e68fa3d38bdcbe29cc81",
+        "dom": "f355e8629fcf6d0675036ba481edf23194d491f64ad5c7a811fcf0b887162f7f"
+      },
+      "original": {
+        "dom": "f355e8629fcf6d0675036ba481edf23194d491f64ad5c7a811fcf0b887162f7f",
+        "geometry": "6ff438a42aab2691b3b785739abcd7277cca47d9f1a6d17458fe1052c6a48926",
+        "pixels": "a36776864072e32290f00be1e7591d599694bb355c88198e8af33f24fc48bdbf"
+      }
+    },
+    {
+      "key": "/collections/explore-vietnam:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "ae971c367030ed1b561fdff580cc88b03147757a714c1dbcc1038e13452bf624",
+        "head": "ae020b0f9b1cc9b71a1524e2f31be0d81540556e590012eab67f9ee63a4b0159",
+        "clientHead": "9b2e97044402f9375f85db4392cbb128634aac3d77a8c84d8cf69f20e4f7b0f4",
+        "dom": "3ac07d5361dee55069f7f2b060d4259282e8348280683e46dc902a0bfcd52369"
+      },
+      "original": {
+        "dom": "3ac07d5361dee55069f7f2b060d4259282e8348280683e46dc902a0bfcd52369",
+        "geometry": "0123591c8beee3df0940ec4c1313bae67828e5c983639733c01b12dac9f6b59f",
+        "pixels": "715499c36adac2d8197687cb84e8c0abc9840defb2af9fb3cbf6a2e058006518"
+      }
+    },
+    {
+      "key": "/collections/explore-vietnam:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "ae971c367030ed1b561fdff580cc88b03147757a714c1dbcc1038e13452bf624",
+        "head": "ae020b0f9b1cc9b71a1524e2f31be0d81540556e590012eab67f9ee63a4b0159",
+        "clientHead": "9b2e97044402f9375f85db4392cbb128634aac3d77a8c84d8cf69f20e4f7b0f4",
+        "dom": "0a109b39498cc125f819c6f684326e8186ed1fc4f9ee952523003aa3269aec24"
+      },
+      "original": {
+        "dom": "0a109b39498cc125f819c6f684326e8186ed1fc4f9ee952523003aa3269aec24",
+        "geometry": "437baba8a05a4255fd80151e334c3f4b25267d6a26448a1bb19cc6b4be3cfdcb",
+        "pixels": "90e6fd84776657b7b56f777423a9b49a08d841bd3edbbf64e39066c7f5ef7c40"
+      }
+    },
+    {
+      "key": "/blog:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "7eda1016e09b24af75eca8d844b4e5116f2ee790c8bc85b6f4b8d74b68eaceab",
+        "head": "540f3faeaa4dcbabb0ce3c3171a8b61c8dbee35f83f5e0122c6db1733c283d95",
+        "clientHead": "37de12ef6e4dee7f2dc9a93990994c53bfeeb590399c34cd8a32b77848a3c881",
+        "dom": "e96e76ea12fa358b2366d3f9f513af966f2215ba7547c07c1527b140eecd3279"
+      },
+      "original": {
+        "dom": "e96e76ea12fa358b2366d3f9f513af966f2215ba7547c07c1527b140eecd3279",
+        "geometry": "1f5b09262e26fb7220ed7a0f3ebaea2919c490154d786e5c2bff58111079a867",
+        "pixels": "b25f2bca758e71b21bab43859866fb5c4f0f1124363c0ff9b4c4281d6ffbaf2b"
+      }
+    },
+    {
+      "key": "/blog:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "7eda1016e09b24af75eca8d844b4e5116f2ee790c8bc85b6f4b8d74b68eaceab",
+        "head": "540f3faeaa4dcbabb0ce3c3171a8b61c8dbee35f83f5e0122c6db1733c283d95",
+        "clientHead": "37de12ef6e4dee7f2dc9a93990994c53bfeeb590399c34cd8a32b77848a3c881",
+        "dom": "529e5d3b0518eb19bee5a18dcae2ae463fc22e17672259759e357e81afa62bab"
+      },
+      "original": {
+        "dom": "529e5d3b0518eb19bee5a18dcae2ae463fc22e17672259759e357e81afa62bab",
+        "geometry": "8d7818d35b4b6895b2b33861228ae0fe91fa2da31f02c8568db5fc159a2816ff",
+        "pixels": "58107b8f46d5c7a0ab3fb762eef162d4df66de639fa22359024fcf82a1c6cf0e"
+      }
+    },
+    {
+      "key": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "b3a594ec9b2737581cd9d91576070c47428762183a04e69973f4507dd4e69c5a",
+        "head": "d48f93bfc56b789a477aa1e46c5c1b1ec6a270d393320768f54e21ab0a63ceb7",
+        "clientHead": "77383292c9efc18e610e6c70497b0b46248c09dcb88bfe854fc8803f325a5fa7",
+        "dom": "daf2b5bfb7e8ec12999e605494bd4f3a0b35a21a8ec273d09a84d3d26efd853d"
+      },
+      "original": {
+        "dom": "daf2b5bfb7e8ec12999e605494bd4f3a0b35a21a8ec273d09a84d3d26efd853d",
+        "geometry": "49178748b111589f1646e22b1f3fe77131c21f63b07775d574b5b59acbe9daea",
+        "pixels": "927fe1c227663016c44c9e72178ba5e46134ae67efa0a6806325aaed72a2a199"
+      }
+    },
+    {
+      "key": "/blog/5-thoi-quen-viet-tay-de-song-cham-hon:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "b3a594ec9b2737581cd9d91576070c47428762183a04e69973f4507dd4e69c5a",
+        "head": "d48f93bfc56b789a477aa1e46c5c1b1ec6a270d393320768f54e21ab0a63ceb7",
+        "clientHead": "77383292c9efc18e610e6c70497b0b46248c09dcb88bfe854fc8803f325a5fa7",
+        "dom": "daf2b5bfb7e8ec12999e605494bd4f3a0b35a21a8ec273d09a84d3d26efd853d"
+      },
+      "original": {
+        "dom": "daf2b5bfb7e8ec12999e605494bd4f3a0b35a21a8ec273d09a84d3d26efd853d",
+        "geometry": "3942fcb508cfc07d89ab618b2e655074a2e55dfb634f59378f18fa400dfa0932",
+        "pixels": "6dd52f65abd5965af72f909e9da330e263268e199659cd73ffa78984eb603f8d"
+      }
+    },
+    {
+      "key": "/about:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "6abfd95cedb7b0767badca0d9d599fc9cc4f3c5a606c1dfb592fc4c415176a42",
+        "head": "d9c0e2258c5e23b229e09a00156cb54668283d4a6286091158b096790b0f0ed1",
+        "clientHead": "d5008d60df452b71ae8493fde663c16633c2237d25e948b8c917c604c7ce2b5c",
+        "dom": "417dee27f3540157137965572fe9c251c4f7fb6ceda9df34aa03173f90674fcd"
+      },
+      "original": {
+        "dom": "417dee27f3540157137965572fe9c251c4f7fb6ceda9df34aa03173f90674fcd",
+        "geometry": "2cfc1473f473f3c23f1cc042cd870d8012cbaa93e89be57a0853fe47106152a7",
+        "pixels": "c11b56abf8e6e5fda7c1bfe606e77cc1d29f557421637ba99def29bdc080fff7"
+      }
+    },
+    {
+      "key": "/about:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "6abfd95cedb7b0767badca0d9d599fc9cc4f3c5a606c1dfb592fc4c415176a42",
+        "head": "d9c0e2258c5e23b229e09a00156cb54668283d4a6286091158b096790b0f0ed1",
+        "clientHead": "d5008d60df452b71ae8493fde663c16633c2237d25e948b8c917c604c7ce2b5c",
+        "dom": "9cde18028514af637ff39d6c4f2d26db37623544641c425590032b6984a8630e"
+      },
+      "original": {
+        "dom": "9cde18028514af637ff39d6c4f2d26db37623544641c425590032b6984a8630e",
+        "geometry": "b53ad1e63a12e1a2480737c39eb6867a5e396ffc49c95d974406db563135c2aa",
+        "pixels": "bdc3e7dbf5921fef813cabf796eb9554912eab0d4fa890f6cc4dc174719220d9"
+      }
+    },
+    {
+      "key": "/contact:mobile:initial",
+      "viewport": {
+        "width": 412,
+        "height": 823
+      },
+      "files": {
+        "response": "15ada7677aa5227bbaf1a233ab4e1bd60c70dc02c003aa1bbb46e59fcd1b9a75",
+        "head": "f83f6cd2e535681924b3abca5aebaca3882aefb6bd112028c0e19e907d332a59",
+        "clientHead": "b7286b35a788d3006722e9115aa260d2d839313b7819466c7204ef44649d5aa2",
+        "dom": "5fadee2cd8c67630717b445f881e56df4851102b94114e07098506359f500315"
+      },
+      "original": {
+        "dom": "5fadee2cd8c67630717b445f881e56df4851102b94114e07098506359f500315",
+        "geometry": "d6361c783810a5fea54ba07e337fc312e7d550ee69ad9bf650582ee8563ad3de",
+        "pixels": "a34fcb60ac23de4e58720f316d4e96dffb1504840ef9af3bea1eef4bfe989b1a"
+      }
+    },
+    {
+      "key": "/contact:desktop:initial",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "files": {
+        "response": "15ada7677aa5227bbaf1a233ab4e1bd60c70dc02c003aa1bbb46e59fcd1b9a75",
+        "head": "f83f6cd2e535681924b3abca5aebaca3882aefb6bd112028c0e19e907d332a59",
+        "clientHead": "b7286b35a788d3006722e9115aa260d2d839313b7819466c7204ef44649d5aa2",
+        "dom": "a069634ba6669e1cf602aa503b81357c608495c46bddddf68afa4b035d495af1"
+      },
+      "original": {
+        "dom": "a069634ba6669e1cf602aa503b81357c608495c46bddddf68afa4b035d495af1",
+        "geometry": "05b120de30b944ef4d19c3278bf23213013e899643c3d953297853927495aa80",
+        "pixels": "c32374aeb2fb98df3826328dbb115d53293cdd6dded7ce8287929b4641c8ccba"
+      }
+    }
+  ]
+}

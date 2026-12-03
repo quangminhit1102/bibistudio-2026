@@ -2,6 +2,8 @@ import type { Pool } from "mysql2/promise";
 import type { Clock } from "../config";
 import { createContentPublicService } from "../content/public-service";
 import type { SeoPage, SeoSite, StaticPath } from "./model";
+import { productLocaleReady, typeLocaleReady, collectionLocaleReady } from "./content-readiness";
+import { isBlogSeoContent } from "./locale-policy";
 
 const staticKinds: Record<StaticPath, SeoPage["kind"]> = {
   "/": "home",
@@ -66,19 +68,17 @@ function productName(product: { name: { vi: string; en: string } }, english = fa
   );
 }
 
-const hasText = (value: unknown): boolean => typeof value === "string" && Boolean(value.trim());
-
 export function productReady(product: {
   name: { en: unknown };
   description: { en: unknown };
 }): boolean {
-  return hasText(product.name.en) && hasText(product.description.en);
+  return productLocaleReady(product, "en");
 }
 
 export const typeReady = (value: { translations: Record<string, Record<string, unknown>> }) =>
-  hasText(value.translations.en?.plural) && hasText(value.translations.en?.tagline);
+  typeLocaleReady(value, "en");
 export const collectionReady = (value: { translations: Record<string, Record<string, unknown>> }) =>
-  hasText(value.translations.en?.name) && hasText(value.translations.en?.intro);
+  collectionLocaleReady(value, "en");
 
 function productItems(
   products: { slug: string; name: { vi: string; en: string }; description: { en: string } }[],
@@ -101,15 +101,18 @@ function productItems(
   });
 }
 
-export function seoSiteForLocale(site: SeoSite, locale: string): SeoSite {
+export function seoSiteForLocale(site: SeoSite, locale: string, kind?: SeoPage["kind"]): SeoSite {
   const config = site.foundationLocales ?? { defaultLocale: site.locale, locales: [site.locale] };
   if (!config.locales.includes(locale)) throw new Error("Unsupported SEO locale");
+  if (isBlogSeoContent(kind ?? "")) locale = config.defaultLocale;
   const variant = site.localeVariants?.[locale];
   if (!variant) return site;
   const text = (value: string | undefined, fallback: string) => (value?.trim() ? value : fallback);
   return {
     ...site,
     locale,
+    description: text(variant.description, site.description),
+    ...(variant.ogImage ? { ogImage: variant.ogImage } : {}),
     messages: {
       ...site.messages,
       ...Object.fromEntries(Object.entries(variant.messages).filter(([, value]) => value.trim())),

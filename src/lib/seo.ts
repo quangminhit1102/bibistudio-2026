@@ -2,9 +2,9 @@
 // Centralized SEO configuration & Structured Data (JSON-LD) generators.
 
 import { site, localePublication } from "@/platform/site";
-import { decideSeoLocale } from "../../backend/src/seo/locale-policy";
+import { decideSeoLocale, isBlogSeoContent } from "../../backend/src/seo/locale-policy";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
-import { siteUrl, messageKeys } from "@/platform/site-contract";
+import { siteUrl, messageKeys, localizedSiteSeo } from "@/platform/site-contract";
 import {
   buildSeoHead,
   STATIC_SEO_KEYS,
@@ -38,18 +38,26 @@ export type SeoContext = {
   path?: string;
 };
 
-export function getSeoSite({ translate }: SeoContext): SeoSite {
+export function getSeoSite(
+  { translate, defaultTranslate, locale }: SeoContext,
+  kind?: SeoPage["kind"],
+): SeoSite {
+  if (isBlogSeoContent(kind ?? "")) {
+    locale = site.defaultLocale;
+    translate = defaultTranslate;
+  }
+  const seo = localizedSiteSeo(site, locale);
   return {
     origin: site.url,
     name: site.name,
-    description: site.seo.description,
+    description: seo.description,
     locale: site.defaultLocale,
     titleSuffix: site.seo.titleSuffix,
     messages: foundationSnapshotMessages(
       Object.fromEntries(messageKeys.map((key) => [key, translate(key)])),
     ),
     ...(site.seo.logo ? { logo: site.seo.logo } : {}),
-    ...(site.seo.ogImage ? { ogImage: site.seo.ogImage } : {}),
+    ...(seo.ogImage ? { ogImage: seo.ogImage } : {}),
     contactPoint: {
       "@type": "ContactPoint",
       telephone: site.contact.phoneInternational ?? site.contact.phone,
@@ -67,13 +75,13 @@ export function getSeoSite({ translate }: SeoContext): SeoSite {
         {
           title: translate(title),
           description: translate(description),
-          ...(site.seo.pageImages?.[path as keyof typeof STATIC_SEO_KEYS]
-            ? { image: site.seo.pageImages[path as keyof typeof STATIC_SEO_KEYS] }
+          ...(seo.pageImages[path as keyof typeof STATIC_SEO_KEYS]
+            ? { image: seo.pageImages[path as keyof typeof STATIC_SEO_KEYS] }
             : {}),
         },
       ]),
     ) as SeoSite["staticPages"],
-    notFound: { title: translate("notFound.metaTitle"), description: site.seo.description },
+    notFound: { title: translate("notFound.metaTitle"), description: seo.description },
     imageOverrides: {},
     foundationLocales: { defaultLocale: site.defaultLocale, locales: [...site.locales] },
     localePublication,
@@ -110,7 +118,7 @@ export function toRouteHead(head: HeadModel): {
 export type RouteHead = ReturnType<typeof toRouteHead>;
 
 function pageHead(page: SeoPage, ctx: SeoContext): RouteHead {
-  const seoSite = getSeoSite(ctx);
+  const seoSite = getSeoSite(ctx, page.kind);
   if (
     ctx.path &&
     ctx.locale !== site.defaultLocale &&
@@ -180,7 +188,7 @@ export function staticHead(
   page = 1,
 ): RouteHead {
   if (path === "/blog" && english(ctx)) ctx = { ...ctx, translate: ctx.defaultTranslate };
-  const seoSite = getSeoSite(ctx);
+  const seoSite = getSeoSite(ctx, path === "/blog" ? "blog" : undefined);
   const kinds = {
     "/": "home",
     "/products": "products",

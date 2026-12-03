@@ -14,7 +14,7 @@ export function escapeHtml(text: string): string {
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
 }
-const safeLink = (url: string) =>
+export const safeLink = (url: string) =>
   /^(https?:\/\/|mailto:)/i.test(url) ||
   (/^\/(?!\/)/.test(url) && ![...url].some((c) => c === "\\" || c.charCodeAt(0) <= 32));
 

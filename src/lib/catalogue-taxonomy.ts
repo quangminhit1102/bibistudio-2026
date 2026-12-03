@@ -44,7 +44,13 @@ function toType(api: PublicProductTypeShape): TypeView {
     name,
     plural: {
       vi: api.translations?.vi?.plural || name.vi,
-      en: api.translations?.en?.plural || name.en,
+      en:
+        [
+          api.translations?.en?.plural,
+          api.translations?.en?.name,
+          api.translations?.vi?.plural,
+          name.vi,
+        ].find((value) => typeof value === "string" && value.trim()) ?? name.vi,
     },
     tagline: localized(api, "tagline", api.tagline),
     image: api.image ?? bundledTypes.find((t) => t.id === api.code)?.image,

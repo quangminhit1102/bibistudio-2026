@@ -162,8 +162,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Bun Bo Hue",
-      "shortDescriptionEn": "A gentle illustration of Hue's beloved noodle soup, fresh herbs and familiar table details. A notebook for food lovers, travellers and everyday memories.",
-      "descriptionEn": "A gentle illustration of Hue's beloved noodle soup, fresh herbs and familiar table details. A notebook for food lovers, travellers and everyday memories.",
+      "shortDescriptionEn": "A gentle illustration of Hue's beloved noodle soup, fresh herbs and familiar table details. A notebook for food lovers, travelers and everyday memories.",
+      "descriptionEn": "A gentle illustration of Hue's beloved noodle soup, fresh herbs and familiar table details. A notebook for food lovers, travelers and everyday memories.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -174,7 +174,7 @@
       "featured": true,
       "sortOrder": 1,
       "imageAltVi": "Bún bò Huế — sản phẩm BiBi Studio",
-      "imageAltEn": "Bun Bo Hue — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover illustrated with a bowl of bún bò Huế and fresh herbs"
     },
     {
       "productCode": "0002",
@@ -208,7 +208,7 @@
       "featured": false,
       "sortOrder": 2,
       "imageAltVi": "Trà đá vỉa hè — sản phẩm BiBi Studio",
-      "imageAltEn": "Street Iced Tea — a BiBi Studio paper good"
+      "imageAltEn": "Notebook with a Vietnamese sidewalk iced-tea scene on the cover"
     },
     {
       "productCode": "0003",
@@ -242,7 +242,7 @@
       "featured": false,
       "sortOrder": 3,
       "imageAltVi": "Bún chả Hà Nội — sản phẩm BiBi Studio",
-      "imageAltEn": "Hanoi Bun Cha — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover showing Hanoi bún chả with noodles, herbs and dipping sauce"
     },
     {
       "productCode": "0004",
@@ -276,7 +276,7 @@
       "featured": false,
       "sortOrder": 4,
       "imageAltVi": "Hủ tiếu gõ — sản phẩm BiBi Studio",
-      "imageAltEn": "Street Noodle Soup — a BiBi Studio paper good"
+      "imageAltEn": "Notebook illustrated with a Vietnamese street noodle cart"
     },
     {
       "productCode": "0005",
@@ -298,8 +298,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Banh Mi",
-      "shortDescriptionEn": "A crisp banh mi and its colourful fillings become a cheerful, compact illustration. A notebook for carrying a little taste of Vietnam everywhere.",
-      "descriptionEn": "A crisp banh mi and its colourful fillings become a cheerful, compact illustration. A notebook for carrying a little taste of Vietnam everywhere.",
+      "shortDescriptionEn": "A crisp banh mi and its colorful fillings become a cheerful, compact illustration. A notebook for carrying a little taste of Vietnam everywhere.",
+      "descriptionEn": "A crisp banh mi and its colorful fillings become a cheerful, compact illustration. A notebook for carrying a little taste of Vietnam everywhere.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -310,7 +310,7 @@
       "featured": true,
       "sortOrder": 5,
       "imageAltVi": "Bánh mì — sản phẩm BiBi Studio",
-      "imageAltEn": "Banh Mi — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover with a colorful illustration of a filled bánh mì"
     },
     {
       "productCode": "0006",
@@ -332,8 +332,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Mekong Delta Banh Xeo",
-      "shortDescriptionEn": "Golden banh xeo beside fresh herbs recalls a lively Mekong Delta meal. A bright notebook for flavourful memories and joyful notes.",
-      "descriptionEn": "Golden banh xeo beside fresh herbs recalls a lively Mekong Delta meal. A bright notebook for flavourful memories and joyful notes.",
+      "shortDescriptionEn": "Golden banh xeo beside fresh herbs recalls a lively Mekong Delta meal. A bright notebook for flavorful memories and joyful notes.",
+      "descriptionEn": "Golden banh xeo beside fresh herbs recalls a lively Mekong Delta meal. A bright notebook for flavorful memories and joyful notes.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -344,7 +344,7 @@
       "featured": false,
       "sortOrder": 6,
       "imageAltVi": "Bánh xèo miền Tây — sản phẩm BiBi Studio",
-      "imageAltEn": "Mekong Delta Banh Xeo — a BiBi Studio paper good"
+      "imageAltEn": "Notebook illustrated with golden bánh xèo and fresh herbs"
     },
     {
       "productCode": "0007",
@@ -378,7 +378,7 @@
       "featured": true,
       "sortOrder": 7,
       "imageAltVi": "Cà phê sữa đá — sản phẩm BiBi Studio",
-      "imageAltEn": "Vietnamese Iced Coffee — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover showing a Vietnamese coffee filter and iced coffee"
     },
     {
       "productCode": "0008",
@@ -412,7 +412,7 @@
       "featured": false,
       "sortOrder": 8,
       "imageAltVi": "Cơm tấm — sản phẩm BiBi Studio",
-      "imageAltEn": "Broken Rice — a BiBi Studio paper good"
+      "imageAltEn": "Notebook illustrated with a plate of Saigon broken rice"
     },
     {
       "productCode": "0009",
@@ -446,7 +446,7 @@
       "featured": false,
       "sortOrder": 9,
       "imageAltVi": "Gỏi cuốn — sản phẩm BiBi Studio",
-      "imageAltEn": "Fresh Spring Rolls — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover showing fresh spring rolls, herbs and dipping sauce"
     },
     {
       "productCode": "0010",
@@ -479,7 +479,7 @@
       "featured": false,
       "sortOrder": 10,
       "imageAltVi": "Sổ tay bản đồ Đà Nẵng — sản phẩm BiBi Studio",
-      "imageAltEn": "Da Nang Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook with an illustrated map of Da Nang and its coastal landmarks"
     },
     {
       "productCode": "0011",
@@ -500,8 +500,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Ha Giang Map Notebook",
-      "shortDescriptionEn": "Mountain roads and northern highland colours gather on a richly illustrated cover. Made for travellers who keep a record of every road.",
-      "descriptionEn": "Mountain roads and northern highland colours gather on a richly illustrated cover. Made for travellers who keep a record of every road.",
+      "shortDescriptionEn": "Mountain roads and northern highland colors gather on a richly illustrated cover. Made for travelers who keep a record of every road.",
+      "descriptionEn": "Mountain roads and northern highland colors gather on a richly illustrated cover. Made for travelers who keep a record of every road.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -512,7 +512,7 @@
       "featured": false,
       "sortOrder": 11,
       "imageAltVi": "Sổ tay bản đồ Hà Giang — sản phẩm BiBi Studio",
-      "imageAltEn": "Ha Giang Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover illustrated with Ha Giang mountain roads and highland scenery"
     },
     {
       "productCode": "0012",
@@ -533,8 +533,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Saigon Map Notebook",
-      "shortDescriptionEn": "A lively Saigon of familiar icons, redrawn in vivid colour. A notebook for those who love the city and its ceaseless rhythm.",
-      "descriptionEn": "A lively Saigon of familiar icons, redrawn in vivid colour. A notebook for those who love the city and its ceaseless rhythm.",
+      "shortDescriptionEn": "A lively Saigon of familiar icons, redrawn in vivid color. A notebook for those who love the city and its ceaseless rhythm.",
+      "descriptionEn": "A lively Saigon of familiar icons, redrawn in vivid color. A notebook for those who love the city and its ceaseless rhythm.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -545,7 +545,7 @@
       "featured": true,
       "sortOrder": 12,
       "imageAltVi": "Sổ tay bản đồ Sài Gòn — sản phẩm BiBi Studio",
-      "imageAltEn": "Saigon Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook with a colorful map of Saigon landmarks"
     },
     {
       "productCode": "0013",
@@ -578,7 +578,7 @@
       "featured": false,
       "sortOrder": 13,
       "imageAltVi": "Sổ tay bản đồ Cà Mau — sản phẩm BiBi Studio",
-      "imageAltEn": "Ca Mau Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook map cover showing Cape Ca Mau, U Minh Ha forest and winding rivers"
     },
     {
       "productCode": "0014",
@@ -611,7 +611,7 @@
       "featured": false,
       "sortOrder": 14,
       "imageAltVi": "Sổ tay bản đồ Đà Lạt — sản phẩm BiBi Studio",
-      "imageAltEn": "Da Lat Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook map cover with Xuan Huong Lake, Da Lat Railway Station and tea hills"
     },
     {
       "productCode": "0015",
@@ -644,7 +644,7 @@
       "featured": false,
       "sortOrder": 15,
       "imageAltVi": "Sổ tay bản đồ Hà Nội — sản phẩm BiBi Studio",
-      "imageAltEn": "Hanoi Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook with a Hanoi map featuring Turtle Tower and Long Bien Bridge"
     },
     {
       "productCode": "0016",
@@ -665,8 +665,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Hoi An Map Notebook",
-      "shortDescriptionEn": "The Covered Bridge, old-town rooftops and lanterns create a colourful map of Hoi An. A notebook recalling the gentle riverside town.",
-      "descriptionEn": "The Covered Bridge, old-town rooftops and lanterns create a colourful map of Hoi An. A notebook recalling the gentle riverside town.",
+      "shortDescriptionEn": "The Covered Bridge, old-town rooftops and lanterns create a colorful map of Hoi An. A notebook recalling the gentle riverside town.",
+      "descriptionEn": "The Covered Bridge, old-town rooftops and lanterns create a colorful map of Hoi An. A notebook recalling the gentle riverside town.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -677,7 +677,7 @@
       "featured": false,
       "sortOrder": 16,
       "imageAltVi": "Sổ tay bản đồ Hội An — sản phẩm BiBi Studio",
-      "imageAltEn": "Hoi An Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook map cover with Hoi An's Covered Bridge, rooftops and lanterns"
     },
     {
       "productCode": "0017",
@@ -710,7 +710,7 @@
       "featured": false,
       "sortOrder": 17,
       "imageAltVi": "Sổ tay bản đồ Huế — sản phẩm BiBi Studio",
-      "imageAltEn": "Hue Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook map cover with Hue's Imperial Citadel, Truong Tien Bridge and Thien Mu Pagoda"
     },
     {
       "productCode": "0018",
@@ -743,7 +743,7 @@
       "featured": false,
       "sortOrder": 18,
       "imageAltVi": "Sổ tay bản đồ Nha Trang — sản phẩm BiBi Studio",
-      "imageAltEn": "Nha Trang Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Blue notebook map cover showing Po Nagar Cham Towers and Nha Trang coastal sights"
     },
     {
       "productCode": "0019",
@@ -764,8 +764,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Phu Yen Map Notebook",
-      "shortDescriptionEn": "Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower meet on this illustrated map of Phu Yen. A notebook carrying coastal colours and landmarks from the region.",
-      "descriptionEn": "Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower meet on this illustrated map of Phu Yen. A notebook carrying coastal colours and landmarks from the region.",
+      "shortDescriptionEn": "Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower meet on this illustrated map of Phu Yen. A notebook carrying coastal colors and landmarks from the region.",
+      "descriptionEn": "Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower meet on this illustrated map of Phu Yen. A notebook carrying coastal colors and landmarks from the region.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -776,7 +776,7 @@
       "featured": false,
       "sortOrder": 19,
       "imageAltVi": "Sổ tay bản đồ Phú Yên — sản phẩm BiBi Studio",
-      "imageAltEn": "Phu Yen Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook map cover featuring Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower"
     },
     {
       "productCode": "0020",
@@ -809,7 +809,7 @@
       "featured": false,
       "sortOrder": 20,
       "imageAltVi": "Sổ tay bản đồ Phú Quốc — sản phẩm BiBi Studio",
-      "imageAltEn": "Phu Quoc Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Blue notebook cover with a Phu Quoc map, Sao Beach and green forests"
     },
     {
       "productCode": "0021",
@@ -842,7 +842,7 @@
       "featured": false,
       "sortOrder": 21,
       "imageAltVi": "Sổ tay bản đồ Quảng Ninh — sản phẩm BiBi Studio",
-      "imageAltEn": "Quang Ninh Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook map cover with Ha Long Bay, Quang Ninh Museum and coastal landmarks"
     },
     {
       "productCode": "0022",
@@ -875,7 +875,7 @@
       "featured": false,
       "sortOrder": 22,
       "imageAltVi": "Sổ tay bản đồ Việt Nam — sản phẩm BiBi Studio",
-      "imageAltEn": "Vietnam Map Notebook — a BiBi Studio paper good"
+      "imageAltEn": "Notebook with an illustrated map of Vietnam and landmarks from north to south"
     },
     {
       "productCode": "0023",
@@ -908,7 +908,7 @@
       "featured": false,
       "sortOrder": 23,
       "imageAltVi": "Bến Bạch Đằng & Landmark 81 — sản phẩm BiBi Studio",
-      "imageAltEn": "Bach Dang Wharf & Landmark 81 — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover showing Bach Dang Wharf and Landmark 81 beside the Saigon River at sunset"
     },
     {
       "productCode": "0024",
@@ -941,7 +941,7 @@
       "featured": false,
       "sortOrder": 24,
       "imageAltVi": "Chợ Bến Thành — sản phẩm BiBi Studio",
-      "imageAltEn": "Ben Thanh Market — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover with Ben Thanh Market's red roof and clock tower"
     },
     {
       "productCode": "0025",
@@ -974,7 +974,7 @@
       "featured": false,
       "sortOrder": 25,
       "imageAltVi": "Nhà hát Thành phố — sản phẩm BiBi Studio",
-      "imageAltEn": "Saigon Opera House — a BiBi Studio paper good"
+      "imageAltEn": "Notebook illustrated with the Saigon Opera House and surrounding trees"
     },
     {
       "productCode": "0026",
@@ -1007,7 +1007,7 @@
       "featured": false,
       "sortOrder": 26,
       "imageAltVi": "Nhà thờ Đức Bà — sản phẩm BiBi Studio",
-      "imageAltEn": "Notre-Dame Cathedral — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover showing Saigon Notre-Dame Cathedral's twin towers against a soft sky"
     },
     {
       "productCode": "0027",
@@ -1040,7 +1040,7 @@
       "featured": false,
       "sortOrder": 27,
       "imageAltVi": "Phố đi bộ Nguyễn Huệ — sản phẩm BiBi Studio",
-      "imageAltEn": "Nguyen Hue Walking Street — a BiBi Studio paper good"
+      "imageAltEn": "Notebook illustrated with Nguyen Hue Walking Street, trees and passing crowds"
     },
     {
       "productCode": "0028",
@@ -1073,7 +1073,7 @@
       "featured": false,
       "sortOrder": 28,
       "imageAltVi": "Ủy ban Nhân dân TP.HCM — sản phẩm BiBi Studio",
-      "imageAltEn": "Ho Chi Minh City Hall — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover showing Ho Chi Minh City Hall in warm yellow"
     },
     {
       "productCode": "0029",
@@ -1106,7 +1106,7 @@
       "featured": true,
       "sortOrder": 29,
       "imageAltVi": "Life Is Better When You're Laughing — sản phẩm BiBi Studio",
-      "imageAltEn": "Life Is Better When You're Laughing — a BiBi Studio paper good"
+      "imageAltEn": "Muted green notebook with the words Life Is Better When You're Laughing"
     },
     {
       "productCode": "0030",
@@ -1139,7 +1139,7 @@
       "featured": true,
       "sortOrder": 30,
       "imageAltVi": "Dream Big, Work Hard — sản phẩm BiBi Studio",
-      "imageAltEn": "Dream Big, Work Hard — a BiBi Studio paper good"
+      "imageAltEn": "Black notebook with bold Dream Big, Work Hard lettering"
     },
     {
       "productCode": "0031",
@@ -1172,7 +1172,7 @@
       "featured": true,
       "sortOrder": 31,
       "imageAltVi": "I Choose To Be Happy — sản phẩm BiBi Studio",
-      "imageAltEn": "I Choose To Be Happy — a BiBi Studio paper good"
+      "imageAltEn": "Notebook with a blue horizon and the words I Choose To Be Happy"
     },
     {
       "productCode": "0032",
@@ -1193,8 +1193,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "The World Is Round, Nothing Is Impossible",
-      "shortDescriptionEn": "A colourful view of Earth carries an optimistic Vietnamese message. This notebook inspires curiosity, confidence and the courage to keep exploring the world.",
-      "descriptionEn": "A colourful view of Earth carries an optimistic Vietnamese message. This notebook inspires curiosity, confidence and the courage to keep exploring the world.",
+      "shortDescriptionEn": "A colorful view of Earth carries an optimistic Vietnamese message. This notebook inspires curiosity, confidence and the courage to keep exploring the world.",
+      "descriptionEn": "A colorful view of Earth carries an optimistic Vietnamese message. This notebook inspires curiosity, confidence and the courage to keep exploring the world.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -1205,7 +1205,7 @@
       "featured": true,
       "sortOrder": 32,
       "imageAltVi": "Trái Đất Tròn, Không Gì Là Không Thể — sản phẩm BiBi Studio",
-      "imageAltEn": "The World Is Round, Nothing Is Impossible — a BiBi Studio paper good"
+      "imageAltEn": "Notebook cover with a colorful Earth illustration and an optimistic Vietnamese message"
     },
     {
       "productCode": "0033",
@@ -1238,7 +1238,7 @@
       "featured": true,
       "sortOrder": 33,
       "imageAltVi": "Enjoy Today — sản phẩm BiBi Studio",
-      "imageAltEn": "Enjoy Today — a BiBi Studio paper good"
+      "imageAltEn": "Midnight blue notebook with roses and Enjoy Today lettering"
     },
     {
       "productCode": "0034",
@@ -1271,7 +1271,7 @@
       "featured": true,
       "sortOrder": 34,
       "imageAltVi": "Sun Will Rise — sản phẩm BiBi Studio",
-      "imageAltEn": "Sun Will Rise — a BiBi Studio paper good"
+      "imageAltEn": "Deep teal spiral notebook with an orange sun lettered 'Sun will rise and we will try again' on the cover and matching bookmark"
     },
     {
       "productCode": "0035",
@@ -1304,7 +1304,7 @@
       "featured": true,
       "sortOrder": 35,
       "imageAltVi": "Don't Make Me Walk When I Want To Fly — sản phẩm BiBi Studio",
-      "imageAltEn": "Don't Make Me Walk When I Want To Fly — a BiBi Studio paper good"
+      "imageAltEn": "Dark notebook with the words Don't Make Me Walk When I Want To Fly"
     },
     {
       "productCode": "0036",
@@ -1337,7 +1337,7 @@
       "featured": true,
       "sortOrder": 36,
       "imageAltVi": "Be Happy — sản phẩm BiBi Studio",
-      "imageAltEn": "Be Happy — a BiBi Studio paper good"
+      "imageAltEn": "Kraft notebook illustrated with cacti and the words Be Happy"
     },
     {
       "productCode": "0037",
@@ -1358,8 +1358,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Do What You Love, What You Do",
-      "shortDescriptionEn": "Golden lettering on a smoky grey cover with a soft teal ribbon makes for a quiet, composed notebook. For days that need a reminder to follow what you love.",
-      "descriptionEn": "Golden lettering on a smoky grey cover with a soft teal ribbon makes for a quiet, composed notebook. For days that need a reminder to follow what you love.",
+      "shortDescriptionEn": "Golden lettering on a smoky gray cover with a soft teal ribbon makes for a quiet, composed notebook. For days that need a reminder to follow what you love.",
+      "descriptionEn": "Golden lettering on a smoky gray cover with a soft teal ribbon makes for a quiet, composed notebook. For days that need a reminder to follow what you love.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -1370,7 +1370,7 @@
       "featured": true,
       "sortOrder": 37,
       "imageAltVi": "Do What You Love, What You Do — sản phẩm BiBi Studio",
-      "imageAltEn": "Do What You Love, What You Do — a BiBi Studio paper good"
+      "imageAltEn": "Smoky gray notebook with gold Do What You Love lettering and a teal ribbon"
     },
     {
       "productCode": "0038",
@@ -1403,7 +1403,7 @@
       "featured": true,
       "sortOrder": 38,
       "imageAltVi": "You're Beautiful — sản phẩm BiBi Studio",
-      "imageAltEn": "You're Beautiful — a BiBi Studio paper good"
+      "imageAltEn": "Kraft notebook with a teacup of daisies and You're Beautiful lettering"
     },
     {
       "productCode": "0039",
@@ -1423,9 +1423,9 @@
       "seoDescription": "",
       "seoTitleEn": "",
       "seoDescriptionEn": "",
-      "nameEn": "Do What You Love in Colour",
-      "shortDescriptionEn": "A vivid take on the familiar phrase: every letter dressed in playful colour over dark charcoal. An energetic notebook for passions that burn bright.",
-      "descriptionEn": "A vivid take on the familiar phrase: every letter dressed in playful colour over dark charcoal. An energetic notebook for passions that burn bright.",
+      "nameEn": "Do What You Love in Color",
+      "shortDescriptionEn": "A vivid take on the familiar phrase: every letter dressed in playful color over dark charcoal. An energetic notebook for passions that burn bright.",
+      "descriptionEn": "A vivid take on the familiar phrase: every letter dressed in playful color over dark charcoal. An energetic notebook for passions that burn bright.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -1436,7 +1436,7 @@
       "featured": true,
       "sortOrder": 39,
       "imageAltVi": "Do What You Love — Sắc Màu — sản phẩm BiBi Studio",
-      "imageAltEn": "Do What You Love in Colour — a BiBi Studio paper good"
+      "imageAltEn": "Charcoal notebook with colorful Do What You Love lettering"
     },
     {
       "productCode": "0040",
@@ -1457,8 +1457,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Love Yourself",
-      "shortDescriptionEn": "Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for feelings journals and the moments you choose to be kind to yourself.",
-      "descriptionEn": "Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for feelings journals and the moments you choose to be kind to yourself.",
+      "shortDescriptionEn": "Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for journaling your feelings and the moments you choose to be kind to yourself.",
+      "descriptionEn": "Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for journaling your feelings and the moments you choose to be kind to yourself.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -1469,7 +1469,7 @@
       "featured": true,
       "sortOrder": 40,
       "imageAltVi": "Love Yourself — sản phẩm BiBi Studio",
-      "imageAltEn": "Love Yourself — a BiBi Studio paper good"
+      "imageAltEn": "Dark notebook cover with bright flowers surrounding the words Love Yourself"
     },
     {
       "productCode": "0041",
@@ -1502,7 +1502,7 @@
       "featured": true,
       "sortOrder": 41,
       "imageAltVi": "Life Is Too Short To Worry — sản phẩm BiBi Studio",
-      "imageAltEn": "Life Is Too Short To Worry — a BiBi Studio paper good"
+      "imageAltEn": "Vintage green notebook with little pencil illustrations and Life Is Too Short To Worry lettering"
     },
     {
       "productCode": "0042",
@@ -1535,7 +1535,7 @@
       "featured": true,
       "sortOrder": 42,
       "imageAltVi": "Cà Phê Với Người Thương — sản phẩm BiBi Studio",
-      "imageAltEn": "Coffee With Someone Dear — a BiBi Studio paper good"
+      "imageAltEn": "Kraft notebook illustrated with a hand-drawn coffee cup"
     },
     {
       "productCode": "0043",
@@ -1568,7 +1568,7 @@
       "featured": true,
       "sortOrder": 43,
       "imageAltVi": "Áo dài Sài Gòn — sản phẩm BiBi Studio",
-      "imageAltEn": "Saigon Ao Dai Card — a BiBi Studio paper good"
+      "imageAltEn": "Card showing a red áo dài among Saigon landmarks"
     },
     {
       "productCode": "0044",
@@ -1601,7 +1601,7 @@
       "featured": false,
       "sortOrder": 44,
       "imageAltVi": "Áo dài & Bưu điện Sài Gòn — sản phẩm BiBi Studio",
-      "imageAltEn": "Ao Dai & Saigon Post Office — a BiBi Studio paper good"
+      "imageAltEn": "Card illustrated with an áo dài, Saigon Central Post Office and a bicycle carrying flowers"
     },
     {
       "productCode": "0045",
@@ -1634,7 +1634,7 @@
       "featured": false,
       "sortOrder": 45,
       "imageAltVi": "Áo dài Hội An — sản phẩm BiBi Studio",
-      "imageAltEn": "Hoi An Ao Dai Card — a BiBi Studio paper good"
+      "imageAltEn": "Card showing a pink áo dài, lanterns and old streets in Hoi An"
     },
     {
       "productCode": "0046",
@@ -1667,7 +1667,7 @@
       "featured": false,
       "sortOrder": 46,
       "imageAltVi": "Áo dài Huế — sản phẩm BiBi Studio",
-      "imageAltEn": "Hue Ao Dai Card — a BiBi Studio paper good"
+      "imageAltEn": "Card with a purple áo dài and lotus flowers in a Hue scene"
     },
     {
       "productCode": "0047",
@@ -1700,7 +1700,7 @@
       "featured": false,
       "sortOrder": 47,
       "imageAltVi": "Áo dài Hà Nội — sản phẩm BiBi Studio",
-      "imageAltEn": "Hanoi Ao Dai Card — a BiBi Studio paper good"
+      "imageAltEn": "Card showing a blue áo dài, flowers and Hanoi streets"
     },
     {
       "productCode": "0048",
@@ -1733,7 +1733,7 @@
       "featured": false,
       "sortOrder": 48,
       "imageAltVi": "Áo dài Đà Nẵng — sản phẩm BiBi Studio",
-      "imageAltEn": "Da Nang Ao Dai Card — a BiBi Studio paper good"
+      "imageAltEn": "Card illustrated with an áo dài beside the Han River and Da Nang bridges"
     },
     {
       "productCode": "0049",
@@ -1766,7 +1766,7 @@
       "featured": true,
       "sortOrder": 49,
       "imageAltVi": "8/3 Viền Hoa Rực Rỡ — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Floral Border — a BiBi Studio paper good"
+      "imageAltEn": "Cream Women's Day card with red and pink flowers and green leaves around the greeting"
     },
     {
       "productCode": "0050",
@@ -1787,8 +1787,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Women's Day Moon Bouquet",
-      "shortDescriptionEn": "A colourful bouquet blooms beneath a soft pink moon, with a small “8th March” note. A gentle, romantic card for International Women's Day.",
-      "descriptionEn": "A colourful bouquet blooms beneath a soft pink moon, with a small “8th March” note. A gentle, romantic card for International Women's Day.",
+      "shortDescriptionEn": "A colorful bouquet blooms beneath a soft pink moon, with a small “8th March” note. A gentle, romantic card for International Women's Day.",
+      "descriptionEn": "A colorful bouquet blooms beneath a soft pink moon, with a small “8th March” note. A gentle, romantic card for International Women's Day.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -1799,7 +1799,7 @@
       "featured": true,
       "sortOrder": 50,
       "imageAltVi": "8/3 Bó Hoa Dưới Trăng — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Moon Bouquet — a BiBi Studio paper good"
+      "imageAltEn": "Women's Day card with a colorful bouquet beneath a soft pink moon"
     },
     {
       "productCode": "0051",
@@ -1832,7 +1832,7 @@
       "featured": false,
       "sortOrder": 51,
       "imageAltVi": "8/3 Vòng Hoa Ruy Băng — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Wreath & Ribbon — a BiBi Studio paper good"
+      "imageAltEn": "Coral pink Women's Day card with a red floral wreath and a March 8 ribbon"
     },
     {
       "productCode": "0052",
@@ -1865,7 +1865,7 @@
       "featured": false,
       "sortOrder": 52,
       "imageAltVi": "8/3 Hoa Xanh Cobalt — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Cobalt Blue — a BiBi Studio paper good"
+      "imageAltEn": "Cobalt blue Women's Day card with delicate hand-drawn flowers"
     },
     {
       "productCode": "0053",
@@ -1898,7 +1898,7 @@
       "featured": false,
       "sortOrder": 53,
       "imageAltVi": "8/3 Khung Cúc Hồng — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Daisy Frame — a BiBi Studio paper good"
+      "imageAltEn": "Women's Day card with pink daisies framing calligraphy"
     },
     {
       "productCode": "0054",
@@ -1918,9 +1918,9 @@
       "seoDescription": "",
       "seoTitleEn": "",
       "seoDescriptionEn": "",
-      "nameEn": "Women's Day A Hundred Hearts",
-      "shortDescriptionEn": "A hundred red-pink hearts flutter around the “Happy Women Day” greeting. A vivid design for a March 8 full of love.",
-      "descriptionEn": "A hundred red-pink hearts flutter around the “Happy Women Day” greeting. A vivid design for a March 8 full of love.",
+      "nameEn": "Women's Day Hundred Hearts",
+      "shortDescriptionEn": "Red and pink hearts flutter around a Women's Day greeting. A vivid design for a March 8 full of love.",
+      "descriptionEn": "Red and pink hearts flutter around a Women's Day greeting. A vivid design for a March 8 full of love.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -1931,7 +1931,7 @@
       "featured": false,
       "sortOrder": 54,
       "imageAltVi": "8/3 Trăm Trái Tim — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day A Hundred Hearts — a BiBi Studio paper good"
+      "imageAltEn": "Women's Day card with red and pink hearts surrounding a greeting"
     },
     {
       "productCode": "0055",
@@ -1964,7 +1964,7 @@
       "featured": false,
       "sortOrder": 55,
       "imageAltVi": "8/3 Bình Hoa Hoàng Hôn — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Sunset Vase — a BiBi Studio paper good"
+      "imageAltEn": "Women's Day card with a vase of lavender and green leaves against an orange-gold sunset"
     },
     {
       "productCode": "0056",
@@ -1997,7 +1997,7 @@
       "featured": false,
       "sortOrder": 56,
       "imageAltVi": "8/3 Vườn Hồng — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Pink Garden — a BiBi Studio paper good"
+      "imageAltEn": "Women's Day card with pink flowers, green leaves and twigs surrounding the greeting"
     },
     {
       "productCode": "0057",
@@ -2030,7 +2030,7 @@
       "featured": false,
       "sortOrder": 57,
       "imageAltVi": "8/3 Tạp Dề Cắm Hoa — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Apron Bouquet — a BiBi Studio paper good"
+      "imageAltEn": "Orange Women's Day card with pink blossoms and the number 8 in a blue apron pocket"
     },
     {
       "productCode": "0058",
@@ -2063,7 +2063,7 @@
       "featured": false,
       "sortOrder": 58,
       "imageAltVi": "8/3 Bình Hoa Kẻ Sọc — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Striped Vase — a BiBi Studio paper good"
+      "imageAltEn": "Women's Day card with yellow chrysanthemums and lavender over black-and-white stripes"
     },
     {
       "productCode": "0059",
@@ -2096,7 +2096,7 @@
       "featured": false,
       "sortOrder": 59,
       "imageAltVi": "8/3 Phong Bì Tuilip — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Tulip Envelope — a BiBi Studio paper good"
+      "imageAltEn": "Women's Day card with tulips and hearts rising from a pink envelope inside a navy border"
     },
     {
       "productCode": "0060",
@@ -2129,7 +2129,7 @@
       "featured": false,
       "sortOrder": 60,
       "imageAltVi": "8/3 Thư Hoa Đỏ — sản phẩm BiBi Studio",
-      "imageAltEn": "Women's Day Red Flower Letter — a BiBi Studio paper good"
+      "imageAltEn": "Red Women's Day card with flowers peeking from a pink envelope and a small heart"
     },
     {
       "productCode": "0061",
@@ -2160,7 +2160,7 @@
       "featured": true,
       "sortOrder": 61,
       "imageAltVi": "Cành Hoa Bé Bé — sản phẩm BiBi Studio",
-      "imageAltEn": "Baby's Breath Branch — a BiBi Studio paper good"
+      "imageAltEn": "Textured cream card with pressed baby's breath arranged in a branch and a scalloped edge"
     },
     {
       "productCode": "0062",
@@ -2191,7 +2191,7 @@
       "featured": true,
       "sortOrder": 62,
       "imageAltVi": "Hàng Rào Lá Nhỏ — sản phẩm BiBi Studio",
-      "imageAltEn": "Little Leaf Fence — a BiBi Studio paper good"
+      "imageAltEn": "Pink recycled-paper card with dried grasses and leaves arranged in a little fence"
     },
     {
       "productCode": "0063",
@@ -2222,7 +2222,7 @@
       "featured": false,
       "sortOrder": 63,
       "imageAltVi": "Thank You Ép Nhũ Vàng — sản phẩm BiBi Studio",
-      "imageAltEn": "Thank You in Gold Foil — a BiBi Studio paper good"
+      "imageAltEn": "Scalloped card with gold Thank You lettering, pressed flowers and a small heart"
     },
     {
       "productCode": "0064",
@@ -2253,7 +2253,7 @@
       "featured": false,
       "sortOrder": 64,
       "imageAltVi": "Cảm ơn — sản phẩm BiBi Studio",
-      "imageAltEn": "Thank You, in Vietnamese — a BiBi Studio paper good"
+      "imageAltEn": "Earthy pink card with gold Cảm ơn lettering and pressed petals"
     },
     {
       "productCode": "0065",
@@ -2284,7 +2284,7 @@
       "featured": false,
       "sortOrder": 65,
       "imageAltVi": "Trái Tim Nhỏ — sản phẩm BiBi Studio",
-      "imageAltEn": "Little Heart — a BiBi Studio paper good"
+      "imageAltEn": "Soft blue textured card with a small heart made from pressed petals"
     },
     {
       "productCode": "0066",
@@ -2315,7 +2315,7 @@
       "featured": false,
       "sortOrder": 66,
       "imageAltVi": "Hoa Đỏ Trên Hồng — sản phẩm BiBi Studio",
-      "imageAltEn": "Red Blooms on Pink — a BiBi Studio paper good"
+      "imageAltEn": "Pink-dyed card with vivid red dried flowers"
     },
     {
       "productCode": "0067",
@@ -2348,7 +2348,7 @@
       "featured": true,
       "sortOrder": 67,
       "imageAltVi": "Bến Bạch Đằng — sản phẩm BiBi Studio",
-      "imageAltEn": "Bach Dang Wharf Magnet — a BiBi Studio paper good"
+      "imageAltEn": "Illustrated magnet showing the Saigon River and skyline at Bach Dang Wharf"
     },
     {
       "productCode": "0068",
@@ -2369,8 +2369,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Ben Thanh Market Magnet",
-      "shortDescriptionEn": "Ben Thanh Market is rendered with rich colour and street atmosphere. A small, instantly recognisable memory of Saigon.",
-      "descriptionEn": "Ben Thanh Market is rendered with rich colour and street atmosphere. A small, instantly recognisable memory of Saigon.",
+      "shortDescriptionEn": "Ben Thanh Market is rendered with rich color and street atmosphere. A small, instantly recognizable memory of Saigon.",
+      "descriptionEn": "Ben Thanh Market is rendered with rich color and street atmosphere. A small, instantly recognizable memory of Saigon.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -2381,7 +2381,7 @@
       "featured": false,
       "sortOrder": 68,
       "imageAltVi": "Chợ Bến Thành — sản phẩm BiBi Studio",
-      "imageAltEn": "Ben Thanh Market Magnet — a BiBi Studio paper good"
+      "imageAltEn": "Colorful magnet illustrated with Ben Thanh Market and its street setting"
     },
     {
       "productCode": "0069",
@@ -2414,7 +2414,7 @@
       "featured": false,
       "sortOrder": 69,
       "imageAltVi": "Cầu Rồng Đà Nẵng — sản phẩm BiBi Studio",
-      "imageAltEn": "Da Nang Dragon Bridge Magnet — a BiBi Studio paper good"
+      "imageAltEn": "Magnet showing Da Nang's Dragon Bridge glowing above the water"
     },
     {
       "productCode": "0070",
@@ -2435,8 +2435,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Golden Bridge Magnet",
-      "shortDescriptionEn": "The Golden Bridge curves through mountain clouds in warm colour. A small reminder of a journey high above Da Nang.",
-      "descriptionEn": "The Golden Bridge curves through mountain clouds in warm colour. A small reminder of a journey high above Da Nang.",
+      "shortDescriptionEn": "The Golden Bridge curves through mountain clouds in warm color. A small reminder of a journey high above Da Nang.",
+      "descriptionEn": "The Golden Bridge curves through mountain clouds in warm color. A small reminder of a journey high above Da Nang.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -2447,7 +2447,7 @@
       "featured": false,
       "sortOrder": 70,
       "imageAltVi": "Cầu Vàng Đà Nẵng — sản phẩm BiBi Studio",
-      "imageAltEn": "Golden Bridge Magnet — a BiBi Studio paper good"
+      "imageAltEn": "Warm-toned magnet showing the Golden Bridge curving through mountain clouds"
     },
     {
       "productCode": "0071",
@@ -2480,7 +2480,7 @@
       "featured": false,
       "sortOrder": 71,
       "imageAltVi": "Hồ Hoàn Kiếm — sản phẩm BiBi Studio",
-      "imageAltEn": "Hoan Kiem Lake Magnet — a BiBi Studio paper good"
+      "imageAltEn": "Magnet showing Turtle Tower, green Hoan Kiem Lake and Hanoi trees"
     },
     {
       "productCode": "0072",
@@ -2501,8 +2501,8 @@
       "seoTitleEn": "",
       "seoDescriptionEn": "",
       "nameEn": "Saigon Cathedral Magnet",
-      "shortDescriptionEn": "Saigon Cathedral beneath a clear sky is a familiar city-centre landmark. A charming, classic magnet filled with memory.",
-      "descriptionEn": "Saigon Cathedral beneath a clear sky is a familiar city-centre landmark. A charming, classic magnet filled with memory.",
+      "shortDescriptionEn": "Saigon Cathedral beneath a clear sky is a familiar city-center landmark. A charming, classic magnet filled with memory.",
+      "descriptionEn": "Saigon Cathedral beneath a clear sky is a familiar city-center landmark. A charming, classic magnet filled with memory.",
       "dimensions": null,
       "pages": null,
       "materialVi": null,
@@ -2513,7 +2513,7 @@
       "featured": false,
       "sortOrder": 72,
       "imageAltVi": "Nhà thờ Đức Bà Sài Gòn — sản phẩm BiBi Studio",
-      "imageAltEn": "Saigon Cathedral Magnet — a BiBi Studio paper good"
+      "imageAltEn": "Magnet illustrated with Saigon Notre-Dame Cathedral beneath a clear sky"
     },
     {
       "productCode": "0073",
@@ -2546,7 +2546,7 @@
       "featured": false,
       "sortOrder": 73,
       "imageAltVi": "Phố cổ Hà Nội — sản phẩm BiBi Studio",
-      "imageAltEn": "Hanoi Old Quarter Magnet — a BiBi Studio paper good"
+      "imageAltEn": "Magnet with Hanoi Old Quarter rooftops, shopfronts and passing traffic"
     },
     {
       "productCode": "0074",
@@ -2579,7 +2579,7 @@
       "featured": false,
       "sortOrder": 74,
       "imageAltVi": "Nhà thờ Tân Định — sản phẩm BiBi Studio",
-      "imageAltEn": "Tan Dinh Church Magnet — a BiBi Studio paper good"
+      "imageAltEn": "Magnet showing Tan Dinh Church's pink facade against the Saigon sky"
     }
   ],
   "productCategories": [
@@ -2596,7 +2596,7 @@
         },
         "en": {
           "name": "Explore Vietnam",
-          "tagline": "Places, flavours and everyday stories from Vietnam.",
+          "tagline": "Places, flavors and everyday stories from Vietnam.",
           "intro": "Vietnam interpreted through paper goods: old streets, tiled roofs, rivers and everyday life."
         }
       },
@@ -2615,7 +2615,7 @@
         },
         "en": {
           "name": "Vietnamese Food",
-          "tagline": "Familiar flavours, remembered in paper.",
+          "tagline": "Familiar flavors, remembered in paper.",
           "intro": "Dishes tied to memory, illustrated as notebooks and postcards."
         }
       },

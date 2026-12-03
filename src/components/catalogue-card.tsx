@@ -1,17 +1,20 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
-import { type Product, tx } from "@/data/catalogue";
+import { type Product } from "@/data/catalogue";
 import { getCollection, getProductType, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
 import { Tilt } from "@/components/brand/motion";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { useProductText } from "@/lib/catalogue-text";
 
 export const productTransitionName = (slug: string) => `product-${slug}`;
 
 export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px) 373.34px, (min-width: 1024px) calc((100vw - 160px) / 3), (min-width: 768px) calc((100vw - 80px) / 2), (min-width: 640px) calc((100vw - 68px) / 2), calc((100vw - 64px) / 2)" }: { product: Product; index?: number; sizes?: string }) {
   const t = useSiteTranslation();
+  const productText = useProductText();
+  const tx = productText;
   useTaxonomy();
   const type = getProductType(product.productType);
   const col = getCollection(product.collection);
@@ -23,7 +26,7 @@ export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px)
         params={{ slug: product.slug }}
         viewTransition
         className="group block"
-        aria-label={`${tx(product.name)} — ${tx(type.name)}`}
+        aria-label={`${productText(product.name)} — ${tx(type.name)}`}
       >
         <Tilt>
           <div className="relative overflow-hidden bg-secondary shadow-paper-soft transition-shadow duration-500 group-hover:shadow-paper">
@@ -32,7 +35,7 @@ export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px)
                 <ResponsiveImage
                   sizes={sizes}
                   src={main}
-                  alt={product.imageAlt ? tx(product.imageAlt) : tx(product.name)}
+                  alt={product.imageAlt ? productText(product.imageAlt) : productText(product.name)}
                   loading="lazy"
                   style={{ viewTransitionName: productTransitionName(product.slug) }}
                   className={`aspect-[4/5] w-full object-contain transition duration-700 ease-out group-hover:scale-[1.04] ${alt ? "group-hover:opacity-0" : ""}`}
@@ -64,7 +67,7 @@ export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px)
           <div className="min-w-0">
             <p className="eyebrow">{tx(type.name)}</p>
             <h3 className="mt-1.5 font-display text-lg leading-tight text-foreground sm:text-xl">
-              {tx(product.name)}
+              {productText(product.name)}
             </h3>
             <p className="mt-1 text-[13px] text-muted-foreground">{tx(col.name)}</p>
           </div>

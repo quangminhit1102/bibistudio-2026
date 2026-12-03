@@ -15,6 +15,12 @@ import { seedContent } from "../dist/content/seed.js";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { assertViIdentity } from "../../tests/fixtures/i18n-seo/head-delta.mjs";
+import { withoutPublication } from "../../tests/fixtures/i18n-translations/delta.mjs";
+import {
+  eligiblePaths,
+  ineligiblePaths,
+  readyStaticPaths,
+} from "../../tests/fixtures/i18n-translations/publication.mjs";
 
 const baselineBytes = readFileSync(
   new URL("../../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url),
@@ -54,13 +60,24 @@ before(async (t) => {
   );
   const site = await writeSeoSite({ siteDir: "site", outputFile: join(dir, "seo-site.json") });
   const shell = await readFile(join(dir, "index.html"), "utf8");
+  const provider = [
+    ...shell.matchAll(
+      /href="(\/assets\/(?:i18next|public-path|locale-path)-[A-Za-z0-9_-]{8}\.js)"/g,
+    ),
+  ];
+  assert.equal(provider.length, 1, "Expected exactly one provider chunk");
+  assert.match(
+    await readFile(join(dir, provider[0][1]), "utf8"),
+    /i18next v\d/,
+    "Provider chunk must contain i18next",
+  );
   const { localeVariants, localePublication, ...legacy } = site;
   assert.deepEqual(legacy, baseline.site, "Current built VI SEO snapshot changed");
   assert.deepEqual(localeVariants.vi.staticPages, baseline.site.staticPages);
   assert.deepEqual(localeVariants.vi.notFound, baseline.site.notFound);
   for (const [key, value] of Object.entries(localeVariants.vi.messages))
     assert.equal(value, baseline.site.messages[key], key);
-  assert.deepEqual(localePublication.indexableLocales, ["vi"]);
+  assert.deepEqual(localePublication.indexableLocales, ["vi", "en"]);
   assertViIdentity(baseline.shell, shell, {
     assetNames: headerControl.assetNames,
     providerPreloads: true,
@@ -100,7 +117,47 @@ function assertLocalizedMissing(before, after, path) {
     assert.equal(doc.querySelector('meta[property="og:locale"]').content, "en_US");
     assert.equal(doc.querySelector('meta[name="robots"]').content, "noindex, follow");
     assert.equal(doc.querySelectorAll("link[hreflang]").length, 0);
-    const normalized = after
+    const englishTitle = `${path === "/blog/missing" ? "Article not found" : "Page not found"}${baseline.site.titleSuffix}`;
+    const originalTitle = original.window.document.title;
+    assert.equal(doc.title, englishTitle);
+    assert.equal(doc.querySelector('meta[property="og:title"]').content, englishTitle);
+    assert.equal(doc.querySelector('meta[name="twitter:title"]').content, englishTitle);
+    const englishDescription = current.site.localeVariants.en.notFound.description;
+    const escape = (value) =>
+      value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    let normalized = after;
+    for (const attribute of [
+      'name="description"',
+      'property="og:description"',
+      'name="twitter:description"',
+    ]) {
+      const selector = `meta[${attribute}]`;
+      assert.equal(doc.querySelectorAll(selector).length, 1);
+      assert.equal(doc.querySelector(selector).content, englishDescription);
+      const originalDescription = original.window.document.querySelector(selector).content;
+      normalized = normalized.replace(
+        `${attribute} content="${escape(englishDescription)}"`,
+        `${attribute} content="${escape(originalDescription)}"`,
+      );
+    }
+    normalized = normalized
+      .replace(
+        `<title data-seo="ssr">${englishTitle}</title>`,
+        `<title data-seo="ssr">${originalTitle}</title>`,
+      )
+      .replace(
+        `property="og:title" content="${englishTitle}"`,
+        `property="og:title" content="${originalTitle}"`,
+      )
+      .replace(
+        `name="twitter:title" content="${englishTitle}"`,
+        `name="twitter:title" content="${originalTitle}"`,
+      )
       .replace('<html lang="en">', '<html lang="vi">')
       .replace(
         `<link data-seo="ssr" rel="canonical" href="${canonical}">`,
@@ -121,28 +178,7 @@ function assertLocalizedMissing(before, after, path) {
   }
 }
 
-test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isolated DB", async (t) => {
-  const f = await createAuthFixture(t, { visitorHistory: false });
-  await migrateContent(f.pool, new URL("../content-migrations/", import.meta.url).pathname);
-  await seedContent(f.pool, baseline.seed);
-  for (const table of ["products", "posts"]) {
-    await f.pool.query(`UPDATE ${table} SET created_at=?,updated_at=?`, [
-      baseline.provenance.sqlTime,
-      baseline.provenance.sqlTime,
-    ]);
-  }
-  f.clock.set(new Date(baseline.provenance.clock));
-  const base = await serve(
-    t,
-    createApp(
-      { releaseId: "baseline-probe", sourceSha: baseline.sourceSha },
-      {
-        db: f.pool,
-        clock: f.clock,
-        seo: current,
-      },
-    ),
-  );
+async function assertHttpIdentity(base, site) {
   let responses = 0;
   for (const entry of baseline.cases) {
     for (const path of [entry.path, "/api/seo/render?path=" + encodeURIComponent(entry.path)]) {
@@ -153,17 +189,66 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
         const body = await response.text();
         if (method === "HEAD") assert.equal(body, "");
         else
-          assertViIdentity(entry.response, body, {
-            alternates: entry.approvedAlternates,
-            assetNames: headerControl.assetNames,
-            providerPreloads: true,
-          });
+          assertViIdentity(
+            entry.response,
+            withoutPublication(body, {
+              origin: baseline.site.origin,
+              path: entry.path,
+              published: site.localePublication.indexableLocales.includes("en"),
+              eligible: eligiblePaths.includes(entry.path),
+            }),
+            {
+              alternates: entry.approvedAlternates,
+              assetNames: headerControl.assetNames,
+              providerPreloads: true,
+            },
+          );
         responses++;
       }
     }
   }
+  return responses;
+}
+
+test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isolated DB", async (t) => {
+  assert.deepEqual(
+    baseline.cases.map(({ path }) => path).sort(),
+    [...eligiblePaths, ...ineligiblePaths].sort(),
+    "Independently declared publication paths must cover every HTTP control",
+  );
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  await migrateContent(f.pool, new URL("../content-migrations/", import.meta.url).pathname);
+  await seedContent(f.pool, baseline.seed);
+  for (const table of ["products", "posts"]) {
+    await f.pool.query(`UPDATE ${table} SET created_at=?,updated_at=?`, [
+      baseline.provenance.sqlTime,
+      baseline.provenance.sqlTime,
+    ]);
+  }
+  f.clock.set(new Date(baseline.provenance.clock));
+  const start = (site) =>
+    serve(
+      t,
+      createApp(
+        { releaseId: "baseline-probe", sourceSha: baseline.sourceSha },
+        { db: f.pool, clock: f.clock, seo: { ...current, site } },
+      ),
+    );
+  const withheldSite = {
+    ...current.site,
+    localePublication: { ...current.site.localePublication, indexableLocales: ["vi"] },
+  };
+  const base = await start(withheldSite);
+  const responses = await assertHttpIdentity(base, withheldSite);
   console.log(
     `PR2_VI_BASELINE_OK ${baseline.cases.length} paths; ${responses} GET/HEAD responses; both transports`,
+  );
+  const publishedSite = current.site;
+  assert.deepEqual(publishedSite.localePublication.readyStaticPaths.en, [...readyStaticPaths]);
+  const publishedBase = await start(publishedSite);
+  const publishedResponses = await assertHttpIdentity(publishedBase, publishedSite);
+  console.log(
+    `PR3_PUBLISHED_VI_BASELINE_OK ${baseline.cases.length} paths; ${publishedResponses} GET/HEAD responses; ${eligiblePaths.length} eligible, ${ineligiblePaths.length} excluded; both transports`,
   );
   let prefixedMisses = 0;
   for (const path of [
@@ -188,6 +273,26 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
           assertLocalizedMissing(expected.body, body, path);
           if (transport === "/en/unknown") {
             for (const changed of [
+              body.replace(
+                '<title data-seo="ssr">Page not found',
+                '<title data-seo="ssr">Wrong title',
+              ),
+              body.replace(
+                'property="og:title" content="Page not found',
+                'property="og:title" content="Wrong title',
+              ),
+              body.replace(
+                'name="twitter:title" content="Page not found',
+                'name="twitter:title" content="Wrong title',
+              ),
+              ...[
+                'name="description"',
+                'property="og:description"',
+                'name="twitter:description"',
+              ].map((attribute) =>
+                body.replace(`${attribute} content="`, `${attribute} content="Wrong description `),
+              ),
+              body.replace('name="description"', 'name="description" data-extra="unexpected"'),
               body.replace('<html lang="en">', '<html lang="vi">'),
               body.replace('id="root"', 'id="changed"'),
               body.replace(

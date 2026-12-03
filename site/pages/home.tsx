@@ -1,13 +1,13 @@
 // BiBi Studio's home page.
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 import { PageShell } from "@/components/page-shell";
 import { Reveal } from "@/components/brand/reveal";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { ContactBand } from "@/components/contact-cta";
 import { CatalogueCard } from "@/components/catalogue-card";
-import { tx } from "@/data/catalogue";
+import { useProductText } from "@/lib/catalogue-text";
 import { FilmStrip, Parallax, ScrollExpand, SplitWords } from "@/components/brand/motion";
 import { HeroSlides, type HeroSlide as Slide } from "@/components/brand/hero-slides";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
@@ -32,6 +32,7 @@ function CollectionTile({
   sizes: string;
 }) {
   const t = useSiteTranslation();
+  const tx = useProductText();
   return (
     <Link to="/collections/$slug" params={{ slug: c.slug }} className={`group block ${className}`}>
       <div className="overflow-hidden">
@@ -79,6 +80,9 @@ export default function HomePage(props: HomePageProps) {
 
 function HomeContent({ products }: HomePageProps) {
   const t = useSiteTranslation();
+  const productText = useProductText();
+  const tx = productText;
+  const { language } = useSiteI18n();
   const { productTypes, collections } = useTaxonomy();
   // A collection the admin has hidden is undefined here, and its tile or section is left out.
   const find = (id: string) => collections.find((c) => c.id === id);
@@ -376,7 +380,7 @@ function HomeContent({ products }: HomePageProps) {
                     </span>
                     <span>
                       <span className="block font-display text-2xl leading-tight">
-                        {text(o.label)}
+                        {text(o.label, language)}
                       </span>
                       <span className="mt-1 block text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
                         {n
@@ -420,11 +424,11 @@ function HomeContent({ products }: HomePageProps) {
                     coverRatio="4/5"
                     sizes="(min-width: 1024px) 22vw, (min-width: 640px) 38vw, 70vw"
                     src={p.images[1]}
-                    alt={t("homePage.photos.alt", { name: tx(p.name) })}
+                    alt={t("homePage.photos.alt", { name: productText(p.name) })}
                     loading="lazy"
                     className="aspect-[4/5] w-full object-cover transition duration-1000 ease-out group-hover:scale-[1.05]"
                   />
-                  <span className="mt-3 block font-display text-xl">{tx(p.name)}</span>
+                  <span className="mt-3 block font-display text-xl">{productText(p.name)}</span>
                 </Link>
               </Reveal>
             ))}

@@ -1,6 +1,10 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { defineMessages, materializeSiteMessages } from "../src/platform/site-contract.ts";
+import {
+  defineMessages,
+  materializeSiteMessages,
+  localizedSiteSeo,
+} from "../src/platform/site-contract.ts";
 import {
   foundationSnapshotMessages,
   seoSnapshotMessages,
@@ -24,26 +28,27 @@ export function renderRobots(source, origin) {
 /** @returns {import("../backend/src/seo/model.ts").SeoSite} */
 export function makeSeoSite(siteConfig, messages, imageOverrides, bundle) {
   const texts = defineMessages(messages);
-  const staticPagesFor = (texts) =>
+  const seo = localizedSiteSeo(siteConfig, siteConfig.defaultLocale);
+  const staticPagesFor = (texts, localized = seo) =>
     Object.fromEntries(
       Object.entries(STATIC_SEO_KEYS).map(([path, [title, description]]) => [
         path,
         {
           title: texts[title],
           description: texts[description],
-          ...(siteConfig.seo.pageImages?.[path] ? { image: siteConfig.seo.pageImages[path] } : {}),
+          ...(localized.pageImages[path] ? { image: localized.pageImages[path] } : {}),
         },
       ]),
     );
   return structuredClone({
     origin: siteConfig.url,
     name: siteConfig.name,
-    description: siteConfig.seo.description,
+    description: seo.description,
     locale: siteConfig.defaultLocale,
     titleSuffix: siteConfig.seo.titleSuffix,
     messages: foundationSnapshotMessages(texts),
     ...(siteConfig.seo.logo ? { logo: siteConfig.seo.logo } : {}),
-    ...(siteConfig.seo.ogImage ? { ogImage: siteConfig.seo.ogImage } : {}),
+    ...(seo.ogImage ? { ogImage: seo.ogImage } : {}),
     contactPoint: {
       "@type": "ContactPoint",
       telephone: siteConfig.contact.phoneInternational ?? siteConfig.contact.phone,
@@ -56,7 +61,7 @@ export function makeSeoSite(siteConfig, messages, imageOverrides, bundle) {
       ? { googleSiteVerification: siteConfig.seo.googleSiteVerification }
       : {}),
     staticPages: staticPagesFor(texts),
-    notFound: { title: texts["notFound.metaTitle"], description: siteConfig.seo.description },
+    notFound: { title: texts["notFound.metaTitle"], description: seo.description },
     imageOverrides,
     foundationLocales: {
       defaultLocale: siteConfig.defaultLocale,
@@ -66,6 +71,7 @@ export function makeSeoSite(siteConfig, messages, imageOverrides, bundle) {
       ? {
           localeVariants: Object.fromEntries(
             siteConfig.locales.map((locale) => {
+              const localized = localizedSiteSeo(siteConfig, locale);
               const effective =
                 locale === siteConfig.defaultLocale
                   ? texts
@@ -74,12 +80,14 @@ export function makeSeoSite(siteConfig, messages, imageOverrides, bundle) {
                 locale,
                 {
                   locale,
+                  description: localized.description,
+                  ...(localized.ogImage ? { ogImage: localized.ogImage } : {}),
                   ogLocale: SEO_OG_LOCALES[locale] ?? locale.replaceAll("-", "_"),
                   messages: seoSnapshotMessages(effective, STATIC_SEO_KEYS),
-                  staticPages: staticPagesFor(effective),
+                  staticPages: staticPagesFor(effective, localized),
                   notFound: {
                     title: effective["notFound.metaTitle"],
-                    description: siteConfig.seo.description,
+                    description: localized.description,
                   },
                 },
               ];

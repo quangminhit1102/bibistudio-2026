@@ -11,10 +11,14 @@ export type SocialLink = {
   href: string;
   /** Text shown beside the label in contact lists; defaults to the label. */
   display?: string;
+  /** Locale-specific display text; missing or blank values fall back to display, then label. */
+  displayTranslations?: Record<string, string>;
 };
 export type SiteLocation = {
   name: string;
+  nameTranslations?: Record<string, string>;
   address: string;
+  addressTranslations?: Record<string, string>;
   lat: number;
   lng: number;
   /** Free-text place query used to build map links. */
@@ -45,6 +49,7 @@ export type SiteConfig = {
   url: string;
   locales: string[];
   defaultLocale: string;
+  i18n?: { autoDetect?: { enabled: boolean; fallbackLocale: string } };
   contact: {
     phone: string;
     phoneDisplay: string;
@@ -60,16 +65,44 @@ export type SiteConfig = {
     indexableLocales?: readonly string[];
     titleSuffix: string;
     description: string;
+    descriptionTranslations?: Record<string, string>;
     /** Public paths, resolved against `url`. */
     logo?: string;
-    ogImage?: string | ShareImage;
-    pageImages?: Partial<Record<StaticPath, string | ShareImage>>;
+    ogImage?: string | LocalizedShareImage;
+    pageImages?: Partial<Record<StaticPath, string | LocalizedShareImage>>;
     googleSiteVerification?: string;
   };
   fonts: { href: string }[];
   preconnect?: { href: string; crossOrigin?: boolean }[];
   admin: { title: string; modules: AdminModuleId[] };
 };
+
+type LocalizedShareImage = ShareImage & { altTranslations?: Record<string, string> };
+
+export function localizedSiteSeo(
+  config: Pick<SiteConfig, "seo" | "defaultLocale">,
+  locale: string,
+) {
+  const text = (fallback: string, translations?: Record<string, string>) => {
+    const value = locale === config.defaultLocale ? undefined : translations?.[locale];
+    return typeof value === "string" && value.trim() ? value : fallback;
+  };
+  const image = (
+    value: string | LocalizedShareImage | undefined,
+  ): string | ShareImage | undefined => {
+    if (!value || typeof value === "string") return value;
+    const { altTranslations, ...original } = value;
+    const alt = text(original.alt ?? "", altTranslations);
+    return { ...original, ...(original.alt !== undefined || alt ? { alt } : {}) };
+  };
+  return {
+    description: text(config.seo.description, config.seo.descriptionTranslations),
+    ogImage: image(config.seo.ogImage),
+    pageImages: Object.fromEntries(
+      Object.entries(config.seo.pageImages ?? {}).map(([path, value]) => [path, image(value)]),
+    ) as Partial<Record<StaticPath, string | ShareImage>>,
+  };
+}
 
 function fail(field: string, reason: string): never {
   throw new Error(`Invalid site config: ${field} ${reason}`);
@@ -103,6 +136,9 @@ export function defineSite(config: SiteConfig): SiteConfig {
   if (!config.locales.includes(config.defaultLocale))
     fail("defaultLocale", "must be one of locales");
   indexableLocalesFor(config);
+  const detection = config.i18n?.autoDetect;
+  if (detection && !config.locales.includes(detection.fallbackLocale))
+    fail("i18n.autoDetect.fallbackLocale", "must be one of locales");
   return deepFreeze(structuredClone({ ...config, url: origin(config.url) }));
 }
 
@@ -135,7 +171,11 @@ export type ProductAttribute =
 export type SelectAttribute = Extract<ProductAttribute, { type: "select" }>;
 
 /** `layout: "feature"` opens the page with a full-width image beside the title. */
-export type CollectionPageConfig = { layout?: "feature"; quote?: string; themes?: string[] };
+export type CollectionPageConfig = {
+  layout?: "feature";
+  quote?: string | Localized;
+  themes?: (string | Localized)[];
+};
 
 export type CatalogueConfig = {
   /** Product attributes in display order. */

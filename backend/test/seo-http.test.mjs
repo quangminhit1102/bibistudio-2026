@@ -36,6 +36,32 @@ const bodyOf = (html) => html.slice(html.indexOf("<body"));
 const documentOf = (html) => new JSDOM(html).window.document;
 const endpoint = (base, path) => base + "/api/seo/render?path=" + encodeURIComponent(path);
 
+test("EN blog uses VI site-owned fallback description and share alt on both transports", async (t) => {
+  const f = await createSeoFixture(t, { postCount: 12 });
+  const site = localizedSeoSite(f.site, true);
+  site.description = "VI site fallback";
+  site.ogImage = { url: "/share.jpg", alt: "VI share alt" };
+  site.localeVariants.en.description = "EN site fallback";
+  site.localeVariants.en.ogImage = { url: "/share.jpg", alt: "EN share alt" };
+  site.staticPages["/blog"].description = "";
+  site.localeVariants.en.staticPages["/blog"].description = "";
+  await f.pool.query("UPDATE posts SET excerpt='',seo_description=''");
+  const base = await serve(t, createApp(release, appOptions(f, { seo: { shell, site } })));
+  for (const path of ["/en/blog", "/en/blog?page=2", "/en/blog/post-000"]) {
+    for (const target of [path, endpoint("", path)]) {
+      const get = await rawRequest(base, target);
+      assert.equal(get.status, 200);
+      const doc = documentOf(get.body);
+      assert.equal(doc.querySelector('meta[name="description"]').content, "VI site fallback");
+      if (!path.includes("post-000"))
+        assert.equal(doc.querySelector('meta[property="og:image:alt"]').content, "VI share alt");
+      const head = await rawRequest(base, target, "HEAD");
+      assert.equal(head.status, get.status);
+      assert.equal(head.headers["content-length"], get.headers["content-length"]);
+    }
+  }
+});
+
 test("HTML language rewriting never edits a lang= token inside another attribute", () => {
   for (const attributes of [
     'data-token=\' lang="vi" \' lang="vi"',

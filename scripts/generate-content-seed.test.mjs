@@ -58,6 +58,33 @@ const catalogue = `const productTypes=[
 const collections=[{slug:'motivation',name:{vi:'Động lực',en:'Motivation'},tagline:{vi:'Lời nhắc'},intro:{vi:'Giới thiệu'},image:assetUrl(main.url)}];
 const products=[p('test-notebook','Sổ','Notebook','notebook','motivation','Mô tả','Desc',['/a.webp','/b.webp'],true,'womens-day-83')];`;
 
+test("product English image alternatives are literal, optional and independent of Vietnamese", () => {
+  const withAlt = catalogue.replace(
+    "true,'womens-day-83')",
+    "true,'womens-day-83','Notebook with a blue illustrated cover')",
+  );
+  const product = buildContentSeed(withAlt, blog).products[0];
+  assert.equal(product.imageAltEn, "Notebook with a blue illustrated cover");
+  assert.equal(product.imageAltVi, "Sổ — sản phẩm BiBi Studio");
+  assert.equal(
+    buildContentSeed(withAlt.replace("'womens-day-83'", "undefined"), blog).products[0].occasion,
+    null,
+  );
+  assert.equal(
+    buildContentSeed(withAlt.replace("'Notebook with a blue illustrated cover'", "''"), blog)
+      .products[0].imageAltEn,
+    "Notebook",
+  );
+  assert.throws(
+    () =>
+      buildContentSeed(
+        withAlt.replace("'Notebook with a blue illustrated cover'", "runtime()"),
+        blog,
+      ),
+    /string/i,
+  );
+});
+
 test("seed and image overrides agree on product parsing and reject unsupported sources", () => {
   const source = catalogue.replace("assetUrl(main.url)", "'/collection.webp'");
   const seed = buildContentSeed(source, blog);
@@ -108,7 +135,7 @@ test("buildContentSeed converts ContentBlock[] to HTML and maps categories/produ
   assert.equal(result.products[0].occasion, "womens-day-83");
   assert.equal(result.products[0].sortOrder, 1);
   assert.equal(result.products[0].imageAltVi, "Sổ — sản phẩm BiBi Studio");
-  assert.equal(result.products[0].imageAltEn, "Notebook — a BiBi Studio paper good");
+  assert.equal(result.products[0].imageAltEn, "Notebook");
   assert.equal(result.products[0].dimensions, null);
   assert.equal(result.products[0].materialVi, null);
   assert.equal(result.products[0].materialEn, null);

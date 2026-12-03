@@ -47,19 +47,20 @@ releases have no public handler. Both transports return
 `X-Bibi-SEO-Release`. The direct API readiness probe and subsequent root health
 check need no tool changes; production acceptance must still verify LiteSpeed.
 
-### Locale-aware runtime sitemap (PR 2)
+### Locale-aware runtime sitemap (PR 2 infrastructure, PR 3 publication)
 
-PR 2 ships bilingual-capable infrastructure, not an approved English indexing
-release. Minh's decisions are: keep production EN noindex until PR 3; qualify
-static pages by raw EN SEO title/description and products by raw EN name/long
-description; use `vi_VN` plus page-level `inLanguage`; never advertise EN blog
-copies; permit only the fifth-content-migration allowlist change in
+PR 3 enables `seo.indexableLocales: ["vi", "en"]` for BiBi through the existing
+publication gate. This is source configuration, not a hosting activation or
+translation-approval receipt. PR 2 provided the infrastructure. Readiness still
+requires raw EN SEO title/description for static pages and raw EN name/long
+description for products. Use `vi_VN` plus page-level `inLanguage`; never advertise EN blog
+copies; retain only the fifth-content-migration allowlist change in
 `ops/content-metadata.cjs`. Organization/Product/BreadcrumbList nodes do not gain
 `inLanguage`; Organization identity stays identical across locales.
 
 The explicit manual acceptance gate is `node scripts/check.mjs e2e i18n`.
-It builds separate withheld/published test artifacts (test-only copy and
-publication configuration), edits/reads a real isolated EN product, compares
+It checks the actual published configuration and a separate explicitly withheld
+test artifact, edits/reads a real isolated EN product, compares
 both GET/HEAD render transports, no-JS and hydrated heads with sitemap output,
 and checks a one-locale blank artifact. Its fixture artifacts/receipt live in
 ignored `.releases/i18n-*` paths. It is not added to CI or the default suite
@@ -67,11 +68,20 @@ registry. `npm run check`, blank-site, the frozen VI HTTP/header identity gate
 and `docs/i18n-visual.md` remain separate acceptance requirements. Keep final
 screenshots, raw captures, comparison and source/artifact/migration/config
 hashes outside git. Local acceptance does not close the hosted owner receipt,
-migrate production, approve translations, enable the switcher or activate EN.
+migrate production, approve translations or activate hosting. The explicit
+switcher and BiBi's client-only first-visit detection are enabled in source.
+
+The same manual suite seeds live-only complete/partial/empty/whitespace records,
+Unicode slugs and a legacy type/product collision in a fresh isolated database.
+It compares visible field fallback separately from raw SEO readiness, concurrent
+cold responses, client history/races and unavailable/missing content. The blank
+artifact is exercised with an English browser and webdriver disabled: no English
+dictionary/module/request, option, discovery, detection or saved preference.
+No optional collection prose or default-brand content is required by core tests.
 
 The runtime sitemap uses the same `indexableLocales` publication gate and raw
-availability policy as page heads. Production remains VI-only until PR 3 owner
-approval. Enabling EN publication alone does not qualify untranslated pages:
+availability policy as page heads. The blank site remains single-locale.
+Enabling EN publication alone does not qualify untranslated pages:
 static routes need raw EN SEO title/description; products need raw EN name and
 long description (SEO overrides or short copy alone do not qualify). Type SEO
 uses raw EN plural/tagline; collections use EN name/intro. Draft products,

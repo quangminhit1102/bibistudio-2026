@@ -37,7 +37,9 @@ describe("foundation snapshot message projection", () => {
   });
   it("shares the static SEO key map and exports only locale publication facts", () => {
     expect(model.STATIC_SEO_KEYS["/about"]).toEqual(["about.title", "about.description"]);
-    expect(localePublication.indexableLocales).toEqual([site.defaultLocale]);
+    expect(localePublication.indexableLocales).toEqual(
+      site.seo.indexableLocales ?? [site.defaultLocale],
+    );
     expect(localePublication.readyStaticPaths[site.defaultLocale]).toContain("/about");
     expect(JSON.stringify(localePublication)).not.toContain("about.title");
   });

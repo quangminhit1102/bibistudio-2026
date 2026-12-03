@@ -30,7 +30,7 @@ const seoSite = getSeoSite(ctx);
 const messages = await loadLocaleResources(site.defaultLocale);
 
 it.runIf(site.locales.includes("en"))(
-  "EN route heads use self-canonical policy and remain noindex before publication",
+  "EN route heads honor configured publication while blog and missing routes stay noindex",
   async () => {
     const enCache = createLocaleCache(async () => messages);
     await enCache.get("en");
@@ -50,7 +50,14 @@ it.runIf(site.locales.includes("en"))(
         match: { context: { locale: "en", localeCache: enCache } },
         params: { locale: "en", slug: "missing" },
       } as never);
-      expect(result?.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
+      const rawPath = path.replace(/^\/en(?=\/|$)/, "") || "/";
+      const indexable =
+        path !== "/blog" &&
+        localePublication.indexableLocales.includes("en") &&
+        localePublication.readyStaticPaths.en?.some((readyPath) => readyPath === rawPath);
+      const robots = { name: "robots", content: "noindex, follow" };
+      if (indexable) expect(result?.meta).not.toContainEqual(robots);
+      else expect(result?.meta).toContainEqual(robots);
       expect(result?.links?.find((link) => link.rel === "canonical")?.href).toBe(site.url + path);
     }
   },

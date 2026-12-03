@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mailHref, mapLinks, socialLink, telHref } from "@/lib/site-contact";
+import { mailHref, mapLinks, siteLocation, socialLink, telHref } from "@/lib/site-contact";
 import { defineSite } from "@/platform/site-contract";
 
 const bare = defineSite({
@@ -29,6 +29,38 @@ const full = defineSite({
 });
 
 describe("site contact helpers", () => {
+  it("selects an optional localized address without changing place queries or the source", () => {
+    const localized = {
+      ...full,
+      contact: {
+        ...full.contact,
+        location: {
+          ...full.contact.location!,
+          addressTranslations: { en: "English address", de: "  " },
+          nameTranslations: { en: "English place", de: "  " },
+        },
+      },
+    };
+    const before = structuredClone(localized);
+    for (const [locale, address] of [
+      ["en", "English address"],
+      ["vi", "1 Main St"],
+      ["fr", "1 Main St"],
+      ["de", "1 Main St"],
+      ["constructor", "1 Main St"],
+      [undefined, "1 Main St"],
+    ]) {
+      expect(siteLocation(localized, locale)?.address).toBe(address);
+      expect(siteLocation(localized, locale)?.name).toBe(
+        locale === "en" ? "English place" : "Shop",
+      );
+      expect(siteLocation(localized, locale)?.maps).toBe(siteLocation(full)?.maps);
+    }
+    expect(localized).toEqual(before);
+    expect(siteLocation(bare, "en")).toBeUndefined();
+    expect(siteLocation(full, "en")?.address).toBe("1 Main St");
+  });
+
   it("builds tel and mailto links from the site contact", () => {
     expect(telHref(full)).toBe("tel:0900000000");
     expect(mailHref(full)).toBe("mailto:a@example.com");

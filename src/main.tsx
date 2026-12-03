@@ -4,6 +4,8 @@ import { RouterProvider } from "@tanstack/react-router";
 import { LocaleStartup } from "./components/locale-startup";
 
 import { createLocaleCache, bootstrapLocale } from "./lib/i18n";
+import { prepareLocaleVisit } from "./lib/first-visit-locale";
+import { site, localePublication } from "./platform/site";
 import "./styles.css";
 
 const localeCache = createLocaleCache();
@@ -24,8 +26,25 @@ if (!rootElement) {
   throw new Error("Root element #root was not found");
 }
 
-ReactDOM.createRoot(rootElement).render(
-  <StrictMode>
-    <LocaleStartup initialize={initialize} />
-  </StrictMode>,
-);
+async function start() {
+  const redirected = await prepareLocaleVisit(site, {
+    path: window.location.pathname + window.location.search + window.location.hash,
+    languages: navigator.languages,
+    userAgent: navigator.userAgent,
+    webdriver: navigator.webdriver,
+    basepath: import.meta.env.VITE_ROUTER_BASEPATH || "/",
+    publication: localePublication,
+    counterpart: async (path, locale) => {
+      const { resolveLocaleCounterpart } = await import("./lib/locale-counterpart");
+      return resolveLocaleCounterpart(path, locale, localePublication);
+    },
+    replace: (path) => window.location.replace(path),
+  });
+  if (redirected) return;
+  ReactDOM.createRoot(rootElement!).render(
+    <StrictMode>
+      <LocaleStartup initialize={initialize} />
+    </StrictMode>,
+  );
+}
+void start();

@@ -5,11 +5,12 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { CatalogueGrid } from "@/components/catalogue-card";
 import { ContactBand } from "@/components/contact-cta";
-import { getAllProducts, tx, type Product } from "@/data/catalogue";
+import { getAllProducts, type Product } from "@/data/catalogue";
+import { useProductText } from "@/lib/catalogue-text";
 import { loadTaxonomy, useTaxonomy, taxonomy } from "@/lib/catalogue-taxonomy";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 
 import { staticHead } from "@/lib/seo";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
@@ -61,6 +62,8 @@ function ProductsPage() {
 }
 
 function ProductsContent() {
+  const tx = useProductText();
+  const { language } = useSiteI18n();
   const t = useSiteTranslation();
   const sorts: { id: Sort; label: string }[] = [
     { id: "newest", label: t("products.sortNewest") },
@@ -107,10 +110,10 @@ function ProductsContent() {
     );
     if (sort === "newest") return [...list].reverse();
     if (sort === "name")
-      return [...list].sort((a, b) => tx(a.name).localeCompare(tx(b.name), "vi"));
+      return [...list].sort((a, b) => tx(a.name).localeCompare(tx(b.name), language));
     const order: string[] = collections.map((c) => c.id);
     return [...list].sort((a, b) => order.indexOf(a.collection) - order.indexOf(b.collection));
-  }, [products, collections, type, col, q, sort]);
+  }, [products, collections, type, col, q, sort, tx, language]);
 
   useEffect(() => setLimit(PAGE), [type, col, q, sort]);
   useEffect(() => {

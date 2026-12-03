@@ -2,6 +2,9 @@ import type { SiteConfig, SiteLocation, SocialLink } from "@/platform/site-contr
 
 type WithContact = Pick<SiteConfig, "contact">;
 
+export const contactText = (translated: unknown, fallback: string): string =>
+  typeof translated === "string" && translated.trim() ? translated : fallback;
+
 export const telHref = (site: WithContact): string => `tel:${site.contact.phone}`;
 
 export const mailHref = (site: WithContact): string => `mailto:${site.contact.email}`;
@@ -18,7 +21,14 @@ export function mapLinks(location: SiteLocation) {
   };
 }
 
-export function siteLocation(site: WithContact) {
+export function siteLocation(site: WithContact, locale?: string) {
   const location = site.contact.location;
-  return location ? { ...location, ...mapLinks(location) } : undefined;
+  if (!location) return undefined;
+  const translated = locale ? location.addressTranslations?.[locale] : undefined;
+  return {
+    ...location,
+    name: contactText(locale ? location.nameTranslations?.[locale] : undefined, location.name),
+    address: contactText(translated, location.address),
+    ...mapLinks(location),
+  };
 }

@@ -1,5 +1,49 @@
 # Vietnamese output baseline
 
+## PR 3 identity contract
+
+The separate [PR3 frozen baseline and exact selector/publication contract](../tests/fixtures/i18n-translations/README.md)
+pins merged main `35158f9`. Use `--approved-pr3 true` for its opt-in capture and
+comparison; the PR2 mode and fixtures below are unchanged. Task 1 establishes
+the contract only: it does not enable the switcher or publish English.
+
+Task 11 enables deliberate switching; Task 11a enables BiBi's client-only first-visit
+detection; Task 12 publishes eligible English pages through `indexableLocales`.
+Automatic replacement requires a successful preference write/read-back; blocked
+storage stays on the default-locale page, so reloading cannot override explicit
+VI. The broad automation matcher intentionally favors staying put (for example
+Cubot phone names and human Zalo in-app browsers can match). Client visitor
+tracking mounts only once, on the final page. Server access logs still contain
+both document requests after replacement, with an internal same-origin referrer
+on the localized request; do not interpret those raw hits as two client visits.
+Final PR3 comparisons use `--pr3-publication published`. Visual control and candidate contexts
+must pin `locale: "vi-VN"` (the harness already does so); captures now record
+`localeProvenance` (browser locale and fresh-context preference) outside the
+immutable `environment` object. Its equality check remains strict. Do not simulate a human English
+browser in the VI baseline harness or change its storage midway through a capture.
+Only the isolated i18n E2E human-visit fixtures override `navigator.webdriver`.
+
+`capture --locale en` explicitly selects a configured locale, prefixes the same
+ten routes (including the VI-only blog mirrors), and uses site-owned dictionary
+labels for menu/search/gallery interactions. Omitting it preserves the default
+VI route/state matrix. `localeProvenance.routeLocale` records this selection;
+the browser stays `vi-VN` in a fresh context. English capture is layout evidence,
+not a VI pixel comparison or approval of blog translation/publication.
+
+The approved Task 14 transport declaration is `docs/i18n-transport-assets.json`.
+Pass `compare --approved-pr3 true --pr3-publication published
+--transport-declaration docs/i18n-transport-assets.json` along with the original
+capture/identity/error-control arguments. Its canonical digest is pinned in the
+comparator: it authorizes only the observed original-main and `d54cc8f` producer
+pair, not future builds. Both release and Vite manifests, source SHAs and every
+referenced producer file are verified before comparison. Full raw transport-tag
+sequences (after exact origin-to-path replacement only) must match each declared
+state, preserving order, attributes, names, hashes and duplicates. Missing/extra
+tags, unrelated renames, altered attributes/order or producer bytes fail closed.
+Metadata nodes, publication clusters, response, DOM, geometry, pixel and selector
+rules are unchanged. Do not regenerate this declaration to bless another build;
+any new producer pair requires explicit review and approval.
+
 ## PR 2 final acceptance
 
 Capture fresh main and candidate runs for all ten `SEO_ROUTES`, both 412×823 and
@@ -22,7 +66,8 @@ to the contiguous route-head JSON-LD script prefix immediately inside the exact
 serialization and all remaining DOM bytes stay literal; nested, later or
 attributed scripts do not qualify. The entire prefix must be old or fully
 upgraded, never mixed. Organization/Product/BreadcrumbList remain unchanged.
-Production has no EN alternates because publication remains VI-only. This mode
+The PR2 withheld control has no EN alternates. Published PR3 candidates require
+the separate exact publication delta mode, not this PR2-only mode. This mode
 is recorded in `comparison.json`; it does not rewrite the archived evidence.
 Retain the existing narrowly declared asset identities/removals separately;
 do not turn them into a head/schema-byte exception.
@@ -34,6 +79,16 @@ isolated databases from exactly that input. The command rejects any other seed
 difference, preserves each packaged `artifactSeedSha256`, and records the
 actual input path/hash and `seedCompatibility`. This is not permission to edit
 content, stock, images or provenance, nor to relabel a PR 1 artifact as PR 2.
+
+For PR3 only, `fixture --approved-pr3 true` accepts English seed edits when both
+the shared input and packaged seed retain the frozen non-English projection hash
+`a43c9820bd0f17a0ed45983b74d48020573a1ca958c7f9486141d9f8d496ea7a`.
+Only the eight declared product EN fields and `translations.en` on types/collections
+are omitted from that projection. All other fields, array order and unknown keys
+remain protected, including unknown keys ending in `En`. Both projection hashes,
+both complete seed hashes and `seedCompatibility: "pr3-en-only"` are recorded.
+Use the exact frozen shared seed for the VI DB and its fixture identity. This
+does not change the immutable environment, pixel, DOM, head or selector rules.
 
 Before approval retain a receipt binding clean source HEAD, packaged manifest
 and file hashes, migration checksums, production and test publication configs,
