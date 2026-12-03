@@ -16,7 +16,7 @@ test("virtual publication metadata exposes readiness without inactive English te
   assert.doesNotMatch(code, /\"nav\.home\"|\"about\.title\"/);
 });
 
-test("pre-JSON transform materializes EN fallback/constants, watches VI, and never changes source", async () => {
+test("pre-JSON transform materializes EN/constants, watches VI, and never changes source", async () => {
   const plugin = siteLocalesPlugin({ siteDir: "site" });
   assert.equal(plugin.enforce, "pre");
   await plugin.configResolved({ root: process.cwd() });
@@ -31,7 +31,7 @@ test("pre-JSON transform materializes EN fallback/constants, watches VI, and nev
   const actual = JSON.parse(transformed.code);
   assert.equal(actual["nav.home"], "Home");
   assert.equal(actual["header.home"], "BiBi Studio — Home");
-  assert.equal(actual["gallery.image"], (await loadSiteMessages())["gallery.image"]);
+  assert.equal(actual["gallery.image"], "Image {number}");
   assert.ok(watched.includes(resolve("site/locales/vi.json")));
   assert.equal(await readFile(id, "utf8"), original);
   assert.equal(await plugin.transform.call({}, "invalid", resolve("unrelated.json")), null);

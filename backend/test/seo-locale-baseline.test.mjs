@@ -106,7 +106,24 @@ function assertLocalizedMissing(before, after, path) {
     assert.equal(doc.querySelector('meta[property="og:locale"]').content, "en_US");
     assert.equal(doc.querySelector('meta[name="robots"]').content, "noindex, follow");
     assert.equal(doc.querySelectorAll("link[hreflang]").length, 0);
+    const englishTitle = `${path === "/blog/missing" ? "Article not found" : "Page not found"}${baseline.site.titleSuffix}`;
+    const originalTitle = original.window.document.title;
+    assert.equal(doc.title, englishTitle);
+    assert.equal(doc.querySelector('meta[property="og:title"]').content, englishTitle);
+    assert.equal(doc.querySelector('meta[name="twitter:title"]').content, englishTitle);
     const normalized = after
+      .replace(
+        `<title data-seo="ssr">${englishTitle}</title>`,
+        `<title data-seo="ssr">${originalTitle}</title>`,
+      )
+      .replace(
+        `property="og:title" content="${englishTitle}"`,
+        `property="og:title" content="${originalTitle}"`,
+      )
+      .replace(
+        `name="twitter:title" content="${englishTitle}"`,
+        `name="twitter:title" content="${originalTitle}"`,
+      )
       .replace('<html lang="en">', '<html lang="vi">')
       .replace(
         `<link data-seo="ssr" rel="canonical" href="${canonical}">`,
@@ -223,6 +240,18 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
           assertLocalizedMissing(expected.body, body, path);
           if (transport === "/en/unknown") {
             for (const changed of [
+              body.replace(
+                '<title data-seo="ssr">Page not found',
+                '<title data-seo="ssr">Wrong title',
+              ),
+              body.replace(
+                'property="og:title" content="Page not found',
+                'property="og:title" content="Wrong title',
+              ),
+              body.replace(
+                'name="twitter:title" content="Page not found',
+                'name="twitter:title" content="Wrong title',
+              ),
               body.replace('<html lang="en">', '<html lang="vi">'),
               body.replace('id="root"', 'id="changed"'),
               body.replace(

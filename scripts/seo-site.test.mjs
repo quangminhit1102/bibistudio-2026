@@ -19,9 +19,15 @@ test("snapshot variants separate localized display from raw SEO eligibility and 
   assert.equal(snapshot.localeVariants.en.ogLocale, "en_US");
   assert.equal(
     snapshot.localeVariants.en.staticPages["/about"].title,
-    snapshot.staticPages["/about"].title,
+    `About ${snapshot.name} — Touch your heart`,
   );
-  assert.equal(snapshot.localePublication.readyStaticPaths.en.includes("/about"), false);
+  assert.deepEqual([...snapshot.localePublication.readyStaticPaths.en].sort(), [
+    "/",
+    "/about",
+    "/collections",
+    "/contact",
+    "/products",
+  ]);
   assert.equal(Object.hasOwn(snapshot.localeVariants.en.messages, "homePage.hero.line1"), false);
   const config = await loadSiteConfig("site");
   const messages = await loadSiteMessages("site");
