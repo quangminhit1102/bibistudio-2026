@@ -22,6 +22,93 @@ const post = () => ({
   },
 });
 
+test("validator rejects textless bodies and blank titles but accepts durable media", async () => {
+  const { validateEnglishContent } = await import("./generate-content-translations.mjs");
+  for (const html of [
+    "<p><br></p>",
+    "<p>&nbsp;&#160;&#xA0;</p>",
+    '<p title=">"><br></p>',
+    "<script>alert(1)</script><!-- hidden -->",
+  ]) {
+    const p = post();
+    p.fields.contentEn = JSON.stringify({ format: "html-v1", html });
+    assert.throws(() => validateEnglishContent({ ...empty(), posts: [p] }), /English content/);
+  }
+  const p = post();
+  p.fields.titleEn = " \n";
+  assert.throws(() => validateEnglishContent({ ...empty(), posts: [p] }), /English content/);
+  p.fields.titleEn = "A photo";
+  p.fields.contentEn = JSON.stringify({
+    format: "html-v1",
+    html: '<p><img data-media-id="photo" alt="" src="bibi-media:photo"></p>',
+  });
+  assert.doesNotThrow(() => validateEnglishContent({ ...empty(), posts: [p] }));
+});
+
+test("TEXT columns enforce UTF-8 bytes, not JavaScript character counts", async () => {
+  const { validateEnglishContent } = await import("./generate-content-translations.mjs");
+  const p = post();
+  p.fields.excerptEn = "é".repeat(32767) + "a";
+  assert.doesNotThrow(() => validateEnglishContent({ ...empty(), posts: [p] }));
+  p.fields.excerptEn += "é";
+  assert.throws(() => validateEnglishContent({ ...empty(), posts: [p] }), /English content/);
+  const product = {
+    slug: "paper",
+    sourceSha256: "c".repeat(64),
+    fields: {
+      nameEn: "Paper",
+      shortDescriptionEn: "",
+      descriptionEn: "",
+      materialEn: "",
+      formatEn: "",
+      imageAltEn: "",
+      seoTitleEn: "",
+      seoDescriptionEn: "",
+    },
+  };
+  for (const key of ["shortDescriptionEn", "descriptionEn"]) {
+    product.fields[key] = "é".repeat(32767) + "a";
+    assert.doesNotThrow(() => validateEnglishContent({ ...empty(), products: [product] }));
+    product.fields[key] += "é";
+    assert.throws(
+      () => validateEnglishContent({ ...empty(), products: [product] }),
+      /English content/,
+    );
+    product.fields[key] = "";
+  }
+});
+
+test("generator rejects unsafe, empty, untitled and noncanonical bodies before writing", async (t) => {
+  const { writeEnglishContent } = await import("./generate-content-translations.mjs");
+  const directory = await mkdtemp(join(tmpdir(), "english-sanitizer-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await mkdir(join(directory, "site"));
+  const source = join(directory, "site/content-translations.en.json");
+  const output = join(directory, "backend/content-translations.en.json");
+  await writeFile(source, JSON.stringify({ ...empty(), posts: [post()] }));
+  await writeEnglishContent(directory, "site");
+  const original = await readFile(output, "utf8");
+  for (const [name, html] of [
+    ["script", "<p>Story.</p><script>alert(1)</script>"],
+    [
+      "onerror",
+      '<p>Story.</p><img data-media-id="photo" alt="" src="bibi-media:photo" onerror="alert(1)">',
+    ],
+    ["javascript link", '<p><a href="javascript:bad()">Story.</a></p>'],
+    ["empty", "<p><br></p>"],
+    ["blank title", "<p>Story.</p>"],
+    ["noncanonical", "<div>Story.</div>"],
+  ])
+    await t.test(name, async () => {
+      const p = post();
+      if (name === "blank title") p.fields.titleEn = " \n";
+      p.fields.contentEn = JSON.stringify({ format: "html-v1", html });
+      await writeFile(source, JSON.stringify({ ...empty(), posts: [p] }));
+      await assert.rejects(writeEnglishContent(directory, "site"), /English content|canonical/i);
+      assert.equal(await readFile(output, "utf8"), original);
+    });
+});
+
 test("validates raw payloads without filling optional English values or changing inputs", async () => {
   const { validateEnglishContent, englishSourceSha } =
     await import("./generate-content-translations.mjs");

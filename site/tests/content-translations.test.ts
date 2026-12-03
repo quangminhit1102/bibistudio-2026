@@ -20,6 +20,31 @@ const signature = (raw: string) => {
 };
 
 describe("reviewable English content", () => {
+  it("keeps reviewed meaning, US English and the khai giảng cultural gloss", () => {
+    const data = json("../content-translations.en.json");
+    const fields = data.products.find(
+      (p: { slug: string }) => p.slug === "do-what-you-love-notebook",
+    ).fields;
+    const description =
+      "Gold lettering on a smoky gray cover, finished with a soft teal ribbon, makes for a calm, quiet notebook. For the days you need a reminder to pursue what you love.";
+    expect(fields.descriptionEn).toBe(description);
+    expect(fields.shortDescriptionEn).toBe(description);
+    const study = data.posts.find(
+      (p: { slug: string }) => p.slug === "thiet-lap-goc-hoc-tap-truyen-cam-hung",
+    );
+    expect(study.fields.excerptEn).toBe(
+      "A tidy, well-lit desk that suits your style can make it easier to sit down and study every day. Here is a detailed guide to lighting, organization, and storage for your stationery.",
+    );
+    const pens = data.posts.find(
+      (p: { slug: string }) => p.slug === "cam-nang-chon-but-viet-cho-tung-nhu-cau",
+    );
+    expect(readRichContent(pens.fields.contentEn)).toContain("the most popular choice");
+    const school = data.posts.find(
+      (p: { slug: string }) => p.slug === "goi-qua-handmade-y-nghia-ngay-khai-giang",
+    );
+    expect(readRichContent(school.fields.contentEn)).toContain("khai giảng");
+    expect(readRichContent(school.fields.contentEn)).toContain("each September");
+  });
   it("contains the exact 74/11/3 live slug sets and unchanged reviewed product copy except the live-edited product", async () => {
     const { englishSourceSha, validateEnglishContent } =
       await import("../../backend/src/content/english-data");

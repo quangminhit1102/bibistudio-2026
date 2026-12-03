@@ -13,6 +13,28 @@ export const { validateEnglishContent, englishSourceSha } = await import(
     ).toString("base64")
 );
 
+const purifierUrl =
+  "data:text/javascript;base64," +
+  Buffer.from(
+    `
+import createDOMPurify from ${JSON.stringify(import.meta.resolve("dompurify"))};
+import { JSDOM } from ${JSON.stringify(import.meta.resolve("jsdom"))};
+export default createDOMPurify(new JSDOM("").window);
+`,
+  ).toString("base64");
+const richContent = ts
+  .transpileModule(
+    await readFile(
+      new URL("../src/features/admin/content/rich-content.ts", import.meta.url),
+      "utf8",
+    ),
+    { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+  )
+  .outputText.replace('from "dompurify"', `from "${purifierUrl}"`);
+const { readRichContent, writeRichContent } = await import(
+  "data:text/javascript;base64," + Buffer.from(richContent).toString("base64")
+);
+
 export async function writeEnglishContent(
   directory = root,
   siteDir = process.env.SITE_DIR ?? "site",
@@ -26,6 +48,11 @@ export async function writeEnglishContent(
     if (error.code !== "ENOENT") throw error;
   }
   validateEnglishContent(data);
+  for (const post of data.posts) {
+    const body = post.fields.contentEn;
+    if (body && writeRichContent(readRichContent(body)) !== body)
+      throw new Error(`English content body is not canonical sanitized html-v1: ${post.slug}`);
+  }
   const ordered = { schema: 1 };
   for (const group of ["products", "posts", "categories"])
     ordered[group] = [...data[group]].sort((a, b) =>

@@ -24,6 +24,7 @@ const inputFiles = [
   "backend/content-translations.en.json",
   "backend/src/content/english-data.ts",
   "scripts/generate-content-translations.mjs",
+  "src/features/admin/content/rich-content.ts",
 ];
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const own = (object, key) => Object.hasOwn(object, key);
