@@ -39,6 +39,22 @@ test("admin English inputs remain optional, strict, bounded and cannot replace r
   assert.equal(created.status, 201);
   const post = await created.json();
   assert.equal(post.titleEn, "English");
+  for (const excerpt of ["a".repeat(100000), "ế".repeat(21846)]) {
+    assert.equal(
+      (await write("/posts", "POST", { ...input, slug: "oversize-vi-excerpt", excerpt })).status,
+      400,
+    );
+    assert.equal(
+      (await write(`/posts/${post.id}`, "PUT", { revision: post.revision, excerpt })).status,
+      400,
+    );
+  }
+  const boundedExcerpt = await write("/posts", "POST", {
+    ...input,
+    slug: "bounded-vi-excerpt",
+    excerpt: "ế".repeat(21845),
+  });
+  assert.equal(boundedExcerpt.status, 201);
   const large = await write("/posts", "POST", {
     ...input,
     slug: "large-bilingual",

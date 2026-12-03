@@ -1,7 +1,7 @@
 export function visibleText(value: unknown): boolean {
   return (
     typeof value === "string" &&
-    Boolean(value.replace(/[\s\p{Cf}\u115f\u1160\u3164\u2800\uffa0]/gu, ""))
+    Boolean(value.replace(/[\s\p{Cc}\p{Cf}\u115f\u1160\u3164\u2800\uffa0]/gu, ""))
   );
 }
 
@@ -9,7 +9,7 @@ export function meaningfulHtml(html: string): boolean {
   const sanitized = html
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
     .replace(
-      /<(script|style|template|iframe|title|svg|math|noembed|noframes|noscript|audio|video|head|foreignobject|annotation-xml|desc|mi|mn|mo|ms|mtext|selectedcontent|xmp|plaintext|select|object)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,
+      /<(script|style|template|iframe|title|svg|math|noembed|noframes|noscript|audio|video|head|foreignobject|annotation-xml|desc|mi|mn|mo|ms|mtext|selectedcontent|xmp|plaintext|select|object)\b[^>]*(?:>|$)[\s\S]*?(?:<\/\1\s*>|$)/gi,
       "",
     );
   const tags = /<(?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:>|$)/g;

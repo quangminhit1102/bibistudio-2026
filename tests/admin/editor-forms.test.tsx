@@ -9,6 +9,7 @@ import { categoryConfig, productConfig } from "../../src/features/admin/products
 import { RecordForm } from "../../src/features/admin/shared/forms/record-form";
 import { schemas } from "../../src/features/admin/services/validation";
 import { writeRichContent } from "../../src/features/admin/content/rich-content";
+import DOMPurify from "dompurify";
 const editorState = vi.hoisted(() => ({ englishReady: true }));
 beforeEach(() => {
   editorState.englishReady = true;
@@ -82,6 +83,65 @@ const productInitial = () => ({
   collection: "explore-vietnam",
   seoTitle: "SEO VI",
   seoDescription: "Mô tả VI",
+});
+it("keeps the original VI field order around the language tab", async () => {
+  mount(
+    <PostForm
+      initial={{ ...postConfig.defaults, id: "p", title: "VI", slug: "vi" }}
+      onSave={vi.fn()}
+      onCancel={() => {}}
+    />,
+  );
+  const title = screen.getByLabelText(/^Tiêu đề\s*\*?$/);
+  const slug = screen.getByLabelText(/^Đường dẫn/);
+  const excerpt = screen.getByLabelText(/^Tóm tắt$/);
+  const status = screen.getByLabelText(/^Trạng thái/);
+  const cover = screen.getByRole("heading", { name: "Ảnh bìa" });
+  const body = await screen.findByLabelText("Nội dung bài viết");
+  const seo = screen.getByText("Thiết lập SEO", { exact: true });
+  for (const [first, second] of [
+    [title, slug],
+    [slug, excerpt],
+    [excerpt, status],
+    [status, cover],
+    [cover, body],
+    [body, seo],
+  ]) {
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  }
+});
+it("does not sanitize the EN body again on unrelated text keystrokes", async () => {
+  const marker = "Memoized English body";
+  const spy = vi.spyOn(DOMPurify, "sanitize");
+  try {
+    const user = mount(
+      <PostForm
+        initial={{
+          ...postConfig.defaults,
+          id: "p",
+          title: "VI",
+          slug: "vi",
+          contentEn: writeRichContent(`<p>${marker}</p>`),
+        }}
+        onSave={vi.fn()}
+        onCancel={() => {}}
+      />,
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lưu thay đổi" })).toBeEnabled());
+    const calls = () =>
+      spy.mock.calls.filter(([html]) => typeof html === "string" && html.includes(marker)).length;
+    const initialCalls = calls();
+    expect(initialCalls).toBeGreaterThan(0);
+    await user.type(screen.getByLabelText(/^Tiêu đề\s*\*?$/), " changed");
+    expect(calls()).toBe(initialCalls);
+    await user.click(screen.getByRole("tab", { name: "Tiếng Anh (tùy chọn)" }));
+    fireEvent.change(screen.getByLabelText("Nội dung bài viết tiếng Anh"), {
+      target: { value: writeRichContent(`<p>${marker} edited</p>`) },
+    });
+    expect(calls()).toBeGreaterThan(initialCalls);
+  } finally {
+    spy.mockRestore();
+  }
 });
 it("edits all post English fields without changing Vietnamese or slug, and tab navigation is not dirty", async () => {
   const initial = {

@@ -132,7 +132,11 @@ const postCreate = z
     ...postEnglishFields,
     slug: z.string().trim().min(1).max(191),
     title: z.string().trim().min(1).max(255),
-    excerpt: z.string().nullable().optional(),
+    excerpt: z
+      .string()
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 65535, "Tóm tắt quá dài")
+      .nullable()
+      .optional(),
     content: z
       .string()
       .min(1)
@@ -154,7 +158,11 @@ const postUpdate = z
     revision,
     slug: z.string().trim().min(1).max(191).optional(),
     title: z.string().trim().min(1).max(255).optional(),
-    excerpt: z.string().nullable().optional(),
+    excerpt: z
+      .string()
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 65535, "Tóm tắt quá dài")
+      .nullable()
+      .optional(),
     content: z
       .string()
       .min(1)

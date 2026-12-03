@@ -1,8 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthFixture } from "./helpers/auth.mjs";
+import { spawnSync } from "node:child_process";
 
 const body = (html) => JSON.stringify({ format: "html-v1", html });
+test("512 KiB malformed HTML stays below 200ms in readiness and payload validation", () => {
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import assert from 'node:assert/strict';
+    import { postLocaleReady } from './backend/dist/seo/content-readiness.js';
+    import { validateEnglishContent } from './backend/dist/content/english-data.js';
+    const cases = ['<script', '<svg', '<script>', '<script<svg<iframe', '<div', '<div title="', '<!--', '<img '];
+    for (const prefix of cases) {
+      const html = prefix.repeat(Math.ceil(524288 / prefix.length)).slice(0, 524288);
+      const content = JSON.stringify({ format: 'html-v1', html });
+      const start = performance.now();
+      assert.equal(postLocaleReady({ title_en: 'English', content_en: content }, 'en'), false);
+      const elapsed = performance.now() - start;
+      assert.ok(elapsed < 200, prefix + ' readiness: ' + elapsed + 'ms');
+      const payload = { schema: 1, products: [], categories: [], posts: [{ slug: 'story', sourceSha256: 'a'.repeat(64), fields: { titleEn: 'English', excerptEn: '', contentEn: content, seoTitleEn: '', seoDescriptionEn: '' } }] };
+      const validationStart = performance.now();
+      assert.throws(() => validateEnglishContent(payload), /Invalid English content/);
+      assert.ok(performance.now() - validationStart < 200, prefix + ' payload validation exceeded 200ms');
+    }
+    console.log('LINEAR_READINESS_OK 8 malformed 512KiB bodies; readiness and validator <200ms each');
+  `,
+    ],
+    { encoding: "utf8", timeout: 5000 },
+  );
+  assert.equal(child.error, undefined, String(child.error));
+  assert.equal(child.status, 0, child.stderr);
+  console.log(child.stdout.trim());
+});
 test("readiness and the payload validator reject invisible or renderer-dropped content", async () => {
   const { readFile } = await import("node:fs/promises");
   const { postLocaleReady } = await import("../dist/seo/content-readiness.js");
@@ -12,11 +45,14 @@ test("readiness and the payload validator reject invisible or renderer-dropped c
     ["\u200b", "<p>Story</p>"],
     ["\u00ad", "<p>Story</p>"],
     ["\u3164", "<p>Story</p>"],
+    ["\u0001", "<p>Story</p>"],
     ...[
       "<p>&ensp;&emsp;</p>",
       "<p>&zwnj;&zwj;</p>",
       "<p>&nbsp</p>",
       "<p>\u2800\u3164</p>",
+      "<p>\u0001\u007f</p>",
+      "<p>&#1;&#x7f;</p>",
       "<iframe>words</iframe>",
       "<svg><text>words</text></svg>",
       "<title>words</title>",

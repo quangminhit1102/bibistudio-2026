@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, FormProvider, useForm } from "react-hook-form";
 import { ArrowLeft, Eye, Save } from "lucide-react";
 import { Tabs } from "radix-ui";
@@ -8,7 +8,7 @@ import { normalizeSearch } from "../lib/text";
 import { postConfig } from "../../content/config";
 import { productConfig } from "../../products/config";
 import type { FormValues } from "./record-form";
-import { hasFormChanges } from "./form-baseline";
+import { formFingerprint, hasFormChanges, richFingerprint } from "./form-baseline";
 import EditorPreview, { type EditorSnapshot } from "./editor-preview";
 const RichEditor = lazy(() => import("../../content/components/rich-editor"));
 const MediaPicker = lazy(() => import("../../content/components/media-picker"));
@@ -46,7 +46,17 @@ export default function ComposeForm({
   const methods = useForm<FormValues>({ defaultValues: baseline });
   const { watch, control, setValue, handleSubmit } = methods;
   const values = watch();
-  const isDirty = hasFormChanges(kind, baseline, values);
+  const body = post ? "content" : "description";
+  const bodyValue = values[body];
+  const bodyFingerprint = useMemo(() => richFingerprint(bodyValue), [bodyValue]);
+  const englishFingerprint = useMemo(
+    () => (post ? richFingerprint(values.contentEn) : ""),
+    [post, values.contentEn],
+  );
+  const baselineFingerprint = useMemo(() => formFingerprint(kind, baseline), [kind, baseline]);
+  const isDirty =
+    baselineFingerprint !==
+    formFingerprint(kind, values, { [body]: bodyFingerprint, contentEn: englishFingerprint });
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [ready, setReady] = useState(!post);
@@ -54,9 +64,12 @@ export default function ComposeForm({
   const [contentLocale, setContentLocale] = useState<"vi" | "en">("vi");
   const [englishVisited, setEnglishVisited] = useState(false);
   const [englishReady, setEnglishReady] = useState(false);
-  const englishBodyChanged =
-    post &&
-    hasFormChanges("post", { contentEn: baseline.contentEn }, { contentEn: values.contentEn });
+  const englishBodyChanged = useMemo(
+    () =>
+      post &&
+      hasFormChanges("post", { contentEn: baseline.contentEn }, { contentEn: values.contentEn }),
+    [post, baseline.contentEn, values.contentEn],
+  );
   const canSave = ready && (!englishBodyChanged || englishReady);
   const selectLocale = (value: string) => {
     if (value !== "vi" && value !== "en") return;
@@ -87,6 +100,28 @@ export default function ComposeForm({
       }}
     />
   );
+  const languageFields = (vi: string[], en: string[]) => (
+    <>
+      {(["vi", "en"] as const).map((locale) => (
+        <div
+          key={locale}
+          hidden={contentLocale !== locale}
+          style={{ display: contentLocale === locale ? undefined : "none" }}
+          className="a-compose-stack"
+        >
+          {fields(locale === "en" ? en : vi)}
+        </div>
+      ))}
+    </>
+  );
+  const languagePanel = (children: React.ReactElement) =>
+    post ? (
+      <Tabs.Content value={contentLocale} forceMount asChild>
+        {children}
+      </Tabs.Content>
+    ) : (
+      children
+    );
   const save = (draft: boolean) =>
     handleSubmit(
       async (values) => {
@@ -209,28 +244,104 @@ export default function ComposeForm({
               </Tabs.List>
             </Card>
           )}
-          <fieldset disabled={busy || writeBlocked} className="a-compose-layout">
-            <legend className="a-sr-only">
-              {post ? "Biên tập bài viết" : "Biên tập sản phẩm"}
-            </legend>
-            <div className="a-compose-stack">
-              <Card>
-                {post ? (
-                  (["vi", "en"] as const).map((locale) => {
-                    const english = locale === "en";
-                    return (
-                      <Tabs.Content
-                        key={locale}
-                        value={locale}
-                        forceMount
-                        hidden={contentLocale !== locale}
-                        style={{ display: contentLocale === locale ? undefined : "none" }}
-                        className="a-compose-stack"
-                      >
-                        {fields(english ? ["titleEn", "excerptEn"] : ["title", "excerpt"])}
-                        <h2>{english ? "Nội dung tiếng Anh" : "Nội dung bài viết"}</h2>
-                        {(!english || englishVisited) && (
-                          <div className="a-compose-body">
+          {languagePanel(
+            <fieldset disabled={busy || writeBlocked} className="a-compose-layout">
+              <legend className="a-sr-only">
+                {post ? "Biên tập bài viết" : "Biên tập sản phẩm"}
+              </legend>
+              <div className="a-compose-stack">
+                <Card>
+                  <div className="a-compose-stack">
+                    {post ? (
+                      <>
+                        {languageFields(["title"], ["titleEn"])}
+                        {fields(["slug"])}
+                        {languageFields(["excerpt"], ["excerptEn"])}
+                      </>
+                    ) : (
+                      fields([
+                        "name",
+                        "nameEn",
+                        "productCode",
+                        "slug",
+                        "shortDescription",
+                        "shortDescriptionEn",
+                      ])
+                    )}
+                  </div>
+                </Card>
+                <Card>
+                  <h2>{post ? "Thông tin bài viết" : "Phân loại & hiển thị"}</h2>
+                  <div className="a-compose-fields">
+                    {fields(
+                      post
+                        ? ["status", "categoryId", "publishAt", "readTime"]
+                        : [
+                            "status",
+                            "productType",
+                            "collection",
+                            "categoryId",
+                            "occasion",
+                            "featured",
+                            "sortOrder",
+                            "tags",
+                          ],
+                    )}
+                  </div>
+                </Card>
+                {post && (
+                  <Card>
+                    <h2>Ảnh bìa</h2>
+                    <p className="a-compose-hint">Dùng trên thẻ bài viết và đầu trang chi tiết.</p>
+                    <Controller
+                      name="imageId"
+                      control={control}
+                      render={({ field }) => (
+                        <Suspense fallback={<Skeleton rows={2} />}>
+                          <MediaPicker
+                            max={1}
+                            scope="content"
+                            value={field.value ? [String(field.value)] : []}
+                            onChange={(ids) => field.onChange(ids[0] ?? null)}
+                          />
+                        </Suspense>
+                      )}
+                    />
+                  </Card>
+                )}
+                {!post && (
+                  <Card>
+                    <h2>Ảnh sản phẩm</h2>
+                    <p className="a-compose-hint">
+                      Ảnh đầu tiên là ảnh chính. Sắp xếp bằng các nút mũi tên.
+                    </p>
+                    <Controller
+                      name="imageIds"
+                      control={control}
+                      render={({ field }) => (
+                        <Suspense fallback={<Skeleton />}>
+                          <ProductGallery
+                            value={Array.isArray(field.value) ? field.value : []}
+                            onChange={field.onChange}
+                          />
+                        </Suspense>
+                      )}
+                    />
+                  </Card>
+                )}
+                {post && (
+                  <Card>
+                    <h2>{contentLocale === "en" ? "Nội dung tiếng Anh" : "Nội dung bài viết"}</h2>
+                    {(["vi", "en"] as const).map((locale) => {
+                      const english = locale === "en";
+                      return (
+                        (!english || englishVisited) && (
+                          <div
+                            key={locale}
+                            className="a-compose-body"
+                            hidden={contentLocale !== locale}
+                            style={{ display: contentLocale === locale ? undefined : "none" }}
+                          >
                             <Controller
                               name={english ? "contentEn" : "content"}
                               control={control}
@@ -250,145 +361,64 @@ export default function ComposeForm({
                               )}
                             />
                           </div>
-                        )}
-                        <details className="a-compose-details">
-                          <summary>{english ? "Thiết lập SEO tiếng Anh" : "Thiết lập SEO"}</summary>
-                          <div className="a-compose-stack">
-                            {fields(
-                              english
-                                ? ["seoTitleEn", "seoDescriptionEn"]
-                                : ["seoTitle", "seoDescription"],
-                            )}
-                          </div>
-                        </details>
-                      </Tabs.Content>
-                    );
-                  })
-                ) : (
-                  <div className="a-compose-stack">
-                    {fields(
-                      post
-                        ? ["title", "slug", "excerpt"]
-                        : [
-                            "name",
-                            "nameEn",
-                            "productCode",
-                            "slug",
-                            "shortDescription",
-                            "shortDescriptionEn",
-                          ],
-                    )}
-                  </div>
+                        )
+                      );
+                    })}
+                  </Card>
                 )}
-              </Card>
-              <Card>
-                <h2>{post ? "Thông tin bài viết" : "Phân loại & hiển thị"}</h2>
-                <div className="a-compose-fields">
-                  {fields(
-                    post
-                      ? ["slug", "status", "categoryId", "publishAt", "readTime"]
-                      : [
-                          "status",
-                          "productType",
-                          "collection",
-                          "categoryId",
-                          "occasion",
-                          "featured",
-                          "sortOrder",
-                          "tags",
-                        ],
-                  )}
-                </div>
-              </Card>
-              {post && (
-                <Card>
-                  <h2>Ảnh bìa</h2>
-                  <p className="a-compose-hint">Dùng trên thẻ bài viết và đầu trang chi tiết.</p>
-                  <Controller
-                    name="imageId"
-                    control={control}
-                    render={({ field }) => (
-                      <Suspense fallback={<Skeleton rows={2} />}>
-                        <MediaPicker
-                          max={1}
-                          scope="content"
-                          value={field.value ? [String(field.value)] : []}
-                          onChange={(ids) => field.onChange(ids[0] ?? null)}
-                        />
-                      </Suspense>
-                    )}
-                  />
-                </Card>
-              )}
-              {!post && (
-                <Card>
-                  <h2>Ảnh sản phẩm</h2>
-                  <p className="a-compose-hint">
-                    Ảnh đầu tiên là ảnh chính. Sắp xếp bằng các nút mũi tên.
-                  </p>
-                  <Controller
-                    name="imageIds"
-                    control={control}
-                    render={({ field }) => (
-                      <Suspense fallback={<Skeleton />}>
-                        <ProductGallery
-                          value={Array.isArray(field.value) ? field.value : []}
-                          onChange={field.onChange}
-                        />
-                      </Suspense>
-                    )}
-                  />
-                </Card>
-              )}
-              {!post && (
-                <Card>
-                  <h2>Mô tả chi tiết</h2>
-                  <div className="a-compose-stack">{fields(["description", "descriptionEn"])}</div>
-                </Card>
-              )}
-              {!post && (
-                <Card>
-                  <h2>Thuộc tính sản phẩm</h2>
-                  <div className="a-compose-fields">
-                    {fields([
-                      "dimensions",
-                      "pages",
-                      "materialVi",
-                      "materialEn",
-                      "formatVi",
-                      "formatEn",
-                      "imageAltVi",
-                      "imageAltEn",
-                    ])}
-                  </div>
-                </Card>
-              )}
-              {!post && (
+                {!post && (
+                  <Card>
+                    <h2>Mô tả chi tiết</h2>
+                    <div className="a-compose-stack">
+                      {fields(["description", "descriptionEn"])}
+                    </div>
+                  </Card>
+                )}
+                {!post && (
+                  <Card>
+                    <h2>Thuộc tính sản phẩm</h2>
+                    <div className="a-compose-fields">
+                      {fields([
+                        "dimensions",
+                        "pages",
+                        "materialVi",
+                        "materialEn",
+                        "formatVi",
+                        "formatEn",
+                        "imageAltVi",
+                        "imageAltEn",
+                      ])}
+                    </div>
+                  </Card>
+                )}
+                {!post && (
+                  <details className="a-compose-details">
+                    <summary>Thông tin nội bộ</summary>
+                    <p className="a-compose-hint">
+                      Phục vụ quản lý; không hiển thị trong catalogue sản phẩm.
+                    </p>
+                    <div className="a-compose-fields">{fields(["price", "compareAt"])}</div>
+                  </details>
+                )}
                 <details className="a-compose-details">
-                  <summary>Thông tin nội bộ</summary>
-                  <p className="a-compose-hint">
-                    Phục vụ quản lý; không hiển thị trong catalogue sản phẩm.
-                  </p>
-                  <div className="a-compose-fields">{fields(["price", "compareAt"])}</div>
-                </details>
-              )}
-              {!post && (
-                <details className="a-compose-details">
-                  <summary>Thiết lập SEO</summary>
+                  <summary>
+                    {post && contentLocale === "en" ? "Thiết lập SEO tiếng Anh" : "Thiết lập SEO"}
+                  </summary>
                   <div className="a-compose-stack">
-                    {fields(
-                      post
-                        ? ["seoTitle", "seoDescription"]
-                        : ["seoTitle", "seoDescription", "seoTitleEn", "seoDescriptionEn"],
-                    )}
+                    {post
+                      ? languageFields(
+                          ["seoTitle", "seoDescription"],
+                          ["seoTitleEn", "seoDescriptionEn"],
+                        )
+                      : fields(["seoTitle", "seoDescription", "seoTitleEn", "seoDescriptionEn"])}
                   </div>
                 </details>
-              )}
-              <p className="a-compose-note">
-                Xem trước sử dụng nội dung đang nhập, bao gồm thay đổi chưa lưu.
-              </p>
-            </div>
-          </fieldset>
+                <p className="a-compose-note">
+                  Xem trước sử dụng nội dung đang nhập, bao gồm thay đổi chưa lưu.
+                </p>
+              </div>
+            </fieldset>,
+          )}
         </form>
       </Tabs.Root>
       {preview && (

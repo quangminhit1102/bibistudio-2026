@@ -1,10 +1,11 @@
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { renderHook, act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEditorSession } from "../../src/features/admin/shared/forms/editor-session";
 import ComposeEditor from "../../src/features/admin/shared/forms/compose-editor";
 import { productConfig } from "../../src/features/admin/products/config";
+import { postConfig } from "../../src/features/admin/content/config";
 const state = vi.hoisted(() => ({
   row: {
     id: "p",
@@ -22,6 +23,74 @@ const state = vi.hoisted(() => ({
   notice: vi.fn(),
   dirty: false,
 }));
+const originalRow = { ...state.row };
+beforeEach(() => {
+  state.row = { ...originalRow };
+  state.dirty = false;
+});
+it.each([{ title: "VI changed" }, { titleEn: "" }, { contentEn: "" }])(
+  "sends only changed post fields, retaining explicit EN clears: %j",
+  async (changes) => {
+    state.update.mockClear();
+    state.row = {
+      ...postConfig.defaults,
+      id: "p",
+      revision: 7,
+      title: "VI",
+      slug: "vi",
+      titleEn: "English",
+      content: "VI".repeat(150000),
+      contentEn: "EN".repeat(150000),
+    };
+    const query = new QueryClient();
+    const { result } = renderHook(() => useEditorSession("posts", "p"), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={query}>{children}</QueryClientProvider>
+      ),
+    });
+    await act(async () => result.current.save({ ...state.row, ...changes }));
+    expect(state.update).toHaveBeenCalledWith("p", changes, 7);
+    expect(JSON.stringify(state.update.mock.calls[0][1]).length).toBeLessThan(512 * 1024);
+    query.clear();
+  },
+);
+it("does not send a revision-only unchanged post update", async () => {
+  state.update.mockClear();
+  state.row = { ...postConfig.defaults, id: "p", revision: 7, title: "VI", slug: "vi" };
+  const query = new QueryClient();
+  const { result } = renderHook(() => useEditorSession("posts", "p"), {
+    wrapper: ({ children }) => <QueryClientProvider client={query}>{children}</QueryClientProvider>,
+  });
+  await act(async () => result.current.save({ ...state.row }));
+  expect(state.update).not.toHaveBeenCalled();
+  query.clear();
+});
+it("preserves the dirty post and captured revision when a partial save fails", async () => {
+  state.update.mockClear();
+  state.row = {
+    ...postConfig.defaults,
+    id: "p",
+    revision: 7,
+    title: "VI",
+    slug: "vi",
+    titleEn: "English",
+  };
+  state.update.mockRejectedValueOnce(new Error("Dữ liệu đã thay đổi."));
+  const query = new QueryClient();
+  const { result } = renderHook(() => useEditorSession("posts", "p"), {
+    wrapper: ({ children }) => <QueryClientProvider client={query}>{children}</QueryClientProvider>,
+  });
+  act(() => result.current.dirtyChanged(true));
+  await act(async () => {
+    await expect(result.current.save({ ...state.row, title: "Edited" })).rejects.toThrow(
+      "Dữ liệu đã thay đổi.",
+    );
+  });
+  expect(state.update).toHaveBeenCalledWith("p", { title: "Edited" }, 7);
+  expect(state.dirty).toBe(true);
+  expect(result.current.initial.titleEn).toBe("English");
+  query.clear();
+});
 it.each(["Edited EN", ""])(
   "sends only the changed product EN override with its captured revision: %j",
   async (seoTitleEn) => {

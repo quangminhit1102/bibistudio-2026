@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sourceSha": "a5269278f5460ba70091cde7c382c0693b0b185c",
+  "sourceSha": "4b1e7ca69c2e362746429bc3b38fb18ea127f1fc",
   "approval": "pending Minh review",
   "rows": 1028,
   "bySource": {
@@ -36,12 +36,12 @@
     "site/content-translations.sources.json": "0696a35bdb685df7f5657c53b80353478ea6eaa2050bc373e64d853622a7c128",
     "backend/content-translations.en.json": "94aa464f57a39d1dad238c51a8c54a12534af5c4d0d3632c17caf565bc47a241",
     "backend/src/content/english-data.ts": "17b8bbf920838fc9f063523895ac26fc34fcb95b59b14ee9ac13f0f8d9b00ccc",
-    "backend/src/seo/rich-content-readiness.ts": "811f98f7fd5931bea84a8f6a970694738100d95c3e6e081edfc85f706588fff4",
+    "backend/src/seo/rich-content-readiness.ts": "76e555b0f20b45c6598e72f3a47dbe884164dfe327dfdba1c24b9872ada954f6",
     "scripts/generate-content-translations.mjs": "0a8a015201aadc8068e79924ce6ce839192cdfda41225fdfb26aa270da23f089",
     "src/features/admin/content/rich-content.ts": "6d9ce121ada3947e82e992dc662bcfddabf2c8f143f62301e329db5bcfdfce1c"
   },
   "outputs": {
-    "translations.md": "3e5bbb0206cd634ffe5b3a072d5b363d5d4d83bacc92fa6d57b822c95e9d18f6",
-    "translations.csv": "2858897704e108059f5c3c3ebf27bb8be7ec1fc30ca301e9135e61bc81b9bb65"
+    "translations.md": "1fdc76c4d7c81910c3b1c7266507560ab0df3a79f83bb5c991f15dc8074dd037",
+    "translations.csv": "77cb3f086892d3d0b3a6acd4cea83803836a0ecfb1248729e25e9a767948eb0c"
   }
 }
