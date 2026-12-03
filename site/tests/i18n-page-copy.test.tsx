@@ -137,7 +137,7 @@ describe("English Contact copy", () => {
     expect(main.getByText("Location", { exact: true })).toBeTruthy();
     expect(
       main.getByText(
-        "You'll often find BiBi Studio at Đường sách Nguyễn Văn Bình, sharing our notebooks, cards, and postcards with book lovers. Thinking of visiting or meeting us there?",
+        "You'll often find BiBi Studio at Nguyễn Văn Bình Book Street (Đường sách Nguyễn Văn Bình), sharing our notebooks, cards, and postcards with book lovers. Thinking of visiting or meeting us there?",
       ),
     ).toBeTruthy();
     const query = encodeURIComponent("Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh");
@@ -196,7 +196,7 @@ describe("English About copy", () => {
   it.each([
     [
       "hand-lettered artwork",
-      /^We draw the patterns, choose the palettes, and letter each product line by hand\./,
+      /^We draw the patterns, choose the palettes, and hand-letter the type for each product line\./,
     ],
     ["concise intro", "Touch your heart — small paper goods."],
     ["genuine sketches", /keep each line natural and genuine\./],
