@@ -1,6 +1,6 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
-import { type Product, tx } from "@/data/catalogue";
+import { type Product } from "@/data/catalogue";
 import { getCollection, getProductType, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
@@ -14,6 +14,7 @@ export const productTransitionName = (slug: string) => `product-${slug}`;
 export function CatalogueCard({ product, index = 0, sizes = "(min-width: 1280px) 373.34px, (min-width: 1024px) calc((100vw - 160px) / 3), (min-width: 768px) calc((100vw - 80px) / 2), (min-width: 640px) calc((100vw - 68px) / 2), calc((100vw - 64px) / 2)" }: { product: Product; index?: number; sizes?: string }) {
   const t = useSiteTranslation();
   const productText = useProductText();
+  const tx = productText;
   useTaxonomy();
   const type = getProductType(product.productType);
   const col = getCollection(product.collection);

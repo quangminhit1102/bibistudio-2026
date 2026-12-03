@@ -3,7 +3,7 @@ import { Link as RouterLink } from "@tanstack/react-router";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { Reveal } from "./brand/reveal";
-import { tx } from "@/data/catalogue";
+import { useProductText } from "@/lib/catalogue-text";
 import { useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 import { mailHref, siteLocation, telHref } from "@/lib/site-contact";
@@ -28,6 +28,7 @@ const linkCls = "group inline-flex items-center gap-1.5 text-[14px] text-foregro
 export function SiteFooter() {
   const t = useSiteTranslation();
   const studioLocation = siteLocation(site, useSiteI18n().language);
+  const tx = useProductText();
   const { productTypes, collections } = useTaxonomy();
   return (
     <footer className="relative overflow-hidden border-t border-border bg-background">

@@ -138,7 +138,11 @@ export type ProductAttribute =
 export type SelectAttribute = Extract<ProductAttribute, { type: "select" }>;
 
 /** `layout: "feature"` opens the page with a full-width image beside the title. */
-export type CollectionPageConfig = { layout?: "feature"; quote?: string; themes?: string[] };
+export type CollectionPageConfig = {
+  layout?: "feature";
+  quote?: string | Localized;
+  themes?: (string | Localized)[];
+};
 
 export type CatalogueConfig = {
   /** Product attributes in display order. */

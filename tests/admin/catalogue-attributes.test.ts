@@ -7,6 +7,7 @@ import {
   collectionPage,
   groupAttribute,
   selectOptions,
+  text,
 } from "@/lib/catalogue-attributes";
 import { toPublicProduct } from "@/lib/content-adapter";
 import type { PublicProductShape } from "@/lib/content-api";
@@ -19,8 +20,8 @@ vi.mock("@/platform/site", async (importOriginal) => {
     ...(await importOriginal<typeof import("@/platform/site")>()),
     catalogue: defineCatalogue({
       attributes: [
-        { key: "dimensions", label: label("Kích thước"), type: "text" },
-        { key: "material", label: label("Chất liệu"), type: "localized-text" },
+        { key: "dimensions", label: { vi: "Kích thước", en: "Dimensions" }, type: "text" },
+        { key: "material", label: { vi: "Chất liệu", en: "Material" }, type: "localized-text" },
         {
           key: "occasion",
           label: label("Dịp lễ"),
@@ -71,15 +72,24 @@ const apiProduct = (patch: Partial<PublicProductShape>): PublicProductShape =>
   }) as PublicProductShape;
 
 describe("site catalogue attributes", () => {
-  it("selects localized product values independently without translating site-owned labels yet", () => {
+  it("selects localized product values and site labels independently", () => {
     const p = product({ dimensions: "A5", material: { vi: "Giấy", en: "Paper" } });
     expect(attributeRows(p, "en")).toEqual([
-      ["Kích thước", "A5"],
-      ["Chất liệu", "Paper"],
+      ["Dimensions", "A5"],
+      ["Material", "Paper"],
     ]);
     expect(attributeRows(product({ material: { vi: "Giấy", en: " \n" } }), "en")).toEqual([
-      ["Chất liệu", "Giấy"],
+      ["Material", "Giấy"],
     ]);
+  });
+  it("falls back per site-owned field without changing legacy strings or unknown entries", () => {
+    expect(text({ vi: "Nhãn", en: "Label" }, "en")).toBe("Label");
+    for (const en of [undefined, "", " \n"]) {
+      expect(text({ vi: "Nhãn", en } as Record<string, string>, "en")).toBe("Nhãn");
+    }
+    expect(text(undefined, "en")).toBe("");
+    expect(collectionPage("motivation", "en").quote).toBe("q");
+    expect(collectionPage("unknown", "en")).toEqual({});
   });
   it("groups only the collections the site declares", () => {
     expect(groupAttribute("greeting-cards")?.key).toBe("occasion");

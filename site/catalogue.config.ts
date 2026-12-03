@@ -33,7 +33,7 @@ export default defineCatalogue({
           label: { vi: "20/10 — Phụ nữ Việt Nam", en: "Oct 20 — Vietnamese Women's Day" },
           note: {
             vi: "Ngày riêng của phụ nữ Việt, dịp để nói lời trân trọng.",
-            en: "Vietnam's own day to honour the women around you.",
+            en: "Vietnam's own day to honor the women around you.",
           },
         },
         {
@@ -83,9 +83,21 @@ export default defineCatalogue({
   collectionPages: {
     "explore-vietnam": {
       layout: "feature",
-      themes: ["Nơi chốn", "Phố phường", "Kiến trúc", "Ẩm thực", "Văn hoá", "Đời thường"],
+      themes: [
+        { vi: "Nơi chốn", en: "Places" },
+        { vi: "Phố phường", en: "Streets" },
+        { vi: "Kiến trúc", en: "Architecture" },
+        { vi: "Ẩm thực", en: "Food" },
+        { vi: "Văn hoá", en: "Culture" },
+        { vi: "Đời thường", en: "Everyday life" },
+      ],
     },
-    motivation: { quote: "Mỗi ngày một trang, mỗi trang một bước nhỏ." },
+    motivation: {
+      quote: {
+        vi: "Mỗi ngày một trang, mỗi trang một bước nhỏ.",
+        en: "One page a day, one small step at a time.",
+      },
+    },
     "vietnamese-food": { themes: ["Phở", "Bánh mì", "Cà phê"] },
   },
 });

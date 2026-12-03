@@ -10,12 +10,13 @@ import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
 import { SplitWords } from "@/components/brand/motion";
 import { collectionHead, notFoundHead } from "@/lib/seo";
-import { getAllProducts, tx, type Product } from "@/data/catalogue";
+import { getAllProducts, type Product } from "@/data/catalogue";
+import { useProductText } from "@/lib/catalogue-text";
 import { getCollectionBySlug, loadTaxonomy, useTaxonomy, taxonomy } from "@/lib/catalogue-taxonomy";
-import { attributeValue, collectionPage, groupAttribute, text } from "@/lib/catalogue-attributes";
+import { attributeValue, collectionPage, groupAttribute, text as siteText } from "@/lib/catalogue-attributes";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 
 export const Route = createFileRoute("/{-$locale}/collections/$slug")({
   loader: async ({ params }) => {
@@ -67,11 +68,14 @@ function CollectionPage() {
 
 function CollectionContent() {
   const t = useSiteTranslation();
+  const tx = useProductText();
+  const { language } = useSiteI18n();
+  const text = (value: Parameters<typeof siteText>[0]) => siteText(value, language);
   const { id, products }: { id: string; products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();
   // The loader found it; a list reloaded without it falls back to the first collection.
   const c = collections.find((x) => x.id === id) ?? collections[0];
-  const ch = collectionPage(c.slug);
+  const ch = collectionPage(c.slug, language);
   const signature = ch.layout === "feature";
   const idx = collections.indexOf(c);
   const next = collections[(idx + 1) % collections.length];
@@ -105,7 +109,7 @@ function CollectionContent() {
               signature ? "flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12" : ""
             }
           >
-            <p className="eyebrow animate-rise">{t("collection.eyebrow", { name: c.name.en })}</p>
+            <p className="eyebrow animate-rise">{t("collection.eyebrow", { name: language === "en" ? tx(c.name) : c.name.en })}</p>
             <h1 className="mt-5 font-display text-[3.25rem] leading-[0.98] sm:text-6xl md:text-7xl">
               <SplitWords text={tx(c.name)} delay={150} />
             </h1>

@@ -339,10 +339,9 @@ describe("English Home copy", () => {
         expect(view.getByRole("heading", { name: label })).toBeTruthy();
       const story = view.getByRole("heading", { name: /Vietnam,.*one page at a time\./ });
       expect(story.querySelector("em")).toHaveTextContent("one page at a time.");
-      expect(view.getByRole("link", { name: "Explore Vietnam" })).toHaveAttribute(
-        "href",
-        "/en/collections/explore-vietnam",
-      );
+      expect(
+        within(story.closest("section")!).getByRole("link", { name: "Explore Vietnam" }),
+      ).toHaveAttribute("href", "/en/collections/explore-vietnam");
       expect(view.getByRole("link", { name: "Read our story" })).toHaveAttribute(
         "href",
         "/en/about",

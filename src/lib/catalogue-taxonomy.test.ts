@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { collections, productTypes } from "@/data/catalogue";
+import { collections, productTypes, tx } from "@/data/catalogue";
 import {
   getCollection,
   getCollectionBySlug,
@@ -30,6 +30,30 @@ afterEach(() => {
 });
 
 describe("catalogue taxonomy", () => {
+  it("falls back each API type field to its own VI value and keeps raw readiness", async () => {
+    api({
+      types: [
+        {
+          code: "paper",
+          slug: "papers",
+          name: "Giấy",
+          tagline: "Mô tả",
+          translations: {
+            vi: { plural: "Các loại giấy" },
+            en: { name: "Paper", plural: "", tagline: " \n" },
+          },
+        },
+      ],
+      collections: [],
+    });
+    await loadTaxonomy();
+    const type = getProductType("paper");
+    expect(tx(type.name, "en")).toBe("Paper");
+    expect(tx(type.plural, "en")).toBe("Các loại giấy");
+    expect(tx(type.tagline, "en")).toBe("Mô tả");
+    expect(type.seoContent).toEqual({ name: "Paper", plural: "", description: " \n" });
+    expect(tx(getProductType("hidden").plural, "en")).toBe("hidden");
+  });
   it("starts from the lists bundled with the site", () => {
     expect(taxonomy().productTypes).toBe(productTypes);
     expect(taxonomy().collections).toBe(collections);

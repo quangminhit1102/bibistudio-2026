@@ -5,7 +5,8 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { CatalogueGrid } from "@/components/catalogue-card";
 import { ContactBand } from "@/components/contact-cta";
-import { getAllProducts, tx, type Product } from "@/data/catalogue";
+import { getAllProducts, tx as viText, type Product } from "@/data/catalogue";
+import { useProductText } from "@/lib/catalogue-text";
 import { loadTaxonomy, useTaxonomy, taxonomy } from "@/lib/catalogue-taxonomy";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
@@ -61,6 +62,7 @@ function ProductsPage() {
 }
 
 function ProductsContent() {
+  const tx = useProductText();
   const t = useSiteTranslation();
   const sorts: { id: Sort; label: string }[] = [
     { id: "newest", label: t("products.sortNewest") },
@@ -107,7 +109,7 @@ function ProductsContent() {
     );
     if (sort === "newest") return [...list].reverse();
     if (sort === "name")
-      return [...list].sort((a, b) => tx(a.name).localeCompare(tx(b.name), "vi"));
+      return [...list].sort((a, b) => viText(a.name).localeCompare(viText(b.name), "vi"));
     const order: string[] = collections.map((c) => c.id);
     return [...list].sort((a, b) => order.indexOf(a.collection) - order.indexOf(b.collection));
   }, [products, collections, type, col, q, sort]);

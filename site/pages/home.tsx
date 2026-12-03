@@ -1,13 +1,12 @@
 // BiBi Studio's home page.
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowRight } from "lucide-react";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 import { PageShell } from "@/components/page-shell";
 import { Reveal } from "@/components/brand/reveal";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { ContactBand } from "@/components/contact-cta";
 import { CatalogueCard } from "@/components/catalogue-card";
-import { tx } from "@/data/catalogue";
 import { useProductText } from "@/lib/catalogue-text";
 import { FilmStrip, Parallax, ScrollExpand, SplitWords } from "@/components/brand/motion";
 import { HeroSlides, type HeroSlide as Slide } from "@/components/brand/hero-slides";
@@ -33,6 +32,7 @@ function CollectionTile({
   sizes: string;
 }) {
   const t = useSiteTranslation();
+  const tx = useProductText();
   return (
     <Link to="/collections/$slug" params={{ slug: c.slug }} className={`group block ${className}`}>
       <div className="overflow-hidden">
@@ -81,6 +81,8 @@ export default function HomePage(props: HomePageProps) {
 function HomeContent({ products }: HomePageProps) {
   const t = useSiteTranslation();
   const productText = useProductText();
+  const tx = productText;
+  const { language } = useSiteI18n();
   const { productTypes, collections } = useTaxonomy();
   // A collection the admin has hidden is undefined here, and its tile or section is left out.
   const find = (id: string) => collections.find((c) => c.id === id);
@@ -378,7 +380,7 @@ function HomeContent({ products }: HomePageProps) {
                     </span>
                     <span>
                       <span className="block font-display text-2xl leading-tight">
-                        {text(o.label)}
+                        {text(o.label, language)}
                       </span>
                       <span className="mt-1 block text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
                         {n

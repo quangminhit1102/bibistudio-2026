@@ -7,13 +7,14 @@ import { LanguageSwitcher } from "./language-switcher";
 import { QuickSearch } from "./quick-search";
 import { telHref } from "@/lib/site-contact";
 import { BrandLogo, site } from "@/platform/site";
-import { tx } from "@/data/catalogue";
+import { useProductText } from "@/lib/catalogue-text";
 import { useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
 type Mega = "products" | "collections";
 
 function MegaPanel({ kind, onDone }: { kind: Mega; onDone: () => void }) {
+  const tx = useProductText();
   const t = useSiteTranslation();
   const { productTypes, collections } = useTaxonomy();
   const items =

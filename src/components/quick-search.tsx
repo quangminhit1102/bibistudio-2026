@@ -69,7 +69,7 @@ export function QuickSearch({ className = "" }: { className?: string }) {
                         <img src={p.images[0]} alt="" className="aspect-square w-full object-contain transition duration-700 group-hover:scale-[1.05]" />
                       ) : <div className="aspect-square w-full paper-texture" />}
                     </div>
-                    <p className="eyebrow mt-3">{tx(getProductType(p.productType).name)}</p>
+                    <p className="eyebrow mt-3">{productText(getProductType(p.productType).name)}</p>
                     <p className="mt-1 font-display text-lg leading-tight">{productText(p.name)}</p>
                   </Link>
                 </li>

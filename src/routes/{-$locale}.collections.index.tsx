@@ -6,7 +6,8 @@ import { PageShell, PageIntro } from "@/components/page-shell";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
 import { ContactBand } from "@/components/contact-cta";
-import { getAllProducts, tx, type Product } from "@/data/catalogue";
+import { getAllProducts, type Product } from "@/data/catalogue";
+import { useProductText } from "@/lib/catalogue-text";
 import { loadTaxonomy, useTaxonomy, taxonomy } from "@/lib/catalogue-taxonomy";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
@@ -35,6 +36,7 @@ function CollectionsPage() {
 }
 
 function CollectionsContent() {
+  const tx = useProductText();
   const t = useSiteTranslation();
   const { products }: { products: Product[] } = Route.useLoaderData();
   const { collections } = useTaxonomy();

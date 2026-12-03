@@ -7,7 +7,7 @@ import { ProductGallery, Slider } from "@/components/product-gallery";
 import { ProductContactBar } from "@/components/product-contact-bar";
 import { ContactBand, ContactLinks } from "@/components/contact-cta";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
-import { getProduct, productsByType, relatedProducts, tx, type Product } from "@/data/catalogue";
+import { getProduct, productsByType, relatedProducts, type Product } from "@/data/catalogue";
 import {
   getCollection,
   getCollectionBySlug,
@@ -136,6 +136,7 @@ function ProductContent() {
 }
 
 function TypeListing({ typeId, products }: { typeId: string; products: Product[] }) {
+  const tx = useProductText();
   const t = useSiteTranslation();
   useTaxonomy();
   const type = getProductType(typeId);
@@ -154,6 +155,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
   const t = useSiteTranslation();
   const { language } = useSiteI18n();
   const productText = useProductText();
+  const tx = productText;
   const p = product;
   useTaxonomy();
   const type = getProductType(p.productType);
