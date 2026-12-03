@@ -9,7 +9,8 @@ import { storeLocalePreference } from "@/lib/locale-preference";
 
 const config = vi.hoisted(() => ({ defaultLocale: "fr", locales: ["fr"] }));
 const navigation = vi.hoisted(() => ({
-  buildLocation: vi.fn(({ href }: { href: string }) => ({ href, publicHref: "normalized" })),
+  parseLocation: vi.fn(() => ({ pathname: "/about", search: { x: "/" }, hash: "story" })),
+  buildLocation: vi.fn(() => ({ href: "normalized", publicHref: "normalized" })),
   commitLocation: vi.fn(),
   history: { location: { href: "/about?x=%2F#story" } },
   options: { basepath: "/" },
@@ -69,7 +70,7 @@ it.each(["header", "drawer"] as const)(
     expect(navigation.commitLocation).not.toHaveBeenCalled();
     fireEvent.click(english!);
     expect(navigation.commitLocation).toHaveBeenCalledWith({
-      href: "/en/about?x=%2F#story",
+      href: "normalized",
       publicHref: "/en/about?x=%2F#story",
     });
     expect(window.localStorage.getItem("site.locale.preference")).toBe("en");

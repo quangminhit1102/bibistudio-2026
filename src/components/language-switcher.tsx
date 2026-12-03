@@ -65,8 +65,14 @@ export function LanguageSwitcher({ variant = "header", onDone }: LanguageSwitche
     onDone?.();
     if (router) {
       const href = switcherHref(router.history.location.href, locale, router.options.basepath);
+      const current = router.parseLocation(router.history.location);
       void router.commitLocation({
-        ...router.buildLocation({ href, _includeValidateSearch: true }),
+        ...router.buildLocation({
+          to: switcherHref(current.pathname, locale),
+          search: () => current.search,
+          hash: current.hash,
+          _includeValidateSearch: true,
+        }),
         publicHref: href,
       });
     }
