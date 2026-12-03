@@ -28,7 +28,7 @@ export default defineSite({
       name: "Đường sách Nguyễn Văn Bình",
       address: "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
       addressTranslations: {
-        en: "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh (District 1, Ho Chi Minh City)",
+        en: "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City)",
       },
       lat: 10.7805644,
       lng: 106.6998246,

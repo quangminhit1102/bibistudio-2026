@@ -11,6 +11,7 @@ import { STATIC_SEO_KEYS } from "../../backend/src/seo/model";
 import { AnalyticsPrivacyControl } from "@/components/analytics-privacy-control";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { ANALYTICS_OPT_OUT_KEY } from "@/lib/analytics-privacy";
+import { collections } from "@/data/catalogue";
 
 const en: Record<string, string> = JSON.parse(readFileSync("site/locales/en.json", "utf8"));
 const vi: Record<string, string> = JSON.parse(readFileSync("site/locales/vi.json", "utf8"));
@@ -38,6 +39,19 @@ const placeholders = (value: string) =>
   [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 
 describe("English catalogue, SEO and remaining UI copy", () => {
+  it("uses seed EN collection names in listing metadata and related headings", async () => {
+    const t = translatorFor(await createLocaleCache().get("en"));
+    const names = ["Explore Vietnam", "Vietnamese Food", "Ao Dai", "Greeting Cards"];
+    expect(
+      collections.filter(({ name }) => names.includes(name.en)).map(({ name }) => name.en),
+    ).toEqual(names);
+    expect(t("collections.metaDescription")).toBe(
+      `Seven stories from ${site.name}: Explore Vietnam, Vietnamese Food, Ao Dai, Greeting Cards, and more.`,
+    );
+    for (const { name } of collections)
+      expect(t("product.related", { name: name.en })).toBe(`More from the ${name.en} collection`);
+  });
+
   it("covers the planned 94 keys with unchanged dictionary/plural structure", () => {
     expect(ownedKeys).toHaveLength(94);
     expect(Object.keys(en).sort()).toEqual(Object.keys(vi).sort());
@@ -98,7 +112,9 @@ describe("English catalogue, SEO and remaining UI copy", () => {
     expect(t("collection.metaTitle", { name: "Áo dài" })).toBe(
       `Áo dài — A ${site.name} collection`,
     );
-    expect(t("product.related", { name: "Khám phá Việt Nam" })).toBe("More from Khám phá Việt Nam");
+    expect(t("product.related", { name: "Khám phá Việt Nam" })).toBe(
+      "More from the Khám phá Việt Nam collection",
+    );
     expect(t("gallery.fullscreenImage", { number: 12 })).toBe("View image 12 full screen");
     expect(t("apiTest.error", { error: "HTTP 503" })).toBe("Connection error: HTTP 503");
     expect(t("apiTest.loading")).toBe("Connecting to the API…");

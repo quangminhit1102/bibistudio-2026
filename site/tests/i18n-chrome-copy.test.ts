@@ -121,8 +121,10 @@ describe("shared English chrome copy", () => {
     expect(t("header.home")).toBe(`${site.name} — Home`);
     expect(t("floating.phone")).toBe(`Phone: ${site.contact.phoneDisplay}`);
     expect(t("contact.description")).toBe(
-      `Contact ${site.name} by phone, Zalo, email, or Facebook, or find us on the map at Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh (District 1, Ho Chi Minh City).`,
+      `Contact ${site.name} or find us at Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City).`,
     );
+    expect(t("contact.description").length).toBeLessThanOrEqual(160);
+    expect(t("contact.description")).not.toContain("on the map");
     expect(t("search.placeholder")).toBe("Search notebooks, cards, magnets…");
     expect(t("floating.label")).toBe("Order inquiries");
     expect(t("footer.map")).toBe(`${site.name} on the map`);

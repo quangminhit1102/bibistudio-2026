@@ -196,7 +196,7 @@ describe("English shared chrome", () => {
     );
     const view = within(container);
     const address = "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh";
-    const englishAddress = address + " (District 1, Ho Chi Minh City)";
+    const englishAddress = address + " (Ben Nghe Ward, District 1, Ho Chi Minh City)";
     expect(
       view.getAllByText(locale === "en" ? englishAddress : address, { exact: true }),
     ).toHaveLength(2);
