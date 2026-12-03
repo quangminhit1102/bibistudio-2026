@@ -32,21 +32,30 @@ export const groupAttribute = (collectionSlug: string): SelectAttribute | undefi
     : undefined;
 
 /** A product's value for a site attribute: from `attributes`, else the field of that name. */
-export function attributeValue(product: Product, key: string): string | undefined {
+export function attributeValue(
+  product: Product,
+  key: string,
+  locale = site.defaultLocale,
+): string | undefined {
   const value = product.attributes?.[key] ?? (product as Record<string, unknown>)[key];
   if (typeof value === "string") return value || undefined;
   if (value && typeof value === "object") {
     const text = value as Partial<Product["name"]>;
-    return text.vi || text.en || undefined;
+    return locale === "en"
+      ? tx(text as Product["name"], locale) || undefined
+      : text.vi || text.en || undefined;
   }
   return undefined;
 }
 
 /** Label and value of every free-text attribute the product has, in the site's display order. */
-export function attributeRows(product: Product): [label: string, value: string][] {
+export function attributeRows(
+  product: Product,
+  locale = site.defaultLocale,
+): [label: string, value: string][] {
   return catalogue.attributes.flatMap((attribute): [string, string][] => {
     if (attribute.type === "select") return [];
-    const value = attributeValue(product, attribute.key);
+    const value = attributeValue(product, attribute.key, locale);
     return value ? [[text(attribute.label), value]] : [];
   });
 }

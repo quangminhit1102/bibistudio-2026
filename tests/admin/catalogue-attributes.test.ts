@@ -71,6 +71,16 @@ const apiProduct = (patch: Partial<PublicProductShape>): PublicProductShape =>
   }) as PublicProductShape;
 
 describe("site catalogue attributes", () => {
+  it("selects localized product values independently without translating site-owned labels yet", () => {
+    const p = product({ dimensions: "A5", material: { vi: "Giấy", en: "Paper" } });
+    expect(attributeRows(p, "en")).toEqual([
+      ["Kích thước", "A5"],
+      ["Chất liệu", "Paper"],
+    ]);
+    expect(attributeRows(product({ material: { vi: "Giấy", en: " \n" } }), "en")).toEqual([
+      ["Chất liệu", "Giấy"],
+    ]);
+  });
   it("groups only the collections the site declares", () => {
     expect(groupAttribute("greeting-cards")?.key).toBe("occasion");
     expect(groupAttribute("motivation")).toBeUndefined();

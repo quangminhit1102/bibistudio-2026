@@ -232,7 +232,8 @@ export const products: Product[] = [
 ];
 
 // ---------- helpers ----------
-export const tx = (l: Localized) => l.vi; // VI is the active language; EN content is ready.
+export const tx = (l: Localized, locale = "vi") =>
+  locale === "en" && typeof l.en === "string" && l.en.trim() ? l.en : l.vi;
 
 const live = () => products.filter((x) => x.status === "published").sort((a, b) => a.sortOrder - b.sortOrder);
 

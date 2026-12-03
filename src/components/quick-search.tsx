@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getAllProducts, tx } from "@/data/catalogue";
 import { getProductType, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
+import { useProductText } from "@/lib/catalogue-text";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
 
@@ -11,6 +12,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").r
 export function QuickSearch({ className = "" }: { className?: string }) {
   const t = useSiteTranslation();
   const locale = useSiteI18n().language;
+  const productText = useProductText();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -68,7 +70,7 @@ export function QuickSearch({ className = "" }: { className?: string }) {
                       ) : <div className="aspect-square w-full paper-texture" />}
                     </div>
                     <p className="eyebrow mt-3">{tx(getProductType(p.productType).name)}</p>
-                    <p className="mt-1 font-display text-lg leading-tight">{tx(p.name)}</p>
+                    <p className="mt-1 font-display text-lg leading-tight">{productText(p.name)}</p>
                   </Link>
                 </li>
               ))}

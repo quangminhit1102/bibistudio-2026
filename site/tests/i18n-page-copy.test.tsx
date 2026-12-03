@@ -23,6 +23,42 @@ import ContactPage from "@/platform/pages/contact";
 
 const splitCalls = vi.hoisted(() => [] as { text: string; delay?: number }[]);
 const heroCalls = vi.hoisted(() => [] as { alt: string; label?: string }[][]);
+
+it("renders localized Home product photos through the EN provider", async () => {
+  const instance = await createLocaleCache().get("en");
+  const product = {
+    ...getAllProducts()[0],
+    featured: true,
+    name: { vi: "Sổ minh họa", en: "Illustrated travel notebook" },
+    images: ["/test-polished.webp", "/test-photo.webp"],
+  };
+  const container = document.createElement("div");
+  container.innerHTML = renderToStaticMarkup(
+    <I18nextProvider i18n={instance}>
+      <HomePage products={[product]} />
+    </I18nextProvider>,
+  );
+  expect(
+    within(container).getByAltText("Illustrated travel notebook — real-life photo"),
+  ).toBeTruthy();
+});
+
+it("renders localized search results through the EN provider", async () => {
+  const instance = await createLocaleCache().get("en");
+  const view = render(
+    <I18nextProvider i18n={instance}>
+      <QuickSearch />
+    </I18nextProvider>,
+  );
+  fireEvent.click(view.getByRole("button"));
+  const result = getAllProducts().find((p) => p.name.en !== p.name.vi && p.name.en.trim())!;
+  fireEvent.change(view.getByRole("textbox"), { target: { value: result.name.en } });
+  expect(
+    view.getByRole("link", {
+      name: new RegExp(result.name.en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+    }),
+  ).toHaveAttribute("href", "/en/products/" + result.slug);
+});
 vi.mock("@/components/brand/hero-slides", async (original) => {
   const actual = await original<typeof import("@/components/brand/hero-slides")>();
   return {

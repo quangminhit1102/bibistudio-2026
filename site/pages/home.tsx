@@ -8,6 +8,7 @@ import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { ContactBand } from "@/components/contact-cta";
 import { CatalogueCard } from "@/components/catalogue-card";
 import { tx } from "@/data/catalogue";
+import { useProductText } from "@/lib/catalogue-text";
 import { FilmStrip, Parallax, ScrollExpand, SplitWords } from "@/components/brand/motion";
 import { HeroSlides, type HeroSlide as Slide } from "@/components/brand/hero-slides";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
@@ -79,6 +80,7 @@ export default function HomePage(props: HomePageProps) {
 
 function HomeContent({ products }: HomePageProps) {
   const t = useSiteTranslation();
+  const productText = useProductText();
   const { productTypes, collections } = useTaxonomy();
   // A collection the admin has hidden is undefined here, and its tile or section is left out.
   const find = (id: string) => collections.find((c) => c.id === id);
@@ -420,11 +422,11 @@ function HomeContent({ products }: HomePageProps) {
                     coverRatio="4/5"
                     sizes="(min-width: 1024px) 22vw, (min-width: 640px) 38vw, 70vw"
                     src={p.images[1]}
-                    alt={t("homePage.photos.alt", { name: tx(p.name) })}
+                    alt={t("homePage.photos.alt", { name: productText(p.name) })}
                     loading="lazy"
                     className="aspect-[4/5] w-full object-cover transition duration-1000 ease-out group-hover:scale-[1.05]"
                   />
-                  <span className="mt-3 block font-display text-xl">{tx(p.name)}</span>
+                  <span className="mt-3 block font-display text-xl">{productText(p.name)}</span>
                 </Link>
               </Reveal>
             ))}

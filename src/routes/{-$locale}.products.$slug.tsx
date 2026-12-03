@@ -21,7 +21,8 @@ import { findPublicProduct, getPublicProducts, pickSource } from "@/lib/content-
 import { attributeRows } from "@/lib/catalogue-attributes";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { productHead, typeHead, notFoundHead } from "@/lib/seo";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
+import { useProductText } from "@/lib/catalogue-text";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 
@@ -151,6 +152,8 @@ function TypeListing({ typeId, products }: { typeId: string; products: Product[]
 
 function ProductDetail({ product, related }: { product: Product; related: Product[] }) {
   const t = useSiteTranslation();
+  const { language } = useSiteI18n();
+  const productText = useProductText();
   const p = product;
   useTaxonomy();
   const type = getProductType(p.productType);
@@ -158,7 +161,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
   // Only a known type or collection has a page of its own to link to.
   const typeHasPage = getProductTypeBySlug(type.slug) !== undefined;
   const collectionHasPage = getCollectionBySlug(c.slug) !== undefined;
-  const details = attributeRows(p);
+  const details = attributeRows(p, language);
 
   return (
     <PageShell>
@@ -185,7 +188,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
         ) : (
           tx(type.plural)
         )}{" "}
-        / <span className="text-foreground">{tx(p.name)}</span>
+        / <span className="text-foreground">{productText(p.name)}</span>
       </nav>
 
       <section className="mx-auto grid max-w-[1280px] gap-12 px-6 py-10 lg:grid-cols-[7fr_5fr] lg:gap-16 lg:px-12">
@@ -193,7 +196,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
           {p.images.length ? (
             <ProductGallery
               images={p.images}
-              alt={tx(p.name)}
+              alt={language === "en" && p.imageAlt ? productText(p.imageAlt) || productText(p.name) : productText(p.name)}
               transitionName={productTransitionName(p.slug)}
             />
           ) : (
@@ -203,7 +206,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
 
         <div className="lg:sticky lg:top-8 lg:self-start">
           <p className="eyebrow">{tx(type.name)}</p>
-          <h1 className="mt-4 font-display text-5xl leading-[1.02] md:text-6xl">{tx(p.name)}</h1>
+          <h1 className="mt-4 font-display text-5xl leading-[1.02] md:text-6xl">{productText(p.name)}</h1>
           {collectionHasPage ? (
             <Link
               to="/collections/$slug"
@@ -218,7 +221,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
             </p>
           )}
           <p className="mt-8 text-[15px] leading-relaxed text-muted-foreground">
-            {tx(p.description)}
+            {productText(p.description)}
           </p>
 
           {details.length > 0 && (
@@ -261,7 +264,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
         </section>
       )}
       <div className="h-24 md:hidden" />
-      <ProductContactBar name={tx(p.name)} />
+      <ProductContactBar name={productText(p.name)} />
     </PageShell>
   );
 }
