@@ -21,7 +21,13 @@ export default defineSite({
         href: "https://www.facebook.com/bidiary",
         display: "BiBi Studio",
       },
-      { id: "messenger", label: "Messenger", href: "https://m.me/bidiary", display: "Nhắn tin" },
+      {
+        id: "messenger",
+        label: "Messenger",
+        href: "https://m.me/bidiary",
+        display: "Nhắn tin",
+        displayTranslations: { en: "Message us" },
+      },
     ],
     // Meeting point saved by BiBi Studio in Google Maps.
     location: {

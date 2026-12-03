@@ -79,6 +79,79 @@ const pages = {
   contact: <ContactPage />,
 };
 
+describe("English Contact copy", () => {
+  it("renders contact prose, directions and map accessibility text with unchanged destinations", async () => {
+    const instance = await createLocaleCache().get("en");
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <I18nextProvider i18n={instance}>
+        <ContactPage />
+      </I18nextProvider>,
+    );
+    const main = within(within(container).getByRole("main"));
+    expect(main.getByRole("heading", { level: 1 })).toHaveTextContent("Let's talk.");
+    expect(main.getByText("Contact BiBi Studio")).toBeTruthy();
+    expect(
+      main.getByText(
+        "For product questions, wholesale inquiries, collaborations, or custom projects, get in touch through any channel below.",
+      ),
+    ).toBeTruthy();
+    expect(main.getByRole("heading", { name: "Visit BiBi on Book Street." })).toBeTruthy();
+    expect(main.getByText("Map", { exact: true })).toBeTruthy();
+    expect(main.getByText("Location", { exact: true })).toBeTruthy();
+    expect(
+      main.getByText(
+        "You'll often find BiBi Studio at Đường sách Nguyễn Văn Bình, sharing our notebooks, cards, and postcards with book lovers. Thinking of visiting or meeting us there?",
+      ),
+    ).toBeTruthy();
+    const query = encodeURIComponent("Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh");
+    expect(main.getByRole("link", { name: "Get directions" })).toHaveAttribute(
+      "href",
+      `https://www.google.com/maps/dir/?api=1&destination=${query}`,
+    );
+    expect(main.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute(
+      "href",
+      `https://www.google.com/maps/search/?api=1&query=${query}`,
+    );
+    expect(
+      main.getByTitle(
+        "Map of Đường sách Nguyễn Văn Bình, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City)",
+      ),
+    ).toHaveAttribute("src", `https://www.google.com/maps?q=${query}&z=16&output=embed`);
+    expect(main.getByRole("link", { name: /^Phone\s*0392 969 000$/ })).toHaveAttribute(
+      "href",
+      "tel:0392969000",
+    );
+    expect(main.getByRole("link", { name: /^Email\s*bibistudio@gmail.com$/ })).toHaveAttribute(
+      "href",
+      "mailto:bibistudio@gmail.com",
+    );
+  });
+
+  it.each(["vi", "en"])(
+    "uses the site's localized Messenger display on Contact and ContactBand in %s",
+    async (locale) => {
+      const instance = await createLocaleCache().get(locale);
+      const container = document.createElement("div");
+      container.innerHTML = renderToStaticMarkup(
+        <I18nextProvider i18n={instance}>
+          <ContactPage />
+          <ContactBand />
+        </I18nextProvider>,
+      );
+      const view = within(container);
+      expect(
+        view.getAllByRole("link", {
+          name: new RegExp(`^Messenger\\s*${locale === "en" ? "Message us" : "Nhắn tin"}$`),
+        }),
+      ).toHaveLength(2);
+      for (const link of view.getAllByRole("link", { name: /^Messenger.+/ }))
+        expect(link).toHaveAttribute("href", "https://m.me/bidiary");
+      expect(view.queryByText(locale === "en" ? "Nhắn tin" : "Message us")).toBeNull();
+    },
+  );
+});
+
 describe("English About copy", () => {
   const en: Record<string, string> = JSON.parse(readFileSync("site/locales/en.json", "utf8"));
   const viCopy: Record<string, string> = JSON.parse(readFileSync("site/locales/vi.json", "utf8"));

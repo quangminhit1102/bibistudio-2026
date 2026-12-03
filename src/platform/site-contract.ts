@@ -11,6 +11,7 @@ export type SocialLink = {
   href: string;
   /** Text shown beside the label in contact lists; defaults to the label. */
   display?: string;
+  displayTranslations?: Record<string, string>;
 };
 export type SiteLocation = {
   name: string;
