@@ -39,6 +39,28 @@ test("admin English inputs remain optional, strict, bounded and cannot replace r
   assert.equal(created.status, 201);
   const post = await created.json();
   assert.equal(post.titleEn, "English");
+  for (const html of [
+    "<b>".repeat(6000),
+    "<table><tr><td>".repeat(6000),
+    "<p>Text</p>".repeat(1500),
+    "<b/>".repeat(100),
+    "<b></i>".repeat(100),
+  ]) {
+    for (const field of ["content", "contentEn"]) {
+      const value = JSON.stringify({ format: "html-v1", html });
+      assert.equal(
+        (await write("/posts", "POST", { ...input, slug: "too-complex", [field]: value })).status,
+        400,
+        field + " create",
+      );
+      assert.equal(
+        (await write(`/posts/${post.id}`, "PUT", { revision: post.revision, [field]: value }))
+          .status,
+        400,
+        field + " update",
+      );
+    }
+  }
   for (const excerpt of ["a".repeat(100000), "ế".repeat(21846)]) {
     assert.equal(
       (await write("/posts", "POST", { ...input, slug: "oversize-vi-excerpt", excerpt })).status,

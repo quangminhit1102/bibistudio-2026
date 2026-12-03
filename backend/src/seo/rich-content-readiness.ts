@@ -1,11 +1,69 @@
+export const MAX_RICH_CONTENT_TAGS = 2000;
+export const MAX_RICH_CONTENT_DEPTH = 40;
+const voidTags = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
+
+export function richHtmlWithinLimits(html: string): boolean {
+  let tags = 0;
+  for (let index = html.indexOf("<"); index !== -1; index = html.indexOf("<", index + 1)) {
+    if (++tags > MAX_RICH_CONTENT_TAGS) return false;
+  }
+  const stack: string[] = [];
+  for (const match of html.matchAll(/<!--[\s\S]*?(?:-->|$)|<\/?([a-z][\w:-]*)\b[^>]*(?:>|$)/gi)) {
+    if (!match[1]) continue;
+    const name = match[1].toLowerCase();
+    if (match[0].startsWith("</")) {
+      const index = stack.lastIndexOf(name);
+      if (index !== -1) stack.length = index;
+    } else if (!voidTags.has(name)) {
+      stack.push(name);
+      if (stack.length > MAX_RICH_CONTENT_DEPTH) return false;
+    }
+  }
+  return true;
+}
+
+export function richContentWithinLimits(value: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      "format" in parsed &&
+      parsed.format === "html-v1" &&
+      "html" in parsed &&
+      typeof parsed.html === "string"
+    )
+      return richHtmlWithinLimits(parsed.html);
+  } catch {
+    return richHtmlWithinLimits(value);
+  }
+  return richHtmlWithinLimits(value);
+}
+
 export function visibleText(value: unknown): boolean {
   return (
     typeof value === "string" &&
-    Boolean(value.replace(/[\s\p{Cc}\p{Cf}\u115f\u1160\u3164\u2800\uffa0]/gu, ""))
+    Boolean(value.replace(/[\s\p{Cc}\p{Cf}\p{M}\u115f\u1160\u3164\u2800\uffa0]/gu, ""))
   );
 }
 
 export function meaningfulHtml(html: string): boolean {
+  if (!richHtmlWithinLimits(html)) return false;
   const sanitized = html
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
     .replace(

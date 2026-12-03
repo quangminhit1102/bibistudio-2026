@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { richHtmlWithinLimits } from "../../../../backend/src/seo/rich-content-readiness";
 
 export interface LegacyNode {
   type?: string;
@@ -65,6 +66,7 @@ function legacyHtml(node: LegacyNode, depth = 0): string {
 
 /** Only durable media references survive. Runtime src values never reach storage. */
 export function sanitizeRichHtml(html: string): string {
+  if (!richHtmlWithinLimits(html)) return "";
   const fragment = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: [
       "p",

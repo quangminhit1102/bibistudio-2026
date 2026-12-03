@@ -7,6 +7,7 @@ import { validate } from "../http/validation";
 import type { ContentService, ListInput } from "./service";
 import { customerExtra, CUSTOMER_IMPORT_MAX_BYTES, type ImportRow } from "./customer-import";
 import { ApiError } from "../http/errors";
+import { richContentWithinLimits } from "../seo/rich-content-readiness";
 
 const uuid = z.uuid();
 const revision = z.number().int().positive();
@@ -122,6 +123,7 @@ const postEnglishFields = {
   contentEn: z
     .string()
     .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff)
+    .refine(richContentWithinLimits, "Nội dung quá phức tạp")
     .optional(),
   seoTitleEn: z.string().max(100).optional(),
   seoDescriptionEn: z.string().max(320).optional(),
@@ -140,7 +142,8 @@ const postCreate = z
     content: z
       .string()
       .min(1)
-      .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff, "Nội dung quá dài"),
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff, "Nội dung quá dài")
+      .refine(richContentWithinLimits, "Nội dung quá phức tạp"),
     categoryId: uuid.nullable().optional(),
     authorId: uuid.nullable().optional(),
     status: z.string().max(16).optional(),
@@ -167,6 +170,7 @@ const postUpdate = z
       .string()
       .min(1)
       .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff, "Nội dung quá dài")
+      .refine(richContentWithinLimits, "Nội dung quá phức tạp")
       .optional(),
     categoryId: uuid.nullable().optional(),
     authorId: uuid.nullable().optional(),

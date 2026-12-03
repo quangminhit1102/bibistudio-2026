@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import DOMPurify from "dompurify";
 import { readRichContent } from "@/features/admin/content/rich-content";
 
 it("sanitizes 512 KiB unclosed HTML openers without the readiness backtracking pathology", () => {
@@ -9,5 +10,25 @@ it("sanitizes 512 KiB unclosed HTML openers without the readiness backtracking p
     const start = performance.now();
     expect(readRichContent(raw)).toBe("");
     expect(performance.now() - start, prefix).toBeLessThan(1000);
+  }
+});
+
+it("never gives excessive tag count or nesting to the browser parser", () => {
+  const parser = vi.spyOn(DOMPurify, "sanitize").mockImplementation(() => {
+    throw new Error("Unsafe parser reached");
+  });
+  try {
+    for (const html of [
+      "<b>".repeat(174762),
+      "<table><tr><td>".repeat(37449),
+      "<p>Text</p>".repeat(1500),
+      "<b/>".repeat(100),
+      "<b></i>".repeat(100),
+    ]) {
+      expect(readRichContent(JSON.stringify({ format: "html-v1", html }))).toBe("");
+    }
+    expect(parser).not.toHaveBeenCalled();
+  } finally {
+    parser.mockRestore();
   }
 });

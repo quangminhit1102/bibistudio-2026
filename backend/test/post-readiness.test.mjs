@@ -46,6 +46,8 @@ test("readiness and the payload validator reject invisible or renderer-dropped c
     ["\u00ad", "<p>Story</p>"],
     ["\u3164", "<p>Story</p>"],
     ["\u0001", "<p>Story</p>"],
+    ["\u034f", "<p>Story</p>"],
+    ["\ufe0f", "<p>Story</p>"],
     ...[
       "<p>&ensp;&emsp;</p>",
       "<p>&zwnj;&zwj;</p>",
@@ -53,6 +55,8 @@ test("readiness and the payload validator reject invisible or renderer-dropped c
       "<p>\u2800\u3164</p>",
       "<p>\u0001\u007f</p>",
       "<p>&#1;&#x7f;</p>",
+      "<p>\u034f\ufe0f\u17b4</p>",
+      "<p>&#847;&#xfe0f;</p>",
       "<iframe>words</iframe>",
       "<svg><text>words</text></svg>",
       "<title>words</title>",

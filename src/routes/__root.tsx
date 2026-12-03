@@ -252,6 +252,10 @@ function ImageFade() {
 }
 
 function documentLanguage(matches: AnyRouteMatch[]): string {
+  const context = matches.at(-1)?.context;
+  const prefix = context?.seoPath?.split("/")[1];
+  if (prefix && site.locales.includes(prefix)) return prefix;
+  if (context?.locale) return context.locale;
   for (const match of [...matches].reverse()) {
     const signal = match.meta?.find(
       (meta) => meta && "property" in meta && meta.property === "og:locale",

@@ -46,7 +46,8 @@ const richContent = ts
     ),
     { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
   )
-  .outputText.replace('from "dompurify"', `from "${purifierUrl}"`);
+  .outputText.replace('from "dompurify"', `from "${purifierUrl}"`)
+  .replace('from "../../../../backend/src/seo/rich-content-readiness"', `from "${readinessUrl}"`);
 const { readRichContent, writeRichContent } = await import(
   "data:text/javascript;base64," + Buffer.from(richContent).toString("base64")
 );

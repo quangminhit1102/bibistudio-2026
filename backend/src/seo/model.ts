@@ -388,7 +388,7 @@ export function buildSeoHead(
     jsonLd,
     ...(decision
       ? {
-          language: decision.contentLanguage,
+          language: decision.locale,
           alternates: decision.alternates.map((link) => ({ ...link })),
         }
       : {}),

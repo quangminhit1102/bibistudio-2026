@@ -1,7 +1,7 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
 import { mergeAttributes } from "./legacy-attributes";
-import { postLocaleReady } from "../seo/content-readiness";
+import { cachedPostLocaleReady } from "../seo/post-readiness-cache";
 
 const imageIds = (value: unknown): string[] => {
   if (value == null) return [];
@@ -46,6 +46,13 @@ const LIVE_POST = "p.status='published' AND (p.publish_at IS NULL OR p.publish_a
 export const PUBLIC_LIST_LIMIT = 500;
 
 export function createContentPublicService(pool: Pool, clock: Clock) {
+  const postReady = (row: RowDataPacket) =>
+    cachedPostLocaleReady(pool, {
+      id: row.id,
+      revision: row.revision,
+      title_en: row.title_en,
+      content_en: row.content_en,
+    });
   const postSummary = (row: RowDataPacket) => {
     const coverRef = row.cover_image_id ?? row.image_id;
     return {
@@ -64,10 +71,7 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
       seo_title_en: str(row.seo_title_en),
       seo_description_en: str(row.seo_description_en),
       category_name_en: str(row.category_name_en),
-      en_content_available: postLocaleReady(
-        { title_en: row.title_en, content_en: row.content_en },
-        "en",
-      ),
+      en_content_available: postReady(row),
     };
   };
   const postShape = (row: RowDataPacket) => ({
@@ -118,12 +122,7 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
           `SELECT p.id,p.title_en,p.content_en FROM posts p WHERE ${LIVE_POST} AND p.id>? ORDER BY p.id LIMIT ?`,
           [now, after, PUBLIC_LIST_LIMIT],
         );
-        if (
-          rows.some((row) =>
-            postLocaleReady({ title_en: row.title_en, content_en: row.content_en }, "en"),
-          )
-        )
-          return true;
+        if (rows.some(postReady)) return true;
         if (rows.length < PUBLIC_LIST_LIMIT) return false;
         after = String(rows[rows.length - 1].id);
       }

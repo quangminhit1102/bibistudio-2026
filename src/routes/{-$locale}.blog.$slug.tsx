@@ -138,7 +138,7 @@ function PostContent() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main>
+      <main lang={post.contentLocale}>
         {/* Cover image full-width */}
         <div className="relative w-full overflow-hidden bg-secondary">
           <div className="mx-auto max-w-[1400px]">
@@ -194,10 +194,7 @@ function PostContent() {
         </section>
 
         {/* Content body */}
-        <article
-          lang={language !== post.contentLocale ? post.contentLocale : undefined}
-          className="mx-auto max-w-[880px] px-4 py-10 md:py-14"
-        >
+        <article className="mx-auto max-w-[880px] px-4 py-10 md:py-14">
           {toc.length > 2 && <Toc toc={toc} />}
           {article ? (
             <div className={proseClasses} dangerouslySetInnerHTML={{ __html: article.html }} />
