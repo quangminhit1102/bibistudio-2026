@@ -187,7 +187,7 @@ test("preserves authored/whitespace English, skips entire drifted records, and r
   assert.deepEqual(result.english, {
     products: counts(72, 1, [drift.products], ["missing-products"]),
     posts: counts(10, 0, [drift.posts], ["missing-posts"]),
-    categories: counts(2, 0, [drift.categories], ["missing-categories"]),
+    categories: counts(2, 1, [], ["missing-categories"]),
   });
   const after = await snapshot(f.pool);
   assert.deepEqual(facts(after), facts(before));
@@ -214,10 +214,7 @@ test("fresh BiBi seed completes with the frozen pen post skipped and the live-on
   const pen = "cam-nang-chon-but-viet-cho-tung-nhu-cau";
   const extra = sources.posts.find((p) => !original.posts.some((s) => s.slug === p.slug)).slug;
   assert.deepEqual(result.english.posts, counts(9, 0, [pen], [extra]));
-  assert.deepEqual(
-    result.english.products,
-    counts(0, 0, english.products.map((p) => p.slug).sort()),
-  );
+  assert.deepEqual(result.english.products, counts(0, 74));
   assert.deepEqual(result.english.categories, counts(3));
   const [posts] = await f.pool.query("SELECT * FROM posts ORDER BY slug");
   assert.equal(posts.length, 10);
@@ -233,6 +230,100 @@ test("fresh BiBi seed completes with the frozen pen post skipped and the live-on
   assert.equal(await seedContent(f.pool, original, english), 0);
   assert.deepEqual(await snapshot(f.pool), before);
   console.log("ENGLISH_FRESH_SEED_OK posts applied=9 drift=1 notFound=1; frozen VI seed unchanged");
+});
+
+test("completed translations remain already-filled after a VI edit, but a partially cleared row skips for drift", async (t) => {
+  const f = await fixture(t);
+  const { seedContentWithReport } = await import("../dist/content/seed.js");
+  await seedContentWithReport(f.pool, original, english);
+  for (const [key, g] of Object.entries(groups))
+    await f.pool.execute(
+      `UPDATE ${g.table} SET ${g.source[0]}=CONCAT(${g.source[0]},' edited') WHERE slug=?`,
+      [english[key][0].slug],
+    );
+  const before = await snapshot(f.pool);
+  const replay = await seedContentWithReport(f.pool, original, english);
+  assert.deepEqual(replay.english, {
+    products: counts(0, 74),
+    posts: counts(0, 11),
+    categories: counts(0, 3),
+  });
+  assert.deepEqual(await snapshot(f.pool), before);
+  const slug = english.posts[0].slug;
+  await f.pool.execute("UPDATE posts SET title_en='' WHERE slug=?", [slug]);
+  const partial = await snapshot(f.pool);
+  assert.deepEqual(
+    (await seedContentWithReport(f.pool, original, english)).english.posts,
+    counts(0, 10, [slug]),
+  );
+  assert.deepEqual(await snapshot(f.pool), partial);
+});
+
+test("read-only preview predicts writes and drift without changing rows or running seed", async (t) => {
+  const f = await fixture(t);
+  const { previewEnglishContent, seedContentWithReport } = await import("../dist/content/seed.js");
+  const data = structuredClone(english);
+  data.posts[0].sourceSha256 = "0".repeat(64);
+  data.posts.push({ ...structuredClone(data.posts[1]), slug: "missing-preview" });
+  const before = await snapshot(f.pool);
+  const predicted = await previewEnglishContent(f.pool, data);
+  assert.deepEqual(predicted, {
+    products: counts(74),
+    posts: counts(10, 0, [data.posts[0].slug], ["missing-preview"]),
+    categories: counts(3),
+  });
+  assert.deepEqual(await snapshot(f.pool), before);
+  assert.deepEqual((await seedContentWithReport(f.pool, original, data)).english, predicted);
+  const after = await snapshot(f.pool);
+  assert.deepEqual(
+    await previewEnglishContent(f.pool, { schema: 1, products: [], posts: [], categories: [] }),
+    zero(),
+  );
+  assert.deepEqual(await snapshot(f.pool), after);
+  await assert.rejects(
+    previewEnglishContent(
+      {
+        getConnection() {
+          throw Error("must not connect");
+        },
+      },
+      null,
+    ),
+    /English content/,
+  );
+});
+
+test("read-only preview works before migration 006 and agrees with the post-migration fill", async (t) => {
+  const f = await fixture(t, false);
+  await f.pool.query(
+    "ALTER TABLE posts DROP COLUMN title_en,DROP COLUMN excerpt_en,DROP COLUMN content_en,DROP COLUMN seo_title_en,DROP COLUMN seo_description_en",
+  );
+  await f.pool.query("ALTER TABLE content_categories DROP COLUMN name_en");
+  await f.pool.query("DELETE FROM content_schema_migrations WHERE version=6");
+  await seedContent(f.pool, original);
+  const { previewEnglishContent, seedContentWithReport } = await import("../dist/content/seed.js");
+  const before = await snapshot(f.pool);
+  assert.equal("title_en" in before.posts[0], false);
+  const [ledger] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
+  const predicted = await previewEnglishContent(f.pool, english);
+  assert.deepEqual(predicted.products, counts(0, 74));
+  assert.deepEqual(
+    predicted.posts,
+    counts(
+      9,
+      0,
+      ["cam-nang-chon-but-viet-cho-tung-nhu-cau"],
+      ["thiep-hoa-giay-xoan-moi-tam-thiep-la-mot-cau-chuyen-duoc-lam-bang-tay"],
+    ),
+  );
+  assert.deepEqual(predicted.categories, counts(3));
+  assert.deepEqual(await snapshot(f.pool), before);
+  assert.deepEqual(
+    (await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version"))[0],
+    ledger,
+  );
+  await migrateContent(f.pool, resolve("backend/content-migrations"));
+  assert.deepEqual((await seedContentWithReport(f.pool, original, english)).english, predicted);
 });
 
 test("empty payload is a no-op and malformed payload fails before acquiring a connection", async (t) => {
@@ -402,6 +493,13 @@ test("real prepareContent invokes the shipped CLI and logs the committed product
     );
     return JSON.parse(stdout);
   };
+  const before = await snapshot(f.pool);
+  assert.deepEqual(await run({}, dir, "content-english-preview"), {
+    ok: true,
+    dryRun: true,
+    english: { products: counts(74), posts: counts(11), categories: counts(3) },
+  });
+  assert.deepEqual(await snapshot(f.pool), before);
   await lifecycle.prepareContent({}, null, candidate, {
     backupReceipt: { verified: true, profiles: true, sha256: "a".repeat(64), bytes: 100 },
     run,

@@ -1,6 +1,34 @@
 "use strict";
 const { join } = require("node:path");
 const { verifyContentAssets, checkContentCompatibility } = require("./content-metadata.cjs");
+function validEnglishReport(report) {
+  return (
+    report &&
+    typeof report === "object" &&
+    !Array.isArray(report) &&
+    ["products", "posts", "categories"].every((key) => {
+      const group = report[key];
+      return (
+        group &&
+        typeof group === "object" &&
+        !Array.isArray(group) &&
+        ["applied", "alreadyFilled", "skippedForDrift", "notFound"].every(
+          (key) => Number.isSafeInteger(group[key]) && group[key] >= 0,
+        ) &&
+        [
+          ["driftSlugs", "skippedForDrift"],
+          ["notFoundSlugs", "notFound"],
+        ].every(
+          ([slugs, count]) =>
+            Array.isArray(group[slugs]) &&
+            group[slugs].length === group[count] &&
+            group[slugs].every((slug) => typeof slug === "string" && slug.length > 0) &&
+            new Set(group[slugs]).size === group[slugs].length,
+        )
+      );
+    })
+  );
+}
 async function prepareContent(
   config,
   current,
@@ -30,8 +58,8 @@ async function prepareContent(
     checkContentCompatibility(capable.manifest.content, status);
     const seeded = await execute(config, capable.dir, "content-seed", capable.manifest);
     if (capable.manifest.content.migrationChecksums["006_blog_en.sql"]) {
-      if (seeded?.ok !== true || !seeded.english)
-        throw new Error("Missing English content seed report");
+      if (seeded?.ok !== true || !validEnglishReport(seeded.english))
+        throw new Error("Invalid English content seed report");
       log({
         event: "content-english-backfill",
         releaseId: capable.manifest.releaseId,

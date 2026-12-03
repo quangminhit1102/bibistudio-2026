@@ -1,4 +1,4 @@
-import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
+import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { englishSourceSha, validateEnglishContent, type EnglishContentData } from "./english-data";
 
 export interface EnglishBackfillCounts {
@@ -82,6 +82,38 @@ export async function backfillEnglishContentWithReport(
   connection: PoolConnection,
   data: EnglishContentData,
 ): Promise<EnglishBackfillReport> {
+  return fillEnglishContent(connection, data, false);
+}
+
+export async function previewEnglishContent(
+  pool: Pool,
+  data: EnglishContentData,
+): Promise<EnglishBackfillReport> {
+  const payload = validateEnglishContent(structuredClone(data));
+  const connection = await pool.getConnection();
+  try {
+    await connection.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+    await connection.query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
+    const [rows] = await connection.query<RowDataPacket[]>(
+      "SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('products','posts','content_categories')",
+    );
+    const columns = new Set(rows.map((row) => `${row.TABLE_NAME}.${row.COLUMN_NAME}`));
+    return await fillEnglishContent(connection, payload, true, columns);
+  } finally {
+    try {
+      await connection.rollback();
+    } finally {
+      connection.release();
+    }
+  }
+}
+
+async function fillEnglishContent(
+  connection: PoolConnection,
+  data: EnglishContentData,
+  dryRun: boolean,
+  availableColumns?: Set<string>,
+): Promise<EnglishBackfillReport> {
   const payload = validateEnglishContent(structuredClone(data));
   const report = { products: emptyCounts(), posts: emptyCounts(), categories: emptyCounts() };
   for (const group of ["products", "posts", "categories"] as const) {
@@ -90,21 +122,30 @@ export async function backfillEnglishContentWithReport(
     for (const record of [...payload[group]].sort((a, b) =>
       a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0,
     )) {
-      const columns = [
-        "id",
-        "slug",
-        "revision",
-        ...mapping.source,
-        ...Object.values(mapping.fields),
-      ];
+      const columns = ["id", "slug", "revision", ...mapping.source];
+      const englishColumns = Object.values(mapping.fields).map((column) => {
+        if (!availableColumns || availableColumns.has(`${mapping.table}.${column}`))
+          return `\`${column}\``;
+        if (group === "products")
+          throw new Error("English preview requires product migrations through 005");
+        return `NULL AS \`${column}\``;
+      });
       const [rows] = await connection.execute<RowDataPacket[]>(
-        `SELECT ${columns.map((c) => `\`${c}\``).join(",")} FROM \`${mapping.table}\` WHERE slug=? FOR UPDATE`,
+        `SELECT ${[...columns.map((c) => `\`${c}\``), ...englishColumns].join(",")} FROM \`${mapping.table}\` WHERE slug=?${dryRun ? "" : " FOR UPDATE"}`,
         [record.slug],
       );
       const row = rows[0];
       if (!row || row.slug !== record.slug) {
         count.notFound++;
         count.notFoundSlugs.push(record.slug);
+        continue;
+      }
+      const values = record.fields as unknown as Record<string, string>;
+      const pending = Object.entries(mapping.fields).filter(
+        ([key, column]) => values[key] !== "" && (row[column] === null || row[column] === ""),
+      );
+      if (!pending.length) {
+        count.alreadyFilled++;
         continue;
       }
       if (
@@ -117,12 +158,8 @@ export async function backfillEnglishContentWithReport(
         count.driftSlugs.push(record.slug);
         continue;
       }
-      const values = record.fields as unknown as Record<string, string>;
-      const pending = Object.entries(mapping.fields).filter(
-        ([key, column]) => values[key] !== "" && (row[column] === null || row[column] === ""),
-      );
-      if (!pending.length) {
-        count.alreadyFilled++;
+      if (dryRun) {
+        count.applied++;
         continue;
       }
       const empty = (column: string) => `(\`${column}\` IS NULL OR OCTET_LENGTH(\`${column}\`)=0)`;

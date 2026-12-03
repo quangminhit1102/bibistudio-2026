@@ -438,7 +438,24 @@ test("sixth release still requires paired backup and verifies migration before s
   const run = async (_config, dir, action) => {
     assert.equal(dir, f.dir);
     calls.push(action);
-    if (action === "content-seed") return { ok: true, inserted: 0, english: {} };
+    if (action === "content-seed")
+      return {
+        ok: true,
+        inserted: 0,
+        english: Object.fromEntries(
+          ["products", "posts", "categories"].map((key) => [
+            key,
+            {
+              applied: 0,
+              alreadyFilled: 0,
+              skippedForDrift: 0,
+              driftSlugs: [],
+              notFound: 0,
+              notFoundSlugs: [],
+            },
+          ]),
+        ),
+      };
     if (action === "content-migrate") complete = true;
     return {
       state: complete ? "complete" : "dirty",
@@ -491,7 +508,15 @@ test("006 requires a regular parseable English asset; old releases need none", a
 
 test("content preparation reports exact seed counts and aborts on a failed seed", async (t) => {
   const f = await sixFileFixture(t);
-  const english = { products: { applied: 74 }, posts: { applied: 11 }, categories: { applied: 3 } };
+  const count = (applied) => ({
+    applied,
+    alreadyFilled: 0,
+    skippedForDrift: 0,
+    driftSlugs: [],
+    notFound: 0,
+    notFoundSlugs: [],
+  });
+  const english = { products: count(74), posts: count(11), categories: count(3) };
   const logs = [];
   const run = async (_c, _dir, action) =>
     action === "content-seed"
@@ -507,6 +532,27 @@ test("content preparation reports exact seed counts and aborts on a failed seed"
     log: (value) => logs.push(value),
   });
   assert.deepEqual(logs, [{ event: "content-english-backfill", releaseId: undefined, english }]);
+  for (const invalid of [
+    {},
+    { ...english, posts: undefined },
+    { ...english, products: { ...count(0), applied: -1 } },
+    { ...english, products: { ...count(0), applied: 0.5 } },
+    { ...english, products: { ...count(0), alreadyFilled: "1" } },
+    { ...english, posts: { ...count(0), skippedForDrift: 1 } },
+    { ...english, categories: { ...count(0), notFoundSlugs: null } },
+  ]) {
+    await assert.rejects(
+      lifecycle.prepareContent({}, null, f, {
+        backupReceipt,
+        run: async (...args) =>
+          args[2] === "content-seed" ? { ok: true, english: invalid } : run(...args),
+        log() {
+          throw Error("invalid report logged");
+        },
+      }),
+      /English content seed report/,
+    );
+  }
   await assert.rejects(
     lifecycle.prepareContent({}, null, f, {
       backupReceipt,

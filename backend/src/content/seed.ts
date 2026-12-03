@@ -3,6 +3,7 @@ import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql
 import { attributesFromLegacy } from "./legacy-attributes";
 import { validateEnglishContent, type EnglishContentData } from "./english-data";
 import { backfillEnglishContentWithReport, type EnglishBackfillReport } from "./english-backfill";
+export { previewEnglishContent } from "./english-backfill";
 
 /** `{ "<locale>": { name, plural?, tagline?, intro? } }` */
 export type SeedTranslations = Record<string, Record<string, string>>;
