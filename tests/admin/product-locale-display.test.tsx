@@ -10,7 +10,7 @@ import { getAllProducts } from "@/data/catalogue";
 
 vi.mock("@/platform/site", async (original) => {
   const actual = await original<typeof import("@/platform/site")>();
-  return { ...actual, site: { ...actual.site, locales: ["vi", "en"] } };
+  return { ...actual, site: { ...actual.site, locales: ["vi", "en", "fr"] } };
 });
 
 const raw: api.PublicProductShape = {
@@ -185,4 +185,20 @@ it("does not resurrect bundled content when API returns missing", async () => {
   const { view } = await open("/en/products/" + getAllProducts()[0].slug);
   await waitFor(() => expect(view.container.querySelector("h1")).toBeInTheDocument());
   expect(view.container.querySelector("h1")).not.toHaveTextContent(getAllProducts()[0].name.en);
+});
+it("uses the image description for any non-default provider locale, not only EN", async () => {
+  const { main } = await open("/en/products/locale-paper");
+  const instance = cache.read("en");
+  instance.addResourceBundle("fr", "translation", base);
+  try {
+    await act(async () => {
+      await instance.changeLanguage("fr");
+    });
+    expect(instance.language).toBe("fr");
+    expect(main().getAllByAltText("Ảnh giấy thử").length).toBeGreaterThan(0);
+  } finally {
+    await act(async () => {
+      await instance.changeLanguage("en");
+    });
+  }
 });

@@ -31,7 +31,11 @@ export function toPublicProduct(api: PublicProductShape): SeoProduct {
   const legacy = getProduct(api.slug);
   const imageAlt = localized(api.image_alt, api.name.vi);
   if (!Object.values(api.image_alt).some((value) => typeof value === "string" && value.trim())) {
-    imageAlt.en = tx(api.name, "en");
+    for (const locale of Object.keys(api.name)) {
+      if (locale !== site.defaultLocale) {
+        (imageAlt as Record<string, string>)[locale] = tx(api.name, locale);
+      }
+    }
   }
   return {
     id: api.slug,

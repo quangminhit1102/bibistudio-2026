@@ -23,6 +23,7 @@ import { toPublicProduct } from "@/lib/content-adapter";
 import { productHead, typeHead, notFoundHead } from "@/lib/seo";
 import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 import { useProductText } from "@/lib/catalogue-text";
+import { site } from "@/platform/site";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 
@@ -196,10 +197,10 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
       <section className="mx-auto grid max-w-[1280px] gap-12 px-6 py-10 lg:grid-cols-[7fr_5fr] lg:gap-16 lg:px-12">
         <div>
           {p.images.length ? (
-            // Preserve the frozen VI name-based alt; EN uses the product's image description.
+            // Preserve the default locale's frozen name-based alt; other locales use the image description.
             <ProductGallery
               images={p.images}
-              alt={language === "en" && p.imageAlt ? productText(p.imageAlt) || productText(p.name) : productText(p.name)}
+              alt={language !== site.defaultLocale && p.imageAlt ? productText(p.imageAlt) || productText(p.name) : productText(p.name)}
               transitionName={productTransitionName(p.slug)}
             />
           ) : (

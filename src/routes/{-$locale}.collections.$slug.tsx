@@ -12,6 +12,7 @@ import { SplitWords } from "@/components/brand/motion";
 import { collectionHead, notFoundHead } from "@/lib/seo";
 import { getAllProducts, type Product } from "@/data/catalogue";
 import { useProductText } from "@/lib/catalogue-text";
+import { site } from "@/platform/site";
 import { getCollectionBySlug, loadTaxonomy, useTaxonomy, taxonomy } from "@/lib/catalogue-taxonomy";
 import { attributeValue, collectionPage, groupAttribute, text as siteText } from "@/lib/catalogue-attributes";
 import { getPublicProducts } from "@/lib/content-api";
@@ -109,7 +110,7 @@ function CollectionContent() {
               signature ? "flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12" : ""
             }
           >
-            <p className="eyebrow animate-rise">{t("collection.eyebrow", { name: language === "en" ? tx(c.name) : c.name.en })}</p>
+            <p className="eyebrow animate-rise">{t("collection.eyebrow", { name: language !== site.defaultLocale ? tx(c.name) : c.name.en })}</p>
             <h1 className="mt-5 font-display text-[3.25rem] leading-[0.98] sm:text-6xl md:text-7xl">
               <SplitWords text={tx(c.name)} delay={150} />
             </h1>

@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("catalogue taxonomy", () => {
-  it("falls back each API type field to its own VI value and keeps raw readiness", async () => {
+  it("falls back the EN plural to the EN name, then other fields to VI, keeping raw readiness", async () => {
     api({
       types: [
         {
@@ -49,10 +49,34 @@ describe("catalogue taxonomy", () => {
     await loadTaxonomy();
     const type = getProductType("paper");
     expect(tx(type.name, "en")).toBe("Paper");
-    expect(tx(type.plural, "en")).toBe("Các loại giấy");
+    expect(tx(type.plural, "en")).toBe("Paper");
     expect(tx(type.tagline, "en")).toBe("Mô tả");
     expect(type.seoContent).toEqual({ name: "Paper", plural: "", description: " \n" });
     expect(tx(getProductType("hidden").plural, "en")).toBe("hidden");
+  });
+  it.each([
+    { en: { name: "Paper", plural: " \n" }, expected: "Paper" },
+    { en: { name: "", plural: "" }, expected: "Các loại giấy" },
+    { en: { name: " \n", plural: "" }, expected: "Các loại giấy" },
+    { en: { name: "Paper", plural: "Papers" }, expected: "Papers" },
+  ])("uses only nonblank EN fields before the VI plural: %j", async ({ en, expected }) => {
+    api({
+      types: [
+        {
+          code: "paper",
+          slug: "papers",
+          name: "Giấy",
+          tagline: "Mô tả",
+          translations: { vi: { plural: "Các loại giấy" }, en },
+        },
+      ],
+      collections: [],
+    });
+    await loadTaxonomy();
+    const type = getProductType("paper");
+    expect(tx(type.plural, "en")).toBe(expected);
+    expect(tx(type.plural, "vi")).toBe("Các loại giấy");
+    expect(type.seoContent?.plural).toBe(en.plural);
   });
   it("starts from the lists bundled with the site", () => {
     expect(taxonomy().productTypes).toBe(productTypes);

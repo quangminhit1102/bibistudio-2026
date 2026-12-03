@@ -31,6 +31,13 @@ const apiProduct = (patch: Partial<PublicProductShape> = {}): PublicProductShape
 });
 
 describe("product display language", () => {
+  it("uses every non-default name locale for a blank image alternative, retaining VI", () => {
+    const name = { vi: "Tên giấy", en: "Paper name", fr: "Nom du papier" };
+    const product = toPublicProduct(apiProduct({ name, image_alt: { vi: "", en: "" } }));
+    expect(tx(product.imageAlt!, "fr")).toBe("Nom du papier");
+    expect(tx(product.imageAlt!, "en")).toBe("Paper name");
+    expect(product.imageAlt!.vi).toBe("Tên giấy");
+  });
   it("selects an arbitrary non-default locale, falling back to the default per field", () => {
     const value = { vi: "Giấy", en: "Paper", fr: " Papier " };
     const blank = { ...value, fr: " \n" };

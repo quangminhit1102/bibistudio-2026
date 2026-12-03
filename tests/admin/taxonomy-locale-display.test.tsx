@@ -12,7 +12,7 @@ vi.mock("@/platform/site", async (original) => {
   const { defineCatalogue } = await import("@/platform/site-contract");
   return {
     ...actual,
-    site: { ...actual.site, locales: ["vi", "en"] },
+    site: { ...actual.site, locales: ["vi", "en", "fr"] },
     catalogue: defineCatalogue({
       attributes: [
         {
@@ -219,4 +219,22 @@ it("falls back mixed collection fields independently", async () => {
   expect(main().getByRole("heading", { level: 1 })).toHaveTextContent("Paper story");
   expect(main().getAllByText("Khẩu hiệu").length).toBeGreaterThan(0);
   expect(main().getByText("Lời giới thiệu")).toBeInTheDocument();
+});
+it("uses the displayed collection name in the eyebrow for any non-default provider locale", async () => {
+  const { main } = await open("/en/collections/paper-story");
+  const instance = cache.read("en");
+  instance.addResourceBundle("fr", "translation", base);
+  try {
+    await act(async () => {
+      await instance.changeLanguage("fr");
+    });
+    expect(instance.language).toBe("fr");
+    expect(
+      main().getByText(String(base["collection.eyebrow"]).replace("{name}", "Chuyện giấy")),
+    ).toBeInTheDocument();
+  } finally {
+    await act(async () => {
+      await instance.changeLanguage("en");
+    });
+  }
 });
