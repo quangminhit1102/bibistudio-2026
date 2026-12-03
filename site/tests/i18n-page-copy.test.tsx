@@ -157,6 +157,26 @@ describe("English About copy", () => {
   const viCopy: Record<string, string> = JSON.parse(readFileSync("site/locales/vi.json", "utf8"));
   const keys = Object.keys(viCopy).filter((key) => key.startsWith("aboutPage."));
 
+  it.each([
+    [
+      "hand-lettered artwork",
+      /^We draw the patterns, choose the palettes, and letter each product line by hand\./,
+    ],
+    ["concise intro", "Touch your heart — small paper goods."],
+    ["genuine sketches", /keep each line natural and genuine\./],
+    ["coffee gloss", /cà phê sữa đá \(Vietnamese iced milk coffee\)/],
+    ["sticky note", /or a sticky note on a desk/],
+  ])("renders the reviewed %s copy through the EN provider", async (_label, text) => {
+    const instance = await createLocaleCache().get("en");
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <I18nextProvider i18n={instance}>
+        <AboutPage />
+      </I18nextProvider>,
+    );
+    expect(within(within(container).getByRole("main")).getByText(text)).toBeTruthy();
+  });
+
   it("supplies all 53 raw translations without changing placeholders or adding manufacturing claims", () => {
     expect(keys).toHaveLength(53);
     for (const key of keys) {
