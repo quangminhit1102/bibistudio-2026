@@ -24,41 +24,6 @@ import ContactPage from "@/platform/pages/contact";
 const splitCalls = vi.hoisted(() => [] as { text: string; delay?: number }[]);
 const heroCalls = vi.hoisted(() => [] as { alt: string; label?: string }[][]);
 
-it("renders localized Home product photos through the EN provider", async () => {
-  const instance = await createLocaleCache().get("en");
-  const product = {
-    ...getAllProducts()[0],
-    featured: true,
-    name: { vi: "Sổ minh họa", en: "Illustrated travel notebook" },
-    images: ["/test-polished.webp", "/test-photo.webp"],
-  };
-  const container = document.createElement("div");
-  container.innerHTML = renderToStaticMarkup(
-    <I18nextProvider i18n={instance}>
-      <HomePage products={[product]} />
-    </I18nextProvider>,
-  );
-  expect(
-    within(container).getByAltText("Illustrated travel notebook — real-life photo"),
-  ).toBeTruthy();
-});
-
-it("renders localized search results through the EN provider", async () => {
-  const instance = await createLocaleCache().get("en");
-  const view = render(
-    <I18nextProvider i18n={instance}>
-      <QuickSearch />
-    </I18nextProvider>,
-  );
-  fireEvent.click(view.getByRole("button"));
-  const result = getAllProducts().find((p) => p.name.en !== p.name.vi && p.name.en.trim())!;
-  fireEvent.change(view.getByRole("textbox"), { target: { value: result.name.en } });
-  expect(
-    view.getByRole("link", {
-      name: new RegExp(result.name.en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
-    }),
-  ).toHaveAttribute("href", "/en/products/" + result.slug);
-});
 vi.mock("@/components/brand/hero-slides", async (original) => {
   const actual = await original<typeof import("@/components/brand/hero-slides")>();
   return {
@@ -109,6 +74,41 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 const frozen = JSON.parse(readFileSync("site/tests/fixtures/vn-output.json", "utf8"));
+it("renders localized Home product photos through the EN provider", async () => {
+  const instance = await createLocaleCache().get("en");
+  const product = {
+    ...getAllProducts()[0],
+    featured: true,
+    name: { vi: "Sổ minh họa", en: "Illustrated travel notebook" },
+    images: ["/test-polished.webp", "/test-photo.webp"],
+  };
+  const container = document.createElement("div");
+  container.innerHTML = renderToStaticMarkup(
+    <I18nextProvider i18n={instance}>
+      <HomePage products={[product]} />
+    </I18nextProvider>,
+  );
+  expect(
+    within(container).getByAltText("Illustrated travel notebook — real-life photo"),
+  ).toBeTruthy();
+});
+
+it("renders localized search results through the EN provider", async () => {
+  const instance = await createLocaleCache().get("en");
+  const view = render(
+    <I18nextProvider i18n={instance}>
+      <QuickSearch />
+    </I18nextProvider>,
+  );
+  fireEvent.click(view.getByRole("button"));
+  const result = getAllProducts().find((p) => p.name.en !== p.name.vi && p.name.en.trim())!;
+  fireEvent.change(view.getByRole("textbox"), { target: { value: result.name.en } });
+  expect(
+    view.getByRole("link", {
+      name: new RegExp(result.name.en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+    }),
+  ).toHaveAttribute("href", "/en/products/" + result.slug);
+});
 const pages = {
   home: <HomePage products={getAllProducts()} />,
   about: <AboutPage />,
@@ -196,7 +196,7 @@ describe("English About copy", () => {
   it.each([
     [
       "hand-lettered artwork",
-      /^We draw the patterns, choose the palettes, and hand-letter the type for each product line\./,
+      /^We draw the patterns, choose the palettes, and hand-draw the lettering for each product line\./,
     ],
     ["concise intro", "Touch your heart — small paper goods."],
     ["genuine sketches", /keep each line natural and genuine\./],

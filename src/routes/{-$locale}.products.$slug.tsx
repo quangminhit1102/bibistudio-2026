@@ -196,6 +196,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
       <section className="mx-auto grid max-w-[1280px] gap-12 px-6 py-10 lg:grid-cols-[7fr_5fr] lg:gap-16 lg:px-12">
         <div>
           {p.images.length ? (
+            // Preserve the frozen VI name-based alt; EN uses the product's image description.
             <ProductGallery
               images={p.images}
               alt={language === "en" && p.imageAlt ? productText(p.imageAlt) || productText(p.name) : productText(p.name)}

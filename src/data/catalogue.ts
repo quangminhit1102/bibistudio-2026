@@ -1,5 +1,6 @@
 // src/data/catalogue.ts
 import { resolveCatalogueImageUrl } from "../lib/catalogue-image-url";
+import { site } from "@/platform/site";
 
 import motivationMainAsset from "@/assets/catalogue/motivation-notebooks-main.jpeg.asset.json";
 import motivationLaughingAsset from "@/assets/catalogue/motivation-life-laughing.jpeg.asset.json";
@@ -232,8 +233,13 @@ export const products: Product[] = [
 ];
 
 // ---------- helpers ----------
-export const tx = (l: Localized, locale = "vi") =>
-  locale === "en" && typeof l.en === "string" && l.en.trim() ? l.en : l.vi;
+export const tx = (l: Localized, locale = site.defaultLocale) => {
+  const values = l as Record<string, string>;
+  const translated = values[locale];
+  return locale !== site.defaultLocale && typeof translated === "string" && translated.trim()
+    ? translated
+    : (values[site.defaultLocale] ?? l.vi);
+};
 
 const live = () => products.filter((x) => x.status === "published").sort((a, b) => a.sortOrder - b.sortOrder);
 

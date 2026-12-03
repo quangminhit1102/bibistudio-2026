@@ -73,6 +73,11 @@ const apiProduct = (patch: Partial<PublicProductShape>): PublicProductShape =>
 
 describe("site catalogue attributes", () => {
   it("selects localized product values and site labels independently", () => {
+    const localized = { vi: "Giấy", en: "Paper", fr: "Papier" };
+    expect(attributeValue(product({ material: localized }), "material", "fr")).toBe("Papier");
+    expect(attributeValue(product({ material: { ...localized, fr: " " } }), "material", "fr")).toBe(
+      "Giấy",
+    );
     const p = product({ dimensions: "A5", material: { vi: "Giấy", en: "Paper" } });
     expect(attributeRows(p, "en")).toEqual([
       ["Dimensions", "A5"],

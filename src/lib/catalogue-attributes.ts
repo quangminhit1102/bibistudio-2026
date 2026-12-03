@@ -1,5 +1,5 @@
 // Product attributes and collection grouping, as declared by the active site's catalogue config.
-import { tx, type Product } from "@/data/catalogue";
+import { type Product } from "@/data/catalogue";
 import { catalogue, site } from "@/platform/site";
 import type {
   AttributeOption,
@@ -55,10 +55,10 @@ export function attributeValue(
   const value = product.attributes?.[key] ?? (product as Record<string, unknown>)[key];
   if (typeof value === "string") return value || undefined;
   if (value && typeof value === "object") {
-    const text = value as Partial<Product["name"]>;
-    return locale === "en"
-      ? tx(text as Product["name"], locale) || undefined
-      : text.vi || text.en || undefined;
+    const localized = value as Localized;
+    return locale !== site.defaultLocale
+      ? text(localized, locale) || undefined
+      : localized[site.defaultLocale] || Object.values(localized).find(Boolean) || undefined;
   }
   return undefined;
 }

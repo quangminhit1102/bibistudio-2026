@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, render, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { getRouter } from "@/router";
 import { createLocaleCache } from "@/lib/i18n";
@@ -131,6 +131,43 @@ it("keeps EN name with independent VI description and image-alt fallback", async
   );
   expect(main().getByText("Mô tả giấy thử")).toBeInTheDocument();
   expect(main().getAllByAltText("Ảnh giấy thử").length).toBeGreaterThan(0);
+});
+it("uses the EN name for a live gallery with no image alternative, preserving VI", async () => {
+  vi.mocked(api.findPublicProduct).mockResolvedValue({
+    status: "found",
+    value: { ...raw, image_alt: { vi: "", en: "" } },
+  });
+  const { main, router } = await open("/en/products/locale-paper");
+  expect(main().getAllByAltText("Test paper name").length).toBeGreaterThan(0);
+  await act(async () => {
+    await router.navigate({ href: "/products/locale-paper" });
+  });
+  await waitFor(() => expect(main().getAllByAltText("Tên giấy thử").length).toBeGreaterThan(0));
+});
+it("sorts English by displayed names and keeps Vietnamese name ordering", async () => {
+  vi.mocked(api.getPublicProducts).mockResolvedValue([
+    { ...raw, slug: "first", name: { vi: "A giấy", en: "Zulu paper" } },
+    { ...raw, slug: "second", name: { vi: "Z giấy", en: "Alpha paper" } },
+  ]);
+  const { main, router } = await open("/en/products");
+  fireEvent.click(
+    main().getByRole("button", { name: String(cache.read("en").t("products.sortName")) }),
+  );
+  const cards = () => main().getAllByRole("link", { name: / — paper-kind$/ });
+  expect(cards().map((card) => card.getAttribute("href"))).toEqual([
+    "/en/products/second",
+    "/en/products/first",
+  ]);
+  await act(async () => {
+    await router.navigate({ href: "/products" });
+  });
+  fireEvent.click(
+    main().getByRole("button", { name: String(cache.read("vi").t("products.sortName")) }),
+  );
+  expect(cards().map((card) => card.getAttribute("href"))).toEqual([
+    "/products/first",
+    "/products/second",
+  ]);
 });
 
 it("renders cold bundled fallback in EN when the API is unavailable", async () => {

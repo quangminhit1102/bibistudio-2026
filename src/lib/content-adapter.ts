@@ -1,6 +1,6 @@
 import type { PublicPostSummary, PublicProductShape } from "./content-api";
 import { getBlogPost, type ContentBlock } from "@/data/blog";
-import { getProduct } from "@/data/catalogue";
+import { getProduct, tx } from "@/data/catalogue";
 import type { Product } from "@/data/catalogue";
 import { selectOptions } from "./catalogue-attributes";
 import type { Translate } from "./messages";
@@ -29,6 +29,10 @@ export type SeoProduct = Product & {
 
 export function toPublicProduct(api: PublicProductShape): SeoProduct {
   const legacy = getProduct(api.slug);
+  const imageAlt = localized(api.image_alt, api.name.vi);
+  if (!Object.values(api.image_alt).some((value) => typeof value === "string" && value.trim())) {
+    imageAlt.en = tx(api.name, "en");
+  }
   return {
     id: api.slug,
     slug: api.slug,
@@ -43,7 +47,7 @@ export function toPublicProduct(api: PublicProductShape): SeoProduct {
     format: api.format.vi || api.format.en ? localized(api.format) : undefined,
     attributes: api.attributes,
     images: legacy ? legacy.images : api.images,
-    imageAlt: localized(api.image_alt, api.name.vi),
+    imageAlt,
     featured: api.featured,
     sortOrder: api.sort_order,
     status: "published",

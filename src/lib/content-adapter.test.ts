@@ -31,6 +31,31 @@ const apiProduct = (patch: Partial<PublicProductShape> = {}): PublicProductShape
 });
 
 describe("product display language", () => {
+  it("selects an arbitrary non-default locale, falling back to the default per field", () => {
+    const value = { vi: "Giấy", en: "Paper", fr: " Papier " };
+    const blank = { ...value, fr: " \n" };
+    expect(tx(value, "fr")).toBe(" Papier ");
+    expect(tx(blank, "fr")).toBe("Giấy");
+    expect(tx(value, "de")).toBe("Giấy");
+    expect(tx(value)).toBe("Giấy");
+  });
+  it.each(["", " \n"])(
+    "uses the EN name only when neither image alternative has text: %j",
+    (blank) => {
+      const raw = apiProduct({ image_alt: { vi: blank, en: blank } });
+      const product = toPublicProduct(raw);
+      expect(tx(product.imageAlt!, "en")).toBe("Paper name");
+      expect(product.imageAlt!.vi).toBe(blank || "Tên giấy");
+      expect(raw.image_alt).toEqual({ vi: blank, en: blank });
+      const missingName = toPublicProduct({ ...raw, name: { vi: "Tên giấy", en: "" } });
+      expect(tx(missingName.imageAlt!, "en")).toBe("Tên giấy");
+    },
+  );
+  it("keeps an authored VI image description ahead of an EN name fallback", () => {
+    const product = toPublicProduct(apiProduct({ image_alt: { vi: "Ảnh giấy", en: "" } }));
+    expect(tx(product.imageAlt!, "en")).toBe("Ảnh giấy");
+    expect(product.imageAlt!.vi).toBe("Ảnh giấy");
+  });
   it.each([undefined, null, "", " \n\t"])("falls back per field for absent EN %j", (en) => {
     const value = { vi: "Giấy", en } as Localized;
     expect(tx(value, "en")).toBe("Giấy");
