@@ -3,6 +3,7 @@ import type { Clock } from "../config";
 import { createContentPublicService } from "../content/public-service";
 import type { SeoPage, SeoSite, StaticPath } from "./model";
 import { productLocaleReady, typeLocaleReady, collectionLocaleReady } from "./content-readiness";
+import { isBlogSeoContent } from "./locale-policy";
 
 const staticKinds: Record<StaticPath, SeoPage["kind"]> = {
   "/": "home",
@@ -100,9 +101,10 @@ function productItems(
   });
 }
 
-export function seoSiteForLocale(site: SeoSite, locale: string): SeoSite {
+export function seoSiteForLocale(site: SeoSite, locale: string, kind?: SeoPage["kind"]): SeoSite {
   const config = site.foundationLocales ?? { defaultLocale: site.locale, locales: [site.locale] };
   if (!config.locales.includes(locale)) throw new Error("Unsupported SEO locale");
+  if (isBlogSeoContent(kind ?? "")) locale = config.defaultLocale;
   const variant = site.localeVariants?.[locale];
   if (!variant) return site;
   const text = (value: string | undefined, fallback: string) => (value?.trim() ? value : fallback);

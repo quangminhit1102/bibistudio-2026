@@ -2,7 +2,7 @@
 // Centralized SEO configuration & Structured Data (JSON-LD) generators.
 
 import { site, localePublication } from "@/platform/site";
-import { decideSeoLocale } from "../../backend/src/seo/locale-policy";
+import { decideSeoLocale, isBlogSeoContent } from "../../backend/src/seo/locale-policy";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
 import { siteUrl, messageKeys, localizedSiteSeo } from "@/platform/site-contract";
 import {
@@ -38,7 +38,14 @@ export type SeoContext = {
   path?: string;
 };
 
-export function getSeoSite({ translate, locale }: SeoContext): SeoSite {
+export function getSeoSite(
+  { translate, defaultTranslate, locale }: SeoContext,
+  kind?: SeoPage["kind"],
+): SeoSite {
+  if (isBlogSeoContent(kind ?? "")) {
+    locale = site.defaultLocale;
+    translate = defaultTranslate;
+  }
   const seo = localizedSiteSeo(site, locale);
   return {
     origin: site.url,
@@ -111,7 +118,7 @@ export function toRouteHead(head: HeadModel): {
 export type RouteHead = ReturnType<typeof toRouteHead>;
 
 function pageHead(page: SeoPage, ctx: SeoContext): RouteHead {
-  const seoSite = getSeoSite(ctx);
+  const seoSite = getSeoSite(ctx, page.kind);
   if (
     ctx.path &&
     ctx.locale !== site.defaultLocale &&
@@ -181,7 +188,7 @@ export function staticHead(
   page = 1,
 ): RouteHead {
   if (path === "/blog" && english(ctx)) ctx = { ...ctx, translate: ctx.defaultTranslate };
-  const seoSite = getSeoSite(ctx);
+  const seoSite = getSeoSite(ctx, path === "/blog" ? "blog" : undefined);
   const kinds = {
     "/": "home",
     "/products": "products",

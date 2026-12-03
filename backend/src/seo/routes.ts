@@ -253,7 +253,11 @@ export function seoRoutes({
     try {
       const head = modern
         ? page
-          ? buildSeoHead(selected, page, decideSeoLocale(site, page, locale))
+          ? buildSeoHead(
+              seoSiteForLocale(site, locale, page.kind),
+              page,
+              decideSeoLocale(site, page, locale),
+            )
           : missingHead(selected, effectivePath, locale)
         : withFoundationNoindex(
             page ? buildSeoHead(site, page) : missingHead(site, effectivePath),
