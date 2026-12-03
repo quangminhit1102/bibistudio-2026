@@ -9,6 +9,11 @@ import { ProductGallery } from "@/components/product-gallery";
 import { HeroSlides } from "@/components/brand/hero-slides";
 import { decodeResponsiveImages } from "@/lib/responsive-image-data";
 import { collections } from "@/data/catalogue";
+import { I18nextProvider } from "react-i18next";
+import { createLocaleCache } from "@/lib/i18n";
+import { site } from "@/platform/site";
+
+const instance = await createLocaleCache().get(site.defaultLocale);
 
 const manifest = {
   "/catalogue/test.webp": {
@@ -23,7 +28,9 @@ const manifest = {
 
 function render(element: ReactNode) {
   return renderTree(
-    <ResponsiveImages.Provider value={manifest}>{element}</ResponsiveImages.Provider>,
+    <I18nextProvider i18n={instance}>
+      <ResponsiveImages.Provider value={manifest}>{element}</ResponsiveImages.Provider>
+    </I18nextProvider>,
   );
 }
 

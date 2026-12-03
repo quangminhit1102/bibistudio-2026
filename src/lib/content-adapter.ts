@@ -3,7 +3,7 @@ import { getBlogPost, type ContentBlock } from "@/data/blog";
 import { getProduct } from "@/data/catalogue";
 import type { Product } from "@/data/catalogue";
 import { selectOptions } from "./catalogue-attributes";
-import { t, type Translate } from "./messages";
+import type { Translate } from "./messages";
 import { site } from "@/platform/site";
 
 // Map the public API content shapes to the shapes the existing public components
@@ -20,7 +20,14 @@ function localized(value: { vi: string; en: string }, fallbackVi = ""): { vi: st
   return { vi, en };
 }
 
-export function toPublicProduct(api: PublicProductShape): Product {
+export type SeoProduct = Product & {
+  seoContent?: Pick<
+    PublicProductShape,
+    "name" | "description" | "short_description" | "short_description_en"
+  >;
+};
+
+export function toPublicProduct(api: PublicProductShape): SeoProduct {
   const legacy = getProduct(api.slug);
   return {
     id: api.slug,
@@ -40,6 +47,12 @@ export function toPublicProduct(api: PublicProductShape): Product {
     featured: api.featured,
     sortOrder: api.sort_order,
     status: "published",
+    seoContent: {
+      name: api.name,
+      description: api.description,
+      short_description: api.short_description,
+      short_description_en: api.short_description_en,
+    },
   };
 }
 
@@ -64,7 +77,7 @@ export type PostView = {
 // The list endpoint sends summaries without the article body; only the detail has `content`.
 export function toPublicPost(
   api: PublicPostSummary & { content?: string },
-  translate: Translate = t,
+  translate: Translate,
 ): PostView {
   const legacy = getBlogPost(api.slug);
   return {

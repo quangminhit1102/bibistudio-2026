@@ -57,6 +57,7 @@ export type SiteConfig = {
   /** Legal entity printed on business documents. */
   company?: { legalName: string; address: string };
   seo: {
+    indexableLocales?: readonly string[];
     titleSuffix: string;
     description: string;
     /** Public paths, resolved against `url`. */
@@ -101,7 +102,24 @@ export function defineSite(config: SiteConfig): SiteConfig {
   if (config.locales.length === 0) fail("locales", "must list at least one locale");
   if (!config.locales.includes(config.defaultLocale))
     fail("defaultLocale", "must be one of locales");
+  indexableLocalesFor(config);
   return deepFreeze(structuredClone({ ...config, url: origin(config.url) }));
+}
+
+export function indexableLocalesFor(config: {
+  defaultLocale: string;
+  locales: readonly string[];
+  seo?: { indexableLocales?: readonly string[] };
+}): readonly string[] {
+  const configured = config.seo?.indexableLocales;
+  const locales = configured === undefined ? [config.defaultLocale] : configured;
+  if (
+    !Array.isArray(locales) ||
+    new Set(locales).size !== locales.length ||
+    locales.some((locale) => !config.locales.includes(locale))
+  )
+    fail("seo.indexableLocales", "must contain unique configured locales");
+  return [...locales];
 }
 
 export function siteUrl(site: Pick<SiteConfig, "url">, path = ""): string {

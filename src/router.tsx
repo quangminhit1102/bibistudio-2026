@@ -18,9 +18,11 @@ export const getRouter = (
       initialI18n: options.initialI18n,
     },
     dehydrate: (): { locales: string[] } => ({
-      locales: [...new Set(router.state.matches.map((match) => match.context.locale))].filter(
-        (locale): locale is string => typeof locale === "string",
-      ),
+      locales: [
+        ...new Set(
+          router.state.matches.flatMap((match) => [match.context.locale, match.context.seoLocale]),
+        ),
+      ].filter((locale): locale is string => typeof locale === "string"),
     }),
     hydrate: async (data?: { locales: string[] }) => {
       const locales = data?.locales ?? [

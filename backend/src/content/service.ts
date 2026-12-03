@@ -165,6 +165,8 @@ export interface ProductInput {
   tags?: string[];
   seoTitle?: string;
   seoDescription?: string;
+  seoTitleEn?: string;
+  seoDescriptionEn?: string;
   nameEn?: string | null;
   shortDescriptionEn?: string | null;
   descriptionEn?: string | null;
@@ -214,6 +216,8 @@ export interface ProductDto {
   tags: string[];
   seoTitle: string;
   seoDescription: string;
+  seoTitleEn: string;
+  seoDescriptionEn: string;
   nameEn: string | null;
   shortDescriptionEn: string | null;
   descriptionEn: string | null;
@@ -454,6 +458,8 @@ const productDto = (row: RowDataPacket): ProductDto => ({
   tags: jsonStrings(row.tags),
   seoTitle: String(row.seo_title),
   seoDescription: String(row.seo_description),
+  seoTitleEn: String(row.seo_title_en ?? ""),
+  seoDescriptionEn: String(row.seo_description_en ?? ""),
   nameEn: row.name_en == null ? null : String(row.name_en),
   shortDescriptionEn: row.short_description_en == null ? null : String(row.short_description_en),
   descriptionEn: row.description_en == null ? null : String(row.description_en),
@@ -1202,8 +1208,8 @@ export function createContentService(pool: Pool, clock: Clock) {
       const id = randomUUID();
       const t = clock.now();
       await c.execute(
-        `INSERT INTO products (id,product_code,name,slug,short_description,description,product_type,collection,category_id,price,compare_at,stock,reserved,status,image_ids,tags,seo_title,seo_description,name_en,short_description_en,description_en,dimensions,pages,material_vi,material_en,format_vi,format_en,occasion,featured,sort_order,image_alt_vi,image_alt_en,created_at,updated_at,revision,attributes)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)`,
+        `INSERT INTO products (id,product_code,name,slug,short_description,description,product_type,collection,category_id,price,compare_at,stock,reserved,status,image_ids,tags,seo_title,seo_description,name_en,short_description_en,description_en,dimensions,pages,material_vi,material_en,format_vi,format_en,occasion,featured,sort_order,image_alt_vi,image_alt_en,created_at,updated_at,revision,attributes,seo_title_en,seo_description_en)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`,
         [
           id,
           input.productCode,
@@ -1240,6 +1246,8 @@ export function createContentService(pool: Pool, clock: Clock) {
           t,
           t,
           JSON.stringify(attributes),
+          input.seoTitleEn ?? "",
+          input.seoDescriptionEn ?? "",
         ],
       );
       await writeAudit(c, {
@@ -1305,6 +1313,8 @@ export function createContentService(pool: Pool, clock: Clock) {
         ["seoTitle", "seo_title"],
         ["seoDescription", "seo_description"],
         ["nameEn", "name_en"],
+        ["seoTitleEn", "seo_title_en"],
+        ["seoDescriptionEn", "seo_description_en"],
         ["shortDescriptionEn", "short_description_en"],
         ["descriptionEn", "description_en"],
         ["sortOrder", "sort_order"],

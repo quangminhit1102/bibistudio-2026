@@ -5,6 +5,45 @@ import { seedContent, SYSTEM_AUTHOR_ID } from "../../dist/content/seed.js";
 import { loadSiteConfig, loadSiteMessages } from "../../../scripts/site-html.mjs";
 import { makeSeoSite } from "../../../scripts/seo-site.mjs";
 
+export function localizedSeoSite(site, published = false) {
+  const variant = {
+    locale: "en",
+    ogLocale: "en_US",
+    messages: {
+      ...site.messages,
+      "products.heading": "English products",
+      "collection.metaTitle": "English collection {name}",
+      "nav.collections": "English collections",
+      "blog.notFoundMetaTitle": "English article missing",
+    },
+    staticPages: Object.fromEntries(
+      Object.entries(site.staticPages).map(([path, page]) => [
+        path,
+        { ...page, title: "English " + page.title, description: "English " + page.description },
+      ]),
+    ),
+    notFound: { title: "English missing", description: site.notFound.description },
+  };
+  return {
+    ...site,
+    foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+    localeVariants: {
+      vi: {
+        locale: "vi",
+        ogLocale: "vi_VN",
+        messages: site.messages,
+        staticPages: site.staticPages,
+        notFound: site.notFound,
+      },
+      en: variant,
+    },
+    localePublication: {
+      indexableLocales: published ? ["vi", "en"] : ["vi"],
+      readyStaticPaths: { en: ["/", "/products", "/collections", "/about", "/contact"] },
+    },
+  };
+}
+
 export async function createSeoFixture(t, { productCount = 2, postCount = 2 } = {}) {
   const { pool, clock } = await createAuthFixture(t, { visitorHistory: false });
   await migrateContent(pool, fileURLToPath(new URL("../../content-migrations", import.meta.url)));

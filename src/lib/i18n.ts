@@ -1,9 +1,10 @@
 import { createInstance, type i18n } from "i18next";
-import { initReactI18next } from "react-i18next";
 import { loadLocaleResources, site } from "@/platform/site";
 import type { Messages } from "@/platform/site-contract";
 import type { Translate } from "./messages";
+import type { SeoContext } from "./seo";
 import { isPublicPagePath } from "../../backend/src/seo/public-path";
+import type { Taxonomy } from "./catalogue-taxonomy";
 
 export type LocaleCache = { get(locale: string): Promise<i18n>; read(locale: string): i18n };
 
@@ -24,7 +25,7 @@ export function createLocaleCache(
         pending = (async () => {
           const resources = await load(locale);
           const instance = createInstance();
-          await instance.use(initReactI18next).init({
+          await instance.init({
             lng: locale,
             fallbackLng: false,
             resources: { [locale]: { translation: resources } },
@@ -62,6 +63,20 @@ export function translatorFor(instance: i18n): Translate {
   if (!instance.isInitialized) throw new Error("Site translations are not initialized");
   const translate = instance.getFixedT(instance.language, "translation");
   return (key, values) => translate(key, values ?? {});
+}
+
+export function seoContextFor(
+  context: { locale: string; localeCache: LocaleCache; seoPath?: string; seoLocale?: string },
+  taxonomy?: Taxonomy,
+): SeoContext {
+  return {
+    locale: context.locale,
+    translate: translatorFor(i18nFor({ ...context, locale: context.seoLocale ?? context.locale })),
+    defaultTranslate: (key, values) =>
+      translatorFor(context.localeCache.read(site.defaultLocale))(key, values),
+    ...(context.seoPath ? { path: context.seoPath } : {}),
+    ...(taxonomy ? { taxonomy } : {}),
+  };
 }
 
 export function bootstrapLocale(pathname: string, basepath = "/"): string {

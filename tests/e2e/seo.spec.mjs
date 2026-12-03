@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import { JSDOM } from "jsdom";
 import { build } from "vite";
 import { buildRelease } from "../../scripts/build.mjs";
 import { createAuthFixture } from "../../backend/test/helpers/auth.mjs";
@@ -162,6 +163,40 @@ test(
       const site = JSON.parse(
         await readFile(resolve(artifactDir, "backend/seo-site.json"), "utf8"),
       );
+      const sitemap = await fetch(server.baseUrl + "/api/seo/sitemap.xml");
+      assert.equal(sitemap.status, 200);
+      const sitemapBody = await sitemap.text();
+      const publicSitemap = await fetch(server.baseUrl + "/sitemap.xml");
+      assert.equal(publicSitemap.status, 200);
+      assert.equal(await publicSitemap.text(), sitemapBody);
+      const sitemapDocument = new JSDOM(sitemapBody, { contentType: "application/xml" }).window
+        .document;
+      const advertised = [...sitemapDocument.querySelectorAll("url > loc")].map(
+        (node) => node.textContent,
+      );
+      assert.ok(advertised.length > 6);
+      assert.equal(new Set(advertised).size, advertised.length);
+      assert.ok(
+        advertised.every((loc) => !new URL(loc).pathname.startsWith("/en")),
+        "production publication gate remains VI-only",
+      );
+      assert.doesNotMatch(sitemapBody, /xmlns:xhtml|xhtml:link/);
+      for (const path of [
+        "/about",
+        "/products/" + products[0].slug,
+        "/products/" + types[0].slug,
+        "/collections/" + collections[0].slug,
+      ]) {
+        assert.ok(advertised.includes(site.origin + path));
+        for (const transport of [path, "/api/seo/render?path=" + encodeURIComponent(path)]) {
+          const response = await fetch(server.baseUrl + transport);
+          assert.equal(response.status, 200);
+          const doc = new JSDOM(await response.text()).window.document;
+          assert.equal(doc.querySelector('link[rel="canonical"]').href, site.origin + path);
+          assert.doesNotMatch(doc.querySelector('meta[name="robots"]')?.content ?? "", /noindex/);
+          assert.equal(doc.querySelectorAll('link[rel="alternate"][hreflang]').length, 0);
+        }
+      }
       const paths = [
         "/",
         "/products",

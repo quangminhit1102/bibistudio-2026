@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { readFile } from "node:fs/promises";
+import { readFile, cp, mkdtemp, rm, rename, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { createDatabaseFixture } from "./helpers/database.mjs";
 import { createAuthFixture } from "./helpers/auth.mjs";
@@ -111,7 +112,17 @@ test("content schema reports empty before migration and complete after migrateCo
     "translations",
     "image",
   ]);
-  assert.equal((await columnsOf(f.pool, "products")).at(-1), "attributes");
+  assert.deepEqual((await columnsOf(f.pool, "products")).slice(-3), [
+    "attributes", "seo_title_en", "seo_description_en",
+  ]);
+  assert.match(complete.migrationChecksums["005_product_seo_en.sql"], /^[a-f0-9]{64}$/);
+  const [seoColumns] = await f.pool.query(
+    "SHOW COLUMNS FROM products WHERE Field IN ('seo_title_en','seo_description_en')",
+  );
+  assert.deepEqual(seoColumns.map(({ Field, Type, Null, Default }) => ({ Field, Type, Null, Default })), [
+    { Field: "seo_title_en", Type: "varchar(100)", Null: "NO", Default: "" },
+    { Field: "seo_description_en", Type: "varchar(320)", Null: "NO", Default: "" },
+  ]);
 });
 
 test("content schema upgrades a v8 ledger to v9 without touching version 1", async (t) => {
@@ -192,7 +203,7 @@ async function migratedWithNewerRow(t, state) {
   const schema = await import("../dist/content/schema.js");
   await schema.migrateContent(f.pool, directory);
   await f.pool.query(
-    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(5,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
+    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(6,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
     [state],
   );
   await f.pool.query("ALTER TABLE products ADD COLUMN later_column VARCHAR(10) NULL");
@@ -210,6 +221,7 @@ test("a newer complete schema version keeps the packaged release ready", async (
     "002_content_v9.sql",
     "003_content_catalogue.sql",
     "004_customers_inventory.sql",
+    "005_product_seo_en.sql",
   ]);
   await assert.rejects(f.migrateContent(f.pool, directory), /newer/i);
 });
@@ -227,7 +239,7 @@ test("a newer complete version does not hide a dirty packaged version", async (t
   assert.equal((await f.contentSchemaStatus(f.pool, directory)).state, "dirty");
 });
 
-test("a database at version 2 upgrades to version 4 and keeps its rows", async (t) => {
+test("a database at version 2 upgrades to version 5 and keeps its rows", async (t) => {
   const f = await createAuthFixture(t, { visitorHistory: false });
   const { contentSchemaStatus, migrateContent, assertContentReady } =
     await import("../dist/content/schema.js");
@@ -314,7 +326,13 @@ test("version 3 stopped after its first step is dirty and resumes only on reques
   const f = await createAuthFixture(t, { visitorHistory: false });
   const { contentSchemaStatus, migrateContent, assertContentReady } =
     await import("../dist/content/schema.js");
-  await migrateContent(f.pool, directory);
+  await applyByHand(f.pool, 1, "001_content.sql", [
+    "product_categories", "content_categories", "posts", "products", "customers",
+  ]);
+  await applyByHand(f.pool, 2, "002_content_v9.sql", ["products", "posts", "media"]);
+  await applyByHand(f.pool, 3, "003_content_catalogue.sql", [
+    "product_types", "product_categories", "products",
+  ]);
   await f.pool.query("ALTER TABLE products DROP COLUMN attributes");
   await f.pool.query("ALTER TABLE product_categories DROP COLUMN translations, DROP COLUMN image");
   await f.pool.query(
@@ -327,5 +345,155 @@ test("version 3 stopped after its first step is dirty and resumes only on reques
   await migrateContent(f.pool, directory, { resumeDirty: true });
 
   assert.equal((await contentSchemaStatus(f.pool, directory)).state, "complete");
-  assert.equal((await columnsOf(f.pool, "products")).at(-1), "attributes");
+  assert.deepEqual((await columnsOf(f.pool, "products")).slice(-3), [
+    "attributes", "seo_title_en", "seo_description_en",
+  ]);
+});
+
+async function applyFour(pool) {
+  await applyByHand(pool, 1, "001_content.sql", [
+    "product_categories", "content_categories", "posts", "products", "customers",
+  ]);
+  await applyByHand(pool, 2, "002_content_v9.sql", ["products", "posts", "media"]);
+  await applyByHand(pool, 3, "003_content_catalogue.sql", [
+    "product_types", "product_categories", "products",
+  ]);
+  await applyByHand(pool, 4, "004_customers_inventory.sql", ["customers", "stock_movements"]);
+}
+
+async function insertProduct(pool, id) {
+  await pool.execute(
+    "INSERT INTO products (id,product_code,name,slug,description,product_type,collection,stock,reserved,seo_title,seo_description,image_ids,tags,attributes,created_at,updated_at,revision) VALUES(?,?,?,?,'Mô tả tiếng Việt','notebook','existing',19,7,'Tiêu đề cũ','Mô tả SEO cũ','[]','[]','{\"paper\":\"Giấy\"}','2026-12-01 00:00:00.000','2026-12-01 01:00:00.000',4)",
+    [id, id, "Sổ tay tiếng Việt", id],
+  );
+}
+
+test("version 4 products gain empty EN SEO without changing VI, inventory, customers or historical hashes", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await applyFour(f.pool);
+  await insertProduct(f.pool, "existing");
+  await f.pool.query("INSERT INTO customers(id,name,kind,representative,extra,created_at,updated_at) VALUES('c1','Existing','company','Đại diện','{\"region\":\"Miền Nam\"}',NOW(3),NOW(3))");
+  await f.pool.query("INSERT INTO stock_movements(id,product_id,product_name,delta,stock_before,stock_after,reason,source,created_at) VALUES('s1','existing','Sổ tay',3,16,19,'Nhập kho','admin',NOW(3))");
+  const [products] = await f.pool.query("SELECT * FROM products");
+  const [customers] = await f.pool.query("SELECT * FROM customers");
+  const [stock] = await f.pool.query("SELECT * FROM stock_movements");
+  const [history] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+  await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+  await schema.migrateContent(f.pool, directory);
+  const [[product]] = await f.pool.query("SELECT * FROM products WHERE id='existing'");
+  const { seo_title_en, seo_description_en, ...unchanged } = product;
+  assert.equal(seo_title_en, "");
+  assert.equal(seo_description_en, "");
+  assert.deepEqual(unchanged, { ...products[0] });
+  assert.deepEqual((await f.pool.query("SELECT * FROM customers"))[0], customers);
+  assert.deepEqual((await f.pool.query("SELECT * FROM stock_movements"))[0], stock);
+  const [complete] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
+  assert.equal(complete.length, 5);
+  assert.deepEqual(complete.slice(0, 4), history);
+  assert.equal(complete[4].completed_steps, 1);
+  assert.equal(complete[4].state, "complete");
+  const parse = (value) => typeof value === "string" ? JSON.parse(value) : value;
+  assert.notEqual(parse(complete[2].ddl_hashes).products, parse(complete[4].ddl_hashes).products);
+  const status = await schema.contentSchemaStatus(f.pool, directory);
+  assert.equal(status.version, 8);
+  assert.equal(status.state, "complete");
+  await assert.doesNotReject(schema.assertContentReady(f.pool));
+  await schema.migrateContent(f.pool, directory);
+  assert.deepEqual((await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version"))[0], complete);
+  await insertProduct(f.pool, "new");
+  const [[inserted]] = await f.pool.query("SELECT seo_title_en,seo_description_en FROM products WHERE id='new'");
+  assert.deepEqual({ ...inserted }, { seo_title_en: "", seo_description_en: "" });
+});
+
+test("version 5 owns product DDL drift and rejects invalid completed step counts", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await schema.migrateContent(f.pool, directory);
+  const [[row]] = await f.pool.query("SELECT * FROM content_schema_migrations WHERE version=5");
+  assert.ok(row, "migration 005 must be recorded");
+  for (const steps of [0, 2]) {
+    await f.pool.execute("UPDATE content_schema_migrations SET completed_steps=? WHERE version=5", [steps]);
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+    await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+  }
+  await f.pool.query("UPDATE content_schema_migrations SET completed_steps=1 WHERE version=5");
+  await f.pool.query("ALTER TABLE products MODIFY COLUMN seo_title_en VARCHAR(101) NOT NULL DEFAULT ''");
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+});
+
+test("migration 5 cannot adopt pre-existing products DDL drift as its new fingerprint", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await applyFour(f.pool);
+  await f.pool.query("ALTER TABLE products MODIFY COLUMN seo_title VARCHAR(101) NOT NULL DEFAULT ''");
+  await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content DDL drift/);
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+  assert.equal((await columnsOf(f.pool, "products")).includes("seo_title_en"), false);
+});
+
+test("a dirty fifth migration resumes only by explicit request before or after its ALTER", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await applyFour(f.pool);
+  const sql = await readFile(resolve(directory, "005_product_seo_en.sql"), "utf8");
+  await f.pool.execute("INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(5,?,'dirty',0,'{}')", [digest(sql)]);
+  for (const steps of [0, 1]) {
+    await f.pool.execute("UPDATE content_schema_migrations SET state='dirty',completed_steps=? WHERE version=5", [steps]);
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+    await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+    await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content schema/);
+    await schema.migrateContent(f.pool, directory, { resumeDirty: true });
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "complete");
+    await assert.doesNotReject(schema.assertContentReady(f.pool));
+  }
+});
+
+test("a partially applied fifth ALTER is never silently repaired or replayed", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await applyFour(f.pool);
+  const sql = await readFile(resolve(directory, "005_product_seo_en.sql"), "utf8");
+  await f.pool.query("ALTER TABLE products ADD COLUMN seo_title_en VARCHAR(100) NOT NULL DEFAULT ''");
+  await f.pool.execute("INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(5,?,'dirty',0,'{}')", [digest(sql)]);
+  await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content schema/);
+  await assert.rejects(schema.migrateContent(f.pool, directory, { resumeDirty: true }), /Dirty content DDL drift/);
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+  const [[row]] = await f.pool.query("SELECT state,completed_steps FROM content_schema_migrations WHERE version=5");
+  assert.deepEqual({ ...row }, { state: "dirty", completed_steps: 0 });
+  assert.equal((await columnsOf(f.pool, "products")).includes("seo_description_en"), false);
+});
+
+test("changed fifth ledger checksum prevents migration even with explicit dirty recovery", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await schema.migrateContent(f.pool, directory);
+  const [changed] = await f.pool.query("UPDATE content_schema_migrations SET checksum=REPEAT('a',64) WHERE version=5");
+  assert.equal(changed.affectedRows, 1);
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "incompatible");
+  for (const resumeDirty of [false, true]) {
+    await assert.rejects(schema.migrateContent(f.pool, directory, { resumeDirty }), /checksum mismatch/);
+  }
+});
+
+test("fifth assets reject a gap, wrong name, unknown future file and malformed ALTER before DDL", async (t) => {
+  const f = await createDatabaseFixture(t);
+  const { migrateContent } = await import("../dist/content/schema.js");
+  for (const mutate of [
+    (dir) => rm(resolve(dir, "004_customers_inventory.sql")),
+    (dir) => rename(resolve(dir, "005_product_seo_en.sql"), resolve(dir, "005_wrong.sql")),
+    (dir) => writeFile(resolve(dir, "006_future.sql"), "SELECT 1;"),
+    (dir) => writeFile(resolve(dir, "005_product_seo_en.sql"), ""),
+    (dir) => writeFile(resolve(dir, "005_product_seo_en.sql"), "ALTER TABLE customers ADD COLUMN bad INT;"),
+    (dir) => writeFile(resolve(dir, "005_product_seo_en.sql"), "ALTER TABLE products ADD COLUMN bad INT;SELECT 1;"),
+  ]) {
+    const dir = await mkdtemp(resolve(tmpdir(), "content-assets-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    await cp(directory, dir, { recursive: true });
+    await mutate(dir);
+    await assert.rejects(migrateContent(f.pool, dir), /Unknown content migration assets|Invalid content DDL assets/);
+    const [[tables]] = await f.pool.query("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE()");
+    assert.equal(tables.n, 0);
+  }
 });

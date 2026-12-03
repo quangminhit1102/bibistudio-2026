@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor, i18nFor, translatorFor } from "@/lib/i18n";
 import { publicLinkOptions } from "@/lib/locale-path";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
@@ -15,7 +15,7 @@ import { getAllBlogPosts } from "@/data/blog";
 import { paginate, POSTS_PER_PAGE, type Paged } from "@/data/pagination";
 import { getPublicPosts } from "@/lib/content-api";
 import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
-import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
+import { staticHead } from "@/lib/seo";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
 const blogSearchSchema = z.object({
@@ -23,6 +23,7 @@ const blogSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/{-$locale}/blog/")({
+  staticData: { seoKind: "blog" },
   validateSearch: blogSearchSchema,
   loaderDeps: ({ search }) => ({
     page: search.page,
@@ -46,15 +47,12 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
     return { postPage };
   },
   head: ({ loaderData, match: { context } }) =>
-    withFoundationRouteNoindex(
-      staticHead(
-        "/blog",
-        [],
-        loaderData?.postPage.items,
-        loaderData?.postPage.page,
-        translatorFor(i18nFor(context)),
-      ),
-      context.locale,
+    staticHead(
+      seoContextFor(context),
+      "/blog",
+      [],
+      loaderData?.postPage.items,
+      loaderData?.postPage.page,
     ),
   component: BlogIndexPage,
 });

@@ -4,6 +4,11 @@ import { collectionPage, groupAttribute, selectOptions } from "@/lib/catalogue-a
 import { buildOrganizationSchema, staticHead } from "@/lib/seo";
 import { mailHref, mapLinks, socialLink, telHref } from "@/lib/site-contact";
 import { catalogue, site } from "@/platform/site";
+import { createLocaleCache, seoContextFor } from "@/lib/i18n";
+
+const localeCache = createLocaleCache();
+await localeCache.get(site.defaultLocale);
+const ctx = seoContextFor({ locale: site.defaultLocale, localeCache });
 
 describe("site config", () => {
   it("keeps static client share tags consistent with the configured canonical images", () => {
@@ -16,7 +21,7 @@ describe("site config", () => {
       ["/contact", "/catalogue/collection-explore-vietnam.webp", 1400, 933],
     ] as const) {
       const tags = Object.fromEntries(
-        staticHead(path).meta.map((tag) => [tag.name ?? tag.property, tag.content]),
+        staticHead(ctx, path).meta.map((tag) => [tag.name ?? tag.property, tag.content]),
       );
       expect(tags["og:image"]).toBe(site.url + url);
       expect(tags["twitter:image"]).toBe(tags["og:image"]);

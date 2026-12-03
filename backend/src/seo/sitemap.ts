@@ -1,13 +1,21 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
-import { seoOrigin, type SeoSite } from "./model";
+import { seoOrigin, type SeoPage, type SeoSite } from "./model";
+import { decideSeoLocale } from "./locale-policy";
+import { productReady, typeReady, collectionReady } from "./resolve";
 
-export type SitemapEntry = { loc: string; lastmod?: string };
+export type SitemapEntry = {
+  loc: string;
+  lastmod?: string;
+  alternates?: { hreflang: string; href: string }[];
+};
 export type SitemapFiles = { root: string; parts: string[] };
 const maxUrls = 50_000;
 const maxBytes = 50 * 1024 * 1024;
 const declaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
-const start = declaration + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+const start = (alternates = false) =>
+  declaration +
+  `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${alternates ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : ""}>\n`;
 const end = "</urlset>\n";
 
 function lastmod(value: unknown): string | undefined {
@@ -39,6 +47,25 @@ function contentUrl(base: string, root: string, slug: string): string | undefine
   }
 }
 
+const staticKinds = {
+  "/": "home",
+  "/products": "products",
+  "/collections": "collections",
+  "/blog": "blog",
+  "/about": "about",
+  "/contact": "contact",
+} as const satisfies Record<string, SeoPage["kind"]>;
+
+function englishTranslation(value: unknown): Record<string, unknown> {
+  try {
+    const parsed = typeof value === "string" ? JSON.parse(value) : value;
+    const english = parsed?.en;
+    return english && typeof english === "object" && !Array.isArray(english) ? english : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function* iterateSitemapEntries(
   pool: Pool,
   site: SeoSite,
@@ -47,21 +74,53 @@ export async function* iterateSitemapEntries(
   const base = seoOrigin(site.origin);
   const seen = new Set<string>();
   const now = clock.now();
+  const config = site.foundationLocales ?? { defaultLocale: site.locale, locales: [site.locale] };
+  function* localizedEntries(
+    path: string,
+    kind: SeoPage["kind"],
+    enContentAvailable = false,
+    date?: string,
+  ): Iterable<SitemapEntry> {
+    for (const locale of new Set(config.locales)) {
+      const localized =
+        locale === config.defaultLocale ? path : `/${locale}${path === "/" ? "" : path}`;
+      const decision = decideSeoLocale(
+        site,
+        { kind, path: localized, title: "", description: "", breadcrumbs: [], enContentAvailable },
+        locale,
+      );
+      if (!decision.indexable) continue;
+      yield {
+        loc: new URL(decision.canonicalPath, base).href,
+        ...(date ? { lastmod: date } : {}),
+        ...(decision.alternates.length ? { alternates: decision.alternates } : {}),
+      };
+    }
+  }
   for (const path of Object.keys(site.staticPages)) {
+    if (!Object.hasOwn(staticKinds, path)) continue;
+    const kind = staticKinds[path as keyof typeof staticKinds];
     const loc = new URL(path, base).href;
     seen.add(loc);
-    yield { loc };
+    yield* localizedEntries(path, kind);
   }
-  for (const [table, root, predicate, parameters] of [
-    ["product_types", "products", "active=1", []],
-    ["product_categories", "collections", "active=1", []],
-    ["products", "products", "status='published'", []],
-    ["posts", "blog", "status='published' AND (publish_at IS NULL OR publish_at <= ?)", [now]],
+  for (const [table, root, kind, predicate, parameters, columns] of [
+    ["product_types", "products", "productType", "active=1", [], ",translations"],
+    ["product_categories", "collections", "collection", "active=1", [], ",translations"],
+    ["products", "products", "product", "status='published'", [], ",name_en,description_en"],
+    [
+      "posts",
+      "blog",
+      "article",
+      "status='published' AND (publish_at IS NULL OR publish_at <= ?)",
+      [now],
+      "",
+    ],
   ] as const) {
     let cursor = "";
     for (;;) {
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT id,slug,updated_at FROM ${table} WHERE ${predicate} AND id > ? ORDER BY id LIMIT ?`,
+        `SELECT id,slug,updated_at${columns} FROM ${table} WHERE ${predicate} AND id > ? ORDER BY id LIMIT ?`,
         [...parameters, cursor, 500],
       );
       for (const row of rows) {
@@ -69,7 +128,14 @@ export async function* iterateSitemapEntries(
         if (!loc || seen.has(loc)) continue;
         seen.add(loc);
         const date = lastmod(row.updated_at);
-        yield { loc, ...(date ? { lastmod: date } : {}) };
+        const english = englishTranslation(row.translations);
+        const ready =
+          kind === "product"
+            ? productReady({ name: { en: row.name_en }, description: { en: row.description_en } })
+            : kind === "productType"
+              ? typeReady({ translations: { en: english } })
+              : kind === "collection" && collectionReady({ translations: { en: english } });
+        yield* localizedEntries(new URL(loc).pathname, kind, ready, date);
       }
       if (rows.length < 500) break;
       const next = String(rows.at(-1)!.id);
@@ -95,12 +161,21 @@ function escapeXml(value: string): string {
 
 function entryXml(entry: SitemapEntry): string {
   const date = lastmod(entry.lastmod);
-  return `<url><loc>${escapeXml(entry.loc)}</loc>${date ? `<lastmod>${date}</lastmod>` : ""}</url>\n`;
+  const links = (entry.alternates ?? [])
+    .map(
+      ({ hreflang, href }) =>
+        `<xhtml:link rel="alternate" hreflang="${escapeXml(hreflang)}" href="${escapeXml(href)}"/>`,
+    )
+    .join("");
+  return `<url><loc>${escapeXml(entry.loc)}</loc>${date ? `<lastmod>${date}</lastmod>` : ""}${links}</url>\n`;
 }
 
 export function buildSitemapDocument(entries: SitemapEntry[]): string {
   if (entries.length > maxUrls) throw new Error("Sitemap URL limit exceeded");
-  const document = start + entries.map(entryXml).join("") + end;
+  const document =
+    start(entries.some((entry) => Boolean(entry.alternates?.length))) +
+    entries.map(entryXml).join("") +
+    end;
   if (Buffer.byteLength(document) > maxBytes) throw new Error("Sitemap byte limit exceeded");
   return document;
 }
@@ -110,20 +185,33 @@ export async function buildSitemapFiles(
   site: Pick<SeoSite, "origin">,
 ): Promise<SitemapFiles> {
   const base = seoOrigin(site.origin);
-  const overhead = Buffer.byteLength(start + end);
+  const overhead = Buffer.byteLength(start() + end);
+  const namespaceBytes = Buffer.byteLength(start(true)) - Buffer.byteLength(start());
   const parts: string[] = [];
   let chunks: string[] = [];
   let bytes = overhead;
+  let alternates = false;
   const flush = () => {
-    parts.push(start + chunks.join("") + end);
+    parts.push(start(alternates) + chunks.join("") + end);
     chunks = [];
     bytes = overhead;
+    alternates = false;
   };
   for await (const entry of entries) {
     const chunk = entryXml(entry);
     const size = Buffer.byteLength(chunk);
-    if (overhead + size > maxBytes) throw new Error("Sitemap entry byte limit exceeded");
-    if (chunks.length === maxUrls || bytes + size > maxBytes) flush();
+    const hasAlternates = Boolean(entry.alternates?.length);
+    if (overhead + size + (hasAlternates ? namespaceBytes : 0) > maxBytes)
+      throw new Error("Sitemap entry byte limit exceeded");
+    if (
+      chunks.length === maxUrls ||
+      bytes + size + (hasAlternates && !alternates ? namespaceBytes : 0) > maxBytes
+    )
+      flush();
+    if (hasAlternates && !alternates) {
+      alternates = true;
+      bytes += namespaceBytes;
+    }
     chunks.push(chunk);
     bytes += size;
   }

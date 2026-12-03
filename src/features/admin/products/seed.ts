@@ -38,6 +38,8 @@ export function seed(): SeedBatch {
     tags: ["Việt Nam"],
     seoTitle: "",
     seoDescription: "",
+    seoTitleEn: "",
+    seoDescriptionEn: "",
   }));
   const media = getAllProducts().flatMap((p) =>
     p.images.map((url, k) => ({

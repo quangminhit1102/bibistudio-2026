@@ -73,6 +73,8 @@ const seed = {
       tags: ["Việt Nam"],
       seoTitle: "SEO A",
       seoDescription: "Mô tả A",
+      seoTitleEn: "SEO A EN",
+      seoDescriptionEn: "Description A EN",
       nameEn: "Product A",
       shortDescriptionEn: "Short A",
       descriptionEn: "Description A",
@@ -250,6 +252,10 @@ test("public products endpoints serve only published products with full shape", 
   assert.equal(product.featured, true);
   assert.equal(product.sort_order, 3);
   assert.equal(product.seo_title, "SEO A");
+  assert.equal(product.seo_title_en, "SEO A EN");
+  assert.equal(product.seo_description_en, "Description A EN");
+  assert.equal(product.short_description_en, "Short A");
+  assert.deepEqual(products[0], product);
   assert.equal(product.seo_description, "Mô tả A");
   assert.deepEqual(product.attributes, {
     dimensions: "A5",
@@ -262,6 +268,26 @@ test("public products endpoints serve only published products with full shape", 
 
   assert.equal((await fetch(base + "/api/public/products/san-pham-b")).status, 404);
   assert.equal((await fetch(base + "/api/public/products/missing-slug")).status, 404);
+});
+
+test("public product EN defaults remain raw empty/null values, never Vietnamese fallback", async (t) => {
+  const { f, base } = await buildApp(t);
+  await f.pool.query(
+    "UPDATE products SET name_en=NULL,description_en=NULL,short_description_en=NULL,seo_title_en='',seo_description_en='' WHERE slug='san-pham-a'",
+  );
+  await f.pool.query("UPDATE products SET seo_title_en='PRIVATE DRAFT' WHERE slug='san-pham-b'");
+  const products = await (await fetch(base + "/api/public/products")).json();
+  const detail = await (await fetch(base + "/api/public/products/san-pham-a")).json();
+  assert.deepEqual(products, [detail]);
+  assert.equal(detail.seo_title_en, "");
+  assert.equal(detail.seo_description_en, "");
+  assert.equal(detail.short_description_en, null);
+  assert.equal(detail.name.en, "");
+  assert.equal(detail.description.en, "");
+  assert.equal(detail.seo_title, "SEO A");
+  assert.equal(detail.short_description, "Mô tả ngắn A");
+  assert.equal(JSON.stringify(products).includes("PRIVATE DRAFT"), false);
+  assert.equal((await fetch(base + "/api/public/products/san-pham-b")).status, 404);
 });
 
 test("public categories endpoints list categories by scope", async (t) => {

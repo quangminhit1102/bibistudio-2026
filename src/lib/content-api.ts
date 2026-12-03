@@ -19,6 +19,7 @@ export interface PublicProductShape {
   name: LocalizedText;
   description: LocalizedText;
   short_description: string | null;
+  short_description_en: string | null;
   product_type: string;
   collection: string;
   price: number;
@@ -34,6 +35,8 @@ export interface PublicProductShape {
   sort_order: number;
   seo_title: string;
   seo_description: string;
+  seo_title_en: string;
+  seo_description_en: string;
   /** Every attribute by the site's key: text, or a text per language. */
   attributes?: Record<string, string | LocalizedText>;
 }
@@ -107,14 +110,38 @@ async function getJson<T>(path: string): Promise<T | null> {
 export const findPublicPost = (slug: string): Promise<PublicLookup<PublicPostShape>> =>
   lookup<PublicPostShape>(`/api/public/posts/${encodeURIComponent(slug)}`);
 
-export const findPublicProduct = (slug: string): Promise<PublicLookup<PublicProductShape>> =>
-  lookup<PublicProductShape>(`/api/public/products/${encodeURIComponent(slug)}`);
+function normalizeProduct(value: unknown): PublicProductShape | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as PublicProductShape;
+  return {
+    ...row,
+    seo_title_en: typeof row.seo_title_en === "string" ? row.seo_title_en : "",
+    seo_description_en: typeof row.seo_description_en === "string" ? row.seo_description_en : "",
+    short_description_en:
+      typeof row.short_description_en === "string" ? row.short_description_en : null,
+  };
+}
+
+export const findPublicProduct = async (
+  slug: string,
+): Promise<PublicLookup<PublicProductShape>> => {
+  const result = await lookup<unknown>(`/api/public/products/${encodeURIComponent(slug)}`);
+  if (result.status !== "found") return result;
+  const value = normalizeProduct(result.value);
+  return value ? { status: "found", value } : UNAVAILABLE;
+};
 
 export const getPublicPosts = (): Promise<PublicPostSummary[] | null> =>
   getJson<PublicPostSummary[]>("/api/public/posts");
 
-export const getPublicProducts = (): Promise<PublicProductShape[] | null> =>
-  getJson<PublicProductShape[]>("/api/public/products");
+export const getPublicProducts = async (): Promise<PublicProductShape[] | null> => {
+  const rows = await getJson<unknown>("/api/public/products");
+  if (!Array.isArray(rows)) return null;
+  const products = rows.map(normalizeProduct);
+  return products.every((product): product is PublicProductShape => product !== null)
+    ? products
+    : null;
+};
 
 export const getPublicCategories = (
   scope: "product" | "content" = "product",

@@ -56,6 +56,8 @@ export interface CatalogueRecord extends NamedRecord {
   seoDescription: string;
 }
 export interface AdminProduct extends CatalogueRecord {
+  seoTitleEn?: string;
+  seoDescriptionEn?: string;
   productCode: string;
   productType: string;
   collection: string;

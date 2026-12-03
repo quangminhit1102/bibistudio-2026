@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor } from "@/lib/i18n";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import { loadResponsiveImages as loadImageManifest } from "@/lib/responsive-manifest?lazy-scope=collection";
@@ -9,9 +9,9 @@ import { ContactBand } from "@/components/contact-cta";
 import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { Reveal } from "@/components/brand/reveal";
 import { SplitWords } from "@/components/brand/motion";
-import { withFoundationRouteNoindex, collectionHead, notFoundHead } from "@/lib/seo";
+import { collectionHead, notFoundHead } from "@/lib/seo";
 import { getAllProducts, tx, type Product } from "@/data/catalogue";
-import { getCollectionBySlug, loadTaxonomy, useTaxonomy } from "@/lib/catalogue-taxonomy";
+import { getCollectionBySlug, loadTaxonomy, useTaxonomy, taxonomy } from "@/lib/catalogue-taxonomy";
 import { attributeValue, collectionPage, groupAttribute, text } from "@/lib/catalogue-attributes";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
@@ -23,19 +23,21 @@ export const Route = createFileRoute("/{-$locale}/collections/$slug")({
     const c = getCollectionBySlug(params.slug);
     if (!c) throw notFound();
     const imageManifest = await loadImageManifest(c.id);
-    return { id: c.id, products: api ? api.map(toPublicProduct) : getAllProducts(), imageManifest };
+    return {
+      id: c.id,
+      products: api ? api.map(toPublicProduct) : getAllProducts(),
+      imageManifest,
+      seoTaxonomy: taxonomy(),
+    };
   },
   head: ({ loaderData, params, match: { context } }) =>
-    withFoundationRouteNoindex(
-      loaderData
-        ? collectionHead(loaderData.id, loaderData.products, translatorFor(i18nFor(context)))
-        : notFoundHead(
-            "/collections/" + encodeURIComponent(params.slug),
-            undefined,
-            translatorFor(i18nFor(context)),
-          ),
-      context.locale,
-    ),
+    loaderData
+      ? collectionHead(
+          seoContextFor(context, loaderData.seoTaxonomy),
+          loaderData.id,
+          loaderData.products,
+        )
+      : notFoundHead(seoContextFor(context), "/collections/" + encodeURIComponent(params.slug)),
   notFoundComponent: CollectionNotFound,
   component: CollectionPage,
 });

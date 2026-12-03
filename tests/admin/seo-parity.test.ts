@@ -1,14 +1,52 @@
 import { expect, it, vi } from "vitest";
 import { resolveSeoPage } from "../../backend/src/seo/resolve";
 import { buildSeoHead } from "../../backend/src/seo/model";
+import { decideSeoLocale } from "../../backend/src/seo/locale-policy";
 import { createContentPublicService } from "../../backend/src/content/public-service";
 import * as api from "@/lib/content-api";
 import { getProductType, loadTaxonomy, resetTaxonomy } from "@/lib/catalogue-taxonomy";
 import { getAllProducts, productTypes } from "@/data/catalogue";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { collectionHead, productHead, getSeoSite, toRouteHead, typeHead } from "@/lib/seo";
+import { createLocaleCache, seoContextFor } from "@/lib/i18n";
+import { site } from "@/platform/site";
 
-const seoSite = getSeoSite();
+const localeCache = createLocaleCache();
+await localeCache.get(site.defaultLocale);
+const ctx = seoContextFor({ locale: site.defaultLocale, localeCache });
+const seoSite = getSeoSite(ctx);
+
+it("browser-imported policy and head model support published and withheld EN without global state", async () => {
+  const { decideSeoLocale } = await import("../../backend/src/seo/locale-policy");
+  const page = {
+    kind: "product" as const,
+    path: "/products/caf%C3%A9",
+    title: "English title",
+    description: "English copy",
+    breadcrumbs: [],
+    enContentAvailable: true,
+  };
+  for (const published of [false, true]) {
+    const configured = {
+      ...seoSite,
+      foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+      localePublication: {
+        indexableLocales: published ? ["vi", "en"] : ["vi"],
+        readyStaticPaths: {},
+      },
+    };
+    const decision = decideSeoLocale(configured, page, "en");
+    const head = buildSeoHead(configured, page, decision);
+    expect(head.canonical).toBe(seoSite.origin + "/en/products/caf%C3%A9");
+    expect(head.language).toBe("en");
+    expect(head.alternates?.map((a) => a.hreflang)).toEqual(
+      published ? ["vi", "en", "x-default"] : [],
+    );
+    expect(head.meta.find((m) => m.name === "robots")?.content).toBe(
+      published ? undefined : "noindex, follow",
+    );
+  }
+});
 
 it("DB collection intro and product description/images match the actual client adapters", async () => {
   const known = getAllProducts()[0];
@@ -70,13 +108,13 @@ it("DB collection intro and product description/images match the actual client a
     };
     const collection = await resolveSeoPage(pool, "/collections/parity-collection", site, clock);
     expect(collection?.description).toBe("DB description is the intro");
-    expect(collectionHead("parity-collection", views)).toEqual(
-      toRouteHead(buildSeoHead(site, collection!)),
+    expect(collectionHead(ctx, "parity-collection", views)).toEqual(
+      toRouteHead(buildSeoHead(site, collection!, decideSeoLocale(site, collection!, ctx.locale))),
     );
     for (let index = 0; index < products.length; index++) {
       const page = await resolveSeoPage(pool, "/products/" + products[index].slug, site, clock);
-      expect(productHead(views[index], publicProducts[index])).toEqual(
-        toRouteHead(buildSeoHead(site, page!)),
+      expect(productHead(ctx, views[index], publicProducts[index])).toEqual(
+        toRouteHead(buildSeoHead(site, page!, decideSeoLocale(site, page!, ctx.locale))),
       );
     }
   } finally {
@@ -111,8 +149,10 @@ it.each([null, "/db-type.webp"])(
       expect(getProductType(bundled.id).image).toBe(image ?? bundled.image);
       const page = await resolveSeoPage(pool, "/products/renamed-type", seoSite, clock);
       expect(page?.kind).toBe("productType");
-      const client = typeHead(bundled.id, []);
-      expect(client).toEqual(toRouteHead(buildSeoHead(seoSite, page!)));
+      const client = typeHead(ctx, bundled.id, []);
+      expect(client).toEqual(
+        toRouteHead(buildSeoHead(seoSite, page!, decideSeoLocale(seoSite, page!, ctx.locale))),
+      );
       const images = client.meta.filter(
         (meta) =>
           ("property" in meta && meta.property === "og:image") ||

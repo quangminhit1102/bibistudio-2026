@@ -1,12 +1,12 @@
 import appCss from "../../src/styles.css?url";
 import { site } from "@/platform/site";
-import { notFoundHead } from "@/lib/seo";
+import { notFoundHead, type SeoContext } from "@/lib/seo";
 
-// Root head from main f629bf6; only the function parameter type was added.
-export function mainRootHead({ matches }: { matches: { _notFound?: boolean }[] }) {
+// Root head from main f629bf6, adapted only for types and explicit translation context.
+export function mainRootHead(ctx: SeoContext, { matches }: { matches: { _notFound?: boolean }[] }) {
   const missing =
     matches.length === 1 && matches[0]._notFound
-      ? notFoundHead(typeof window === "undefined" ? "/" : window.location.pathname)
+      ? notFoundHead(ctx, typeof window === "undefined" ? "/" : window.location.pathname)
       : undefined;
   return {
     meta: [

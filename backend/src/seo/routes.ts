@@ -2,7 +2,8 @@ import { Router } from "express";
 import type { Pool, QueryOptions, QueryResult, QueryValues } from "mysql2/promise";
 import { systemClock, type Clock } from "../config";
 import { buildSeoHead, type HeadModel, type SeoPage, type SeoSite } from "./model";
-import { resolveSeoPage } from "./resolve";
+import { resolveSeoPage, seoSiteForLocale } from "./resolve";
+import { decideSeoLocale } from "./locale-policy";
 import { resolveFoundationPath, withFoundationNoindex } from "./foundation-locale";
 import { renderSeoShell } from "./render";
 import { buildSitemapFiles, createSitemapCache, iterateSitemapEntries } from "./sitemap";
@@ -24,12 +25,12 @@ function sitemapFailureReason(error: unknown): string {
   return "unknown";
 }
 
-function boundedReads(pool: Pool, deadline: number): Pool {
+function boundedReads(pool: Pool, deadline: number, signal: AbortSignal): Pool {
   // Public-service reads are query-only; other pool operations fail closed.
   const bounded = {} as Pool;
   bounded.query = <T extends QueryResult>(sql: string | QueryOptions, values?: QueryValues) => {
     const remaining = Math.ceil(deadline - performance.now());
-    if (remaining <= 0) return Promise.reject(new Error("SEO deadline"));
+    if (signal.aborted || remaining <= 0) return Promise.reject(new Error("SEO deadline"));
     return pool.query<T>(
       { ...(typeof sql === "string" ? { sql } : sql), timeout: remaining },
       values,
@@ -38,16 +39,22 @@ function boundedReads(pool: Pool, deadline: number): Pool {
   return bounded;
 }
 
-async function withinDeadline<T>(work: Promise<T>): Promise<T> {
+async function withinDeadline<T>(pool: Pool, work: (reads: Pool) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const reads = boundedReads(pool, performance.now() + requestBudgetMs, controller.signal);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      work,
+      work(reads),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("SEO deadline")), requestBudgetMs);
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error("SEO deadline"));
+        }, requestBudgetMs);
       }),
     ]);
   } finally {
+    controller.abort();
     clearTimeout(timer);
   }
 }
@@ -71,7 +78,7 @@ function validTransportPath(value: unknown): value is string {
   }
 }
 
-function missingHead(site: SeoSite, path: string): HeadModel {
+function missingHead(site: SeoSite, path: string, locale?: string): HeadModel {
   const page: SeoPage = {
     kind: "notFound",
     path,
@@ -81,10 +88,12 @@ function missingHead(site: SeoSite, path: string): HeadModel {
     description: site.notFound.description,
     breadcrumbs: [],
   };
+  const build = (page: SeoPage) =>
+    buildSeoHead(site, page, locale ? decideSeoLocale(site, page, locale) : undefined);
   try {
-    return buildSeoHead(site, page);
+    return build(page);
   } catch {
-    return buildSeoHead(site, { ...page, path: "/" });
+    return build({ ...page, path: "/" });
   }
 }
 
@@ -120,8 +129,7 @@ export function seoRoutes({
   const sitemap = createSitemapCache(async () => {
     try {
       if (!pool) throw new Error("SEO database unavailable");
-      const reads = boundedReads(pool, performance.now() + requestBudgetMs);
-      return await withinDeadline(
+      return await withinDeadline(pool, (reads) =>
         buildSitemapFiles(iterateSitemapEntries(reads, site, clock), site),
       );
     } catch (error) {
@@ -187,7 +195,7 @@ export function seoRoutes({
     }
     const foundation = site.foundationLocales
       ? resolveFoundationPath(path, site.foundationLocales)
-      : { path, prefixed: false };
+      : { path, prefixed: false, locale: site.locale };
     const effectivePath = foundation?.path ?? path;
     const prefix =
       site.foundationLocales &&
@@ -196,19 +204,31 @@ export function seoRoutes({
         site.foundationLocales,
       );
     const prefixed = foundation?.prefixed ?? (prefix?.prefixed || false);
+    const modern = Boolean(
+      site.localePublication &&
+      (site.foundationLocales?.locales ?? [site.locale]).every(
+        (locale) => site.localeVariants?.[locale],
+      ),
+    );
+    const locale =
+      foundation?.locale ??
+      (prefix && prefix.locale) ??
+      site.foundationLocales?.defaultLocale ??
+      site.locale;
     if (prefixed) res.set("X-Robots-Tag", "noindex, follow");
+    const selected = modern ? seoSiteForLocale(site, locale) : site;
     const fallback = () => {
       if (!prefixed) {
         res.status(200).type("html").send(shell);
         return;
       }
       try {
-        res
-          .status(200)
-          .type("html")
-          .send(
-            renderSeoShell(shell, withFoundationNoindex(missingHead(site, effectivePath), true)),
-          );
+        const head = modern
+          ? missingHead(selected, effectivePath, locale)
+          : withFoundationNoindex(missingHead(site, effectivePath), true);
+        if (modern)
+          res.set("X-Robots-Tag", head.meta.find((meta) => meta.name === "robots")!.content);
+        res.status(200).type("html").send(renderSeoShell(shell, head));
       } catch {
         res.status(503).type("html").send(shell);
       }
@@ -221,8 +241,9 @@ export function seoRoutes({
     try {
       if (!foundation) page = null;
       else {
-        const reads = boundedReads(pool!, performance.now() + requestBudgetMs);
-        page = await withinDeadline(resolveSeoPage(reads, effectivePath, site, clock));
+        page = await withinDeadline(pool!, (reads) =>
+          resolveSeoPage(reads, effectivePath, site, clock, modern ? locale : undefined),
+        );
       }
     } catch {
       console.warn("SEO render unavailable", "db");
@@ -230,10 +251,17 @@ export function seoRoutes({
       return;
     }
     try {
-      const head = withFoundationNoindex(
-        page ? buildSeoHead(site, page) : missingHead(site, effectivePath),
-        prefixed,
-      );
+      const head = modern
+        ? page
+          ? buildSeoHead(selected, page, decideSeoLocale(site, page, locale))
+          : missingHead(selected, effectivePath, locale)
+        : withFoundationNoindex(
+            page ? buildSeoHead(site, page) : missingHead(site, effectivePath),
+            prefixed,
+          );
+      const robots = head.meta.find((meta) => meta.name === "robots")?.content;
+      if (modern && prefixed && robots) res.set("X-Robots-Tag", robots);
+      else if (modern) res.removeHeader("X-Robots-Tag");
       res
         .status(page ? 200 : 404)
         .type("html")

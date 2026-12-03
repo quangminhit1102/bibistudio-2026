@@ -1,4 +1,4 @@
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
@@ -6,12 +6,12 @@ import { PageShell, PageIntro } from "@/components/page-shell";
 import { CatalogueGrid } from "@/components/catalogue-card";
 import { ContactBand } from "@/components/contact-cta";
 import { getAllProducts, tx, type Product } from "@/data/catalogue";
-import { loadTaxonomy, useTaxonomy } from "@/lib/catalogue-taxonomy";
+import { loadTaxonomy, useTaxonomy, taxonomy } from "@/lib/catalogue-taxonomy";
 import { getPublicProducts } from "@/lib/content-api";
 import { toPublicProduct } from "@/lib/content-adapter";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
-import { withFoundationRouteNoindex, staticHead } from "@/lib/seo";
+import { staticHead } from "@/lib/seo";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
 const PAGE = 12;
@@ -19,19 +19,10 @@ const PAGE = 12;
 export const Route = createFileRoute("/{-$locale}/products/")({
   loader: async () => {
     const [api] = await Promise.all([getPublicProducts(), loadTaxonomy()]);
-    return { products: api ? api.map(toPublicProduct) : getAllProducts() };
+    return { products: api ? api.map(toPublicProduct) : getAllProducts(), seoTaxonomy: taxonomy() };
   },
   head: ({ loaderData, match: { context } }) =>
-    withFoundationRouteNoindex(
-      staticHead(
-        "/products",
-        loaderData?.products,
-        undefined,
-        undefined,
-        translatorFor(i18nFor(context)),
-      ),
-      context.locale,
-    ),
+    staticHead(seoContextFor(context, loaderData?.seoTaxonomy), "/products", loaderData?.products),
   component: ProductsPage,
 });
 

@@ -1,5 +1,5 @@
-import { memo, useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { memo, useState, type ReactNode } from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 import { createLocaleCache, i18nFor, translatorFor } from "@/lib/i18n";
@@ -7,7 +7,6 @@ import { useSiteTranslation } from "@/lib/use-site-translation";
 import { loadLocaleResources, site } from "@/platform/site";
 import { LocaleStartup } from "@/components/locale-startup";
 import { bootstrapLocale } from "@/lib/i18n";
-import { bindCompatibilityTranslator, t } from "@/lib/messages";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { getSeoSite } from "@/lib/seo";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -16,9 +15,15 @@ it("shows only configured language choices in both switcher variants", async () 
   const resources = await loadLocaleResources(site.defaultLocale);
   const instance = await createLocaleCache().get(site.defaultLocale);
   for (const variant of ["header", "drawer"] as const) {
-    const view = render(<I18nextProvider i18n={instance}><LanguageSwitcher variant={variant} /></I18nextProvider>);
+    const view = render(
+      <I18nextProvider i18n={instance}>
+        <LanguageSwitcher variant={variant} />
+      </I18nextProvider>,
+    );
     if (variant === "header") fireEvent.click(view.getByRole("button"));
-    expect(Boolean(view.queryByText(resources["language.english"]))).toBe(site.locales.includes("en"));
+    expect(Boolean(view.queryByText(resources["language.english"]))).toBe(
+      site.locales.includes("en"),
+    );
     expect(view.container.querySelector("a,[tabindex],[aria-disabled]")).toBeNull();
     view.unmount();
   }
@@ -30,16 +35,21 @@ describe("isolated locale runtime", () => {
     const cache = createLocaleCache(async (locale) => ({
       ...base,
       "home.title": locale === "en" ? "English head" : base["home.title"],
+      "about.title": locale === "en" ? "English about head" : base["about.title"],
     }));
     const viInstance = await cache.get("vi");
-    const before = t("home.title");
+    const before = translatorFor(viInstance)("home.title");
     const en = await cache.get("en");
-    expect(t("home.title")).toBe(before);
+    expect(translatorFor(viInstance)("home.title")).toBe(before);
     const { getRouter } = await import("@/router");
     const get = vi.spyOn(cache, "get");
     const routers = [viInstance, en].map((initialI18n) =>
       getRouter({
-        history: createMemoryHistory({ initialEntries: [initialI18n.language === "en" && site.locales.includes("en") ? "/en/about" : "/about"] }),
+        history: createMemoryHistory({
+          initialEntries: [
+            initialI18n.language === "en" && site.locales.includes("en") ? "/en/about" : "/about",
+          ],
+        }),
         localeCache: cache,
         initialI18n,
       }),
@@ -50,9 +60,27 @@ describe("isolated locale runtime", () => {
     expect(i18nFor(routers[1].state.matches.at(-1)!.context)).toBe(
       site.locales.includes("en") ? en : viInstance,
     );
-    expect(getSeoSite(translatorFor(en)).staticPages["/"].title).toBe("English head");
-    expect(getSeoSite(translatorFor(viInstance)).staticPages["/"].title).toBe(base["home.title"]);
-    expect(t("home.title")).toBe(before);
+    expect(
+      getSeoSite({
+        locale: "en",
+        translate: translatorFor(en),
+        defaultTranslate: translatorFor(viInstance),
+      }).staticPages["/"].title,
+    ).toBe("English head");
+    expect(
+      getSeoSite({
+        locale: viInstance.language,
+        translate: translatorFor(viInstance),
+        defaultTranslate: translatorFor(viInstance),
+      }).staticPages["/"].title,
+    ).toBe(base["home.title"]);
+    expect(translatorFor(viInstance)("home.title")).toBe(before);
+    expect(
+      routers.map((router) => router.state.matches.at(-1)?.meta?.find((tag) => tag?.title)?.title),
+    ).toEqual([
+      base["about.title"],
+      site.locales.includes("en") ? "English about head" : base["about.title"],
+    ]);
     const unbootstrapped = getRouter({
       history: createMemoryHistory({ initialEntries: ["/about"] }),
       localeCache: cache,
@@ -84,18 +112,18 @@ describe("isolated locale runtime", () => {
     expect(await screen.findByText("Trang chủ")).toBeInTheDocument();
     view.unmount();
     let finish!: () => void;
-    const slow = (isCurrent: () => boolean) =>
-      new Promise<null>((resolve) => {
+    const slow = () =>
+      new Promise<ReactNode>((resolve) => {
         finish = () => {
-          if (isCurrent()) bindCompatibilityTranslator(() => "STALE");
-          resolve(null);
+          resolve(<p>STALE</p>);
         };
       });
     const stale = render(<LocaleStartup initialize={slow} />);
     stale.rerender(<LocaleStartup initialize={async () => <p>Current</p>} />);
     await screen.findByText("Current");
-    finish();
-    expect(t("nav.home")).not.toBe("STALE");
+    await act(async () => finish());
+    expect(screen.getByText("Current")).toBeInTheDocument();
+    expect(screen.queryByText("STALE")).not.toBeInTheDocument();
   });
   it("initializes only the requested effective dictionary and deduplicates in-flight loads", async () => {
     const load = vi.fn(async (locale: string) => {
@@ -154,7 +182,8 @@ describe("isolated locale runtime", () => {
       const server = getRouter({ history: history() });
       await server.load();
       const data = await server.options.dehydrate!();
-      expect(data).toEqual({ locales: [bootstrapLocale(path)] });
+      const metadataLocales = site.locales.includes("en") && path.startsWith("/en/") ? ["en"] : [];
+      expect(data).toEqual({ locales: [...new Set([bootstrapLocale(path), ...metadataLocales])] });
       const client = getRouter({ history: history() });
       await client.options.hydrate!(JSON.parse(JSON.stringify(data)));
       for (const locale of data.locales) {
@@ -171,7 +200,9 @@ describe("isolated locale runtime", () => {
       history: createMemoryHistory({ initialEntries: ["/about"] }),
       localeCache,
     });
-    await expect(router.options.hydrate!({ locales: [site.defaultLocale] })).rejects.toThrow("resource offline");
+    await expect(router.options.hydrate!({ locales: [site.defaultLocale] })).rejects.toThrow(
+      "resource offline",
+    );
     expect(() => localeCache.read(site.defaultLocale)).toThrow("not initialized");
     await router.options.hydrate!({ locales: [site.defaultLocale] });
     expect(localeCache.read(site.defaultLocale).language).toBe(site.defaultLocale);

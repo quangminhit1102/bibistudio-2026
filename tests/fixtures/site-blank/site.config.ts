@@ -16,6 +16,7 @@ export default defineSite({
     social: [],
   },
   seo: {
+    indexableLocales: ["vi"],
     titleSuffix: " — Northwind Studio",
     description: "Northwind Studio.",
   },

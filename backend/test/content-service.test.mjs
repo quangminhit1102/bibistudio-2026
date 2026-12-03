@@ -5,6 +5,122 @@ import { createAuthFixture } from "./helpers/auth.mjs";
 
 const directory = resolve("backend/content-migrations");
 
+test("product EN SEO defaults, partial updates and clears preserve VI, attributes and inventory", async (t) => {
+  const f = await setup(t);
+  const { service, actor, userActor } = f;
+  await service.createProductType({ code: "paper", slug: "papers", name: "Giấy" }, actor);
+  await service.createProductCategory({ slug: "paper", name: "Giấy" }, actor);
+  const input = {
+    productCode: "9001",
+    name: "Giấy",
+    slug: "paper-one",
+    description: "Mô tả",
+    productType: "paper",
+    collection: "paper",
+    seoTitle: "SEO VI",
+    seoDescription: "Mô tả VI",
+    stock: 19,
+    reserved: 7,
+    attributes: { binding: "Chỉ" },
+  };
+  const created = await service.createProduct(input, actor);
+  assert.equal(created.seoTitleEn, "");
+  assert.equal(created.seoDescriptionEn, "");
+  const [[beforeStock]] = await f.pool.query(
+    "SELECT COUNT(*) n FROM stock_movements WHERE product_id=?",
+    [created.id],
+  );
+  const edited = await service.updateProduct(
+    created.id,
+    {
+      seoTitleEn: "English title",
+      seoDescriptionEn: "English description",
+      shortDescriptionEn: "Short EN",
+    },
+    created.revision,
+    actor,
+  );
+  assert.equal(edited.revision, created.revision + 1);
+  const { createContentService } = await import("../dist/content/service.js");
+  assert.deepEqual(
+    await createContentService(f.pool, f.clock).getProduct(created.id, actor),
+    edited,
+  );
+  assert.equal((await service.listProducts({}, actor)).items[0].seoTitleEn, "English title");
+  const viEdited = await service.updateProduct(
+    created.id,
+    { seoTitle: "SEO VI edited" },
+    edited.revision,
+    actor,
+  );
+  assert.equal(viEdited.seoTitle, "SEO VI edited");
+  assert.equal(viEdited.seoTitleEn, edited.seoTitleEn);
+  assert.equal(viEdited.seoDescriptionEn, edited.seoDescriptionEn);
+  const titleCleared = await service.updateProduct(
+    created.id,
+    { seoTitleEn: "" },
+    viEdited.revision,
+    actor,
+  );
+  assert.equal(titleCleared.seoTitleEn, "");
+  assert.equal(titleCleared.seoDescriptionEn, "English description");
+  const cleared = await service.updateProduct(
+    created.id,
+    { seoDescriptionEn: "", shortDescriptionEn: null },
+    titleCleared.revision,
+    actor,
+  );
+  for (const key of [
+    "name",
+    "description",
+    "seoTitle",
+    "seoDescription",
+    "stock",
+    "reserved",
+    "attributes",
+  ])
+    assert.deepEqual(cleared[key], viEdited[key], key);
+  assert.equal(cleared.seoDescriptionEn, "");
+  assert.equal(cleared.shortDescriptionEn, null);
+  await assert.rejects(
+    service.updateProduct(created.id, { seoTitleEn: "stale" }, edited.revision, actor),
+    { status: 409 },
+  );
+  await assert.rejects(
+    service.updateProduct(created.id, { seoTitleEn: "forbidden" }, cleared.revision, userActor),
+    { status: 403 },
+  );
+  await assert.rejects(
+    service.createProduct(
+      { ...input, slug: "forbidden", productCode: "9002", seoTitleEn: "forbidden" },
+      userActor,
+    ),
+    { status: 403 },
+  );
+  assert.deepEqual(await service.getProduct(created.id, actor), cleared);
+  const [[afterStock]] = await f.pool.query(
+    "SELECT COUNT(*) n FROM stock_movements WHERE product_id=?",
+    [created.id],
+  );
+  assert.equal(afterStock.n, beforeStock.n);
+  const [[audit]] = await f.pool.query(
+    "SELECT COUNT(*) n FROM audit_logs WHERE target_id=? AND action='product.update'",
+    [created.id],
+  );
+  assert.equal(audit.n, 4);
+  await f.pool.query("UPDATE content_schema_migrations SET state='dirty' WHERE version=5");
+  await assert.rejects(
+    service.updateProduct(created.id, { seoTitleEn: "not ready" }, cleared.revision, actor),
+    { status: 503, code: "CONTENT_NOT_READY" },
+  );
+  const [[unchanged]] = await f.pool.query(
+    "SELECT seo_title_en,revision FROM products WHERE id=?",
+    [created.id],
+  );
+  assert.equal(unchanged.seo_title_en, "");
+  assert.equal(unchanged.revision, cleared.revision);
+});
+
 async function setup(t) {
   const f = await createAuthFixture(t);
   const { migrateContent } = await import("../dist/content/schema.js");

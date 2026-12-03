@@ -10,6 +10,10 @@ import { getAllProducts } from "@/data/catalogue";
 import HomePage from "@/platform/pages/home";
 import AboutPage from "@/platform/pages/about";
 import ContactPage from "@/platform/pages/contact";
+import { I18nextProvider } from "react-i18next";
+import { createLocaleCache } from "@/lib/i18n";
+
+const instance = await createLocaleCache().get("vi");
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -26,7 +30,13 @@ vi.mock("@tanstack/react-router", () => ({
     activeOptions?: unknown;
     activeProps?: unknown;
   }) => (
-    <a {...props} href={(to.replace("/{-$locale}", params?.locale ? `/${params.locale}` : "") || "/").replace("$slug", params?.slug ?? "")}>
+    <a
+      {...props}
+      href={(to.replace("/{-$locale}", params?.locale ? `/${params.locale}` : "") || "/").replace(
+        "$slug",
+        params?.slug ?? "",
+      )}
+    >
       {children}
     </a>
   ),
@@ -34,7 +44,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 function pageRecord(element: ReactNode) {
   const template = document.createElement("template");
-  const markup = renderToStaticMarkup(element);
+  const markup = renderToStaticMarkup(<I18nextProvider i18n={instance}>{element}</I18nextProvider>);
   template.innerHTML = markup;
   const root = template.content;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

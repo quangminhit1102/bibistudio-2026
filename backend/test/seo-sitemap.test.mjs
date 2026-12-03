@@ -8,7 +8,7 @@ import {
   buildSitemapFiles,
 } from "../dist/seo/sitemap.js";
 import { seoRoutes } from "../dist/seo/routes.js";
-import { createSeoFixture } from "./helpers/seo.mjs";
+import { createSeoFixture, localizedSeoSite } from "./helpers/seo.mjs";
 import { serve } from "./helpers/http.mjs";
 
 const collect = async (iterator) => {
@@ -25,6 +25,239 @@ const sitemapServer = (t, f, pool = f.pool) => {
   );
   return serve(t, app);
 };
+
+test("unknown static snapshot paths are skipped rather than cast into page kinds", async (t) => {
+  const f = await createSeoFixture(t, { productCount: 0, postCount: 0 });
+  f.site.staticPages["/not-a-static-page"] = { title: "Unknown", description: "Unknown" };
+  const entries = await collect(
+    iterateSitemapEntries({ query: async () => [[]] }, f.site, f.clock),
+  );
+  assert.equal(entries.length, 6);
+  assert.ok(!entries.some((entry) => entry.loc.includes("not-a-static-page")));
+});
+
+test("only published raw EN evidence forms reciprocal sitemap pairs; type slugs remain authoritative", async (t) => {
+  const f = await createSeoFixture(t, { productCount: 8 });
+  const site = localizedSeoSite(f.site, true);
+  site.localePublication.readyStaticPaths.en = [
+    "/",
+    "/products",
+    "/collections",
+    "/about",
+    "/blog",
+  ];
+  await f.pool.query("UPDATE product_types SET translations=?", [
+    JSON.stringify({ en: { name: "EN type", plural: "EN types", tagline: "EN intro" } }),
+  ]);
+  await f.pool.query("UPDATE product_categories SET translations=?", [
+    JSON.stringify({ en: { name: "EN collection", intro: "EN intro" } }),
+  ]);
+  await f.pool.query(
+    "UPDATE products SET name_en='English name',description_en='English body' WHERE slug IN ('p-000','p-005','p-006','p-007')",
+  );
+  await f.pool.query(
+    "UPDATE products SET name_en='Only name',description_en='  ' WHERE slug='p-001'",
+  );
+  await f.pool.query("UPDATE products SET description_en='Only body' WHERE slug='p-002'");
+  await f.pool.query("UPDATE products SET name_en=' ',description_en=' ' WHERE slug='p-003'");
+  await f.pool.query(
+    "UPDATE products SET seo_title_en='SEO title',seo_description_en='SEO description',short_description_en='Short body' WHERE slug='p-004'",
+  );
+  await f.pool.query("UPDATE products SET status='draft' WHERE slug='p-005'");
+  await f.pool.query("UPDATE products SET slug='giấy & ink' WHERE slug='p-006'");
+  await f.pool.query("UPDATE products SET slug='paper' WHERE slug='p-007'");
+  await f.pool.query("UPDATE posts SET publish_at=? WHERE slug='post-001'", [
+    new Date(+f.clock.now() + 1000),
+  ]);
+  const date = new Date("2026-02-03T04:05:06Z");
+  for (const table of ["product_types", "product_categories", "products", "posts"])
+    await f.pool.query(`UPDATE ${table} SET updated_at=?`, [date]);
+  const before = structuredClone(site);
+  const reads = [];
+  const pool = {
+    query(sql, parameters) {
+      reads.push({ sql, parameters });
+      return f.pool.query(sql, parameters);
+    },
+  };
+  const entries = await collect(iterateSitemapEntries(pool, site, f.clock));
+  assert.equal(reads.length, 4, "translation evidence is read in the existing scans, never N+1");
+  for (const read of reads) assert.equal(read.parameters.at(-1), 500);
+  const english = entries.filter((entry) => new URL(entry.loc).pathname.startsWith("/en"));
+  assert.deepEqual(
+    new Set(english.map((entry) => new URL(entry.loc).pathname)),
+    new Set([
+      "/en",
+      "/en/products",
+      "/en/collections",
+      "/en/about",
+      "/en/products/paper",
+      "/en/collections/stories",
+      "/en/products/p-000",
+      "/en/products/gi%E1%BA%A5y%20%26%20ink",
+    ]),
+  );
+  assert.equal(new Set(entries.map((entry) => entry.loc)).size, entries.length);
+  for (const entry of english) {
+    const path = new URL(entry.loc).pathname.slice(3) || "/";
+    const vi = entries.find((candidate) => candidate.loc === site.origin + path);
+    assert.ok(vi);
+    assert.equal(entries.indexOf(entry), entries.indexOf(vi) + 1);
+    assert.equal(entry.lastmod, vi.lastmod);
+    assert.deepEqual(entry.alternates, [
+      { hreflang: "vi", href: vi.loc },
+      { hreflang: "en", href: entry.loc },
+      { hreflang: "x-default", href: vi.loc },
+    ]);
+    assert.deepEqual(vi.alternates, entry.alternates);
+  }
+  assert.ok(entries.some((entry) => entry.loc.endsWith("/blog/post-000")));
+  assert.ok(!entries.some((entry) => entry.loc.endsWith("/blog/post-001")));
+  assert.ok(!entries.some((entry) => /\/en\/blog/.test(JSON.stringify(entry))));
+  assert.deepEqual(site, before);
+  for (const withheld of [localizedSeoSite(f.site, false), f.site]) {
+    const onlyVi = await collect(iterateSitemapEntries(f.pool, withheld, f.clock));
+    assert.ok(
+      onlyVi.every(
+        (entry) => !new URL(entry.loc).pathname.startsWith("/en") && !entry.alternates?.length,
+      ),
+    );
+    assert.doesNotMatch(buildSitemapDocument(onlyVi), /xmlns:xhtml|xhtml:link/);
+  }
+  await f.pool.query("UPDATE product_types SET translations=?", [
+    JSON.stringify({ en: { name: "Singular is not the title", plural: " ", tagline: "EN intro" } }),
+  ]);
+  await f.pool.query("UPDATE product_categories SET translations=?", [
+    JSON.stringify({ en: { name: "EN collection", intro: " " } }),
+  ]);
+  const partial = await collect(iterateSitemapEntries(f.pool, site, f.clock));
+  assert.ok(
+    !partial.some(
+      (entry) =>
+        entry.loc.endsWith("/en/products/paper") || entry.loc.endsWith("/en/collections/stories"),
+    ),
+  );
+  await f.pool.query("UPDATE product_types SET active=0");
+  await f.pool.query("UPDATE product_categories SET active=0");
+  const hidden = await collect(iterateSitemapEntries(f.pool, site, f.clock));
+  assert.ok(
+    hidden.some((entry) => entry.loc.endsWith("/en/products/paper")),
+    "the complete product becomes authoritative after the type is hidden",
+  );
+  assert.ok(!hidden.some((entry) => entry.loc.endsWith("/collections/stories")));
+});
+
+test("alternate XML declares its namespace only when needed and escapes language/href values", () => {
+  const entry = {
+    loc: "https://example.test/giấy?a=1&b=2",
+    alternates: [{ hreflang: 'en"<&', href: 'https://example.test/en?a=1&b="<é>' }],
+  };
+  const document = buildSitemapDocument([entry]);
+  const links = xml(document).getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "link");
+  assert.equal(links.length, 1);
+  assert.equal(links[0].getAttribute("rel"), "alternate");
+  assert.equal(links[0].getAttribute("hreflang"), entry.alternates[0].hreflang);
+  assert.equal(links[0].getAttribute("href"), entry.alternates[0].href);
+  assert.doesNotMatch(
+    buildSitemapDocument([{ loc: entry.loc, alternates: [] }]),
+    /xmlns:xhtml|xhtml:link/,
+  );
+  assert.throws(
+    () => buildSitemapDocument([{ ...entry, alternates: [{ hreflang: "en", href: "\0" }] }]),
+    /Invalid/,
+  );
+});
+
+test("alternate namespace and UTF-8 link bytes count at the exact 50 MiB boundary", async () => {
+  const limit = 50 * 1024 * 1024;
+  const entry = {
+    loc: "https://example.test/",
+    alternates: [{ hreflang: "en", href: "https://example.test/en?é=1&b=2" }],
+  };
+  const padding = limit - Buffer.byteLength(buildSitemapDocument([entry]));
+  entry.loc += "é".repeat(Math.floor(padding / 2)) + "x".repeat(padding % 2);
+  assert.equal(Buffer.byteLength(buildSitemapDocument([entry])), limit);
+  assert.throws(() => buildSitemapDocument([{ ...entry, loc: entry.loc + "x" }]), /limit/);
+  const files = await buildSitemapFiles(
+    (async function* () {
+      yield entry;
+      yield { loc: "https://example.test/next" };
+    })(),
+    { origin: "https://example.test" },
+  );
+  assert.equal(files.parts.length, 2);
+  assert.equal(Buffer.byteLength(files.parts[0]), limit);
+  assert.ok(files.parts[0].includes("xmlns:xhtml"));
+  assert.ok(!files.parts[1].includes("xmlns:xhtml"));
+  const first = { loc: "https://example.test/plain" };
+  const second = {
+    loc: "https://example.test/en",
+    alternates: [{ hreflang: "vi", href: "https://example.test/" }],
+  };
+  first.loc += "x".repeat(limit - Buffer.byteLength(buildSitemapDocument([first, second])) + 1);
+  const mixed = await buildSitemapFiles(
+    (async function* () {
+      yield first;
+      yield second;
+    })(),
+    { origin: "https://example.test" },
+  );
+  assert.equal(mixed.parts.length, 2, "a later namespace must not push a plain shard over the cap");
+  assert.ok(!mixed.parts[0].includes("xmlns:xhtml"));
+  assert.ok(mixed.parts[1].includes("xmlns:xhtml"));
+});
+
+test("bilingual shards retain the exact 50000 URL boundary", async () => {
+  async function* entries() {
+    for (let index = 0; index < 50001; index++)
+      yield {
+        loc: "https://example.test/" + index,
+        alternates: [{ hreflang: "vi", href: "https://example.test/" + index }],
+      };
+  }
+  const files = await buildSitemapFiles(entries(), { origin: "https://example.test" });
+  assert.deepEqual(
+    files.parts.map((part) => [...part.matchAll(/<url>/g)].length),
+    [50000, 1],
+  );
+  for (const part of files.parts) assert.ok(part.includes("xmlns:xhtml"));
+});
+
+test("raw taxonomy JSON strings/objects qualify; malformed, empty and non-string fields do not", async (t) => {
+  const f = await createSeoFixture(t, { productCount: 0, postCount: 0 });
+  const pool = {
+    async query(sql) {
+      const translations = [
+        { en: { plural: "EN types", tagline: "EN intro" } },
+        JSON.stringify({ en: { plural: "EN types", tagline: "EN intro" } }),
+        { en: { name: "EN singular", tagline: "EN intro" } },
+        { en: { plural: "EN types", tagline: " " } },
+        "not JSON",
+        "[]",
+        { en: null },
+        { en: { plural: 7, tagline: "EN intro" } },
+      ];
+      return [
+        sql.includes("FROM product_types")
+          ? translations.map((value, index) => ({
+              id: String(index),
+              slug: "raw-" + index,
+              translations: value,
+            }))
+          : [],
+      ];
+    },
+  };
+  const entries = await collect(
+    iterateSitemapEntries(pool, localizedSeoSite(f.site, true), f.clock),
+  );
+  assert.deepEqual(
+    entries
+      .filter((entry) => entry.loc.includes("/en/products/"))
+      .map((entry) => new URL(entry.loc).pathname),
+    ["/en/products/raw-0", "/en/products/raw-1"],
+  );
+});
 
 test("uncapped keyset enumeration includes 1205 products and 501 due posts exactly once", async (t) => {
   const f = await createSeoFixture(t, { productCount: 1208, postCount: 505 });
@@ -180,6 +413,10 @@ test("50001-entry fake iterators partition by URL count and UTF-8 XML bytes with
 test("parallel index/part requests share one generation; 60s expiry, outage, HEAD and invalid parts", async (t) => {
   t.mock.method(console, "warn", () => {});
   const f = await createSeoFixture(t);
+  f.site = localizedSeoSite(f.site, true);
+  await f.pool.query(
+    "UPDATE products SET name_en='English name',description_en='English body' WHERE slug='p-000'",
+  );
   let queries = 0,
     fail = false,
     entered,
@@ -197,7 +434,8 @@ test("parallel index/part requests share one generation; 60s expiry, outage, HEA
         entered();
         await gate;
       }
-      if (fail) throw new Error("private database failure");
+      const sql = typeof args[0] === "string" ? args[0] : args[0].sql;
+      if (fail && sql.includes("FROM products")) throw new Error("private database failure");
       return f.pool.query(...args);
     },
   };
@@ -213,6 +451,8 @@ test("parallel index/part requests share one generation; 60s expiry, outage, HEA
   const responses = await requests;
   const documents = await Promise.all(responses.map((r) => r.text()));
   assert.equal(new Set(documents).size, 1);
+  assert.ok(documents[0].includes("/en/products/p-000"));
+  assert.ok(documents[0].includes("xmlns:xhtml"));
   assert.equal(queries, 4);
   for (const response of responses) {
     assert.equal(response.status, 200);
@@ -310,41 +550,46 @@ test("missing DB and never-settling DB queries yield no-store 503, not an empty 
   }
 });
 
-test("HTTP sitemap index and numbered parts expose the same complete large generation", async (t) => {
-  const f = await createSeoFixture(t, { productCount: 0, postCount: 0 });
-  let reads = 0;
-  const pool = {
-    async query(options, values) {
-      reads++;
-      const sql = typeof options === "string" ? options : options.sql;
-      if (!sql.includes("FROM products")) return [[]];
-      const cursor = values.at(-2);
-      const offset = cursor ? Number(cursor) + 1 : 0;
-      return [
-        Array.from({ length: Math.max(0, Math.min(500, 50001 - offset)) }, (_, index) => ({
-          id: String(offset + index).padStart(6, "0"),
-          slug: "large-" + (offset + index),
-          updated_at: null,
-        })),
-      ];
-    },
-  };
-  const base = await sitemapServer(t, f, pool);
-  const response = await fetch(base + "/api/seo/sitemap.xml", {
-    headers: { Host: "untrusted.invalid" },
+for (const published of [false, true])
+  test(`HTTP sitemap index/parts share a complete large generation; EN publication=${published}`, async (t) => {
+    const f = await createSeoFixture(t, { productCount: 0, postCount: 0 });
+    if (published) f.site = localizedSeoSite(f.site, true);
+    const total = published ? 25001 : 50001;
+    let reads = 0;
+    const pool = {
+      async query(options, values) {
+        reads++;
+        const sql = typeof options === "string" ? options : options.sql;
+        if (!sql.includes("FROM products")) return [[]];
+        const cursor = values.at(-2);
+        const offset = cursor ? Number(cursor) + 1 : 0;
+        return [
+          Array.from({ length: Math.max(0, Math.min(500, total - offset)) }, (_, index) => ({
+            id: String(offset + index).padStart(6, "0"),
+            slug: "large-" + (offset + index),
+            updated_at: null,
+            name_en: "English name",
+            description_en: "English body",
+          })),
+        ];
+      },
+    };
+    const base = await sitemapServer(t, f, pool);
+    const response = await fetch(base + "/api/seo/sitemap.xml", {
+      headers: { Host: "untrusted.invalid" },
+    });
+    assert.equal(response.status, 200);
+    const index = xml(await response.text());
+    assert.equal(index.documentElement.localName, "sitemapindex");
+    const queryCount = reads;
+    let count = 0;
+    for (const node of index.querySelectorAll("loc")) {
+      const loc = new URL(node.textContent);
+      assert.equal(loc.origin, f.site.origin);
+      const part = await fetch(base + "/api/seo" + loc.pathname);
+      assert.equal(part.status, 200);
+      count += [...(await part.text()).matchAll(/<url>/g)].length;
+    }
+    assert.equal(count, published ? total * 2 + 11 : total + 6);
+    assert.equal(reads, queryCount);
   });
-  assert.equal(response.status, 200);
-  const index = xml(await response.text());
-  assert.equal(index.documentElement.localName, "sitemapindex");
-  const queryCount = reads;
-  let count = 0;
-  for (const node of index.querySelectorAll("loc")) {
-    const loc = new URL(node.textContent);
-    assert.equal(loc.origin, f.site.origin);
-    const part = await fetch(base + "/api/seo" + loc.pathname);
-    assert.equal(part.status, 200);
-    count += [...(await part.text()).matchAll(/<url>/g)].length;
-  }
-  assert.equal(count, 50001 + 6);
-  assert.equal(reads, queryCount);
-});

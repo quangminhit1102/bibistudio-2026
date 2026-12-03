@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor } from "@/lib/i18n";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { PageShell, PageIntro } from "@/components/page-shell";
 import { CatalogueCard, CatalogueGrid, productTransitionName } from "@/components/catalogue-card";
@@ -15,11 +15,12 @@ import {
   getProductTypeBySlug,
   loadTaxonomy,
   useTaxonomy,
+  taxonomy,
 } from "@/lib/catalogue-taxonomy";
 import { findPublicProduct, getPublicProducts, pickSource } from "@/lib/content-api";
 import { attributeRows } from "@/lib/catalogue-attributes";
 import { toPublicProduct } from "@/lib/content-adapter";
-import { withFoundationRouteNoindex, productHead, typeHead, notFoundHead } from "@/lib/seo";
+import { productHead, typeHead, notFoundHead } from "@/lib/seo";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=catalogue";
@@ -48,6 +49,7 @@ export const Route = createFileRoute("/{-$locale}/products/$slug")({
     if (type)
       return {
         kind: "type" as const,
+        seoTaxonomy: taxonomy(),
         typeId: type.id,
         products: list
           ? list.map(toPublicProduct).filter((p) => p.productType === type.id)
@@ -59,6 +61,7 @@ export const Route = createFileRoute("/{-$locale}/products/$slug")({
     if (source.from === "bundle")
       return {
         kind: "product" as const,
+        seoTaxonomy: taxonomy(),
         product: source.value,
         related: relatedProducts(source.value, 8),
         seo: null,
@@ -67,21 +70,28 @@ export const Route = createFileRoute("/{-$locale}/products/$slug")({
     const related = list
       ? relatedFromList(product, list.map(toPublicProduct))
       : relatedProducts(product, 8);
-    return { kind: "product" as const, product, related, seo: source.value };
+    return {
+      kind: "product" as const,
+      product,
+      related,
+      seo: source.value,
+      seoTaxonomy: taxonomy(),
+    };
   },
   head: ({ loaderData, params, match: { context } }) =>
-    withFoundationRouteNoindex(
-      !loaderData
-        ? notFoundHead(
-            "/products/" + encodeURIComponent(params.slug),
-            undefined,
-            translatorFor(i18nFor(context)),
+    !loaderData
+      ? notFoundHead(seoContextFor(context), "/products/" + encodeURIComponent(params.slug))
+      : loaderData.kind === "type"
+        ? typeHead(
+            seoContextFor(context, loaderData.seoTaxonomy),
+            loaderData.typeId,
+            loaderData.products,
           )
-        : loaderData.kind === "type"
-          ? typeHead(loaderData.typeId, loaderData.products, translatorFor(i18nFor(context)))
-          : productHead(loaderData.product, loaderData.seo, translatorFor(i18nFor(context))),
-      context.locale,
-    ),
+        : productHead(
+            seoContextFor(context, loaderData.seoTaxonomy),
+            loaderData.product,
+            loaderData.seo,
+          ),
   notFoundComponent: ProductNotFound,
   component: ProductRoute,
 });

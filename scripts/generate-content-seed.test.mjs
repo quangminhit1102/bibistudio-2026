@@ -102,6 +102,8 @@ test("buildContentSeed converts ContentBlock[] to HTML and maps categories/produ
   assert.equal(result.products[0].nameEn, "Notebook");
   assert.equal(result.products[0].descriptionEn, "Desc");
   assert.equal(result.products[0].shortDescriptionEn, "Desc");
+  assert.equal(result.products[0].seoTitleEn, "");
+  assert.equal(result.products[0].seoDescriptionEn, "");
   assert.equal(result.products[0].featured, true);
   assert.equal(result.products[0].occasion, "womens-day-83");
   assert.equal(result.products[0].sortOrder, 1);

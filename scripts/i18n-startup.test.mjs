@@ -14,7 +14,7 @@ async function isolatedCache(t) {
   return directory;
 }
 
-test("SEO imports do not read dictionaries or permit uninitialized compatibility reads", async (t) => {
+test("SEO imports do not read dictionaries or expose an active translator", async (t) => {
   const server = await createServer({
     cacheDir: await isolatedCache(t),
     configFile: false,
@@ -28,8 +28,9 @@ test("SEO imports do not read dictionaries or permit uninitialized compatibility
       resolve("node_modules/.vite"),
       "Startup optimizer cache must not be shared with parallel Vite tests",
     );
-    const seo = await server.ssrLoadModule("/src/lib/seo.ts");
-    assert.throws(() => seo.getSeoSite(), /not initialized/);
+    await server.ssrLoadModule("/src/lib/seo.ts");
+    const messages = await server.ssrLoadModule("/src/lib/messages.ts");
+    assert.deepEqual(Object.keys(messages), ["fill"]);
     assert.equal(
       [...server.moduleGraph.idToModuleMap].some(
         ([id, module]) => /\/locales\/(vi|en)\.json/.test(id) && module.ssrModule !== null,

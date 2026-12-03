@@ -32,6 +32,10 @@ export default function ComposeForm({
     config = post ? postConfig : productConfig;
   const [baseline, setBaseline] = useState<FormValues>(() => {
     const values = structuredClone(initial);
+    if (!post) {
+      values.seoTitleEn ??= "";
+      values.seoDescriptionEn ??= "";
+    }
     if (!values.id && !values.slug)
       values.slug = normalizeSearch(String(values[post ? "title" : "name"] ?? ""))
         .replace(/[^a-z0-9]+/g, "-")
@@ -278,7 +282,13 @@ export default function ComposeForm({
             )}
             <details className="a-compose-details">
               <summary>Thiết lập SEO</summary>
-              <div className="a-compose-stack">{fields(["seoTitle", "seoDescription"])}</div>
+              <div className="a-compose-stack">
+                {fields(
+                  post
+                    ? ["seoTitle", "seoDescription"]
+                    : ["seoTitle", "seoDescription", "seoTitleEn", "seoDescriptionEn"],
+                )}
+              </div>
             </details>
             <p className="a-compose-note">
               Xem trước sử dụng nội dung đang nhập, bao gồm thay đổi chưa lưu.

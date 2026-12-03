@@ -39,8 +39,15 @@ function* tags(html: string): Generator<Tag> {
 function seoTag(tag: Tag): boolean {
   if (tag.closing) return false;
   if (tag.name === "title") return true;
-  if (tag.name === "link")
-    return (tag.attributes.get("rel") ?? "").toLowerCase().split(/\s+/).includes("canonical");
+  if (tag.name === "link") {
+    const relations = (tag.attributes.get("rel") ?? "").toLowerCase().split(/\s+/);
+    return (
+      relations.includes("canonical") ||
+      (relations.includes("alternate") &&
+        tag.attributes.has("hreflang") &&
+        tag.attributes.get("data-seo") === "ssr")
+    );
+  }
   if (tag.name === "script")
     return tag.attributes.get("type")?.trim().toLowerCase() === "application/ld+json";
   if (tag.name !== "meta") return false;
@@ -67,6 +74,10 @@ function headMarkup(head: HeadModel): string {
   const markup = [
     `<title data-seo="ssr">${escapeHtml(head.title)}</title>`,
     `<link data-seo="ssr" rel="canonical" href="${escapeHtml(head.canonical)}">`,
+    ...(head.alternates ?? []).map(
+      (link) =>
+        `<link data-seo="ssr" rel="alternate" hreflang="${escapeHtml(link.hreflang)}" href="${escapeHtml(link.href)}">`,
+    ),
     ...head.meta.map(
       (meta) =>
         `<meta data-seo="ssr"${meta.name ? ` name="${escapeHtml(meta.name)}"` : ""}${meta.property ? ` property="${escapeHtml(meta.property)}"` : ""} content="${escapeHtml(meta.content)}">`,
@@ -85,6 +96,27 @@ function headMarkup(head: HeadModel): string {
 }
 
 export function renderSeoShell(shell: string, head: HeadModel): string {
+  if (head.language) {
+    for (const tag of tags(shell)) {
+      if (tag.name !== "html" || tag.closing) continue;
+      if (tag.attributes.get("lang") !== head.language) {
+        const opening = shell.slice(tag.start, tag.end);
+        const value = `"${escapeHtml(head.language)}"`;
+        let found = false;
+        let changed = opening.replace(
+          /\s+([^\s="'<>/]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/g,
+          (attribute, name: string) => {
+            if (name.toLowerCase() !== "lang") return attribute;
+            found = true;
+            return ` lang=${value}`;
+          },
+        );
+        if (!found) changed = opening.slice(0, -1) + ` lang=${value}>`;
+        shell = shell.slice(0, tag.start) + changed + shell.slice(tag.end);
+      }
+      break;
+    }
+  }
   let start = -1;
   let cursor = -1;
   let retained = "";

@@ -6,6 +6,26 @@ import {
   sanitizeRichHtml,
 } from "../../src/features/admin/content/rich-content";
 import cases from "../fixtures/article-sanitizer.json";
+import { hasFormChanges } from "../../src/features/admin/shared/forms/form-baseline";
+
+it("tracks English SEO edits and clears without changing the Vietnamese baseline", () => {
+  const baseline = {
+    name: "Sổ",
+    description: "Mô tả",
+    seoTitle: "SEO VI",
+    seoDescription: "Mô tả VI",
+    seoTitleEn: "",
+    seoDescriptionEn: "",
+  };
+  expect(hasFormChanges("product", baseline, { ...baseline })).toBe(false);
+  for (const key of ["seoTitleEn", "seoDescriptionEn"]) {
+    const edited = { ...baseline, [key]: "English override" };
+    expect(hasFormChanges("product", baseline, edited)).toBe(true);
+    expect(hasFormChanges("product", edited, baseline)).toBe(true);
+    expect(hasFormChanges("product", baseline, { ...edited, [key]: "" })).toBe(false);
+  }
+  expect(baseline.seoTitle).toBe("SEO VI");
+});
 
 it.each(cases)("retains exact durable HTML, text and round trips: $name", (fixture) => {
   const raw = typeof fixture.input === "string" ? fixture.input : JSON.stringify(fixture.input);

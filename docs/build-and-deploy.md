@@ -47,6 +47,46 @@ releases have no public handler. Both transports return
 `X-Bibi-SEO-Release`. The direct API readiness probe and subsequent root health
 check need no tool changes; production acceptance must still verify LiteSpeed.
 
+### Locale-aware runtime sitemap (PR 2)
+
+PR 2 ships bilingual-capable infrastructure, not an approved English indexing
+release. Minh's decisions are: keep production EN noindex until PR 3; qualify
+static pages by raw EN SEO title/description and products by raw EN name/long
+description; use `vi_VN` plus page-level `inLanguage`; never advertise EN blog
+copies; permit only the fifth-content-migration allowlist change in
+`ops/content-metadata.cjs`. Organization/Product/BreadcrumbList nodes do not gain
+`inLanguage`; Organization identity stays identical across locales.
+
+The explicit manual acceptance gate is `node scripts/check.mjs e2e i18n`.
+It builds separate withheld/published test artifacts (test-only copy and
+publication configuration), edits/reads a real isolated EN product, compares
+both GET/HEAD render transports, no-JS and hydrated heads with sitemap output,
+and checks a one-locale blank artifact. Its fixture artifacts/receipt live in
+ignored `.releases/i18n-*` paths. It is not added to CI or the default suite
+registry. `npm run check`, blank-site, the frozen VI HTTP/header identity gate
+and `docs/i18n-visual.md` remain separate acceptance requirements. Keep final
+screenshots, raw captures, comparison and source/artifact/migration/config
+hashes outside git. Local acceptance does not close the hosted owner receipt,
+migrate production, approve translations, enable the switcher or activate EN.
+
+The runtime sitemap uses the same `indexableLocales` publication gate and raw
+availability policy as page heads. Production remains VI-only until PR 3 owner
+approval. Enabling EN publication alone does not qualify untranslated pages:
+static routes need raw EN SEO title/description; products need raw EN name and
+long description (SEO overrides or short copy alone do not qualify). Type SEO
+uses raw EN plural/tagline; collections use EN name/intro. Draft products,
+inactive taxonomies and future/unpublished posts remain excluded. Blog URLs
+never have EN sitemap entries or language alternates.
+
+Qualified published pairs include reciprocal VI/EN and `x-default=VI` XHTML
+links, with the same source `lastmod`. The XHTML namespace is present only in
+shards containing alternates. Enumeration retains 500-row keyset reads, type
+slug priority, deduplication, 50,000 URL / 50 MiB uncompressed shard limits
+(including every alternate and namespace), and the existing singleflight,
+60-second cache and 5-second failure backoff. Both original public sitemap URIs
+and `/api/seo/sitemap*.xml` share the same generation. No deploy/robots rules or
+production indexing have been activated by these local checks.
+
 ### Post-merge release-tool inventory (host/deployment gate OPEN)
 
 Minh's owner-run receipt is pending. No local check/build authorizes production
@@ -353,7 +393,7 @@ FE mặc định `http://localhost:5173`; `/api` proxy tới BE `127.0.0.1:3001`
 
 ### Cấu hình site (`site/`)
 
-Mọi thứ riêng của thương hiệu nằm trong `site/`: `site.config.ts` (tên, domain, liên hệ, SEO, font, module admin), `catalogue.config.ts` (thuộc tính sản phẩm, cách nhóm sản phẩm trong một bộ sưu tập, và phần riêng của trang từng bộ sưu tập trong `collectionPages`), `theme.css` (màu và font), `locales/*.json` (từ điển phẳng của giao diện công khai), `pages/` (thân trang chủ, giới thiệu, liên hệ) và `assets/` (logo, ảnh của ba trang đó). Phần lõi (`src/`) chỉ đọc qua `src/platform/site.ts` và `src/platform/pages/`; JSON mặc định định kiểu `MessageKey` và tài nguyên i18next, còn `messageKeys` trong `src/platform/site-contract.ts` quy định các khóa bắt buộc. `t()` trong `src/lib/messages.ts` giữ giao diện tương thích; React dùng `useSiteTranslation()` để cập nhật theo locale. `scripts/site-boundary.test.mjs` chạy trong `npm run check` và báo lỗi khi tên thương hiệu, domain, số điện thoại hay email của site xuất hiện lại trong các thư mục lõi đã tách.
+Mọi thứ riêng của thương hiệu nằm trong `site/`: `site.config.ts` (tên, domain, liên hệ, SEO, font, module admin), `catalogue.config.ts` (thuộc tính sản phẩm, cách nhóm sản phẩm trong một bộ sưu tập, và phần riêng của trang từng bộ sưu tập trong `collectionPages`), `theme.css` (màu và font), `locales/*.json` (từ điển phẳng của giao diện công khai), `pages/` (thân trang chủ, giới thiệu, liên hệ) và `assets/` (logo, ảnh của ba trang đó). Phần lõi (`src/`) chỉ đọc qua `src/platform/site.ts` và `src/platform/pages/`; JSON mặc định định kiểu `MessageKey` và tài nguyên i18next, còn `messageKeys` trong `src/platform/site-contract.ts` quy định các khóa bắt buộc. `src/lib/messages.ts` chỉ giữ hàm thuần `fill` và kiểu `Values`/`Translate`, không có `t()` toàn cục. React dùng `useSiteTranslation()` trong provider của router; SEO nhận `SeoContext = { locale, translate }` làm tham số đầu tiên (lấy từ `seoContextFor(context)`), còn `toPublicPost(api, translate)` yêu cầu translator tường minh. Không truyền translator, cache hay instance i18next vào dữ liệu hydration; route chỉ trả về locale và đọc instance từ cache riêng của router. `scripts/site-boundary.test.mjs` chạy trong `npm run check` và báo lỗi khi tên thương hiệu, domain, số điện thoại hay email của site xuất hiện lại trong các thư mục lõi đã tách.
 
 Tạo site mới và nhận bản sửa của lõi: [new-site.md](new-site.md). Test chỉ đúng với site này nằm trong `site/tests/`; `tests/fixtures/site-blank` là bộ site trống mà job CI `blank-site` dùng để chứng minh lõi không phụ thuộc site mặc định (bản build của nó ghi vào `.superpowers/site-blank`, không đụng `dist-cpanel`).
 
@@ -482,6 +522,12 @@ Migration nội dung thứ tư (`004_customers_inventory.sql`) chỉ thêm `cust
 **Điều kiện bắt buộc trước khi Approve release mang migration 004:** chạy script bootstrap deploy tools trong terminal cPanel, từ merge commit có `ops/content-metadata.cjs` nhận đủ bốn file. Kiểm tra script pin đúng SHA của merge commit và SHA256SUMS của các tools; chỉ Approve sau khi bootstrap và kiểm tra checksum trên host hoàn tất thành công. Upload ứng dụng không cập nhật tools trong `/home/vhplasti/bibi-deploy/tools`, nên không thay thế được bước này. Nếu bỏ qua, receiver cũ từ chối với `Invalid content metadata` và production không đổi.
 
 Script bootstrap pin SHA và SHA256SUMS sẽ được tạo sau merge; bước cập nhật tài liệu này không tạo hoặc chạy bootstrap. Rollback dùng release trước đó có hỗ trợ schema mới hơn một bước; rollback không gỡ các bảng/cột mới.
+
+Migration nội dung thứ năm (`005_product_seo_en.sql`) chỉ thêm hai cột `products.seo_title_en VARCHAR(100) NOT NULL DEFAULT ''` và `products.seo_description_en VARCHAR(320) NOT NULL DEFAULT ''` trong một ALTER; không dịch/backfill dữ liệu, không sửa tên/mô tả/SEO tiếng Việt, tồn kho hay số lượng đã giữ chỗ. Ledger thêm version 5 với một bước; capability nội dung và manifest vẫn là version 8. Hash DDL cuối của `products` thuộc migration 5; checksum và lịch sử 001–004 không đổi.
+
+Trước release mang 005, người vận hành phải bootstrap lại deploy tools từ merge commit có `ops/content-metadata.cjs` nhận đủ năm file và kiểm tra SHA/checksum như quy trình trên; chưa thực hiện bước này trên hosting. Luồng release hiện có yêu cầu paired backup DB + private assets đã xác minh trước `content-migrate`, sau đó `content-status` phải trả `complete`, capability 8 và đủ năm checksum khớp manifest trước khi seed/activation. Không chạy DDL trên request API. Thay đổi này chỉ kiểm chứng trên DB test cô lập, chưa migrate production.
+
+Nếu ALTER bị gián đoạn hoặc ledger `dirty`, dừng activation để kiểm tra DDL và paired backup; không tự reset ledger, đoán số bước hoặc tự bật `resumeDirty`. Không thêm cờ CLI recovery. Rollback ứng dụng không down-migrate và không xóa hai cột EN; dùng release trước có hỗ trợ ledger mới hơn đã hoàn tất, giữ paired backup cùng release tương ứng nếu cần phục hồi cả DB/private assets. Không dùng migration của release cũ để sửa DB có lịch sử mới hơn.
 
 ## 7. Staging đang tắt và cách bật lại
 

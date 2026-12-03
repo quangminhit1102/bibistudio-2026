@@ -51,6 +51,97 @@ const schema = (head, type) => head.jsonLd.find((value) => value["@type"] === ty
 const meta = (head, key) =>
   head.meta.find((value) => value.name === key || value.property === key)?.content;
 
+test("explicit locale decisions align canonical, social and schema URLs without mutating inputs", () => {
+  const configured = { ...site, foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] } };
+  const decision = {
+    locale: "en",
+    contentLanguage: "en",
+    canonicalPath: "/en/products/a",
+    ogLocale: "en_US",
+    indexable: true,
+    alternates: [{ hreflang: "en", href: "https://example.test/en/products/a" }],
+  };
+  const before = JSON.stringify([configured, page, decision]);
+  const head = buildSeoHead(configured, page, decision);
+  assert.equal(head.canonical, "https://example.test/en/products/a");
+  assert.equal(meta(head, "og:url"), head.canonical);
+  assert.equal(meta(head, "og:locale"), "en_US");
+  assert.equal(head.language, "en");
+  assert.deepEqual(head.alternates, decision.alternates);
+  assert.equal(schema(head, "Product").url, head.canonical);
+  assert.equal(schema(head, "Product").name, page.product.name);
+  assert.equal(schema(head, "Product").description, page.product.description);
+  assert.equal(
+    schema(head, "BreadcrumbList").itemListElement[0].item,
+    "https://example.test/products",
+  );
+  assert.equal(schema(head, "Organization")["@id"], "https://example.test/#organization");
+  for (const node of head.jsonLd) assert.equal(node.inLanguage, undefined);
+  assert.deepEqual(schema(head, "Organization"), schema(buildSeoHead(site, page), "Organization"));
+  assert.equal(JSON.stringify([configured, page, decision]), before);
+  head.alternates[0].href = "changed";
+  assert.equal(decision.alternates[0].href, "https://example.test/en/products/a");
+  assert.equal(JSON.stringify(head).includes('"offers"'), false);
+});
+
+test("localized home and listing schemas use localized URLs and selected strings", () => {
+  const configured = {
+    ...site,
+    foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+    localePublication: { indexableLocales: ["vi", "en"], readyStaticPaths: {} },
+    staticPages: { "/": { image: { url: "/share.jpg", width: 1200 } } },
+  };
+  for (const [kind, path, type] of [
+    ["home", "/en", "WebSite"],
+    ["products", "/en/products", "CollectionPage"],
+  ]) {
+    const decision = {
+      locale: "en",
+      contentLanguage: "en",
+      canonicalPath: path,
+      ogLocale: "en_US",
+      indexable: true,
+      alternates: [],
+    };
+    const head = buildSeoHead(
+      configured,
+      {
+        ...page,
+        kind,
+        path,
+        image: undefined,
+        title: "English title",
+        description: "English description",
+        items: [
+          {
+            name: "English product",
+            url: "https://example.test/products/a",
+            enContentAvailable: true,
+          },
+          { name: "Fallback", url: "/products/b" },
+        ],
+      },
+      decision,
+    );
+    assert.equal(schema(head, type).url, site.origin + path);
+    assert.equal(schema(head, type).inLanguage, "en");
+    if (kind === "products")
+      assert.equal(
+        schema(head, type).mainEntity.itemListElement[1].url,
+        "https://example.test/products/b",
+      );
+    if (kind === "products")
+      assert.deepEqual(schema(head, type).mainEntity.itemListElement[0], {
+        "@type": "ListItem",
+        position: 1,
+        name: "English product",
+        url: "https://example.test/en/products/a",
+      });
+    else assert.equal(meta(head, "og:image:width"), "1200");
+    assert.equal(schema(head, "Organization").url, "https://example.test/");
+  }
+});
+
 test("static pages use configured share images and metadata without overriding content images", () => {
   const fallback = { url: "/share.jpg", width: 1200, height: 630, alt: "Paper goods" };
   const hero = { url: "/hero.jpg", width: 1920, height: 1152, alt: "Desk" };

@@ -81,6 +81,8 @@ describe("catalogue taxonomy", () => {
       plural: { vi: "Bộ sticker", en: "Stickers" },
       tagline: { vi: "Dán ở đâu cũng vui", en: "Dán ở đâu cũng vui" },
       image: "/api/media/abc",
+      seoContent: { name: "Sticker", plural: "Stickers", description: "" },
+      seoImage: "/api/media/abc",
     });
     // Renamed in the admin: the new slug has the page, the old one does not.
     expect(getProductTypeBySlug("so-tay")?.id).toBe("notebook");
@@ -97,6 +99,7 @@ describe("catalogue taxonomy", () => {
       tagline: { vi: "Xuân về", en: "Xuân về" },
       intro: { vi: "Mô tả cũ", en: "Mô tả cũ" },
       image: undefined,
+      seoContent: { name: "Lunar New Year", description: "" },
     });
     expect(getCollection("motivation").name.vi).toBe("motivation");
   });

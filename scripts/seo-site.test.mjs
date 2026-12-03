@@ -9,10 +9,62 @@ import { buildContentImageOverrides, readCatalogueAssets } from "./generate-cont
 import seoRouting from "../ops/seo-routing.cjs";
 import ts from "typescript";
 
-test("foundation config is the only snapshot difference from main f629bf6", async (t) => {
+test("snapshot variants separate localized display from raw SEO eligibility and preserve legacy shape", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "seo-variants-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const snapshot = await writeSeoSite({ siteDir: "site", outputFile: join(dir, "site.json") });
+  assert.deepEqual(snapshot.localePublication.indexableLocales, ["vi"]);
+  assert.deepEqual(Object.keys(snapshot.localeVariants), ["vi", "en"]);
+  assert.equal(snapshot.localeVariants.vi.ogLocale, "vi_VN");
+  assert.equal(snapshot.localeVariants.en.ogLocale, "en_US");
+  assert.equal(
+    snapshot.localeVariants.en.staticPages["/about"].title,
+    snapshot.staticPages["/about"].title,
+  );
+  assert.equal(snapshot.localePublication.readyStaticPaths.en.includes("/about"), false);
+  assert.equal(Object.hasOwn(snapshot.localeVariants.en.messages, "homePage.hero.line1"), false);
+  const config = await loadSiteConfig("site");
+  const messages = await loadSiteMessages("site");
+  const en = Object.fromEntries(Object.keys(messages).map((key) => [key, ""]));
+  en["about.title"] = "English title";
+  en["about.description"] = "English description";
+  const variant = makeSeoSite(
+    config,
+    messages,
+    {},
+    {
+      raw: { vi: messages, en },
+      effective: {
+        vi: messages,
+        en: {
+          ...messages,
+          "about.title": en["about.title"],
+          "about.description": en["about.description"],
+        },
+      },
+    },
+  );
+  assert.deepEqual(variant.localePublication.readyStaticPaths.en, ["/about"]);
+  for (const key of ["about.title", "about.description"]) {
+    const raw = { vi: messages, en: { ...en, [key]: "  " } };
+    assert.deepEqual(
+      makeSeoSite(config, messages, {}, { raw, effective: { vi: messages, en: messages } })
+        .localePublication.readyStaticPaths.en,
+      [],
+    );
+  }
+  const blank = await writeSeoSite({
+    siteDir: "tests/fixtures/site-blank",
+    outputFile: join(dir, "blank.json"),
+  });
+  assert.deepEqual(Object.keys(blank.localeVariants), ["vi"]);
+  assert.deepEqual(Object.keys(blank.localePublication.readyStaticPaths), ["vi"]);
+});
+
+test("only foundation and locale descriptors extend the unchanged main f629bf6 snapshot", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "seo-main-parity-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const { foundationLocales, ...snapshot } = await writeSeoSite({
+  const { foundationLocales, localeVariants, localePublication, ...snapshot } = await writeSeoSite({
     siteDir: "site",
     outputFile: join(dir, "site.json"),
   });
@@ -21,6 +73,8 @@ test("foundation config is the only snapshot difference from main f629bf6", asyn
     defaultLocale: config.defaultLocale,
     locales: config.locales,
   });
+  assert.deepEqual(localeVariants.vi.staticPages, snapshot.staticPages);
+  assert.deepEqual(localePublication.indexableLocales, ["vi"]);
   assert.equal(
     JSON.stringify(snapshot, null, 2) + "\n",
     await readFile("site/tests/fixtures/seo-main.json", "utf8"),

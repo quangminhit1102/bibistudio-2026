@@ -66,6 +66,7 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
     name: { vi: str(row.name), en: str(row.name_en) },
     description: { vi: str(row.description), en: str(row.description_en) },
     short_description: nullable(row.short_description),
+    short_description_en: nullable(row.short_description_en),
     product_type: String(row.product_type),
     collection: String(row.collection),
     price: Number(row.price),
@@ -81,6 +82,8 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
     sort_order: Number(row.sort_order),
     seo_title: str(row.seo_title),
     seo_description: str(row.seo_description),
+    seo_title_en: str(row.seo_title_en),
+    seo_description_en: str(row.seo_description_en),
     // Every attribute by the site's key; the fields above stay for older pages.
     attributes: mergeAttributes(row.attributes, row),
   });
@@ -121,7 +124,7 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
     },
     async listProducts() {
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT id,name,slug,short_description,description,product_type,collection,price,compare_at,image_ids,seo_title,seo_description,
+        `SELECT id,name,slug,short_description,description,product_type,collection,price,compare_at,image_ids,seo_title,seo_description,seo_title_en,seo_description_en,
                 name_en,short_description_en,description_en,dimensions,pages,material_vi,material_en,format_vi,format_en,occasion,featured,sort_order,image_alt_vi,image_alt_en,attributes
          FROM products WHERE status='published' ORDER BY sort_order, name, slug
          LIMIT ?`,
@@ -131,7 +134,7 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
     },
     async getProduct(slug: string) {
       const [[row]] = await pool.query<RowDataPacket[]>(
-        `SELECT id,name,slug,short_description,description,product_type,collection,price,compare_at,image_ids,seo_title,seo_description,
+        `SELECT id,name,slug,short_description,description,product_type,collection,price,compare_at,image_ids,seo_title,seo_description,seo_title_en,seo_description_en,
                 name_en,short_description_en,description_en,dimensions,pages,material_vi,material_en,format_vi,format_en,occasion,featured,sort_order,image_alt_vi,image_alt_en,attributes
          FROM products WHERE slug=? AND status='published'`,
         [slug],

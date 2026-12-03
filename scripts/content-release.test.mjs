@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm, cp } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import metadata from "../ops/content-metadata.cjs";
@@ -28,6 +29,21 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
   ]);
   const manifest = release.makeManifest("a".repeat(40), "123", ...parts);
   assert.equal(manifest.schemaVersion, 8);
+  assert.deepEqual(Object.keys(manifest.content.migrationChecksums), [
+    "001_content.sql",
+    "002_content_v9.sql",
+    "003_content_catalogue.sql",
+    "004_customers_inventory.sql",
+    "005_product_seo_en.sql",
+  ]);
+  assert.equal(manifest.content.requiredMin, 8);
+  assert.equal(manifest.content.compatibleMax, 8);
+  assert.equal(
+    manifest.content.migrationChecksums["005_product_seo_en.sql"],
+    createHash("sha256")
+      .update(await readFile(resolve(backend, "content-migrations/005_product_seo_en.sql")))
+      .digest("hex"),
+  );
   assert.deepEqual(release.validateManifest(manifest), manifest);
   assert.throws(() => release.validateManifest({ ...manifest, content: undefined }));
   assert.throws(() => release.validateManifest({ ...manifest, schemaVersion: 7 }));
@@ -355,6 +371,93 @@ test("content metadata pins assets and rejects altered SQL", async (t) => {
   await metadata.verifyContentAssets(join(f.dir, "backend"), f.manifest.content);
   await writeFile(join(f.dir, "backend/content-migrations/001_content.sql"), "changed");
   await assert.rejects(metadata.verifyContentAssets(join(f.dir, "backend"), f.manifest.content));
+});
+
+async function fiveFileFixture(t) {
+  const dir = await mkdtemp(join(tmpdir(), "bibi-content-five-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await cp(resolve("backend/content-migrations"), join(dir, "backend/content-migrations"), {
+    recursive: true,
+  });
+  const content = await metadata.createContentMetadata(join(dir, "backend"));
+  assert.equal(Object.keys(content.migrationChecksums).length, 5);
+  return { dir, manifest: { content } };
+}
+
+test("fifth metadata pins the real asset and rejects gaps, wrong names, future files and checksum drift", async (t) => {
+  const f = await fiveFileFixture(t);
+  const actual = f.manifest.content;
+  await metadata.verifyContentAssets(join(f.dir, "backend"), actual);
+  const four = { ...actual.migrationChecksums };
+  delete four["005_product_seo_en.sql"];
+  assert.doesNotThrow(() =>
+    metadata.validateContentMetadata({ ...actual, migrationChecksums: four }),
+  );
+  for (const migrationChecksums of [
+    { ...four, "005_wrong.sql": "a".repeat(64) },
+    { ...actual.migrationChecksums, "006_future.sql": "a".repeat(64) },
+    Object.fromEntries(
+      Object.entries(actual.migrationChecksums).filter(
+        ([name]) => name !== "004_customers_inventory.sql",
+      ),
+    ),
+    { ...actual.migrationChecksums, "005_product_seo_en.sql": "bad hash" },
+  ])
+    assert.throws(() => metadata.validateContentMetadata({ ...actual, migrationChecksums }));
+  assert.throws(() =>
+    metadata.validateContentMetadata({ ...actual, requiredMin: 9, compatibleMax: 9 }),
+  );
+  await assert.rejects(
+    metadata.verifyContentAssets(join(f.dir, "backend"), { ...actual, migrationChecksums: four }),
+  );
+  assert.throws(() =>
+    metadata.checkContentCompatibility(actual, {
+      ...actual,
+      version: 8,
+      state: "complete",
+      migrationChecksums: four,
+    }),
+  );
+  await writeFile(join(f.dir, "backend/content-migrations/005_product_seo_en.sql"), "changed");
+  await assert.rejects(
+    metadata.verifyContentAssets(join(f.dir, "backend"), actual),
+    /checksum mismatch/,
+  );
+});
+
+test("fifth release still requires paired backup and verifies migration before seeding", async (t) => {
+  const f = await fiveFileFixture(t);
+  const checksums = f.manifest.content.migrationChecksums;
+  const oldChecksums = { ...checksums };
+  delete oldChecksums["005_product_seo_en.sql"];
+  const calls = [];
+  let complete = false;
+  let verified = false;
+  const run = async (_config, dir, action) => {
+    assert.equal(dir, f.dir);
+    calls.push(action);
+    if (action === "content-migrate") complete = true;
+    return {
+      state: complete ? "complete" : "dirty",
+      version: 8,
+      migrationChecksums: complete && verified ? checksums : oldChecksums,
+    };
+  };
+  await assert.rejects(
+    lifecycle.prepareContent({}, null, f, { run }),
+    /Verified paired backup required/,
+  );
+  assert.deepEqual(calls, []);
+  await assert.rejects(
+    lifecycle.prepareContent({}, null, f, { run, backupReceipt }),
+    /Incompatible content schema\/checksum/,
+  );
+  assert.deepEqual(calls, ["content-status", "content-migrate", "content-status"]);
+  complete = false;
+  verified = true;
+  calls.length = 0;
+  await lifecycle.prepareContent({}, null, f, { run, backupReceipt });
+  assert.deepEqual(calls, ["content-status", "content-migrate", "content-status", "content-seed"]);
 });
 
 test("content prepare requires backup, migrates, seeds and verifies before activation", async (t) => {

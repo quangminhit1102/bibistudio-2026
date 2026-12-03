@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { i18nFor, translatorFor } from "@/lib/i18n";
+import { seoContextFor, i18nFor, translatorFor } from "@/lib/i18n";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=journal";
@@ -12,10 +12,11 @@ import { findPublicPost, pickSource } from "@/lib/content-api";
 import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
 import { renderArticle, slugifyHeading, type TocItem } from "@/lib/content-html";
 import { LazyImage } from "@/components/ui/lazy-image";
-import { withFoundationRouteNoindex, postHead, notFoundHead } from "@/lib/seo";
+import { postHead, notFoundHead } from "@/lib/seo";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 
 export const Route = createFileRoute("/{-$locale}/blog/$slug")({
+  staticData: { seoKind: "article" },
   loader: async ({ params, context }) => {
     const source = pickSource(await findPublicPost(params.slug), () => getBlogPost(params.slug));
     if (!source) throw notFound();
@@ -27,16 +28,13 @@ export const Route = createFileRoute("/{-$locale}/blog/$slug")({
     };
   },
   head: ({ params, loaderData, match: { context } }) =>
-    withFoundationRouteNoindex(
-      loaderData
-        ? postHead(loaderData.post, translatorFor(i18nFor(context)))
-        : notFoundHead(
-            "/blog/" + encodeURIComponent(params.slug),
-            translatorFor(i18nFor(context))("blog.notFoundMetaTitle"),
-            translatorFor(i18nFor(context)),
-          ),
-      context.locale,
-    ),
+    loaderData
+      ? postHead(seoContextFor(context), loaderData.post)
+      : notFoundHead(
+          seoContextFor(context),
+          "/blog/" + encodeURIComponent(params.slug),
+          translatorFor(i18nFor(context))("blog.notFoundMetaTitle"),
+        ),
   notFoundComponent: PostNotFound,
   component: PostPage,
 });

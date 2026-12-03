@@ -3,9 +3,7 @@ import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 import { LocaleStartup } from "./components/locale-startup";
 
-import { createLocaleCache, bootstrapLocale, translatorFor } from "./lib/i18n";
-import { bindCompatibilityTranslator } from "./lib/messages";
-import { removeServerSeoTags } from "./lib/seo-handoff";
+import { createLocaleCache, bootstrapLocale } from "./lib/i18n";
 import "./styles.css";
 
 const localeCache = createLocaleCache();
@@ -17,9 +15,7 @@ async function initialize(isCurrent: () => boolean) {
     import("./router"),
   ]);
   if (!isCurrent()) return null;
-  bindCompatibilityTranslator(translatorFor(initialI18n));
   const router = getRouter({ localeCache, initialI18n });
-  removeServerSeoTags(document);
   return <RouterProvider router={router} />;
 }
 const rootElement = document.getElementById("root");

@@ -184,6 +184,8 @@ test("content admin API requires auth, serves authorized lists and 404s unknown 
   const published = await (await list("/products?page=1&size=10&f_status=published")).json();
   assert.equal(published.total, 1);
   assert.equal(published.items[0].productCode, "1001");
+  assert.equal(published.items[0].seoTitleEn, "");
+  assert.equal(published.items[0].seoDescriptionEn, "");
 
   const drafts = await (await list("/products?page=1&size=10&f_status=draft")).json();
   assert.equal(drafts.total, 0);
@@ -204,6 +206,9 @@ test("content admin API requires auth, serves authorized lists and 404s unknown 
     collection: "motivation",
     nameEn: "Bilingual product",
     descriptionEn: "English description",
+    shortDescriptionEn: "Short English description",
+    seoTitleEn: "T".repeat(100),
+    seoDescriptionEn: "D".repeat(320),
     dimensions: "15 x 21 cm",
     materialVi: "Giấy mỹ thuật",
     materialEn: "Fine paper",
@@ -218,6 +223,9 @@ test("content admin API requires auth, serves authorized lists and 404s unknown 
   assert.equal(productV9.status, 201, "product with v9 fields is created");
   const productV9Body = await productV9.json();
   assert.equal(productV9Body.nameEn, "Bilingual product");
+  assert.equal(productV9Body.seoTitleEn, "T".repeat(100));
+  assert.equal(productV9Body.seoDescriptionEn, "D".repeat(320));
+  assert.equal(productV9Body.shortDescriptionEn, "Short English description");
   assert.equal(productV9Body.descriptionEn, "English description");
   assert.equal(productV9Body.materialEn, "Fine paper");
   assert.equal(productV9Body.featured, true);
@@ -236,6 +244,73 @@ test("content admin API requires auth, serves authorized lists and 404s unknown 
   const withAttributesBody = await withAttributes.json();
   assert.deepEqual(withAttributesBody.attributes, { pages: "120", binding: "Khâu chỉ" });
   assert.equal(withAttributesBody.pages, "120");
+  assert.equal(withAttributesBody.seoTitleEn, productV9Body.seoTitleEn);
+  assert.equal(withAttributesBody.seoDescriptionEn, productV9Body.seoDescriptionEn);
+  assert.deepEqual(await (await list(`/products/${productV9Body.id}`)).json(), withAttributesBody);
+  for (const [field, limit] of [
+    ["seoTitleEn", 100],
+    ["seoDescriptionEn", 320],
+  ]) {
+    for (const value of ["x".repeat(limit + 1), 3, null, {}, []]) {
+      assert.equal(
+        (
+          await write("/products", "POST", {
+            productCode: "9800",
+            name: "Invalid",
+            slug: "invalid-seo",
+            description: "Invalid",
+            productType: "notebook",
+            collection: "motivation",
+            [field]: value,
+          })
+        ).status,
+        400,
+        `${field} create ${JSON.stringify(value)}`,
+      );
+      assert.equal(
+        (
+          await write(`/products/${productV9Body.id}`, "PUT", {
+            revision: withAttributesBody.revision,
+            [field]: value,
+          })
+        ).status,
+        400,
+        `${field} update ${JSON.stringify(value)}`,
+      );
+    }
+  }
+  const clear = await write(`/products/${productV9Body.id}`, "PUT", {
+    revision: withAttributesBody.revision,
+    seoTitleEn: "",
+  });
+  assert.equal(clear.status, 200);
+  const cleared = await clear.json();
+  assert.equal(cleared.seoTitleEn, "");
+  assert.equal(cleared.seoDescriptionEn, "D".repeat(320));
+  assert.equal(cleared.descriptionEn, productV9Body.descriptionEn);
+  assert.equal(cleared.shortDescriptionEn, productV9Body.shortDescriptionEn);
+  assert.equal(
+    (
+      await write(`/products/${productV9Body.id}`, "PUT", {
+        revision: withAttributesBody.revision,
+        seoTitleEn: "stale",
+      })
+    ).status,
+    409,
+  );
+  const user = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
+  const denied = await fetch(base + `/api/products/${productV9Body.id}`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${user.accessToken}`,
+      Origin: f.config.allowedOrigins[0],
+      "Content-Type": "application/json",
+      "X-Bibi-Request": "1",
+    },
+    body: JSON.stringify({ revision: cleared.revision, seoTitleEn: "forbidden" }),
+  });
+  assert.equal(denied.status, 403);
+  assert.deepEqual(await (await list(`/products/${productV9Body.id}`)).json(), cleared);
   assert.equal(withAttributesBody.occasion, null);
   assert.equal(
     (

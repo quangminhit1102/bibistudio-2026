@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { defineMessages } from "../src/platform/site-contract.ts";
+import { defineMessages, indexableLocalesFor } from "../src/platform/site-contract.ts";
 
 const placeholders = (text) =>
   [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
@@ -15,7 +15,7 @@ export function validateLocaleResources(reference, candidate, locale) {
     if (!Object.hasOwn(candidate, key)) fail(`missing key ${key}`);
     if (typeof candidate[key] !== "string") fail(`non-string value at ${key}`);
     if (
-      candidate[key] &&
+      candidate[key].trim() &&
       JSON.stringify(placeholders(reference[key])) !== JSON.stringify(placeholders(candidate[key]))
     )
       fail(`placeholder mismatch at ${key}`);
@@ -26,11 +26,14 @@ export function validateLocaleResources(reference, candidate, locale) {
 
 export function resolveLocaleResources(reference, candidate) {
   return Object.fromEntries(
-    Object.entries(reference).map(([key, value]) => [key, candidate[key] || value]),
+    Object.entries(reference).map(([key, value]) => [
+      key,
+      candidate[key]?.trim() ? candidate[key] : value,
+    ]),
   );
 }
 
-export async function readSiteLocales(siteDir, config) {
+export async function readSiteLocaleBundle(siteDir, config) {
   const { defaultLocale, locales } = config;
   if (
     !Array.isArray(locales) ||
@@ -43,6 +46,7 @@ export async function readSiteLocales(siteDir, config) {
     )
   )
     throw new Error("Invalid site locale configuration");
+  indexableLocalesFor(config);
   const read = async (locale) => {
     try {
       return JSON.parse(await readFile(join(siteDir, "locales", locale + ".json"), "utf8"));
@@ -55,11 +59,17 @@ export async function readSiteLocales(siteDir, config) {
   defineMessages(reference);
   for (const [key, value] of Object.entries(reference))
     if (!value.trim()) throw new Error(`Locale ${defaultLocale}: empty default value at ${key}`);
-  const result = {};
+  const raw = {},
+    effective = {};
   for (const locale of locales) {
     const candidate = locale === defaultLocale ? reference : await read(locale);
     validateLocaleResources(reference, candidate, locale);
-    result[locale] = resolveLocaleResources(reference, candidate);
+    raw[locale] = candidate;
+    effective[locale] = resolveLocaleResources(reference, candidate);
   }
-  return result;
+  return { raw, effective };
+}
+
+export async function readSiteLocales(siteDir, config) {
+  return (await readSiteLocaleBundle(siteDir, config)).effective;
 }

@@ -11,6 +11,12 @@ import {
 } from "@tanstack/react-router";
 import { removeServerSeoTags } from "@/lib/seo-handoff";
 import { staticHead, SITE_URL } from "@/lib/seo";
+import { createLocaleCache, seoContextFor } from "@/lib/i18n";
+import { site } from "@/platform/site";
+
+const localeCache = createLocaleCache();
+await localeCache.get(site.defaultLocale);
+const ctx = seoContextFor({ locale: site.defaultLocale, localeCache });
 
 const original = document.head.innerHTML;
 afterEach(() => {
@@ -37,6 +43,16 @@ it("only removes marked head tags, is harmless twice, and tolerates an empty doc
   ).not.toThrow();
 });
 
+it("removes stale managed language alternates without removing marked non-SEO assets", () => {
+  document.head.innerHTML =
+    '<link data-seo="ssr" rel="alternate" hreflang="en" href="/en/about"><link data-seo="ssr" rel="canonical" href="/about"><link data-seo="ssr" id="sheet" rel="stylesheet" href="/theme.css"><link data-seo="ssr" id="icon" rel="icon" href="/favicon.svg"><link id="rss" rel="alternate" type="application/rss+xml" href="/feed"><script data-seo="ssr" id="vendor">/* keep */</script>';
+  removeServerSeoTags(document);
+  expect(document.head.querySelector("link[hreflang]")).toBeNull();
+  expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+  for (const id of ["sheet", "icon", "rss", "vendor"])
+    expect(document.getElementById(id)).not.toBeNull();
+});
+
 it("hands off to real HeadContent once and tracks navigation, history and a superseded slow loader", async () => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   document.head.innerHTML =
@@ -56,18 +72,18 @@ it("hands off to real HeadContent once and tracks navigation, history and a supe
   const products = createRoute({
     getParentRoute: () => root,
     path: "/products",
-    head: () => staticHead("/products"),
+    head: () => staticHead(ctx, "/products"),
   });
   const about = createRoute({
     getParentRoute: () => root,
     path: "/about",
-    head: () => staticHead("/about"),
+    head: () => staticHead(ctx, "/about"),
   });
   const slow = createRoute({
     getParentRoute: () => root,
     path: "/slow",
     loader: () => delayed,
-    head: () => staticHead("/contact"),
+    head: () => staticHead(ctx, "/contact"),
   });
   const router = createRouter({
     routeTree: root.addChildren([products, about, slow]),

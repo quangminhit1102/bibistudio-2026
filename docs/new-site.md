@@ -147,7 +147,21 @@ URL mặc định không có tiền tố; `/en/...` chỉ dành cho các route c
 không được dịch; `/en/admin` trả 404. Lựa chọn English trên switcher vẫn bị khóa
 đến PR 3, không gây fetch khi hover. Prefetch route có chủ đích có thể tải từ điển
 nhưng không được đổi locale đang hiển thị. SEO EN tạm noindex và dùng canonical
-VI; xem [i18n-foundation-seo.md](i18n-foundation-seo.md).
+EN cho trang ngoài blog ngay cả khi noindex, không phụ thuộc readiness; chỉ
+trang đủ điều kiện và đã được xuất bản mới có hreflang đối ứng. PR 2 giữ
+`seo.indexableLocales: ["vi"]` trong production,
+đồng thời chặn EN trong sitemap/hreflang; chỉ PR 3 được owner phê duyệt mới mở.
+Trang tĩnh cần SEO title/description EN thô, sản phẩm cần name/description EN
+thô; không lấy fallback VI hoặc SEO override làm bằng chứng dịch. Blog EN luôn
+noindex, canonical/ngôn ngữ/metadata VI, không có hreflang hoặc sitemap EN.
+`SeoContext` bắt buộc `translate` và `defaultTranslate`, tạo qua
+`seoContextFor(context)`; React cần provider tường minh. API sản phẩm có
+`seo_title_en`, `seo_description_en`, `short_description_en`; admin giữ nguyên
+VI và có hai trường SEO English tùy chọn. Chạy thủ công
+`node scripts/check.mjs e2e i18n` cùng blank-site và gate pixel/DOM trong
+[i18n-visual.md](i18n-visual.md); không coi kết quả test là phê duyệt bản dịch.
+Xem [i18n-foundation-seo.md](i18n-foundation-seo.md) cho provenance PR 1,
+không dùng lại receipt PR 1 như một receipt PR 2.
 
 ```bash
 node --test scripts/new-site.test.mjs scripts/site-html.test.mjs scripts/site-boundary.test.mjs scripts/site-locales-bundle.test.mjs

@@ -1,8 +1,15 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { VisitorTracking } from "../../src/components/visitor-tracking";
 import { AnalyticsPrivacyControl } from "../../src/components/analytics-privacy-control";
+import { I18nextProvider } from "react-i18next";
+import { createLocaleCache } from "@/lib/i18n";
+import { site } from "@/platform/site";
+const instance = await createLocaleCache().get(site.defaultLocale);
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <I18nextProvider i18n={instance}>{children}</I18nextProvider>
+);
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -17,6 +24,7 @@ it("StrictMode cleans timers/listeners, tracks committed public routes and foote
       <VisitorTracking pathname="/products/da-lat-map-notebook" />
       <AnalyticsPrivacyControl />
     </StrictMode>,
+    { wrapper },
   );
   await act(() => vi.dynamicImportSettled());
   await act(() => vi.advanceTimersByTimeAsync(15000));
@@ -52,6 +60,7 @@ it("GPC sends nothing and provides a clear disabled control", async () => {
         <VisitorTracking pathname="/" />
         <AnalyticsPrivacyControl />
       </>,
+      { wrapper },
     );
     await act(() => vi.dynamicImportSettled());
     await act(() => vi.advanceTimersByTimeAsync(60000));
@@ -64,7 +73,7 @@ it("GPC sends nothing and provides a clear disabled control", async () => {
 });
 
 it("privacy copy describes full IP and retained history without promising automatic erasure", () => {
-  render(<AnalyticsPrivacyControl />);
+  render(<AnalyticsPrivacyControl />, { wrapper });
   expect(screen.getByText(/IP công khai/)).toBeInTheDocument();
   expect(screen.queryByText(/Dữ liệu cũ tự hết hạn/)).not.toBeInTheDocument();
 });

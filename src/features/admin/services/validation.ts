@@ -44,6 +44,8 @@ export const schemas = {
     })
     .passthrough(),
   products: catalogue.extend({
+    seoTitleEn: z.string().max(100).optional(),
+    seoDescriptionEn: z.string().max(320).optional(),
     productCode: z
       .string()
       .trim()

@@ -10,6 +10,59 @@ import {
 } from "./content-api";
 
 describe("content-api", () => {
+  it.each([
+    [{}, { seo_title_en: "", seo_description_en: "", short_description_en: null }],
+    [
+      { seo_title_en: "", seo_description_en: "", short_description_en: "" },
+      { seo_title_en: "", seo_description_en: "", short_description_en: "" },
+    ],
+    [
+      {
+        seo_title_en: "EN title",
+        seo_description_en: "EN description",
+        short_description_en: "Short EN",
+      },
+      {
+        seo_title_en: "EN title",
+        seo_description_en: "EN description",
+        short_description_en: "Short EN",
+      },
+    ],
+  ])(
+    "normalizes new public EN fields consistently without VI fallback: %j",
+    async (fields, expected) => {
+      const product = {
+        slug: "p",
+        name: { vi: "Tên VI", en: "" },
+        seo_title: "SEO VI",
+        short_description: "Ngắn VI",
+        ...fields,
+      };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((path: string) =>
+          Promise.resolve(
+            reply(200, "application/json", path === "/api/public/products" ? [product] : product),
+          ),
+        ),
+      );
+      expect(await getPublicProducts()).toEqual([{ ...product, ...expected }]);
+      expect(await findPublicProduct("p")).toEqual({
+        status: "found",
+        value: { ...product, ...expected },
+      });
+    },
+  );
+
+  it("keeps empty lists empty and malformed product responses unavailable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, "application/json", [])));
+    expect(await getPublicProducts()).toEqual([]);
+    for (const body of [null, "bad", 3]) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, "application/json", body)));
+      expect(await getPublicProducts()).toBeNull();
+      expect(await findPublicProduct("p")).toEqual({ status: "unavailable" });
+    }
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   const reply = (status: number, contentType: string, body: unknown = {}) => ({
@@ -99,7 +152,14 @@ describe("content-api", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await getPublicPosts()).toEqual(posts);
-    expect(await getPublicProducts()).toEqual(products);
+    expect(await getPublicProducts()).toEqual(
+      products.map((product) => ({
+        ...product,
+        seo_title_en: "",
+        seo_description_en: "",
+        short_description_en: null,
+      })),
+    );
     expect(await getPublicCategories()).toEqual(categories);
     expect(await getPublicCategories("content")).toEqual(categories);
     expect(await getPublicCollections()).toEqual(collections);

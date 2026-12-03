@@ -3,8 +3,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as contentApi from "@/lib/content-api";
 import { getRouter } from "@/router";
-import { bootstrapLocale, createLocaleCache, translatorFor } from "@/lib/i18n";
-import { bindCompatibilityTranslator, t } from "@/lib/messages";
+import { bootstrapLocale, createLocaleCache, seoContextFor } from "@/lib/i18n";
 import { loadLocaleResources, site } from "@/platform/site";
 import { taxonomy } from "@/lib/catalogue-taxonomy";
 import { getAllProducts } from "@/data/catalogue";
@@ -71,7 +70,7 @@ describe("optional public locale routing", () => {
       }
       const restored = fromJSON(await toJSONAsync(contexts));
       expect(restored).toEqual(contexts);
-      expect(contexts[0]).toEqual({ locale: bootstrapLocale(path) });
+      expect(contexts[0]).toEqual({ locale: bootstrapLocale(path), seoPath: path });
       for (const context of contexts) {
         expect(context).not.toHaveProperty("i18n");
       }
@@ -103,10 +102,11 @@ describe("optional public locale routing", () => {
     try {
       const router = routerAt(path);
       await router.load();
-      bindCompatibilityTranslator(
-        translatorFor(await router.options.context.localeCache.get(site.defaultLocale)),
-      );
-      const expected = mainRootHead({
+      const ctx = seoContextFor({
+        locale: site.defaultLocale,
+        localeCache: router.options.context.localeCache,
+      });
+      const expected = mainRootHead(ctx, {
         matches: mainHasNonRootMatch ? [{ _notFound: true }, {}] : [{ _notFound: true }],
       });
       const actual = await Root.options.head!({
@@ -133,14 +133,15 @@ describe("optional public locale routing", () => {
         await act(async () => {
           await router.navigate({ href: path });
         });
-        bindCompatibilityTranslator(
-          translatorFor(await router.options.context.localeCache.get(site.defaultLocale)),
-        );
+        const ctx = seoContextFor({
+          locale: site.defaultLocale,
+          localeCache: router.options.context.localeCache,
+        });
         const actual = await Root.options.head!({
           matches: router.state.matches,
           match: router.state.matches[0],
         } as never);
-        expect(actual).toEqual(mainRootHead({ matches: [{ _notFound: true }] }));
+        expect(actual).toEqual(mainRootHead(ctx, { matches: [{ _notFound: true }] }));
       } finally {
         view.unmount();
         window.history.replaceState({}, "", previous);
@@ -156,7 +157,7 @@ describe("optional public locale routing", () => {
           context: { localeCache: cache() },
           location: { pathname: "/en/about" },
         } as never);
-        expect(result).toEqual({ locale: "en" });
+        expect(result).toEqual({ locale: "en", seoPath: "/en/about" });
       } finally {
         vi.unstubAllEnvs();
       }
@@ -205,6 +206,8 @@ describe("optional public locale routing", () => {
     "/vi/about",
     "/xx/about",
     "/en/en/about",
+    "/%65n/about",
+    "/e%6e/about",
   ])("404s %s without matching private routes", async (path) => {
     const router = routerAt(path);
     await router.load();
@@ -292,8 +295,16 @@ describe("optional public locale routing", () => {
   );
 
   it.runIf(site.locales.includes("en"))(
-    "prefetch and an aborted late EN load cannot change the committed provider/binding",
+    "prefetch and an aborted late EN load cannot change the committed provider",
     async () => {
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
         release = resolve;
@@ -302,21 +313,22 @@ describe("optional public locale routing", () => {
         if (locale === "en") await held;
         return { ...messages, "nav.home": `${locale} home` };
       });
-      bindCompatibilityTranslator(translatorFor(await localeCache.get(site.defaultLocale)));
       const router = routerAt("/about", localeCache);
       await router.load();
       const view = render(<RouterProvider router={router} />);
-      await waitFor(() => expect(t("nav.home")).toBe(`${site.defaultLocale} home`));
+      const committedHome = () =>
+        view.getAllByRole("link", { name: `${site.defaultLocale} home`, exact: true });
+      await waitFor(() => expect(committedHome().length).toBeGreaterThan(0));
       let preload!: Promise<unknown>;
       let pending!: Promise<unknown>;
       await act(async () => {
         preload = router.preloadRoute({ to: "/{-$locale}/contact", params: { locale: "en" } });
       });
-      expect(t("nav.home")).toBe(`${site.defaultLocale} home`);
+      expect(committedHome().length).toBeGreaterThan(0);
       await act(async () => {
         pending = router.navigate({ to: "/{-$locale}/contact", params: { locale: "en" } });
       });
-      expect(t("nav.home")).toBe(`${site.defaultLocale} home`);
+      expect(committedHome().length).toBeGreaterThan(0);
       expect(document.documentElement.lang).toBe(site.defaultLocale);
       await act(async () => {
         await router.navigate({ to: "/{-$locale}/about", params: { locale: undefined } });
@@ -327,8 +339,9 @@ describe("optional public locale routing", () => {
       });
       expect(router.state.location.pathname).toBe("/about");
       expect(document.documentElement.lang).toBe(site.defaultLocale);
-      expect(t("nav.home")).toBe(`${site.defaultLocale} home`);
+      expect(committedHome().length).toBeGreaterThan(0);
       expect(view.container.querySelector('a[href="/en/contact"]')).toBeNull();
+      vi.unstubAllGlobals();
     },
   );
 

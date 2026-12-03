@@ -3,7 +3,9 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { materializeSiteMessages } from "../src/platform/site-contract.ts";
-import { readSiteLocales } from "./site-locales.mjs";
+import { readSiteLocaleBundle } from "./site-locales.mjs";
+import { localePublicationFor } from "../src/platform/seo-messages.ts";
+import { STATIC_SEO_KEYS } from "./seo-model.mjs";
 
 const escapeHtml = (value) =>
   String(value)
@@ -41,12 +43,47 @@ export function renderSiteHtml(html, site) {
 const siteFiles = ["pages/home.tsx", "pages/about.tsx", "pages/contact.tsx"];
 
 export async function loadSiteMessages(siteDir = process.env.SITE_DIR ?? "site") {
-  const config = await loadSiteConfig(siteDir);
-  const resources = await readSiteLocales(siteDir, config);
-  return materializeSiteMessages(resources[config.defaultLocale], config);
+  const { config, bundle } = await createSiteOperation(siteDir).get();
+  return materializeSiteMessages(bundle.effective[config.defaultLocale], config);
 }
 
 export async function loadSiteConfig(siteDir = process.env.SITE_DIR ?? "site") {
+  return (await createSiteOperation(siteDir).get()).config;
+}
+
+export function createSiteOperation(siteDir = process.env.SITE_DIR ?? "site") {
+  let pending;
+  return {
+    invalidate() {
+      pending = undefined;
+    },
+    get() {
+      return (pending ??= (async () => {
+        const config = await readSiteConfig(siteDir);
+        const bundle = await readSiteLocaleBundle(siteDir, config);
+        return {
+          config,
+          bundle,
+          localePublication: localePublicationFor(config, bundle.raw, STATIC_SEO_KEYS),
+        };
+      })());
+    },
+  };
+}
+
+const builds = new WeakMap();
+export function siteBuildOperation(vite, directory) {
+  let sites = builds.get(vite);
+  if (!sites) {
+    sites = new Map();
+    builds.set(vite, sites);
+  }
+  const key = resolve(directory ?? process.env.SITE_DIR ?? "site");
+  if (!sites.has(key)) sites.set(key, createSiteOperation(key));
+  return sites.get(key);
+}
+
+async function readSiteConfig(siteDir) {
   const file = resolve(siteDir, "site.config.ts");
   if (!existsSync(file)) throw new Error(`Site config not found: ${file}`);
   const catalogue = resolve(siteDir, "catalogue.config.ts");
@@ -58,21 +95,24 @@ export async function loadSiteConfig(siteDir = process.env.SITE_DIR ?? "site") {
   const load = async (path) =>
     (await import(pathToFileURL(path).href + "?v=" + (await stat(path)).mtimeMs)).default;
   // The cPanel build does not type-check the site, so its texts are checked here.
-  const config = await load(file);
-  await readSiteLocales(siteDir, config);
-  return config;
+  return load(file);
 }
 
 /** Vite plugin: renders the HTML entry with the active site's values. */
 export function siteHtmlPlugin(siteDir) {
-  let site;
+  let operation;
   return {
     name: "site-html",
-    async configResolved() {
-      site = await loadSiteConfig(siteDir);
+    async configResolved(vite = {}) {
+      operation = siteBuildOperation(vite, siteDir);
+      await operation.get();
     },
-    transformIndexHtml: { order: "pre", handler: (html) => renderSiteHtml(html, site) },
+    transformIndexHtml: {
+      order: "pre",
+      handler: async (html) => renderSiteHtml(html, (await operation.get()).config),
+    },
     async generateBundle() {
+      const { config: site } = await operation.get();
       const { renderRobots } = await import("./seo-site.mjs");
       const source = await readFile(new URL("../public/robots.txt", import.meta.url), "utf8");
       this.emitFile({

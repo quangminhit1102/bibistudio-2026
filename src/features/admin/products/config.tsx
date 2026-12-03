@@ -53,6 +53,8 @@ export const productConfig: EntityConfig<"products"> = {
     tags: [],
     seoTitle: "",
     seoDescription: "",
+    seoTitleEn: "",
+    seoDescriptionEn: "",
     dimensions: "",
     pages: "",
     materialVi: "",
@@ -122,6 +124,18 @@ export const productConfig: EntityConfig<"products"> = {
       label: "Mô tả SEO",
       type: "textarea",
       description: "Để trống sẽ dùng mô tả ngắn.",
+    },
+    {
+      key: "seoTitleEn",
+      label: "Tiêu đề SEO (English)",
+      type: "text",
+      description: "Không bắt buộc. Tối đa 100 ký tự.",
+    },
+    {
+      key: "seoDescriptionEn",
+      label: "Mô tả SEO (English)",
+      type: "textarea",
+      description: "Không bắt buộc. Tối đa 320 ký tự.",
     },
   ],
   filters: [
