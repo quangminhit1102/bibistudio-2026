@@ -111,7 +111,30 @@ function assertLocalizedMissing(before, after, path) {
     assert.equal(doc.title, englishTitle);
     assert.equal(doc.querySelector('meta[property="og:title"]').content, englishTitle);
     assert.equal(doc.querySelector('meta[name="twitter:title"]').content, englishTitle);
-    const normalized = after
+    const englishDescription = current.site.localeVariants.en.notFound.description;
+    const escape = (value) =>
+      value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    let normalized = after;
+    for (const attribute of [
+      'name="description"',
+      'property="og:description"',
+      'name="twitter:description"',
+    ]) {
+      const selector = `meta[${attribute}]`;
+      assert.equal(doc.querySelectorAll(selector).length, 1);
+      assert.equal(doc.querySelector(selector).content, englishDescription);
+      const originalDescription = original.window.document.querySelector(selector).content;
+      normalized = normalized.replace(
+        `${attribute} content="${escape(englishDescription)}"`,
+        `${attribute} content="${escape(originalDescription)}"`,
+      );
+    }
+    normalized = normalized
       .replace(
         `<title data-seo="ssr">${englishTitle}</title>`,
         `<title data-seo="ssr">${originalTitle}</title>`,
@@ -252,6 +275,14 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
                 'name="twitter:title" content="Page not found',
                 'name="twitter:title" content="Wrong title',
               ),
+              ...[
+                'name="description"',
+                'property="og:description"',
+                'name="twitter:description"',
+              ].map((attribute) =>
+                body.replace(`${attribute} content="`, `${attribute} content="Wrong description `),
+              ),
+              body.replace('name="description"', 'name="description" data-extra="unexpected"'),
               body.replace('<html lang="en">', '<html lang="vi">'),
               body.replace('id="root"', 'id="changed"'),
               body.replace(
