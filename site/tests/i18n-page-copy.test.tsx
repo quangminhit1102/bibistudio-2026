@@ -1,9 +1,10 @@
+import "@testing-library/jest-dom/vitest";
 import type { ReactNode } from "react";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createLocaleCache } from "@/lib/i18n";
@@ -11,6 +12,10 @@ import { loadLocaleResources, site } from "@/platform/site";
 import { getAllProducts } from "@/data/catalogue";
 import { siteLocation, telHref, mailHref } from "@/lib/site-contact";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { SiteHeader } from "@/components/site-header";
+import { QuickSearch } from "@/components/quick-search";
+import { ContactBand } from "@/components/contact-cta";
+import { ProductContactBar } from "@/components/product-contact-bar";
 import HomePage from "@/platform/pages/home";
 import AboutPage from "@/platform/pages/about";
 import ContactPage from "@/platform/pages/contact";
@@ -52,7 +57,13 @@ vi.mock("@tanstack/react-router", () => ({
     activeOptions?: unknown;
     activeProps?: unknown;
   }) => (
-    <a {...props} href={(to.replace("/{-$locale}", params?.locale ? `/${params.locale}` : "") || "/").replace("$slug", params?.slug ?? "")}>
+    <a
+      {...props}
+      href={(to.replace("/{-$locale}", params?.locale ? `/${params.locale}` : "") || "/").replace(
+        "$slug",
+        params?.slug ?? "",
+      )}
+    >
       {children}
     </a>
   ),
@@ -64,6 +75,96 @@ const pages = {
   about: <AboutPage />,
   contact: <ContactPage />,
 };
+
+describe("English shared chrome", () => {
+  it("renders full navigation and drawer labels through an explicit EN provider", async () => {
+    const instance = await createLocaleCache().get("en");
+    const user = userEvent.setup();
+    const view = render(
+      <I18nextProvider i18n={instance}>
+        <SiteHeader />
+      </I18nextProvider>,
+    );
+    const main = screen.getByRole("navigation", { name: "Main navigation" });
+    for (const [label, href] of [
+      ["Home", "/en"],
+      ["Products", "/en/products"],
+      ["Collections", "/en/collections"],
+      ["Journal", "/en/blog"],
+      [`About ${site.shortName}`, "/en/about"],
+      ["Contact", "/en/contact"],
+    ]) {
+      expect(within(main).getByRole("link", { name: label })).toHaveAttribute("href", href);
+    }
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const drawer = screen.getByRole("navigation", { name: "Mobile menu" });
+    expect(within(drawer).getByRole("link", { name: "Collections" })).toHaveAttribute(
+      "href",
+      "/en/collections",
+    );
+    expect(within(drawer).getByText("Language")).toBeInTheDocument();
+    expect(within(drawer).getByText("Coming soon")).toBeInTheDocument();
+    expect(within(drawer).getByText("English").closest("a,button,[tabindex]")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Close menu" }));
+    expect(view.queryByRole("navigation", { name: "Mobile menu" })).toBeNull();
+  });
+
+  it("renders English search, results and empty states without translating catalogue data yet", async () => {
+    const instance = await createLocaleCache().get("en");
+    const user = userEvent.setup();
+    const view = render(
+      <I18nextProvider i18n={instance}>
+        <QuickSearch />
+      </I18nextProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Search products" }));
+    const search = screen.getByRole("dialog", { name: "Search products" });
+    const input = within(search).getByRole("textbox", { name: "Search term" });
+    expect(input).toHaveAttribute("placeholder", "Search products…");
+    expect(within(search).queryByText(/Results:/)).toBeNull();
+    await user.type(input, "Bun Bo Hue");
+    expect(within(search).getByText(/^Results: \d+$/)).toBeInTheDocument();
+    expect(within(search).getAllByRole("listitem").length).toBeGreaterThan(0);
+    await user.clear(input);
+    await user.type(input, "no-paper-goods-match-12345");
+    expect(within(search).getByText("No designs found. Try another search.")).toBeInTheDocument();
+    expect(within(search).queryAllByRole("listitem")).toHaveLength(0);
+    await user.clear(input);
+    await user.type(input, "   ");
+    expect(within(search).queryByText(/Results:|No designs found/)).toBeNull();
+    await user.click(within(search).getByRole("button", { name: "Close search" }));
+    expect(view.queryByRole("dialog")).toBeNull();
+  });
+
+  it("uses English inquiry labels and configured contact facts without changing product names", async () => {
+    const instance = await createLocaleCache().get("en");
+    const name = "Bún Bò Huế notebook";
+    const view = render(
+      <I18nextProvider i18n={instance}>
+        <ContactBand />
+        <ProductContactBar name={name} />
+      </I18nextProvider>,
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: new RegExp(`Found a favorite\\?\\s*Talk to ${site.shortName}\\.`),
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: `Contact ${site.name}` })).toHaveAttribute(
+      "href",
+      "/en/contact",
+    );
+    expect(screen.getByText("Phone")).toBeInTheDocument();
+    expect(screen.getByText("Email")).toBeInTheDocument();
+    expect(view.container.querySelector(`a[href="${telHref(site)}"]`)).toBeTruthy();
+    expect(view.container.querySelector(`a[href="${mailHref(site)}"]`)).toBeTruthy();
+    expect(screen.getByText("Ask about", { exact: false })).toHaveTextContent(name);
+    const message = screen.getByRole("link", { name: "Message" });
+    expect(new URL(message.getAttribute("href")!).searchParams.get("text")).toBe(
+      `Hi ${site.name}, I'm interested in "${name}".`,
+    );
+  });
+});
 
 describe("page copy extraction", () => {
   it("retains serialized markup, text boundaries, paragraphs, br, classes and attributes for all three VI pages", async () => {
@@ -164,11 +265,11 @@ describe("page copy extraction", () => {
       );
       if (variant === "header") await user.click(screen.getByRole("button"));
       const english = screen.getByText("EN_LABEL");
-    expect(screen.getByText("VI_LABEL")).toBeTruthy();
+      expect(screen.getByText("VI_LABEL")).toBeTruthy();
       expect(english.closest("a,button,[tabindex]")).toBeNull();
       expect(view.container.querySelector("[aria-disabled]")).toBeNull();
-    if (variant === "header") expect(screen.getByText("HEADER_SOON")).toBeTruthy();
-    else expect(screen.getByText(resources["language.soon"])).toBeTruthy();
+      if (variant === "header") expect(screen.getByText("HEADER_SOON")).toBeTruthy();
+      else expect(screen.getByText(resources["language.soon"])).toBeTruthy();
       await user.click(english);
       fireEvent.keyDown(english, { key: "Enter" });
       fireEvent.keyDown(english, { key: " " });

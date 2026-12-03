@@ -30,7 +30,7 @@ test("pre-JSON transform materializes EN fallback/constants, watches VI, and nev
   );
   const actual = JSON.parse(transformed.code);
   assert.equal(actual["nav.home"], "Home");
-  assert.equal(actual["header.home"], "BiBi Studio — Trang chủ");
+  assert.equal(actual["header.home"], "BiBi Studio — Home");
   assert.equal(actual["gallery.image"], (await loadSiteMessages())["gallery.image"]);
   assert.ok(watched.includes(resolve("site/locales/vi.json")));
   assert.equal(await readFile(id, "utf8"), original);
