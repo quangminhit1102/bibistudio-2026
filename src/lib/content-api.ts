@@ -1,3 +1,5 @@
+import { postLocaleReady } from "../../backend/src/seo/content-readiness";
+
 export type LocalizedText = { vi: string; en: string };
 
 export interface PublicPostShape {
@@ -12,6 +14,13 @@ export interface PublicPostShape {
   content: string;
   seo_title: string;
   seo_description: string;
+  title_en?: string;
+  excerpt_en?: string;
+  content_en?: string;
+  seo_title_en?: string;
+  seo_description_en?: string;
+  category_name_en?: string;
+  en_content_available?: boolean;
 }
 
 export interface PublicProductShape {
@@ -43,6 +52,7 @@ export interface PublicProductShape {
 
 export interface PublicCategoryShape {
   name: string;
+  name_en?: string;
   slug: string;
   parent_id: string | null;
   position: number;
@@ -64,7 +74,7 @@ export interface PublicProductTypeShape extends PublicCollectionShape {
   code: string;
 }
 
-export type PublicPostSummary = Omit<PublicPostShape, "content">;
+export type PublicPostSummary = Omit<PublicPostShape, "content" | "content_en">;
 
 export type PublicLookup<T> =
   { status: "found"; value: T } | { status: "missing" } | { status: "unavailable" };
@@ -107,8 +117,42 @@ async function getJson<T>(path: string): Promise<T | null> {
   return result.status === "found" ? result.value : null;
 }
 
-export const findPublicPost = (slug: string): Promise<PublicLookup<PublicPostShape>> =>
-  lookup<PublicPostShape>(`/api/public/posts/${encodeURIComponent(slug)}`);
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+function normalizePost(value: unknown, detail: boolean): PublicPostShape | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as PublicPostShape;
+  if (typeof row.slug !== "string" || typeof row.title !== "string") return null;
+  const fieldsValid = [
+    row.title_en,
+    row.excerpt_en,
+    row.seo_title_en,
+    row.seo_description_en,
+    row.category_name_en,
+  ].every((value) => value === undefined || typeof value === "string");
+  const result = {
+    ...row,
+    title_en: text(row.title_en),
+    excerpt_en: text(row.excerpt_en),
+    seo_title_en: text(row.seo_title_en),
+    seo_description_en: text(row.seo_description_en),
+    category_name_en: text(row.category_name_en),
+    en_content_available:
+      row.en_content_available === true &&
+      fieldsValid &&
+      Boolean(text(row.title_en).trim()) &&
+      ((!detail && row.content_en === undefined) || postLocaleReady(row, "en")),
+  };
+  if (detail) result.content_en = text(row.content_en);
+  else delete result.content_en;
+  return result;
+}
+
+export const findPublicPost = async (slug: string): Promise<PublicLookup<PublicPostShape>> => {
+  const result = await lookup<unknown>(`/api/public/posts/${encodeURIComponent(slug)}`);
+  if (result.status !== "found") return result;
+  const value = normalizePost(result.value, true);
+  return value ? { status: "found", value } : UNAVAILABLE;
+};
 
 function normalizeProduct(value: unknown): PublicProductShape | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -131,8 +175,22 @@ export const findPublicProduct = async (
   return value ? { status: "found", value } : UNAVAILABLE;
 };
 
-export const getPublicPosts = (): Promise<PublicPostSummary[] | null> =>
-  getJson<PublicPostSummary[]>("/api/public/posts");
+export const getPublicPosts = async (): Promise<PublicPostSummary[] | null> => {
+  const rows = await getJson<unknown>("/api/public/posts");
+  if (!Array.isArray(rows)) return null;
+  const posts = rows.map((row) => normalizePost(row, false));
+  return posts.every((post): post is PublicPostShape => post !== null) ? posts : null;
+};
+
+export const getPublicBlogReadiness = async (): Promise<{ enContentAvailable: boolean } | null> => {
+  const result = await getJson<unknown>("/api/public/blog-readiness");
+  return result &&
+    typeof result === "object" &&
+    "enContentAvailable" in result &&
+    typeof result.enContentAvailable === "boolean"
+    ? { enContentAvailable: result.enContentAvailable }
+    : null;
+};
 
 export const getPublicProducts = async (): Promise<PublicProductShape[] | null> => {
   const rows = await getJson<unknown>("/api/public/products");
@@ -143,10 +201,20 @@ export const getPublicProducts = async (): Promise<PublicProductShape[] | null> 
     : null;
 };
 
-export const getPublicCategories = (
+export const getPublicCategories = async (
   scope: "product" | "content" = "product",
-): Promise<PublicCategoryShape[] | null> =>
-  getJson<PublicCategoryShape[]>(`/api/public/categories?scope=${encodeURIComponent(scope)}`);
+): Promise<PublicCategoryShape[] | null> => {
+  const rows = await getJson<PublicCategoryShape[]>(
+    `/api/public/categories?scope=${encodeURIComponent(scope)}`,
+  );
+  if (scope !== "content") return rows;
+  if (
+    !Array.isArray(rows) ||
+    rows.some((row) => !row || typeof row !== "object" || Array.isArray(row))
+  )
+    return null;
+  return rows.map((row) => ({ ...row, name_en: text(row.name_en) }));
+};
 
 export const getPublicCollections = (): Promise<PublicCollectionShape[] | null> =>
   getJson<PublicCollectionShape[]>("/api/public/collections");

@@ -13,6 +13,9 @@ const cached = (res: Response, body: unknown) => {
 export function contentPublicRoutes(pool: Pool, clock: Clock): Router {
   const r = Router();
   const svc = createContentPublicService(pool, clock);
+  r.get("/blog-readiness", async (_req, res) =>
+    cached(res, { enContentAvailable: await svc.hasEnglishPosts() }),
+  );
   r.get("/posts", async (_req, res) => cached(res, await svc.listPosts()));
   r.get("/posts/:slug", async (req, res) => {
     const post = await svc.getPost(String(req.params.slug));

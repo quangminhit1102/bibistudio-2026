@@ -5,6 +5,84 @@ import { createAuthFixture } from "./helpers/auth.mjs";
 
 const directory = resolve("backend/content-migrations");
 
+test("admin English inputs remain optional, strict, bounded and cannot replace required Vietnamese", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false, content: true });
+  const { createApp } = await import("../dist/app.js");
+  const { serve } = await import("./helpers/http.mjs");
+  const base = await serve(
+    t,
+    createApp(
+      { releaseId: "test", sourceSha: "test" },
+      { db: f.pool, config: f.config, clock: f.clock, content: { schemaDirectory: directory } },
+    ),
+  );
+  const grant = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+  const write = (path, method, body) =>
+    fetch(base + "/api" + path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${grant.accessToken}`,
+        Origin: f.config.allowedOrigins[0],
+        "Content-Type": "application/json",
+        "X-Bibi-Request": "1",
+      },
+      body: JSON.stringify(body),
+    });
+  const input = {
+    slug: "en-test",
+    title: "Tiếng Việt",
+    content: "<p>VI</p>",
+    titleEn: "English",
+    contentEn: JSON.stringify({ format: "html-v1", html: "<p>English.</p>" }),
+  };
+  const created = await write("/posts", "POST", input);
+  assert.equal(created.status, 201);
+  const post = await created.json();
+  assert.equal(post.titleEn, "English");
+  for (const field of ["title", "content"]) {
+    const invalid = { ...input };
+    delete invalid[field];
+    assert.equal((await write("/posts", "POST", invalid)).status, 400);
+  }
+  for (const patch of [
+    { titleEn: "x".repeat(256) },
+    { seoTitleEn: "x".repeat(101) },
+    { seoDescriptionEn: "x".repeat(321) },
+    { titleEn: null },
+    { nonsense: "x" },
+  ])
+    assert.equal(
+      (await write(`/posts/${post.id}`, "PUT", { revision: post.revision, ...patch })).status,
+      400,
+    );
+  assert.equal(
+    (
+      await write(`/posts/${post.id}`, "PUT", {
+        revision: post.revision,
+        excerptEn: "漢".repeat(22000),
+      })
+    ).status,
+    413,
+  );
+  const cat = await write("/content-categories", "POST", {
+    name: "Cảm hứng mới",
+    slug: "new-inspiration",
+    nameEn: "New inspiration",
+  });
+  assert.equal(cat.status, 201);
+  assert.equal((await cat.json()).nameEn, "New inspiration");
+  for (const value of [
+    { slug: "no-vi", nameEn: "English" },
+    { slug: "long-en", name: "VI", nameEn: "x".repeat(192) },
+  ])
+    assert.equal((await write("/content-categories", "POST", value)).status, 400);
+  assert.equal(
+    (await write("/product-categories", "POST", { name: "VI", slug: "no-flat-en", nameEn: "EN" }))
+      .status,
+    400,
+  );
+});
+
 test("content admin API requires auth, serves authorized lists and 404s unknown ids", async (t) => {
   const f = await createAuthFixture(t);
   const { migrateContent } = await import("../dist/content/schema.js");

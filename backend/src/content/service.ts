@@ -43,6 +43,7 @@ export type Translations = Record<string, Record<string, string>>;
 
 export interface CategoryInput {
   name: string;
+  nameEn?: string;
   slug: string;
   description?: string | null;
   parentId?: string | null;
@@ -55,6 +56,7 @@ export interface CategoryInput {
 export interface CategoryDto {
   id: string;
   name: string;
+  nameEn?: string;
   slug: string;
   description: string | null;
   parentId: string | null;
@@ -118,6 +120,11 @@ export interface PostInput {
   title: string;
   excerpt?: string | null;
   content: string;
+  titleEn?: string;
+  excerptEn?: string;
+  contentEn?: string;
+  seoTitleEn?: string;
+  seoDescriptionEn?: string;
   categoryId?: string | null;
   authorId?: string | null;
   status?: string;
@@ -134,6 +141,11 @@ export interface PostDto {
   title: string;
   excerpt: string | null;
   content: string;
+  titleEn: string;
+  excerptEn: string;
+  contentEn: string;
+  seoTitleEn: string;
+  seoDescriptionEn: string;
   categoryId: string | null;
   authorId: string;
   status: string;
@@ -361,6 +373,7 @@ function sortOrder(sort: string | undefined, allowed: Record<string, string>): s
 const categoryDto = (row: RowDataPacket): CategoryDto => ({
   id: String(row.id),
   name: String(row.name),
+  ...("name_en" in row ? { nameEn: String(row.name_en ?? "") } : {}),
   slug: String(row.slug),
   description: row.description == null ? null : String(row.description),
   parentId: row.parent_id == null ? null : String(row.parent_id),
@@ -426,6 +439,11 @@ const postDto = (row: RowDataPacket): PostDto => ({
   title: String(row.title),
   excerpt: row.excerpt == null ? null : String(row.excerpt),
   content: String(row.content),
+  titleEn: String(row.title_en ?? ""),
+  excerptEn: String(row.excerpt_en ?? ""),
+  contentEn: String(row.content_en ?? ""),
+  seoTitleEn: String(row.seo_title_en ?? ""),
+  seoDescriptionEn: String(row.seo_description_en ?? ""),
   categoryId: row.category_id == null ? null : String(row.category_id),
   authorId: String(row.author_id),
   status: String(row.status),
@@ -605,6 +623,7 @@ export function createContentService(pool: Pool, clock: Clock) {
             columns.translations = input.translations ? JSON.stringify(input.translations) : null;
             columns.image = input.image ?? null;
           }
+          if (table === "content_categories") columns.name_en = input.nameEn ?? "";
           const names = Object.keys(columns);
           await c.execute(
             `INSERT INTO \`${table}\` (${names.join(",")}) VALUES (${names.map(() => "?").join(",")})`,
@@ -632,6 +651,7 @@ export function createContentService(pool: Pool, clock: Clock) {
           const values: (string | number | boolean | null | Date)[] = [];
           for (const [key, col] of [
             ["name", "name"],
+            ...(table === "content_categories" ? ([["nameEn", "name_en"]] as const) : []),
             ["slug", "slug"],
             ["description", "description"],
             ...(isType ? [] : ([["parentId", "parent_id"]] as const)),
@@ -1041,8 +1061,8 @@ export function createContentService(pool: Pool, clock: Clock) {
       const id = randomUUID();
       const t = clock.now();
       await c.execute(
-        `INSERT INTO posts (id,slug,title,excerpt,content,category_id,author_id,status,publish_at,image_id,seo_title,seo_description,read_time,cover_image_id,created_at,updated_at,revision)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+        `INSERT INTO posts (id,slug,title,excerpt,content,category_id,author_id,status,publish_at,image_id,seo_title,seo_description,read_time,cover_image_id,created_at,updated_at,title_en,excerpt_en,content_en,seo_title_en,seo_description_en,revision)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`,
         [
           id,
           input.slug,
@@ -1060,6 +1080,11 @@ export function createContentService(pool: Pool, clock: Clock) {
           input.coverImageId ?? null,
           t,
           t,
+          input.titleEn ?? "",
+          input.excerptEn ?? "",
+          input.contentEn ?? "",
+          input.seoTitleEn ?? "",
+          input.seoDescriptionEn ?? "",
         ],
       );
       await writeAudit(c, {
@@ -1085,6 +1110,11 @@ export function createContentService(pool: Pool, clock: Clock) {
         ["title", "title"],
         ["excerpt", "excerpt"],
         ["content", "content"],
+        ["titleEn", "title_en"],
+        ["excerptEn", "excerpt_en"],
+        ["contentEn", "content_en"],
+        ["seoTitleEn", "seo_title_en"],
+        ["seoDescriptionEn", "seo_description_en"],
         ["categoryId", "category_id"],
         ["authorId", "author_id"],
         ["status", "status"],

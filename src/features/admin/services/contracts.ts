@@ -156,6 +156,11 @@ export interface Post extends BaseRecord {
   slug: string;
   excerpt: string;
   content: string;
+  titleEn?: string;
+  excerptEn?: string;
+  contentEn?: string;
+  seoTitleEn?: string;
+  seoDescriptionEn?: string;
   categoryId: string | null;
   authorId: string | null;
   status: "draft" | "published";

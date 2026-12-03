@@ -40,9 +40,10 @@ const localizedFields = {
 };
 const optional = <T extends z.ZodRawShape>(shape: T) => z.object(shape).partial().shape;
 
-const categoryCreate = z.object(categoryFields).strict();
+const contentCategoryFields = { ...categoryFields, nameEn: z.string().max(191).optional() };
+const categoryCreate = z.object(contentCategoryFields).strict();
 const categoryUpdate = z
-  .object({ revision, ...optional(categoryFields) })
+  .object({ revision, ...optional(contentCategoryFields) })
   .strict()
   .refine(changesSomething);
 const productCategoryCreate = z.object({ ...categoryFields, ...localizedFields }).strict();
@@ -112,8 +113,23 @@ const customerUpdate = z
   .strict()
   .refine((value) => Object.keys(value).length > 1);
 
+const postEnglishFields = {
+  titleEn: z.string().max(255).optional(),
+  excerptEn: z
+    .string()
+    .refine((value) => Buffer.byteLength(value, "utf8") <= 65535)
+    .optional(),
+  contentEn: z
+    .string()
+    .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff)
+    .optional(),
+  seoTitleEn: z.string().max(100).optional(),
+  seoDescriptionEn: z.string().max(320).optional(),
+};
+
 const postCreate = z
   .object({
+    ...postEnglishFields,
     slug: z.string().trim().min(1).max(191),
     title: z.string().trim().min(1).max(255),
     excerpt: z.string().nullable().optional(),
@@ -131,6 +147,7 @@ const postCreate = z
   .strict();
 const postUpdate = z
   .object({
+    ...postEnglishFields,
     revision,
     slug: z.string().trim().min(1).max(191).optional(),
     title: z.string().trim().min(1).max(255).optional(),
