@@ -48,7 +48,7 @@ export default defineSite({
     address: "984/10 quốc lộ 1A, KP. 5, P. Linh Trung, Thành phố Thủ Đức, Thành phố Hồ Chí Minh",
   },
   seo: {
-    indexableLocales: ["vi"],
+    indexableLocales: ["vi", "en"],
     titleSuffix: " — BiBi Studio",
     logo: "/bibi-logo.svg",
     ogImage: {

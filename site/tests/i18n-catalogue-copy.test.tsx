@@ -153,10 +153,10 @@ describe("English catalogue, SEO and remaining UI copy", () => {
     }
   });
 
-  it("uses real EN metadata but keeps publication withheld and blog heads in VI", async () => {
+  it("publishes eligible real EN metadata while keeping missing and blog heads protected", async () => {
     const cache = createLocaleCache();
     await Promise.all([cache.get("en"), cache.get("vi")]);
-    expect(localePublication.indexableLocales).toEqual(["vi"]);
+    expect(localePublication.indexableLocales).toEqual(["vi", "en"]);
     expect([...localePublication.readyStaticPaths.en].sort()).toEqual([
       "/",
       "/about",
@@ -173,14 +173,19 @@ describe("English catalogue, SEO and remaining UI copy", () => {
         path,
       );
       expect(head.meta).toContainEqual({ title });
-      expect(head.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
-      expect(head.links.filter((link) => link.rel === "alternate")).toEqual([]);
+      expect(head.meta.some((meta) => meta.name === "robots")).toBe(false);
+      expect(head.links.filter((link) => link.rel === "alternate")).toEqual([
+        { rel: "alternate", hrefLang: "vi", href: site.url + path },
+        { rel: "alternate", hrefLang: "en", href: site.url + "/en" + path },
+        { rel: "alternate", hrefLang: "x-default", href: site.url + path },
+      ]);
     }
     const missing = notFoundHead(
       seoContextFor({ locale: "en", localeCache: cache }),
       "/en/missing",
     );
     expect(missing.meta).toContainEqual({ title: `Page not found${site.seo.titleSuffix}` });
+    expect(missing.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
     const blog = staticHead(
       seoContextFor({ locale: "en", localeCache: cache, seoPath: "/en/blog?page=2" }),
       "/blog",

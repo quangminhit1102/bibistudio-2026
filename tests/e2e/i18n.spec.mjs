@@ -136,10 +136,12 @@ test(
         }
         assert(links.some((link) => link.text === messages[locale]["nav.home"]));
         if (locale === "en") {
+          const indexable = site.seo.indexableLocales.includes("en") && !blog;
           await page.waitForFunction(
-            () =>
+            (count) =>
               document.querySelectorAll('meta[name="robots"][content="noindex, follow"]').length ===
-                1 && !document.querySelector('[data-seo="ssr"]'),
+                count && !document.querySelector('[data-seo="ssr"]'),
+            indexable ? 0 : 1,
           );
           await page.waitForFunction(
             (expected) =>
@@ -150,7 +152,10 @@ test(
             await page.locator('meta[property="og:locale"]').getAttribute("content"),
             blog ? "vi_VN" : "en_US",
           );
-          assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 0);
+          assert.equal(
+            await page.locator('link[rel="alternate"][hreflang]').count(),
+            indexable ? 3 : 0,
+          );
           assert.equal(
             await page.evaluate(() => window.__seoHandoffGap),
             false,
@@ -854,9 +859,9 @@ test(
   "published and withheld artifacts agree across DB, SSR, HEAD, no-JS, hydration and sitemap",
   { timeout: 300000 },
   async (t) => {
-    const withheld =
+    const published =
       acceptanceArtifact ?? process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
-    const source = resolve(".releases/i18n-published-site");
+    const source = resolve(".releases/i18n-withheld-site");
     await mkdir(resolve(".releases"), { recursive: true });
     for (const directory of ["src", "scripts"])
       await symlink(resolve(directory), resolve(".releases", directory), "dir").catch((error) => {
@@ -865,24 +870,16 @@ test(
     await rm(source, { recursive: true, force: true });
     await cp(resolve("site"), source, { recursive: true });
     const config = await readFile(join(source, "site.config.ts"), "utf8");
-    assert.equal(config.match(/indexableLocales: \["vi"\]/g)?.length, 1);
+    assert.equal(config.match(/indexableLocales: \["vi", "en"\]/g)?.length, 1);
     await writeFile(
       join(source, "site.config.ts"),
-      config.replace('indexableLocales: ["vi"]', 'indexableLocales: ["vi", "en"]'),
+      config.replace('indexableLocales: ["vi", "en"]', 'indexableLocales: ["vi"]'),
     );
-    const english = JSON.parse(await readFile(join(source, "locales/en.json"), "utf8"));
-    const vietnamese = JSON.parse(await readFile(join(source, "locales/vi.json"), "utf8"));
-    for (const key of ["about.title", "about.description"])
-      english[key] =
-        "TEST ONLY English SEO; not approved copy. " +
-        [...vietnamese[key].matchAll(/\{[^{}]+\}/g)].map(([placeholder]) => placeholder).join(" ");
-    await writeFile(join(source, "locales/en.json"), JSON.stringify(english, null, 2) + "\n");
     const previous = process.env.SITE_DIR;
-    let published;
+    let withheld;
     try {
       process.env.SITE_DIR = source;
-      published = (await buildRelease({ outputDir: resolve(".releases/i18n-published") }))
-        .bundleDir;
+      withheld = (await buildRelease({ outputDir: resolve(".releases/i18n-withheld") })).bundleDir;
     } finally {
       if (previous === undefined) delete process.env.SITE_DIR;
       else process.env.SITE_DIR = previous;

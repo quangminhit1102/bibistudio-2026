@@ -13,7 +13,7 @@ test("snapshot variants separate localized display from raw SEO eligibility and 
   const dir = await mkdtemp(join(tmpdir(), "seo-variants-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const snapshot = await writeSeoSite({ siteDir: "site", outputFile: join(dir, "site.json") });
-  assert.deepEqual(snapshot.localePublication.indexableLocales, ["vi"]);
+  assert.deepEqual(snapshot.localePublication.indexableLocales, ["vi", "en"]);
   assert.deepEqual(Object.keys(snapshot.localeVariants), ["vi", "en"]);
   assert.equal(snapshot.localeVariants.vi.ogLocale, "vi_VN");
   assert.equal(snapshot.localeVariants.en.ogLocale, "en_US");
@@ -80,7 +80,7 @@ test("only foundation and locale descriptors extend the unchanged main f629bf6 s
     locales: config.locales,
   });
   assert.deepEqual(localeVariants.vi.staticPages, snapshot.staticPages);
-  assert.deepEqual(localePublication.indexableLocales, ["vi"]);
+  assert.deepEqual(localePublication.indexableLocales, ["vi", "en"]);
   assert.equal(
     JSON.stringify(snapshot, null, 2) + "\n",
     await readFile("site/tests/fixtures/seo-main.json", "utf8"),

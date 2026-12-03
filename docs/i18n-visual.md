@@ -8,7 +8,8 @@ comparison; the PR2 mode and fixtures below are unchanged. Task 1 establishes
 the contract only: it does not enable the switcher or publish English.
 
 Task 11 enables deliberate switching; Task 11a enables BiBi's client-only first-visit
-detection without changing SEO publication. Visual control and candidate contexts
+detection; Task 12 publishes eligible English pages through `indexableLocales`.
+Final PR3 comparisons use `--pr3-publication published`. Visual control and candidate contexts
 must pin `locale: "vi-VN"` (the harness already does so); captures now record
 `environment.browserLocale` in their manifest. Do not simulate a human English
 browser in the VI baseline harness or change its storage midway through a capture.
@@ -36,7 +37,8 @@ to the contiguous route-head JSON-LD script prefix immediately inside the exact
 serialization and all remaining DOM bytes stay literal; nested, later or
 attributed scripts do not qualify. The entire prefix must be old or fully
 upgraded, never mixed. Organization/Product/BreadcrumbList remain unchanged.
-Production has no EN alternates because publication remains VI-only. This mode
+The PR2 withheld control has no EN alternates. Published PR3 candidates require
+the separate exact publication delta mode, not this PR2-only mode. This mode
 is recorded in `comparison.json`; it does not rewrite the archived evidence.
 Retain the existing narrowly declared asset identities/removals separately;
 do not turn them into a head/schema-byte exception.

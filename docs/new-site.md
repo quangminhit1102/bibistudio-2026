@@ -144,13 +144,13 @@ EN chỉ tải EN đã gộp fallback lúc build, không tải thêm VI. Cache �
 một lần chạy ứng dụng; đổi locale không remount cả trang.
 
 URL mặc định không có tiền tố; `/en/...` chỉ dành cho các route công khai. Admin
-không được dịch; `/en/admin` trả 404. Lựa chọn English trên switcher vẫn bị khóa
-đến PR 3, không gây fetch khi hover. Prefetch route có chủ đích có thể tải từ điển
-nhưng không được đổi locale đang hiển thị. SEO EN tạm noindex và dùng canonical
-EN cho trang ngoài blog ngay cả khi noindex, không phụ thuộc readiness; chỉ
-trang đủ điều kiện và đã được xuất bản mới có hreflang đối ứng. PR 2 giữ
-`seo.indexableLocales: ["vi"]` trong production,
-đồng thời chặn EN trong sitemap/hreflang; chỉ PR 3 được owner phê duyệt mới mở.
+không được dịch; `/en/admin` trả 404. Switcher chỉ liệt kê các locale đã cấu hình,
+đổi ngôn ngữ khi người dùng chọn và không gây fetch khi hover. Prefetch route có chủ đích có thể tải từ điển
+nhưng không được đổi locale đang hiển thị. Trang EN ngoài blog dùng canonical EN
+ngay cả khi noindex; chỉ trang đủ điều kiện và được xuất bản mới có hreflang đối ứng.
+PR 3 cấu hình BiBi `seo.indexableLocales: ["vi", "en"]`; site trắng vẫn chỉ có VI.
+Trang thiếu bản dịch thô vẫn noindex, không có EN trong sitemap/hreflang.
+Thay đổi cấu hình nguồn không thay thế phê duyệt bản dịch hay kích hoạt hosting.
 Trang tĩnh cần SEO title/description EN thô, sản phẩm cần name/description EN
 thô; không lấy fallback VI hoặc SEO override làm bằng chứng dịch. Blog EN luôn
 noindex, canonical/ngôn ngữ/metadata VI, không có hreflang hoặc sitemap EN.

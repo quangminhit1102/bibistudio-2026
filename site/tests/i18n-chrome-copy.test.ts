@@ -128,6 +128,6 @@ describe("shared English chrome copy", () => {
     expect(t("search.placeholder")).toBe("Search notebooks, cards, magnets…");
     expect(t("floating.label")).toBe("Order inquiries");
     expect(t("footer.map")).toBe(`${site.name} on the map`);
-    expect(localePublication.indexableLocales).toEqual(["vi"]);
+    expect(localePublication.indexableLocales).toEqual(["vi", "en"]);
   });
 });

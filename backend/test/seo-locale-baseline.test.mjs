@@ -77,7 +77,7 @@ before(async (t) => {
   assert.deepEqual(localeVariants.vi.notFound, baseline.site.notFound);
   for (const [key, value] of Object.entries(localeVariants.vi.messages))
     assert.equal(value, baseline.site.messages[key], key);
-  assert.deepEqual(localePublication.indexableLocales, ["vi"]);
+  assert.deepEqual(localePublication.indexableLocales, ["vi", "en"]);
   assertViIdentity(baseline.shell, shell, {
     assetNames: headerControl.assetNames,
     providerPreloads: true,
@@ -234,18 +234,17 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
         { db: f.pool, clock: f.clock, seo: { ...current, site } },
       ),
     );
-  const base = await start(current.site);
-  const responses = await assertHttpIdentity(base, current.site);
+  const withheldSite = {
+    ...current.site,
+    localePublication: { ...current.site.localePublication, indexableLocales: ["vi"] },
+  };
+  const base = await start(withheldSite);
+  const responses = await assertHttpIdentity(base, withheldSite);
   console.log(
     `PR2_VI_BASELINE_OK ${baseline.cases.length} paths; ${responses} GET/HEAD responses; both transports`,
   );
-  const publishedSite = {
-    ...current.site,
-    localePublication: {
-      indexableLocales: ["vi", "en"],
-      readyStaticPaths: { en: [...readyStaticPaths] },
-    },
-  };
+  const publishedSite = current.site;
+  assert.deepEqual(publishedSite.localePublication.readyStaticPaths.en, [...readyStaticPaths]);
   const publishedBase = await start(publishedSite);
   const publishedResponses = await assertHttpIdentity(publishedBase, publishedSite);
   console.log(

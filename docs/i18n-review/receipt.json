@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "sourceSha": "84f140d69c927b00359ee39dabd4506926a6ce34",
+  "sourceSha": "d4fe3f057e5751cfa71604ff34508d348ae729fc",
   "approval": "pending Minh review",
-  "rows": 969,
+  "rows": 970,
   "bySource": {
     "backend/content-seed.json": 631,
     "site/catalogue.config.ts": 31,
     "site/locales/en.json": 253,
-    "site/site.config.ts": 54
+    "site/site.config.ts": 55
   },
   "byStatus": {
     "derived-seo (EN: descriptionEn; raw EN override empty)": 74,
@@ -15,14 +15,14 @@
     "factual-unknown": 148,
     "intentionally-vi-only (legal document identity)": 2,
     "same-as-vi (verify shared name/text)": 39,
-    "shared-literal": 48,
+    "shared-literal": 49,
     "translated (unreviewed)": 584
   },
   "sourceFiles": {
     "site/locales/vi.json": "e375312ffda509336563e07d218f24b4c9f35e90049b1af18041dca75a925c69",
     "site/locales/en.json": "dc6b0a84ece5aaa21f5e39f02bb793df4bb88325ae9f3e1b6c34a6d947d59ee6",
     "site/catalogue.config.ts": "f04417cb995973cac95365a5e3390c701bb3a390bb41a7d470e910c1d531365a",
-    "site/site.config.ts": "1bfd51c8d6efec057e6555b0af9da5bdb2f0ef5ca3a375b9d3971879c0022d08",
+    "site/site.config.ts": "cd6b58975ad44e2c5994d3c7af764d74c2eaf78d630f8a1810d3e271c10a9ec4",
     "src/data/catalogue.ts": "eda92859b7a2551f27c3fa0648c547d553d3ce68c73b93cc3c93687cb7a32617",
     "src/data/blog.ts": "c93850f63f580f3db1412eb6c67fc277d2aa4d95cf3ea349b827aad8df65c607",
     "backend/content-seed.json": "4e9279c5776ba0877f626d1f6f0ae7b3c89fa31f4702bf123d784b04777b5dd2",
@@ -30,7 +30,7 @@
     "scripts/i18n-translation-table.mjs": "203232ed7aa3c218ce8811f4a674fd4876dd212c74968604135d6e3f59e06221"
   },
   "outputs": {
-    "translations.md": "d6e9cfdfd94ef4c22a6597d5dac06adf9a047dcbc7eb174f554c491a36b2556f",
-    "translations.csv": "4b71c0d4227e3999031ae6bcd424b97524a80f91f7e596609e565f9bda433703"
+    "translations.md": "c8cb234d832d250c55ce3397bff9eb85474f004350b22ee08f293b5cf6aee428",
+    "translations.csv": "763b2a698df623c6892c35646d7031a150d8426abc0669503aef273906e83899"
   }
 }

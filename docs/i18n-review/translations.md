@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `84f140d69c927b00359ee39dabd4506926a6ce34`. 969 rows. **Pending Minh review — not approved.**
+Source base SHA: `d4fe3f057e5751cfa71604ff34508d348ae729fc`. 970 rows. **Pending Minh review — not approved.**
 
 Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; the derived title suffix/description formatting is not duplicated here. Blog has no seed EN fields and remains VI-only. This export neither proposes backfill nor changes publication eligibility.
 
@@ -966,6 +966,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/site.config.ts | preconnect/1/href | https://fonts.gstatic.com | https://fonts.gstatic.com | shared-literal |
 | site/site.config.ts | seo/descriptionTranslations | BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam. | BiBi Studio — notebooks, cards, postcards and writing paper inspired by Vietnam. | translated (unreviewed) |
 | site/site.config.ts | seo/indexableLocales/0 | vi | vi | shared-literal |
+| site/site.config.ts | seo/indexableLocales/1 | en | en | shared-literal |
 | site/site.config.ts | seo/logo | /bibi-logo.svg | /bibi-logo.svg | shared-literal |
 | site/site.config.ts | seo/ogImage/altTranslations | Bộ sưu tập sổ tay và giấy BiBi Studio lấy cảm hứng từ Việt Nam | Vietnam-inspired notebooks and paper goods from BiBi Studio | translated (unreviewed) |
 | site/site.config.ts | seo/ogImage/url | /catalogue/collection-explore-vietnam.webp | /catalogue/collection-explore-vietnam.webp | shared-literal |
