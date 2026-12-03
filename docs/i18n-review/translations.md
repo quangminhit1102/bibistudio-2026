@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `3cebaf9b649b739e762c667eae19446c5efa7a55`. 969 rows. **Pending Minh review — not approved.**
+Source base SHA: `84f140d69c927b00359ee39dabd4506926a6ce34`. 969 rows. **Pending Minh review — not approved.**
 
 Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; the derived title suffix/description formatting is not duplicated here. Blog has no seed EN fields and remains VI-only. This export neither proposes backfill nor changes publication eligibility.
 
@@ -473,7 +473,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/sai-gon-map-notebook/shortDescriptionEn | Một Sài Gòn sống động với những biểu tượng quen thuộc được kể lại bằng nét vẽ đầy màu sắc. Mẫu sổ dành cho người thương thành phố và nhịp sống không ngừng. | A lively Saigon of familiar icons, redrawn in vivid color. A notebook for those who love the city and its ceaseless rhythm. | translated (unreviewed) |
 | backend/content-seed.json | products/sun-will-rise-notebook/descriptionEn | Mặt trời cam ấm trên nền xanh trầm mang một lời hứa dịu dàng: ngày mai vẫn sẽ tốt đẹp. Cuốn sổ đi kèm dấu sách in lại hoạ tiết mặt trời cùng thông điệp. | A warm orange sun on a deep teal cover carries a soft promise that tomorrow will be kind. The notebook comes with a matching sun-print bookmark. | translated (unreviewed) |
 | backend/content-seed.json | products/sun-will-rise-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/sun-will-rise-notebook/imageAltEn | Sun Will Rise — sản phẩm BiBi Studio | Deep teal notebook with an orange sun and a matching sun-print bookmark | translated (unreviewed) |
+| backend/content-seed.json | products/sun-will-rise-notebook/imageAltEn | Sun Will Rise — sản phẩm BiBi Studio | Deep teal spiral notebook with an orange sun lettered 'Sun will rise and we will try again' on the cover and matching bookmark | translated (unreviewed) |
 | backend/content-seed.json | products/sun-will-rise-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/sun-will-rise-notebook/nameEn | Sun Will Rise | Sun Will Rise | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/sun-will-rise-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -938,7 +938,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/site.config.ts | company/address | 984/10 quốc lộ 1A, KP. 5, P. Linh Trung, Thành phố Thủ Đức, Thành phố Hồ Chí Minh |  | intentionally-vi-only (legal document identity) |
 | site/site.config.ts | company/legalName | Công Ty TNHH BI DIARY HANDMADE |  | intentionally-vi-only (legal document identity) |
 | site/site.config.ts | contact/email | bibistudio@gmail.com | bibistudio@gmail.com | shared-literal |
-| site/site.config.ts | contact/location/addressTranslations | Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh | Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City) | translated (unreviewed) |
+| site/site.config.ts | contact/location/addressTranslations | Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh | Ben Nghe Ward, District 1, Ho Chi Minh City | translated (unreviewed) |
 | site/site.config.ts | contact/location/nameTranslations | Đường sách Nguyễn Văn Bình | Nguyễn Văn Bình Book Street (Đường sách Nguyễn Văn Bình) | translated (unreviewed) |
 | site/site.config.ts | contact/location/query | Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh | Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh | shared-literal |
 | site/site.config.ts | contact/phone | 0392969000 | 0392969000 | shared-literal |

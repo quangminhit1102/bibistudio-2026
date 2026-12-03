@@ -25,6 +25,12 @@ it("stores 74 descriptive English alternatives consistently in bundled and gener
   const hearts = seed.products.find(
     ({ slug }: { slug: string }) => slug === "womens-day-hearts-card",
   );
+  expect(
+    seed.products.find(({ slug }: { slug: string }) => slug === "sun-will-rise-notebook")
+      .imageAltEn,
+  ).toBe(
+    "Deep teal spiral notebook with an orange sun lettered 'Sun will rise and we will try again' on the cover and matching bookmark",
+  );
   expect(hearts.nameEn).toBe("Women's Day Hundred Hearts");
   expect(hearts.shortDescriptionEn).not.toContain("Happy Women Day");
   expect(
