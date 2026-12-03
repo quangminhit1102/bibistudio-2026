@@ -75,7 +75,7 @@ describe("post display language", () => {
       content: { html: raw.content },
     });
   });
-  it.each([null, "", " ", "\u200b"])(
+  it.each([undefined, "", " ", "\u200b"])(
     "keeps VI category chrome when its EN name is absent (%j)",
     (category_name_en) => {
       expect(
