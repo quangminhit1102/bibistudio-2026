@@ -20,6 +20,8 @@ import { addI18nLiveFixtures } from "./helpers/i18n-live-fixtures.mjs";
 import { settleMotion } from "../../scripts/i18n-visual.mjs";
 
 let acceptanceArtifact;
+const humanUserAgent = (browser) =>
+  `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version()} Safari/537.36`;
 
 test(
   "live-only EN display stays independent of readiness across cold SSR and client history",
@@ -298,7 +300,7 @@ test(
           viewport: mobile ? { width: 412, height: 823 } : { width: 1440, height: 1000 },
           serviceWorkers: "block",
           locale,
-          ...(userAgent ? { userAgent } : {}),
+          userAgent: userAgent ?? humanUserAgent(browser),
         });
         cleanup.push(() => context.close());
         await context.route("**/*", (route) =>
@@ -409,6 +411,54 @@ test(
           }).observe(document, { childList: true, subtree: true });
         });
       };
+      await t.test(
+        "blocked preference storage keeps an English-browser VI visit on VI across reload",
+        async () => {
+          const state = await pageAt("/about", {
+            locale: "en-US",
+            configure: async (context, page) => {
+              await human(context, page);
+              await page.addInitScript(() => {
+                Storage.prototype.setItem = () => {
+                  throw new Error("test-only blocked storage");
+                };
+              });
+            },
+          });
+          await committed(state.page, "vi", "/about");
+          await state.page.reload();
+          await committed(state.page, "vi", "/about");
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await state.context.close();
+        },
+      );
+      for (const path of [
+        "/products/" + seed.products[0].slug,
+        "/products/" + seed.productTypes[0].slug,
+        "/collections/" + seed.productCategories[0].slug,
+      ]) {
+        await t.test("ready catalogue browser visit replaces to /en" + path, async () => {
+          const state = await pageAt(path, { locale: "en-US", configure: human });
+          await committed(state.page, "en", "/en" + path);
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "en",
+          );
+          await state.context.close();
+        });
+      }
+      await t.test("Back after automatic replacement returns to the preceding page", async () => {
+        const state = await pageAt("/blog", { locale: "en-US", configure: human });
+        await state.page.goto(server.baseUrl + "/about");
+        await committed(state.page, "en", "/en/about");
+        await state.page.goBack();
+        await state.page.waitForURL("**/blog");
+        assert.equal(new URL(state.page.url()).pathname, "/blog");
+        await state.context.close();
+      });
       await t.test(
         "en-US first visit replaces to the ready counterpart before VI mounts, preserves query/hash, and remembers explicit VI",
         async () => {
@@ -1045,6 +1095,7 @@ test(
           assert.doesNotMatch(blankXml, /xmlns:xhtml|xhtml:link/);
           const context = await browser.newContext({
             locale: "en-US",
+            userAgent: humanUserAgent(browser),
             viewport: { width: 412, height: 823 },
           });
           cleanup.push(() => context.close());

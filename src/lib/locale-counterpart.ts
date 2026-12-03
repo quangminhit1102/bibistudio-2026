@@ -28,11 +28,10 @@ export async function resolveLocaleCounterpart(
       ready: Boolean(value && collectionLocaleReady(value, locale)),
     };
   }
-  const types = await getPublicProductTypes();
+  const [types, product] = await Promise.all([getPublicProductTypes(), findPublicProduct(slug)]);
   if (!Array.isArray(types)) return { exists: false, ready: false };
   const type = types.find((value) => value.slug === slug);
   if (type) return { exists: true, ready: typeLocaleReady(type, locale) };
-  const product = await findPublicProduct(slug);
   return product.status === "found"
     ? { exists: true, ready: productLocaleReady(product.value, locale) }
     : { exists: false, ready: false };

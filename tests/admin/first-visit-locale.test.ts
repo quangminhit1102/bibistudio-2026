@@ -74,6 +74,12 @@ it.each([
   "Pinterestbot",
   "WhatsApp",
   "Zalo",
+  "Yeti/1.1",
+  "HeadlessChrome",
+  "Mediapartners-Google",
+  "Google-PageRenderer",
+  "Google-Read-Aloud",
+  "prerender",
 ])("excludes %s case-insensitively", (ua) => {
   expect(firstVisitCandidate(config, { ...input, userAgent: ua.toUpperCase() })).toBeNull();
 });
@@ -173,7 +179,7 @@ it("handles a basepath and encoded slug without adding a history entry or double
   await state.promise;
   expect(state.events).toEqual(["replace:/base/de/products/pap%65r?x=%2F#photo"]);
 });
-it("does not let blocked storage prevent rendering or a human redirect", async () => {
+it("keeps VI renderable without redirecting when storage is blocked", async () => {
   const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
     throw new Error("blocked");
   });
@@ -181,9 +187,42 @@ it("does not let blocked storage prevent rendering or a human redirect", async (
     throw new Error("blocked");
   });
   const state = run();
-  expect(await state.promise).toBe(true);
+  expect(await state.promise).toBe(false);
+  expect(state.replace).not.toHaveBeenCalled();
+  expect(state.events).toEqual(["mount/analytics"]);
   get.mockRestore();
   set.mockRestore();
+});
+it("does not redirect when writes silently fail or cannot be read back", async () => {
+  const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {});
+  try {
+    const state = run();
+    expect(await state.promise).toBe(false);
+    expect(state.replace).not.toHaveBeenCalled();
+  } finally {
+    set.mockRestore();
+  }
+  const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("read blocked");
+  });
+  try {
+    const state = run();
+    expect(await state.promise).toBe(false);
+    expect(state.replace).not.toHaveBeenCalled();
+  } finally {
+    get.mockRestore();
+  }
+});
+it("does not replace an explicit VI-equivalent choice made during a readiness lookup", async () => {
+  const state = run({
+    counterpart: async () => {
+      localStorage.setItem("site.locale.preference", config.defaultLocale);
+      return { exists: true, ready: true };
+    },
+  });
+  expect(await state.promise).toBe(false);
+  expect(state.replace).not.toHaveBeenCalled();
+  expect(localStorage.getItem("site.locale.preference")).toBe(config.defaultLocale);
 });
 it("bounds an unavailable lookup and ignores a late ready answer", async () => {
   vi.useFakeTimers();

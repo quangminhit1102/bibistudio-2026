@@ -13,7 +13,7 @@ type Visit = {
   basepath?: string;
 };
 const automated =
-  /bot|crawler|spider|bingpreview|google-inspectiontool|googleother|lighthouse|pagespeed|facebookexternalhit|whatsapp|zalo/i;
+  /bot|crawler|spider|bingpreview|google-inspectiontool|googleother|lighthouse|pagespeed|facebookexternalhit|whatsapp|zalo|yeti|headlesschrome|mediapartners-google|google-pagerenderer|google-read-aloud|prerender/i;
 
 function visitPath(config: Config, input: Visit) {
   const base = (input.basepath ?? "/").replace(/\/$/, "");
@@ -79,8 +79,12 @@ export async function prepareLocaleVisit(
       clearTimeout(timer);
     }
   }
-  if (ready || locale === config.defaultLocale) storeLocalePreference(locale, config);
-  if (!ready) return false;
+  if (locale === config.defaultLocale) {
+    storeLocalePreference(locale, config);
+    return false;
+  }
+  if (!ready || readLocalePreference(config) || !storeLocalePreference(locale, config))
+    return false;
   const base = (input.basepath ?? "/").replace(/\/$/, "");
   input.replace(base + prefixPublicLocalePath(resolved.path, locale, config.defaultLocale));
   return true;

@@ -9,6 +9,13 @@ the contract only: it does not enable the switcher or publish English.
 
 Task 11 enables deliberate switching; Task 11a enables BiBi's client-only first-visit
 detection; Task 12 publishes eligible English pages through `indexableLocales`.
+Automatic replacement requires a successful preference write/read-back; blocked
+storage stays on the default-locale page, so reloading cannot override explicit
+VI. The broad automation matcher intentionally favors staying put (for example
+Cubot phone names and human Zalo in-app browsers can match). Client visitor
+tracking mounts only once, on the final page. Server access logs still contain
+both document requests after replacement, with an internal same-origin referrer
+on the localized request; do not interpret those raw hits as two client visits.
 Final PR3 comparisons use `--pr3-publication published`. Visual control and candidate contexts
 must pin `locale: "vi-VN"` (the harness already does so); captures now record
 `environment.browserLocale` in their manifest. Do not simulate a human English

@@ -7,6 +7,24 @@ const publication = {
   readyStaticPaths: { de: ["/", "/about"] as const },
 };
 afterEach(() => vi.restoreAllMocks());
+it("starts the product lookup alongside types but preserves type priority", async () => {
+  let finish!: (value: api.PublicProductTypeShape[]) => void;
+  vi.spyOn(api, "getPublicProductTypes").mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const product = vi.spyOn(api, "findPublicProduct").mockResolvedValue({ status: "missing" });
+  const result = resolveLocaleCounterpart("/products/paper", "de", publication);
+  expect(product).toHaveBeenCalledWith("paper");
+  finish([
+    {
+      slug: "paper",
+      translations: { de: { plural: "Papiere", tagline: "Beschreibung" } },
+    } as api.PublicProductTypeShape,
+  ]);
+  expect(await result).toEqual({ exists: true, ready: true });
+});
 it.each([
   ["/about?x=1#s", true],
   ["/contact", false],

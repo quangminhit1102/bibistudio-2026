@@ -12,11 +12,12 @@ export function readLocalePreference(config: LocaleConfig): string | null {
   }
 }
 
-export function storeLocalePreference(locale: string, config: LocaleConfig): void {
-  if (!config.locales.includes(locale)) return;
+export function storeLocalePreference(locale: string, config: LocaleConfig): boolean {
+  if (!config.locales.includes(locale)) return false;
   try {
     window.localStorage.setItem(key, locale);
+    return readLocalePreference(config) === locale;
   } catch {
-    // Storage can be blocked independently of navigation.
+    return false;
   }
 }

@@ -101,6 +101,7 @@ function normalizeProviderPreloads(before, html) {
       return html;
     const original = raw(before, old[0]);
     const originalHref = old[0].getAttribute("href");
+    // Vite names the same shared i18next provider after its locale entry point.
     const nodes = [["i18next", "public-path", "locale-path"], ["preload-helper"], ["site"]].map(
       (names) => {
         const matches = [...after.head.querySelectorAll(selector)].filter((node) =>
