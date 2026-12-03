@@ -71,6 +71,14 @@ hashes outside git. Local acceptance does not close the hosted owner receipt,
 migrate production, approve translations or activate hosting. The explicit
 switcher and BiBi's client-only first-visit detection are enabled in source.
 
+The same manual suite seeds live-only complete/partial/empty/whitespace records,
+Unicode slugs and a legacy type/product collision in a fresh isolated database.
+It compares visible field fallback separately from raw SEO readiness, concurrent
+cold responses, client history/races and unavailable/missing content. The blank
+artifact is exercised with an English browser and webdriver disabled: no English
+dictionary/module/request, option, discovery, detection or saved preference.
+No optional collection prose or default-brand content is required by core tests.
+
 The runtime sitemap uses the same `indexableLocales` publication gate and raw
 availability policy as page heads. The blank site remains single-locale.
 Enabling EN publication alone does not qualify untranslated pages:

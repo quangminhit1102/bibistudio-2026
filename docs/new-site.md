@@ -151,6 +151,12 @@ ngay cả khi noindex; chỉ trang đủ điều kiện và được xuất bả
 PR 3 cấu hình BiBi `seo.indexableLocales: ["vi", "en"]`; site trắng vẫn chỉ có VI.
 Trang thiếu bản dịch thô vẫn noindex, không có EN trong sitemap/hreflang.
 Thay đổi cấu hình nguồn không thay thế phê duyệt bản dịch hay kích hoạt hosting.
+Tự nhận diện lần đầu là tùy chọn `i18n.autoDetect` của site: site trắng không bật,
+chỉ có một locale, không tải từ điển EN hay hiển thị lựa chọn EN. Site bật tùy chọn
+phải khai `fallbackLocale` đã cấu hình. Quyết định chỉ chạy trên client trước mount,
+không đổi SSR, không thêm `Vary`/điều hướng HTTP. Lựa chọn được lưu chỉ khi trình
+duyệt quyết định ngôn ngữ, chuyển đổi tường minh hoặc truy cập URL có tiền tố hợp lệ;
+route bị loại, chưa đủ bản dịch, lỗi hoặc timeout không ghi đè lựa chọn sau này.
 Trang tĩnh cần SEO title/description EN thô, sản phẩm cần name/description EN
 thô; không lấy fallback VI hoặc SEO override làm bằng chứng dịch. Blog EN luôn
 noindex, canonical/ngôn ngữ/metadata VI, không có hreflang hoặc sitemap EN.

@@ -103,6 +103,27 @@ function run(overrides: Partial<Parameters<typeof prepareLocaleVisit>[1]> = {}) 
   );
   return { events, replace, counterpart, promise };
 }
+it.each([undefined, { autoDetect: { enabled: false, fallbackLocale: blank.defaultLocale } }])(
+  "single-locale bootstrap with %j never looks up, redirects or stores a choice",
+  async (i18n) => {
+    const counterpart = vi.fn(async () => ({ exists: true, ready: true }));
+    const replace = vi.fn();
+    expect(
+      await prepareLocaleVisit(
+        { ...blank, i18n },
+        {
+          ...input,
+          languages: ["en-US", "de-DE"],
+          counterpart,
+          replace,
+        },
+      ),
+    ).toBe(false);
+    expect(counterpart).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(localStorage.getItem("site.locale.preference")).toBeNull();
+  },
+);
 it("replaces before mounting or analytics and remembers the final choice", async () => {
   const state = run();
   expect(await state.promise).toBe(true);

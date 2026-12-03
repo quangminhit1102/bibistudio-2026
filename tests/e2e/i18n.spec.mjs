@@ -16,8 +16,233 @@ import { materializeSiteMessages } from "../../src/platform/site-contract.ts";
 import { createContentService } from "../../backend/dist/content/service.js";
 import { JSDOM } from "jsdom";
 import { createHash } from "node:crypto";
+import { addI18nLiveFixtures } from "./helpers/i18n-live-fixtures.mjs";
+import { settleMotion } from "../../scripts/i18n-visual.mjs";
 
 let acceptanceArtifact;
+
+test(
+  "live-only EN display stays independent of readiness across cold SSR and client history",
+  { timeout: 180000 },
+  async (t) => {
+    const artifact = process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
+    acceptanceArtifact = artifact;
+    const f = await createAuthFixture(t, { visitorControls: true });
+    await migrateContent(f.pool, resolve("backend/content-migrations"));
+    const fixture = addI18nLiveFixtures(
+      JSON.parse(await readFile(join(artifact, "backend/content-seed.json"), "utf8")),
+    );
+    await seedContent(f.pool, fixture.seed);
+    const site = JSON.parse(await readFile(join(artifact, "backend/seo-site.json"), "utf8"));
+    assert.deepEqual(site.localePublication.indexableLocales, ["vi", "en"]);
+    const server = await startSeoArtifactServer({
+      artifactDir: artifact,
+      dbEnv: {
+        NODE_ENV: "test",
+        DB_HOST: f.dbConfig.host,
+        DB_PORT: String(f.dbConfig.port),
+        DB_NAME: f.dbConfig.database,
+        DB_USER: f.dbConfig.user,
+        DB_PASSWORD: f.dbConfig.password,
+        AUTH_JWT_SECRET: randomBytes(32).toString("hex"),
+        ANALYTICS_ID_SECRET: randomBytes(32).toString("hex"),
+        AUTH_COOKIE_SECURE: "false",
+        AUTH_ALLOWED_ORIGINS: "http://127.0.0.1:1",
+      },
+    });
+    t.after(() => server.close());
+    const cases = [
+      ...fixture.products.map((p) => ({
+        path: "/products/" + encodeURIComponent(p.slug),
+        heading: p.nameEn.trim() || p.name,
+        titleName: p.nameEn.trim() || site.name,
+        body: p.descriptionEn.trim() || p.description,
+        ready: p.ready,
+      })),
+      ...fixture.taxonomies.flatMap(({ key, slug, ready }) => [
+        {
+          path: "/products/" + slug,
+          heading: key === "empty" ? "VI live type empty" : "LIVE Types " + key,
+          body: ready ? "LIVE English type story." : "VI live type story " + key,
+          ready,
+        },
+        {
+          path: "/collections/" + slug,
+          heading: key === "empty" ? "VI live collection empty" : "LIVE Collection " + key,
+          body: ready ? "LIVE English collection story." : "VI live collection story " + key,
+          ready,
+        },
+      ]),
+    ];
+    const checkHead = (document, entry, locale) => {
+      assert.equal(document.querySelectorAll("title").length, 1);
+      assert.equal(document.querySelectorAll('link[rel="canonical"]').length, 1);
+      assert.equal(
+        document.querySelector('link[rel="canonical"]').href,
+        site.origin + (locale === "en" ? "/en" : "") + entry.path,
+      );
+      assert.equal(
+        document.querySelector('meta[name="robots"]')?.content ?? null,
+        locale === "en" && !entry.ready ? "noindex, follow" : null,
+      );
+      assert.equal(
+        document.querySelectorAll('meta[name="robots"]').length,
+        locale === "en" && !entry.ready ? 1 : 0,
+      );
+      assert.equal(
+        document.querySelectorAll('link[rel="alternate"][hreflang]').length,
+        entry.ready ? 3 : 0,
+      );
+      if (locale === "en")
+        assert.ok(
+          document.title.includes(entry.titleName ?? entry.heading),
+          document.title + " / " + (entry.titleName ?? entry.heading),
+        );
+      assert.ok(!document.title.includes("collision product must not win"));
+    };
+    await Promise.all(
+      cases.flatMap((entry) =>
+        ["vi", "en"].map(async (locale) => {
+          const path = (locale === "en" ? "/en" : "") + entry.path;
+          for (const transport of [path, "/api/seo/render?path=" + encodeURIComponent(path)]) {
+            const response = await fetch(server.baseUrl + transport);
+            assert.equal(response.status, 200, path);
+            const document = new JSDOM(await response.text()).window.document;
+            checkHead(document, entry, locale);
+            const head = await fetch(server.baseUrl + transport, { method: "HEAD" });
+            assert.equal(head.status, response.status);
+            assert.equal(await head.text(), "");
+            assert.equal(head.headers.get("x-robots-tag"), response.headers.get("x-robots-tag"));
+          }
+        }),
+      ),
+    );
+    const xml = await (await fetch(server.baseUrl + "/sitemap.xml")).text();
+    const urls = [
+      ...new JSDOM(xml, { contentType: "application/xml" }).window.document.querySelectorAll(
+        "url > loc",
+      ),
+    ].map((n) => n.textContent);
+    for (const entry of cases)
+      assert.equal(
+        urls.filter((loc) => loc === site.origin + "/en" + entry.path).length,
+        entry.ready ? 1 : 0,
+        entry.path,
+      );
+    for (const path of [
+      "/en/products/i18n-live-missing",
+      "/en/collections/i18n-live-missing",
+      "/en/about/extra",
+    ]) {
+      for (const transport of [path, "/api/seo/render?path=" + encodeURIComponent(path)]) {
+        const response = await fetch(server.baseUrl + transport);
+        assert.equal(response.status, 404, path);
+        const doc = new JSDOM(await response.text()).window.document;
+        assert.equal(doc.querySelector('meta[name="robots"]').content, "noindex, follow");
+        assert.equal(doc.querySelectorAll('link[rel="alternate"][hreflang]').length, 0);
+      }
+    }
+    for (const transport of ["/en/products/%ZZ", "/api/seo/render?path=%2Fen%2Fproducts%2F%25ZZ"]) {
+      const response = await fetch(server.baseUrl + transport);
+      assert.equal(response.status, 400);
+      assert.doesNotMatch(await response.text(), /hreflang=/);
+    }
+    const browser = await chromium.launch({ headless: true });
+    t.after(() => browser.close());
+    for (const javaScriptEnabled of [false, true]) {
+      const context = await browser.newContext({
+        javaScriptEnabled,
+        locale: "vi-VN",
+        serviceWorkers: "block",
+      });
+      try {
+        await context.route("**/*", (route) =>
+          new URL(route.request().url()).origin === server.baseUrl
+            ? route.continue()
+            : route.abort(),
+        );
+        const page = await context.newPage();
+        const errors = [];
+        let phase = "cold";
+        page.on("pageerror", (error) => errors.push({ phase, message: error.message }));
+        for (const entry of cases) {
+          assert.equal(
+            (
+              await page.goto(server.baseUrl + "/en" + entry.path, {
+                waitUntil: "domcontentloaded",
+              })
+            ).status(),
+            200,
+          );
+          if (javaScriptEnabled) {
+            await page
+              .getByRole("heading", { level: 1, name: entry.heading, exact: true })
+              .waitFor();
+            if (entry.body)
+              await page.locator("main").getByText(entry.body, { exact: true }).waitFor();
+            await page.waitForFunction(() => !document.querySelector('[data-seo="ssr"]'));
+          }
+          checkHead(new JSDOM(await page.content()).window.document, entry, "en");
+        }
+        if (javaScriptEnabled) {
+          const partial = cases[1],
+            complete = cases[0];
+          const navigate = (to) =>
+            page.evaluate((to) => window.__TSR_ROUTER__.navigate({ to }), to);
+          const settled = async (entry) => {
+            await page.waitForURL("**/en" + entry.path);
+            await page
+              .getByRole("heading", { level: 1, name: entry.heading, exact: true })
+              .waitFor();
+            await page.waitForFunction(() => window.__TSR_ROUTER__?.state.status === "idle");
+            await page.evaluate(
+              () =>
+                new Promise((resolve) =>
+                  requestAnimationFrame(() => requestAnimationFrame(resolve)),
+                ),
+            );
+            await settleMotion(page);
+            checkHead(new JSDOM(await page.content()).window.document, entry, "en");
+          };
+          phase = "history";
+          await navigate("/en" + partial.path);
+          await settled(partial);
+          await navigate("/en" + complete.path);
+          await settled(complete);
+          await page.goBack();
+          await settled(partial);
+          await page.goForward();
+          await settled(complete);
+          phase = "list";
+          await page.goto(server.baseUrl + "/en/products", { waitUntil: "networkidle" });
+          await page.locator("main input").fill(partial.heading);
+          await page.getByRole("link").filter({ hasText: partial.heading }).first().waitFor();
+          phase = "unavailable";
+          await page.route("**/api/public/products/" + fixture.products[0].slug, (route) =>
+            route.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: '{"error":"test-only unavailable"}',
+            }),
+          );
+          await page.goto(server.baseUrl + "/en" + complete.path, { waitUntil: "networkidle" });
+          await page.getByRole("heading", { name: "Product not found", exact: true }).waitFor();
+          assert.equal(
+            await page.locator('meta[name="robots"]').getAttribute("content"),
+            "noindex, follow",
+          );
+          assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 0);
+        }
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    }
+    console.log(
+      "I18N_LIVE_MATRIX_OK 5 real products + 6 taxonomies; complete/partial/empty/whitespace/Unicode/collision; cold concurrent GET/HEAD both transports; no-JS/hydration; visible fallback; history; missing/error",
+    );
+  },
+);
 
 test(
   "isolated i18n artifacts: dictionaries, links, history, races, retry and blank-site boundary",
@@ -25,7 +250,8 @@ test(
   async (t) => {
     const cleanup = [];
     let browser;
-    const artifact = process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
+    const artifact =
+      acceptanceArtifact ?? process.env.BIBI_I18N_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
     acceptanceArtifact = artifact;
     const fixture = await createAuthFixture(
       { after: (fn) => cleanup.push(fn) },
@@ -817,8 +1043,14 @@ test(
             ),
           );
           assert.doesNotMatch(blankXml, /xmlns:xhtml|xhtml:link/);
-          const context = await browser.newContext();
+          const context = await browser.newContext({
+            locale: "en-US",
+            viewport: { width: 412, height: 823 },
+          });
           cleanup.push(() => context.close());
+          await context.addInitScript(() =>
+            Object.defineProperty(navigator, "webdriver", { get: () => false }),
+          );
           await context.route("**/*", (route) =>
             new URL(route.request().url()).origin === blankServer.baseUrl
               ? route.continue()
@@ -833,6 +1065,34 @@ test(
           );
           assert.match(await page.locator("body").textContent(), /Northwind/);
           assert.equal(await page.locator("html").getAttribute("lang"), "vi");
+          assert.equal(new URL(page.url()).pathname, "/");
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          assert.equal(
+            await page.locator('link[rel="alternate"][hreflang], a[href^="/en"]').count(),
+            0,
+          );
+          const blankSite = await loadSiteConfig("tests/fixtures/site-blank");
+          assert.equal(blankSite.i18n?.autoDetect?.enabled ?? false, false);
+          const blankResources = await readSiteLocales(
+            resolve("tests/fixtures/site-blank"),
+            blankSite,
+          );
+          const blankMessages = materializeSiteMessages(blankResources.vi, blankSite);
+          assert.equal(
+            await page
+              .getByRole("button", { name: blankMessages["language.english"], exact: true })
+              .count(),
+            0,
+          );
+          assert.equal(
+            await page
+              .getByRole("option", { name: blankMessages["language.english"], exact: true })
+              .count(),
+            0,
+          );
           assert.equal(
             (
               await page.goto(blankServer.baseUrl + "/en/about", { waitUntil: "networkidle" })
