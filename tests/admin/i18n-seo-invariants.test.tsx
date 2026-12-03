@@ -14,6 +14,8 @@ import { eligibilityCases, publicationCases } from "../fixtures/i18n-seo/policy"
 import { makeSeoSite } from "../../scripts/seo-site.mjs";
 import { withoutPublication } from "../fixtures/i18n-translations/delta.mjs";
 import { decideSeoLocale } from "../../backend/src/seo/locale-policy";
+import { createElement, Fragment } from "react";
+import { render } from "@testing-library/react";
 import defaultSite from "../../site/site.config";
 import { materializeSiteMessages } from "../../src/platform/site-contract";
 
@@ -42,6 +44,55 @@ const currentSite = makeSeoSite(
 );
 
 describe("immutable PR2 Vietnamese SEO control", () => {
+  it("accepts real React client-head serialization without relaxing server marker/newline rules", () => {
+    const initialHead = document.head.innerHTML;
+    const client = (published: boolean) => {
+      const configured: Parameters<typeof buildSeoHead>[0] = {
+        ...currentSite,
+        foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+        localePublication: {
+          indexableLocales: published ? ["vi", "en"] : ["vi"],
+          readyStaticPaths: { en: ["/"] },
+        },
+      };
+      const model = buildSeoHead(
+        configured,
+        home.page,
+        decideSeoLocale(configured, home.page, "vi"),
+      );
+      return createElement(
+        Fragment,
+        null,
+        ...toRouteHead(model).links.map((props, key) => createElement("link", { ...props, key })),
+      );
+    };
+    const view = render(client(false));
+    try {
+      const original = `<head>${document.head.innerHTML}</head>`;
+      view.rerender(client(true));
+      const actual = `<head>${document.head.innerHTML}</head>`;
+      expect(document.head.querySelectorAll('link[rel="alternate"]')).toHaveLength(3);
+      expect(
+        withoutPublication(actual, {
+          origin: baseline.site.origin,
+          path: "/",
+          published: true,
+          eligible: true,
+        }),
+      ).toBe(original);
+      expect(() =>
+        withoutPublication(actual.replace('rel="canonical"', 'data-seo="ssr" rel="canonical"'), {
+          origin: baseline.site.origin,
+          path: "/",
+          published: true,
+          eligible: true,
+        }),
+      ).toThrow(/placement\/bytes/);
+    } finally {
+      view.unmount();
+      document.head.innerHTML = initialHead;
+    }
+  });
   it.each([false, true])(
     "composes the exact PR3 publication delta with the frozen PR2 validator: %s",
     (published) => {

@@ -8,6 +8,7 @@ import { createAuthFixture } from "../../../backend/test/helpers/auth.mjs";
 import { serve } from "../../../backend/test/helpers/http.mjs";
 import { capture, compareCaptures, createFixtureManifest } from "../../../scripts/i18n-visual.mjs";
 import { baselineSha, digest } from "./delta.mjs";
+import { eligiblePaths } from "./publication.mjs";
 
 const source = resolve(process.env.PR3_MAIN_SOURCE);
 assert(
@@ -26,6 +27,11 @@ assert.equal(
 assert.equal(
   execFileSync("git", ["status", "--porcelain"], { cwd: source, encoding: "utf8" }).trim(),
   "",
+);
+execFileSync(
+  process.execPath,
+  ["backend/node_modules/typescript/bin/tsc", "-p", "backend/tsconfig.build.json"],
+  { cwd: source, stdio: "inherit" },
 );
 const cleanup = [];
 try {
@@ -86,16 +92,7 @@ try {
     sourceSha: baselineSha,
     origin: site.origin,
     environment: runs[0].environment,
-    eligiblePaths: [
-      "/",
-      "/products",
-      "/products/notebooks",
-      "/products/bun-bo-hue-notebook",
-      "/collections",
-      "/collections/explore-vietnam",
-      "/about",
-      "/contact",
-    ],
+    eligiblePaths,
     artifactSeedSha256: digest(await readFile(join(artifact, "backend/content-seed.json"))),
     cases: [],
   };

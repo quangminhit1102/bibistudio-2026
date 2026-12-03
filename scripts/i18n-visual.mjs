@@ -166,6 +166,7 @@ export async function compareCaptures(
     approvedViHead: allowViHead = false,
     approvedPr3 = false,
     pr3Published = false,
+    pr3Baseline,
   } = {},
 ) {
   const [before, after] = await Promise.all(
@@ -176,11 +177,14 @@ export async function compareCaptures(
   let pr3;
   if (approvedPr3) {
     assert(!allowViHead, "PR2 and PR3 comparison modes cannot be combined");
-    pr3 = await json(
-      new URL("../tests/fixtures/i18n-translations/vi-baseline.json", import.meta.url),
-    );
+    pr3 =
+      pr3Baseline ??
+      (await json(
+        new URL("../tests/fixtures/i18n-translations/vi-baseline.json", import.meta.url),
+      ));
     assert.equal(pr3.sourceSha, pr3BaselineSha, "PR3 fixture identity changed");
     assert.equal(before.sourceSha, pr3BaselineSha, "PR3 requires pinned merged main");
+    assert.equal(before.pauseMarginMs, 1000, "PR3 requires a recorded 1000ms pause margin");
     assert.deepEqual(before.environment, pr3.environment, "Frozen PR3 environment changed");
     assert.deepEqual(
       before.cases.map(({ key }) => key),
@@ -239,8 +243,18 @@ export async function compareCaptures(
     validate(control);
     assert.equal(control.sourceSha, before.sourceSha, "Error reproduction must be pinned main");
     assert.deepEqual(control.environment, before.environment);
+    assert.equal(
+      control.pauseMarginMs ?? 100,
+      before.pauseMarginMs ?? 100,
+      "Error control pause margins differ",
+    );
   }
   assert.deepEqual(before.environment, after.environment, "Capture environment/fixture differs");
+  assert.equal(
+    before.pauseMarginMs ?? 100,
+    after.pauseMarginMs ?? 100,
+    "Capture pause margins differ",
+  );
   assert.deepEqual(
     before.cases.map((entry) => entry.key).sort(),
     after.cases.map((entry) => entry.key).sort(),
@@ -254,6 +268,9 @@ export async function compareCaptures(
     candidateReplacements,
     declaredAssetRemovals,
     approvedViHead: allowViHead,
+    approvedPr3,
+    pr3Published,
+    pauseMarginMs: before.pauseMarginMs ?? 100,
     cases: [],
   };
   for (const entry of before.cases) {
@@ -519,6 +536,7 @@ export async function capture({
   const manifest = {
     schema: 1,
     sourceSha,
+    pauseMarginMs: approvedPr3 ? 1000 : 100,
     sourceRoot,
     baseUrl,
     fixture,
@@ -610,7 +628,7 @@ export async function capture({
           assert(serverHead, "Missing server-rendered head");
           await settle(page);
           await page.clock.pauseAt(
-            (await page.evaluate(() => Date.now())) + (approvedPr3 ? 1000 : 100),
+            (await page.evaluate(() => Date.now())) + manifest.pauseMarginMs,
           );
           const checkpoint = await page.evaluate(() => Date.now());
           const shot = async (state, elapsed) => {

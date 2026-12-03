@@ -16,6 +16,11 @@ import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { assertViIdentity } from "../../tests/fixtures/i18n-seo/head-delta.mjs";
 import { withoutPublication } from "../../tests/fixtures/i18n-translations/delta.mjs";
+import {
+  eligiblePaths,
+  ineligiblePaths,
+  readyStaticPaths,
+} from "../../tests/fixtures/i18n-translations/publication.mjs";
 
 const baselineBytes = readFileSync(
   new URL("../../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url),
@@ -122,28 +127,7 @@ function assertLocalizedMissing(before, after, path) {
   }
 }
 
-test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isolated DB", async (t) => {
-  const f = await createAuthFixture(t, { visitorHistory: false });
-  await migrateContent(f.pool, new URL("../content-migrations/", import.meta.url).pathname);
-  await seedContent(f.pool, baseline.seed);
-  for (const table of ["products", "posts"]) {
-    await f.pool.query(`UPDATE ${table} SET created_at=?,updated_at=?`, [
-      baseline.provenance.sqlTime,
-      baseline.provenance.sqlTime,
-    ]);
-  }
-  f.clock.set(new Date(baseline.provenance.clock));
-  const base = await serve(
-    t,
-    createApp(
-      { releaseId: "baseline-probe", sourceSha: baseline.sourceSha },
-      {
-        db: f.pool,
-        clock: f.clock,
-        seo: current,
-      },
-    ),
-  );
+async function assertHttpIdentity(base, site) {
   let responses = 0;
   for (const entry of baseline.cases) {
     for (const path of [entry.path, "/api/seo/render?path=" + encodeURIComponent(entry.path)]) {
@@ -159,8 +143,8 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
             withoutPublication(body, {
               origin: baseline.site.origin,
               path: entry.path,
-              published: false,
-              eligible: false,
+              published: site.localePublication.indexableLocales.includes("en"),
+              eligible: eligiblePaths.includes(entry.path),
             }),
             {
               alternates: entry.approvedAlternates,
@@ -172,8 +156,49 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
       }
     }
   }
+  return responses;
+}
+
+test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isolated DB", async (t) => {
+  assert.deepEqual(
+    baseline.cases.map(({ path }) => path).sort(),
+    [...eligiblePaths, ...ineligiblePaths].sort(),
+    "Independently declared publication paths must cover every HTTP control",
+  );
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  await migrateContent(f.pool, new URL("../content-migrations/", import.meta.url).pathname);
+  await seedContent(f.pool, baseline.seed);
+  for (const table of ["products", "posts"]) {
+    await f.pool.query(`UPDATE ${table} SET created_at=?,updated_at=?`, [
+      baseline.provenance.sqlTime,
+      baseline.provenance.sqlTime,
+    ]);
+  }
+  f.clock.set(new Date(baseline.provenance.clock));
+  const start = (site) =>
+    serve(
+      t,
+      createApp(
+        { releaseId: "baseline-probe", sourceSha: baseline.sourceSha },
+        { db: f.pool, clock: f.clock, seo: { ...current, site } },
+      ),
+    );
+  const base = await start(current.site);
+  const responses = await assertHttpIdentity(base, current.site);
   console.log(
     `PR2_VI_BASELINE_OK ${baseline.cases.length} paths; ${responses} GET/HEAD responses; both transports`,
+  );
+  const publishedSite = {
+    ...current.site,
+    localePublication: {
+      indexableLocales: ["vi", "en"],
+      readyStaticPaths: { en: [...readyStaticPaths] },
+    },
+  };
+  const publishedBase = await start(publishedSite);
+  const publishedResponses = await assertHttpIdentity(publishedBase, publishedSite);
+  console.log(
+    `PR3_PUBLISHED_VI_BASELINE_OK ${baseline.cases.length} paths; ${publishedResponses} GET/HEAD responses; ${eligiblePaths.length} eligible, ${ineligiblePaths.length} excluded; both transports`,
   );
   let prefixedMisses = 0;
   for (const path of [

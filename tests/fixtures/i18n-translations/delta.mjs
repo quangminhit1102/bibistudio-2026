@@ -10,7 +10,8 @@ export function withoutPublication(html, { origin, path, published, eligible }) 
   try {
     const doc = dom.window.document;
     const links = [...doc.querySelectorAll('link[rel~="alternate" i]')];
-    const expected = published && eligible && !/^\/blog(?:\/|$)/.test(path);
+    const expected =
+      published && eligible && !/^\/blog(?:\/|$)/.test(new URL(path, origin).pathname);
     assert.equal(links.length, expected ? 3 : 0, "Wrong publication cluster count");
     if (!expected) return html;
     const canonical = doc.head.querySelector('link[rel="canonical"]');

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { PNG } from "pngjs";
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const visual = await import("./i18n-visual.mjs").catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
@@ -26,6 +27,216 @@ test("PR3 requires its own merged-main baseline and cannot widen PR2 mode", asyn
     f.compare({ approvedPr3: true, approvedViHead: true }),
     /cannot be combined/,
   );
+});
+
+test("PR3 real comparison accepts only its independently pinned original/enabled variants", async (t) => {
+  const f = await pr3Fixture(t);
+  assert.equal((await f.comparePr3()).status, "MATCH");
+  await f.enable();
+  const result = await f.comparePr3();
+  assert.equal(result.status, "MATCH");
+  assert.equal(result.cases[0].selectorVariant, "enabled");
+  assert.equal(result.cases[0].changedPixels, 1);
+  assert.equal(result.cases[0].approvedChangedPixels, 1);
+  assert.equal(result.cases[0].geometryEquality, true);
+});
+
+for (const [name, mutate] of [
+  ["active VI row", (html) => html.replace('aria-selected="true"', 'aria-selected="false"')],
+  ["English label", (html) => html.replace("English", "Other")],
+  ["English attributes", (html) => html.replace('type="button"', 'type="button" title="extra"')],
+  ["English flag", (html) => html.replace("<svg></svg>", "<svg><title>Other flag</title></svg>")],
+  ["link target", (html) => html.replace('href="/products"', 'href="/contact"')],
+  ["extra menu content", (html) => html.replace("</header>", "<span>Extra</span></header>")],
+  ["unrelated VI content", (html) => html.replace("VI body", "Changed body")],
+  ["unrelated class", (html) => html.replace('class="page"', 'class="changed"')],
+  ["image", (html) => html.replace("/a.webp", "/b.webp")],
+  ["timer", (html) => html.replace("5500", "5501")],
+  ["inline schema", (html) => html.replace('"inLanguage":"vi"', '"inLanguage":"en"')],
+  [
+    "moved inline script",
+    (html) =>
+      html.replace(
+        /(<script type="application\/ld\+json">.*?<\/script>)(<header>.*?<\/header>)/,
+        "$2$1",
+      ),
+  ],
+]) {
+  test(`PR3 real comparison rejects enabled-reference mutation: ${name}`, async (t) => {
+    const f = await pr3Fixture(t);
+    await f.enable();
+    const file = join(f.candidate, "dom.html");
+    const before = await readFile(file, "utf8");
+    const after = mutate(before);
+    assert.notEqual(after, before, "Mutation must reach its target");
+    await writeFile(file, after);
+    await assert.rejects(f.comparePr3(), /Unapproved selector\/geometry\/pixel delta/);
+  });
+}
+
+for (const field of ["dom", "geometry", "pixels"]) {
+  test(`PR3 real comparison rejects changed and shared odd-shape ${field}`, async (t) => {
+    const f = await pr3Fixture(t);
+    await f.enable();
+    const mutate = async (dir) => {
+      if (field === "dom") {
+        const file = join(dir, "dom.html");
+        await writeFile(file, (await readFile(file, "utf8")).replace('id="root"', 'id="other"'));
+      } else if (field === "pixels") {
+        const file = join(dir, "view.png");
+        const png = PNG.sync.read(await readFile(file));
+        png.data[4] = 25;
+        await writeFile(file, PNG.sync.write(png));
+      } else {
+        const file = join(dir, "manifest.json");
+        const manifest = JSON.parse(await readFile(file));
+        manifest.cases[0].geometry[0][3]++;
+        await writeFile(file, JSON.stringify(manifest));
+      }
+    };
+    await mutate(f.candidate);
+    await assert.rejects(f.comparePr3(), /Unapproved selector\/geometry\/pixel delta/);
+    await mutate(f.baseline);
+    await assert.rejects(f.comparePr3(), /Frozen baseline (?:bytes )?changed/);
+  });
+}
+
+for (const field of ["head", "response", "clientHead"]) {
+  test(`PR3 real comparison checks publication stripping and other metadata in ${field}`, async (t) => {
+    const f = await pr3Fixture(t);
+    await f.enable();
+    await f.publish();
+    assert.equal((await f.comparePr3({ pr3Published: true })).status, "MATCH");
+    await assert.rejects(f.comparePr3(), /Wrong publication cluster count/);
+    const file = join(f.candidate, f.manifest.cases[0].files[field]);
+    const published = await readFile(file, "utf8");
+    await writeFile(file, f.original[field]);
+    await assert.rejects(f.comparePr3({ pr3Published: true }), /Wrong publication cluster count/);
+    await writeFile(file, published.replace('"inLanguage":"vi"', '"inLanguage":"vi","extra":true'));
+    const result = await f.comparePr3({ pr3Published: true });
+    assert.equal(result.status, "DIFFERENT");
+    assert(result.cases[0].differences.includes(field));
+  });
+}
+
+test("PR3 real comparison rejects added assets and reordered head nodes even with an enabled selector", async (t) => {
+  const f = await pr3Fixture(t);
+  await f.enable();
+  for (const field of ["head", "clientHead"]) {
+    const file = join(f.candidate, f.manifest.cases[0].files[field]);
+    await writeFile(
+      file,
+      f.original[field].replace(
+        "</head>",
+        '<script type="module" src="/assets/extra-12345678.js"></script></head>',
+      ),
+    );
+    let result = await f.comparePr3();
+    assert.equal(result.status, "DIFFERENT");
+    assert.equal(result.cases[0].assetChanges[field].added.length, 1);
+    await writeFile(
+      file,
+      f.original[field].replace(/(<title[^>]*>VI<\/title>)(<link[^>]+>)/, "$2$1"),
+    );
+    result = await f.comparePr3();
+    assert.equal(result.status, "DIFFERENT");
+    assert(result.cases[0].differences.includes(field));
+    await writeFile(file, f.original[field]);
+  }
+});
+
+test("PR3 real comparison rejects a published cluster on an independently ineligible path", async (t) => {
+  const f = await pr3Fixture(t, { eligible: false });
+  assert.equal((await f.comparePr3({ pr3Published: true })).status, "MATCH");
+  await f.publish();
+  await assert.rejects(f.comparePr3({ pr3Published: true }), /Wrong publication cluster count/);
+});
+
+for (const [name, mutate] of [
+  [
+    "duplicate",
+    (html) =>
+      html
+        .replace('hreflang="en"', 'hreflang="en"')
+        .replace(
+          "</head>",
+          '<link rel="alternate" hreflang="en" href="https://example.test/en"></head>',
+        ),
+  ],
+  [
+    "foreign origin",
+    (html) => html.replace('href="https://example.test/en"', 'href="https://other.test/en"'),
+  ],
+  ["extra attributes", (html) => html.replace('hreflang="en"', 'hreflang="en" title="extra"')],
+  [
+    "wrong order",
+    (html) =>
+      html.replace(
+        /(<link[^>]*rel="alternate"[^>]*>)(\n?)(<link[^>]*rel="alternate"[^>]*>)/,
+        "$3$2$1",
+      ),
+  ],
+  [
+    "wrong placement",
+    (html) => {
+      const links = html.match(/\n?<link[^>]*rel="alternate"[^>]*>/g).join("");
+      return html
+        .replace(/\n?<link[^>]*rel="alternate"[^>]*>/g, "")
+        .replace("</head>", links + "</head>");
+    },
+  ],
+  ["serialization whitespace", (html) => html.replace(/(<link[^>]*rel="alternate"[^>]*>)/, "$1 ")],
+]) {
+  test(`PR3 real comparison rejects publication ${name} in both serializers`, async (t) => {
+    for (const field of ["head", "clientHead"]) {
+      const f = await pr3Fixture(t);
+      await f.publish();
+      const file = join(f.candidate, f.manifest.cases[0].files[field]);
+      const before = await readFile(file, "utf8");
+      const changed = mutate(before);
+      assert.notEqual(changed, before);
+      await writeFile(file, changed);
+      await assert.rejects(
+        f.comparePr3({ pr3Published: true }),
+        /Wrong publication cluster count|Alternate placement\/bytes changed/,
+      );
+    }
+  });
+}
+
+for (const path of ["/blog", "/blog?page=2", "/blog#x"]) {
+  test(`PR3 real comparison forbids blog discovery even with a bad eligibility declaration: ${path}`, async (t) => {
+    const f = await pr3Fixture(t, { path });
+    assert.equal((await f.comparePr3({ pr3Published: true })).status, "MATCH");
+    await f.publish();
+    await assert.rejects(f.comparePr3({ pr3Published: true }), /Wrong publication cluster count/);
+  });
+}
+
+test("PR3 real comparison identifies missing, unequal and wrong-mode pause margins", async (t) => {
+  const f = await pr3Fixture(t);
+  for (const margin of [undefined, 100]) {
+    const changed = { ...f.manifest, pauseMarginMs: margin };
+    await writeFile(join(f.candidate, "manifest.json"), JSON.stringify(changed));
+    await assert.rejects(f.comparePr3(), /pause margin/i);
+  }
+  for (const dir of [f.baseline, f.candidate])
+    await writeFile(
+      join(dir, "manifest.json"),
+      JSON.stringify({ ...f.manifest, pauseMarginMs: 100 }),
+    );
+  await assert.rejects(f.comparePr3(), /pause margin/i);
+});
+
+test("PR3 real comparison requires the error-control capture to use the same pause margin", async (t) => {
+  const f = await pr3Fixture(t);
+  const control = join(f.baseline, "../control");
+  await cp(f.baseline, control, { recursive: true });
+  await writeFile(
+    join(control, "manifest.json"),
+    JSON.stringify({ ...f.manifest, pauseMarginMs: 100 }),
+  );
+  await assert.rejects(f.comparePr3({ baselineErrorsDir: control }), /pause margin/i);
 });
 
 test("paired geometry is an exact identity gate and remains visible in evidence", async (t) => {
@@ -343,6 +554,105 @@ test("only hashed filenames normalize; removals require exact declared tags", as
     "MATCH",
   );
 });
+
+async function pr3Fixture(t, { eligible = true, path = "/" } = {}) {
+  const f = await fixture(t);
+  const sha = (value) => createHash("sha256").update(value).digest("hex");
+  const origin = "https://example.test";
+  const canonical = `<link data-seo="ssr" rel="canonical" href="${origin}${path}">`;
+  const clientCanonical = canonical.replace(' data-seo="ssr"', "");
+  const row =
+    '<div role="option" aria-selected="false" class="row text-muted-foreground opacity-60"><div><svg></svg><span>English</span></div><span>Soon</span></div>';
+  const enabledRow =
+    '<button type="button" role="option" aria-selected="false" class="row text-muted-foreground w-full text-left"><div><svg></svg><span>English</span></div></button>';
+  const head = `<head><title data-seo="ssr">VI</title>${canonical}\n<meta name="description" content="VI"><script type="application/ld+json">{"@type":"WebPage","inLanguage":"vi"}</script><script type="module" src="/assets/main-12345678.js"></script></head>`;
+  const dom = `<div id="root"><script type="application/ld+json">{"@type":"WebPage","inLanguage":"vi"}</script><header><div role="option" aria-selected="true">Vietnamese</div>${row}</header><main class="page"><a href="/products">VI body</a><img src="/a.webp" alt="A"><script>setTimeout(()=>{},5500)</script></main></div>`;
+  const original = {
+    head,
+    clientHead: head.replaceAll(' data-seo="ssr"', "").replaceAll("\n", ""),
+    response: `<!doctype html><html lang="vi">${head}<body><div id="root"></div></body></html>`,
+    dom,
+  };
+  const geometry = [
+    ["DIV#root", 0, 0, 412, 823],
+    ["English", 0, 600, 380, 40],
+  ];
+  const enabledGeometry = [
+    ["DIV#root", 0, 0, 412, 823],
+    ["English", 0, 600, 380, 44],
+  ];
+  const enabledPng = new PNG({ width: 2, height: 2 });
+  enabledPng.data.fill(255);
+  enabledPng.data[0] = 0;
+  const enabledPixels = PNG.sync.write(enabledPng);
+  const enabledDom = dom.replace(row, enabledRow);
+  f.manifest.sourceSha = "35158f94d09f97bdb15a02829b3c1f1c10dc50a0";
+  f.manifest.pauseMarginMs = 1000;
+  const entry = f.manifest.cases[0];
+  entry.path = path;
+  entry.key = `${path}:mobile:initial`;
+  entry.geometry = geometry;
+  entry.files.clientHead = "client-head.html";
+  const pin = {
+    sourceSha: f.manifest.sourceSha,
+    origin,
+    environment: structuredClone(f.manifest.environment),
+    eligiblePaths: eligible ? [path] : [],
+    cases: [
+      {
+        key: entry.key,
+        viewport: structuredClone(entry.viewport),
+        files: Object.fromEntries(
+          Object.entries(original).map(([key, value]) => [key, sha(value)]),
+        ),
+        original: {
+          dom: sha(dom),
+          geometry: sha(JSON.stringify(geometry)),
+          pixels: sha(PNG.sync.write(f.pixel)),
+        },
+        enabled: {
+          dom: sha(enabledDom),
+          geometry: sha(JSON.stringify(enabledGeometry)),
+          pixels: sha(enabledPixels),
+        },
+      },
+    ],
+  };
+  for (const dir of [f.baseline, f.candidate]) {
+    await writeFile(join(dir, "manifest.json"), JSON.stringify(f.manifest));
+    for (const [field, text] of Object.entries(original))
+      await writeFile(join(dir, entry.files[field]), text);
+  }
+  return {
+    ...f,
+    original,
+    comparePr3: (options = {}) => f.compare({ approvedPr3: true, pr3Baseline: pin, ...options }),
+    async enable() {
+      const manifest = structuredClone(f.manifest);
+      manifest.cases[0].geometry = enabledGeometry;
+      await writeFile(join(f.candidate, "manifest.json"), JSON.stringify(manifest));
+      await writeFile(join(f.candidate, "dom.html"), enabledDom);
+      await writeFile(join(f.candidate, "view.png"), enabledPixels);
+    },
+    async publish() {
+      for (const field of ["response", "head", "clientHead"]) {
+        const server = field !== "clientHead";
+        const separator = server ? "\n" : "";
+        const cluster = ["vi", "en", "x-default"]
+          .map(
+            (locale) =>
+              `<link${server ? ' data-seo="ssr"' : ""} rel="alternate" hreflang="${locale}" href="${origin}${locale === "en" ? "/en" + (path === "/" ? "" : path) : path}">`,
+          )
+          .join(separator);
+        const boundary = server ? canonical : clientCanonical;
+        await writeFile(
+          join(f.candidate, entry.files[field]),
+          original[field].replace(boundary, boundary + separator + cluster),
+        );
+      }
+    },
+  };
+}
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "i18n-comparator-"));

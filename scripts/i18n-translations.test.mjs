@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { eligiblePaths } from "../tests/fixtures/i18n-translations/publication.mjs";
 
 const gate = await import("../tests/fixtures/i18n-translations/delta.mjs").catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
@@ -37,6 +38,7 @@ test("merged-main controls and both exact selector references are immutable", ()
     ['{"width":1440,"height":1000}', '{"width":412,"height":823}'],
   );
   assert.equal(frozen.eligiblePaths.length, 8);
+  assert.deepEqual(frozen.eligiblePaths, eligiblePaths);
   assert(!frozen.eligiblePaths.some((path) => path.startsWith("/blog")));
   const selectors = frozen.cases.filter(({ enabled }) => enabled);
   assert.deepEqual(
@@ -159,6 +161,27 @@ test("missing, withheld, unready, blog and foreign discovery fail closed", () =>
       }),
     );
 });
+
+for (const path of [
+  "/blog?page=2",
+  "/blog#x",
+  "/blog/?page=2#x",
+  "/blog/story?ref=x",
+  "/blog/story#x",
+]) {
+  test(`query/hash blog paths never acquire a publication cluster: ${path}`, () => {
+    const before = head.replaceAll("/about", path);
+    const after = published.replaceAll("/about", path);
+    assert.equal(
+      gate.withoutPublication(before, { origin, path, published: true, eligible: true }),
+      before,
+    );
+    assert.throws(
+      () => gate.withoutPublication(after, { origin, path, published: true, eligible: true }),
+      /Wrong publication cluster count/,
+    );
+  });
+}
 
 test("server marker and newline serialization are pinned independently", () => {
   assert.equal(typeof gate.withoutPublication, "function");
