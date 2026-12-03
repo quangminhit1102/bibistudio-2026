@@ -155,10 +155,11 @@ console.log("dictionary", Object.keys(en).length, "empty", Object.values(en).fil
 
 ## Task 8: Select Type/Collection DB Copy and Localize Site-Owned Catalogue Text
 
-**Files:** `src/lib/catalogue-taxonomy.ts`, type/listing/collection UI callers, `src/lib/catalogue-attributes.ts`, `site/catalogue.config.ts` and site-owned dictionary keys if needed; `src/lib/catalogue-taxonomy.test.ts`, catalogue attribute/contract tests and site tests. Extend shared config types/blank fixture only if existing localized contracts cannot represent the needed values.
+**Files:** `src/lib/catalogue-taxonomy.ts`, type/listing/collection UI callers, `src/lib/catalogue-attributes.ts`, `site/catalogue.config.ts`, `src/data/catalogue.ts` (EN seed spellings only) and site-owned dictionary keys if needed; `src/lib/catalogue-taxonomy.test.ts`, catalogue attribute/contract tests and site tests. Extend shared config types/blank fixture only if existing localized contracts cannot represent the needed values.
 
 - [ ] **RED:** type name/plural/tagline, collection name/tagline/intro, grouping labels and accessibility text select EN independently; empty EN uses VI, unknown taxonomy stays identifiable, hidden records stay hidden. Cover bundled fallback, API updates and locale transitions without stale labels.
 - [ ] **Implement:** reuse the selector from Task 7. Audit `collectionPages` theme labels and the motivation quote, which are currently VI literals; localize these through site-owned data/dictionary without changing VI bytes, order, markup or grouping keys. Do not put BiBi prose into core.
+- [ ] **Editorial:** normalize the bundled EN seed in `src/data/catalogue.ts` to US English (`flavours` → `flavors`, `travellers` → `travelers`, `colours` → `colors`, and other British spellings). Preserve every VI value, proper name and factual field; do this in Task 8, not the earlier page-copy tasks.
 - [ ] **GREEN/review:** taxonomy/attribute/contract tests, one-locale blank tests and VI identity. Review representative type and collection screens at both widths.
 - [ ] **Acceptance/commit:** no accidental VI-only catalogue chrome on English screens, apart from deliberate per-field missing-data fallback. `feat(i18n): localize taxonomy and collection storytelling`.
 

@@ -191,7 +191,9 @@ describe("English Home copy", () => {
       expect(hero.querySelectorAll("br")).toHaveLength(2);
       expect(hero.querySelector("em")).toHaveTextContent("made to touch");
       expect(
-        view.getByText("Notebooks, cards, and writing paper — a little inspiration from Vietnam."),
+        view.getByText(
+          "Notebooks, cards, and writing paper — small paper goods inspired by Vietnam.",
+        ),
       ).toBeTruthy();
       expect(view.getByRole("link", { name: "Explore collections" })).toHaveAttribute(
         "href",
@@ -208,7 +210,7 @@ describe("English Home copy", () => {
         expect(view.getByRole("heading", { name: label })).toBeTruthy();
       const story = view.getByRole("heading", { name: /Vietnam,.*one page at a time\./ });
       expect(story.querySelector("em")).toHaveTextContent("one page at a time.");
-      expect(view.getByRole("link", { name: "Explore Khám phá Việt Nam" })).toHaveAttribute(
+      expect(view.getByRole("link", { name: "Explore Vietnam" })).toHaveAttribute(
         "href",
         "/en/collections/explore-vietnam",
       );
