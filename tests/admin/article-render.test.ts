@@ -17,6 +17,16 @@ it.each(cases)("retains exact baseline article HTML and TOC: $name", (fixture) =
 });
 
 describe("public article rendering", () => {
+  it.each(["javascript:alert(1)", "//evil.test", "/\\evil.test", "tel:123", "#fragment"])(
+    "keeps the sanitized original when a mapper returns unsafe %s",
+    (mapped) => {
+      const raw = JSON.stringify({
+        format: "html-v1",
+        html: '<a href="/about" target="_blank">About</a>',
+      });
+      expect(renderArticle(raw, () => mapped)).toEqual(renderArticle(raw));
+    },
+  );
   it.each([
     ["/", "/en"],
     ["/products", "/en/products"],

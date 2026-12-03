@@ -8,7 +8,7 @@
 
 ## Scope and reconciliation
 
-The 968 rows comprise:
+The 969 rows comprise:
 
 | Source                                                                               | Rows |
 | ------------------------------------------------------------------------------------ | ---: |
@@ -17,7 +17,7 @@ The 968 rows comprise:
 | 6 types × name/plural/tagline                                                        |   18 |
 | 7 collections × name/tagline/intro                                                   |   21 |
 | Catalogue attribute labels, option labels/notes, collection themes and quote         |   31 |
-| Every site-config string: translated public copy, shared literals and legal identity |   53 |
+| Every site-config string: translated public copy, shared literals and legal identity |   54 |
 
 Vietnamese food themes remain unchanged proper names. Blog seed records have no EN fields and are not included as invented translation gaps. New English seed fields and untranslated site-config strings are discovered rather than silently skipped; count changes require reconciliation in the test and this guide. Public description, image alts and place name have site-owned English values. Company legal name and registered address appear only on Vietnamese admin sales documents and are explicitly marked intentionally VI-only, not silently omitted or given an invented legal translation. URLs, identifiers, channel names and brand names are shared literals.
 

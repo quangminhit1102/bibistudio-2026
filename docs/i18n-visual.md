@@ -7,6 +7,13 @@ pins merged main `35158f9`. Use `--approved-pr3 true` for its opt-in capture and
 comparison; the PR2 mode and fixtures below are unchanged. Task 1 establishes
 the contract only: it does not enable the switcher or publish English.
 
+Task 11 enables deliberate switching; Task 11a enables BiBi's client-only first-visit
+detection without changing SEO publication. Visual control and candidate contexts
+must pin `locale: "vi-VN"` (the harness already does so); captures now record
+`environment.browserLocale` in their manifest. Do not simulate a human English
+browser in the VI baseline harness or change its storage midway through a capture.
+Only the isolated i18n E2E human-visit fixtures override `navigator.webdriver`.
+
 ## PR 2 final acceptance
 
 Capture fresh main and candidate runs for all ten `SEO_ROUTES`, both 412×823 and

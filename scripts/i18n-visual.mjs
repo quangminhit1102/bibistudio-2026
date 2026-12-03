@@ -542,6 +542,7 @@ export async function capture({
     fixture,
     fontFixture: { manifest: resolve(fontManifest), sha256: fontFixture.sha256 },
     environment: {
+      browserLocale: "vi-VN",
       fixtureIdentity: fixture.fixtureIdentity,
       mediaIdentity: fixture.mediaIdentity,
       chromeSha256: hash(await readFile(chromium.executablePath())),

@@ -101,23 +101,25 @@ function normalizeProviderPreloads(before, html) {
       return html;
     const original = raw(before, old[0]);
     const originalHref = old[0].getAttribute("href");
-    const nodes = [["i18next", "public-path"], ["preload-helper"], ["site"]].map((names) => {
-      const matches = [...after.head.querySelectorAll(selector)].filter((node) =>
-        names.some((name) => node.getAttribute("href")?.startsWith(`/assets/${name}-`)),
-      );
-      assert.equal(matches.length, 1, `Expected exactly one ${names.join("/")} preload`);
-      const href = matches[0].getAttribute("href");
-      assert(
-        new RegExp(`^/assets/(?:${names.join("|")})-[A-Za-z0-9_-]{8}\\.js$`).test(href),
-        "Invalid provider preload asset",
-      );
-      assert.equal(
-        raw(after, matches[0]),
-        original.replace(originalHref, href),
-        "Changed provider preload attributes",
-      );
-      return matches[0];
-    });
+    const nodes = [["i18next", "public-path", "locale-path"], ["preload-helper"], ["site"]].map(
+      (names) => {
+        const matches = [...after.head.querySelectorAll(selector)].filter((node) =>
+          names.some((name) => node.getAttribute("href")?.startsWith(`/assets/${name}-`)),
+        );
+        assert.equal(matches.length, 1, `Expected exactly one ${names.join("/")} preload`);
+        const href = matches[0].getAttribute("href");
+        assert(
+          new RegExp(`^/assets/(?:${names.join("|")})-[A-Za-z0-9_-]{8}\\.js$`).test(href),
+          "Invalid provider preload asset",
+        );
+        assert.equal(
+          raw(after, matches[0]),
+          original.replace(originalHref, href),
+          "Changed provider preload attributes",
+        );
+        return matches[0];
+      },
+    );
     const start = after.dom.nodeLocation(nodes[0]).startOffset;
     const end = after.dom.nodeLocation(nodes[2]).endOffset;
     assert.equal(

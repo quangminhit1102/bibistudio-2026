@@ -66,8 +66,8 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
   assert.equal(rows.filter((row) => row.key.startsWith("productTypes/")).length, 6 * 3);
   assert.equal(rows.filter((row) => row.key.startsWith("productCategories/")).length, 7 * 3);
   assert.equal(rows.filter((row) => row.source === "site/catalogue.config.ts").length, 31);
-  assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 53);
-  assert.equal(rows.length, 968);
+  assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 54);
+  assert.equal(rows.length, 969);
   assert.equal(rows.filter((row) => row.status.startsWith("derived-seo")).length, 148);
   assert.equal(rows.filter((row) => row.status === "factual-unknown").length, 148);
   assert.ok(rows.some((row) => row.en === "Everyday life" && row.vi === "Đời thường"));
@@ -200,7 +200,7 @@ test("SEO source labels follow runtime description-before-summary precedence wit
 
 test("checked-in Markdown, CSV and digest receipt are in sync with the current inputs", async () => {
   const receipt = await checkTables({ directory: root, outDir: join(root, "docs/i18n-review") });
-  assert.equal(receipt.rows, 968);
+  assert.equal(receipt.rows, 969);
   assert.equal(receipt.approval, "pending Minh review");
 });
 

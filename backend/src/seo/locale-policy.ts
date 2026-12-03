@@ -1,6 +1,7 @@
 import { resolveFoundationPath } from "./foundation-locale";
+import { staticLocaleReady } from "./content-readiness";
 import { SEO_OG_LOCALES, STATIC_SEO_KEYS, seoOrigin, seoPageUrl } from "./model";
-import type { SeoSite, SeoPage, SeoLocaleDecision, StaticPath } from "./model";
+import type { SeoSite, SeoPage, SeoLocaleDecision } from "./model";
 
 export type { SeoLocaleDecision } from "./model";
 
@@ -31,7 +32,7 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
     if (["home", "products", "collections", "about", "contact"].includes(page.kind))
       return (
         Object.hasOwn(STATIC_SEO_KEYS, path) &&
-        site.localePublication?.readyStaticPaths[value]?.includes(path as StaticPath) === true
+        staticLocaleReady(site.localePublication, path, value)
       );
     return value === "en" && page.enContentAvailable === true;
   };

@@ -60,6 +60,17 @@ before(async (t) => {
   );
   const site = await writeSeoSite({ siteDir: "site", outputFile: join(dir, "seo-site.json") });
   const shell = await readFile(join(dir, "index.html"), "utf8");
+  const provider = [
+    ...shell.matchAll(
+      /href="(\/assets\/(?:i18next|public-path|locale-path)-[A-Za-z0-9_-]{8}\.js)"/g,
+    ),
+  ];
+  assert.equal(provider.length, 1, "Expected exactly one provider chunk");
+  assert.match(
+    await readFile(join(dir, provider[0][1]), "utf8"),
+    /i18next v\d/,
+    "Provider chunk must contain i18next",
+  );
   const { localeVariants, localePublication, ...legacy } = site;
   assert.deepEqual(legacy, baseline.site, "Current built VI SEO snapshot changed");
   assert.deepEqual(localeVariants.vi.staticPages, baseline.site.staticPages);

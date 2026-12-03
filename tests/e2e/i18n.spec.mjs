@@ -67,10 +67,12 @@ test(
           .filter((url) => [resourcePath("vi"), resourcePath("en")].includes(new URL(url).pathname))
           .map((url) => (new URL(url).pathname === resourcePath("vi") ? "vi" : "en"));
       browser = await chromium.launch({ headless: true });
-      async function pageAt(path, { mobile = false, configure } = {}) {
+      async function pageAt(path, { mobile = false, configure, locale = "vi-VN", userAgent } = {}) {
         const context = await browser.newContext({
           viewport: mobile ? { width: 412, height: 823 } : { width: 1440, height: 1000 },
           serviceWorkers: "block",
+          locale,
+          ...(userAgent ? { userAgent } : {}),
         });
         cleanup.push(() => context.close());
         await context.route("**/*", (route) =>
@@ -162,6 +164,287 @@ test(
             window.__TSR_ROUTER__.navigate({ to: `/{-$locale}/${to}`, params: { locale } }),
           { locale, to },
         );
+
+      const human = async (_context, page) => {
+        await page.addInitScript(() => {
+          Object.defineProperty(navigator, "webdriver", { get: () => false });
+          new MutationObserver(() => {
+            if (
+              location.pathname === "/about" &&
+              window.__TSR_ROUTER__ &&
+              document.getElementById("root")?.childNodes.length
+            )
+              sessionStorage.setItem("i18n.viMounted", "yes");
+          }).observe(document, { childList: true, subtree: true });
+        });
+      };
+      await t.test(
+        "en-US first visit replaces to the ready counterpart before VI mounts, preserves query/hash, and remembers explicit VI",
+        async () => {
+          const state = await pageAt("/about?campaign=%2F#story", {
+            locale: "en-US",
+            configure: human,
+          });
+          const { page } = state;
+          await committed(page, "en", "/en/about");
+          assert.equal(
+            new URL(page.url()).search + new URL(page.url()).hash,
+            "?campaign=%2F#story",
+          );
+          assert.equal(await page.evaluate(() => sessionStorage.getItem("i18n.viMounted")), null);
+          assert.deepEqual(localeRequests(state.requests), ["en"]);
+          await page
+            .getByRole("button", { name: messages.en["language.enShort"], exact: true })
+            .click();
+          await page
+            .getByRole("option", { name: new RegExp(messages.en["language.vietnamese"]) })
+            .press("Enter");
+          await committed(page, "vi", "/about");
+          assert.equal(
+            new URL(page.url()).search + new URL(page.url()).hash,
+            "?campaign=%2F#story",
+          );
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "vi",
+          );
+          await page.reload();
+          await committed(page, "vi", "/about");
+          await page.goto(server.baseUrl + "/contact");
+          await committed(page, "vi", "/contact");
+          await state.context.close();
+        },
+      );
+      await t.test(
+        "vi-VN stays, direct EN arrival records preference, and webdriver skips detection",
+        async () => {
+          const viState = await pageAt("/about", { configure: human });
+          await committed(viState.page, "vi", "/about");
+          assert.equal(
+            await viState.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "vi",
+          );
+          assert.deepEqual(localeRequests(viState.requests), ["vi"]);
+          await viState.context.close();
+          const direct = await pageAt("/en/about", { locale: "en-US", configure: human });
+          await committed(direct.page, "en", "/en/about");
+          assert.equal(
+            await direct.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "en",
+          );
+          await direct.context.close();
+          const automated = await pageAt("/about", { locale: "en-US" });
+          await committed(automated.page, "vi", "/about");
+          assert.equal(
+            await automated.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await automated.context.close();
+        },
+      );
+      for (const userAgent of [
+        "Googlebot",
+        "Bingbot",
+        "BingPreview",
+        "Google-InspectionTool",
+        "AdsBot-Google",
+        "Storebot",
+        "GoogleOther",
+        "Applebot",
+        "DuckDuckBot",
+        "Baiduspider",
+        "YandexBot",
+        "crawler",
+        "spider",
+        "Lighthouse",
+        "PageSpeed",
+        "Chrome-Lighthouse",
+        "facebookexternalhit",
+        "Facebot",
+        "Twitterbot",
+        "Slackbot",
+        "Discordbot",
+        "TelegramBot",
+        "LinkedInBot",
+        "Pinterestbot",
+        "WhatsApp",
+        "Zalo",
+      ]) {
+        await t.test(`${userAgent} never redirects an English-browser visit`, async () => {
+          const state = await pageAt("/about", { locale: "en-US", userAgent, configure: human });
+          await committed(state.page, "vi", "/about");
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await state.context.close();
+        });
+      }
+      for (const path of [
+        "/admin/login",
+        "/blog",
+        "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
+        "/products/does-not-exist",
+      ]) {
+        await t.test(`${path} is excluded from automatic detection`, async () => {
+          const state = await pageAt(path + "?campaign=%2F#story", {
+            locale: "en-US",
+            configure: human,
+          });
+          await state.page.waitForFunction(() => window.__TSR_ROUTER__?.state.status === "idle");
+          assert.equal(new URL(state.page.url()).pathname, path);
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await state.context.close();
+        });
+      }
+      await t.test(
+        "an unready first page stores nothing so a later ready page still redirects",
+        async () => {
+          const slug = seed.products[0].slug;
+          const state = await pageAt(`/products/${slug}`, {
+            locale: "en-US",
+            configure: async (context, page) => {
+              await human(context, page);
+              await context.route(`**/api/public/products/${slug}`, async (route) => {
+                const response = await route.fetch();
+                const value = await response.json();
+                value.description.en = "";
+                await route.fulfill({ response, json: value });
+              });
+            },
+          });
+          await committed(state.page, "vi", `/products/${slug}`);
+          assert.deepEqual(localeRequests(state.requests), ["vi"]);
+          assert.equal(
+            await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          await state.page.goto(server.baseUrl + "/about?later=ready#story");
+          await committed(state.page, "en", "/en/about");
+          assert.equal(
+            new URL(state.page.url()).search + new URL(state.page.url()).hash,
+            "?later=ready#story",
+          );
+          await state.context.close();
+        },
+      );
+      await t.test(
+        "a timed-out lookup mounts VI without storing a preference or following a late answer",
+        async () => {
+          const slug = seed.products[0].slug;
+          let release;
+          const held = new Promise((resolve) => {
+            release = resolve;
+          });
+          let requests = 0;
+          const state = await pageAt(`/products/${slug}`, {
+            locale: "en-US",
+            configure: async (context, page) => {
+              await human(context, page);
+              await context.route(`**/api/public/products/${slug}`, async (route) => {
+                if (++requests === 1) await held;
+                await route.continue();
+              });
+            },
+          });
+          try {
+            await committed(state.page, "vi", `/products/${slug}`);
+            assert.equal(
+              await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+              null,
+            );
+            const response = state.page.waitForResponse((response) =>
+              response.url().endsWith(`/api/public/products/${slug}`),
+            );
+            release();
+            await (await response).finished();
+            assert.equal(new URL(state.page.url()).pathname, `/products/${slug}`);
+            assert.equal(
+              await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+              null,
+            );
+          } finally {
+            release();
+            await state.context.close();
+          }
+        },
+      );
+      await t.test(
+        "mobile drawer switches deliberately both ways and closes after activation",
+        async () => {
+          const path = `/products/${seed.products[0].slug}`;
+          const state = await pageAt(path + "?campaign=%2F#photo", { mobile: true });
+          const { page } = state;
+          await committed(page, "vi", path);
+          await page
+            .getByRole("button", { name: messages.vi["header.openMenu"], exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: messages.vi["language.english"], exact: true })
+            .click();
+          await committed(page, "en", "/en" + path);
+          assert.equal(
+            new URL(page.url()).search + new URL(page.url()).hash,
+            "?campaign=%2F#photo",
+          );
+          assert.equal(
+            await page.getByRole("navigation", { name: messages.en["header.mobileNav"] }).count(),
+            0,
+          );
+          await page
+            .getByRole("button", { name: messages.en["header.openMenu"], exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: messages.en["language.vietnamese"], exact: true })
+            .press("Space");
+          await committed(page, "vi", path);
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "vi",
+          );
+          assert.equal(
+            new URL(page.url()).search + new URL(page.url()).hash,
+            "?campaign=%2F#photo",
+          );
+          await state.context.close();
+        },
+      );
+      if (process.env.I18N_SCREENSHOT_DIR) {
+        await mkdir(process.env.I18N_SCREENSHOT_DIR, { recursive: true });
+        for (const locale of ["vi", "en"])
+          for (const mobile of [false, true]) {
+            await t.test(`open ${locale} home switcher at ${mobile ? 412 : 1440}px`, async () => {
+              const state = await pageAt(locale === "vi" ? "/" : "/en", { mobile });
+              await committed(state.page, locale, locale === "vi" ? "/" : "/en");
+              await state.page.evaluate(() => document.fonts.ready);
+              await state.page.waitForFunction(() =>
+                [...document.querySelectorAll("h1 .animate-word")].every((word) =>
+                  word.getAnimations().every((animation) => animation.playState === "finished"),
+                ),
+              );
+              await state.page
+                .getByRole("button", {
+                  name: messages[locale][mobile ? "header.openMenu" : `language.${locale}Short`],
+                  exact: true,
+                })
+                .click();
+              await state.page
+                .getByText(messages[locale]["language.english"], { exact: true })
+                .last()
+                .waitFor({ state: "visible" });
+              await state.page.screenshot({
+                path: join(
+                  process.env.I18N_SCREENSHOT_DIR,
+                  `${locale}-home-open-${mobile ? 412 : 1440}.png`,
+                ),
+              });
+              await state.context.close();
+            });
+          }
+      }
 
       await t.test(
         "EN blog retains VI metadata and document language after hydration and navigation",
@@ -346,7 +629,10 @@ test(
           assert.deepEqual(localeRequests(state.requests), ["vi"]);
           await english.press("Enter");
           await committed(page, "en", "/en/about");
-          assert.equal(await page.evaluate(() => localStorage.getItem("site.locale.preference")), "en");
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            "en",
+          );
           await page.locator('header nav a[href="/en/contact"]').first().click();
           await committed(page, "en", "/en/contact");
           await page.goBack();

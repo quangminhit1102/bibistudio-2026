@@ -1,6 +1,6 @@
 import { site } from "@/platform/site";
 import type { SiteConfig } from "@/platform/site-contract";
-import { isPublicPagePath } from "../../backend/src/seo/public-path";
+import { isPublicPagePath, prefixPublicLocalePath } from "../../backend/src/seo/public-path";
 
 export function resolveLocale(
   param: string | undefined,
@@ -36,9 +36,12 @@ export type LocalizedDestination = {
   };
 }[PublicTo];
 
-function localeParam(locale: string): string | undefined {
-  if (!site.locales.includes(locale)) throw new Error(`Unsupported locale: ${locale}`);
-  return locale === site.defaultLocale ? undefined : locale;
+function localeParam(
+  locale: string,
+  config: Pick<SiteConfig, "defaultLocale" | "locales"> = site,
+): string | undefined {
+  if (!config.locales.includes(locale)) throw new Error(`Unsupported locale: ${locale}`);
+  return locale === config.defaultLocale ? undefined : locale;
 }
 
 export function publicLinkOptions(
@@ -68,20 +71,23 @@ function isPublicPath(path: string): boolean {
   );
 }
 
-export function localizedHref(path: string, locale: string): string {
-  const $locale = localeParam(locale);
+export function localizedHref(
+  path: string,
+  locale: string,
+  config: Pick<SiteConfig, "defaultLocale" | "locales"> = site,
+): string {
+  const $locale = localeParam(locale, config);
   if (!path.startsWith("/") || path.startsWith("//")) return path;
   const suffixAt = path.search(/[?#]/);
   const pathname = suffixAt === -1 ? path : path.slice(0, suffixAt);
   const suffix = suffixAt === -1 ? "" : path.slice(suffixAt);
   const appPath = pathname;
   const prefix = /^\/([^/]+)(\/.*)?$/.exec(appPath);
-  const sourceLocale = prefix ? resolveLocale(prefix[1], site) : null;
+  const sourceLocale = prefix ? resolveLocale(prefix[1], config) : null;
   const publicPath = sourceLocale ? prefix![2] || "/" : appPath;
   if (!isPublicPath(publicPath)) return path;
   if (sourceLocale === locale || (!sourceLocale && $locale === undefined)) return path;
-  const localizedPath = $locale ? `/${$locale}${publicPath === "/" ? "" : publicPath}` : publicPath;
-  return localizedPath + suffix;
+  return prefixPublicLocalePath(publicPath + suffix, locale, config.defaultLocale);
 }
 
 export function articleHref(path: string, locale: string): string {

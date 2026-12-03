@@ -135,7 +135,9 @@ export function collectRows({ vi, en, catalogue, site, seed }) {
         if (own(value, `${field}Translations`)) continue;
         const legalIdentity = /^company\/(?:legalName|address)$/.test(path);
         const shared =
-          /^(?:name|shortName|tagline|url|defaultLocale|admin\/title)$/.test(path) ||
+          /^(?:name|shortName|tagline|url|defaultLocale|admin\/title|i18n\/autoDetect\/fallbackLocale)$/.test(
+            path,
+          ) ||
           /(?:^|\/)(?:href|url|logo|query|phone|phoneDisplay|phoneInternational|email|id|label|display|titleSuffix)$/.test(
             path,
           );

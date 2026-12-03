@@ -1,4 +1,4 @@
-import { readRichContent } from "@/features/admin/content/rich-content";
+import { readRichContent, safeLink } from "@/features/admin/content/rich-content";
 
 // Client-side rendering of a blog post's `html-v1` envelope. `readRichContent` unwraps the
 // envelope and sanitizes via DOMPurify (the same sanitize path the admin editor uses). The
@@ -36,7 +36,8 @@ export function renderArticle(raw: string, mapHref?: (href: string) => string): 
   if (mapHref) {
     for (const anchor of host.querySelectorAll("a[href]")) {
       const href = anchor.getAttribute("href")!;
-      anchor.setAttribute("href", mapHref(href));
+      const mapped = mapHref(href);
+      if (safeLink(mapped)) anchor.setAttribute("href", mapped);
     }
   }
   for (const img of host.querySelectorAll("img")) {

@@ -49,6 +49,7 @@ export type SiteConfig = {
   url: string;
   locales: string[];
   defaultLocale: string;
+  i18n?: { autoDetect?: { enabled: boolean; fallbackLocale: string } };
   contact: {
     phone: string;
     phoneDisplay: string;
@@ -135,6 +136,9 @@ export function defineSite(config: SiteConfig): SiteConfig {
   if (!config.locales.includes(config.defaultLocale))
     fail("defaultLocale", "must be one of locales");
   indexableLocalesFor(config);
+  const detection = config.i18n?.autoDetect;
+  if (detection && !config.locales.includes(detection.fallbackLocale))
+    fail("i18n.autoDetect.fallbackLocale", "must be one of locales");
   return deepFreeze(structuredClone({ ...config, url: origin(config.url) }));
 }
 

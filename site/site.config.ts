@@ -7,6 +7,7 @@ export default defineSite({
   url: "https://bibistudio.vn",
   locales: ["vi", "en"],
   defaultLocale: "vi",
+  i18n: { autoDetect: { enabled: true, fallbackLocale: "en" } },
   // Verified BiBi Studio contact channels (reused from the existing site — do not invent new ones).
   contact: {
     phone: "0392969000",

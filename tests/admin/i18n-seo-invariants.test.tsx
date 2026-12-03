@@ -44,26 +44,29 @@ const currentSite = makeSeoSite(
 );
 
 describe("immutable PR2 Vietnamese SEO control", () => {
-  it("accepts only the verified public-path provider alias with exact preload slots", () => {
-    const alias = providerShell.replace(
-      "/assets/i18next-ABCDEFGH.js",
-      "/assets/public-path-ABCDEFGH.js",
-    );
-    assertViIdentity(baseline.shell, alias, providerAssets);
-    for (const changed of [
-      alias.replace("public-path-ABCDEFGH", "unrelated-ABCDEFGH"),
-      alias.replace("public-path-ABCDEFGH", "public-path-short"),
-      alias.replace('crossorigin href="/assets/public-path', 'href="/assets/public-path'),
-      alias.replace("public-path-ABCDEFGH.js", "site-ABCDEFGH.js"),
-      alias.replace("preload-helper-ABCDEFGH.js", "i18next-ABCDEFGH.js"),
-      alias.replace(
-        newProviderPreloads.split("\n    ")[1],
-        newProviderPreloads.split("\n    ")[1] +
-          '\n    <link rel="modulepreload" crossorigin href="/assets/i18next-ABCDEFGH.js">',
-      ),
-    ])
-      expect(() => assertViIdentity(baseline.shell, changed, providerAssets)).toThrow();
-  });
+  it.each(["public-path", "locale-path"])(
+    "accepts only the verified %s provider alias with exact preload slots",
+    (name) => {
+      const alias = providerShell.replace(
+        "/assets/i18next-ABCDEFGH.js",
+        `/assets/${name}-ABCDEFGH.js`,
+      );
+      assertViIdentity(baseline.shell, alias, providerAssets);
+      for (const changed of [
+        alias.replace(`${name}-ABCDEFGH`, "unrelated-ABCDEFGH"),
+        alias.replace(`${name}-ABCDEFGH`, `${name}-short`),
+        alias.replace(`crossorigin href="/assets/${name}`, `href="/assets/${name}`),
+        alias.replace(`${name}-ABCDEFGH.js`, "site-ABCDEFGH.js"),
+        alias.replace("preload-helper-ABCDEFGH.js", "i18next-ABCDEFGH.js"),
+        alias.replace(
+          newProviderPreloads.split("\n    ")[1],
+          newProviderPreloads.split("\n    ")[1] +
+            '\n    <link rel="modulepreload" crossorigin href="/assets/i18next-ABCDEFGH.js">',
+        ),
+      ])
+        expect(() => assertViIdentity(baseline.shell, changed, providerAssets)).toThrow();
+    },
+  );
   it("accepts real React client-head serialization without relaxing server marker/newline rules", () => {
     const initialHead = document.head.innerHTML;
     const client = (published: boolean) => {

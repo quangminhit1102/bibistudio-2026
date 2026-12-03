@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `e39372f26c534a1207615082f2b647487347115d`. 968 rows. **Pending Minh review — not approved.**
+Source base SHA: `3cebaf9b649b739e762c667eae19446c5efa7a55`. 969 rows. **Pending Minh review — not approved.**
 
 Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; the derived title suffix/description formatting is not duplicated here. Blog has no seed EN fields and remains VI-only. This export neither proposes backfill nor changes publication eligibility.
 
@@ -958,6 +958,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/site.config.ts | contact/social/zalo/label | Zalo | Zalo | shared-literal |
 | site/site.config.ts | defaultLocale | vi | vi | shared-literal |
 | site/site.config.ts | fonts/0/href | https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap | https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap | shared-literal |
+| site/site.config.ts | i18n/autoDetect/fallbackLocale | en | en | shared-literal |
 | site/site.config.ts | locales/0 | vi | vi | shared-literal |
 | site/site.config.ts | locales/1 | en | en | shared-literal |
 | site/site.config.ts | name | BiBi Studio | BiBi Studio | shared-literal |
