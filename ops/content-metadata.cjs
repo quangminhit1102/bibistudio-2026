@@ -8,8 +8,9 @@ const MIGRATION_FILES = [
   "003_content_catalogue.sql",
   "004_customers_inventory.sql",
   "005_product_seo_en.sql",
+  "006_blog_en.sql",
 ];
-/** A release carries the first one to five migrations, never a gap or another name. */
+/** A release carries the first one to six migrations, never a gap or another name. */
 const knownFiles = (names) =>
   names.length > 0 && names.join(",") === MIGRATION_FILES.slice(0, names.length).join(",");
 function validateContentMetadata(data) {

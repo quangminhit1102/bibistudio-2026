@@ -25,6 +25,7 @@ const versionStepCounts = new Map<number, number>([
   [3, 3],
   [4, 2],
   [5, 1],
+  [6, 2],
 ]);
 
 export interface ContentSchemaStatus {
@@ -53,13 +54,13 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   const names = (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort();
   if (
     names.join() !==
-    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql"
+    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql,006_blog_en.sql"
   )
     throw new Error("Unknown content migration assets");
   const files = await Promise.all(
     names.map(async (name) => ({ name, sql: await readFile(join(directory, name), "utf8") })),
   );
-  const [first, second, third, fourth, fifth] = files;
+  const [first, second, third, fourth, fifth, sixth] = files;
 
   const firstStatements = first.sql
     .split(";")
@@ -116,13 +117,24 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   )
     throw new Error("Invalid content DDL assets");
 
+  const sixthStatements = sixth.sql
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (
+    sixthStatements.length !== 2 ||
+    !/^ALTER TABLE posts\s+ADD COLUMN /.test(sixthStatements[0]) ||
+    !/^ALTER TABLE content_categories\s+ADD COLUMN /.test(sixthStatements[1])
+  )
+    throw new Error("Invalid content DDL assets");
+
   return [
     {
       version: 1,
       name: first.name,
       checksum: digest(first.sql),
       steps: tables.map((t, i) => ({ sql: firstStatements[i], target: t, create: true })),
-      verifyTargets: ["content_categories"],
+      verifyTargets: [],
     },
     {
       version: 2,
@@ -133,7 +145,7 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
         { sql: secondStatements[1], target: "posts", create: false },
         { sql: secondStatements[2], target: "media", create: true },
       ],
-      verifyTargets: ["posts", "media"],
+      verifyTargets: ["media"],
     },
     {
       version: 3,
@@ -162,6 +174,21 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
       checksum: digest(fifth.sql),
       steps: [{ sql: fifthStatements[0], target: "products", create: false, verifyFromVersion: 3 }],
       verifyTargets: ["products"],
+    },
+    {
+      version: 6,
+      name: sixth.name,
+      checksum: digest(sixth.sql),
+      steps: [
+        { sql: sixthStatements[0], target: "posts", create: false, verifyFromVersion: 2 },
+        {
+          sql: sixthStatements[1],
+          target: "content_categories",
+          create: false,
+          verifyFromVersion: 1,
+        },
+      ],
+      verifyTargets: ["posts", "content_categories"],
     },
   ];
 }

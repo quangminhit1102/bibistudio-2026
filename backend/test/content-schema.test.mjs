@@ -203,7 +203,7 @@ async function migratedWithNewerRow(t, state) {
   const schema = await import("../dist/content/schema.js");
   await schema.migrateContent(f.pool, directory);
   await f.pool.query(
-    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(6,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
+    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(7,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
     [state],
   );
   await f.pool.query("ALTER TABLE products ADD COLUMN later_column VARCHAR(10) NULL");
@@ -222,6 +222,7 @@ test("a newer complete schema version keeps the packaged release ready", async (
     "003_content_catalogue.sql",
     "004_customers_inventory.sql",
     "005_product_seo_en.sql",
+    "006_blog_en.sql",
   ]);
   await assert.rejects(f.migrateContent(f.pool, directory), /newer/i);
 });
@@ -239,7 +240,7 @@ test("a newer complete version does not hide a dirty packaged version", async (t
   assert.equal((await f.contentSchemaStatus(f.pool, directory)).state, "dirty");
 });
 
-test("a database at version 2 upgrades to version 5 and keeps its rows", async (t) => {
+test("a database at version 2 upgrades to version 6 and keeps its rows", async (t) => {
   const f = await createAuthFixture(t, { visitorHistory: false });
   const { contentSchemaStatus, migrateContent, assertContentReady } =
     await import("../dist/content/schema.js");
@@ -390,7 +391,7 @@ test("version 4 products gain empty EN SEO without changing VI, inventory, custo
   assert.deepEqual((await f.pool.query("SELECT * FROM customers"))[0], customers);
   assert.deepEqual((await f.pool.query("SELECT * FROM stock_movements"))[0], stock);
   const [complete] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
-  assert.equal(complete.length, 5);
+  assert.equal(complete.length, 6);
   assert.deepEqual(complete.slice(0, 4), history);
   assert.equal(complete[4].completed_steps, 1);
   assert.equal(complete[4].state, "complete");
@@ -477,7 +478,7 @@ test("changed fifth ledger checksum prevents migration even with explicit dirty 
   }
 });
 
-test("fifth assets reject a gap, wrong name, unknown future file and malformed ALTER before DDL", async (t) => {
+test("content assets reject a gap, wrong name, unknown future file and malformed ALTER before DDL", async (t) => {
   const f = await createDatabaseFixture(t);
   const { migrateContent } = await import("../dist/content/schema.js");
   for (const mutate of [
@@ -487,6 +488,12 @@ test("fifth assets reject a gap, wrong name, unknown future file and malformed A
     (dir) => writeFile(resolve(dir, "005_product_seo_en.sql"), ""),
     (dir) => writeFile(resolve(dir, "005_product_seo_en.sql"), "ALTER TABLE customers ADD COLUMN bad INT;"),
     (dir) => writeFile(resolve(dir, "005_product_seo_en.sql"), "ALTER TABLE products ADD COLUMN bad INT;SELECT 1;"),
+    (dir) => rm(resolve(dir, "006_blog_en.sql")),
+    (dir) => rename(resolve(dir, "006_blog_en.sql"), resolve(dir, "006_wrong.sql")),
+    (dir) => writeFile(resolve(dir, "006_blog_en.sql"), ""),
+    (dir) => writeFile(resolve(dir, "006_blog_en.sql"), "ALTER TABLE posts ADD COLUMN bad INT;"),
+    (dir) => writeFile(resolve(dir, "006_blog_en.sql"), "ALTER TABLE customers ADD COLUMN bad INT;ALTER TABLE content_categories ADD COLUMN name_en INT;"),
+    (dir) => writeFile(resolve(dir, "006_blog_en.sql"), "ALTER TABLE posts ADD COLUMN bad INT;ALTER TABLE content_categories ADD COLUMN name_en INT;SELECT 1;"),
   ]) {
     const dir = await mkdtemp(resolve(tmpdir(), "content-assets-"));
     t.after(() => rm(dir, { recursive: true, force: true }));
@@ -496,4 +503,122 @@ test("fifth assets reject a gap, wrong name, unknown future file and malformed A
     const [[tables]] = await f.pool.query("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE()");
     assert.equal(tables.n, 0);
   }
+});
+
+async function applyFive(pool) {
+  await applyFour(pool);
+  await applyByHand(pool, 5, "005_product_seo_en.sql", ["products"]);
+}
+
+test("sixth migration adds blank optional fields without changing existing rows, columns or history", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await applyFive(f.pool);
+  await f.pool.query("INSERT INTO content_categories(id,name,slug,created_at,updated_at) VALUES('cat','Cảm hứng','inspiration',NOW(3),NOW(3))");
+  await f.pool.query("INSERT INTO posts(id,slug,title,excerpt,content,category_id,author_id,status,publish_at,created_at,updated_at) SELECT 'post','story','Câu chuyện','Tóm tắt','Nội dung','cat',id,'published','2026-01-01',NOW(3),NOW(3) FROM users LIMIT 1");
+  await insertProduct(f.pool, "existing");
+  const [columns] = await f.pool.query("SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT FROM information_schema.columns WHERE table_schema=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION");
+  const [history] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
+  const [posts] = await f.pool.query("SELECT * FROM posts");
+  const [categories] = await f.pool.query("SELECT * FROM content_categories");
+  const [products] = await f.pool.query("SELECT * FROM products");
+  assert.equal(posts.length, 1);
+  await schema.migrateContent(f.pool, directory);
+  const [complete] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
+  assert.equal(complete.length, 6);
+  assert.deepEqual(complete.slice(0, 5), history);
+  assert.equal(complete[5].completed_steps, 2);
+  const [[post]] = await f.pool.query("SELECT * FROM posts");
+  const { title_en, excerpt_en, content_en, seo_title_en, seo_description_en, ...vi } = post;
+  assert.deepEqual({ title_en, excerpt_en, content_en, seo_title_en, seo_description_en }, { title_en: "", excerpt_en: null, content_en: null, seo_title_en: "", seo_description_en: "" });
+  assert.deepEqual(vi, { ...posts[0] });
+  const [[category]] = await f.pool.query("SELECT * FROM content_categories");
+  const { name_en, ...categoryVi } = category;
+  assert.equal(name_en, "");
+  assert.deepEqual(categoryVi, { ...categories[0] });
+  assert.deepEqual((await f.pool.query("SELECT * FROM products"))[0], products);
+  const [afterColumns] = await f.pool.query("SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT FROM information_schema.columns WHERE table_schema=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION");
+  const oldColumns = new Set(columns.map((c) => `${c.TABLE_NAME}.${c.COLUMN_NAME}`));
+  assert.deepEqual(afterColumns.filter((c) => oldColumns.has(`${c.TABLE_NAME}.${c.COLUMN_NAME}`)), columns);
+  assert.deepEqual(afterColumns.filter((c) => !oldColumns.has(`${c.TABLE_NAME}.${c.COLUMN_NAME}`)).map((c) => [`${c.TABLE_NAME}.${c.COLUMN_NAME}`, c.COLUMN_TYPE, c.IS_NULLABLE]), [
+    ["content_categories.name_en", "varchar(191)", "NO"],
+    ["posts.title_en", "varchar(255)", "NO"],
+    ["posts.excerpt_en", "text", "YES"],
+    ["posts.content_en", "longtext", "YES"],
+    ["posts.seo_title_en", "varchar(100)", "NO"],
+    ["posts.seo_description_en", "varchar(320)", "NO"],
+  ]);
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "complete");
+  await schema.assertContentReady(f.pool);
+  await schema.migrateContent(f.pool, directory);
+  assert.deepEqual((await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version"))[0], complete);
+  await f.pool.query("INSERT INTO content_categories(id,name,slug,created_at,updated_at) VALUES('old-writer','Danh mục','old-writer',NOW(3),NOW(3))");
+  await f.pool.query("INSERT INTO posts(id,slug,title,content,author_id,created_at,updated_at) SELECT 'old-writer','old-writer','Bài mới','Nội dung',id,NOW(3),NOW(3) FROM users LIMIT 1");
+});
+
+test("sixth migration never adopts drift in either prior owner", async (t) => {
+  for (const table of ["posts", "content_categories"]) await t.test(table, async (t) => {
+    const f = await createAuthFixture(t, { visitorHistory: false });
+    const schema = await import("../dist/content/schema.js");
+    await applyFive(f.pool);
+    await f.pool.query(`ALTER TABLE ${table} ADD COLUMN unexpected INT NULL`);
+    await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content DDL drift/);
+    assert.equal((await columnsOf(f.pool, "posts")).includes("title_en"), table === "content_categories");
+    assert.equal((await columnsOf(f.pool, "content_categories")).includes("name_en"), false);
+  });
+});
+
+test("dirty sixth migration resumes explicitly at zero, one or two completed steps", async (t) => {
+  for (const completed of [0, 1, 2]) await t.test(String(completed), async (t) => {
+    const f = await createAuthFixture(t, { visitorHistory: false });
+    const schema = await import("../dist/content/schema.js");
+    await applyFive(f.pool);
+    const sql = await readFile(resolve(directory, "006_blog_en.sql"), "utf8");
+    const steps = sql.split(";").map((s) => s.trim()).filter(Boolean);
+    const hashes = {};
+    for (let i = 0; i < completed; i++) {
+      await f.pool.query(steps[i]);
+      const target = ["posts", "content_categories"][i];
+      const [[ddl]] = await f.pool.query(`SHOW CREATE TABLE ${target}`);
+      hashes[target] = digest(ddl["Create Table"]);
+    }
+    await f.pool.execute("INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(6,?,'dirty',?,?)", [digest(sql), completed, JSON.stringify(hashes)]);
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+    await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+    await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content schema/);
+    await schema.migrateContent(f.pool, directory, { resumeDirty: true });
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "complete");
+    await schema.assertContentReady(f.pool);
+  });
+});
+
+test("partial sixth ALTER is not adopted during dirty recovery", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await applyFive(f.pool);
+  const sql = await readFile(resolve(directory, "006_blog_en.sql"), "utf8");
+  await f.pool.query("ALTER TABLE posts ADD COLUMN title_en VARCHAR(255) NOT NULL DEFAULT ''");
+  await f.pool.execute("INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(6,?,'dirty',0,'{}')", [digest(sql)]);
+  await assert.rejects(schema.migrateContent(f.pool, directory, { resumeDirty: true }), /Dirty content DDL drift/);
+  assert.equal((await columnsOf(f.pool, "content_categories")).includes("name_en"), false);
+});
+
+test("sixth owner detects DDL drift, invalid step counts and checksum tampering", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await schema.migrateContent(f.pool, directory);
+  for (const steps of [0, 1, 3]) {
+    await f.pool.execute("UPDATE content_schema_migrations SET completed_steps=? WHERE version=6", [steps]);
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+    await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+  }
+  await f.pool.query("UPDATE content_schema_migrations SET completed_steps=2 WHERE version=6");
+  for (const table of ["posts", "content_categories"]) {
+    await f.pool.query(`ALTER TABLE ${table} ADD COLUMN unexpected INT NULL`);
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+    await f.pool.query(`ALTER TABLE ${table} DROP COLUMN unexpected`);
+  }
+  await f.pool.query("UPDATE content_schema_migrations SET checksum=REPEAT('a',64) WHERE version=6");
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "incompatible");
+  await assert.rejects(schema.migrateContent(f.pool, directory, { resumeDirty: true }), /checksum mismatch/);
 });
