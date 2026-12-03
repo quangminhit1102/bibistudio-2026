@@ -179,9 +179,14 @@ test("site-snapshot-follows-SITE_DIR and packages only public normalized data", 
       assert.equal(snapshot.name, config.name);
       assert.equal(snapshot.origin, config.url);
       assert.equal(snapshot.titleSuffix, config.seo.titleSuffix);
-      assert.deepEqual(snapshot.ogImage, config.seo.ogImage);
+      const imageWithoutTranslations = (image) => {
+        if (!image || typeof image === "string") return image;
+        const { altTranslations, ...original } = image;
+        return original;
+      };
+      assert.deepEqual(snapshot.ogImage, imageWithoutTranslations(config.seo.ogImage));
       for (const [path, page] of Object.entries(snapshot.staticPages))
-        assert.deepEqual(page.image, config.seo.pageImages?.[path]);
+        assert.deepEqual(page.image, imageWithoutTranslations(config.seo.pageImages?.[path]));
       assert.equal(snapshot.staticPages["/about"].title, messages["about.title"]);
       assert.equal(snapshot.staticPages["/contact"].description, messages["contact.description"]);
       assert.equal(snapshot.staticPages["/products"].title, messages["products.metaTitle"]);

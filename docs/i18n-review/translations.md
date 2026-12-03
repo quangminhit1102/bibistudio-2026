@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `7ae84cbe5e1a6f793fd55526c7f706f27c7de4d1`. 917 rows. **Pending Minh review — not approved.**
+Source base SHA: `56f6662d2b4702ac64f0b2feb8355f31bd198d65`. 968 rows. **Pending Minh review — not approved.**
 
 Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; the derived title suffix/description formatting is not duplicated here. Blog has no seed EN fields and remains VI-only. This export neither proposes backfill nor changes publication eligibility.
 
@@ -923,5 +923,56 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | search.open | Tìm sản phẩm | Search products | translated (unreviewed) |
 | site/locales/en.json | search.placeholder | Tìm sổ tay, thiệp, magnet… | Search notebooks, cards, magnets… | translated (unreviewed) |
 | site/locales/en.json | search.results | {count} kết quả | Results: {count} | translated (unreviewed) |
+| site/site.config.ts | admin/modules/0 | content | content | shared-literal |
+| site/site.config.ts | admin/modules/1 | products | products | shared-literal |
+| site/site.config.ts | admin/modules/10 | components | components | shared-literal |
+| site/site.config.ts | admin/modules/2 | inventory | inventory | shared-literal |
+| site/site.config.ts | admin/modules/3 | customers | customers | shared-literal |
+| site/site.config.ts | admin/modules/4 | sales | sales | shared-literal |
+| site/site.config.ts | admin/modules/5 | analytics | analytics | shared-literal |
+| site/site.config.ts | admin/modules/6 | accounts | accounts | shared-literal |
+| site/site.config.ts | admin/modules/7 | audit | audit | shared-literal |
+| site/site.config.ts | admin/modules/8 | notifications | notifications | shared-literal |
+| site/site.config.ts | admin/modules/9 | settings | settings | shared-literal |
+| site/site.config.ts | admin/title | BiBi Admin | BiBi Admin | shared-literal |
+| site/site.config.ts | company/address | 984/10 quốc lộ 1A, KP. 5, P. Linh Trung, Thành phố Thủ Đức, Thành phố Hồ Chí Minh |  | intentionally-vi-only (legal document identity) |
+| site/site.config.ts | company/legalName | Công Ty TNHH BI DIARY HANDMADE |  | intentionally-vi-only (legal document identity) |
+| site/site.config.ts | contact/email | bibistudio@gmail.com | bibistudio@gmail.com | shared-literal |
 | site/site.config.ts | contact/location/addressTranslations | Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh | Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City) | translated (unreviewed) |
+| site/site.config.ts | contact/location/nameTranslations | Đường sách Nguyễn Văn Bình | Nguyễn Văn Bình Book Street (Đường sách Nguyễn Văn Bình) | translated (unreviewed) |
+| site/site.config.ts | contact/location/query | Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh | Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh | shared-literal |
+| site/site.config.ts | contact/phone | 0392969000 | 0392969000 | shared-literal |
+| site/site.config.ts | contact/phoneDisplay | 0392 969 000 | 0392 969 000 | shared-literal |
+| site/site.config.ts | contact/phoneInternational | +84392969000 | +84392969000 | shared-literal |
+| site/site.config.ts | contact/social/facebook/display | BiBi Studio | BiBi Studio | shared-literal |
+| site/site.config.ts | contact/social/facebook/href | https://www.facebook.com/bidiary | https://www.facebook.com/bidiary | shared-literal |
+| site/site.config.ts | contact/social/facebook/id | facebook | facebook | shared-literal |
+| site/site.config.ts | contact/social/facebook/label | Facebook | Facebook | shared-literal |
 | site/site.config.ts | contact/social/messenger/displayTranslations | Nhắn tin | Message us | translated (unreviewed) |
+| site/site.config.ts | contact/social/messenger/href | https://m.me/bidiary | https://m.me/bidiary | shared-literal |
+| site/site.config.ts | contact/social/messenger/id | messenger | messenger | shared-literal |
+| site/site.config.ts | contact/social/messenger/label | Messenger | Messenger | shared-literal |
+| site/site.config.ts | contact/social/zalo/display | 0392 969 000 | 0392 969 000 | shared-literal |
+| site/site.config.ts | contact/social/zalo/href | https://zalo.me/0392969000 | https://zalo.me/0392969000 | shared-literal |
+| site/site.config.ts | contact/social/zalo/id | zalo | zalo | shared-literal |
+| site/site.config.ts | contact/social/zalo/label | Zalo | Zalo | shared-literal |
+| site/site.config.ts | defaultLocale | vi | vi | shared-literal |
+| site/site.config.ts | fonts/0/href | https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap | https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap | shared-literal |
+| site/site.config.ts | locales/0 | vi | vi | shared-literal |
+| site/site.config.ts | locales/1 | en | en | shared-literal |
+| site/site.config.ts | name | BiBi Studio | BiBi Studio | shared-literal |
+| site/site.config.ts | preconnect/0/href | https://fonts.googleapis.com | https://fonts.googleapis.com | shared-literal |
+| site/site.config.ts | preconnect/1/href | https://fonts.gstatic.com | https://fonts.gstatic.com | shared-literal |
+| site/site.config.ts | seo/descriptionTranslations | BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam. | BiBi Studio — notebooks, cards, postcards and writing paper inspired by Vietnam. | translated (unreviewed) |
+| site/site.config.ts | seo/indexableLocales/0 | vi | vi | shared-literal |
+| site/site.config.ts | seo/logo | /bibi-logo.svg | /bibi-logo.svg | shared-literal |
+| site/site.config.ts | seo/ogImage/altTranslations | Bộ sưu tập sổ tay và giấy BiBi Studio lấy cảm hứng từ Việt Nam | Vietnam-inspired notebooks and paper goods from BiBi Studio | translated (unreviewed) |
+| site/site.config.ts | seo/ogImage/url | /catalogue/collection-explore-vietnam.webp | /catalogue/collection-explore-vietnam.webp | shared-literal |
+| site/site.config.ts | seo/pageImages///altTranslations | Sổ tay, postcard, bao thư và giấy viết thư BiBi Studio trên bàn gỗ | BiBi Studio notebooks, postcards, envelopes and writing paper on a wooden table | translated (unreviewed) |
+| site/site.config.ts | seo/pageImages///url | /share-home.jpg | /share-home.jpg | shared-literal |
+| site/site.config.ts | seo/pageImages//about/altTranslations | Bộ sưu tập sổ tay màu nước BiBi Studio | BiBi Studio watercolor notebook collection | translated (unreviewed) |
+| site/site.config.ts | seo/pageImages//about/url | /share-about.webp | /share-about.webp | shared-literal |
+| site/site.config.ts | seo/titleSuffix |  — BiBi Studio |  — BiBi Studio | shared-literal |
+| site/site.config.ts | shortName | BiBi | BiBi | shared-literal |
+| site/site.config.ts | tagline | Touch your heart | Touch your heart | shared-literal |
+| site/site.config.ts | url | https://bibistudio.vn | https://bibistudio.vn | shared-literal |

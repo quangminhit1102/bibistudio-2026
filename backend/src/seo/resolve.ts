@@ -110,6 +110,8 @@ export function seoSiteForLocale(site: SeoSite, locale: string): SeoSite {
   return {
     ...site,
     locale,
+    description: text(variant.description, site.description),
+    ...(variant.ogImage ? { ogImage: variant.ogImage } : {}),
     messages: {
       ...site.messages,
       ...Object.fromEntries(Object.entries(variant.messages).filter(([, value]) => value.trim())),

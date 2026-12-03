@@ -32,6 +32,7 @@ export default defineSite({
     // Meeting point saved by BiBi Studio in Google Maps.
     location: {
       name: "Đường sách Nguyễn Văn Bình",
+      nameTranslations: { en: "Nguyễn Văn Bình Book Street (Đường sách Nguyễn Văn Bình)" },
       address: "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
       addressTranslations: {
         en: "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City)",
@@ -54,6 +55,7 @@ export default defineSite({
       width: 1400,
       height: 933,
       alt: "Bộ sưu tập sổ tay và giấy BiBi Studio lấy cảm hứng từ Việt Nam",
+      altTranslations: { en: "Vietnam-inspired notebooks and paper goods from BiBi Studio" },
     },
     pageImages: {
       "/": {
@@ -61,15 +63,22 @@ export default defineSite({
         width: 1920,
         height: 1152,
         alt: "Sổ tay, postcard, bao thư và giấy viết thư BiBi Studio trên bàn gỗ",
+        altTranslations: {
+          en: "BiBi Studio notebooks, postcards, envelopes and writing paper on a wooden table",
+        },
       },
       "/about": {
         url: "/share-about.webp",
         width: 1536,
         height: 1024,
         alt: "Bộ sưu tập sổ tay màu nước BiBi Studio",
+        altTranslations: { en: "BiBi Studio watercolor notebook collection" },
       },
     },
     description: "BiBi Studio - so tay, thiep, postcard va giay viet thu lay cam hung tu Viet Nam.",
+    descriptionTranslations: {
+      en: "BiBi Studio — notebooks, cards, postcards and writing paper inspired by Vietnam.",
+    },
   },
   fonts: [
     {

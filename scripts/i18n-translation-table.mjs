@@ -99,7 +99,10 @@ export function collectRows({ vi, en, catalogue, site, seed }) {
             ? (item.key ?? item.value ?? item.code ?? item.slug ?? item.id ?? index)
             : index;
         const path = `${key}/${id}`;
-        if (typeof item === "string" && key.endsWith("/themes"))
+        if (
+          typeof item === "string" &&
+          (key.endsWith("/themes") || source === "site/site.config.ts")
+        )
           add(source, path, item, item, "shared-literal");
         else walk(item, source, path);
       });
@@ -128,6 +131,25 @@ export function collectRows({ vi, en, catalogue, site, seed }) {
         add(source, path, vi, child, state);
       } else if (field.endsWith("Translations")) {
         pairs(source, path, value[field.slice(0, -12)], child?.en);
+      } else if (source === "site/site.config.ts" && typeof child === "string") {
+        if (own(value, `${field}Translations`)) continue;
+        const legalIdentity = /^company\/(?:legalName|address)$/.test(path);
+        const shared =
+          /^(?:name|shortName|tagline|url|defaultLocale|admin\/title)$/.test(path) ||
+          /(?:^|\/)(?:href|url|logo|query|phone|phoneDisplay|phoneInternational|email|id|label|display|titleSuffix)$/.test(
+            path,
+          );
+        add(
+          source,
+          path,
+          child,
+          shared ? child : "",
+          legalIdentity
+            ? "intentionally-vi-only (legal document identity)"
+            : shared
+              ? "shared-literal"
+              : undefined,
+        );
       } else walk(child, source, path);
     }
   }

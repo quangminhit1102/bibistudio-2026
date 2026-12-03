@@ -8,18 +8,18 @@
 
 ## Scope and reconciliation
 
-The 917 rows comprise:
+The 968 rows comprise:
 
-| Source                                                                       | Rows |
-| ---------------------------------------------------------------------------- | ---: |
-| Every dictionary key, including Home/About/Contact, plural forms and SEO     |  253 |
-| 74 products × 8 stored EN fields                                             |  592 |
-| 6 types × name/plural/tagline                                                |   18 |
-| 7 collections × name/tagline/intro                                           |   21 |
-| Catalogue attribute labels, option labels/notes, collection themes and quote |   31 |
-| Site-owned translated Messenger label and address gloss                      |    2 |
+| Source                                                                               | Rows |
+| ------------------------------------------------------------------------------------ | ---: |
+| Every dictionary key, including Home/About/Contact, plural forms and SEO             |  253 |
+| 74 products × 8 stored EN fields                                                     |  592 |
+| 6 types × name/plural/tagline                                                        |   18 |
+| 7 collections × name/tagline/intro                                                   |   21 |
+| Catalogue attribute labels, option labels/notes, collection themes and quote         |   31 |
+| Every site-config string: translated public copy, shared literals and legal identity |   53 |
 
-Vietnamese food themes remain unchanged proper names. Blog seed records have no EN fields and are not included as invented translation gaps. New English seed fields are discovered rather than silently skipped; count changes require reconciliation in the test and this guide.
+Vietnamese food themes remain unchanged proper names. Blog seed records have no EN fields and are not included as invented translation gaps. New English seed fields and untranslated site-config strings are discovered rather than silently skipped; count changes require reconciliation in the test and this guide. Public description, image alts and place name have site-owned English values. Company legal name and registered address appear only on Vietnamese admin sales documents and are explicitly marked intentionally VI-only, not silently omitted or given an invented legal translation. URLs, identifiers, channel names and brand names are shared literals.
 
 VI and EN cells contain **raw stored values**, never display fallbacks. Status distinguishes unreviewed translations, identical/shared text, missing EN, English-only text and factual unknowns. The 148 empty material/format fields are factual unknowns, not translation tasks. The 148 optional empty SEO overrides are labeled with their EN derivation source; the actual source text appears in its own field row. Runtime SEO formatting and eligibility remain application responsibilities.
 

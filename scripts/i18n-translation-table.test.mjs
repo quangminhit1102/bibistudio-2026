@@ -16,6 +16,21 @@ import { root } from "./runtime.mjs";
 const sourceSha = "7".repeat(40);
 const empty = () => ({ vi: {}, en: {}, catalogue: {}, site: {}, seed: {} });
 
+test("never silently skips an untranslated site-config string", () => {
+  const rows = collectRows({
+    ...empty(),
+    site: {
+      seo: { description: "VI description", ogImage: { alt: "VI alt" } },
+      newlyAddedCopy: "New VI text",
+    },
+  });
+  for (const key of ["seo/description", "seo/ogImage/alt", "newlyAddedCopy"]) {
+    const row = rows.find((row) => row.key === key);
+    assert.ok(row, key);
+    assert.match(row.status, /^missing-en/);
+  }
+});
+
 test("reconciles every dictionary key, seed English field and site-owned catalogue value", async () => {
   const inputs = await loadInputs(root);
   const rows = collectRows(inputs);
@@ -51,8 +66,8 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
   assert.equal(rows.filter((row) => row.key.startsWith("productTypes/")).length, 6 * 3);
   assert.equal(rows.filter((row) => row.key.startsWith("productCategories/")).length, 7 * 3);
   assert.equal(rows.filter((row) => row.source === "site/catalogue.config.ts").length, 31);
-  assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 2);
-  assert.equal(rows.length, 917);
+  assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 53);
+  assert.equal(rows.length, 968);
   assert.equal(rows.filter((row) => row.status.startsWith("derived-seo")).length, 148);
   assert.equal(rows.filter((row) => row.status === "factual-unknown").length, 148);
   assert.ok(rows.some((row) => row.en === "Everyday life" && row.vi === "Đời thường"));
@@ -185,7 +200,7 @@ test("SEO source labels follow runtime description-before-summary precedence wit
 
 test("checked-in Markdown, CSV and digest receipt are in sync with the current inputs", async () => {
   const receipt = await checkTables({ directory: root, outDir: join(root, "docs/i18n-review") });
-  assert.equal(receipt.rows, 917);
+  assert.equal(receipt.rows, 968);
   assert.equal(receipt.approval, "pending Minh review");
 });
 

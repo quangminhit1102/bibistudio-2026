@@ -151,7 +151,7 @@ describe("English Contact copy", () => {
     );
     expect(
       main.getByTitle(
-        "Map of Đường sách Nguyễn Văn Bình, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City)",
+        "Map of Nguyễn Văn Bình Book Street (Đường sách Nguyễn Văn Bình), Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City)",
       ),
     ).toHaveAttribute("src", `https://www.google.com/maps?q=${query}&z=16&output=embed`);
     expect(main.getByRole("link", { name: /^Phone\s*0392 969 000$/ })).toHaveAttribute(

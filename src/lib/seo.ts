@@ -4,7 +4,7 @@
 import { site, localePublication } from "@/platform/site";
 import { decideSeoLocale } from "../../backend/src/seo/locale-policy";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
-import { siteUrl, messageKeys } from "@/platform/site-contract";
+import { siteUrl, messageKeys, localizedSiteSeo } from "@/platform/site-contract";
 import {
   buildSeoHead,
   STATIC_SEO_KEYS,
@@ -38,18 +38,19 @@ export type SeoContext = {
   path?: string;
 };
 
-export function getSeoSite({ translate }: SeoContext): SeoSite {
+export function getSeoSite({ translate, locale }: SeoContext): SeoSite {
+  const seo = localizedSiteSeo(site, locale);
   return {
     origin: site.url,
     name: site.name,
-    description: site.seo.description,
+    description: seo.description,
     locale: site.defaultLocale,
     titleSuffix: site.seo.titleSuffix,
     messages: foundationSnapshotMessages(
       Object.fromEntries(messageKeys.map((key) => [key, translate(key)])),
     ),
     ...(site.seo.logo ? { logo: site.seo.logo } : {}),
-    ...(site.seo.ogImage ? { ogImage: site.seo.ogImage } : {}),
+    ...(seo.ogImage ? { ogImage: seo.ogImage } : {}),
     contactPoint: {
       "@type": "ContactPoint",
       telephone: site.contact.phoneInternational ?? site.contact.phone,
@@ -67,13 +68,13 @@ export function getSeoSite({ translate }: SeoContext): SeoSite {
         {
           title: translate(title),
           description: translate(description),
-          ...(site.seo.pageImages?.[path as keyof typeof STATIC_SEO_KEYS]
-            ? { image: site.seo.pageImages[path as keyof typeof STATIC_SEO_KEYS] }
+          ...(seo.pageImages[path as keyof typeof STATIC_SEO_KEYS]
+            ? { image: seo.pageImages[path as keyof typeof STATIC_SEO_KEYS] }
             : {}),
         },
       ]),
     ) as SeoSite["staticPages"],
-    notFound: { title: translate("notFound.metaTitle"), description: site.seo.description },
+    notFound: { title: translate("notFound.metaTitle"), description: seo.description },
     imageOverrides: {},
     foundationLocales: { defaultLocale: site.defaultLocale, locales: [...site.locales] },
     localePublication,

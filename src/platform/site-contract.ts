@@ -16,6 +16,7 @@ export type SocialLink = {
 };
 export type SiteLocation = {
   name: string;
+  nameTranslations?: Record<string, string>;
   address: string;
   addressTranslations?: Record<string, string>;
   lat: number;
@@ -63,16 +64,44 @@ export type SiteConfig = {
     indexableLocales?: readonly string[];
     titleSuffix: string;
     description: string;
+    descriptionTranslations?: Record<string, string>;
     /** Public paths, resolved against `url`. */
     logo?: string;
-    ogImage?: string | ShareImage;
-    pageImages?: Partial<Record<StaticPath, string | ShareImage>>;
+    ogImage?: string | LocalizedShareImage;
+    pageImages?: Partial<Record<StaticPath, string | LocalizedShareImage>>;
     googleSiteVerification?: string;
   };
   fonts: { href: string }[];
   preconnect?: { href: string; crossOrigin?: boolean }[];
   admin: { title: string; modules: AdminModuleId[] };
 };
+
+type LocalizedShareImage = ShareImage & { altTranslations?: Record<string, string> };
+
+export function localizedSiteSeo(
+  config: Pick<SiteConfig, "seo" | "defaultLocale">,
+  locale: string,
+) {
+  const text = (fallback: string, translations?: Record<string, string>) => {
+    const value = locale === config.defaultLocale ? undefined : translations?.[locale];
+    return typeof value === "string" && value.trim() ? value : fallback;
+  };
+  const image = (
+    value: string | LocalizedShareImage | undefined,
+  ): string | ShareImage | undefined => {
+    if (!value || typeof value === "string") return value;
+    const { altTranslations, ...original } = value;
+    const alt = text(original.alt ?? "", altTranslations);
+    return { ...original, ...(original.alt !== undefined || alt ? { alt } : {}) };
+  };
+  return {
+    description: text(config.seo.description, config.seo.descriptionTranslations),
+    ogImage: image(config.seo.ogImage),
+    pageImages: Object.fromEntries(
+      Object.entries(config.seo.pageImages ?? {}).map(([path, value]) => [path, image(value)]),
+    ) as Partial<Record<StaticPath, string | ShareImage>>,
+  };
+}
 
 function fail(field: string, reason: string): never {
   throw new Error(`Invalid site config: ${field} ${reason}`);

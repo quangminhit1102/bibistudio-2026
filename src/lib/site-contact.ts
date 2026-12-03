@@ -27,6 +27,7 @@ export function siteLocation(site: WithContact, locale?: string) {
   const translated = locale ? location.addressTranslations?.[locale] : undefined;
   return {
     ...location,
+    name: contactText(locale ? location.nameTranslations?.[locale] : undefined, location.name),
     address: contactText(translated, location.address),
     ...mapLinks(location),
   };

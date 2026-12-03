@@ -37,6 +37,7 @@ describe("site contact helpers", () => {
         location: {
           ...full.contact.location!,
           addressTranslations: { en: "English address", de: "  " },
+          nameTranslations: { en: "English place", de: "  " },
         },
       },
     };
@@ -50,6 +51,9 @@ describe("site contact helpers", () => {
       [undefined, "1 Main St"],
     ]) {
       expect(siteLocation(localized, locale)?.address).toBe(address);
+      expect(siteLocation(localized, locale)?.name).toBe(
+        locale === "en" ? "English place" : "Shop",
+      );
       expect(siteLocation(localized, locale)?.maps).toBe(siteLocation(full)?.maps);
     }
     expect(localized).toEqual(before);
