@@ -2,9 +2,10 @@ import { LocalizedLink as Link } from "@/components/localized-link";
 import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAllProducts, tx } from "@/data/catalogue";
-import { getProductType, useTaxonomy } from "@/lib/catalogue-taxonomy";
+import { getCollection, getProductType, useTaxonomy } from "@/lib/catalogue-taxonomy";
 import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 import { useProductText } from "@/lib/catalogue-text";
+import { site } from "@/platform/site";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
 
@@ -31,9 +32,15 @@ export function QuickSearch({ className = "" }: { className?: string }) {
   const results = useMemo(() => {
     const n = norm(q.trim());
     if (!n) return [];
-    return getAllProducts().filter((p) => norm(`${p.name.vi} ${p.name.en} ${tx(getProductType(p.productType).name)}`).includes(n)).slice(0, 12);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- getProductType reads `lists`
-  }, [q, lists]);
+    return getAllProducts().filter((p) => {
+      const type = getProductType(p.productType);
+      const original = `${p.name.vi} ${p.name.en} ${tx(type.name)}`;
+      const localized = locale === site.defaultLocale ? "" :
+        ` ${productText(type.name)} ${productText(type.plural)} ${productText(getCollection(p.collection).name)}`;
+      return norm(original + localized).includes(n);
+    }).slice(0, 12);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- taxonomy selectors read `lists`
+  }, [q, lists, locale, productText]);
 
   const close = () => { setOpen(false); setQ(""); };
 

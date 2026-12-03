@@ -10,6 +10,8 @@ import { describe, expect, it, vi } from "vitest";
 import { createLocaleCache, translatorFor } from "@/lib/i18n";
 import { loadLocaleResources, site } from "@/platform/site";
 import { getAllProducts } from "@/data/catalogue";
+import * as catalogue from "@/data/catalogue";
+import { getCollection, getProductType } from "@/lib/catalogue-taxonomy";
 import { siteLocation, telHref, mailHref } from "@/lib/site-contact";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { SiteHeader } from "@/components/site-header";
@@ -115,6 +117,43 @@ const pages = {
   about: <AboutPage />,
   contact: <ContactPage />,
 };
+
+it("searches active-locale taxonomy names and plurals without widening VI results", async () => {
+  const product = { ...getAllProducts()[0], name: { vi: "Mẫu yên bình", en: "Quiet design" } };
+  const type = getProductType(product.productType);
+  const collection = getCollection(product.collection);
+  const spy = vi.spyOn(catalogue, "getAllProducts").mockReturnValue([product]);
+  const cache = createLocaleCache();
+  const english = await cache.get("en");
+  const vietnamese = await cache.get("vi");
+  const view = render(
+    <I18nextProvider i18n={english}>
+      <QuickSearch />
+    </I18nextProvider>,
+  );
+  try {
+    fireEvent.click(view.getByRole("button"));
+    for (const query of [type.name.en, type.plural.en, collection.name.en]) {
+      expect(query.trim()).not.toBe("");
+      fireEvent.change(view.getByRole("textbox"), { target: { value: query } });
+      expect(view.getAllByRole("listitem")).toHaveLength(1);
+    }
+    view.rerender(
+      <I18nextProvider i18n={vietnamese}>
+        <QuickSearch />
+      </I18nextProvider>,
+    );
+    expect(view.queryAllByRole("listitem")).toHaveLength(0);
+    fireEvent.change(view.getByRole("textbox"), { target: { value: type.name.vi } });
+    expect(view.getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.change(view.getByRole("textbox"), { target: { value: "  " } });
+    expect(view.queryAllByRole("listitem")).toHaveLength(0);
+    fireEvent.change(view.getByRole("textbox"), { target: { value: "no-such-taxonomy" } });
+    expect(view.queryAllByRole("listitem")).toHaveLength(0);
+  } finally {
+    spy.mockRestore();
+  }
+});
 
 describe("English Contact copy", () => {
   it("renders contact prose, directions and map accessibility text with unchanged destinations", async () => {
