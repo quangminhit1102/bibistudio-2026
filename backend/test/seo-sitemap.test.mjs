@@ -560,6 +560,7 @@ for (const published of [false, true])
       async query(options, values) {
         reads++;
         const sql = typeof options === "string" ? options : options.sql;
+        assert.equal(options.timeout, 2000);
         if (!sql.includes("FROM products")) return [[]];
         const cursor = values.at(-2);
         const offset = cursor ? Number(cursor) + 1 : 0;
@@ -575,6 +576,12 @@ for (const published of [false, true])
       },
     };
     const base = await sitemapServer(t, f, pool);
+    // Generation size, not host CPU speed, is under test; deadlines have separate coverage.
+    t.mock.method(performance, "now", () => 1000);
+    const realTimeout = globalThis.setTimeout;
+    t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) =>
+      delay === 2000 ? realTimeout(() => {}, 60000).unref() : realTimeout(callback, delay, ...args),
+    );
     const response = await fetch(base + "/api/seo/sitemap.xml", {
       headers: { Host: "untrusted.invalid" },
     });
