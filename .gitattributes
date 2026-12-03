@@ -1,3 +1,4 @@
 # Feature migration checksums must remain byte-identical across Windows and Linux.
+backend/content-migrations/*.sql text eol=lf
 backend/access-log-migrations/*.sql text eol=lf
 backend/visitor-migrations/*.sql text eol=lf

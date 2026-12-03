@@ -16,6 +16,42 @@ import { root } from "./runtime.mjs";
 const sourceSha = "7".repeat(40);
 const empty = () => ({ vi: {}, en: {}, catalogue: {}, site: {}, seed: {} });
 
+test("exports raw English post fields against live Vietnamese sources, without inventing optional SEO", () => {
+  const fields = {
+    titleEn: "A handmade story",
+    excerptEn: "A little care.",
+    contentEn: '{"format":"html-v1","html":"<p>Handmade.</p>"}',
+    seoTitleEn: "",
+    seoDescriptionEn: "",
+  };
+  const rows = collectRows({
+    ...empty(),
+    english: { schema: 1, products: [], categories: [], posts: [{ slug: "story", fields }] },
+    translationSources: {
+      products: [],
+      categories: [],
+      posts: [
+        {
+          slug: "story",
+          fields: {
+            title: "Câu chuyện",
+            excerpt: "Chăm chút.",
+            content: "Nội dung",
+            seoTitle: "",
+            seoDescription: "",
+          },
+        },
+      ],
+    },
+  });
+  assert.equal(rows.length, 5);
+  assert.equal(rows.find((r) => r.key === "posts/story/titleEn").vi, "Câu chuyện");
+  assert.equal(rows.find((r) => r.key === "posts/story/titleEn").en, "A handmade story");
+  assert.equal(rows.find((r) => r.key === "posts/story/contentEn").en, fields.contentEn);
+  assert.equal(rows.find((r) => r.key === "posts/story/seoTitleEn").en, "");
+  assert.match(rows.find((r) => r.key === "posts/story/seoTitleEn").status, /titleEn/);
+});
+
 test("never silently skips an untranslated site-config string", () => {
   const rows = collectRows({
     ...empty(),
@@ -45,6 +81,7 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
     assert.equal(row.en, inputs.en[row.key]);
   }
   for (const [table, records] of Object.entries(inputs.seed)) {
+    if (table === "products") continue;
     for (const record of records) {
       const id = record.code ?? record.slug;
       for (const key of Object.keys(record).filter((key) => key.endsWith("En"))) {
@@ -62,13 +99,40 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
       }
     }
   }
+  const sourceKeys = {
+    nameEn: "name",
+    shortDescriptionEn: "shortDescription",
+    descriptionEn: "description",
+    materialEn: "materialVi",
+    formatEn: "formatVi",
+    imageAltEn: "imageAltVi",
+    titleEn: "title",
+    excerptEn: "excerpt",
+    contentEn: "content",
+    seoTitleEn: "seoTitle",
+    seoDescriptionEn: "seoDescription",
+  };
+  for (const group of ["products", "posts", "categories"]) {
+    for (const record of inputs.english[group]) {
+      const source = inputs.translationSources[group].find((s) => s.slug === record.slug);
+      for (const [field, en] of Object.entries(record.fields)) {
+        const row = rows.find((r) => r.key === `${group}/${record.slug}/${field}`);
+        assert.ok(row);
+        assert.equal(row.source, "site/content-translations.en.json");
+        assert.equal(row.en, en);
+        assert.equal(row.vi, source.fields[sourceKeys[field]]);
+      }
+    }
+  }
   assert.equal(rows.filter((row) => row.key.startsWith("products/")).length, 74 * 8);
   assert.equal(rows.filter((row) => row.key.startsWith("productTypes/")).length, 6 * 3);
   assert.equal(rows.filter((row) => row.key.startsWith("productCategories/")).length, 7 * 3);
   assert.equal(rows.filter((row) => row.source === "site/catalogue.config.ts").length, 31);
   assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 55);
-  assert.equal(rows.length, 970);
-  assert.equal(rows.filter((row) => row.status.startsWith("derived-seo")).length, 148);
+  assert.equal(rows.filter((row) => row.key.startsWith("posts/")).length, 11 * 5);
+  assert.equal(rows.filter((row) => row.key.startsWith("categories/")).length, 3);
+  assert.equal(rows.length, 1028);
+  assert.equal(rows.filter((row) => row.status.startsWith("derived-seo")).length, 168);
   assert.equal(rows.filter((row) => row.status === "factual-unknown").length, 148);
   assert.ok(rows.some((row) => row.en === "Everyday life" && row.vi === "Đời thường"));
   assert.ok(rows.some((row) => row.en === "Message us" && row.vi === "Nhắn tin"));
@@ -229,6 +293,23 @@ test("sync checking rejects edited inputs, edited outputs and missing files with
       return true;
     });
     await writeFile(dictionaryPath, originalDictionary);
+    for (const file of [
+      "site/content-translations.en.json",
+      "site/content-translations.sources.json",
+      "backend/content-translations.en.json",
+    ]) {
+      const path = join(directory, file);
+      const original = await readFile(path, "utf8");
+      const changed = JSON.parse(original);
+      const key = file.endsWith("sources.json") ? "name" : "nameEn";
+      changed.products[0].fields[key] += " drift";
+      await writeFile(path, JSON.stringify(changed));
+      await assert.rejects(
+        checkTables({ directory, outDir }),
+        /Generated English content differs|Translation source drift|out of sync/,
+      );
+      await writeFile(path, original);
+    }
     const csvPath = join(outDir, "translations.csv");
     const original = await readFile(csvPath, "utf8");
     await writeFile(csvPath, original + "stale");

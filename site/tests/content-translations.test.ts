@@ -1,0 +1,115 @@
+import { readFileSync } from "node:fs";
+import { URL } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  readRichContent,
+  sanitizeRichHtml,
+  writeRichContent,
+} from "../../src/features/admin/content/rich-content";
+
+const json = (file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
+const signature = (raw: string) => {
+  const root = document.createElement("div");
+  root.innerHTML = readRichContent(raw);
+  return [...root.querySelectorAll("*")].map((el) => ({
+    tag: el.tagName,
+    attributes: [...el.attributes]
+      .filter((a) => !["alt", "title"].includes(a.name))
+      .map((a) => [a.name, a.value]),
+  }));
+};
+
+describe("reviewable English content", () => {
+  it("contains the exact 74/11/3 live slug sets and unchanged reviewed product copy except the live-edited product", async () => {
+    const { englishSourceSha, validateEnglishContent } =
+      await import("../../backend/src/content/english-data");
+    const data = validateEnglishContent(json("../content-translations.en.json"));
+    const sources = json("../content-translations.sources.json");
+    expect(data).toEqual(json("../../backend/content-translations.en.json"));
+    const seed = json("../../backend/content-seed.json");
+    const ordered = {
+      products: [
+        "name",
+        "description",
+        "shortDescription",
+        "materialVi",
+        "formatVi",
+        "imageAltVi",
+        "seoTitle",
+        "seoDescription",
+      ],
+      posts: ["title", "excerpt", "content", "seoTitle", "seoDescription"],
+      categories: ["name"],
+    } as const;
+    const kinds = { products: "product", posts: "post", categories: "category" } as const;
+    for (const [key, count] of [
+      ["products", 74],
+      ["posts", 11],
+      ["categories", 3],
+    ] as const) {
+      expect(data[key]).toHaveLength(count);
+      expect(new Set(data[key].map((r) => r.slug)).size).toBe(count);
+      expect(data[key].map((r) => r.slug).sort()).toEqual(
+        sources[key].map((r: { slug: string }) => r.slug).sort(),
+      );
+      for (const r of data[key]) {
+        const s = sources[key].find((s: { slug: string }) => s.slug === r.slug);
+        expect(r.sourceSha256).toBe(
+          englishSourceSha(
+            kinds[key],
+            ordered[key].map((f) => s.fields[f]),
+          ),
+        );
+        expect(s.sourceSha256).toBe(r.sourceSha256);
+      }
+    }
+    for (const product of data.products) {
+      const original = seed.products.find((p: { slug: string }) => p.slug === product.slug);
+      for (const [field, value] of Object.entries(product.fields)) {
+        if (
+          product.slug === "do-what-you-love-notebook" &&
+          ["nameEn", "descriptionEn", "shortDescriptionEn"].includes(field)
+        )
+          continue;
+        expect(value).toBe(original[field] ?? "");
+      }
+    }
+    const changed = data.products.find((p) => p.slug === "do-what-you-love-notebook")!;
+    expect(changed.fields.nameEn).toBe("Do What You Love What You Do");
+    expect(
+      sources.products.find((p: { slug: string }) => p.slug === changed.slug).fields.name,
+    ).toBe("Do What You Love What You Do");
+    expect(changed.fields.descriptionEn).toContain("smoky gray");
+    expect(changed.fields.descriptionEn).not.toBe(
+      seed.products.find((p: { slug: string }) => p.slug === changed.slug).descriptionEn,
+    );
+    expect(
+      data.posts.some(
+        (p) => p.slug === "thiep-hoa-giay-xoan-moi-tam-thiep-la-mot-cau-chuyen-duoc-lam-bang-tay",
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps every sanitized article structure, media reference and safe link with canonical English bodies", () => {
+    const data = json("../content-translations.en.json");
+    const sources = json("../content-translations.sources.json");
+    for (const post of data.posts) {
+      const vi = sources.posts.find((p: { slug: string }) => p.slug === post.slug).fields.content;
+      expect(post.fields.titleEn.trim()).not.toBe("");
+      const body = document.createElement("div");
+      body.innerHTML = readRichContent(post.fields.contentEn);
+      expect(body.textContent?.trim()).not.toBe("");
+      expect(writeRichContent(readRichContent(post.fields.contentEn))).toBe(post.fields.contentEn);
+      expect(signature(post.fields.contentEn)).toEqual(signature(vi));
+      expect(readRichContent(post.fields.contentEn)).not.toBe(readRichContent(vi));
+    }
+    const hostile =
+      '<h2>A story</h2><script>alert(1)</script><p onclick="bad()">Words <a href="javascript:bad()">unsafe</a><a href="/en/blog/story?a=1&amp;a=2#part">safe</a></p>';
+    const clean = sanitizeRichHtml(hostile);
+    expect(clean).not.toMatch(/script|onclick|javascript:/i);
+    expect(clean).toContain('href="/en/blog/story?a=1&amp;a=2#part"');
+    expect(writeRichContent(readRichContent(writeRichContent(clean)))).toBe(
+      writeRichContent(clean),
+    );
+  });
+});

@@ -545,6 +545,8 @@ Migration nội dung thứ sáu (`006_blog_en.sql`) chỉ thêm cột trong hai 
 
 Nếu 006 dừng ở 0/1/2 bước hoặc ALTER chỉ áp dụng một phần, giữ activation dừng; kiểm tra ledger/DDL và paired backup trước recovery có chủ đích, không tự đoán số bước hay sửa fingerprint. Rollback không down-migrate, không xóa cột EN và không dùng migrator cũ để sửa ledger mới. Release `bd45a06` (005) là đích rollback: backend cũ chấp nhận ledger 6 đã complete, bỏ qua cột mới và vẫn báo capability 8 với năm checksum đã biết. Host tools mới tiếp tục chấp nhận manifest prefix 001–005. Seed của release cũ có thể chạy lại theo lifecycle hiện có; nó phải giữ nội dung đã có, không ghi đè EN. Không coi test version tương lai giả lập là bằng chứng thay cho chạy backend/status và đọc public/admin bằng binary `bd45a06` thật trên DB đã lên 006.
 
+Trong khi content version 6 còn `dirty`, release live `bd45a06` trả 503 `CONTENT_NOT_READY` trên readiness và các route nội dung admin; các public read vẫn hoạt động.
+
 ## 7. Staging đang tắt và cách bật lại
 
 Staging hosting cũ vẫn được giữ tại `/home/vhplasti/staging.bibistudio.vn`, release root `/home/vhplasti/bibi-deploy/staging`. Hostname tạm `bibi-staging.103-130-217-103.sslip.io` đã dùng được DNS/HTTPS; domain `staging.bibistudio.vn` chưa resolve DNS công khai khi nghiệm thu. Staging không thuộc luồng phát hành hiện tại.

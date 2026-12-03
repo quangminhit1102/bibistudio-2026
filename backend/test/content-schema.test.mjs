@@ -554,6 +554,10 @@ test("sixth migration adds blank optional fields without changing existing rows,
   assert.deepEqual((await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version"))[0], complete);
   await f.pool.query("INSERT INTO content_categories(id,name,slug,created_at,updated_at) VALUES('old-writer','Danh mục','old-writer',NOW(3),NOW(3))");
   await f.pool.query("INSERT INTO posts(id,slug,title,content,author_id,created_at,updated_at) SELECT 'old-writer','old-writer','Bài mới','Nội dung',id,NOW(3),NOW(3) FROM users LIMIT 1");
+  const [[oldPost]] = await f.pool.query("SELECT title_en,excerpt_en,content_en FROM posts WHERE id='old-writer'");
+  assert.deepEqual({ ...oldPost }, { title_en: "", excerpt_en: null, content_en: null });
+  const [[oldCategory]] = await f.pool.query("SELECT name_en FROM content_categories WHERE id='old-writer'");
+  assert.equal(oldCategory.name_en, "");
 });
 
 test("sixth migration never adopts drift in either prior owner", async (t) => {
