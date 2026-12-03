@@ -35,6 +35,16 @@ const { readRichContent, writeRichContent } = await import(
   "data:text/javascript;base64," + Buffer.from(richContent).toString("base64")
 );
 
+export function validateEnglishContentAsset(value) {
+  const data = validateEnglishContent(value);
+  for (const post of data.posts) {
+    const body = post.fields.contentEn;
+    if (body && writeRichContent(readRichContent(body)) !== body)
+      throw new Error(`English content body is not canonical sanitized html-v1: ${post.slug}`);
+  }
+  return data;
+}
+
 export async function writeEnglishContent(
   directory = root,
   siteDir = process.env.SITE_DIR ?? "site",
@@ -47,12 +57,7 @@ export async function writeEnglishContent(
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  validateEnglishContent(data);
-  for (const post of data.posts) {
-    const body = post.fields.contentEn;
-    if (body && writeRichContent(readRichContent(body)) !== body)
-      throw new Error(`English content body is not canonical sanitized html-v1: ${post.slug}`);
-  }
+  validateEnglishContentAsset(data);
   const ordered = { schema: 1 };
   for (const group of ["products", "posts", "categories"])
     ordered[group] = [...data[group]].sort((a, b) =>

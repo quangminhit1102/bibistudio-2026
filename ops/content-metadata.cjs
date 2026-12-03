@@ -78,6 +78,14 @@ async function verifyContentAssets(backend, metadata) {
     JSON.stringify(validateContentMetadata(metadata))
   )
     throw new Error("Content asset checksum mismatch");
+  await readEnglishAsset(backend, metadata);
+}
+async function readEnglishAsset(backend, metadata) {
+  if (!validateContentMetadata(metadata).migrationChecksums["006_blog_en.sql"]) return undefined;
+  const file = join(backend, "content-translations.en.json");
+  const info = await lstat(file);
+  if (!info.isFile() || info.isSymbolicLink()) throw new Error("Invalid English content asset");
+  return JSON.parse(await readFile(file, "utf8"));
 }
 function checkContentCompatibility(metadata, status) {
   const expected = validateContentMetadata(metadata);
@@ -89,6 +97,7 @@ function checkContentCompatibility(metadata, status) {
     throw new Error("Incompatible content schema/checksum");
 }
 module.exports = {
+  readEnglishAsset,
   validateContentMetadata,
   createContentMetadata,
   verifyContentAssets,

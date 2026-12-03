@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `736aba6a3e886e06269e1749b065850890ec152c`. 1028 rows. **Pending Minh review — not approved.**
+Source base SHA: `24188c9e47b09949f763c6311278c8a915fe2cd4`. 1028 rows. **Pending Minh review — not approved.**
 
 Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; derived formatting is not duplicated here. Site-owned content rows pair the proposed English fill with captured live Vietnamese sources, including all 11 complete article bodies and 3 categories. They replace duplicate product seed rows, not the seed files. These translations are pending Minh review; this export does not write data or enable publication.
 

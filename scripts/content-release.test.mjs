@@ -438,6 +438,7 @@ test("sixth release still requires paired backup and verifies migration before s
   const run = async (_config, dir, action) => {
     assert.equal(dir, f.dir);
     calls.push(action);
+    if (action === "content-seed") return { ok: true, inserted: 0, english: {} };
     if (action === "content-migrate") complete = true;
     return {
       state: complete ? "complete" : "dirty",
@@ -470,8 +471,53 @@ async function sixFileFixture(t) {
   });
   const content = await metadata.createContentMetadata(join(dir, "backend"));
   assert.equal(Object.keys(content.migrationChecksums).length, 6);
+  await writeFile(
+    join(dir, "backend/content-translations.en.json"),
+    JSON.stringify({ schema: 1, products: [], posts: [], categories: [] }),
+  );
   return { dir, manifest: { content } };
 }
+
+test("006 requires a regular parseable English asset; old releases need none", async (t) => {
+  const f = await sixFileFixture(t);
+  const file = join(f.dir, "backend/content-translations.en.json");
+  await rm(file);
+  await assert.rejects(metadata.verifyContentAssets(join(f.dir, "backend"), f.manifest.content));
+  await writeFile(file, "invalid JSON");
+  await assert.rejects(metadata.verifyContentAssets(join(f.dir, "backend"), f.manifest.content));
+  const old = await fiveFileFixture(t);
+  await metadata.verifyContentAssets(join(old.dir, "backend"), old.manifest.content);
+});
+
+test("content preparation reports exact seed counts and aborts on a failed seed", async (t) => {
+  const f = await sixFileFixture(t);
+  const english = { products: { applied: 74 }, posts: { applied: 11 }, categories: { applied: 3 } };
+  const logs = [];
+  const run = async (_c, _dir, action) =>
+    action === "content-seed"
+      ? { ok: true, inserted: 88, english }
+      : {
+          state: "complete",
+          version: 8,
+          migrationChecksums: f.manifest.content.migrationChecksums,
+        };
+  await lifecycle.prepareContent({}, null, f, {
+    backupReceipt,
+    run,
+    log: (value) => logs.push(value),
+  });
+  assert.deepEqual(logs, [{ event: "content-english-backfill", releaseId: undefined, english }]);
+  await assert.rejects(
+    lifecycle.prepareContent({}, null, f, {
+      backupReceipt,
+      run: async (...args) => {
+        if (args[2] === "content-seed") throw Error("invalid payload");
+        return run(...args);
+      },
+    }),
+    /invalid payload/,
+  );
+});
 
 test("sixth metadata accepts old contiguous prefixes but rejects gaps, names and changed bytes", async (t) => {
   const f = await sixFileFixture(t);

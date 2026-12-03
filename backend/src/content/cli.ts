@@ -4,7 +4,8 @@ import { readDbConfig } from "../config";
 import { readPrivateEnvironment } from "../db/private-env";
 import { createDbPool } from "../db/pool";
 import { migrateContent, contentSchemaStatus } from "./schema";
-import { seedContent, type ContentSeedData } from "./seed";
+import { seedContentWithReport, type ContentSeedData } from "./seed";
+import { validateEnglishContent } from "./english-data";
 
 async function main() {
   const [command, ...extra] = process.argv.slice(2);
@@ -21,8 +22,13 @@ async function main() {
       const data = JSON.parse(
         await readFile(resolve(__dirname, "../../content-seed.json"), "utf8"),
       ) as ContentSeedData;
-      const inserted = await seedContent(pool, data);
-      console.log(JSON.stringify({ ok: true, inserted }));
+      const english = validateEnglishContent(
+        JSON.parse(
+          await readFile(resolve(__dirname, "../../content-translations.en.json"), "utf8"),
+        ),
+      );
+      const result = await seedContentWithReport(pool, data, english);
+      console.log(JSON.stringify({ ok: true, ...result }));
       return;
     }
     if (command === "migrate") await migrateContent(pool, directory);
