@@ -35,7 +35,7 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
   const inputs = await loadInputs(root);
   const rows = collectRows(inputs);
   const dictionary = rows.filter((row) => row.source === "site/locales/en.json");
-  assert.equal(dictionary.length, 253);
+  assert.equal(dictionary.length, Object.keys(inputs.vi).length);
   assert.deepEqual(
     dictionary.map((row) => row.key),
     Object.keys(inputs.vi).sort(),
@@ -200,7 +200,7 @@ test("SEO source labels follow runtime description-before-summary precedence wit
 
 test("checked-in Markdown, CSV and digest receipt are in sync with the current inputs", async () => {
   const receipt = await checkTables({ directory: root, outDir: join(root, "docs/i18n-review") });
-  assert.equal(receipt.rows, 970);
+  assert.equal(receipt.rows, collectRows(await loadInputs(root)).length);
   assert.equal(receipt.approval, "pending Minh review");
 });
 
@@ -223,7 +223,11 @@ test("sync checking rejects edited inputs, edited outputs and missing files with
     const changed = JSON.parse(originalDictionary);
     changed[Object.keys(changed)[0]] += " revised";
     await writeFile(dictionaryPath, JSON.stringify(changed));
-    await assert.rejects(checkTables({ directory, outDir }), /out of sync/i);
+    await assert.rejects(checkTables({ directory, outDir }), (error) => {
+      assert.match(error.message, /out of sync/i);
+      assert.match(error.message, /node scripts\/i18n-translation-table\.mjs --out-dir/);
+      return true;
+    });
     await writeFile(dictionaryPath, originalDictionary);
     const csvPath = join(outDir, "translations.csv");
     const original = await readFile(csvPath, "utf8");

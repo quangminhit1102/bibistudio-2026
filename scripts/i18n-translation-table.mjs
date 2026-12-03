@@ -283,7 +283,7 @@ export async function checkTables({
   for (const [file, expected] of Object.entries(await artifacts(directory, receipt.sourceSha))) {
     if ((await readFile(join(outDir, file), "utf8")) !== expected)
       throw new Error(
-        `Translation table out of sync: ${file}. Regenerate with --out-dir ${outDir}`,
+        `Translation table out of sync: ${file}. Regenerate with node scripts/i18n-translation-table.mjs --out-dir ${JSON.stringify(outDir)}`,
       );
   }
   return receipt;
