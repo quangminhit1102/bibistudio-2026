@@ -10,12 +10,19 @@ import { SEO_ROUTES, classifyBaselineErrors } from "./seo-evidence.mjs";
 import { isMain } from "./runtime.mjs";
 import { JSDOM } from "jsdom";
 import { approvedViHead } from "../tests/fixtures/i18n-seo/head-delta.mjs";
+import {
+  baselineSha as pr3BaselineSha,
+  digest,
+  withoutPublication,
+  caseVariant,
+  enabledSelector,
+} from "../tests/fixtures/i18n-translations/delta.mjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 const save = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + "\n");
 
-function headParts(html, replacements) {
+export function headParts(html, replacements, preserveOrder = false) {
   const document = new JSDOM(html, { includeNodeLocations: true });
   assert(!document.window.document.body.innerHTML.trim(), "Parsed content outside head");
   const assets = [],
@@ -62,13 +69,13 @@ function headParts(html, replacements) {
     } else nodes.push(raw);
   }
   document.window.close();
-  return { assets: assets.sort(), nodes: nodes.sort() };
+  return { assets: assets.sort(), nodes: preserveOrder ? nodes : nodes.sort() };
 }
 
-function responseWithoutBundleAssets(html, replacements) {
+function responseWithoutBundleAssets(html, replacements, preserveOrder = false) {
   return html.replace(
     /(<head\b[^>]*>)[\s\S]*?<\/head>/i,
-    (head, open) => open + headParts(head, replacements).nodes.join("") + "</head>",
+    (head, open) => open + headParts(head, replacements, preserveOrder).nodes.join("") + "</head>",
   );
 }
 
@@ -157,6 +164,8 @@ export async function compareCaptures(
     baselineErrorsDir,
     declaredAssetRemovals = [],
     approvedViHead: allowViHead = false,
+    approvedPr3 = false,
+    pr3Published = false,
   } = {},
 ) {
   const [before, after] = await Promise.all(
@@ -164,6 +173,21 @@ export async function compareCaptures(
   );
   validate(before);
   validate(after);
+  let pr3;
+  if (approvedPr3) {
+    assert(!allowViHead, "PR2 and PR3 comparison modes cannot be combined");
+    pr3 = await json(
+      new URL("../tests/fixtures/i18n-translations/vi-baseline.json", import.meta.url),
+    );
+    assert.equal(pr3.sourceSha, pr3BaselineSha, "PR3 fixture identity changed");
+    assert.equal(before.sourceSha, pr3BaselineSha, "PR3 requires pinned merged main");
+    assert.deepEqual(before.environment, pr3.environment, "Frozen PR3 environment changed");
+    assert.deepEqual(
+      before.cases.map(({ key }) => key),
+      pr3.cases.map(({ key }) => key),
+      "Frozen PR3 states changed",
+    );
+  }
   if (allowViHead) {
     const frozen = await json(
       new URL("../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url),
@@ -239,13 +263,15 @@ export async function compareCaptures(
     const assetChanges = {};
     const identities = { baseline: {}, candidate: {} };
     let classEquality;
+    const pin = pr3?.cases.find(({ key }) => key === entry.key);
+    if (pin) assert.deepEqual(entry.viewport, pin.viewport, "Frozen PR3 viewport changed");
     for (const field of [
       "response",
       "head",
       "dom",
       ...(entry.files.clientHead || other.files.clientHead ? ["clientHead"] : []),
     ]) {
-      const [a, b] = await Promise.all(
+      let [a, b] = await Promise.all(
         [
           [baselineDir, entry],
           [candidateDir, other],
@@ -253,6 +279,16 @@ export async function compareCaptures(
       );
       identities.baseline[field + "Sha256"] = hash(a);
       identities.candidate[field + "Sha256"] = hash(b);
+      if (pin) {
+        assert.equal(hash(a), pin.files[field], "Frozen baseline bytes changed: " + field);
+        if (field !== "dom")
+          b = withoutPublication(b, {
+            origin: pr3.origin,
+            path: entry.path,
+            published: pr3Published,
+            eligible: pr3.eligiblePaths.includes(entry.path),
+          });
+      }
       if (field === "dom") {
         const classes = (html) =>
           [...new JSDOM(html).window.document.querySelectorAll("*")].map((node) =>
@@ -261,8 +297,8 @@ export async function compareCaptures(
         classEquality = JSON.stringify(classes(a)) === JSON.stringify(classes(b));
       }
       if (field === "head" || field === "clientHead") {
-        const oldHead = headParts(a, replacements),
-          newHead = headParts(b, candidateReplacements);
+        const oldHead = headParts(a, replacements, Boolean(pin)),
+          newHead = headParts(b, candidateReplacements, Boolean(pin));
         assetChanges[field] = {
           baseline: oldHead.assets,
           candidate: newHead.assets,
@@ -274,17 +310,20 @@ export async function compareCaptures(
             (!allowViHead ||
               JSON.stringify(headParts(approvedViHead(a), replacements).nodes) !==
                 JSON.stringify(newHead.nodes))) ||
-          assetChanges[field].removed.some((tag) => !declaredAssetRemovals.includes(tag))
+          assetChanges[field].removed.some((tag) => !declaredAssetRemovals.includes(tag)) ||
+          (pin && assetChanges[field].added.length)
         )
           differences.push(field);
       } else if (
         field === "response"
-          ? responseWithoutBundleAssets(a, replacements) !==
-              responseWithoutBundleAssets(b, candidateReplacements) &&
+          ? responseWithoutBundleAssets(a, replacements, Boolean(pin)) !==
+              responseWithoutBundleAssets(b, candidateReplacements, Boolean(pin)) &&
             (!allowViHead ||
               approvedViHead(responseWithoutBundleAssets(a, replacements)) !==
                 responseWithoutBundleAssets(b, candidateReplacements))
-          : a !== b && (!allowViHead || approvedInlineRouteHead(a) !== b)
+          : a !== b &&
+            !(pin?.enabled && hash(b) === pin.enabled.dom) &&
+            (!allowViHead || approvedInlineRouteHead(a) !== b)
       )
         differences.push(field);
     }
@@ -303,9 +342,26 @@ export async function compareCaptures(
       for (let i = 0; i < a.data.length; i += 4)
         if (a.data.subarray(i, i + 4).compare(b.data.subarray(i, i + 4))) changedPixels++;
     }
-    if (changedPixels) differences.push("pixels");
-    const geometryEquality =
-      entry.geometry && other.geometry
+    let selectorVariant;
+    if (pin) {
+      selectorVariant = caseVariant(
+        pin,
+        {
+          dom: await readFile(inside(baselineDir, entry.files.dom)),
+          geometry: JSON.stringify(entry.geometry),
+          pixels: await readFile(inside(baselineDir, entry.files.screenshot)),
+        },
+        {
+          dom: await readFile(inside(candidateDir, other.files.dom)),
+          geometry: JSON.stringify(other.geometry),
+          pixels: await readFile(inside(candidateDir, other.files.screenshot)),
+        },
+      );
+    }
+    if (changedPixels && selectorVariant !== "enabled") differences.push("pixels");
+    const geometryEquality = selectorVariant
+      ? true
+      : entry.geometry && other.geometry
         ? JSON.stringify(entry.geometry) === JSON.stringify(other.geometry)
         : null;
     if (geometryEquality === false) differences.push("geometry");
@@ -338,6 +394,12 @@ export async function compareCaptures(
       geometryEquality,
       requests: { baseline: entry.requests ?? null, candidate: other.requests ?? null },
       changedPixels,
+      ...(pin
+        ? {
+            selectorVariant,
+            approvedChangedPixels: selectorVariant === "enabled" ? changedPixels : 0,
+          }
+        : {}),
       differences,
       knownBaselineErrors,
       assetChanges,
@@ -422,7 +484,14 @@ async function settle(page) {
   });
 }
 
-export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fontManifest }) {
+export async function capture({
+  baseUrl,
+  outDir,
+  sourceRoot,
+  fixtureManifest,
+  fontManifest,
+  approvedPr3 = false,
+}) {
   assert(
     ["127.0.0.1", "localhost", "[::1]"].includes(new URL(baseUrl).hostname),
     "Capture requires a local isolated server",
@@ -540,7 +609,9 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fo
           const serverHead = raw.match(/<head\b[^>]*>[\s\S]*?<\/head>/i)?.[0];
           assert(serverHead, "Missing server-rendered head");
           await settle(page);
-          await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
+          await page.clock.pauseAt(
+            (await page.evaluate(() => Date.now())) + (approvedPr3 ? 1000 : 100),
+          );
           const checkpoint = await page.evaluate(() => Date.now());
           const shot = async (state, elapsed) => {
             await settle(page);
@@ -589,6 +660,102 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fo
               captureScreenshot(page, join(outDir, files.screenshot)),
             ]);
             const screenshot = PNG.sync.read(await readFile(join(outDir, files.screenshot)));
+            let selectorReference;
+            if (approvedPr3 && sourceSha === pr3BaselineSha) {
+              const selector = enabledSelector(observed.dom);
+              if (selector) {
+                const reference = prefix + ".enabled.png";
+                await page.evaluate(({ before, after }) => {
+                  const row = [...document.querySelectorAll("#root div")].find(
+                    (node) => node.outerHTML === before,
+                  );
+                  if (!row) throw new Error("Missing exact baseline English row");
+                  const template = document.createElement("template");
+                  template.innerHTML = after;
+                  window.__pr3Row = row;
+                  window.__pr3Button = template.content.firstElementChild;
+                  const box = row.getBoundingClientRect();
+                  window.__pr3Bounds = [box.x, box.y, box.width, box.height];
+                  window.__pr3Outside = [...document.querySelectorAll("#root, #root *")]
+                    .filter((node) => node !== row && !row.contains(node))
+                    .map((node) => {
+                      const rect = node.getBoundingClientRect();
+                      return [node.tagName, rect.x, rect.y, rect.width, rect.height];
+                    });
+                  row.replaceWith(window.__pr3Button);
+                }, selector);
+                const enabled = await page.evaluate(() => ({
+                  dom: document.querySelector("#root").outerHTML,
+                  bounds: window.__pr3Bounds,
+                  originalOutside: window.__pr3Outside,
+                  outside: [...document.querySelectorAll("#root, #root *")]
+                    .filter(
+                      (node) => node !== window.__pr3Button && !window.__pr3Button.contains(node),
+                    )
+                    .map((node) => {
+                      const rect = node.getBoundingClientRect();
+                      return [node.tagName, rect.x, rect.y, rect.width, rect.height];
+                    }),
+                  geometry: [...document.querySelectorAll("#root, #root *")].map((node) => {
+                    const box = node.getBoundingClientRect();
+                    return [node.tagName, box.x, box.y, box.width, box.height];
+                  }),
+                }));
+                await captureScreenshot(page, join(outDir, reference));
+                const image = PNG.sync.read(await readFile(join(outDir, reference)));
+                const normalized = enabled.dom.replace(selector.after, selector.before);
+                assert.equal(
+                  normalized,
+                  observed.dom,
+                  "Reference changed bytes outside English row",
+                );
+                await writeFile(join(outDir, prefix + ".enabled.dom.html"), enabled.dom);
+                assert.deepEqual(
+                  enabled.outside,
+                  enabled.originalOutside,
+                  "Reference changed outside geometry",
+                );
+                const [x, y, width, height] = enabled.bounds;
+                let outsidePixels = 0;
+                for (let py = 0; py < screenshot.height; py++)
+                  for (let px = 0; px < screenshot.width; px++) {
+                    if (
+                      px >= Math.floor(x) &&
+                      px < Math.ceil(x + width) &&
+                      py >= Math.floor(y) &&
+                      py < Math.ceil(y + height)
+                    )
+                      continue;
+                    const offset = (py * screenshot.width + px) * 4;
+                    if (
+                      image.data
+                        .subarray(offset, offset + 4)
+                        .compare(screenshot.data.subarray(offset, offset + 4))
+                    )
+                      outsidePixels++;
+                  }
+                assert.equal(outsidePixels, 0, "Reference changed pixels outside English row");
+                selectorReference = {
+                  ...selector,
+                  dom: digest(enabled.dom),
+                  geometry: digest(JSON.stringify(enabled.geometry)),
+                  pixels: digest(await readFile(join(outDir, reference))),
+                  screenshot: reference,
+                  enabledGeometry: enabled.geometry,
+                  bounds: enabled.bounds,
+                  outsidePixels,
+                };
+                assert.equal(image.width, screenshot.width);
+                assert.equal(image.height, screenshot.height);
+                await page.evaluate(() => {
+                  window.__pr3Button.replaceWith(window.__pr3Row);
+                  delete window.__pr3Button;
+                  delete window.__pr3Row;
+                  delete window.__pr3Bounds;
+                  delete window.__pr3Outside;
+                });
+              }
+            }
             manifest.cases.push({
               key: `${path}:${device}:${state}`,
               path,
@@ -602,6 +769,7 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fo
               virtualNow: observed.virtualNow,
               activeSlides: observed.activeSlides,
               geometry: observed.geometry,
+              ...(selectorReference ? { selectorReference } : {}),
               requests: [...requests],
               errors: [...errors],
               responseSha256: hash(raw),
@@ -611,6 +779,11 @@ export async function capture({ baseUrl, outDir, sourceRoot, fixtureManifest, fo
             await persist();
           };
           await shot("initial", 0);
+          if (approvedPr3 && path === "/" && device === "desktop") {
+            await page.locator('header button[aria-haspopup="listbox"]').click();
+            await shot("language", 0);
+            await page.locator('header button[aria-haspopup="listbox"]').click();
+          }
           if (path === "/") {
             await page.clock.runFor(5500);
             await shot("carousel-5500", 5500);
@@ -692,9 +865,18 @@ if (isMain(import.meta.url)) {
         "artifact",
         "seed-input",
         "approved-vi-head",
+        "approved-pr3",
+        "pr3-publication",
       ].map((key) => [key, { type: "string" }]),
     ),
   });
+  if (values["pr3-publication"] !== undefined) {
+    assert.equal(values["approved-pr3"], "true", "Publication mode requires --approved-pr3 true");
+    assert(
+      ["withheld", "published"].includes(values["pr3-publication"]),
+      "Unknown PR3 publication mode",
+    );
+  }
   if (command === "fixture") {
     const fixture = await createFixtureManifest({
       artifactDir: resolve(values.artifact),
@@ -710,6 +892,7 @@ if (isMain(import.meta.url)) {
       sourceRoot: resolve(values["source-root"] ?? "."),
       fixtureManifest: resolve(values["fixture-manifest"]),
       fontManifest: values["font-manifest"] ? resolve(values["font-manifest"]) : undefined,
+      approvedPr3: values["approved-pr3"] === "true",
     });
     console.log("I18N_CAPTURE", result.status, result.cases.length);
   } else if (command === "compare") {
@@ -725,6 +908,8 @@ if (isMain(import.meta.url)) {
         baselineErrorsDir: values["baseline-errors"],
         declaredAssetRemovals: values["asset-removals"] ? await json(values["asset-removals"]) : [],
         approvedViHead: values["approved-vi-head"] === "true",
+        approvedPr3: values["approved-pr3"] === "true",
+        pr3Published: values["pr3-publication"] === "published",
       },
     );
     console.log(

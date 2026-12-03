@@ -12,6 +12,8 @@ import {
 } from "../fixtures/i18n-seo/head-delta.mjs";
 import { eligibilityCases, publicationCases } from "../fixtures/i18n-seo/policy";
 import { makeSeoSite } from "../../scripts/seo-site.mjs";
+import { withoutPublication } from "../fixtures/i18n-translations/delta.mjs";
+import { decideSeoLocale } from "../../backend/src/seo/locale-policy";
 import defaultSite from "../../site/site.config";
 import { materializeSiteMessages } from "../../src/platform/site-contract";
 
@@ -40,6 +42,40 @@ const currentSite = makeSeoSite(
 );
 
 describe("immutable PR2 Vietnamese SEO control", () => {
+  it.each([false, true])(
+    "composes the exact PR3 publication delta with the frozen PR2 validator: %s",
+    (published) => {
+      const configured: Parameters<typeof buildSeoHead>[0] = {
+        ...currentSite,
+        foundationLocales: { defaultLocale: "vi", locales: ["vi", "en"] },
+        localePublication: {
+          indexableLocales: published ? ["vi", "en"] : ["vi"],
+          readyStaticPaths: { en: ["/"] },
+        },
+      };
+      const model = buildSeoHead(
+        configured,
+        home.page,
+        decideSeoLocale(configured, home.page, "vi"),
+      );
+      const response = renderSeoShell(baseline.shell, model);
+      const normalized = withoutPublication(response, {
+        origin: baseline.site.origin,
+        path: "/",
+        published,
+        eligible: true,
+      });
+      assertViIdentity(home.response, normalized);
+      expect(() =>
+        withoutPublication(response, {
+          origin: baseline.site.origin,
+          path: "/",
+          published: !published,
+          eligible: true,
+        }),
+      ).toThrow();
+    },
+  );
   it("checks the current default site snapshot, not frozen site inputs", () => {
     expect(currentSite).toEqual(baseline.site);
   });

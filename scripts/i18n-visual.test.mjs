@@ -12,6 +12,22 @@ const visual = await import("./i18n-visual.mjs").catch((error) => {
   return {};
 });
 
+test("PR3 preserves metadata order without changing the PR2 default", () => {
+  const before = '<head><title>VI</title><meta name="description" content="VI"></head>';
+  const after = '<head><meta name="description" content="VI"><title>VI</title></head>';
+  assert.deepEqual(visual.headParts(before, {}), visual.headParts(after, {}));
+  assert.notDeepEqual(visual.headParts(before, {}, true), visual.headParts(after, {}, true));
+});
+
+test("PR3 requires its own merged-main baseline and cannot widen PR2 mode", async (t) => {
+  const f = await fixture(t);
+  await assert.rejects(f.compare({ approvedPr3: true }), /pinned merged main/);
+  await assert.rejects(
+    f.compare({ approvedPr3: true, approvedViHead: true }),
+    /cannot be combined/,
+  );
+});
+
 test("paired geometry is an exact identity gate and remains visible in evidence", async (t) => {
   const f = await fixture(t);
   const geometry = [["MAIN", 0, 0, 412, 823]];

@@ -1,5 +1,12 @@
 # Vietnamese output baseline
 
+## PR 3 identity contract
+
+The separate [PR3 frozen baseline and exact selector/publication contract](../tests/fixtures/i18n-translations/README.md)
+pins merged main `35158f9`. Use `--approved-pr3 true` for its opt-in capture and
+comparison; the PR2 mode and fixtures below are unchanged. Task 1 establishes
+the contract only: it does not enable the switcher or publish English.
+
 ## PR 2 final acceptance
 
 Capture fresh main and candidate runs for all ten `SEO_ROUTES`, both 412×823 and

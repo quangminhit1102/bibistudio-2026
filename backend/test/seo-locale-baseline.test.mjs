@@ -15,6 +15,7 @@ import { seedContent } from "../dist/content/seed.js";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { assertViIdentity } from "../../tests/fixtures/i18n-seo/head-delta.mjs";
+import { withoutPublication } from "../../tests/fixtures/i18n-translations/delta.mjs";
 
 const baselineBytes = readFileSync(
   new URL("../../tests/fixtures/i18n-seo/vi-baseline.json", import.meta.url),
@@ -153,11 +154,20 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
         const body = await response.text();
         if (method === "HEAD") assert.equal(body, "");
         else
-          assertViIdentity(entry.response, body, {
-            alternates: entry.approvedAlternates,
-            assetNames: headerControl.assetNames,
-            providerPreloads: true,
-          });
+          assertViIdentity(
+            entry.response,
+            withoutPublication(body, {
+              origin: baseline.site.origin,
+              path: entry.path,
+              published: false,
+              eligible: false,
+            }),
+            {
+              alternates: entry.approvedAlternates,
+              assetNames: headerControl.assetNames,
+              providerPreloads: true,
+            },
+          );
         responses++;
       }
     }
