@@ -33,6 +33,9 @@ test("generated locale metadata is serializable and leaves legacy heads unchange
     };
     assert.deepEqual(model.buildSeoHead(withheld, page), model.buildSeoHead(legacy, page));
     const published = model.buildSeoHead(current, page, await decideSeoLocale(current, page, "vi"));
-    assert.deepEqual(published.alternates.map((link) => link.hreflang), ["vi", "en", "x-default"]);
+    assert.deepEqual(
+      published.alternates.map((link) => link.hreflang),
+      ["vi", "en", "x-default"],
+    );
   }
 });
