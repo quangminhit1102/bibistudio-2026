@@ -17,7 +17,10 @@ const input = {
   userAgent: "Mozilla/5.0",
   webdriver: false,
 };
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 it.each([
   [["de-DE"], "de"],
@@ -109,6 +112,49 @@ function run(overrides: Partial<Parameters<typeof prepareLocaleVisit>[1]> = {}) 
   );
   return { events, replace, counterpart, promise };
 }
+it("skips statically unavailable counterparts without a lookup", async () => {
+  const state = run({ publication: { indexableLocales: ["fr"], readyStaticPaths: { de: [] } } });
+  expect(await state.promise).toBe(false);
+  expect(state.counterpart).not.toHaveBeenCalled();
+  expect(localStorage.getItem("site.locale.preference")).toBeNull();
+});
+it("uses known static readiness without loading a counterpart", async () => {
+  const state = run({
+    publication: { indexableLocales: ["fr"], readyStaticPaths: { de: ["/about"] } },
+  });
+  expect(await state.promise).toBe(true);
+  expect(state.counterpart).not.toHaveBeenCalled();
+});
+it("caches negative dynamic readiness per path for only the current session", async () => {
+  const unavailable = vi.fn(async () => ({ exists: true, ready: false }));
+  expect(await run({ path: "/products/unready?a=1#photo", counterpart: unavailable }).promise).toBe(
+    false,
+  );
+  const same = run({ path: "/products/unready?a=2#other" });
+  expect(await same.promise).toBe(false);
+  expect(same.counterpart).not.toHaveBeenCalled();
+  expect(localStorage.getItem("site.locale.preference")).toBeNull();
+  const other = run({ path: "/products/ready" });
+  expect(await other.promise).toBe(true);
+  localStorage.clear();
+  sessionStorage.clear();
+  const laterSession = run({ path: "/products/unready" });
+  expect(await laterSession.promise).toBe(true);
+  expect(laterSession.counterpart).toHaveBeenCalledOnce();
+});
+it("does not let blocked session storage prevent detection", async () => {
+  const storage = vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  try {
+    const unavailable = run({ counterpart: async () => ({ exists: false, ready: false }) });
+    expect(await unavailable.promise).toBe(false);
+    const state = run({ path: "/products/ready" });
+    expect(await state.promise).toBe(true);
+  } finally {
+    storage.mockRestore();
+  }
+});
 it.each([undefined, { autoDetect: { enabled: false, fallbackLocale: blank.defaultLocale } }])(
   "single-locale bootstrap with %j never looks up, redirects or stores a choice",
   async (i18n) => {
@@ -158,6 +204,9 @@ it("stays on lookup failure", async () => {
   expect(await state.promise).toBe(false);
   expect(state.events).toEqual(["mount/analytics"]);
   expect(localStorage.getItem("site.locale.preference")).toBeNull();
+  const retry = run();
+  expect(await retry.promise).toBe(false);
+  expect(retry.counterpart).not.toHaveBeenCalled();
 });
 it("records default-language stays without loading a counterpart", async () => {
   const state = run({ languages: ["de", "fr-FR"] });
@@ -239,6 +288,9 @@ it("bounds an unavailable lookup and ignores a late ready answer", async () => {
   await Promise.resolve();
   expect(state.events).toEqual(["mount/analytics"]);
   expect(localStorage.getItem("site.locale.preference")).toBeNull();
+  const retry = run();
+  expect(await retry.promise).toBe(false);
+  expect(retry.counterpart).not.toHaveBeenCalled();
   vi.useRealTimers();
 });
 it("maps the home query/hash without an extra slash", async () => {

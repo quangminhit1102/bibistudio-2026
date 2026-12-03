@@ -1,6 +1,8 @@
 import type { SiteConfig } from "@/platform/site-contract";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
 import { prefixPublicLocalePath } from "../../backend/src/seo/public-path";
+import { STATIC_SEO_KEYS, type SeoLocalePublication } from "../../backend/src/seo/model";
+import { staticLocaleReady } from "../../backend/src/seo/content-readiness";
 import { readLocalePreference, storeLocalePreference } from "./locale-preference";
 
 type Config = Pick<SiteConfig, "locales" | "defaultLocale" | "i18n">;
@@ -14,6 +16,22 @@ type Visit = {
 };
 const automated =
   /bot|crawler|spider|bingpreview|google-inspectiontool|googleother|lighthouse|pagespeed|facebookexternalhit|whatsapp|zalo|yeti|headlesschrome|mediapartners-google|google-pagerenderer|google-read-aloud|prerender/i;
+
+function checkedUnavailable(key: string): boolean {
+  try {
+    return sessionStorage.getItem(key) === "not-ready";
+  } catch {
+    return false;
+  }
+}
+
+function rememberUnavailable(key: string) {
+  try {
+    sessionStorage.setItem(key, "not-ready");
+  } catch {
+    // Session caching is optional.
+  }
+}
 
 function visitPath(config: Config, input: Visit) {
   const base = (input.basepath ?? "/").replace(/\/$/, "");
@@ -48,6 +66,7 @@ export async function prepareLocaleVisit(
   config: Config,
   input: Visit & {
     counterpart: (path: string, locale: string) => Promise<{ exists: boolean; ready: boolean }>;
+    publication?: SeoLocalePublication;
     replace: (path: string) => void;
   },
 ): Promise<boolean> {
@@ -63,7 +82,17 @@ export async function prepareLocaleVisit(
   });
   if (!locale || !resolved) return false;
   let ready = false;
-  if (locale !== config.defaultLocale) {
+  const pathname = resolved.path.split(/[?#]/, 1)[0].replace(/\/$/, "") || "/";
+  const base = (input.basepath ?? "/").replace(/\/$/, "");
+  const cacheKey = `site.locale.checked:${locale}:${base}${pathname}`;
+  if (
+    locale !== config.defaultLocale &&
+    input.publication &&
+    Object.hasOwn(STATIC_SEO_KEYS, pathname)
+  ) {
+    ready = staticLocaleReady(input.publication, pathname, locale);
+  } else if (locale !== config.defaultLocale) {
+    if (checkedUnavailable(cacheKey)) return false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const result = await Promise.race([
@@ -78,6 +107,7 @@ export async function prepareLocaleVisit(
     } finally {
       clearTimeout(timer);
     }
+    if (!ready) rememberUnavailable(cacheKey);
   }
   if (locale === config.defaultLocale) {
     storeLocalePreference(locale, config);
@@ -85,7 +115,6 @@ export async function prepareLocaleVisit(
   }
   if (!ready || readLocalePreference(config) || !storeLocalePreference(locale, config))
     return false;
-  const base = (input.basepath ?? "/").replace(/\/$/, "");
   input.replace(base + prefixPublicLocalePath(resolved.path, locale, config.defaultLocale));
   return true;
 }

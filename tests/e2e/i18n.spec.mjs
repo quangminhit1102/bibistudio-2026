@@ -585,11 +585,13 @@ test(
         "an unready first page stores nothing so a later ready page still redirects",
         async () => {
           const slug = seed.products[0].slug;
+          let productRequests = 0;
           const state = await pageAt(`/products/${slug}`, {
             locale: "en-US",
             configure: async (context, page) => {
               await human(context, page);
               await context.route(`**/api/public/products/${slug}`, async (route) => {
+                productRequests++;
                 const response = await route.fetch();
                 const value = await response.json();
                 value.description.en = "";
@@ -602,6 +604,14 @@ test(
           assert.equal(
             await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
             null,
+          );
+          const beforeReload = productRequests;
+          await state.page.reload();
+          await committed(state.page, "vi", `/products/${slug}`);
+          assert.equal(
+            productRequests,
+            beforeReload + 1,
+            "reload only fetches route data, not detection readiness",
           );
           await state.page.goto(server.baseUrl + "/about?later=ready#story");
           await committed(state.page, "en", "/en/about");

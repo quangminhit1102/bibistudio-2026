@@ -33,6 +33,7 @@ async function start() {
     userAgent: navigator.userAgent,
     webdriver: navigator.webdriver,
     basepath: import.meta.env.VITE_ROUTER_BASEPATH || "/",
+    publication: localePublication,
     counterpart: async (path, locale) => {
       const { resolveLocaleCounterpart } = await import("./lib/locale-counterpart");
       return resolveLocaleCounterpart(path, locale, localePublication);
