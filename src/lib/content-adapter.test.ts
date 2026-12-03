@@ -69,12 +69,24 @@ describe("post display language", () => {
     expect(toPublicPost(raw, translate, "en")).toMatchObject({
       title: raw.title,
       excerpt: raw.excerpt,
-      category: raw.category_name,
+      category: raw.category_name_en,
       contentLocale: "vi",
       enContentAvailable: false,
       content: { html: raw.content },
     });
   });
+  it.each([null, "", " ", "\u200b"])(
+    "keeps VI category chrome when its EN name is absent (%j)",
+    (category_name_en) => {
+      expect(
+        toPublicPost(
+          postFixture({ en_content_available: false, category_name_en }),
+          translate,
+          "en",
+        ).category,
+      ).toBe("Cảm hứng");
+    },
+  );
   it.each(["", " \n", "\u200b"])(
     "does not mix VI excerpts into English when blank (%j), while optional category names fall back",
     (excerpt_en) => {

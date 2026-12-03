@@ -88,6 +88,8 @@ it("renders mixed EN cards, labels only whole-VI fallbacks and keeps their /en m
     .closest("article")!;
   expect(within(fallback).getByText("In Vietnamese")).toBeVisible();
   expect(within(fallback).getByText("Tóm tắt tiếng Việt")).toBeVisible();
+  expect(within(fallback).getByText("Inspiration")).toBeVisible();
+  expect(within(fallback).queryByText("Cảm hứng")).not.toBeInTheDocument();
   expect(
     within(fallback).getAllByRole("link", { name: "Bài tiếng Việt fallback" })[0],
   ).toHaveAttribute("href", "/en/blog/fallback");

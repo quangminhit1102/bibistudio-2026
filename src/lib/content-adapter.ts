@@ -105,8 +105,9 @@ export function toPublicPost(
     title: english ? api.title_en! : api.title,
     excerpt: (english ? (visibleText(api.excerpt_en) ? api.excerpt_en : "") : api.excerpt) ?? "",
     category:
-      (english && api.category_name_en?.trim() ? api.category_name_en : api.category_name) ??
-      translate("nav.journal"),
+      (locale === "en" && visibleText(api.category_name_en)
+        ? api.category_name_en
+        : api.category_name) ?? translate("nav.journal"),
     author: api.author_name ?? site.name,
     authorType: api.author_name ? "Person" : "Organization",
     date: api.publish_at ?? "",
