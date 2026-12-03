@@ -63,10 +63,13 @@ export function LanguageSwitcher({ variant = "header", onDone }: LanguageSwitche
     storeLocalePreference(locale, site);
     setOpen(false);
     onDone?.();
-    if (router)
-      void router.navigate({
-        href: switcherHref(router.history.location.href, locale, router.options.basepath),
+    if (router) {
+      const href = switcherHref(router.history.location.href, locale, router.options.basepath);
+      void router.commitLocation({
+        ...router.buildLocation({ href, _includeValidateSearch: true }),
+        publicHref: href,
       });
+    }
   };
 
   useEffect(() => {

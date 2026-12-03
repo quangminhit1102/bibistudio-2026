@@ -9,7 +9,8 @@ import { storeLocalePreference } from "@/lib/locale-preference";
 
 const config = vi.hoisted(() => ({ defaultLocale: "fr", locales: ["fr"] }));
 const navigation = vi.hoisted(() => ({
-  navigate: vi.fn(),
+  buildLocation: vi.fn(({ href }: { href: string }) => ({ href, publicHref: "normalized" })),
+  commitLocation: vi.fn(),
   history: { location: { href: "/about?x=%2F#story" } },
   options: { basepath: "/" },
 }));
@@ -33,7 +34,7 @@ vi.mock("@/platform/site", async (original) => {
 beforeEach(() => {
   config.defaultLocale = "fr";
   config.locales.splice(0, config.locales.length, "fr");
-  navigation.navigate.mockReset();
+  navigation.commitLocation.mockReset();
   window.localStorage.clear();
 });
 
@@ -65,9 +66,12 @@ it.each(["header", "drawer"] as const)(
     if (variant === "header") fireEvent.click(view.getByRole("button"));
     const english = view.getByText("English").closest("button");
     expect(english).not.toBeNull();
-    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(navigation.commitLocation).not.toHaveBeenCalled();
     fireEvent.click(english!);
-    expect(navigation.navigate).toHaveBeenCalledWith({ href: "/en/about?x=%2F#story" });
+    expect(navigation.commitLocation).toHaveBeenCalledWith({
+      href: "/en/about?x=%2F#story",
+      publicHref: "/en/about?x=%2F#story",
+    });
     expect(window.localStorage.getItem("site.locale.preference")).toBe("en");
   },
 );
