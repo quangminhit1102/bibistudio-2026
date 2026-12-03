@@ -3,6 +3,52 @@ import { createAdminStore } from "../../src/features/admin/demo/store";
 import { ensureDataset } from "../../src/features/admin/demo/registry";
 import { createEntityService } from "../../src/features/admin/services/entity-service";
 import { readRichContent, writeRichContent } from "../../src/features/admin/content/rich-content";
+it("persists optional English independently, sanitizes its body and protects its media references", async () => {
+  const store = createAdminStore("english-post-" + crypto.randomUUID());
+  const actor = () => ({ userId: "user-1", roleId: "super-admin" });
+  try {
+    await ensureDataset(store, "posts");
+    const p = (await store.list("posts"))[0],
+      media = (await store.list("media"))[0];
+    const service = createEntityService(store, "posts", actor);
+    const contentEn = JSON.stringify({
+      format: "html-v1",
+      html: `<p>English<script>alert(1)</script></p><img data-media-id="${media.id}" onerror="bad()">`,
+    });
+    const updated = await service.update(p.id, { titleEn: "English", contentEn }, p.revision);
+    expect(updated.content).toBe(writeRichContent(readRichContent(p.content)));
+    expect(updated.title).toBe(p.title);
+    expect(readRichContent(updated.contentEn!)).toContain("English");
+    expect(updated.contentEn).not.toMatch(/script|onerror/);
+    await expect(
+      service.update(
+        p.id,
+        { contentEn: writeRichContent('<img data-media-id="missing-en">') },
+        updated.revision,
+      ),
+    ).rejects.toMatchObject({ code: "validation" });
+    await expect(
+      createEntityService(store, "media", actor).remove(media.id, media.revision),
+    ).rejects.toMatchObject({ code: "validation" });
+    const cleared = await service.update(
+      p.id,
+      { titleEn: "", contentEn: "", seoTitleEn: "", seoDescriptionEn: "" },
+      updated.revision,
+    );
+    expect(cleared.contentEn).toBe("");
+    await expect(
+      service.update(p.id, { titleEn: "x".repeat(256) }, cleared.revision),
+    ).rejects.toMatchObject({ code: "validation" });
+    await expect(
+      service.update(p.id, { seoTitleEn: "x".repeat(101) }, cleared.revision),
+    ).rejects.toMatchObject({ code: "validation" });
+    await expect(
+      service.update(p.id, { seoDescriptionEn: "x".repeat(321) }, cleared.revision),
+    ).rejects.toMatchObject({ code: "validation" });
+  } finally {
+    await store.destroy();
+  }
+});
 it("persists HTML body and image captions through the real post service", async () => {
   const store = createAdminStore("editor-persist-" + crypto.randomUUID());
   try {

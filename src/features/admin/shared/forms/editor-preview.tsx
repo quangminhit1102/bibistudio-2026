@@ -10,7 +10,12 @@ import { collectionRelation, productTypeRelation } from "../../products/config";
 import { RelationLabel } from "./relation-label";
 import { date } from "../lib/text";
 import type { FormValues } from "./record-form";
-export type EditorSnapshot = { kind: "post" | "product"; record: FormValues };
+import { postLocaleReady } from "../../../../../backend/src/seo/content-readiness";
+export type EditorSnapshot = {
+  kind: "post" | "product";
+  record: FormValues;
+  contentLocale?: "vi" | "en";
+};
 export default function EditorPreview({
   open,
   onOpenChange,
@@ -22,6 +27,7 @@ export default function EditorPreview({
 }) {
   const [mobile, setMobile] = useState(false),
     [activeImage, setActiveImage] = useState(0);
+  const [contentLocale, setContentLocale] = useState(snapshot.contentLocale ?? "vi");
   const { store } = useAdmin();
   const record = snapshot.record,
     post = snapshot.kind === "post";
@@ -34,6 +40,13 @@ export default function EditorPreview({
     }),
   });
   const images = Array.isArray(record.imageIds) ? (record.imageIds as string[]) : [];
+  const english =
+    post &&
+    contentLocale === "en" &&
+    postLocaleReady({ title_en: record.titleEn, content_en: record.contentEn }, "en");
+  const title = english ? record.titleEn : record.title;
+  const excerpt = english ? record.excerptEn : record.excerpt;
+  const content = english ? record.contentEn : record.content;
   return (
     <Modal
       open={open}
@@ -44,6 +57,24 @@ export default function EditorPreview({
       className="a-editor-preview-modal"
     >
       <div className="a-preview-controls">
+        {post && (
+          <>
+            <Button
+              size="sm"
+              aria-pressed={contentLocale === "vi"}
+              onClick={() => setContentLocale("vi")}
+            >
+              Tiếng Việt
+            </Button>
+            <Button
+              size="sm"
+              aria-pressed={contentLocale === "en"}
+              onClick={() => setContentLocale("en")}
+            >
+              Tiếng Anh
+            </Button>
+          </>
+        )}
         <Button
           size="sm"
           variant={!mobile ? "secondary" : "ghost"}
@@ -63,6 +94,11 @@ export default function EditorPreview({
           Mobile
         </Button>
       </div>
+      {post && contentLocale === "en" && !english && (
+        <p className="a-compose-hint">
+          Chưa có đủ tiêu đề và nội dung tiếng Anh. Đang xem bản tiếng Việt.
+        </p>
+      )}
       <div className="a-preview-stage">
         <article className={`a-brand-reader ${mobile ? "a-brand-reader-mobile" : ""}`}>
           <div className="a-preview-brand">
@@ -72,20 +108,22 @@ export default function EditorPreview({
             <>
               {record.imageId && (
                 <div className="a-preview-cover">
-                  <MediaImage id={String(record.imageId)} alt={String(record.title ?? "Ảnh bìa")} />
+                  <MediaImage id={String(record.imageId)} alt={String(title ?? "Ảnh bìa")} />
                 </div>
               )}
               <div className="a-preview-article">
                 <div className="a-preview-eyebrow">
-                  {metadata.data?.category?.name ?? "Nhật ký"}
+                  {(english && metadata.data?.category?.nameEn) ||
+                    metadata.data?.category?.name ||
+                    "Nhật ký"}
                 </div>
-                <h1>{String(record.title || "Tiêu đề bài viết")}</h1>
+                <h1>{String(title || "Tiêu đề bài viết")}</h1>
                 <p className="a-preview-meta">
                   {metadata.data?.author?.name ?? site.name}
                   {record.publishAt ? ` · ${date(String(record.publishAt))}` : ""}
                 </p>
-                <p className="a-preview-excerpt">{String(record.excerpt ?? "")}</p>
-                <RichContentView value={String(record.content ?? "")} />
+                <p className="a-preview-excerpt">{String(excerpt ?? "")}</p>
+                <RichContentView value={String(content ?? "")} />
               </div>
             </>
           ) : (

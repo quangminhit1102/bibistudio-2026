@@ -19,6 +19,47 @@ const customersResult: ListResult<{ id: string } & Record<string, unknown>> = {
 };
 
 describe("createHttpEntityService", () => {
+  it("normalizes optional post English defaults and forwards English patches and content category names directly", async () => {
+    const { client, request } = mockClient();
+    request.mockResolvedValue({ id: "p", title: "VI" });
+    const posts = createHttpEntityService(client, "posts");
+    expect(await posts.get("p")).toMatchObject({
+      titleEn: "",
+      excerptEn: "",
+      contentEn: "",
+      seoTitleEn: "",
+      seoDescriptionEn: "",
+    });
+    const fields = {
+      titleEn: "Story",
+      excerptEn: "Summary",
+      contentEn: '{"format":"html-v1","html":"<p>Story</p>"}',
+      seoTitleEn: "SEO",
+      seoDescriptionEn: "Description",
+    };
+    await posts.update("p", fields, 7);
+    expect(request).toHaveBeenLastCalledWith("/api/posts/p", {
+      method: "PUT",
+      body: { ...fields, revision: 7 },
+      ifMatch: 7,
+    });
+    await posts.update("p", { contentEn: "" }, 8);
+    expect(request).toHaveBeenLastCalledWith("/api/posts/p", {
+      method: "PUT",
+      body: { contentEn: "", revision: 8 },
+      ifMatch: 8,
+    });
+    await createHttpEntityService(client, "categories", "content").update(
+      "c",
+      { nameEn: "Inspiration" },
+      2,
+    );
+    expect(request).toHaveBeenLastCalledWith("/api/content-categories/c", {
+      method: "PUT",
+      body: { nameEn: "Inspiration", revision: 2 },
+      ifMatch: 2,
+    });
+  });
   it("maps entity to server base path", async () => {
     const { client, request } = mockClient();
     request.mockResolvedValue(customersResult);
@@ -93,7 +134,7 @@ describe("createHttpEntityService", () => {
     await createHttpEntityService(client, "customers").update("c1", input as never, 3);
     expect(request).toHaveBeenCalledWith("/api/customers/c1", {
       method: "PUT",
-      body: input,
+      body: { ...input, revision: 3 },
       ifMatch: 3,
     });
   });
@@ -102,7 +143,11 @@ describe("createHttpEntityService", () => {
     const { client, request } = mockClient();
     request.mockResolvedValue(undefined);
     await createHttpEntityService(client, "customers").remove("c1", 7);
-    expect(request).toHaveBeenCalledWith("/api/customers/c1", { method: "DELETE", ifMatch: 7 });
+    expect(request).toHaveBeenCalledWith("/api/customers/c1", {
+      method: "DELETE",
+      body: { revision: 7 },
+      ifMatch: 7,
+    });
   });
 
   it("bulk delete loops remove and reports failures", async () => {
@@ -116,10 +161,12 @@ describe("createHttpEntityService", () => {
     expect(request).toHaveBeenCalledTimes(2);
     expect(request).toHaveBeenNthCalledWith(1, "/api/customers/a", {
       method: "DELETE",
+      body: { revision: 1 },
       ifMatch: 1,
     });
     expect(request).toHaveBeenNthCalledWith(2, "/api/customers/b", {
       method: "DELETE",
+      body: { revision: 2 },
       ifMatch: 2,
     });
     expect(result.updated).toBe(1);
@@ -135,7 +182,7 @@ describe("createHttpEntityService", () => {
     ]);
     expect(request).toHaveBeenCalledWith("/api/customers/a", {
       method: "PUT",
-      body: { name: "X" },
+      body: { name: "X", revision: 5 },
       ifMatch: 5,
     });
     expect(result.updated).toBe(1);

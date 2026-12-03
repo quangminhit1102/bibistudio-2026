@@ -87,6 +87,20 @@ export function createHttpEntityService<K extends EntityKey>(
 ): EntityService<K> {
   const base = basePath(entity, resource);
   const texts = textsFor(entity, resource);
+  const normalize = <T>(row: T): T => {
+    const flat = flatten(row, texts);
+    if (entity !== "posts" || !flat || typeof flat !== "object") return flat;
+    const values = flat as Row;
+    return {
+      ...flat,
+      ...Object.fromEntries(
+        ["titleEn", "excerptEn", "contentEn", "seoTitleEn", "seoDescriptionEn"].map((key) => [
+          key,
+          typeof values[key] === "string" ? values[key] : "",
+        ]),
+      ),
+    };
+  };
   return {
     async list(input: ListInput) {
       const q = new URLSearchParams({
@@ -102,14 +116,14 @@ export function createHttpEntityService<K extends EntityKey>(
       const page = await client.request<ListResult<AdminModels[K]>>(`${base}?${q}`, {
         signal: input.signal,
       });
-      return texts ? { ...page, items: page.items.map((row) => flatten(row, texts)) } : page;
+      return texts || entity === "posts" ? { ...page, items: page.items.map(normalize) } : page;
     },
     async get(id, signal) {
-      return flatten(await client.request<AdminModels[K]>(`${base}/${id}`, { signal }), texts);
+      return normalize(await client.request<AdminModels[K]>(`${base}/${id}`, { signal }));
     },
     async create(input) {
       const body = unflatten(input as Row, entity, texts);
-      return flatten(await client.request<AdminModels[K]>(base, { method: "POST", body }), texts);
+      return normalize(await client.request<AdminModels[K]>(base, { method: "POST", body }));
     },
     async update(id, input, revision) {
       // A type's code is set once; the API refuses a body that names it.
@@ -119,13 +133,12 @@ export function createHttpEntityService<K extends EntityKey>(
         texts && Object.keys(changes).some((k) => k in texts || k === "name" || k === "description")
           ? ((await client.request<Row>(`${base}/${id}`)).translations as Translations)
           : undefined;
-      return flatten(
+      return normalize(
         await client.request<AdminModels[K]>(`${base}/${id}`, {
           method: "PUT",
           body: { ...unflatten(changes, entity, texts, stored), revision },
           ifMatch: revision,
         }),
-        texts,
       );
     },
     async remove(id, revision) {

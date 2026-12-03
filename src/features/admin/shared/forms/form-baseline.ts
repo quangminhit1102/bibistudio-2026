@@ -86,7 +86,16 @@ export function formFingerprint(kind: "post" | "product", values: FormValues): s
   return JSON.stringify(
     stable({
       ...values,
-      ...(kind === "post" ? { publishAt } : {}),
+      ...(kind === "post"
+        ? {
+            publishAt,
+            titleEn: values.titleEn ?? "",
+            excerptEn: values.excerptEn ?? "",
+            contentEn: richFingerprint(values.contentEn),
+            seoTitleEn: values.seoTitleEn ?? "",
+            seoDescriptionEn: values.seoDescriptionEn ?? "",
+          }
+        : {}),
       slug: values.slug ?? "",
       [body]: richFingerprint(values[body]),
     }),

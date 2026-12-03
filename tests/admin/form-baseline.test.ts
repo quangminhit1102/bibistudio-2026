@@ -4,6 +4,27 @@ import {
   formFingerprint,
 } from "../../src/features/admin/shared/forms/form-baseline";
 import { writeRichContent } from "../../src/features/admin/content/rich-content";
+it("normalizes absent optional post English and fingerprints its body like Vietnamese", () => {
+  const base = { title: "VI", content: "" };
+  expect(
+    hasFormChanges("post", base, {
+      ...base,
+      titleEn: "",
+      excerptEn: "",
+      contentEn: writeRichContent("<p><br></p>"),
+      seoTitleEn: "",
+      seoDescriptionEn: "",
+    }),
+  ).toBe(false);
+  const english = { ...base, contentEn: writeRichContent("<p><b>Story</b></p><p>Two</p>") };
+  expect(
+    hasFormChanges("post", english, {
+      ...english,
+      contentEn: writeRichContent("<p><strong>Story</strong></p>\n<p>Two</p>"),
+    }),
+  ).toBe(false);
+  expect(hasFormChanges("post", base, english)).toBe(true);
+});
 it("ignores TinyMCE inter-block indentation without hiding inline or preformatted whitespace changes", () => {
   const base = { content: writeRichContent("<p>Đoạn một</p><p>Đoạn hai</p>") };
   expect(

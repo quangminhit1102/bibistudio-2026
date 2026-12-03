@@ -194,12 +194,23 @@ export const categoryConfig = (
     description: "",
     slug: "",
     kind,
+    ...(kind === "content" ? { nameEn: "" } : {}),
     parentId: null,
     position: 0,
     active: true,
   },
   fields: [
     { key: "name", label: "Tên", type: "text", required: true },
+    ...(kind === "content"
+      ? [
+          {
+            key: "nameEn",
+            label: "Tên tiếng Anh",
+            type: "text",
+            description: "Không bắt buộc. Để trống sẽ dùng tên tiếng Việt.",
+          } as const,
+        ]
+      : []),
     { key: "slug", label: "Đường dẫn", type: "text", required: true },
     {
       key: "parentId",

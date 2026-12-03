@@ -81,6 +81,7 @@ export const schemas = {
   categories: z
     .object({
       name,
+      nameEn: z.string().max(191).optional(),
       slug: name,
       parentId: z.string().nullable(),
       kind: z.enum(["product", "content", "genre"]),
@@ -117,6 +118,23 @@ export const schemas = {
   posts: z
     .object({
       title: name,
+      titleEn: z.string().max(255).optional(),
+      excerptEn: z
+        .string()
+        .refine(
+          (value) => new TextEncoder().encode(value).length <= 65535,
+          "Tóm tắt tiếng Anh quá dài",
+        )
+        .optional(),
+      contentEn: z
+        .string()
+        .refine(
+          (value) => new TextEncoder().encode(value).length <= 0xffffffff,
+          "Nội dung tiếng Anh quá dài",
+        )
+        .optional(),
+      seoTitleEn: z.string().max(100).optional(),
+      seoDescriptionEn: z.string().max(320).optional(),
       slug: name,
       excerpt: z.string().max(1000),
       content: z.string(),
@@ -231,7 +249,12 @@ export async function validateRecord<K extends EntityKey>(
     if (p.categoryId && (await tx.get("categories", p.categoryId))?.kind !== "content")
       throw new ServiceError("validation", "Chuyên mục không tồn tại.");
     p.content = writeRichContent(readRichContent(p.content));
-    for (const id of [...documentMediaIds(p.content), ...(p.imageId ? [p.imageId] : [])])
+    if (p.contentEn) p.contentEn = writeRichContent(readRichContent(p.contentEn));
+    for (const id of [
+      ...documentMediaIds(p.content),
+      ...documentMediaIds(p.contentEn ?? ""),
+      ...(p.imageId ? [p.imageId] : []),
+    ])
       if (!(await tx.get("media", id)))
         throw new ServiceError("validation", "Ảnh bài viết không tồn tại.");
     if (p.publishAt && !Number.isFinite(Date.parse(p.publishAt)))
@@ -296,6 +319,7 @@ export async function assertDeletable(entity: EntityKey, id: string, tx: AdminTr
     if (
       entity === "media" &&
       (("content" in row && documentMediaIds(String(row.content)).includes(id)) ||
+        ("contentEn" in row && documentMediaIds(String(row.contentEn ?? "")).includes(id)) ||
         ("description" in row &&
           typeof row.description === "string" &&
           documentMediaIds(row.description).includes(id)))
