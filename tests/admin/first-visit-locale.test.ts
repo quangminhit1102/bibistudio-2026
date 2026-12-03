@@ -223,6 +223,18 @@ it("records a direct non-default arrival even when detection is off", async () =
   expect(localStorage.getItem("site.locale.preference")).toBe("de");
   expect(replace).not.toHaveBeenCalled();
 });
+it.each(["/de/blog", "/de/blog/story?page=2#body"])(
+  "never records a translated preference from the VI-only blog at %s",
+  async (path) => {
+    const state = run({ path });
+    expect(await state.promise).toBe(false);
+    expect(state.counterpart).not.toHaveBeenCalled();
+    expect(localStorage.getItem("site.locale.preference")).toBeNull();
+    localStorage.setItem("site.locale.preference", config.defaultLocale);
+    expect(await run({ path }).promise).toBe(false);
+    expect(localStorage.getItem("site.locale.preference")).toBe(config.defaultLocale);
+  },
+);
 it("handles a basepath and encoded slug without adding a history entry or double prefix", async () => {
   const state = run({ path: "/base/products/pap%65r?x=%2F#photo", basepath: "/base/" });
   await state.promise;

@@ -73,7 +73,7 @@ export async function prepareLocaleVisit(
   if (input.webdriver || automated.test(input.userAgent)) return false;
   const resolved = visitPath(config, input);
   if (resolved?.prefixed) {
-    storeLocalePreference(resolved.locale, config);
+    if (!/^\/blog(?:[/?#]|$)/.test(resolved.path)) storeLocalePreference(resolved.locale, config);
     return false;
   }
   const locale = firstVisitCandidate(config, {
