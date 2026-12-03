@@ -8,7 +8,11 @@ export function isPublicPagePath(segments: readonly string[]): boolean {
   );
 }
 
-export function prefixPublicLocalePath(path: string, locale: string, defaultLocale: string): string {
+export function prefixPublicLocalePath(
+  path: string,
+  locale: string,
+  defaultLocale: string,
+): string {
   if (locale === defaultLocale) return path;
   const boundary = path.search(/[?#]/);
   const pathname = boundary < 0 ? path : path.slice(0, boundary);
