@@ -116,7 +116,7 @@ it("updates detail, gallery, breadcrumb and inquiry names on VI/EN navigation", 
   await english();
 });
 
-it("keeps EN name with independent VI description and image-alt fallback", async () => {
+it("keeps EN name and uses it for a blank EN alt, with independent VI description fallback", async () => {
   vi.mocked(api.findPublicProduct).mockResolvedValue({
     status: "found",
     value: {
@@ -125,12 +125,16 @@ it("keeps EN name with independent VI description and image-alt fallback", async
       image_alt: { vi: "Ảnh giấy thử", en: "" },
     },
   });
-  const { main } = await open("/en/products/locale-paper");
+  const { main, router } = await open("/en/products/locale-paper");
   await waitFor(() =>
     expect(main().getByRole("heading", { level: 1 })).toHaveTextContent("Test paper name"),
   );
   expect(main().getByText("Mô tả giấy thử")).toBeInTheDocument();
-  expect(main().getAllByAltText("Ảnh giấy thử").length).toBeGreaterThan(0);
+  expect(main().getAllByAltText("Test paper name").length).toBeGreaterThan(0);
+  await act(async () => {
+    await router.navigate({ href: "/products/locale-paper" });
+  });
+  await waitFor(() => expect(main().getAllByAltText("Tên giấy thử").length).toBeGreaterThan(0));
 });
 it("uses the EN name for a live gallery with no image alternative, preserving VI", async () => {
   vi.mocked(api.findPublicProduct).mockResolvedValue({
