@@ -107,7 +107,7 @@ function categorySlug(name) {
 }
 
 function optionalString(node) {
-  return node ? string(node) : null;
+  return !node || (ts.isIdentifier(node) && node.text === "undefined") ? null : string(node);
 }
 
 function boolean(node) {
@@ -269,7 +269,7 @@ function buildProducts(catalogue, assets) {
       featured: args[8] ? boolean(args[8]) : false,
       sortOrder: index + 1,
       imageAltVi: `${nameVi} — sản phẩm BiBi Studio`,
-      imageAltEn: `${nameEn} — a BiBi Studio paper good`,
+      imageAltEn: optionalString(args[10]) || nameEn,
     };
   });
 }

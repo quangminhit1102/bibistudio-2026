@@ -54,7 +54,7 @@ export default defineCatalogue({
         },
         {
           value: "tet",
-          label: { vi: "Lì xì Tết", en: "Tet & Lucky Money" },
+          label: { vi: "Lì xì Tết", en: "Tết & Lucky-Money Envelopes" },
           note: {
             vi: "Bao lì xì và thiệp chúc Tết cho năm mới sum vầy.",
             en: "Lucky-money envelopes and New Year cards.",

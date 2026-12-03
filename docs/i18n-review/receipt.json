@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sourceSha": "56f6662d2b4702ac64f0b2feb8355f31bd198d65",
+  "sourceSha": "e39372f26c534a1207615082f2b647487347115d",
   "approval": "pending Minh review",
   "rows": 968,
   "bySource": {
@@ -20,17 +20,17 @@
   },
   "sourceFiles": {
     "site/locales/vi.json": "e375312ffda509336563e07d218f24b4c9f35e90049b1af18041dca75a925c69",
-    "site/locales/en.json": "3691965dda245e9a85d0cf57a8335b25008192899fc0f160a2ce7f85202c2da9",
-    "site/catalogue.config.ts": "04b344baa52c4aae74e8b059eb0a690f34d13dc8153eb8432f2b89b590dd783f",
+    "site/locales/en.json": "dc6b0a84ece5aaa21f5e39f02bb793df4bb88325ae9f3e1b6c34a6d947d59ee6",
+    "site/catalogue.config.ts": "f04417cb995973cac95365a5e3390c701bb3a390bb41a7d470e910c1d531365a",
     "site/site.config.ts": "3bec5d9e4a00521d719b48b8d189d363ada995431fbde95d72e90e130a91a36a",
-    "src/data/catalogue.ts": "52765d80b2e6fb044246947b0ba0a6bca850705c29d5341233b57231001ebc09",
+    "src/data/catalogue.ts": "150d8e2e7457bb493b3c21d53869ebe75f30db2cffa1c22ecc9c31c8f4a62533",
     "src/data/blog.ts": "c93850f63f580f3db1412eb6c67fc277d2aa4d95cf3ea349b827aad8df65c607",
-    "backend/content-seed.json": "f7736892b4880343a6245f884ddbb2197f011836fa16a69335a9487094b0f600",
-    "src/data/content-seed.generated.json": "f7736892b4880343a6245f884ddbb2197f011836fa16a69335a9487094b0f600",
+    "backend/content-seed.json": "6e8f6d0f1aa6fd1fb973619e34d5bdfcf1b89d8aaa0eea740b5b6b768345e638",
+    "src/data/content-seed.generated.json": "6e8f6d0f1aa6fd1fb973619e34d5bdfcf1b89d8aaa0eea740b5b6b768345e638",
     "scripts/i18n-translation-table.mjs": "5e1d7aced4b5577fe43675a496e2de2338aa4b9791e0caf9e78f009d077af822"
   },
   "outputs": {
-    "translations.md": "3b99f4d0b0d505a620ef422bb2213c66c40fa021d757d362d2a755417e486790",
-    "translations.csv": "2d732ec0cf31a02fccd66567e524f59c1a8d93f90469b0600679e88d526c55ec"
+    "translations.md": "da6a2d41623e6a77a7cafc24940986d0eb18a91bf5fb36a49b1d3da2cc35dc88",
+    "translations.csv": "d14ad878d471ba78bcf7f01a6c1c4710dbe1f7592f6d0efd467df7ff7a1ed432"
   }
 }

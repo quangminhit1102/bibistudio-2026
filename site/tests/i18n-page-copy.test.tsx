@@ -198,7 +198,7 @@ describe("English About copy", () => {
       "hand-lettered artwork",
       /^We draw the patterns, choose the palettes, and hand-draw the lettering for each product line\./,
     ],
-    ["concise intro", "Touch your heart — small paper goods."],
+    ["concise intro", "Small paper goods made to touch your heart."],
     ["genuine sketches", /keep each line natural and genuine\./],
     ["coffee gloss", /cà phê sữa đá \(Vietnamese iced milk coffee\)/],
     ["sticky note", /or a sticky note on a desk/],
@@ -267,7 +267,7 @@ describe("English About copy", () => {
       "href",
       "/en/products",
     );
-    expect(view.getByRole("link", { name: /BiBi's chapters/ })).toHaveAttribute(
+    expect(view.getByRole("link", { name: /Browse our collections/ })).toHaveAttribute(
       "href",
       "/en/collections",
     );
@@ -367,7 +367,7 @@ describe("English Home copy", () => {
   it("uses count-neutral occasion copy for zero, one and many, preserving Vietnamese names", async () => {
     const t = translatorFor(await createLocaleCache().get("en"));
     for (const count of [0, 1, 24])
-      expect(t("homePage.occasion.count", { count })).toBe(`Designs: ${count}`);
+      expect(t("homePage.occasion.count", { count })).toBe(`${count} to discover`);
     expect(t("homePage.photos.alt", { name: "Bún bò Huế" })).toBe("Bún bò Huế — real-life photo");
     expect(t("homePage.occasion.comingSoon")).toBe("Coming soon");
   });
@@ -496,7 +496,7 @@ describe("English shared chrome", () => {
     expect(screen.getByText("Email")).toBeInTheDocument();
     expect(view.container.querySelector(`a[href="${telHref(site)}"]`)).toBeTruthy();
     expect(view.container.querySelector(`a[href="${mailHref(site)}"]`)).toBeTruthy();
-    expect(screen.getByText("Ask about", { exact: false })).toHaveTextContent(name);
+    expect(screen.getByText("Product inquiries:", { exact: false })).toHaveTextContent(name);
     const message = screen.getByRole("link", { name: "Message" });
     expect(new URL(message.getAttribute("href")!).searchParams.get("text")).toBe(
       `Hi ${site.name}, I'm interested in "${name}".`,

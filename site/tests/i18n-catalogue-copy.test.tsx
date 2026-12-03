@@ -101,9 +101,9 @@ describe("English catalogue, SEO and remaining UI copy", () => {
       const t = translatorFor(await createLocaleCache().get("en"));
       expect(t("products.showing", { shown: count, total: 74 })).toBe(`Showing ${count} of 74`);
       expect(t("products.filterApply", { count })).toBe(`Show results (${count})`);
-      expect(t("collection.count", { count })).toBe(`Designs in this collection: ${count}`);
-      expect(t("collection.groupCount", { count })).toBe(`Designs: ${count}`);
-      expect(t("collections.count", { count })).toBe(`Products: ${count} · Explore`);
+      expect(t("collection.count", { count })).toBe(`${count} in this collection`);
+      expect(t("collection.groupCount", { count })).toBe(`${count} to explore`);
+      expect(t("collections.count", { count })).toBe(`${count} to explore`);
     },
   );
 

@@ -121,7 +121,7 @@ describe("shared English chrome copy", () => {
     expect(t("header.home")).toBe(`${site.name} — Home`);
     expect(t("floating.phone")).toBe(`Phone: ${site.contact.phoneDisplay}`);
     expect(t("contact.description")).toBe(
-      `Contact ${site.name} or find us at Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City).`,
+      `Contact ${site.name} or meet us at Nguyễn Văn Bình Book Street, District 1, Ho Chi Minh City.`,
     );
     expect(t("contact.description").length).toBeLessThanOrEqual(160);
     expect(t("contact.description")).not.toContain("on the map");

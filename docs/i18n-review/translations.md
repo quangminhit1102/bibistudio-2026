@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `56f6662d2b4702ac64f0b2feb8355f31bd198d65`. 968 rows. **Pending Minh review — not approved.**
+Source base SHA: `e39372f26c534a1207615082f2b647487347115d`. 968 rows. **Pending Minh review — not approved.**
 
 Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; the derived title suffix/description formatting is not duplicated here. Blog has no seed EN fields and remains VI-only. This export neither proposes backfill nor changes publication eligibility.
 
@@ -49,7 +49,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | productTypes/postcard/translations/tagline | Một khung hình nhỏ để gửi đi xa. | A small picture to send far away. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-buu-dien-card/descriptionEn | Bưu điện Thành phố hiện lên sau dáng áo dài mềm mại và chiếc xe đạp hoa. Một khung cảnh hoài niệm dành cho những lời nhắn viết tay. | The Central Post Office frames a flowing ao dai and flower bicycle. A nostalgic city scene made for handwritten messages. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-buu-dien-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ao-dai-buu-dien-card/imageAltEn | Áo dài &amp; Bưu điện Sài Gòn — sản phẩm BiBi Studio | Ao Dai &amp; Saigon Post Office — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ao-dai-buu-dien-card/imageAltEn | Áo dài &amp; Bưu điện Sài Gòn — sản phẩm BiBi Studio | Card illustrated with an áo dài, Saigon Central Post Office and a bicycle carrying flowers | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-buu-dien-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ao-dai-buu-dien-card/nameEn | Áo dài &amp; Bưu điện Sài Gòn | Ao Dai &amp; Saigon Post Office | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-buu-dien-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -57,7 +57,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ao-dai-buu-dien-card/shortDescriptionEn | Bưu điện Thành phố hiện lên sau dáng áo dài mềm mại và chiếc xe đạp hoa. Một khung cảnh hoài niệm dành cho những lời nhắn viết tay. | The Central Post Office frames a flowing ao dai and flower bicycle. A nostalgic city scene made for handwritten messages. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-da-nang-card/descriptionEn | Tà áo dài bên sông Hàn và những cây cầu của Đà Nẵng tạo nên một lời chào hiện đại từ miền Trung. Thiết kế sáng và đầy sức sống. | An ao dai beside the Han River and Da Nang bridges becomes a modern greeting from central Vietnam. Bright, graceful and full of life. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-da-nang-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ao-dai-da-nang-card/imageAltEn | Áo dài Đà Nẵng — sản phẩm BiBi Studio | Da Nang Ao Dai Card — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ao-dai-da-nang-card/imageAltEn | Áo dài Đà Nẵng — sản phẩm BiBi Studio | Card illustrated with an áo dài beside the Han River and Da Nang bridges | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-da-nang-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ao-dai-da-nang-card/nameEn | Áo dài Đà Nẵng | Da Nang Ao Dai Card | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-da-nang-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -65,7 +65,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ao-dai-da-nang-card/shortDescriptionEn | Tà áo dài bên sông Hàn và những cây cầu của Đà Nẵng tạo nên một lời chào hiện đại từ miền Trung. Thiết kế sáng và đầy sức sống. | An ao dai beside the Han River and Da Nang bridges becomes a modern greeting from central Vietnam. Bright, graceful and full of life. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-ha-noi-card/descriptionEn | Phố Hà Nội, sắc hoa và tà áo dài xanh tạo nên một khung hình trong trẻo. Tấm thiệp gợi cảm giác bình yên của những ngày dạo phố. | Hanoi streets, flowers and a blue ao dai create a clear, peaceful scene. A card recalling gentle days spent wandering the city. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-ha-noi-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ao-dai-ha-noi-card/imageAltEn | Áo dài Hà Nội — sản phẩm BiBi Studio | Hanoi Ao Dai Card — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ao-dai-ha-noi-card/imageAltEn | Áo dài Hà Nội — sản phẩm BiBi Studio | Card showing a blue áo dài, flowers and Hanoi streets | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-ha-noi-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ao-dai-ha-noi-card/nameEn | Áo dài Hà Nội | Hanoi Ao Dai Card | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-ha-noi-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -73,7 +73,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ao-dai-ha-noi-card/shortDescriptionEn | Phố Hà Nội, sắc hoa và tà áo dài xanh tạo nên một khung hình trong trẻo. Tấm thiệp gợi cảm giác bình yên của những ngày dạo phố. | Hanoi streets, flowers and a blue ao dai create a clear, peaceful scene. A card recalling gentle days spent wandering the city. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-hoi-an-card/descriptionEn | Sắc hồng của áo dài, đèn lồng và phố cổ gặp nhau trong một buổi chiều Hội An. Tấm thiệp giữ lại vẻ lãng mạn của miền di sản. | Pink ao dai, lanterns and old streets meet in a Hoi An afternoon. A card holding the romance of Vietnam's heritage town. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-hoi-an-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ao-dai-hoi-an-card/imageAltEn | Áo dài Hội An — sản phẩm BiBi Studio | Hoi An Ao Dai Card — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ao-dai-hoi-an-card/imageAltEn | Áo dài Hội An — sản phẩm BiBi Studio | Card showing a pink áo dài, lanterns and old streets in Hoi An | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-hoi-an-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ao-dai-hoi-an-card/nameEn | Áo dài Hội An | Hoi An Ao Dai Card | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-hoi-an-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -81,7 +81,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ao-dai-hoi-an-card/shortDescriptionEn | Sắc hồng của áo dài, đèn lồng và phố cổ gặp nhau trong một buổi chiều Hội An. Tấm thiệp giữ lại vẻ lãng mạn của miền di sản. | Pink ao dai, lanterns and old streets meet in a Hoi An afternoon. A card holding the romance of Vietnam's heritage town. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-hue-card/descriptionEn | Nét trầm mặc của Huế được làm dịu bởi tà áo dài tím và những đóa sen. Một tấm thiệp thanh nhã cho người yêu vẻ đẹp truyền thống. | Hue's quiet grace is softened by a purple ao dai and lotus flowers. An elegant card for admirers of traditional Vietnamese beauty. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-hue-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ao-dai-hue-card/imageAltEn | Áo dài Huế — sản phẩm BiBi Studio | Hue Ao Dai Card — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ao-dai-hue-card/imageAltEn | Áo dài Huế — sản phẩm BiBi Studio | Card with a purple áo dài and lotus flowers in a Hue scene | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-hue-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ao-dai-hue-card/nameEn | Áo dài Huế | Hue Ao Dai Card | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-hue-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -89,7 +89,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ao-dai-hue-card/shortDescriptionEn | Nét trầm mặc của Huế được làm dịu bởi tà áo dài tím và những đóa sen. Một tấm thiệp thanh nhã cho người yêu vẻ đẹp truyền thống. | Hue's quiet grace is softened by a purple ao dai and lotus flowers. An elegant card for admirers of traditional Vietnamese beauty. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-saigon-card/descriptionEn | Tà áo dài đỏ bên những dấu ấn Sài Gòn tạo nên một tấm thiệp rực rỡ mà duyên dáng. Phù hợp để gửi lời chào, lời nhớ hoặc làm một món quà nhỏ từ Việt Nam. | A red ao dai among Saigon landmarks makes a vivid yet graceful card. A lovely way to send a greeting, a memory or a small piece of Vietnam. | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-saigon-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ao-dai-saigon-card/imageAltEn | Áo dài Sài Gòn — sản phẩm BiBi Studio | Saigon Ao Dai Card — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ao-dai-saigon-card/imageAltEn | Áo dài Sài Gòn — sản phẩm BiBi Studio | Card showing a red áo dài among Saigon landmarks | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-saigon-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ao-dai-saigon-card/nameEn | Áo dài Sài Gòn | Saigon Ao Dai Card | translated (unreviewed) |
 | backend/content-seed.json | products/ao-dai-saigon-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -97,7 +97,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ao-dai-saigon-card/shortDescriptionEn | Tà áo dài đỏ bên những dấu ấn Sài Gòn tạo nên một tấm thiệp rực rỡ mà duyên dáng. Phù hợp để gửi lời chào, lời nhớ hoặc làm một món quà nhỏ từ Việt Nam. | A red ao dai among Saigon landmarks makes a vivid yet graceful card. A lovely way to send a greeting, a memory or a small piece of Vietnam. | translated (unreviewed) |
 | backend/content-seed.json | products/banh-mi-notebook/descriptionEn | Ổ bánh mì giòn với lớp nhân đầy màu sắc trở thành một minh họa vui tươi, gọn gàng. Mẫu sổ nhỏ dành cho người luôn muốn mang một chút Việt Nam bên mình. | A crisp banh mi and its colorful fillings become a cheerful, compact illustration. A notebook for carrying a little taste of Vietnam everywhere. | translated (unreviewed) |
 | backend/content-seed.json | products/banh-mi-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/banh-mi-notebook/imageAltEn | Bánh mì — sản phẩm BiBi Studio | Banh Mi — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/banh-mi-notebook/imageAltEn | Bánh mì — sản phẩm BiBi Studio | Notebook cover with a colorful illustration of a filled bánh mì | translated (unreviewed) |
 | backend/content-seed.json | products/banh-mi-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/banh-mi-notebook/nameEn | Bánh mì | Banh Mi | translated (unreviewed) |
 | backend/content-seed.json | products/banh-mi-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -105,7 +105,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/banh-mi-notebook/shortDescriptionEn | Ổ bánh mì giòn với lớp nhân đầy màu sắc trở thành một minh họa vui tươi, gọn gàng. Mẫu sổ nhỏ dành cho người luôn muốn mang một chút Việt Nam bên mình. | A crisp banh mi and its colorful fillings become a cheerful, compact illustration. A notebook for carrying a little taste of Vietnam everywhere. | translated (unreviewed) |
 | backend/content-seed.json | products/banh-xeo-notebook/descriptionEn | Màu vàng ấm của bánh xèo bên rổ rau xanh gợi một bữa ăn miền Tây rộn ràng. Thiết kế dành cho những trang ghi chép đầy hương vị và niềm vui. | Golden banh xeo beside fresh herbs recalls a lively Mekong Delta meal. A bright notebook for flavorful memories and joyful notes. | translated (unreviewed) |
 | backend/content-seed.json | products/banh-xeo-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/banh-xeo-notebook/imageAltEn | Bánh xèo miền Tây — sản phẩm BiBi Studio | Mekong Delta Banh Xeo — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/banh-xeo-notebook/imageAltEn | Bánh xèo miền Tây — sản phẩm BiBi Studio | Notebook illustrated with golden bánh xèo and fresh herbs | translated (unreviewed) |
 | backend/content-seed.json | products/banh-xeo-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/banh-xeo-notebook/nameEn | Bánh xèo miền Tây | Mekong Delta Banh Xeo | translated (unreviewed) |
 | backend/content-seed.json | products/banh-xeo-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -113,7 +113,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/banh-xeo-notebook/shortDescriptionEn | Màu vàng ấm của bánh xèo bên rổ rau xanh gợi một bữa ăn miền Tây rộn ràng. Thiết kế dành cho những trang ghi chép đầy hương vị và niềm vui. | Golden banh xeo beside fresh herbs recalls a lively Mekong Delta meal. A bright notebook for flavorful memories and joyful notes. | translated (unreviewed) |
 | backend/content-seed.json | products/be-happy-cactus-notebook/descriptionEn | Nền giấy kraft ấm cùng những chậu xương rồng vẽ tay mang nét mộc mạc, đáng yêu. Một cuốn sổ nhỏ xinh để gieo thêm niềm vui vào từng ngày. | Warm kraft paper and hand-drawn cacti feel simple and endearing. A sweet little notebook for planting a little joy in every day. | translated (unreviewed) |
 | backend/content-seed.json | products/be-happy-cactus-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/be-happy-cactus-notebook/imageAltEn | Be Happy — sản phẩm BiBi Studio | Be Happy — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/be-happy-cactus-notebook/imageAltEn | Be Happy — sản phẩm BiBi Studio | Kraft notebook illustrated with cacti and the words Be Happy | translated (unreviewed) |
 | backend/content-seed.json | products/be-happy-cactus-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/be-happy-cactus-notebook/nameEn | Be Happy | Be Happy | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/be-happy-cactus-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -121,7 +121,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/be-happy-cactus-notebook/shortDescriptionEn | Nền giấy kraft ấm cùng những chậu xương rồng vẽ tay mang nét mộc mạc, đáng yêu. Một cuốn sổ nhỏ xinh để gieo thêm niềm vui vào từng ngày. | Warm kraft paper and hand-drawn cacti feel simple and endearing. A sweet little notebook for planting a little joy in every day. | translated (unreviewed) |
 | backend/content-seed.json | products/ben-bach-dang-magnet/descriptionEn | Dòng sông và đường chân trời Sài Gòn thu lại trong một khung hình nhỏ. Mẫu magnet gợi nhớ những buổi chiều bên bến và nhịp thành phố phía xa. | The Saigon River and skyline meet in a small illustrated keepsake. A magnet recalling afternoons by the wharf and the city beyond. | translated (unreviewed) |
 | backend/content-seed.json | products/ben-bach-dang-magnet/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ben-bach-dang-magnet/imageAltEn | Bến Bạch Đằng — sản phẩm BiBi Studio | Bach Dang Wharf Magnet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ben-bach-dang-magnet/imageAltEn | Bến Bạch Đằng — sản phẩm BiBi Studio | Illustrated magnet showing the Saigon River and skyline at Bach Dang Wharf | translated (unreviewed) |
 | backend/content-seed.json | products/ben-bach-dang-magnet/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ben-bach-dang-magnet/nameEn | Bến Bạch Đằng | Bach Dang Wharf Magnet | translated (unreviewed) |
 | backend/content-seed.json | products/ben-bach-dang-magnet/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -129,7 +129,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ben-bach-dang-magnet/shortDescriptionEn | Dòng sông và đường chân trời Sài Gòn thu lại trong một khung hình nhỏ. Mẫu magnet gợi nhớ những buổi chiều bên bến và nhịp thành phố phía xa. | The Saigon River and skyline meet in a small illustrated keepsake. A magnet recalling afternoons by the wharf and the city beyond. | translated (unreviewed) |
 | backend/content-seed.json | products/bun-bo-hue-notebook/descriptionEn | Một góc ẩm thực Huế được kể bằng nét vẽ dịu dàng: tô bún nóng, sắc rau xanh và những chi tiết thân quen. Mẫu sổ dành cho người yêu món Việt, thích ghi lại hành trình và những bữa ăn đáng nhớ. | A gentle illustration of Hue's beloved noodle soup, fresh herbs and familiar table details. A notebook for food lovers, travelers and everyday memories. | translated (unreviewed) |
 | backend/content-seed.json | products/bun-bo-hue-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/bun-bo-hue-notebook/imageAltEn | Bún bò Huế — sản phẩm BiBi Studio | Bun Bo Hue — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/bun-bo-hue-notebook/imageAltEn | Bún bò Huế — sản phẩm BiBi Studio | Notebook cover illustrated with a bowl of bún bò Huế and fresh herbs | translated (unreviewed) |
 | backend/content-seed.json | products/bun-bo-hue-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/bun-bo-hue-notebook/nameEn | Bún bò Huế | Bun Bo Hue | translated (unreviewed) |
 | backend/content-seed.json | products/bun-bo-hue-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -137,7 +137,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/bun-bo-hue-notebook/shortDescriptionEn | Một góc ẩm thực Huế được kể bằng nét vẽ dịu dàng: tô bún nóng, sắc rau xanh và những chi tiết thân quen. Mẫu sổ dành cho người yêu món Việt, thích ghi lại hành trình và những bữa ăn đáng nhớ. | A gentle illustration of Hue's beloved noodle soup, fresh herbs and familiar table details. A notebook for food lovers, travelers and everyday memories. | translated (unreviewed) |
 | backend/content-seed.json | products/bun-cha-ha-noi-notebook/descriptionEn | Hương vị Hà Nội hiện lên qua mẹt bún, rau xanh và bát nước chấm đậm đà. Mẫu sổ mang theo một ký ức ẩm thực bình dị mà khó quên. | Hanoi appears through rice noodles, fresh herbs and a fragrant dipping bowl. A notebook carrying one of the city's most comforting food memories. | translated (unreviewed) |
 | backend/content-seed.json | products/bun-cha-ha-noi-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/bun-cha-ha-noi-notebook/imageAltEn | Bún chả Hà Nội — sản phẩm BiBi Studio | Hanoi Bun Cha — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/bun-cha-ha-noi-notebook/imageAltEn | Bún chả Hà Nội — sản phẩm BiBi Studio | Notebook cover showing Hanoi bún chả with noodles, herbs and dipping sauce | translated (unreviewed) |
 | backend/content-seed.json | products/bun-cha-ha-noi-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/bun-cha-ha-noi-notebook/nameEn | Bún chả Hà Nội | Hanoi Bun Cha | translated (unreviewed) |
 | backend/content-seed.json | products/bun-cha-ha-noi-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -145,7 +145,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/bun-cha-ha-noi-notebook/shortDescriptionEn | Hương vị Hà Nội hiện lên qua mẹt bún, rau xanh và bát nước chấm đậm đà. Mẫu sổ mang theo một ký ức ẩm thực bình dị mà khó quên. | Hanoi appears through rice noodles, fresh herbs and a fragrant dipping bowl. A notebook carrying one of the city's most comforting food memories. | translated (unreviewed) |
 | backend/content-seed.json | products/ca-mau-map-notebook/descriptionEn | Mũi Cà Mau, rừng U Minh Hạ và những dòng sông hiện lên trên bìa sổ bản đồ nhiều chi tiết. Một cuốn sổ gợi nhớ miền đất cuối trời và những hành trình về phương Nam. | Cape Ca Mau, U Minh Ha forest and winding rivers meet on this illustrated map cover. A notebook recalling Vietnam’s southern tip and journeys to the south. | translated (unreviewed) |
 | backend/content-seed.json | products/ca-mau-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ca-mau-map-notebook/imageAltEn | Sổ tay bản đồ Cà Mau — sản phẩm BiBi Studio | Ca Mau Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ca-mau-map-notebook/imageAltEn | Sổ tay bản đồ Cà Mau — sản phẩm BiBi Studio | Notebook map cover showing Cape Ca Mau, U Minh Ha forest and winding rivers | translated (unreviewed) |
 | backend/content-seed.json | products/ca-mau-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ca-mau-map-notebook/nameEn | Sổ tay bản đồ Cà Mau | Ca Mau Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/ca-mau-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -153,7 +153,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ca-mau-map-notebook/shortDescriptionEn | Mũi Cà Mau, rừng U Minh Hạ và những dòng sông hiện lên trên bìa sổ bản đồ nhiều chi tiết. Một cuốn sổ gợi nhớ miền đất cuối trời và những hành trình về phương Nam. | Cape Ca Mau, U Minh Ha forest and winding rivers meet on this illustrated map cover. A notebook recalling Vietnam’s southern tip and journeys to the south. | translated (unreviewed) |
 | backend/content-seed.json | products/ca-phe-sua-da-notebook/descriptionEn | Phin cà phê, ly đá và sắc nâu sữa quen thuộc tạo nên một khoảng dừng rất Việt Nam. Mẫu sổ hợp với những buổi sáng chậm và các ý tưởng cần được giữ lại. | The coffee filter, ice and caramel tones create a distinctly Vietnamese pause. A notebook for slow mornings and ideas worth keeping. | translated (unreviewed) |
 | backend/content-seed.json | products/ca-phe-sua-da-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ca-phe-sua-da-notebook/imageAltEn | Cà phê sữa đá — sản phẩm BiBi Studio | Vietnamese Iced Coffee — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ca-phe-sua-da-notebook/imageAltEn | Cà phê sữa đá — sản phẩm BiBi Studio | Notebook cover showing a Vietnamese coffee filter and iced coffee | translated (unreviewed) |
 | backend/content-seed.json | products/ca-phe-sua-da-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ca-phe-sua-da-notebook/nameEn | Cà phê sữa đá | Vietnamese Iced Coffee | translated (unreviewed) |
 | backend/content-seed.json | products/ca-phe-sua-da-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -161,7 +161,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ca-phe-sua-da-notebook/shortDescriptionEn | Phin cà phê, ly đá và sắc nâu sữa quen thuộc tạo nên một khoảng dừng rất Việt Nam. Mẫu sổ hợp với những buổi sáng chậm và các ý tưởng cần được giữ lại. | The coffee filter, ice and caramel tones create a distinctly Vietnamese pause. A notebook for slow mornings and ideas worth keeping. | translated (unreviewed) |
 | backend/content-seed.json | products/ca-phe-voi-nguoi-thuong-notebook/descriptionEn | Ly cà phê vẽ tay trên nền kraft gợi những buổi hẹn hò bình dị và ấm áp. Cuốn sổ nhỏ dành cho những lời nhắn gửi người thương và những câu chuyện ngày thường. | A hand-drawn coffee cup on warm kraft recalls easy, unhurried meetings. A small notebook for notes to someone dear and the stories of ordinary days. | translated (unreviewed) |
 | backend/content-seed.json | products/ca-phe-voi-nguoi-thuong-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ca-phe-voi-nguoi-thuong-notebook/imageAltEn | Cà Phê Với Người Thương — sản phẩm BiBi Studio | Coffee With Someone Dear — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ca-phe-voi-nguoi-thuong-notebook/imageAltEn | Cà Phê Với Người Thương — sản phẩm BiBi Studio | Kraft notebook illustrated with a hand-drawn coffee cup | translated (unreviewed) |
 | backend/content-seed.json | products/ca-phe-voi-nguoi-thuong-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ca-phe-voi-nguoi-thuong-notebook/nameEn | Cà Phê Với Người Thương | Coffee With Someone Dear | translated (unreviewed) |
 | backend/content-seed.json | products/ca-phe-voi-nguoi-thuong-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -169,7 +169,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ca-phe-voi-nguoi-thuong-notebook/shortDescriptionEn | Ly cà phê vẽ tay trên nền kraft gợi những buổi hẹn hò bình dị và ấm áp. Cuốn sổ nhỏ dành cho những lời nhắn gửi người thương và những câu chuyện ngày thường. | A hand-drawn coffee cup on warm kraft recalls easy, unhurried meetings. A small notebook for notes to someone dear and the stories of ordinary days. | translated (unreviewed) |
 | backend/content-seed.json | products/cam-on-foil-card/descriptionEn | Lời “Cảm ơn” tiếng Việt được ép nhũ vàng trên nền giấy nhuộm hồng đất, đi cùng vài cánh hoa khô bình dị. Một cách gửi lời biết ơn thật đầy đủ và đúng ý. | A Vietnamese “Cảm ơn” in gold foil on earthy pink-dyed paper, framed by a few simple pressed petals. A heartfelt way to say thank you, just as you mean it. | translated (unreviewed) |
 | backend/content-seed.json | products/cam-on-foil-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/cam-on-foil-card/imageAltEn | Cảm ơn — sản phẩm BiBi Studio | Thank You, in Vietnamese — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/cam-on-foil-card/imageAltEn | Cảm ơn — sản phẩm BiBi Studio | Earthy pink card with gold Cảm ơn lettering and pressed petals | translated (unreviewed) |
 | backend/content-seed.json | products/cam-on-foil-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/cam-on-foil-card/nameEn | Cảm ơn | Thank You, in Vietnamese | translated (unreviewed) |
 | backend/content-seed.json | products/cam-on-foil-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -177,7 +177,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/cam-on-foil-card/shortDescriptionEn | Lời “Cảm ơn” tiếng Việt được ép nhũ vàng trên nền giấy nhuộm hồng đất, đi cùng vài cánh hoa khô bình dị. Một cách gửi lời biết ơn thật đầy đủ và đúng ý. | A Vietnamese “Cảm ơn” in gold foil on earthy pink-dyed paper, framed by a few simple pressed petals. A heartfelt way to say thank you, just as you mean it. | translated (unreviewed) |
 | backend/content-seed.json | products/canh-hoa-be-be-card/descriptionEn | Từng bông hoa bé bé được ép khô, dán thành một cành hoa duyên dáng trên nền giấy trắng kem có vân. Viền răng cưa kiểu xưa làm tấm thiệp thêm dịu dàng và mộc mạc. | Baby's breath, pressed and laid petal by petal into a graceful branch on textured cream paper. A vintage scalloped edge keeps the card soft and homespun. | translated (unreviewed) |
 | backend/content-seed.json | products/canh-hoa-be-be-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/canh-hoa-be-be-card/imageAltEn | Cành Hoa Bé Bé — sản phẩm BiBi Studio | Baby's Breath Branch — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/canh-hoa-be-be-card/imageAltEn | Cành Hoa Bé Bé — sản phẩm BiBi Studio | Textured cream card with pressed baby's breath arranged in a branch and a scalloped edge | translated (unreviewed) |
 | backend/content-seed.json | products/canh-hoa-be-be-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/canh-hoa-be-be-card/nameEn | Cành Hoa Bé Bé | Baby's Breath Branch | translated (unreviewed) |
 | backend/content-seed.json | products/canh-hoa-be-be-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -185,7 +185,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/canh-hoa-be-be-card/shortDescriptionEn | Từng bông hoa bé bé được ép khô, dán thành một cành hoa duyên dáng trên nền giấy trắng kem có vân. Viền răng cưa kiểu xưa làm tấm thiệp thêm dịu dàng và mộc mạc. | Baby's breath, pressed and laid petal by petal into a graceful branch on textured cream paper. A vintage scalloped edge keeps the card soft and homespun. | translated (unreviewed) |
 | backend/content-seed.json | products/cau-rong-magnet/descriptionEn | Cầu Rồng rực sáng bên mặt nước mang theo năng lượng trẻ của Đà Nẵng. Mẫu magnet như một tấm bưu ảnh thu nhỏ từ thành phố biển. | Dragon Bridge glows above the water with Da Nang's youthful energy. A miniature postcard from the coastal city. | translated (unreviewed) |
 | backend/content-seed.json | products/cau-rong-magnet/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/cau-rong-magnet/imageAltEn | Cầu Rồng Đà Nẵng — sản phẩm BiBi Studio | Da Nang Dragon Bridge Magnet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/cau-rong-magnet/imageAltEn | Cầu Rồng Đà Nẵng — sản phẩm BiBi Studio | Magnet showing Da Nang's Dragon Bridge glowing above the water | translated (unreviewed) |
 | backend/content-seed.json | products/cau-rong-magnet/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/cau-rong-magnet/nameEn | Cầu Rồng Đà Nẵng | Da Nang Dragon Bridge Magnet | translated (unreviewed) |
 | backend/content-seed.json | products/cau-rong-magnet/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -193,7 +193,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/cau-rong-magnet/shortDescriptionEn | Cầu Rồng rực sáng bên mặt nước mang theo năng lượng trẻ của Đà Nẵng. Mẫu magnet như một tấm bưu ảnh thu nhỏ từ thành phố biển. | Dragon Bridge glows above the water with Da Nang's youthful energy. A miniature postcard from the coastal city. | translated (unreviewed) |
 | backend/content-seed.json | products/cau-vang-magnet/descriptionEn | Cầu Vàng uốn qua mây núi trong gam màu ấm, gợi cảm giác về một chuyến đi trên cao. Một dấu nhớ nhỏ về Đà Nẵng. | The Golden Bridge curves through mountain clouds in warm color. A small reminder of a journey high above Da Nang. | translated (unreviewed) |
 | backend/content-seed.json | products/cau-vang-magnet/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/cau-vang-magnet/imageAltEn | Cầu Vàng Đà Nẵng — sản phẩm BiBi Studio | Golden Bridge Magnet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/cau-vang-magnet/imageAltEn | Cầu Vàng Đà Nẵng — sản phẩm BiBi Studio | Warm-toned magnet showing the Golden Bridge curving through mountain clouds | translated (unreviewed) |
 | backend/content-seed.json | products/cau-vang-magnet/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/cau-vang-magnet/nameEn | Cầu Vàng Đà Nẵng | Golden Bridge Magnet | translated (unreviewed) |
 | backend/content-seed.json | products/cau-vang-magnet/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -201,7 +201,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/cau-vang-magnet/shortDescriptionEn | Cầu Vàng uốn qua mây núi trong gam màu ấm, gợi cảm giác về một chuyến đi trên cao. Một dấu nhớ nhỏ về Đà Nẵng. | The Golden Bridge curves through mountain clouds in warm color. A small reminder of a journey high above Da Nang. | translated (unreviewed) |
 | backend/content-seed.json | products/cho-ben-thanh-magnet/descriptionEn | Biểu tượng Chợ Bến Thành được kể bằng nét vẽ giàu màu sắc và không khí phố xá. Một kỷ niệm nhỏ, dễ nhận ra về Sài Gòn. | Ben Thanh Market is rendered with rich color and street atmosphere. A small, instantly recognizable memory of Saigon. | translated (unreviewed) |
 | backend/content-seed.json | products/cho-ben-thanh-magnet/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/cho-ben-thanh-magnet/imageAltEn | Chợ Bến Thành — sản phẩm BiBi Studio | Ben Thanh Market Magnet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/cho-ben-thanh-magnet/imageAltEn | Chợ Bến Thành — sản phẩm BiBi Studio | Colorful magnet illustrated with Ben Thanh Market and its street setting | translated (unreviewed) |
 | backend/content-seed.json | products/cho-ben-thanh-magnet/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/cho-ben-thanh-magnet/nameEn | Chợ Bến Thành | Ben Thanh Market Magnet | translated (unreviewed) |
 | backend/content-seed.json | products/cho-ben-thanh-magnet/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -209,7 +209,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/cho-ben-thanh-magnet/shortDescriptionEn | Biểu tượng Chợ Bến Thành được kể bằng nét vẽ giàu màu sắc và không khí phố xá. Một kỷ niệm nhỏ, dễ nhận ra về Sài Gòn. | Ben Thanh Market is rendered with rich color and street atmosphere. A small, instantly recognizable memory of Saigon. | translated (unreviewed) |
 | backend/content-seed.json | products/cho-ben-thanh-notebook/descriptionEn | Mái ngói đỏ và tháp đồng hồ của Chợ Bến Thành trở thành điểm nhấn trên bìa sổ. Một hình ảnh Sài Gòn thân quen dành cho ghi chép và quà tặng. | The red roof and clock tower of Ben Thanh Market anchor this illustrated cover. A familiar Saigon keepsake for notes or gifting. | translated (unreviewed) |
 | backend/content-seed.json | products/cho-ben-thanh-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/cho-ben-thanh-notebook/imageAltEn | Chợ Bến Thành — sản phẩm BiBi Studio | Ben Thanh Market — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/cho-ben-thanh-notebook/imageAltEn | Chợ Bến Thành — sản phẩm BiBi Studio | Notebook cover with Ben Thanh Market's red roof and clock tower | translated (unreviewed) |
 | backend/content-seed.json | products/cho-ben-thanh-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/cho-ben-thanh-notebook/nameEn | Chợ Bến Thành | Ben Thanh Market | translated (unreviewed) |
 | backend/content-seed.json | products/cho-ben-thanh-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -217,7 +217,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/cho-ben-thanh-notebook/shortDescriptionEn | Mái ngói đỏ và tháp đồng hồ của Chợ Bến Thành trở thành điểm nhấn trên bìa sổ. Một hình ảnh Sài Gòn thân quen dành cho ghi chép và quà tặng. | The red roof and clock tower of Ben Thanh Market anchor this illustrated cover. A familiar Saigon keepsake for notes or gifting. | translated (unreviewed) |
 | backend/content-seed.json | products/choose-to-be-happy-notebook/descriptionEn | Mặt biển xanh dịu và thông điệp giản dị gợi một khoảng thở bình yên giữa ngày bận rộn. Cuốn sổ dành cho nhật ký biết ơn, những dự định mới và các điều khiến bạn mỉm cười. | A calm blue horizon and a simple affirmation offer a quiet pause in a busy day. A notebook for gratitude, fresh intentions and the things that make you smile. | translated (unreviewed) |
 | backend/content-seed.json | products/choose-to-be-happy-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/choose-to-be-happy-notebook/imageAltEn | I Choose To Be Happy — sản phẩm BiBi Studio | I Choose To Be Happy — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/choose-to-be-happy-notebook/imageAltEn | I Choose To Be Happy — sản phẩm BiBi Studio | Notebook with a blue horizon and the words I Choose To Be Happy | translated (unreviewed) |
 | backend/content-seed.json | products/choose-to-be-happy-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/choose-to-be-happy-notebook/nameEn | I Choose To Be Happy | I Choose To Be Happy | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/choose-to-be-happy-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -225,7 +225,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/choose-to-be-happy-notebook/shortDescriptionEn | Mặt biển xanh dịu và thông điệp giản dị gợi một khoảng thở bình yên giữa ngày bận rộn. Cuốn sổ dành cho nhật ký biết ơn, những dự định mới và các điều khiến bạn mỉm cười. | A calm blue horizon and a simple affirmation offer a quiet pause in a busy day. A notebook for gratitude, fresh intentions and the things that make you smile. | translated (unreviewed) |
 | backend/content-seed.json | products/com-tam-notebook/descriptionEn | Đĩa cơm tấm đủ đầy được minh họa bằng bảng màu nhẹ nhàng, gần gũi. Một lựa chọn vui cho người yêu Sài Gòn và những bữa cơm quen. | A generous plate of broken rice is illustrated in a soft, familiar palette. A joyful choice for anyone who loves Saigon and its everyday meals. | translated (unreviewed) |
 | backend/content-seed.json | products/com-tam-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/com-tam-notebook/imageAltEn | Cơm tấm — sản phẩm BiBi Studio | Broken Rice — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/com-tam-notebook/imageAltEn | Cơm tấm — sản phẩm BiBi Studio | Notebook illustrated with a plate of Saigon broken rice | translated (unreviewed) |
 | backend/content-seed.json | products/com-tam-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/com-tam-notebook/nameEn | Cơm tấm | Broken Rice | translated (unreviewed) |
 | backend/content-seed.json | products/com-tam-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -233,7 +233,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/com-tam-notebook/shortDescriptionEn | Đĩa cơm tấm đủ đầy được minh họa bằng bảng màu nhẹ nhàng, gần gũi. Một lựa chọn vui cho người yêu Sài Gòn và những bữa cơm quen. | A generous plate of broken rice is illustrated in a soft, familiar palette. A joyful choice for anyone who loves Saigon and its everyday meals. | translated (unreviewed) |
 | backend/content-seed.json | products/da-lat-map-notebook/descriptionEn | Hồ Xuân Hương, ga Đà Lạt và những đồi chè được gom vào một bản đồ minh họa ấm áp. Cuốn sổ dành cho những ghi chép và ký ức về thành phố cao nguyên. | Xuan Huong Lake, Da Lat Railway Station and tea hills gather on a warm illustrated map. A notebook for notes and memories of the highland city. | translated (unreviewed) |
 | backend/content-seed.json | products/da-lat-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/da-lat-map-notebook/imageAltEn | Sổ tay bản đồ Đà Lạt — sản phẩm BiBi Studio | Da Lat Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/da-lat-map-notebook/imageAltEn | Sổ tay bản đồ Đà Lạt — sản phẩm BiBi Studio | Notebook map cover with Xuan Huong Lake, Da Lat Railway Station and tea hills | translated (unreviewed) |
 | backend/content-seed.json | products/da-lat-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/da-lat-map-notebook/nameEn | Sổ tay bản đồ Đà Lạt | Da Lat Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/da-lat-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -241,7 +241,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/da-lat-map-notebook/shortDescriptionEn | Hồ Xuân Hương, ga Đà Lạt và những đồi chè được gom vào một bản đồ minh họa ấm áp. Cuốn sổ dành cho những ghi chép và ký ức về thành phố cao nguyên. | Xuan Huong Lake, Da Lat Railway Station and tea hills gather on a warm illustrated map. A notebook for notes and memories of the highland city. | translated (unreviewed) |
 | backend/content-seed.json | products/da-nang-map-notebook/descriptionEn | Đà Nẵng được thu nhỏ thành một bản đồ minh họa đầy nắng, biển và những dấu mốc thân quen. Mẫu sổ như một tấm bản đồ ký ức cho mỗi chuyến đi. | Da Nang becomes an illustrated map of sunshine, sea and familiar landmarks. A notebook that feels like a memory map from the journey. | translated (unreviewed) |
 | backend/content-seed.json | products/da-nang-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/da-nang-map-notebook/imageAltEn | Sổ tay bản đồ Đà Nẵng — sản phẩm BiBi Studio | Da Nang Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/da-nang-map-notebook/imageAltEn | Sổ tay bản đồ Đà Nẵng — sản phẩm BiBi Studio | Notebook with an illustrated map of Da Nang and its coastal landmarks | translated (unreviewed) |
 | backend/content-seed.json | products/da-nang-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/da-nang-map-notebook/nameEn | Sổ tay bản đồ Đà Nẵng | Da Nang Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/da-nang-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -249,7 +249,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/da-nang-map-notebook/shortDescriptionEn | Đà Nẵng được thu nhỏ thành một bản đồ minh họa đầy nắng, biển và những dấu mốc thân quen. Mẫu sổ như một tấm bản đồ ký ức cho mỗi chuyến đi. | Da Nang becomes an illustrated map of sunshine, sea and familiar landmarks. A notebook that feels like a memory map from the journey. | translated (unreviewed) |
 | backend/content-seed.json | products/do-what-you-love-colour-notebook/descriptionEn | Phiên bản rực rỡ của dòng chữ quen thuộc: từng chữ cái khoác sắc màu vui tươi trên nền than tối. Một cuốn sổ đầy năng lượng cho những đam mê đang cháy. | A vivid take on the familiar phrase: every letter dressed in playful color over dark charcoal. An energetic notebook for passions that burn bright. | translated (unreviewed) |
 | backend/content-seed.json | products/do-what-you-love-colour-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/do-what-you-love-colour-notebook/imageAltEn | Do What You Love — Sắc Màu — sản phẩm BiBi Studio | Do What You Love in Color — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/do-what-you-love-colour-notebook/imageAltEn | Do What You Love — Sắc Màu — sản phẩm BiBi Studio | Charcoal notebook with colorful Do What You Love lettering | translated (unreviewed) |
 | backend/content-seed.json | products/do-what-you-love-colour-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/do-what-you-love-colour-notebook/nameEn | Do What You Love — Sắc Màu | Do What You Love in Color | translated (unreviewed) |
 | backend/content-seed.json | products/do-what-you-love-colour-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -257,7 +257,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/do-what-you-love-colour-notebook/shortDescriptionEn | Phiên bản rực rỡ của dòng chữ quen thuộc: từng chữ cái khoác sắc màu vui tươi trên nền than tối. Một cuốn sổ đầy năng lượng cho những đam mê đang cháy. | A vivid take on the familiar phrase: every letter dressed in playful color over dark charcoal. An energetic notebook for passions that burn bright. | translated (unreviewed) |
 | backend/content-seed.json | products/do-what-you-love-notebook/descriptionEn | Chữ khắc sắc vàng trên nền xám khói cùng dải ruy băng xanh dịu tạo nên một cuốn sổ trầm tĩnh. Dành cho những ngày cần một lời nhắc theo đuổi điều mình yêu. | Golden lettering on a smoky gray cover with a soft teal ribbon makes for a quiet, composed notebook. For days that need a reminder to follow what you love. | translated (unreviewed) |
 | backend/content-seed.json | products/do-what-you-love-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/do-what-you-love-notebook/imageAltEn | Do What You Love, What You Do — sản phẩm BiBi Studio | Do What You Love, What You Do — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/do-what-you-love-notebook/imageAltEn | Do What You Love, What You Do — sản phẩm BiBi Studio | Smoky gray notebook with gold Do What You Love lettering and a teal ribbon | translated (unreviewed) |
 | backend/content-seed.json | products/do-what-you-love-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/do-what-you-love-notebook/nameEn | Do What You Love, What You Do | Do What You Love, What You Do | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/do-what-you-love-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -265,7 +265,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/do-what-you-love-notebook/shortDescriptionEn | Chữ khắc sắc vàng trên nền xám khói cùng dải ruy băng xanh dịu tạo nên một cuốn sổ trầm tĩnh. Dành cho những ngày cần một lời nhắc theo đuổi điều mình yêu. | Golden lettering on a smoky gray cover with a soft teal ribbon makes for a quiet, composed notebook. For days that need a reminder to follow what you love. | translated (unreviewed) |
 | backend/content-seed.json | products/dream-big-work-hard-notebook/descriptionEn | Dòng chữ mạnh mẽ trên nền đen tạo nên một cuốn sổ dành cho những mục tiêu lớn và hành trình bền bỉ. Đây là nơi để biến ước mơ thành kế hoạch, rồi kiên nhẫn hoàn thành từng bước. | Bold lettering on a deep black cover makes this a notebook for ambitious goals and steady progress. A place to turn dreams into plans, one considered step at a time. | translated (unreviewed) |
 | backend/content-seed.json | products/dream-big-work-hard-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/dream-big-work-hard-notebook/imageAltEn | Dream Big, Work Hard — sản phẩm BiBi Studio | Dream Big, Work Hard — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/dream-big-work-hard-notebook/imageAltEn | Dream Big, Work Hard — sản phẩm BiBi Studio | Black notebook with bold Dream Big, Work Hard lettering | translated (unreviewed) |
 | backend/content-seed.json | products/dream-big-work-hard-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/dream-big-work-hard-notebook/nameEn | Dream Big, Work Hard | Dream Big, Work Hard | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/dream-big-work-hard-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -273,7 +273,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/dream-big-work-hard-notebook/shortDescriptionEn | Dòng chữ mạnh mẽ trên nền đen tạo nên một cuốn sổ dành cho những mục tiêu lớn và hành trình bền bỉ. Đây là nơi để biến ước mơ thành kế hoạch, rồi kiên nhẫn hoàn thành từng bước. | Bold lettering on a deep black cover makes this a notebook for ambitious goals and steady progress. A place to turn dreams into plans, one considered step at a time. | translated (unreviewed) |
 | backend/content-seed.json | products/enjoy-today-notebook/descriptionEn | Những đóa hồng rực rỡ trên nền xanh đêm làm nên một cuốn sổ ấm áp và lãng mạn. Thông điệp “Enjoy Today” là một lời nhắc nhỏ để trân trọng từng ngày đang trôi. | Bright roses over a midnight blue cover make a warm, romantic notebook. The words “Enjoy Today” are a gentle reminder to treasure each passing day. | translated (unreviewed) |
 | backend/content-seed.json | products/enjoy-today-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/enjoy-today-notebook/imageAltEn | Enjoy Today — sản phẩm BiBi Studio | Enjoy Today — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/enjoy-today-notebook/imageAltEn | Enjoy Today — sản phẩm BiBi Studio | Midnight blue notebook with roses and Enjoy Today lettering | translated (unreviewed) |
 | backend/content-seed.json | products/enjoy-today-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/enjoy-today-notebook/nameEn | Enjoy Today | Enjoy Today | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/enjoy-today-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -281,7 +281,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/enjoy-today-notebook/shortDescriptionEn | Những đóa hồng rực rỡ trên nền xanh đêm làm nên một cuốn sổ ấm áp và lãng mạn. Thông điệp “Enjoy Today” là một lời nhắc nhỏ để trân trọng từng ngày đang trôi. | Bright roses over a midnight blue cover make a warm, romantic notebook. The words “Enjoy Today” are a gentle reminder to treasure each passing day. | translated (unreviewed) |
 | backend/content-seed.json | products/goi-cuon-notebook/descriptionEn | Những cuốn gỏi trong trẻo, rau xanh và chén nước chấm tạo nên bìa sổ tươi mát. Thiết kế nhẹ nhàng cho công việc, học tập hoặc nhật ký mỗi ngày. | Fresh rolls, green herbs and dipping sauce create a light, refreshing cover. A gentle companion for work, study or daily journaling. | translated (unreviewed) |
 | backend/content-seed.json | products/goi-cuon-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/goi-cuon-notebook/imageAltEn | Gỏi cuốn — sản phẩm BiBi Studio | Fresh Spring Rolls — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/goi-cuon-notebook/imageAltEn | Gỏi cuốn — sản phẩm BiBi Studio | Notebook cover showing fresh spring rolls, herbs and dipping sauce | translated (unreviewed) |
 | backend/content-seed.json | products/goi-cuon-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/goi-cuon-notebook/nameEn | Gỏi cuốn | Fresh Spring Rolls | translated (unreviewed) |
 | backend/content-seed.json | products/goi-cuon-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -289,7 +289,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/goi-cuon-notebook/shortDescriptionEn | Những cuốn gỏi trong trẻo, rau xanh và chén nước chấm tạo nên bìa sổ tươi mát. Thiết kế nhẹ nhàng cho công việc, học tập hoặc nhật ký mỗi ngày. | Fresh rolls, green herbs and dipping sauce create a light, refreshing cover. A gentle companion for work, study or daily journaling. | translated (unreviewed) |
 | backend/content-seed.json | products/ha-giang-map-notebook/descriptionEn | Những cung đường, dãy núi và sắc màu vùng cao được gom vào một bìa sổ giàu chi tiết. Dành cho người thích đi xa và lưu lại từng chặng đường. | Mountain roads and northern highland colors gather on a richly illustrated cover. Made for travelers who keep a record of every road. | translated (unreviewed) |
 | backend/content-seed.json | products/ha-giang-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ha-giang-map-notebook/imageAltEn | Sổ tay bản đồ Hà Giang — sản phẩm BiBi Studio | Ha Giang Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ha-giang-map-notebook/imageAltEn | Sổ tay bản đồ Hà Giang — sản phẩm BiBi Studio | Notebook cover illustrated with Ha Giang mountain roads and highland scenery | translated (unreviewed) |
 | backend/content-seed.json | products/ha-giang-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ha-giang-map-notebook/nameEn | Sổ tay bản đồ Hà Giang | Ha Giang Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/ha-giang-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -297,7 +297,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ha-giang-map-notebook/shortDescriptionEn | Những cung đường, dãy núi và sắc màu vùng cao được gom vào một bìa sổ giàu chi tiết. Dành cho người thích đi xa và lưu lại từng chặng đường. | Mountain roads and northern highland colors gather on a richly illustrated cover. Made for travelers who keep a record of every road. | translated (unreviewed) |
 | backend/content-seed.json | products/ha-noi-map-notebook/descriptionEn | Tháp Rùa, cầu Long Biên và những dấu mốc quen thuộc của Hà Nội trải trên bìa sổ bản đồ. Một góc thủ đô để mang theo trong những trang ghi chép hằng ngày. | Turtle Tower, Long Bien Bridge and familiar Hanoi landmarks unfold across this map cover. A little of the capital to carry into everyday notes. | translated (unreviewed) |
 | backend/content-seed.json | products/ha-noi-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ha-noi-map-notebook/imageAltEn | Sổ tay bản đồ Hà Nội — sản phẩm BiBi Studio | Hanoi Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ha-noi-map-notebook/imageAltEn | Sổ tay bản đồ Hà Nội — sản phẩm BiBi Studio | Notebook with a Hanoi map featuring Turtle Tower and Long Bien Bridge | translated (unreviewed) |
 | backend/content-seed.json | products/ha-noi-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ha-noi-map-notebook/nameEn | Sổ tay bản đồ Hà Nội | Hanoi Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/ha-noi-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -305,7 +305,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ha-noi-map-notebook/shortDescriptionEn | Tháp Rùa, cầu Long Biên và những dấu mốc quen thuộc của Hà Nội trải trên bìa sổ bản đồ. Một góc thủ đô để mang theo trong những trang ghi chép hằng ngày. | Turtle Tower, Long Bien Bridge and familiar Hanoi landmarks unfold across this map cover. A little of the capital to carry into everyday notes. | translated (unreviewed) |
 | backend/content-seed.json | products/hang-rao-la-nho-card/descriptionEn | Cỏ và lá nhỏ khô được sắp thành một hàng rào xanh chạy dọc thiệp, nền giấy tái chế nhuộm hồng dịu. Một tấm thiệp gợi cảm giác buổi chiều vườn cũ yên ả. | Dried grasses and little leaves arranged into a green fence line on softly pink-dyed recycled paper. A card that recalls a quiet afternoon in the old garden. | translated (unreviewed) |
 | backend/content-seed.json | products/hang-rao-la-nho-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/hang-rao-la-nho-card/imageAltEn | Hàng Rào Lá Nhỏ — sản phẩm BiBi Studio | Little Leaf Fence — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/hang-rao-la-nho-card/imageAltEn | Hàng Rào Lá Nhỏ — sản phẩm BiBi Studio | Pink recycled-paper card with dried grasses and leaves arranged in a little fence | translated (unreviewed) |
 | backend/content-seed.json | products/hang-rao-la-nho-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/hang-rao-la-nho-card/nameEn | Hàng Rào Lá Nhỏ | Little Leaf Fence | translated (unreviewed) |
 | backend/content-seed.json | products/hang-rao-la-nho-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -313,7 +313,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/hang-rao-la-nho-card/shortDescriptionEn | Cỏ và lá nhỏ khô được sắp thành một hàng rào xanh chạy dọc thiệp, nền giấy tái chế nhuộm hồng dịu. Một tấm thiệp gợi cảm giác buổi chiều vườn cũ yên ả. | Dried grasses and little leaves arranged into a green fence line on softly pink-dyed recycled paper. A card that recalls a quiet afternoon in the old garden. | translated (unreviewed) |
 | backend/content-seed.json | products/ho-guom-magnet/descriptionEn | Mặt hồ xanh, Tháp Rùa và sắc cây Hà Nội tạo thành một cảnh bình yên. Mẫu magnet dành cho người muốn giữ gần một góc thủ đô. | Green water, Turtle Tower and Hanoi trees form a peaceful scene. A magnet for keeping a corner of the capital close. | translated (unreviewed) |
 | backend/content-seed.json | products/ho-guom-magnet/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ho-guom-magnet/imageAltEn | Hồ Hoàn Kiếm — sản phẩm BiBi Studio | Hoan Kiem Lake Magnet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ho-guom-magnet/imageAltEn | Hồ Hoàn Kiếm — sản phẩm BiBi Studio | Magnet showing Turtle Tower, green Hoan Kiem Lake and Hanoi trees | translated (unreviewed) |
 | backend/content-seed.json | products/ho-guom-magnet/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ho-guom-magnet/nameEn | Hồ Hoàn Kiếm | Hoan Kiem Lake Magnet | translated (unreviewed) |
 | backend/content-seed.json | products/ho-guom-magnet/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -321,7 +321,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ho-guom-magnet/shortDescriptionEn | Mặt hồ xanh, Tháp Rùa và sắc cây Hà Nội tạo thành một cảnh bình yên. Mẫu magnet dành cho người muốn giữ gần một góc thủ đô. | Green water, Turtle Tower and Hanoi trees form a peaceful scene. A magnet for keeping a corner of the capital close. | translated (unreviewed) |
 | backend/content-seed.json | products/hoa-do-tren-hong-card/descriptionEn | Những đóa hoa khô đỏ rực được dán trên nền giấy nhuộm hồng, như một vườn hoa thu nhỏ giữa trang giấy. Phù hợp gửi tặng người thương vào mọi dịp. | Vivid red dried blooms laid over pink-dyed paper, like a small garden kept between the pages. Lovely for the people you hold dear, on any occasion. | translated (unreviewed) |
 | backend/content-seed.json | products/hoa-do-tren-hong-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/hoa-do-tren-hong-card/imageAltEn | Hoa Đỏ Trên Hồng — sản phẩm BiBi Studio | Red Blooms on Pink — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/hoa-do-tren-hong-card/imageAltEn | Hoa Đỏ Trên Hồng — sản phẩm BiBi Studio | Pink-dyed card with vivid red dried flowers | translated (unreviewed) |
 | backend/content-seed.json | products/hoa-do-tren-hong-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/hoa-do-tren-hong-card/nameEn | Hoa Đỏ Trên Hồng | Red Blooms on Pink | translated (unreviewed) |
 | backend/content-seed.json | products/hoa-do-tren-hong-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -329,7 +329,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/hoa-do-tren-hong-card/shortDescriptionEn | Những đóa hoa khô đỏ rực được dán trên nền giấy nhuộm hồng, như một vườn hoa thu nhỏ giữa trang giấy. Phù hợp gửi tặng người thương vào mọi dịp. | Vivid red dried blooms laid over pink-dyed paper, like a small garden kept between the pages. Lovely for the people you hold dear, on any occasion. | translated (unreviewed) |
 | backend/content-seed.json | products/hoi-an-map-notebook/descriptionEn | Chùa Cầu, mái nhà phố cổ và những chiếc đèn lồng tạo nên bản đồ Hội An đầy màu sắc. Cuốn sổ lưu lại nét dịu dàng của miền phố bên dòng Thu Bồn. | The Covered Bridge, old-town rooftops and lanterns create a colorful map of Hoi An. A notebook recalling the gentle riverside town. | translated (unreviewed) |
 | backend/content-seed.json | products/hoi-an-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/hoi-an-map-notebook/imageAltEn | Sổ tay bản đồ Hội An — sản phẩm BiBi Studio | Hoi An Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/hoi-an-map-notebook/imageAltEn | Sổ tay bản đồ Hội An — sản phẩm BiBi Studio | Notebook map cover with Hoi An's Covered Bridge, rooftops and lanterns | translated (unreviewed) |
 | backend/content-seed.json | products/hoi-an-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/hoi-an-map-notebook/nameEn | Sổ tay bản đồ Hội An | Hoi An Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/hoi-an-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -337,7 +337,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/hoi-an-map-notebook/shortDescriptionEn | Chùa Cầu, mái nhà phố cổ và những chiếc đèn lồng tạo nên bản đồ Hội An đầy màu sắc. Cuốn sổ lưu lại nét dịu dàng của miền phố bên dòng Thu Bồn. | The Covered Bridge, old-town rooftops and lanterns create a colorful map of Hoi An. A notebook recalling the gentle riverside town. | translated (unreviewed) |
 | backend/content-seed.json | products/hu-tieu-go-notebook/descriptionEn | Chiếc xe hủ tiếu nhỏ là một dấu chấm thân thương trong nhịp đêm thành phố. Thiết kế lưu lại âm thanh, ánh sáng và vẻ đẹp mộc mạc của hàng quán ven đường. | The humble noodle cart is a familiar mark in the city's evening rhythm. This cover remembers the sound, light and charm of Vietnamese street food. | translated (unreviewed) |
 | backend/content-seed.json | products/hu-tieu-go-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/hu-tieu-go-notebook/imageAltEn | Hủ tiếu gõ — sản phẩm BiBi Studio | Street Noodle Soup — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/hu-tieu-go-notebook/imageAltEn | Hủ tiếu gõ — sản phẩm BiBi Studio | Notebook illustrated with a Vietnamese street noodle cart | translated (unreviewed) |
 | backend/content-seed.json | products/hu-tieu-go-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/hu-tieu-go-notebook/nameEn | Hủ tiếu gõ | Street Noodle Soup | translated (unreviewed) |
 | backend/content-seed.json | products/hu-tieu-go-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -345,7 +345,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/hu-tieu-go-notebook/shortDescriptionEn | Chiếc xe hủ tiếu nhỏ là một dấu chấm thân thương trong nhịp đêm thành phố. Thiết kế lưu lại âm thanh, ánh sáng và vẻ đẹp mộc mạc của hàng quán ven đường. | The humble noodle cart is a familiar mark in the city's evening rhythm. This cover remembers the sound, light and charm of Vietnamese street food. | translated (unreviewed) |
 | backend/content-seed.json | products/hue-map-notebook/descriptionEn | Đại Nội, cầu Trường Tiền và chùa Thiên Mụ được kể lại bằng nét vẽ trên bìa sổ bản đồ Huế. Một thiết kế gợi nhớ dòng sông Hương và những chuyến ghé thăm cố đô. | The Imperial Citadel, Truong Tien Bridge and Thien Mu Pagoda appear on an illustrated map of Hue. A cover recalling the Perfume River and visits to the former capital. | translated (unreviewed) |
 | backend/content-seed.json | products/hue-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/hue-map-notebook/imageAltEn | Sổ tay bản đồ Huế — sản phẩm BiBi Studio | Hue Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/hue-map-notebook/imageAltEn | Sổ tay bản đồ Huế — sản phẩm BiBi Studio | Notebook map cover with Hue's Imperial Citadel, Truong Tien Bridge and Thien Mu Pagoda | translated (unreviewed) |
 | backend/content-seed.json | products/hue-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/hue-map-notebook/nameEn | Sổ tay bản đồ Huế | Hue Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/hue-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -353,7 +353,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/hue-map-notebook/shortDescriptionEn | Đại Nội, cầu Trường Tiền và chùa Thiên Mụ được kể lại bằng nét vẽ trên bìa sổ bản đồ Huế. Một thiết kế gợi nhớ dòng sông Hương và những chuyến ghé thăm cố đô. | The Imperial Citadel, Truong Tien Bridge and Thien Mu Pagoda appear on an illustrated map of Hue. A cover recalling the Perfume River and visits to the former capital. | translated (unreviewed) |
 | backend/content-seed.json | products/landmark-81-notebook/descriptionEn | Đường chân trời hiện đại bên dòng sông Sài Gòn được ghi lại trong gam màu hoàng hôn. Một góc thành phố mới mẻ để đồng hành cùng những kế hoạch mới. | Saigon's modern skyline meets the river in sunset tones. A contemporary city view to accompany new plans and fresh pages. | translated (unreviewed) |
 | backend/content-seed.json | products/landmark-81-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/landmark-81-notebook/imageAltEn | Bến Bạch Đằng &amp; Landmark 81 — sản phẩm BiBi Studio | Bach Dang Wharf &amp; Landmark 81 — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/landmark-81-notebook/imageAltEn | Bến Bạch Đằng &amp; Landmark 81 — sản phẩm BiBi Studio | Notebook cover showing Bach Dang Wharf and Landmark 81 beside the Saigon River at sunset | translated (unreviewed) |
 | backend/content-seed.json | products/landmark-81-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/landmark-81-notebook/nameEn | Bến Bạch Đằng &amp; Landmark 81 | Bach Dang Wharf &amp; Landmark 81 | translated (unreviewed) |
 | backend/content-seed.json | products/landmark-81-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -361,7 +361,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/landmark-81-notebook/shortDescriptionEn | Đường chân trời hiện đại bên dòng sông Sài Gòn được ghi lại trong gam màu hoàng hôn. Một góc thành phố mới mẻ để đồng hành cùng những kế hoạch mới. | Saigon's modern skyline meets the river in sunset tones. A contemporary city view to accompany new plans and fresh pages. | translated (unreviewed) |
 | backend/content-seed.json | products/life-is-better-laughing-notebook/descriptionEn | Một lời nhắc vui vẻ trên nền bìa xanh trầm: cuộc sống luôn nhẹ hơn khi ta dành chỗ cho tiếng cười. Cuốn sổ phù hợp để ghi lại những điều tích cực, kỷ niệm nhỏ và niềm vui mỗi ngày. | A cheerful reminder on a muted green cover that life feels lighter when there is room for laughter. A notebook for positive thoughts, small memories and everyday joy. | translated (unreviewed) |
 | backend/content-seed.json | products/life-is-better-laughing-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/life-is-better-laughing-notebook/imageAltEn | Life Is Better When You're Laughing — sản phẩm BiBi Studio | Life Is Better When You're Laughing — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/life-is-better-laughing-notebook/imageAltEn | Life Is Better When You're Laughing — sản phẩm BiBi Studio | Muted green notebook with the words Life Is Better When You're Laughing | translated (unreviewed) |
 | backend/content-seed.json | products/life-is-better-laughing-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/life-is-better-laughing-notebook/nameEn | Life Is Better When You're Laughing | Life Is Better When You're Laughing | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/life-is-better-laughing-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -369,23 +369,23 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/life-is-better-laughing-notebook/shortDescriptionEn | Một lời nhắc vui vẻ trên nền bìa xanh trầm: cuộc sống luôn nhẹ hơn khi ta dành chỗ cho tiếng cười. Cuốn sổ phù hợp để ghi lại những điều tích cực, kỷ niệm nhỏ và niềm vui mỗi ngày. | A cheerful reminder on a muted green cover that life feels lighter when there is room for laughter. A notebook for positive thoughts, small memories and everyday joy. | translated (unreviewed) |
 | backend/content-seed.json | products/life-is-too-short-notebook/descriptionEn | Nền xanh lá hoài cổ cùng hoạ tiết bút chì nhỏ mang một lời nhắc thong thả: đời ngắn lắm, đừng lo lắng quá. Cuốn sổ cho những kế hoạch nhẹ nhàng và tinh thần thư thái. | A vintage green cover patterned with little pencils carries an easygoing note that life is too short to worry. A notebook for light plans and a settled mind. | translated (unreviewed) |
 | backend/content-seed.json | products/life-is-too-short-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/life-is-too-short-notebook/imageAltEn | Life Is Too Short To Worry — sản phẩm BiBi Studio | Life Is Too Short To Worry — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/life-is-too-short-notebook/imageAltEn | Life Is Too Short To Worry — sản phẩm BiBi Studio | Vintage green notebook with little pencil illustrations and Life Is Too Short To Worry lettering | translated (unreviewed) |
 | backend/content-seed.json | products/life-is-too-short-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/life-is-too-short-notebook/nameEn | Life Is Too Short To Worry | Life Is Too Short To Worry | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/life-is-too-short-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
 | backend/content-seed.json | products/life-is-too-short-notebook/seoTitleEn |  |  | derived-seo (EN: nameEn; raw EN override empty) |
 | backend/content-seed.json | products/life-is-too-short-notebook/shortDescriptionEn | Nền xanh lá hoài cổ cùng hoạ tiết bút chì nhỏ mang một lời nhắc thong thả: đời ngắn lắm, đừng lo lắng quá. Cuốn sổ cho những kế hoạch nhẹ nhàng và tinh thần thư thái. | A vintage green cover patterned with little pencils carries an easygoing note that life is too short to worry. A notebook for light plans and a settled mind. | translated (unreviewed) |
-| backend/content-seed.json | products/love-yourself-notebook/descriptionEn | Hoa nở rực trên nền tối và hai chữ “Love Yourself” như một lời tự nhắc dịu dàng. Cuốn sổ dành cho nhật ký cảm xúc và những khoảnh khắc trân trọng bản thân. | Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for feelings journals and the moments you choose to be kind to yourself. | translated (unreviewed) |
+| backend/content-seed.json | products/love-yourself-notebook/descriptionEn | Hoa nở rực trên nền tối và hai chữ “Love Yourself” như một lời tự nhắc dịu dàng. Cuốn sổ dành cho nhật ký cảm xúc và những khoảnh khắc trân trọng bản thân. | Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for journaling your feelings and the moments you choose to be kind to yourself. | translated (unreviewed) |
 | backend/content-seed.json | products/love-yourself-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/love-yourself-notebook/imageAltEn | Love Yourself — sản phẩm BiBi Studio | Love Yourself — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/love-yourself-notebook/imageAltEn | Love Yourself — sản phẩm BiBi Studio | Dark notebook cover with bright flowers surrounding the words Love Yourself | translated (unreviewed) |
 | backend/content-seed.json | products/love-yourself-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/love-yourself-notebook/nameEn | Love Yourself | Love Yourself | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/love-yourself-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
 | backend/content-seed.json | products/love-yourself-notebook/seoTitleEn |  |  | derived-seo (EN: nameEn; raw EN override empty) |
-| backend/content-seed.json | products/love-yourself-notebook/shortDescriptionEn | Hoa nở rực trên nền tối và hai chữ “Love Yourself” như một lời tự nhắc dịu dàng. Cuốn sổ dành cho nhật ký cảm xúc và những khoảnh khắc trân trọng bản thân. | Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for feelings journals and the moments you choose to be kind to yourself. | translated (unreviewed) |
+| backend/content-seed.json | products/love-yourself-notebook/shortDescriptionEn | Hoa nở rực trên nền tối và hai chữ “Love Yourself” như một lời tự nhắc dịu dàng. Cuốn sổ dành cho nhật ký cảm xúc và những khoảnh khắc trân trọng bản thân. | Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for journaling your feelings and the moments you choose to be kind to yourself. | translated (unreviewed) |
 | backend/content-seed.json | products/nguyen-hue-notebook/descriptionEn | Khoảng phố rộng, hàng cây và nhịp người qua lại tạo nên một Sài Gòn trẻ trung. Mẫu sổ mang năng lượng thành phố vào từng trang viết. | An open boulevard, trees and passing crowds capture youthful Saigon. A notebook that brings city energy to every page. | translated (unreviewed) |
 | backend/content-seed.json | products/nguyen-hue-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/nguyen-hue-notebook/imageAltEn | Phố đi bộ Nguyễn Huệ — sản phẩm BiBi Studio | Nguyen Hue Walking Street — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/nguyen-hue-notebook/imageAltEn | Phố đi bộ Nguyễn Huệ — sản phẩm BiBi Studio | Notebook illustrated with Nguyen Hue Walking Street, trees and passing crowds | translated (unreviewed) |
 | backend/content-seed.json | products/nguyen-hue-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/nguyen-hue-notebook/nameEn | Phố đi bộ Nguyễn Huệ | Nguyen Hue Walking Street | translated (unreviewed) |
 | backend/content-seed.json | products/nguyen-hue-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -393,7 +393,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/nguyen-hue-notebook/shortDescriptionEn | Khoảng phố rộng, hàng cây và nhịp người qua lại tạo nên một Sài Gòn trẻ trung. Mẫu sổ mang năng lượng thành phố vào từng trang viết. | An open boulevard, trees and passing crowds capture youthful Saigon. A notebook that brings city energy to every page. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-hat-thanh-pho-notebook/descriptionEn | Kiến trúc thanh lịch của Nhà hát Thành phố được đặt giữa sắc cây và ánh nắng Sài Gòn. Mẫu sổ mang nét cổ điển, nhẹ nhàng và giàu ký ức. | The elegant Opera House sits among trees and Saigon light. A classic, graceful notebook filled with the atmosphere of the old city. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-hat-thanh-pho-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/nha-hat-thanh-pho-notebook/imageAltEn | Nhà hát Thành phố — sản phẩm BiBi Studio | Saigon Opera House — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/nha-hat-thanh-pho-notebook/imageAltEn | Nhà hát Thành phố — sản phẩm BiBi Studio | Notebook illustrated with the Saigon Opera House and surrounding trees | translated (unreviewed) |
 | backend/content-seed.json | products/nha-hat-thanh-pho-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/nha-hat-thanh-pho-notebook/nameEn | Nhà hát Thành phố | Saigon Opera House | translated (unreviewed) |
 | backend/content-seed.json | products/nha-hat-thanh-pho-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -401,7 +401,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/nha-hat-thanh-pho-notebook/shortDescriptionEn | Kiến trúc thanh lịch của Nhà hát Thành phố được đặt giữa sắc cây và ánh nắng Sài Gòn. Mẫu sổ mang nét cổ điển, nhẹ nhàng và giàu ký ức. | The elegant Opera House sits among trees and Saigon light. A classic, graceful notebook filled with the atmosphere of the old city. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-duc-ba-magnet/descriptionEn | Nhà thờ Đức Bà trong sắc trời trong trẻo là một hình ảnh thân thuộc của trung tâm Sài Gòn. Mẫu magnet mang vẻ cổ điển, dễ thương và giàu ký ức. | Saigon Cathedral beneath a clear sky is a familiar city-center landmark. A charming, classic magnet filled with memory. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-duc-ba-magnet/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/nha-tho-duc-ba-magnet/imageAltEn | Nhà thờ Đức Bà Sài Gòn — sản phẩm BiBi Studio | Saigon Cathedral Magnet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/nha-tho-duc-ba-magnet/imageAltEn | Nhà thờ Đức Bà Sài Gòn — sản phẩm BiBi Studio | Magnet illustrated with Saigon Notre-Dame Cathedral beneath a clear sky | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-duc-ba-magnet/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/nha-tho-duc-ba-magnet/nameEn | Nhà thờ Đức Bà Sài Gòn | Saigon Cathedral Magnet | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-duc-ba-magnet/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -409,7 +409,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/nha-tho-duc-ba-magnet/shortDescriptionEn | Nhà thờ Đức Bà trong sắc trời trong trẻo là một hình ảnh thân thuộc của trung tâm Sài Gòn. Mẫu magnet mang vẻ cổ điển, dễ thương và giàu ký ức. | Saigon Cathedral beneath a clear sky is a familiar city-center landmark. A charming, classic magnet filled with memory. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-duc-ba-notebook/descriptionEn | Hai tháp chuông quen thuộc nổi bật trên nền trời dịu, gợi những buổi dạo quanh trung tâm Sài Gòn. Một thiết kế trang nhã cho người yêu kiến trúc và thành phố. | The cathedral's twin towers rise against a soft sky, recalling walks through central Saigon. An elegant design for lovers of architecture and place. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-duc-ba-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/nha-tho-duc-ba-notebook/imageAltEn | Nhà thờ Đức Bà — sản phẩm BiBi Studio | Notre-Dame Cathedral — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/nha-tho-duc-ba-notebook/imageAltEn | Nhà thờ Đức Bà — sản phẩm BiBi Studio | Notebook cover showing Saigon Notre-Dame Cathedral's twin towers against a soft sky | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-duc-ba-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/nha-tho-duc-ba-notebook/nameEn | Nhà thờ Đức Bà | Notre-Dame Cathedral | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-duc-ba-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -417,7 +417,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/nha-tho-duc-ba-notebook/shortDescriptionEn | Hai tháp chuông quen thuộc nổi bật trên nền trời dịu, gợi những buổi dạo quanh trung tâm Sài Gòn. Một thiết kế trang nhã cho người yêu kiến trúc và thành phố. | The cathedral's twin towers rise against a soft sky, recalling walks through central Saigon. An elegant design for lovers of architecture and place. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-tan-dinh-magnet/descriptionEn | Sắc hồng đặc trưng của Nhà thờ Tân Định nổi bật giữa bầu trời Sài Gòn. Một mẫu magnet tươi sáng dành cho người yêu những góc kiến trúc khác biệt. | Tan Dinh Church's signature pink stands bright against the Saigon sky. A cheerful magnet for lovers of distinctive architecture. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-tan-dinh-magnet/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/nha-tho-tan-dinh-magnet/imageAltEn | Nhà thờ Tân Định — sản phẩm BiBi Studio | Tan Dinh Church Magnet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/nha-tho-tan-dinh-magnet/imageAltEn | Nhà thờ Tân Định — sản phẩm BiBi Studio | Magnet showing Tan Dinh Church's pink facade against the Saigon sky | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-tan-dinh-magnet/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/nha-tho-tan-dinh-magnet/nameEn | Nhà thờ Tân Định | Tan Dinh Church Magnet | translated (unreviewed) |
 | backend/content-seed.json | products/nha-tho-tan-dinh-magnet/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -425,7 +425,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/nha-tho-tan-dinh-magnet/shortDescriptionEn | Sắc hồng đặc trưng của Nhà thờ Tân Định nổi bật giữa bầu trời Sài Gòn. Một mẫu magnet tươi sáng dành cho người yêu những góc kiến trúc khác biệt. | Tan Dinh Church's signature pink stands bright against the Saigon sky. A cheerful magnet for lovers of distinctive architecture. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-trang-map-notebook/descriptionEn | Tháp Bà Ponagar, chợ Đầm và những điểm đến ven biển hiện lên trên bản đồ Nha Trang. Sắc xanh biển cùng những nét vẽ thân quen mang không khí chuyến đi vào cuốn sổ. | Po Nagar Cham Towers, Dam Market and coastal sights appear on this map of Nha Trang. Sea-blue tones and familiar illustrations bring a little of the journey to the notebook. | translated (unreviewed) |
 | backend/content-seed.json | products/nha-trang-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/nha-trang-map-notebook/imageAltEn | Sổ tay bản đồ Nha Trang — sản phẩm BiBi Studio | Nha Trang Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/nha-trang-map-notebook/imageAltEn | Sổ tay bản đồ Nha Trang — sản phẩm BiBi Studio | Blue notebook map cover showing Po Nagar Cham Towers and Nha Trang coastal sights | translated (unreviewed) |
 | backend/content-seed.json | products/nha-trang-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/nha-trang-map-notebook/nameEn | Sổ tay bản đồ Nha Trang | Nha Trang Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/nha-trang-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -433,7 +433,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/nha-trang-map-notebook/shortDescriptionEn | Tháp Bà Ponagar, chợ Đầm và những điểm đến ven biển hiện lên trên bản đồ Nha Trang. Sắc xanh biển cùng những nét vẽ thân quen mang không khí chuyến đi vào cuốn sổ. | Po Nagar Cham Towers, Dam Market and coastal sights appear on this map of Nha Trang. Sea-blue tones and familiar illustrations bring a little of the journey to the notebook. | translated (unreviewed) |
 | backend/content-seed.json | products/pho-co-ha-noi-magnet/descriptionEn | Mái phố cũ, hàng quán và nhịp xe qua lại làm nên một Hà Nội đời thường. Mẫu magnet lưu lại vẻ đẹp thân thuộc của phố cổ. | Old roofs, shopfronts and passing traffic form everyday Hanoi. A magnet preserving the familiar charm of the Old Quarter. | translated (unreviewed) |
 | backend/content-seed.json | products/pho-co-ha-noi-magnet/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/pho-co-ha-noi-magnet/imageAltEn | Phố cổ Hà Nội — sản phẩm BiBi Studio | Hanoi Old Quarter Magnet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/pho-co-ha-noi-magnet/imageAltEn | Phố cổ Hà Nội — sản phẩm BiBi Studio | Magnet with Hanoi Old Quarter rooftops, shopfronts and passing traffic | translated (unreviewed) |
 | backend/content-seed.json | products/pho-co-ha-noi-magnet/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/pho-co-ha-noi-magnet/nameEn | Phố cổ Hà Nội | Hanoi Old Quarter Magnet | translated (unreviewed) |
 | backend/content-seed.json | products/pho-co-ha-noi-magnet/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -441,7 +441,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/pho-co-ha-noi-magnet/shortDescriptionEn | Mái phố cũ, hàng quán và nhịp xe qua lại làm nên một Hà Nội đời thường. Mẫu magnet lưu lại vẻ đẹp thân thuộc của phố cổ. | Old roofs, shopfronts and passing traffic form everyday Hanoi. A magnet preserving the familiar charm of the Old Quarter. | translated (unreviewed) |
 | backend/content-seed.json | products/phu-quoc-map-notebook/descriptionEn | Bãi Sao, rừng xanh và những điểm đến trên đảo được thu nhỏ thành bản đồ Phú Quốc. Bìa sổ với sắc biển xanh gợi những ngày khám phá đảo và các kỷ niệm muốn giữ lại. | Sao Beach, green forests and island destinations become a map of Phu Quoc. A sea-blue notebook cover recalling days of exploring the island and memories worth keeping. | translated (unreviewed) |
 | backend/content-seed.json | products/phu-quoc-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/phu-quoc-map-notebook/imageAltEn | Sổ tay bản đồ Phú Quốc — sản phẩm BiBi Studio | Phu Quoc Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/phu-quoc-map-notebook/imageAltEn | Sổ tay bản đồ Phú Quốc — sản phẩm BiBi Studio | Blue notebook cover with a Phu Quoc map, Sao Beach and green forests | translated (unreviewed) |
 | backend/content-seed.json | products/phu-quoc-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/phu-quoc-map-notebook/nameEn | Sổ tay bản đồ Phú Quốc | Phu Quoc Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/phu-quoc-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -449,7 +449,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/phu-quoc-map-notebook/shortDescriptionEn | Bãi Sao, rừng xanh và những điểm đến trên đảo được thu nhỏ thành bản đồ Phú Quốc. Bìa sổ với sắc biển xanh gợi những ngày khám phá đảo và các kỷ niệm muốn giữ lại. | Sao Beach, green forests and island destinations become a map of Phu Quoc. A sea-blue notebook cover recalling days of exploring the island and memories worth keeping. | translated (unreviewed) |
 | backend/content-seed.json | products/phu-yen-map-notebook/descriptionEn | Gành Đá Đĩa, hải đăng Mũi Điện và tháp Nhạn được nối lại trên bìa sổ bản đồ Phú Yên. Một cuốn sổ mang theo sắc biển và những dấu mốc của miền đất này. | Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower meet on this illustrated map of Phu Yen. A notebook carrying coastal colors and landmarks from the region. | translated (unreviewed) |
 | backend/content-seed.json | products/phu-yen-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/phu-yen-map-notebook/imageAltEn | Sổ tay bản đồ Phú Yên — sản phẩm BiBi Studio | Phu Yen Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/phu-yen-map-notebook/imageAltEn | Sổ tay bản đồ Phú Yên — sản phẩm BiBi Studio | Notebook map cover featuring Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower | translated (unreviewed) |
 | backend/content-seed.json | products/phu-yen-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/phu-yen-map-notebook/nameEn | Sổ tay bản đồ Phú Yên | Phu Yen Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/phu-yen-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -457,7 +457,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/phu-yen-map-notebook/shortDescriptionEn | Gành Đá Đĩa, hải đăng Mũi Điện và tháp Nhạn được nối lại trên bìa sổ bản đồ Phú Yên. Một cuốn sổ mang theo sắc biển và những dấu mốc của miền đất này. | Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower meet on this illustrated map of Phu Yen. A notebook carrying coastal colors and landmarks from the region. | translated (unreviewed) |
 | backend/content-seed.json | products/quang-ninh-map-notebook/descriptionEn | Vịnh Hạ Long, bảo tàng Quảng Ninh và những dấu mốc vùng biển được minh họa trên bìa sổ. Một bản đồ nhỏ để gợi nhớ hành trình qua những miền núi, đảo và vịnh xanh. | Ha Long Bay, Quang Ninh Museum and coastal landmarks are illustrated on this notebook cover. A small map recalling journeys through mountains, islands and blue bays. | translated (unreviewed) |
 | backend/content-seed.json | products/quang-ninh-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/quang-ninh-map-notebook/imageAltEn | Sổ tay bản đồ Quảng Ninh — sản phẩm BiBi Studio | Quang Ninh Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/quang-ninh-map-notebook/imageAltEn | Sổ tay bản đồ Quảng Ninh — sản phẩm BiBi Studio | Notebook map cover with Ha Long Bay, Quang Ninh Museum and coastal landmarks | translated (unreviewed) |
 | backend/content-seed.json | products/quang-ninh-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/quang-ninh-map-notebook/nameEn | Sổ tay bản đồ Quảng Ninh | Quang Ninh Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/quang-ninh-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -465,7 +465,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/quang-ninh-map-notebook/shortDescriptionEn | Vịnh Hạ Long, bảo tàng Quảng Ninh và những dấu mốc vùng biển được minh họa trên bìa sổ. Một bản đồ nhỏ để gợi nhớ hành trình qua những miền núi, đảo và vịnh xanh. | Ha Long Bay, Quang Ninh Museum and coastal landmarks are illustrated on this notebook cover. A small map recalling journeys through mountains, islands and blue bays. | translated (unreviewed) |
 | backend/content-seed.json | products/sai-gon-map-notebook/descriptionEn | Một Sài Gòn sống động với những biểu tượng quen thuộc được kể lại bằng nét vẽ đầy màu sắc. Mẫu sổ dành cho người thương thành phố và nhịp sống không ngừng. | A lively Saigon of familiar icons, redrawn in vivid color. A notebook for those who love the city and its ceaseless rhythm. | translated (unreviewed) |
 | backend/content-seed.json | products/sai-gon-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/sai-gon-map-notebook/imageAltEn | Sổ tay bản đồ Sài Gòn — sản phẩm BiBi Studio | Saigon Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/sai-gon-map-notebook/imageAltEn | Sổ tay bản đồ Sài Gòn — sản phẩm BiBi Studio | Notebook with a colorful map of Saigon landmarks | translated (unreviewed) |
 | backend/content-seed.json | products/sai-gon-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/sai-gon-map-notebook/nameEn | Sổ tay bản đồ Sài Gòn | Saigon Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/sai-gon-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -473,7 +473,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/sai-gon-map-notebook/shortDescriptionEn | Một Sài Gòn sống động với những biểu tượng quen thuộc được kể lại bằng nét vẽ đầy màu sắc. Mẫu sổ dành cho người thương thành phố và nhịp sống không ngừng. | A lively Saigon of familiar icons, redrawn in vivid color. A notebook for those who love the city and its ceaseless rhythm. | translated (unreviewed) |
 | backend/content-seed.json | products/sun-will-rise-notebook/descriptionEn | Mặt trời cam ấm trên nền xanh trầm mang một lời hứa dịu dàng: ngày mai vẫn sẽ tốt đẹp. Cuốn sổ đi kèm dấu sách in lại hoạ tiết mặt trời cùng thông điệp. | A warm orange sun on a deep teal cover carries a soft promise that tomorrow will be kind. The notebook comes with a matching sun-print bookmark. | translated (unreviewed) |
 | backend/content-seed.json | products/sun-will-rise-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/sun-will-rise-notebook/imageAltEn | Sun Will Rise — sản phẩm BiBi Studio | Sun Will Rise — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/sun-will-rise-notebook/imageAltEn | Sun Will Rise — sản phẩm BiBi Studio | Deep teal notebook with an orange sun and a matching sun-print bookmark | translated (unreviewed) |
 | backend/content-seed.json | products/sun-will-rise-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/sun-will-rise-notebook/nameEn | Sun Will Rise | Sun Will Rise | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/sun-will-rise-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -481,7 +481,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/sun-will-rise-notebook/shortDescriptionEn | Mặt trời cam ấm trên nền xanh trầm mang một lời hứa dịu dàng: ngày mai vẫn sẽ tốt đẹp. Cuốn sổ đi kèm dấu sách in lại hoạ tiết mặt trời cùng thông điệp. | A warm orange sun on a deep teal cover carries a soft promise that tomorrow will be kind. The notebook comes with a matching sun-print bookmark. | translated (unreviewed) |
 | backend/content-seed.json | products/thank-you-foil-card/descriptionEn | Hai chữ “Thank You” ép nhũ vàng lấp lánh giữa những cành hoa khô và một trái tim nhỏ. Nền giấy thủ công nhuộm tông ấm, viền răng cưa hoàn thiện nét vintage. | “Thank You” in shimmering gold foil sits between pressed blooms and a little heart. Hand-dyed craft paper and a scalloped edge complete the vintage charm. | translated (unreviewed) |
 | backend/content-seed.json | products/thank-you-foil-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/thank-you-foil-card/imageAltEn | Thank You Ép Nhũ Vàng — sản phẩm BiBi Studio | Thank You in Gold Foil — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/thank-you-foil-card/imageAltEn | Thank You Ép Nhũ Vàng — sản phẩm BiBi Studio | Scalloped card with gold Thank You lettering, pressed flowers and a small heart | translated (unreviewed) |
 | backend/content-seed.json | products/thank-you-foil-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/thank-you-foil-card/nameEn | Thank You Ép Nhũ Vàng | Thank You in Gold Foil | translated (unreviewed) |
 | backend/content-seed.json | products/thank-you-foil-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -489,7 +489,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/thank-you-foil-card/shortDescriptionEn | Hai chữ “Thank You” ép nhũ vàng lấp lánh giữa những cành hoa khô và một trái tim nhỏ. Nền giấy thủ công nhuộm tông ấm, viền răng cưa hoàn thiện nét vintage. | “Thank You” in shimmering gold foil sits between pressed blooms and a little heart. Hand-dyed craft paper and a scalloped edge complete the vintage charm. | translated (unreviewed) |
 | backend/content-seed.json | products/tra-da-via-he-notebook/descriptionEn | Gợi nhớ chiếc bàn thấp, cốc trà mát và những cuộc chuyện trò không vội nơi góc phố. Một thiết kế gần gũi dành cho những ghi chép nhỏ trong ngày. | A familiar street-side scene of iced tea and unhurried conversations. A warm, everyday cover for notes and passing thoughts. | translated (unreviewed) |
 | backend/content-seed.json | products/tra-da-via-he-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/tra-da-via-he-notebook/imageAltEn | Trà đá vỉa hè — sản phẩm BiBi Studio | Street Iced Tea — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/tra-da-via-he-notebook/imageAltEn | Trà đá vỉa hè — sản phẩm BiBi Studio | Notebook with a Vietnamese sidewalk iced-tea scene on the cover | translated (unreviewed) |
 | backend/content-seed.json | products/tra-da-via-he-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/tra-da-via-he-notebook/nameEn | Trà đá vỉa hè | Street Iced Tea | translated (unreviewed) |
 | backend/content-seed.json | products/tra-da-via-he-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -497,7 +497,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/tra-da-via-he-notebook/shortDescriptionEn | Gợi nhớ chiếc bàn thấp, cốc trà mát và những cuộc chuyện trò không vội nơi góc phố. Một thiết kế gần gũi dành cho những ghi chép nhỏ trong ngày. | A familiar street-side scene of iced tea and unhurried conversations. A warm, everyday cover for notes and passing thoughts. | translated (unreviewed) |
 | backend/content-seed.json | products/trai-dat-tron-notebook/descriptionEn | Hình ảnh Trái Đất đầy màu sắc đi cùng một câu nhắn lạc quan bằng tiếng Việt. Cuốn sổ khơi gợi sự tò mò, niềm tin và tinh thần sẵn sàng bước ra khám phá thế giới. | A colorful view of Earth carries an optimistic Vietnamese message. This notebook inspires curiosity, confidence and the courage to keep exploring the world. | translated (unreviewed) |
 | backend/content-seed.json | products/trai-dat-tron-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/trai-dat-tron-notebook/imageAltEn | Trái Đất Tròn, Không Gì Là Không Thể — sản phẩm BiBi Studio | The World Is Round, Nothing Is Impossible — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/trai-dat-tron-notebook/imageAltEn | Trái Đất Tròn, Không Gì Là Không Thể — sản phẩm BiBi Studio | Notebook cover with a colorful Earth illustration and an optimistic Vietnamese message | translated (unreviewed) |
 | backend/content-seed.json | products/trai-dat-tron-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/trai-dat-tron-notebook/nameEn | Trái Đất Tròn, Không Gì Là Không Thể | The World Is Round, Nothing Is Impossible | translated (unreviewed) |
 | backend/content-seed.json | products/trai-dat-tron-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -505,7 +505,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/trai-dat-tron-notebook/shortDescriptionEn | Hình ảnh Trái Đất đầy màu sắc đi cùng một câu nhắn lạc quan bằng tiếng Việt. Cuốn sổ khơi gợi sự tò mò, niềm tin và tinh thần sẵn sàng bước ra khám phá thế giới. | A colorful view of Earth carries an optimistic Vietnamese message. This notebook inspires curiosity, confidence and the courage to keep exploring the world. | translated (unreviewed) |
 | backend/content-seed.json | products/trai-tim-nho-card/descriptionEn | Một trái tim nhỏ ghép từ cánh hoa khô, nằm trên nền giấy xanh dịu có vân giấy thủ công. Thiệp gọn gàng cho những lời yêu thương không cần dài dòng. | A little heart built from pressed petals rests on soft blue craft paper with a woven texture. A compact card for feelings that need no long words. | translated (unreviewed) |
 | backend/content-seed.json | products/trai-tim-nho-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/trai-tim-nho-card/imageAltEn | Trái Tim Nhỏ — sản phẩm BiBi Studio | Little Heart — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/trai-tim-nho-card/imageAltEn | Trái Tim Nhỏ — sản phẩm BiBi Studio | Soft blue textured card with a small heart made from pressed petals | translated (unreviewed) |
 | backend/content-seed.json | products/trai-tim-nho-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/trai-tim-nho-card/nameEn | Trái Tim Nhỏ | Little Heart | translated (unreviewed) |
 | backend/content-seed.json | products/trai-tim-nho-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -513,7 +513,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/trai-tim-nho-card/shortDescriptionEn | Một trái tim nhỏ ghép từ cánh hoa khô, nằm trên nền giấy xanh dịu có vân giấy thủ công. Thiệp gọn gàng cho những lời yêu thương không cần dài dòng. | A little heart built from pressed petals rests on soft blue craft paper with a woven texture. A compact card for feelings that need no long words. | translated (unreviewed) |
 | backend/content-seed.json | products/ubnd-tphcm-notebook/descriptionEn | Tòa nhà cổ kính với sắc vàng ấm được minh họa như một tấm bưu ảnh về Sài Gòn. Một món đồ giấy trang nhã để ghi nhớ thành phố. | The historic city hall glows in warm yellow like a vintage Saigon postcard. An elegant paper keepsake for remembering the city. | translated (unreviewed) |
 | backend/content-seed.json | products/ubnd-tphcm-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/ubnd-tphcm-notebook/imageAltEn | Ủy ban Nhân dân TP.HCM — sản phẩm BiBi Studio | Ho Chi Minh City Hall — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/ubnd-tphcm-notebook/imageAltEn | Ủy ban Nhân dân TP.HCM — sản phẩm BiBi Studio | Notebook cover showing Ho Chi Minh City Hall in warm yellow | translated (unreviewed) |
 | backend/content-seed.json | products/ubnd-tphcm-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/ubnd-tphcm-notebook/nameEn | Ủy ban Nhân dân TP.HCM | Ho Chi Minh City Hall | translated (unreviewed) |
 | backend/content-seed.json | products/ubnd-tphcm-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -521,7 +521,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/ubnd-tphcm-notebook/shortDescriptionEn | Tòa nhà cổ kính với sắc vàng ấm được minh họa như một tấm bưu ảnh về Sài Gòn. Một món đồ giấy trang nhã để ghi nhớ thành phố. | The historic city hall glows in warm yellow like a vintage Saigon postcard. An elegant paper keepsake for remembering the city. | translated (unreviewed) |
 | backend/content-seed.json | products/viet-nam-map-notebook/descriptionEn | Dáng hình Việt Nam cùng những địa danh từ Bắc vào Nam được vẽ lại trên bìa sổ bản đồ. Một cuốn sổ dành cho những ghi chép hành trình và tình yêu với những miền đất Việt. | Vietnam’s outline and landmarks from north to south are illustrated on this map cover. A notebook for travel notes and a love of places across the country. | translated (unreviewed) |
 | backend/content-seed.json | products/viet-nam-map-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/viet-nam-map-notebook/imageAltEn | Sổ tay bản đồ Việt Nam — sản phẩm BiBi Studio | Vietnam Map Notebook — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/viet-nam-map-notebook/imageAltEn | Sổ tay bản đồ Việt Nam — sản phẩm BiBi Studio | Notebook with an illustrated map of Vietnam and landmarks from north to south | translated (unreviewed) |
 | backend/content-seed.json | products/viet-nam-map-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/viet-nam-map-notebook/nameEn | Sổ tay bản đồ Việt Nam | Vietnam Map Notebook | translated (unreviewed) |
 | backend/content-seed.json | products/viet-nam-map-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -529,7 +529,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/viet-nam-map-notebook/shortDescriptionEn | Dáng hình Việt Nam cùng những địa danh từ Bắc vào Nam được vẽ lại trên bìa sổ bản đồ. Một cuốn sổ dành cho những ghi chép hành trình và tình yêu với những miền đất Việt. | Vietnam’s outline and landmarks from north to south are illustrated on this map cover. A notebook for travel notes and a love of places across the country. | translated (unreviewed) |
 | backend/content-seed.json | products/walk-when-i-want-to-fly-notebook/descriptionEn | Dòng chữ đậm chất tự do trên nền tối cổ điển dành cho những ai luôn muốn bay cao, bay xa. Một cuốn sổ cho ước mơ lớn và những kế hoạch bạo dạn. | Free-spirited lettering on a classic dark cover, made for those who always want to soar. A notebook for big dreams and brave plans. | translated (unreviewed) |
 | backend/content-seed.json | products/walk-when-i-want-to-fly-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/walk-when-i-want-to-fly-notebook/imageAltEn | Don't Make Me Walk When I Want To Fly — sản phẩm BiBi Studio | Don't Make Me Walk When I Want To Fly — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/walk-when-i-want-to-fly-notebook/imageAltEn | Don't Make Me Walk When I Want To Fly — sản phẩm BiBi Studio | Dark notebook with the words Don't Make Me Walk When I Want To Fly | translated (unreviewed) |
 | backend/content-seed.json | products/walk-when-i-want-to-fly-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/walk-when-i-want-to-fly-notebook/nameEn | Don't Make Me Walk When I Want To Fly | Don't Make Me Walk When I Want To Fly | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/walk-when-i-want-to-fly-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -537,7 +537,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/walk-when-i-want-to-fly-notebook/shortDescriptionEn | Dòng chữ đậm chất tự do trên nền tối cổ điển dành cho những ai luôn muốn bay cao, bay xa. Một cuốn sổ cho ước mơ lớn và những kế hoạch bạo dạn. | Free-spirited lettering on a classic dark cover, made for those who always want to soar. A notebook for big dreams and brave plans. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-apron-bouquet-card/descriptionEn | Chiếc tạp dề xanh cài bó hoa hồng phấn và con số 8, trên nền cam cháy nghệ thuật. Một thiết kế vui tươi, gần gũi và đầy tính Việt Nam. | A blue apron pocket holding pink blossoms and the number 8, over a bold orange canvas. A playful, familiar and very Vietnamese design. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-apron-bouquet-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-apron-bouquet-card/imageAltEn | 8/3 Tạp Dề Cắm Hoa — sản phẩm BiBi Studio | Women's Day Apron Bouquet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-apron-bouquet-card/imageAltEn | 8/3 Tạp Dề Cắm Hoa — sản phẩm BiBi Studio | Orange Women's Day card with pink blossoms and the number 8 in a blue apron pocket | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-apron-bouquet-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-apron-bouquet-card/nameEn | 8/3 Tạp Dề Cắm Hoa | Women's Day Apron Bouquet | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-apron-bouquet-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -545,7 +545,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-apron-bouquet-card/shortDescriptionEn | Chiếc tạp dề xanh cài bó hoa hồng phấn và con số 8, trên nền cam cháy nghệ thuật. Một thiết kế vui tươi, gần gũi và đầy tính Việt Nam. | A blue apron pocket holding pink blossoms and the number 8, over a bold orange canvas. A playful, familiar and very Vietnamese design. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-blue-floral-card/descriptionEn | Những đường hoa vẽ tay tinh tế trên nền xanh cobalt trầm lắng. Một tấm thiệp thanh lịch dành cho người yêu nét đẹp giản dị mà sâu sắc. | Delicate hand-drawn florals on a deep cobalt blue cover. An elegant card for those who love simple yet profound beauty. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-blue-floral-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-blue-floral-card/imageAltEn | 8/3 Hoa Xanh Cobalt — sản phẩm BiBi Studio | Women's Day Cobalt Blue — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-blue-floral-card/imageAltEn | 8/3 Hoa Xanh Cobalt — sản phẩm BiBi Studio | Cobalt blue Women's Day card with delicate hand-drawn flowers | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-blue-floral-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-blue-floral-card/nameEn | 8/3 Hoa Xanh Cobalt | Women's Day Cobalt Blue | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-blue-floral-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -553,7 +553,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-blue-floral-card/shortDescriptionEn | Những đường hoa vẽ tay tinh tế trên nền xanh cobalt trầm lắng. Một tấm thiệp thanh lịch dành cho người yêu nét đẹp giản dị mà sâu sắc. | Delicate hand-drawn florals on a deep cobalt blue cover. An elegant card for those who love simple yet profound beauty. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-daisy-frame-card/descriptionEn | Những bông cúc hồng nhung nhí xếp thành khung quanh nét chữ thư pháp mềm mại. Tấm thiệp ngọt ngào như một bó hoa nhỏ gửi đến người thương. | Velvety pink daisies frame soft calligraphy lettering. A card as sweet as a little bouquet for someone dear. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-daisy-frame-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-daisy-frame-card/imageAltEn | 8/3 Khung Cúc Hồng — sản phẩm BiBi Studio | Women's Day Daisy Frame — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-daisy-frame-card/imageAltEn | 8/3 Khung Cúc Hồng — sản phẩm BiBi Studio | Women's Day card with pink daisies framing calligraphy | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-daisy-frame-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-daisy-frame-card/nameEn | 8/3 Khung Cúc Hồng | Women's Day Daisy Frame | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-daisy-frame-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -561,7 +561,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-daisy-frame-card/shortDescriptionEn | Những bông cúc hồng nhung nhí xếp thành khung quanh nét chữ thư pháp mềm mại. Tấm thiệp ngọt ngào như một bó hoa nhỏ gửi đến người thương. | Velvety pink daisies frame soft calligraphy lettering. A card as sweet as a little bouquet for someone dear. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-floral-border-card/descriptionEn | Những đóa hoa đỏ hồng và lá xanh ôm quanh lời chúc “Happy Women's Day” trên nền giấy kem. Một tấm thiệp tươi sáng để gửi đến mẹ, chị, bạn gái hay đồng nghiệp trong ngày 8/3. | Red and pink blooms with green leaves frame the words “Happy Women's Day” on cream paper. A bright card for mothers, sisters, partners and colleagues on March 8. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-floral-border-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-floral-border-card/imageAltEn | 8/3 Viền Hoa Rực Rỡ — sản phẩm BiBi Studio | Women's Day Floral Border — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-floral-border-card/imageAltEn | 8/3 Viền Hoa Rực Rỡ — sản phẩm BiBi Studio | Cream Women's Day card with red and pink flowers and green leaves around the greeting | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-floral-border-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-floral-border-card/nameEn | 8/3 Viền Hoa Rực Rỡ | Women's Day Floral Border | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-floral-border-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -569,23 +569,23 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-floral-border-card/shortDescriptionEn | Những đóa hoa đỏ hồng và lá xanh ôm quanh lời chúc “Happy Women's Day” trên nền giấy kem. Một tấm thiệp tươi sáng để gửi đến mẹ, chị, bạn gái hay đồng nghiệp trong ngày 8/3. | Red and pink blooms with green leaves frame the words “Happy Women's Day” on cream paper. A bright card for mothers, sisters, partners and colleagues on March 8. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-flower-envelope-card/descriptionEn | Bông hoa đỏ nhô ra từ phong thư hồng trên nền đỏ tươi, điểm một trái tim nhỏ. Tấm thiệp rực rỡ để nói lời yêu thương ngày 8/3. | Red blooms peek out of a pink envelope on a bright red cover, finished with a tiny heart. A vivid card to say you care on March 8. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-flower-envelope-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-flower-envelope-card/imageAltEn | 8/3 Thư Hoa Đỏ — sản phẩm BiBi Studio | Women's Day Red Flower Letter — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-flower-envelope-card/imageAltEn | 8/3 Thư Hoa Đỏ — sản phẩm BiBi Studio | Red Women's Day card with flowers peeking from a pink envelope and a small heart | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-flower-envelope-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-flower-envelope-card/nameEn | 8/3 Thư Hoa Đỏ | Women's Day Red Flower Letter | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-flower-envelope-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
 | backend/content-seed.json | products/womens-day-flower-envelope-card/seoTitleEn |  |  | derived-seo (EN: nameEn; raw EN override empty) |
 | backend/content-seed.json | products/womens-day-flower-envelope-card/shortDescriptionEn | Bông hoa đỏ nhô ra từ phong thư hồng trên nền đỏ tươi, điểm một trái tim nhỏ. Tấm thiệp rực rỡ để nói lời yêu thương ngày 8/3. | Red blooms peek out of a pink envelope on a bright red cover, finished with a tiny heart. A vivid card to say you care on March 8. | translated (unreviewed) |
-| backend/content-seed.json | products/womens-day-hearts-card/descriptionEn | Hàng trăm trái tim đỏ hồng bay quanh lời chúc “Happy Women Day”. Một thiết kế rực rỡ cho ngày 8/3 đầy yêu thương. | A hundred red-pink hearts flutter around the “Happy Women Day” greeting. A vivid design for a March 8 full of love. | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-hearts-card/descriptionEn | Hàng trăm trái tim đỏ hồng bay quanh lời chúc “Happy Women Day”. Một thiết kế rực rỡ cho ngày 8/3 đầy yêu thương. | Red and pink hearts flutter around a Women's Day greeting. A vivid design for a March 8 full of love. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-hearts-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-hearts-card/imageAltEn | 8/3 Trăm Trái Tim — sản phẩm BiBi Studio | Women's Day A Hundred Hearts — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-hearts-card/imageAltEn | 8/3 Trăm Trái Tim — sản phẩm BiBi Studio | Women's Day card with red and pink hearts surrounding a greeting | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-hearts-card/materialEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-hearts-card/nameEn | 8/3 Trăm Trái Tim | Women's Day A Hundred Hearts | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-hearts-card/nameEn | 8/3 Trăm Trái Tim | Women's Day Hundred Hearts | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-hearts-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
 | backend/content-seed.json | products/womens-day-hearts-card/seoTitleEn |  |  | derived-seo (EN: nameEn; raw EN override empty) |
-| backend/content-seed.json | products/womens-day-hearts-card/shortDescriptionEn | Hàng trăm trái tim đỏ hồng bay quanh lời chúc “Happy Women Day”. Một thiết kế rực rỡ cho ngày 8/3 đầy yêu thương. | A hundred red-pink hearts flutter around the “Happy Women Day” greeting. A vivid design for a March 8 full of love. | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-hearts-card/shortDescriptionEn | Hàng trăm trái tim đỏ hồng bay quanh lời chúc “Happy Women Day”. Một thiết kế rực rỡ cho ngày 8/3 đầy yêu thương. | Red and pink hearts flutter around a Women's Day greeting. A vivid design for a March 8 full of love. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-moon-bouquet-card/descriptionEn | Một bó hoa nhiều sắc nở dưới vòng trăng hồng dịu, kèm dòng “8th March” nhỏ nhắn. Tấm thiệp dịu dàng và lãng mạn cho ngày Quốc tế Phụ nữ. | A colorful bouquet blooms beneath a soft pink moon, with a small “8th March” note. A gentle, romantic card for International Women's Day. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-moon-bouquet-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-moon-bouquet-card/imageAltEn | 8/3 Bó Hoa Dưới Trăng — sản phẩm BiBi Studio | Women's Day Moon Bouquet — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-moon-bouquet-card/imageAltEn | 8/3 Bó Hoa Dưới Trăng — sản phẩm BiBi Studio | Women's Day card with a colorful bouquet beneath a soft pink moon | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-moon-bouquet-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-moon-bouquet-card/nameEn | 8/3 Bó Hoa Dưới Trăng | Women's Day Moon Bouquet | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-moon-bouquet-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -593,7 +593,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-moon-bouquet-card/shortDescriptionEn | Một bó hoa nhiều sắc nở dưới vòng trăng hồng dịu, kèm dòng “8th March” nhỏ nhắn. Tấm thiệp dịu dàng và lãng mạn cho ngày Quốc tế Phụ nữ. | A colorful bouquet blooms beneath a soft pink moon, with a small “8th March” note. A gentle, romantic card for International Women's Day. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-pink-garden-card/descriptionEn | Cả một khu vườn hoa hồng, lá xanh và cành khô bao quanh dòng chữ “Happy Women's Day”. Tấm thiệp như một bó hoa không bao giờ tàn. | A whole garden of pink blooms, green leaves and dry twigs surrounds the words “Happy Women's Day”. A card like a bouquet that never fades. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-pink-garden-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-pink-garden-card/imageAltEn | 8/3 Vườn Hồng — sản phẩm BiBi Studio | Women's Day Pink Garden — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-pink-garden-card/imageAltEn | 8/3 Vườn Hồng — sản phẩm BiBi Studio | Women's Day card with pink flowers, green leaves and twigs surrounding the greeting | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-pink-garden-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-pink-garden-card/nameEn | 8/3 Vườn Hồng | Women's Day Pink Garden | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-pink-garden-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -601,7 +601,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-pink-garden-card/shortDescriptionEn | Cả một khu vườn hoa hồng, lá xanh và cành khô bao quanh dòng chữ “Happy Women's Day”. Tấm thiệp như một bó hoa không bao giờ tàn. | A whole garden of pink blooms, green leaves and dry twigs surrounds the words “Happy Women's Day”. A card like a bouquet that never fades. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-striped-vase-card/descriptionEn | Bình hoa cúc vàng và lavender trên nền sọc mực đen trắng mạnh mẽ. Một tấm thiệp cá tính cho người phụ nữ hiện đại. | A vase of yellow chrysanthemums and lavender on bold black-and-white ink stripes. A confident card for the modern woman. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-striped-vase-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-striped-vase-card/imageAltEn | 8/3 Bình Hoa Kẻ Sọc — sản phẩm BiBi Studio | Women's Day Striped Vase — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-striped-vase-card/imageAltEn | 8/3 Bình Hoa Kẻ Sọc — sản phẩm BiBi Studio | Women's Day card with yellow chrysanthemums and lavender over black-and-white stripes | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-striped-vase-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-striped-vase-card/nameEn | 8/3 Bình Hoa Kẻ Sọc | Women's Day Striped Vase | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-striped-vase-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -609,7 +609,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-striped-vase-card/shortDescriptionEn | Bình hoa cúc vàng và lavender trên nền sọc mực đen trắng mạnh mẽ. Một tấm thiệp cá tính cho người phụ nữ hiện đại. | A vase of yellow chrysanthemums and lavender on bold black-and-white ink stripes. A confident card for the modern woman. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-tulip-envelope-card/descriptionEn | Chiếc phong bì hồng mở ra những bông tuilip và trái tim bay lên, viền xanh navy trang nhã. Lời chúc 8/3 như một lá thư tình nhỏ. | A pink envelope opens into tulips and floating hearts, framed by a neat navy border. A March 8 greeting like a little love letter. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-tulip-envelope-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-tulip-envelope-card/imageAltEn | 8/3 Phong Bì Tuilip — sản phẩm BiBi Studio | Women's Day Tulip Envelope — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-tulip-envelope-card/imageAltEn | 8/3 Phong Bì Tuilip — sản phẩm BiBi Studio | Women's Day card with tulips and hearts rising from a pink envelope inside a navy border | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-tulip-envelope-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-tulip-envelope-card/nameEn | 8/3 Phong Bì Tuilip | Women's Day Tulip Envelope | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-tulip-envelope-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -617,7 +617,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-tulip-envelope-card/shortDescriptionEn | Chiếc phong bì hồng mở ra những bông tuilip và trái tim bay lên, viền xanh navy trang nhã. Lời chúc 8/3 như một lá thư tình nhỏ. | A pink envelope opens into tulips and floating hearts, framed by a neat navy border. A March 8 greeting like a little love letter. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-vase-sunset-card/descriptionEn | Bình hoa lavender và lá xanh nổi bật trên nền cam vàng như nắng chiều. Một tấm thiệp ấm áp, tươi vui cho ngày Quốc tế Phụ nữ. | A vase of lavender and green leaves stands out against an orange-gold sunset wash. A warm, cheerful card for International Women's Day. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-vase-sunset-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-vase-sunset-card/imageAltEn | 8/3 Bình Hoa Hoàng Hôn — sản phẩm BiBi Studio | Women's Day Sunset Vase — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-vase-sunset-card/imageAltEn | 8/3 Bình Hoa Hoàng Hôn — sản phẩm BiBi Studio | Women's Day card with a vase of lavender and green leaves against an orange-gold sunset | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-vase-sunset-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-vase-sunset-card/nameEn | 8/3 Bình Hoa Hoàng Hôn | Women's Day Sunset Vase | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-vase-sunset-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -625,7 +625,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-vase-sunset-card/shortDescriptionEn | Bình hoa lavender và lá xanh nổi bật trên nền cam vàng như nắng chiều. Một tấm thiệp ấm áp, tươi vui cho ngày Quốc tế Phụ nữ. | A vase of lavender and green leaves stands out against an orange-gold sunset wash. A warm, cheerful card for International Women's Day. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-wreath-ribbon-card/descriptionEn | Vòng hoa đỏ ôm lấy lời chúc “Happy Women's Day” trên nền hồng san hô, điểm thêm dải ruy băng ghi ngày 8 tháng 3. Một thiết kế cổ điển, ấm áp và đầy trân trọng. | A red floral wreath wraps around “Happy Women's Day” on a coral pink cover, finished with a ribbon marking March 8. A classic, warm and heartfelt design. | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-wreath-ribbon-card/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/womens-day-wreath-ribbon-card/imageAltEn | 8/3 Vòng Hoa Ruy Băng — sản phẩm BiBi Studio | Women's Day Wreath &amp; Ribbon — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/womens-day-wreath-ribbon-card/imageAltEn | 8/3 Vòng Hoa Ruy Băng — sản phẩm BiBi Studio | Coral pink Women's Day card with a red floral wreath and a March 8 ribbon | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-wreath-ribbon-card/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/womens-day-wreath-ribbon-card/nameEn | 8/3 Vòng Hoa Ruy Băng | Women's Day Wreath &amp; Ribbon | translated (unreviewed) |
 | backend/content-seed.json | products/womens-day-wreath-ribbon-card/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -633,7 +633,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | backend/content-seed.json | products/womens-day-wreath-ribbon-card/shortDescriptionEn | Vòng hoa đỏ ôm lấy lời chúc “Happy Women's Day” trên nền hồng san hô, điểm thêm dải ruy băng ghi ngày 8 tháng 3. Một thiết kế cổ điển, ấm áp và đầy trân trọng. | A red floral wreath wraps around “Happy Women's Day” on a coral pink cover, finished with a ribbon marking March 8. A classic, warm and heartfelt design. | translated (unreviewed) |
 | backend/content-seed.json | products/youre-beautiful-notebook/descriptionEn | Tách trà và hoa cúc vẽ tay trên nền kraft ấm mang một lời khen nhỏ dành cho người cầm sổ. Một món quà dịu dàng để nhắc ai đó rằng họ thật đẹp. | A sketched teacup of daisies on warm kraft holds a small compliment for whoever opens it. A gentle gift that reminds someone how lovely they are. | translated (unreviewed) |
 | backend/content-seed.json | products/youre-beautiful-notebook/formatEn |  |  | factual-unknown |
-| backend/content-seed.json | products/youre-beautiful-notebook/imageAltEn | You're Beautiful — sản phẩm BiBi Studio | You're Beautiful — a BiBi Studio paper good | translated (unreviewed) |
+| backend/content-seed.json | products/youre-beautiful-notebook/imageAltEn | You're Beautiful — sản phẩm BiBi Studio | Kraft notebook with a teacup of daisies and You're Beautiful lettering | translated (unreviewed) |
 | backend/content-seed.json | products/youre-beautiful-notebook/materialEn |  |  | factual-unknown |
 | backend/content-seed.json | products/youre-beautiful-notebook/nameEn | You're Beautiful | You're Beautiful | same-as-vi (verify shared name/text) |
 | backend/content-seed.json | products/youre-beautiful-notebook/seoDescriptionEn |  |  | derived-seo (EN: descriptionEn; raw EN override empty) |
@@ -649,7 +649,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/catalogue.config.ts | attributes/occasion/options/christmas/note | Ấm áp cuối năm, thiệp xanh đỏ và những lời chúc mùa lễ. | Warm year-end greetings for the festive season. | translated (unreviewed) |
 | site/catalogue.config.ts | attributes/occasion/options/teachers-day-2011/label | 20/11 — Nhà giáo Việt Nam | Nov 20 — Vietnamese Teachers' Day | translated (unreviewed) |
 | site/catalogue.config.ts | attributes/occasion/options/teachers-day-2011/note | Gửi thầy cô một lời cảm ơn viết tay. | A handwritten thank-you for teachers. | translated (unreviewed) |
-| site/catalogue.config.ts | attributes/occasion/options/tet/label | Lì xì Tết | Tet &amp; Lucky Money | translated (unreviewed) |
+| site/catalogue.config.ts | attributes/occasion/options/tet/label | Lì xì Tết | Tết &amp; Lucky-Money Envelopes | translated (unreviewed) |
 | site/catalogue.config.ts | attributes/occasion/options/tet/note | Bao lì xì và thiệp chúc Tết cho năm mới sum vầy. | Lucky-money envelopes and New Year cards. | translated (unreviewed) |
 | site/catalogue.config.ts | attributes/occasion/options/thank-you/label | Cảm ơn &amp; chúc mừng | Thank You &amp; Congrats | translated (unreviewed) |
 | site/catalogue.config.ts | attributes/occasion/options/thank-you/note | Khai trương, tốt nghiệp, năm mới — mọi dịp đáng mừng. | Openings, graduations, new year — every happy occasion. | translated (unreviewed) |
@@ -672,7 +672,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/catalogue.config.ts | collectionPages/vietnamese-food/themes/2 | Cà phê | Cà phê | shared-literal |
 | site/locales/en.json | about.description | {siteName} là studio đồ giấy sáng tạo: sổ tay, thiệp, postcard và giấy viết thư lấy cảm hứng từ Việt Nam. | Meet {siteName}, a paper goods studio creating notebooks, cards, postcards, and writing paper inspired by Vietnam. | translated (unreviewed) |
 | site/locales/en.json | about.title | Về {siteName} — Touch your heart | About {siteName} — Touch your heart | translated (unreviewed) |
-| site/locales/en.json | aboutPage.explore.collections | Các chương của BiBi | BiBi's chapters | translated (unreviewed) |
+| site/locales/en.json | aboutPage.explore.collections | Các chương của BiBi | Browse our collections | translated (unreviewed) |
 | site/locales/en.json | aboutPage.explore.collectionsEyebrow | Bộ sưu tập | Collections | translated (unreviewed) |
 | site/locales/en.json | aboutPage.explore.eyebrow | Khám phá | Explore | translated (unreviewed) |
 | site/locales/en.json | aboutPage.explore.products | Xem tất cả sản phẩm | View all products | translated (unreviewed) |
@@ -688,7 +688,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | aboutPage.gallery.hoiAn.caption | Hội An | Hội An | same-as-vi (verify shared name/text) |
 | site/locales/en.json | aboutPage.hero.alt | Thế giới hình ảnh và sản phẩm giấy BiBi Studio | BiBi Studio illustrations and paper goods | translated (unreviewed) |
 | site/locales/en.json | aboutPage.intro.eyebrow | Về BiBi Studio | About BiBi Studio | translated (unreviewed) |
-| site/locales/en.json | aboutPage.intro.lead | Touch your heart — chạm đến trái tim qua những món đồ giấy nhỏ bé. | Touch your heart — small paper goods. | translated (unreviewed) |
+| site/locales/en.json | aboutPage.intro.lead | Touch your heart — chạm đến trái tim qua những món đồ giấy nhỏ bé. | Small paper goods made to touch your heart. | translated (unreviewed) |
 | site/locales/en.json | aboutPage.intro.title | Một thế giới nhỏ làm từ giấy. | A little world made of paper. | translated (unreviewed) |
 | site/locales/en.json | aboutPage.process.eyebrow | Cách một món đồ ra đời | How a piece comes to life | translated (unreviewed) |
 | site/locales/en.json | aboutPage.process.heading | Từ một câu chuyện đến một món đồ nhỏ. | From a story to a small keepsake. | translated (unreviewed) |
@@ -750,22 +750,22 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | card.featured | Nổi bật | Featured | translated (unreviewed) |
 | site/locales/en.json | close | Đóng | Close | translated (unreviewed) |
 | site/locales/en.json | collection.comingSoon | Sắp ra mắt | Coming soon | translated (unreviewed) |
-| site/locales/en.json | collection.count | {count} mẫu trong bộ sưu tập | Designs in this collection: {count} | translated (unreviewed) |
+| site/locales/en.json | collection.count | {count} mẫu trong bộ sưu tập | {count} in this collection | translated (unreviewed) |
 | site/locales/en.json | collection.eyebrow | Bộ sưu tập · {name} | Collection · {name} | translated (unreviewed) |
-| site/locales/en.json | collection.groupCount | {count} mẫu | Designs: {count} | translated (unreviewed) |
+| site/locales/en.json | collection.groupCount | {count} mẫu | {count} to explore | translated (unreviewed) |
 | site/locales/en.json | collection.groupNav | Chọn {label} | Choose {label} | translated (unreviewed) |
 | site/locales/en.json | collection.metaTitle | {name} — Bộ sưu tập {siteName} | {name} — A {siteName} collection | translated (unreviewed) |
 | site/locales/en.json | collection.next | Chương tiếp theo | The next chapter | translated (unreviewed) |
 | site/locales/en.json | collection.notFoundTitle | Không tìm thấy bộ sưu tập | Collection not found | translated (unreviewed) |
 | site/locales/en.json | collection.products | Sản phẩm trong bộ sưu tập | Products in this collection | translated (unreviewed) |
 | site/locales/en.json | collection.viewAll | Xem tất cả bộ sưu tập | View all collections | translated (unreviewed) |
-| site/locales/en.json | collections.count | {count} sản phẩm · Khám phá | Products: {count} · Explore | translated (unreviewed) |
+| site/locales/en.json | collections.count | {count} sản phẩm · Khám phá | {count} to explore | translated (unreviewed) |
 | site/locales/en.json | collections.eyebrow | Collections | Collections | same-as-vi (verify shared name/text) |
 | site/locales/en.json | collections.heading | Mỗi bộ sưu tập là một chương. | Every collection is a chapter. | translated (unreviewed) |
 | site/locales/en.json | collections.lead | Những câu chuyện về nơi chốn, hương vị và khoảnh khắc — kể lại bằng giấy. | Stories of places, flavors, and moments — told through paper. | translated (unreviewed) |
 | site/locales/en.json | collections.metaDescription | Bảy câu chuyện của {siteName}: Khám phá Việt Nam, Món ăn Việt Nam, Áo dài, Thiệp chúc mừng và hơn thế nữa. | Seven stories from {siteName}: Explore Vietnam, Vietnamese Food, Ao Dai, Greeting Cards, and more. | translated (unreviewed) |
 | site/locales/en.json | collections.metaTitle | Bộ sưu tập{siteTitleSuffix} | Collections{siteTitleSuffix} | translated (unreviewed) |
-| site/locales/en.json | contact.description | Liên hệ {siteName} qua điện thoại, Zalo, email hoặc Facebook, và xem bản đồ vị trí tại Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh. | Contact {siteName} or find us at Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh (Ben Nghe Ward, District 1, Ho Chi Minh City). | translated (unreviewed) |
+| site/locales/en.json | contact.description | Liên hệ {siteName} qua điện thoại, Zalo, email hoặc Facebook, và xem bản đồ vị trí tại Đường sách Nguyễn Văn Bình, Quận 1, TP. Hồ Chí Minh. | Contact {siteName} or meet us at Nguyễn Văn Bình Book Street, District 1, Ho Chi Minh City. | translated (unreviewed) |
 | site/locales/en.json | contact.email | Email | Email | same-as-vi (verify shared name/text) |
 | site/locales/en.json | contact.phone | Điện thoại | Phone | translated (unreviewed) |
 | site/locales/en.json | contact.title | Liên hệ{siteTitleSuffix} | Contact{siteTitleSuffix} | translated (unreviewed) |
@@ -838,7 +838,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | homePage.hero.lead | Sổ tay, thiệp và giấy viết thư — những món đồ giấy nhỏ, lấy cảm hứng từ Việt Nam. | Notebooks, cards, and writing paper — small paper goods inspired by Vietnam. | translated (unreviewed) |
 | site/locales/en.json | homePage.hero.products | Xem sản phẩm | View products | translated (unreviewed) |
 | site/locales/en.json | homePage.occasion.comingSoon | Sắp ra mắt | Coming soon | translated (unreviewed) |
-| site/locales/en.json | homePage.occasion.count | {count} mẫu | Designs: {count} | translated (unreviewed) |
+| site/locales/en.json | homePage.occasion.count | {count} mẫu | {count} to discover | translated (unreviewed) |
 | site/locales/en.json | homePage.occasion.eyebrow | Gợi ý quà | Gift ideas | translated (unreviewed) |
 | site/locales/en.json | homePage.occasion.heading | Một tấm thiệp cho mỗi dịp | A card for every occasion | translated (unreviewed) |
 | site/locales/en.json | homePage.occasion.lead | Chọn dịp bạn đang chuẩn bị — BiBi gợi ý những mẫu thiệp hợp nhất. | Choose an occasion and find a card to match. | translated (unreviewed) |
@@ -891,7 +891,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | product.notFoundTitle | Không tìm thấy sản phẩm | Product not found | translated (unreviewed) |
 | site/locales/en.json | product.related | Cùng bộ sưu tập {name} | More from the {name} collection | translated (unreviewed) |
 | site/locales/en.json | product.viewAll | Xem tất cả sản phẩm | View all products | translated (unreviewed) |
-| site/locales/en.json | productBar.about | Liên hệ về mẫu | Ask about | translated (unreviewed) |
+| site/locales/en.json | productBar.about | Liên hệ về mẫu | Product inquiries: | translated (unreviewed) |
 | site/locales/en.json | productBar.call | Gọi | Call | translated (unreviewed) |
 | site/locales/en.json | productBar.chat | Nhắn tin | Message | translated (unreviewed) |
 | site/locales/en.json | productBar.copied | Đã chép lời nhắn — dán vào Zalo để gửi | Message copied — paste it into Zalo to send | translated (unreviewed) |
