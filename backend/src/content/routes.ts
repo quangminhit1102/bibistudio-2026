@@ -133,7 +133,10 @@ const postCreate = z
     slug: z.string().trim().min(1).max(191),
     title: z.string().trim().min(1).max(255),
     excerpt: z.string().nullable().optional(),
-    content: z.string().min(1),
+    content: z
+      .string()
+      .min(1)
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff, "Nội dung quá dài"),
     categoryId: uuid.nullable().optional(),
     authorId: uuid.nullable().optional(),
     status: z.string().max(16).optional(),
@@ -152,7 +155,11 @@ const postUpdate = z
     slug: z.string().trim().min(1).max(191).optional(),
     title: z.string().trim().min(1).max(255).optional(),
     excerpt: z.string().nullable().optional(),
-    content: z.string().min(1).optional(),
+    content: z
+      .string()
+      .min(1)
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff, "Nội dung quá dài")
+      .optional(),
     categoryId: uuid.nullable().optional(),
     authorId: uuid.nullable().optional(),
     status: z.string().max(16).optional(),
@@ -296,6 +303,7 @@ function entity(
     authenticate(auth),
     write,
     requirePermission(`${permission}.create`),
+    ...(permission === "post" ? [json({ limit: "512kb", strict: true })] : []),
     async (req, res) =>
       res.status(201).json(await service.create(validate(createSchema, req.body), req.auth!)),
   );
@@ -304,6 +312,7 @@ function entity(
     authenticate(auth),
     write,
     requirePermission(`${permission}.update`),
+    ...(permission === "post" ? [json({ limit: "512kb", strict: true })] : []),
     async (req, res) => {
       const body = validate(updateSchema, req.body) as { revision: number } & Record<
         string,

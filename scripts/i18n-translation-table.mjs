@@ -23,6 +23,7 @@ const inputFiles = [
   "site/content-translations.sources.json",
   "backend/content-translations.en.json",
   "backend/src/content/english-data.ts",
+  "backend/src/seo/rich-content-readiness.ts",
   "scripts/generate-content-translations.mjs",
   "src/features/admin/content/rich-content.ts",
 ];

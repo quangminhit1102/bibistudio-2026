@@ -129,6 +129,7 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
       }
     },
     async listPosts() {
+      // Readiness needs sanitized body text/media, not SQL LENGTH; never expose the body here.
       const [rows] = await pool.query<RowDataPacket[]>(
         `SELECT p.id,p.slug,p.title,p.excerpt,p.seo_title,p.seo_description,p.publish_at,p.read_time,p.image_id,p.cover_image_id,
                 p.title_en,p.excerpt_en,p.content_en,p.seo_title_en,p.seo_description_en,

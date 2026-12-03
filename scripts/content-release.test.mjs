@@ -508,6 +508,10 @@ test("006 requires a regular parseable English asset; old releases need none", a
 
 test("content preparation reports exact seed counts and aborts on a failed seed", async (t) => {
   const f = await sixFileFixture(t);
+  await cp(
+    resolve("backend/content-translations.en.json"),
+    join(f.dir, "backend/content-translations.en.json"),
+  );
   const count = (applied) => ({
     applied,
     alreadyFilled: 0,
@@ -534,6 +538,7 @@ test("content preparation reports exact seed counts and aborts on a failed seed"
   assert.deepEqual(logs, [{ event: "content-english-backfill", releaseId: undefined, english }]);
   for (const invalid of [
     {},
+    { ...english, products: { ...count(73) } },
     { ...english, posts: undefined },
     { ...english, products: { ...count(0), applied: -1 } },
     { ...english, products: { ...count(0), applied: 0.5 } },

@@ -1,7 +1,8 @@
 "use strict";
 const { join } = require("node:path");
+const { readFile } = require("node:fs/promises");
 const { verifyContentAssets, checkContentCompatibility } = require("./content-metadata.cjs");
-function validEnglishReport(report) {
+function validEnglishReport(report, payload) {
   return (
     report &&
     typeof report === "object" &&
@@ -15,6 +16,10 @@ function validEnglishReport(report) {
         ["applied", "alreadyFilled", "skippedForDrift", "notFound"].every(
           (key) => Number.isSafeInteger(group[key]) && group[key] >= 0,
         ) &&
+        ["applied", "alreadyFilled", "skippedForDrift", "notFound"].reduce(
+          (total, name) => total + group[name],
+          0,
+        ) === payload[key]?.length &&
         [
           ["driftSlugs", "skippedForDrift"],
           ["notFoundSlugs", "notFound"],
@@ -58,7 +63,10 @@ async function prepareContent(
     checkContentCompatibility(capable.manifest.content, status);
     const seeded = await execute(config, capable.dir, "content-seed", capable.manifest);
     if (capable.manifest.content.migrationChecksums["006_blog_en.sql"]) {
-      if (seeded?.ok !== true || !validEnglishReport(seeded.english))
+      const payload = JSON.parse(
+        await readFile(join(capable.dir, "backend/content-translations.en.json"), "utf8"),
+      );
+      if (seeded?.ok !== true || !validEnglishReport(seeded.english, payload))
         throw new Error("Invalid English content seed report");
       log({
         event: "content-english-backfill",

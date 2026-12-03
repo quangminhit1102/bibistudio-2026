@@ -40,7 +40,7 @@ test("validator rejects textless bodies and blank titles but accepts durable med
   p.fields.titleEn = "A photo";
   p.fields.contentEn = JSON.stringify({
     format: "html-v1",
-    html: '<p><img data-media-id="photo" alt="" src="bibi-media:photo"></p>',
+    html: '<p><img data-media-id="00000000-0000-4000-8000-000000000001" alt="" src="bibi-media:00000000-0000-4000-8000-000000000001"></p>',
   });
   assert.doesNotThrow(() => validateEnglishContent({ ...empty(), posts: [p] }));
 });

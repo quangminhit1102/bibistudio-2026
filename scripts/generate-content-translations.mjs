@@ -3,13 +3,29 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 import { isMain, root } from "./runtime.mjs";
 
+const readinessUrl =
+  "data:text/javascript;base64," +
+  Buffer.from(
+    ts.transpileModule(
+      await readFile(
+        new URL("../backend/src/seo/rich-content-readiness.ts", import.meta.url),
+        "utf8",
+      ),
+      { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+    ).outputText,
+  ).toString("base64");
 export const { validateEnglishContent, englishSourceSha } = await import(
   "data:text/javascript;base64," +
     Buffer.from(
-      ts.transpileModule(
-        await readFile(new URL("../backend/src/content/english-data.ts", import.meta.url), "utf8"),
-        { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
-      ).outputText,
+      ts
+        .transpileModule(
+          await readFile(
+            new URL("../backend/src/content/english-data.ts", import.meta.url),
+            "utf8",
+          ),
+          { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+        )
+        .outputText.replace('from "../seo/rich-content-readiness"', `from "${readinessUrl}"`),
     ).toString("base64")
 );
 

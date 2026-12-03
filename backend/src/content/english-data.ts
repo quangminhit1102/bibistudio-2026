@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { meaningfulHtml, visibleText } from "../seo/rich-content-readiness";
 
 export interface EnglishProduct {
   slug: string;
@@ -61,32 +62,6 @@ const exact = (value: unknown, keys: readonly string[]): value is Record<string,
   Object.keys(value).length === keys.length &&
   keys.every((key) => Object.hasOwn(value, key));
 
-function meaningfulHtml(html: string): boolean {
-  const visible = html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
-  const tags = /<(?:[^"'<>]|"[^"]*"|'[^']*')*>/g;
-  const text = visible
-    .replace(tags, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&#(x[\da-f]+|\d+);/gi, (_, value: string) => {
-      const hex = /^x/i.test(value);
-      const code = Number.parseInt(hex ? value.slice(1) : value, hex ? 16 : 10);
-      return code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
-    })
-    .replace(/[\s\u00ad\u200b-\u200f\u2060\ufeff]/gu, "");
-  if (text) return true;
-  return [...visible.matchAll(tags)].some(
-    ([tag]) =>
-      /^<img\b/i.test(tag) &&
-      [...tag.slice(4).matchAll(/(?:^|\s)([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].some(
-        (a) =>
-          a[1].toLowerCase() === "data-media-id" &&
-          /^[a-zA-Z0-9_-]{1,200}$/.test(a[2] ?? a[3] ?? a[4] ?? ""),
-      ),
-  );
-}
-
 export function validateEnglishContent(value: unknown): EnglishContentData {
   if (!exact(value, ["schema", "products", "posts", "categories"]) || value.schema !== 1) invalid();
   for (const group of ["products", "posts", "categories"] as const) {
@@ -144,7 +119,7 @@ export function validateEnglishContent(value: unknown): EnglishContentData {
           typeof content.html !== "string"
         )
           invalid();
-        if (!(record.fields.titleEn as string).trim() || !meaningfulHtml(content.html)) invalid();
+        if (!visibleText(record.fields.titleEn) || !meaningfulHtml(content.html)) invalid();
       }
     }
   }

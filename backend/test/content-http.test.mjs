@@ -39,6 +39,47 @@ test("admin English inputs remain optional, strict, bounded and cannot replace r
   assert.equal(created.status, 201);
   const post = await created.json();
   assert.equal(post.titleEn, "English");
+  const large = await write("/posts", "POST", {
+    ...input,
+    slug: "large-bilingual",
+    content: "<p>" + "VI story ".repeat(6000) + "</p>",
+    contentEn: JSON.stringify({
+      format: "html-v1",
+      html: "<p>" + "English story ".repeat(6000) + "</p>",
+    }),
+  });
+  assert.equal(large.status, 201);
+  const largePost = await large.json();
+  assert.equal(
+    (
+      await write("/posts", "POST", {
+        ...input,
+        slug: "above-envelope-budget",
+        content: "x".repeat(524288),
+      })
+    ).status,
+    413,
+  );
+  assert.equal(
+    (
+      await write(`/posts/${largePost.id}`, "PUT", {
+        revision: largePost.revision,
+        content: "<p>" + "VI edit ".repeat(6000) + "</p>",
+        contentEn: input.contentEn,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await write("/content-categories", "POST", {
+        slug: "too-large",
+        name: "VI",
+        nameEn: "x".repeat(20000),
+      })
+    ).status,
+    413,
+  );
   for (const field of ["title", "content"]) {
     const invalid = { ...input };
     delete invalid[field];
@@ -62,7 +103,7 @@ test("admin English inputs remain optional, strict, bounded and cannot replace r
         excerptEn: "漢".repeat(22000),
       })
     ).status,
-    413,
+    400,
   );
   const cat = await write("/content-categories", "POST", {
     name: "Cảm hứng mới",

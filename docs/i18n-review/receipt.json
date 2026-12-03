@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sourceSha": "24188c9e47b09949f763c6311278c8a915fe2cd4",
+  "sourceSha": "a5269278f5460ba70091cde7c382c0693b0b185c",
   "approval": "pending Minh review",
   "rows": 1028,
   "bySource": {
@@ -31,16 +31,17 @@
     "src/data/blog.ts": "c93850f63f580f3db1412eb6c67fc277d2aa4d95cf3ea349b827aad8df65c607",
     "backend/content-seed.json": "4e9279c5776ba0877f626d1f6f0ae7b3c89fa31f4702bf123d784b04777b5dd2",
     "src/data/content-seed.generated.json": "4e9279c5776ba0877f626d1f6f0ae7b3c89fa31f4702bf123d784b04777b5dd2",
-    "scripts/i18n-translation-table.mjs": "eb8299a64742ac499975fa79d3dc8d3d233fb685beb1560a825bd03d2edae693",
+    "scripts/i18n-translation-table.mjs": "85837327dde310de6c26e5a055880825f7d4b212a04c398b50c11cff28c0c544",
     "site/content-translations.en.json": "94aa464f57a39d1dad238c51a8c54a12534af5c4d0d3632c17caf565bc47a241",
     "site/content-translations.sources.json": "0696a35bdb685df7f5657c53b80353478ea6eaa2050bc373e64d853622a7c128",
     "backend/content-translations.en.json": "94aa464f57a39d1dad238c51a8c54a12534af5c4d0d3632c17caf565bc47a241",
-    "backend/src/content/english-data.ts": "43f8a293879c98cc13f0adfd39a98f414d1c6739a3ada0e82860df88d914f118",
-    "scripts/generate-content-translations.mjs": "86d6d7fe391be4f02ef19a80fdf0790735513e37d1e10c87061d97dd0b352631",
+    "backend/src/content/english-data.ts": "17b8bbf920838fc9f063523895ac26fc34fcb95b59b14ee9ac13f0f8d9b00ccc",
+    "backend/src/seo/rich-content-readiness.ts": "811f98f7fd5931bea84a8f6a970694738100d95c3e6e081edfc85f706588fff4",
+    "scripts/generate-content-translations.mjs": "0a8a015201aadc8068e79924ce6ce839192cdfda41225fdfb26aa270da23f089",
     "src/features/admin/content/rich-content.ts": "6d9ce121ada3947e82e992dc662bcfddabf2c8f143f62301e329db5bcfdfce1c"
   },
   "outputs": {
-    "translations.md": "62c23b062d34e9599eb9c947bb1bd6a21d73867c476780b869d067ac9f9034f6",
-    "translations.csv": "45e98d7de3a8d59fd97261b6555fcf037ea8b458557345a382a3ddb57024fb0b"
+    "translations.md": "3e5bbb0206cd634ffe5b3a072d5b363d5d4d83bacc92fa6d57b822c95e9d18f6",
+    "translations.csv": "2858897704e108059f5c3c3ebf27bb8be7ec1fc30ca301e9135e61bc81b9bb65"
   }
 }

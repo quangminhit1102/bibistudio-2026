@@ -3,6 +3,44 @@ import assert from "node:assert/strict";
 import { createAuthFixture } from "./helpers/auth.mjs";
 
 const body = (html) => JSON.stringify({ format: "html-v1", html });
+test("readiness and the payload validator reject invisible or renderer-dropped content", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { postLocaleReady } = await import("../dist/seo/content-readiness.js");
+  const { validateEnglishContent } = await import("../dist/content/english-data.js");
+  const payload = JSON.parse(await readFile("backend/content-translations.en.json", "utf8"));
+  for (const [title, html] of [
+    ["\u200b", "<p>Story</p>"],
+    ["\u00ad", "<p>Story</p>"],
+    ["\u3164", "<p>Story</p>"],
+    ...[
+      "<p>&ensp;&emsp;</p>",
+      "<p>&zwnj;&zwj;</p>",
+      "<p>&nbsp</p>",
+      "<p>\u2800\u3164</p>",
+      "<iframe>words</iframe>",
+      "<svg><text>words</text></svg>",
+      "<title>words</title>",
+      "<!-- words",
+      '<img data-media-id="journal-inline-1">',
+      "<img alt='words",
+      "<object>words</object>",
+      "<noscript>words</noscript>",
+      "<audio>words</audio>",
+      '<img data-media-id="bad" data-media-id="00000000-0000-4000-8000-000000000001">',
+    ].map((html) => ["English", html]),
+  ]) {
+    const content = body(html);
+    assert.equal(
+      postLocaleReady({ title_en: title, content_en: content }, "en"),
+      false,
+      title + html,
+    );
+    const modified = structuredClone(payload);
+    modified.posts[0].fields.titleEn = title;
+    modified.posts[0].fields.contentEn = content;
+    assert.throws(() => validateEnglishContent(modified), /Invalid English content/, title + html);
+  }
+});
 
 test("post readiness requires raw English title and meaningful html-v1 body", async () => {
   const { postLocaleReady } = await import("../dist/seo/content-readiness.js");
@@ -35,7 +73,10 @@ test("post readiness requires raw English title and meaningful html-v1 body", as
   );
   assert.equal(
     postLocaleReady(
-      { title_en: "English", content_en: body('<p><img data-media-id="photo-1"></p>') },
+      {
+        title_en: "English",
+        content_en: body('<p><img data-media-id="00000000-0000-4000-8000-000000000001"></p>'),
+      },
       "en",
     ),
     true,
