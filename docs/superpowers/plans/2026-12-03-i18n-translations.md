@@ -4,7 +4,7 @@
 
 **Goal:** Give international wholesale buyers and visitors a natural English experience, enable deliberate VI↔EN switching, and publish only eligible English pages without changing the Vietnamese experience beyond the approved English-selector item.
 
-**Architecture:** Finish the existing site-owned dictionary and select existing DB translations through explicit locale context. Reuse PR 2's raw-readiness, canonical, hreflang, managed-head, sitemap and publication machinery. Keep effective display fallback separate from evidence of English readiness. Supply a reviewable, operator-only empty-field backfill; do not reseed or automatically modify production data.
+**Architecture:** Finish the existing site-owned dictionary and select existing DB translations through explicit locale context. Reuse PR 2's raw-readiness, canonical, hreflang, managed-head, sitemap and publication machinery. Keep effective display fallback separate from evidence of English readiness. No backfill is needed: missing live EN remains ineligible and falls back to VI for display; optional SEO overrides use the existing derived fallback.
 
 **Tech Stack:** Existing React 19, TypeScript, TanStack Router/Start, i18next/react-i18next, Express/MySQL, Vitest, Node test runner and Playwright. No new dependency, migration, renderer or locale framework is planned.
 
@@ -23,7 +23,7 @@
 - Blog articles, titles, excerpts, stored reading-time text and SEO remain VI. `/en/blog*` keeps VI canonical/language metadata, noindex and no EN discovery, as in PR 2. Translate the dictionary's blog UI labels, not blog records; surrounding navigation may be English. Fix root-relative public links inside EN blog bodies without translating or resaving stored HTML.
 - VI **rendered identity** stays fixed except the English selector item. Publication necessarily adds eligible EN alternate links to VI **heads**; pin those exact policy-derived metadata additions separately. This is already required by the publication decision, not permission for arbitrary head/body changes. PR 2's language additions are already in the new baseline and need no fresh allowance.
 - Preserve Reveal, ImageFade, carousel/hero timers, parallax, scroll/split-word/tilt/filmstrip/magnifier/transition/gallery effects, images, typography and DOM boundaries. No global overflow hiding, font shrinking, effect disabling or layout redesign to conceal bad translations.
-- No automatic production DB writes, seed replay, migration or deployment. The backfill is reviewed first and applied by an operator **after deploy**. No CI/workflow/ops/hosting changes, new scheduled suite or live DB/SSH/cPanel action. Normal build/start/seed must never invoke the backfill.
+- No backfill, production DB writes, seed replay, migration or deployment. No CI/workflow/ops/hosting changes, new scheduled suite or live DB/SSH/cPanel action. Leave optional EN SEO overrides and unknown specifications empty; live records missing required raw EN remain ineligible while their visible fields fall back to VI.
 - Keep explicit providers/translators, per-router locale isolation, serializable Start context, failed-load fallback, VI-only cold startup and managed-head handoff. Do not reintroduce global locale state.
 
 ## Seed Inventory — Read-Only Planning Evidence
@@ -49,7 +49,7 @@ Source: `src/data/content-seed.generated.json` at the baseline above; SHA-256 `c
 
 - The 148 empty EN SEO overrides are optional: all 74 seeded products already have the raw EN name/long description required for product eligibility. They can use PR 2's EN-derived SEO fallbacks; filling overrides is editorial refinement, not a new readiness requirement.
 - All 74 `materialVi` and all 74 `formatVi` values are also empty. Do **not** invent 148 English specifications. Keep them empty until an operator has verified source facts.
-- All 6 types and 7 collections have the listed EN copy. The draft still needs approved values for known records so an operator can fill installations where those fields are missing, without replacing non-empty DB values. Unknown/live-only records must be reported, not guessed.
+- All 6 types and 7 collections have the listed EN copy. No draft data or backfill will be produced. Missing live fields use VI display fallback and retain the existing eligibility rules; unknown/live-only records must not be guessed.
 - Dictionary: **253 VI keys, 253 EN keys, 247 empty EN values, 6 populated EN values**. Planning batches below partition the existing keys: 60 shared chrome, 94 remaining UI/SEO, 36 Home, 53 About, 10 Contact. Any additional brand-only key needs an explicit owner and updated coverage/export count.
 
 Reproduce the data counts without importing the app, connecting to a database or writing files:
@@ -75,10 +75,9 @@ console.log("dictionary", Object.keys(en).length, "empty", Object.values(en).fil
 ## Review Focus and Owner Decisions
 
 1. Copy review is substantive: correct meaning, natural English, Vietnamese proper names and a consistent wholesale/travel voice. Automated completeness checks cannot approve prose or certify claims. Preserve product facts and existing non-empty DB translations.
-2. Proposed backfill delivery: a site-owned JSON draft plus a **read-only SQL generator**, following the existing `scripts/content-image-refs.mjs` operator-artifact pattern. It writes preview/apply SQL files locally but has no DB connection or execution mode. An operator reviews the exact statements and runs the approved transaction after deployment. **Confirm this format before Task 9**; an authenticated API-based operator tool is an alternative if preferred.
-3. Proposed editorial defaults: British English (`colour`, `traveller`), warm/plain language, `wholesale`/`stockist` for trade enquiries, Vietnamese place/food names retained where appropriate with concise explanatory English when useful. **Minh can confirm or adjust these before copy Tasks 2–6.** Do not silently retranslate protected non-empty DB values under this decision.
-4. No publication-policy decision remains open: EN publication and selector activation are approved scope. Minh reviews the translation table and VI/EN screenshots before merge/activation. This plan does not authorize deployment or operator backfill execution.
-5. No extra blog banner is assumed. If a Vietnamese-content notice from the earlier roadmap is desired, agree its EN-only wording/placement before adding it; the required blog task below is the link fix, not a banner redesign.
+2. **Decided:** no backfill task or data-writing artifact. Seed core EN is complete and SEO overrides are optional. Live missing EN stays ineligible and falls back to VI on display.
+3. **Decided editorial:** US English (`color`, `traveler`), a warm/plain trade-and-travel tone, and Vietnamese dish/place/collection names kept as the brand uses them. Do not silently rewrite existing non-empty DB translations.
+4. No publication-policy decision remains open: EN publication and selector activation are approved scope. Minh reviews the translation table and VI/EN screenshots before merge/activation. This plan does not authorize deployment. No extra blog banner is assumed; the required blog task is the link fix.
 
 ---
 
@@ -163,28 +162,16 @@ console.log("dictionary", Object.keys(en).length, "empty", Object.values(en).fil
 - [ ] **GREEN/review:** taxonomy/attribute/contract tests, one-locale blank tests and VI identity. Review representative type and collection screens at both widths.
 - [ ] **Acceptance/commit:** no accidental VI-only catalogue chrome on English screens, apart from deliberate per-field missing-data fallback. `feat(i18n): localize taxonomy and collection storytelling`.
 
-## Task 9: Prepare the Reviewable Empty-Only Operator Backfill
-
-**Files (proposed, subject to format decision):** `site/content/en-draft.json`; `scripts/content-en-draft.mjs`, its Node test and `docs/content-en-draft.md`. Reuse existing seed contracts; no content migration, normal seed change or runtime/startup hook.
-
-**Interfaces:** Versioned draft keyed by product code plus slug, type code plus expected slug, and collection slug; explicit field whitelist, VI/source context fingerprint, EN value and review state. Include approved existing core translations as candidate values for blank live fields, plus proposed EN SEO overrides within 100/320 characters. Unknown specifications remain absent, not invented. Draft status is not permission to apply.
-
-- [ ] **RED:** deterministic inventory/output; no database/network writer; missing/empty/whitespace handling; non-empty current EN protected; rerun is no-op; partial records and taxonomy JSON preserve every other locale/key. Test concurrent non-empty edits, changed source/identity, malformed draft/JSON, apostrophes/newlines/Unicode, invalid/oversized values, missing records and empty plan. Invalid or uncertain cases fail closed.
-- [ ] **Implement proposed read-only generator:** produce preview and guarded transactional SQL as local artifacts only. Guard each field at execution time for emptiness and approved source/record identity; do not trust the seed inventory as live truth. Match the project's DB dialect and test whitespace policy explicitly. Change only whitelisted EN fields with field-level JSON updates; preserve VI, inventory, status and unrelated data. Increment revision on actual row changes so an open admin editor conflicts rather than erases the backfill. Do not replace whole translation JSON or reset revisions.
-- [ ] **Operator runbook:** after deploy, operator takes/validates the normal backup, reviews live read-only preview and draft digest, runs the explicitly approved SQL manually, verifies affected/skipped counts and renders sample pages. No automatic apply mode, deploy hook, public endpoint, new backup table or automatic rollback. Restore/recovery remains a deliberate operator decision. Keep credentials/live exports out of git and screenshots.
-- [ ] **GREEN/review:** generator Node tests plus execution twice against an isolated fixture, with non-empty edits and stale source scenarios; verify an admin save with a pre-backfill revision conflicts. Expected second-run writes: zero. Prove VI/inventory/unknown JSON unchanged; document any limitations before approval.
-- [ ] **Acceptance/commit:** reviewed data and safe operator artifacts, not a production backfill claim. `feat(i18n): draft guarded operator-only English backfill`.
-
-## Task 10: Export the VI | EN Review Table for Minh
+## Task 9: Export the VI | EN Review Table for Minh
 
 **Files:** `scripts/i18n-translation-table.mjs` and Node test; generated review artifact at `/home/ubuntu/repos/seo-audit-artifacts/i18n/pr3/review/translations.md`, recorded with its digest in the receipt.
 
-- [ ] **RED:** exhaustive key/record coverage, deterministic ordering, readable Markdown escaping for pipes/newlines/markup, exact placeholder retention and clear missing/draft/fallback states. No network or data writes other than the explicitly requested output file.
-- [ ] **Implement:** export `source/key or record/field | VI | EN | status` with source SHA and draft digest. Include all dictionary entries, site-owned catalogue translations and the proposed DB content; distinguish current non-empty EN from empty-only proposals and factual unknowns. Do not silently present VI fallback as translated EN.
-- [ ] **GREEN/review:** Node export tests and row-count reconciliation with Tasks 6/9. Give Minh the artifact for editorial review; record requested revisions in the owning copy/data task, regenerate deterministically and retain approval against the final digest.
+- [ ] **RED:** exhaustive key/record coverage, deterministic ordering, readable Markdown escaping for pipes/newlines/markup, exact placeholder retention and clear missing/fallback states. No network or data writes other than the explicitly requested output file.
+- [ ] **Implement:** export `source/key or record/field | VI | EN | status` with source SHA. Include all dictionary entries, site-owned catalogue translations and existing seed EN content; distinguish translated values, derived SEO and factual unknowns. Do not silently present VI fallback as translated EN or generate backfill proposals.
+- [ ] **GREEN/review:** Node export tests and row-count reconciliation with Task 6 and the seed inventory. Give Minh the artifact for editorial review; record requested revisions in the owning copy task, regenerate deterministically and retain approval against the final digest.
 - [ ] **Acceptance/commit:** readable, complete VI/EN review table; no automatic claim of approval. `docs(i18n): export English translation review table`.
 
-## Task 11: Fix Locale-Preserving Root-Relative Links in Blog Bodies
+## Task 10: Fix Locale-Preserving Root-Relative Links in Blog Bodies
 
 **Files:** `src/lib/content-html.ts`, `src/routes/{-$locale}.blog.$slug.tsx`, existing `src/lib/locale-path.ts` helper only if a gap is demonstrated; `tests/admin/article-render.test.ts`, locale-path tests and `tests/e2e/i18n.spec.mjs`.
 
@@ -195,7 +182,7 @@ console.log("dictionary", Object.keys(en).length, "empty", Object.values(en).fil
 - [ ] **GREEN/review:** article/locale-path tests, rich-content sanitizer tests and a real EN blog-body navigation case. Blog VI canonical/lang/noindex and no EN discovery stay strict.
 - [ ] **Acceptance/commit:** deferred PR 1 root-relative link issue fixed without translating blog records. `fix(i18n): preserve locale in blog body links`.
 
-## Task 12: Enable the English Item Without Automatic Navigation
+## Task 11: Enable the English Item Without Automatic Navigation
 
 **Files:** `src/components/language-switcher.tsx`; existing locale-path/provider/navigation helpers as needed; `tests/admin/language-switcher.test.tsx`, locale-path/runtime tests and explicit i18n E2E.
 
@@ -204,7 +191,7 @@ console.log("dictionary", Object.keys(en).length, "empty", Object.values(en).fil
 - [ ] **GREEN/review:** switcher/locale-path/provider/runtime tests and VI delta mutations. Confirm no eager EN dictionary fetch on a cold VI visit, and no prefetch-induced provider/head change.
 - [ ] **Acceptance/commit:** deliberate, reversible switching with Task 1's exact English-item delta only. `feat(i18n): enable explicit English language switching`.
 
-## Task 13: Publish Eligible English Pages Through the Existing Gate
+## Task 12: Publish Eligible English Pages Through the Existing Gate
 
 **Files:** `site/site.config.ts`; expected-output fixtures/tests in `tests/admin/seo-locale-head.test.tsx`, backend SEO policy/HTTP/sitemap tests and existing SEO/i18n E2E; publication documentation as needed. Do not create another publication flag.
 
@@ -213,16 +200,16 @@ console.log("dictionary", Object.keys(en).length, "empty", Object.values(en).fil
 - [ ] **GREEN/review:** backend policy/resolver/HTTP/sitemap and frontend head suites, both original-URI/API transports with GET/HEAD, no-JS/hydration/client navigation, VI alternate delta gate. `/en/blog*` never becomes indexable or appears in EN alternates/sitemap.
 - [ ] **Acceptance/commit:** publication mechanics on the actual configuration, not test-only EN; no deploy or operator apply. `feat(seo): publish eligible English pages`.
 
-## Task 14: Close Cross-Surface and Blank-Site Regression Coverage
+## Task 13: Close Cross-Surface and Blank-Site Regression Coverage
 
 **Files:** Existing `tests/e2e/i18n.spec.mjs`, `seo.spec.mjs`, affected frontend/backend tests, `docs/build-and-deploy.md`, `docs/new-site.md`, `docs/i18n-visual.md` and `AGENTS.md` only where the shipped contract changes. No workflow or suite-registry edits.
 
 - [ ] **Tests first:** real isolated DB fixtures with complete/partial/empty EN, custom live-only records, type/product slug collision, Unicode slugs and missing/error pages. Assert visible EN selection independently from SEO readiness. Include cold/concurrent SSR, no-JS/hydration, rapid VI↔EN switching, Back/Forward and one managed head. If existing behavior already passes, add regression coverage without speculative production changes.
-- [ ] **Blank:** one configured locale, no EN file/import/request/option/discovery; core not dependent on BiBi prose, optional collection content or backfill artifacts. Keep default-locale startup and provider isolation intact.
+- [ ] **Blank:** one configured locale, no EN file/import/request/option/discovery; core not dependent on BiBi prose or optional collection content. Keep default-locale startup and provider isolation intact.
 - [ ] **GREEN:** `npm run check`, `node scripts/check.mjs blank-site`, `node scripts/check.mjs e2e i18n`; retain exact summaries and current VI HTTP identity results. Explicit i18n remains manual; no new automatic suite.
 - [ ] **Acceptance/commit:** deploy/backfill/manual approval instructions reflect reality and tests prove all surfaces agree. `test(i18n): gate published English and single-locale compatibility`.
 
-## Task 15: Capture Final VI Identity, EN Layout and Minh Screenshots
+## Task 14: Capture Final VI Identity, EN Layout and Minh Screenshots
 
 **Files:** `scripts/i18n-visual.mjs`/test and `docs/i18n-visual.md` only for explicit EN capture support if needed; final report/receipts/screenshots live under `/home/ubuntu/repos/seo-audit-artifacts/i18n/pr3/final/` rather than committing bulky captures.
 
@@ -231,13 +218,13 @@ console.log("dictionary", Object.keys(en).length, "empty", Object.values(en).fil
 - [ ] **Harness tests first:** explicit locale selection validates configured locales and records it in provenance; default VI capture is unchanged. Mutation tests reject missing routes/states, changed outside-selector DOM/pixels, wrong selector activation, overflow hidden to conceal copy, unrelated head deltas and changed assets/fonts/seed. Do not alter the fixed route set globally for existing consumers.
 - [ ] **VI capture:** use `scripts/i18n-visual.mjs` against fresh independent `35158f9` controls with identical isolated DB/media/fonts/clock. Preserve raw captures. Require MATCH under only the Task 1 selector and publication contract; report exact inside-item and outside-item pixel results, DOM/class/geometry/head deltas and all asset provenance. No broader normalization or new error suppression.
 - [ ] **EN capture:** use the same harness/fixtures at both widths, inspect all ten types visually and exercise only the required menu/long-content states. Assert no page overflow and inspect actual text/CTA/form bounds for clipping; scroll-width alone is insufficient. Fix copy first, never hide it with new truncation, disabled effects or global CSS. Retain intentional existing design constraints explicitly in the receipt.
-- [ ] **Minh evidence:** produce an indexed VI/EN screenshot set for all ten route types and both widths, readable translation-table artifact, and representative product/head/sitemap evidence from the final published config. Bind source/artifact/seed/config/draft/table hashes and screenshot paths to the final receipt. Identify intentional VI blog text and any unfilled factual data clearly.
-- [ ] **Final GREEN:** rerun after the last edit: `npm run check`, `node scripts/check.mjs blank-site`, `node scripts/check.mjs e2e i18n`; retain visual comparison line and test output. Resolve real failures without weakening gates. No production requests or backfill execution.
+- [ ] **Minh evidence:** produce an indexed VI/EN screenshot set for all ten route types and both widths, readable translation-table artifact, and representative product/head/sitemap evidence from the final published config. Bind source/artifact/seed/config/table hashes and screenshot paths to the final receipt. Identify intentional VI blog text and any unfilled factual data clearly.
+- [ ] **Final GREEN:** rerun after the last edit: `npm run check`, `node scripts/check.mjs blank-site`, `node scripts/check.mjs e2e i18n`; retain visual comparison line and test output. Resolve real failures without weakening gates. No production requests.
 - [ ] **Acceptance/commit:** Minh receives complete review evidence; approval is recorded before merge/hosting activation. `test(i18n): verify English layouts and final Vietnamese identity`.
 
 ## Execution and Review Contract
 
-- Dependencies: Task 1 before feature work; copy Tasks 2–6 can be reviewed separately but share one JSON file and must not be edited concurrently. Task 7 → 8; Tasks 6/8 → 9 → 10. Task 11 is independent after Task 1. Task 12 follows copy/display work. Tasks 6–12 feed 13; all feed 14 → 15. No simultaneous edits of locale context, the dictionary or visual fixtures.
+- Dependencies: Task 1 before feature work; copy Tasks 2–6 can be reviewed separately but share one JSON file and must not be edited concurrently. Task 7 → 8; Tasks 6/8 → 9. Task 10 is independent after Task 1. Task 11 follows copy/display work. Tasks 6–11 feed 12; all feed 13 → 14. No simultaneous edits of locale context, the dictionary or visual fixtures.
 - Each implementation task: focused TDD/contract coverage first, implement only its scope, run its targeted checks and **full `npm run check` before reporting**, inspect diff/status, commit named paths, push and wait for its review before advancing. Do not label prose or screenshots approved until Minh has reviewed them. Fix review findings in focused follow-ups without rewriting pushed history.
 - The planning-only commit changes this file alone. Its source inventory/counts are read-only; no translation, CSV, draft data, test fixture or application behavior is delivered yet.
-- Final owner handoff: reviewed VI/EN table and screenshot index, green full/blank/i18n checks, precise VI delta report, eligible/unready/blog publication evidence, operator-only draft/runbook and its digest. Hosting deployment and running the backfill remain separate human actions.
+- Final owner handoff: reviewed VI/EN table and screenshot index, green full/blank/i18n checks, precise VI delta report and eligible/unready/blog publication evidence. Hosting deployment remains a separate human action. Missing live EN is not backfilled by this PR.
