@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tx, type Localized } from "@/data/catalogue";
-import { staticPostToView, toPublicPost, toPublicProduct } from "./content-adapter";
+import { toPublicProduct } from "./content-adapter";
+import { staticPostToView, toPublicPost } from "./blog-content-adapter";
 import type { PublicPostShape, PublicProductShape } from "./content-api";
 import type { Translate } from "./messages";
 import { attributeValue } from "./catalogue-attributes";

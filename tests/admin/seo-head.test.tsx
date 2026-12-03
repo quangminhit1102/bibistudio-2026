@@ -18,7 +18,7 @@ import { Route as Root } from "@/routes/__root";
 import { getAllProducts } from "@/data/catalogue";
 import { taxonomy } from "@/lib/catalogue-taxonomy";
 import { getAllBlogPosts } from "@/data/blog";
-import { staticPostToView, toPublicPost } from "@/lib/content-adapter";
+import { staticPostToView, toPublicPost } from "@/lib/blog-content-adapter";
 import { paginate } from "@/data/pagination";
 
 const localeCache = createLocaleCache();

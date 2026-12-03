@@ -357,7 +357,7 @@ it("cold Start hydration serializes and warms both UI and VI blog metadata local
 });
 
 it.each(["/en/blog", "/en/blog/post-000"])(
-  "%s warms VI metadata through the shared blog classification",
+  "%s warms fallback metadata without deciding the blog language before readiness",
   async (path) => {
     const localeCache = createLocaleCache(() => loadLocaleResources(site.defaultLocale));
     const context = await Root.options.beforeLoad!({
@@ -365,19 +365,21 @@ it.each(["/en/blog", "/en/blog/post-000"])(
       location: { href: path, pathname: path },
       matches: [{ staticData: { seoKind: path.endsWith("post-000") ? "article" : "blog" } }],
     } as never);
-    expect(context).toMatchObject({ locale: "en", seoLocale: "vi" });
+    expect(context).toMatchObject({ locale: "en" });
+    expect(context).not.toHaveProperty("seoLocale");
     expect(localeCache.read("vi").language).toBe("vi");
   },
 );
 
-it("uses the matched route kind rather than inferring blog metadata from a URL segment", async () => {
+it("does not force VI metadata from the matched route kind before readiness is known", async () => {
   const localeCache = createLocaleCache(() => loadLocaleResources(site.defaultLocale));
   const context = await Root.options.beforeLoad!({
     context: { localeCache },
     location: { pathname: "/en/about" },
     matches: [{ staticData: { seoKind: "article" } }],
   } as never);
-  expect(context).toMatchObject({ locale: "en", seoLocale: "vi" });
+  expect(context).toMatchObject({ locale: "en" });
+  expect(context).not.toHaveProperty("seoLocale");
 });
 
 it("real Start beforeLoad contexts serialize and cold hydration recovers EN SEO without global instances", async () => {

@@ -14,7 +14,7 @@ import { useScrollToOnPage } from "@/hooks/use-scroll-to-on-page";
 import { getAllBlogPosts } from "@/data/blog";
 import { paginate, POSTS_PER_PAGE, type Paged } from "@/data/pagination";
 import { getPublicBlogReadiness, getPublicPosts } from "@/lib/content-api";
-import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
+import type { PostView } from "@/lib/blog-content-adapter";
 import { staticHead } from "@/lib/seo";
 import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 
@@ -29,6 +29,7 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
     page: search.page,
   }),
   loader: async ({ deps, context }) => {
+    const { staticPostToView, toPublicPost } = await import("@/lib/blog-content-adapter");
     const [api, readiness] = await Promise.all([getPublicPosts(), getPublicBlogReadiness()]);
     const posts: PostView[] = api
       ? api.map((post) => toPublicPost(post, translatorFor(i18nFor(context)), context.locale))
@@ -56,6 +57,7 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
       [],
       loaderData?.postPage.items,
       loaderData?.postPage.page,
+      loaderData?.blogEnContentAvailable,
     ),
   component: BlogIndexPage,
 });

@@ -1,5 +1,3 @@
-import { postLocaleReady } from "../../backend/src/seo/content-readiness";
-
 export type LocalizedText = { vi: string; en: string };
 
 export interface PublicPostShape {
@@ -118,10 +116,11 @@ async function getJson<T>(path: string): Promise<T | null> {
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
-function normalizePost(value: unknown, detail: boolean): PublicPostShape | null {
+async function normalizePost(value: unknown, detail: boolean): Promise<PublicPostShape | null> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as PublicPostShape;
   if (typeof row.slug !== "string" || typeof row.title !== "string") return null;
+  const { postLocaleReady } = await import("../../backend/src/seo/content-readiness");
   const fieldsValid = [
     row.title_en,
     row.excerpt_en,
@@ -150,7 +149,7 @@ function normalizePost(value: unknown, detail: boolean): PublicPostShape | null 
 export const findPublicPost = async (slug: string): Promise<PublicLookup<PublicPostShape>> => {
   const result = await lookup<unknown>(`/api/public/posts/${encodeURIComponent(slug)}`);
   if (result.status !== "found") return result;
-  const value = normalizePost(result.value, true);
+  const value = await normalizePost(result.value, true);
   return value ? { status: "found", value } : UNAVAILABLE;
 };
 
@@ -178,7 +177,7 @@ export const findPublicProduct = async (
 export const getPublicPosts = async (): Promise<PublicPostSummary[] | null> => {
   const rows = await getJson<unknown>("/api/public/posts");
   if (!Array.isArray(rows)) return null;
-  const posts = rows.map((row) => normalizePost(row, false));
+  const posts = await Promise.all(rows.map((row) => normalizePost(row, false)));
   return posts.every((post): post is PublicPostShape => post !== null) ? posts : null;
 };
 

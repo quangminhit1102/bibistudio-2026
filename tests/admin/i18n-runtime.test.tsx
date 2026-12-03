@@ -183,7 +183,9 @@ describe("isolated locale runtime", () => {
       await server.load();
       const data = await server.options.dehydrate!();
       const metadataLocales = site.locales.includes("en") && path.startsWith("/en/") ? ["en"] : [];
-      expect(data).toEqual({ locales: [...new Set([bootstrapLocale(path), ...metadataLocales])] });
+      expect(data).toEqual({
+        locales: [...new Set([bootstrapLocale(path), ...metadataLocales])],
+      });
       const client = getRouter({ history: history() });
       await client.options.hydrate!(JSON.parse(JSON.stringify(data)));
       for (const locale of data.locales) {

@@ -4,7 +4,7 @@ import {
   typeLocaleReady,
   collectionLocaleReady,
   staticLocaleReady,
-} from "../../backend/src/seo/content-readiness";
+} from "../../backend/src/seo/locale-readiness";
 import { findPublicProduct, getPublicProductTypes, getPublicCollections } from "./content-api";
 
 export async function resolveLocaleCounterpart(

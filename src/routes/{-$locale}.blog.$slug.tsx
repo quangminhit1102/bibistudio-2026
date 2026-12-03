@@ -9,7 +9,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SimpleBreadcrumb } from "@/components/ui/simple-breadcrumb";
 import { getBlogPost } from "@/data/blog";
 import { findPublicPost, pickSource } from "@/lib/content-api";
-import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
+import type { PostView } from "@/lib/blog-content-adapter";
 import { renderArticle, slugifyHeading, type TocItem } from "@/lib/content-html";
 import { LazyImage } from "@/components/ui/lazy-image";
 import { postHead, notFoundHead } from "@/lib/seo";
@@ -19,6 +19,7 @@ import { articleHref } from "@/lib/locale-path";
 export const Route = createFileRoute("/{-$locale}/blog/$slug")({
   staticData: { seoKind: "article" },
   loader: async ({ params, context }) => {
+    const { staticPostToView, toPublicPost } = await import("@/lib/blog-content-adapter");
     const source = pickSource(await findPublicPost(params.slug), () => getBlogPost(params.slug));
     if (!source) throw notFound();
     return {

@@ -254,7 +254,7 @@ export function seoRoutes({
       const head = modern
         ? page
           ? buildSeoHead(
-              seoSiteForLocale(site, locale, page.kind),
+              seoSiteForLocale(site, locale, page),
               page,
               decideSeoLocale(site, page, locale),
             )

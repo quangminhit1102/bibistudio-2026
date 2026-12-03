@@ -24,6 +24,7 @@ test("snapshot variants separate localized display from raw SEO eligibility and 
   assert.deepEqual([...snapshot.localePublication.readyStaticPaths.en].sort(), [
     "/",
     "/about",
+    "/blog",
     "/collections",
     "/contact",
     "/products",

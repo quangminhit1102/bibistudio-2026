@@ -18,12 +18,10 @@ export function localePublicationFor(
       config.locales.map((locale) => [
         locale,
         (Object.entries(keys) as [StaticPath, readonly string[]][])
-          .filter(
-            ([path, fields]) =>
-              path !== "/blog" &&
-              fields.every((key) =>
-                /[\p{L}\p{N}]/u.test((raw[locale]?.[key] ?? "").replace(/\{[^{}]+\}/g, "")),
-              ),
+          .filter(([_path, fields]) =>
+            fields.every((key) =>
+              /[\p{L}\p{N}]/u.test((raw[locale]?.[key] ?? "").replace(/\{[^{}]+\}/g, "")),
+            ),
           )
           .map(([path]) => path),
       ]),

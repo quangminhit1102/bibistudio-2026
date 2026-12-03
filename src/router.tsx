@@ -19,9 +19,13 @@ export const getRouter = (
     },
     dehydrate: (): { locales: string[] } => ({
       locales: [
-        ...new Set(
-          router.state.matches.flatMap((match) => [match.context.locale, match.context.seoLocale]),
-        ),
+        ...new Set([
+          ...router.state.matches.flatMap((match) => [
+            match.context.locale,
+            match.context.seoLocale,
+            match.context.seoFallbackLocale,
+          ]),
+        ]),
       ].filter((locale): locale is string => typeof locale === "string"),
     }),
     hydrate: async (data?: { locales: string[] }) => {

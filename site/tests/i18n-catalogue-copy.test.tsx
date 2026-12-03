@@ -154,13 +154,14 @@ describe("English catalogue, SEO and remaining UI copy", () => {
     }
   });
 
-  it("publishes eligible real EN metadata while keeping missing and blog heads protected", async () => {
+  it("publishes eligible real EN metadata while keeping missing and untranslated blog heads protected", async () => {
     const cache = createLocaleCache();
     await Promise.all([cache.get("en"), cache.get("vi")]);
     expect(localePublication.indexableLocales).toEqual(["vi", "en"]);
     expect([...localePublication.readyStaticPaths.en].sort()).toEqual([
       "/",
       "/about",
+      "/blog",
       "/collections",
       "/contact",
       "/products",

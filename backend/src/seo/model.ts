@@ -225,18 +225,20 @@ export function buildSeoHead(
     );
     if (decision) {
       const base = unprefixedPath(value.pathname).replace(/\/$/, "") || "/";
+      const requestedLocale = ["blog", "article"].includes(page.kind)
+        ? decision.contentLanguage
+        : decision.locale;
       const eligible = Object.hasOwn(STATIC_SEO_KEYS, base)
-        ? base !== "/blog" &&
-          site.localePublication?.readyStaticPaths[decision.locale]?.includes(
+        ? (base !== "/blog" || enContentAvailable) &&
+          site.localePublication?.readyStaticPaths[requestedLocale]?.includes(
             base as StaticPath,
           ) === true
-        : decision.locale === "en" && enContentAvailable && !base.startsWith("/blog/");
+        : requestedLocale === "en" && enContentAvailable;
       const locale =
-        ["blog", "article"].includes(page.kind) ||
         !eligible ||
-        !(site.localePublication?.indexableLocales ?? [defaultLocale]).includes(decision.locale)
+        !(site.localePublication?.indexableLocales ?? [defaultLocale]).includes(requestedLocale)
           ? defaultLocale
-          : decision.locale;
+          : requestedLocale;
       value.pathname = locale === defaultLocale ? base : `/${locale}${base === "/" ? "" : base}`;
     }
     return value.href;

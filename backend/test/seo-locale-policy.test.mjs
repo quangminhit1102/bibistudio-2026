@@ -124,7 +124,7 @@ test("shared encoded slugs normalize without moving deployment basepaths into ca
   await assert.rejects(decide(site, { ...p, path: "/studio/en/products/paper" }, "en"), /path/i);
 });
 
-test("English blog copies always canonicalize to VI; pagination identity is retained, tracking dropped", async () => {
+test("untranslated English blog copies canonicalize to VI; pagination identity is retained, tracking dropped", async () => {
   for (const [path, kind, canonical] of [
     ["/en/blog?utm_source=x&page=02#top", "blog", "/blog?page=2"],
     ["/blog?page=1", "blog", "/blog"],
@@ -132,7 +132,7 @@ test("English blog copies always canonicalize to VI; pagination identity is reta
     ["/en/blog?page=9007199254740992", "blog", "/blog"],
     ["/en/blog/paper?page=2", "article", "/blog/paper"],
   ]) {
-    const p = { ...page, path, kind, enContentAvailable: true };
+    const p = { ...page, path, kind, enContentAvailable: false };
     const en = await decide(site, p, "en");
     assert.equal(en.canonicalPath, canonical);
     assert.equal(en.indexable, false);

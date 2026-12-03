@@ -25,7 +25,6 @@ import { VisitorTracking } from "../components/visitor-tracking";
 import { notFoundHead } from "@/lib/seo";
 import { SEO_OG_LOCALES } from "../../backend/src/seo/model";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
-import { isBlogSeoContent } from "../../backend/src/seo/locale-policy";
 import { removeServerSeoTags } from "@/lib/seo-handoff";
 
 function NotFoundComponent() {
@@ -93,27 +92,27 @@ export const Route = createRootRouteWithContext<{
   beforeLoad: async ({ context, location, matches }) => {
     const seoPath = (location.href ?? location.pathname).split(/[?#]/)[0];
     const locale = bootstrapLocale(seoPath);
-    const blog = matches?.some(
+    const seoFallbackLocale = matches?.some(
       ({ staticData }) =>
         staticData &&
         "seoKind" in staticData &&
-        typeof staticData.seoKind === "string" &&
-        isBlogSeoContent(staticData.seoKind),
-    );
-    const prefix = seoPath.split("/")[1];
-    const seoLocale = blog
+        (staticData.seoKind === "blog" || staticData.seoKind === "article"),
+    )
       ? site.defaultLocale
-      : prefix !== site.defaultLocale && site.locales.includes(prefix)
-        ? prefix
-        : locale;
+      : undefined;
+    const prefix = seoPath.split("/")[1];
+    const seoLocale =
+      prefix !== site.defaultLocale && site.locales.includes(prefix) ? prefix : locale;
     try {
       await context.localeCache.get(locale);
+      if (seoFallbackLocale && locale !== seoFallbackLocale)
+        await context.localeCache.get(seoFallbackLocale);
       if (seoLocale !== locale) await context.localeCache.get(seoLocale);
     } catch (error) {
       await context.localeCache.get(site.defaultLocale).catch(() => {});
       throw error;
     }
-    return { locale, seoPath, ...(seoLocale !== locale ? { seoLocale } : {}) };
+    return { locale, seoPath, seoFallbackLocale, ...(seoLocale !== locale ? { seoLocale } : {}) };
   },
   head: ({ matches, match: { context } }) => {
     const hasLoadedChild = matches

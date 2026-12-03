@@ -1,7 +1,11 @@
-import type { SeoLocalePublication, StaticPath } from "./model";
 import { meaningfulHtml, visibleText } from "./rich-content-readiness";
-
-const hasText = (value: unknown): boolean => typeof value === "string" && Boolean(value.trim());
+export {
+  productLocaleReady,
+  typeLocaleReady,
+  collectionLocaleReady,
+  staticLocaleReady,
+  blogLocaleReady,
+} from "./locale-readiness";
 
 export function postLocaleReady(
   value: { title_en?: unknown; content_en?: unknown },
@@ -28,34 +32,4 @@ export function postLocaleReady(
   )
     return false;
   return meaningfulHtml(body.html);
-}
-
-export function productLocaleReady(
-  value: { name: Record<string, unknown>; description: Record<string, unknown> },
-  locale: string,
-): boolean {
-  return hasText(value.name[locale]) && hasText(value.description[locale]);
-}
-export function typeLocaleReady(
-  value: { translations?: Record<string, Record<string, unknown>> },
-  locale: string,
-): boolean {
-  return (
-    hasText(value.translations?.[locale]?.plural) && hasText(value.translations?.[locale]?.tagline)
-  );
-}
-export function collectionLocaleReady(
-  value: { translations?: Record<string, Record<string, unknown>> },
-  locale: string,
-): boolean {
-  return (
-    hasText(value.translations?.[locale]?.name) && hasText(value.translations?.[locale]?.intro)
-  );
-}
-export function staticLocaleReady(
-  publication: SeoLocalePublication | undefined,
-  path: string,
-  locale: string,
-): boolean {
-  return publication?.readyStaticPaths[locale]?.includes(path as StaticPath) === true;
 }

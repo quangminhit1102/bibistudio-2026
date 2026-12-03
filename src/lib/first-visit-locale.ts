@@ -2,7 +2,7 @@ import type { SiteConfig } from "@/platform/site-contract";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
 import { prefixPublicLocalePath } from "../../backend/src/seo/public-path";
 import { STATIC_SEO_KEYS, type SeoLocalePublication } from "../../backend/src/seo/model";
-import { staticLocaleReady } from "../../backend/src/seo/content-readiness";
+import { staticLocaleReady } from "../../backend/src/seo/locale-readiness";
 import { readLocalePreference, storeLocalePreference } from "./locale-preference";
 
 type Config = Pick<SiteConfig, "locales" | "defaultLocale" | "i18n">;

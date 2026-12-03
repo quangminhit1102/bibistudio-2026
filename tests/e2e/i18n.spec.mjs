@@ -331,13 +331,13 @@ test(
         const response = await page.goto(server.baseUrl + path, { waitUntil: "domcontentloaded" });
         return { page, context, requests, response };
       }
-      async function committed(page, locale, path) {
-        const blog = locale === "en" && path.startsWith("/en/blog");
+      async function committed(page, locale, path, blogReady = false) {
+        const blog = locale === "en" && path.startsWith("/en/blog") && !blogReady;
         await page.waitForFunction(
           (locale) =>
             document.documentElement.lang === locale &&
             window.__TSR_ROUTER__?.state.status === "idle",
-          blog ? "vi" : locale,
+          locale,
         );
         await page.locator("header nav a").first().waitFor({ state: "attached" });
         assert.equal(
@@ -738,7 +738,7 @@ test(
       }
 
       await t.test(
-        "EN blog retains VI metadata and document language after hydration and navigation",
+        "EN blog without translations retains VI metadata inside the EN document after hydration and navigation",
         async () => {
           const state = await pageAt("/en/blog");
           try {
@@ -803,7 +803,8 @@ test(
             );
             assert.equal(await body.locator("h2").textContent(), "Nội dung tiếng Việt");
             await state.page.waitForFunction(() => !document.querySelector('[data-seo="ssr"]'));
-            assert.equal(await state.page.locator("html").getAttribute("lang"), "vi");
+            assert.equal(await state.page.locator("html").getAttribute("lang"), "en");
+            assert.equal(await state.page.locator("main").getAttribute("lang"), "vi");
             assert.equal(
               await state.page.locator('link[rel="canonical"]').getAttribute("href"),
               site.url + "/blog/article-link-fixture",
@@ -828,6 +829,95 @@ test(
             assert.equal((await service.getPost(post.id, actor)).content, content);
           } finally {
             await state.context.close();
+          }
+        },
+      );
+
+      await t.test(
+        "ready EN article and globally ready list/page 2 retain server/client publication parity",
+        async () => {
+          const grant = await fixture.auth.login({
+            username: "admin",
+            password: fixture.secrets.masterPassword,
+          });
+          const actor = await fixture.auth.authenticate(grant.accessToken);
+          const service = createContentService(fixture.pool, fixture.clock);
+          const post = await service.createPost(
+            {
+              slug: "ready-english-head",
+              title: "Bài đã dịch",
+              excerpt: "Tóm tắt",
+              content: JSON.stringify({
+                format: "html-v1",
+                html: "<h2>Nội dung</h2><p>Bài tiếng Việt.</p>",
+              }),
+              titleEn: "A translated story",
+              excerptEn: "English summary",
+              contentEn: JSON.stringify({
+                format: "html-v1",
+                html: "<h2>English content</h2><p>A real English story.</p>",
+              }),
+              status: "published",
+              publishAt: fixture.clock.now().toISOString(),
+            },
+            actor,
+          );
+          let state;
+          try {
+            const path = "/en/blog/" + post.slug;
+            state = await pageAt(path);
+            const raw = new JSDOM(await state.response.text());
+            try {
+              assert.equal(raw.window.document.documentElement.lang, "en");
+              assert.equal(
+                raw.window.document.querySelector('link[rel="canonical"]').href,
+                site.url + path,
+              );
+              assert.equal(
+                raw.window.document.querySelector('meta[property="og:locale"]').content,
+                "en_US",
+              );
+            } finally {
+              raw.window.close();
+            }
+            await committed(state.page, "en", path, true);
+            await state.page
+              .getByRole("heading", { name: "A translated story", exact: true })
+              .waitFor();
+            assert.equal(await state.page.locator("main").getAttribute("lang"), "en");
+            const article = await state.page
+              .locator('script[type="application/ld+json"]')
+              .evaluateAll((nodes) =>
+                nodes
+                  .map((node) => JSON.parse(node.textContent))
+                  .find((value) => value["@type"] === "Article"),
+              );
+            assert.equal(article.headline, "A translated story");
+            assert.equal(article.inLanguage, "en");
+            for (const list of ["/en/blog", "/en/blog?page=2"]) {
+              await state.page.goto(server.baseUrl + list, { waitUntil: "networkidle" });
+              await state.page.waitForFunction(
+                () =>
+                  window.__TSR_ROUTER__?.state.status === "idle" &&
+                  !document.querySelector('[data-seo="ssr"]'),
+              );
+              assert.equal(await state.page.locator("html").getAttribute("lang"), "en");
+              assert.equal(
+                await state.page.locator('link[rel="canonical"]').getAttribute("href"),
+                site.url + list,
+              );
+              assert.equal(
+                await state.page.locator('meta[property="og:locale"]').getAttribute("content"),
+                "en_US",
+              );
+              assert.equal(
+                await state.page.locator('link[rel="alternate"][hreflang]').count(),
+                site.seo.indexableLocales.includes("en") ? 3 : 0,
+              );
+            }
+          } finally {
+            await state?.context.close();
+            await fixture.pool.query("DELETE FROM posts WHERE id=?", [post.id]);
           }
         },
       );
