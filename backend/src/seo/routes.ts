@@ -25,12 +25,12 @@ function sitemapFailureReason(error: unknown): string {
   return "unknown";
 }
 
-function boundedReads(pool: Pool, deadline: number): Pool {
+function boundedReads(pool: Pool, deadline: number, signal: AbortSignal): Pool {
   // Public-service reads are query-only; other pool operations fail closed.
   const bounded = {} as Pool;
   bounded.query = <T extends QueryResult>(sql: string | QueryOptions, values?: QueryValues) => {
     const remaining = Math.ceil(deadline - performance.now());
-    if (remaining <= 0) return Promise.reject(new Error("SEO deadline"));
+    if (signal.aborted || remaining <= 0) return Promise.reject(new Error("SEO deadline"));
     return pool.query<T>(
       { ...(typeof sql === "string" ? { sql } : sql), timeout: remaining },
       values,
@@ -39,16 +39,22 @@ function boundedReads(pool: Pool, deadline: number): Pool {
   return bounded;
 }
 
-async function withinDeadline<T>(work: Promise<T>): Promise<T> {
+async function withinDeadline<T>(pool: Pool, work: (reads: Pool) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const reads = boundedReads(pool, performance.now() + requestBudgetMs, controller.signal);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      work,
+      work(reads),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("SEO deadline")), requestBudgetMs);
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error("SEO deadline"));
+        }, requestBudgetMs);
       }),
     ]);
   } finally {
+    controller.abort();
     clearTimeout(timer);
   }
 }
@@ -123,8 +129,7 @@ export function seoRoutes({
   const sitemap = createSitemapCache(async () => {
     try {
       if (!pool) throw new Error("SEO database unavailable");
-      const reads = boundedReads(pool, performance.now() + requestBudgetMs);
-      return await withinDeadline(
+      return await withinDeadline(pool, (reads) =>
         buildSitemapFiles(iterateSitemapEntries(reads, site, clock), site),
       );
     } catch (error) {
@@ -236,8 +241,7 @@ export function seoRoutes({
     try {
       if (!foundation) page = null;
       else {
-        const reads = boundedReads(pool!, performance.now() + requestBudgetMs);
-        page = await withinDeadline(
+        page = await withinDeadline(pool!, (reads) =>
           resolveSeoPage(reads, effectivePath, site, clock, modern ? locale : undefined),
         );
       }

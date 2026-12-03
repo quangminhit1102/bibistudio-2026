@@ -903,6 +903,56 @@ test(
   },
 );
 
+test("a controlled timeout permanently closes reads before the numeric deadline expires", async (t) => {
+  const f = await createSeoFixture(t);
+  const pending = [];
+  const warnings = [];
+  const db = { query: () => new Promise((resolve) => pending.push(resolve)) };
+  const app = createApp(release, appOptions(f, { db }));
+  let writes = 0;
+  const base = await serve(t, (req, res) => {
+    const end = res.end;
+    res.end = function (...args) {
+      writes++;
+      return end.apply(this, args);
+    };
+    app(req, res);
+  });
+  t.mock.method(console, "warn", (...args) => warnings.push(args));
+  t.mock.method(performance, "now", () => 1000);
+  const realTimeout = globalThis.setTimeout;
+  let ready;
+  let expire;
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) => {
+    if (delay !== 2000) return realTimeout(callback, delay, ...args);
+    expire = () => callback(...args);
+    ready.resolve();
+    return realTimeout(() => {}, 60000).unref();
+  });
+  for (const method of ["GET", "HEAD"]) {
+    ready = Promise.withResolvers();
+    const response = fetch(endpoint(base, "/products/p-000"), {
+      method,
+      signal: AbortSignal.timeout(3500),
+    });
+    await ready.promise;
+    expire();
+    const result = await response;
+    assert.equal(result.status, 200);
+    assert.equal(await result.text(), method === "GET" ? shell : "");
+  }
+  assert.equal(pending.length, 2);
+  assert.equal(writes, 2);
+  for (const resolve of pending) resolve([[], []]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(pending.length, 2);
+  assert.equal(writes, 2);
+  assert.deepEqual(warnings, [
+    ["SEO render unavailable", "db"],
+    ["SEO render unavailable", "db"],
+  ]);
+});
+
 test("broken shell fallback has a distinct safe reason; public reads remain query-only", async (t) => {
   const f = await createSeoFixture(t);
   const warnings = [];
