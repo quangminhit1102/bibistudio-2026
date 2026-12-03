@@ -79,6 +79,79 @@ const pages = {
   contact: <ContactPage />,
 };
 
+describe("English About copy", () => {
+  const en: Record<string, string> = JSON.parse(readFileSync("site/locales/en.json", "utf8"));
+  const viCopy: Record<string, string> = JSON.parse(readFileSync("site/locales/vi.json", "utf8"));
+  const keys = Object.keys(viCopy).filter((key) => key.startsWith("aboutPage."));
+
+  it("supplies all 53 raw translations without changing placeholders or adding manufacturing claims", () => {
+    expect(keys).toHaveLength(53);
+    for (const key of keys) {
+      expect(en[key].trim(), key).not.toBe("");
+      expect(en[key], key).not.toMatch(/\b(?:TODO|TBD|handmade|sustainable|certified)\b|^EN_/i);
+      expect(en[key].match(/\{\w+\}/g), key).toEqual(viCopy[key].match(/\{\w+\}/g));
+    }
+  });
+
+  it("renders the full EN story, three values, four steps, images and locale-preserving CTAs", async () => {
+    const instance = await createLocaleCache().get("en");
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <I18nextProvider i18n={instance}>
+        <AboutPage />
+      </I18nextProvider>,
+    );
+    const view = within(within(container).getByRole("main"));
+    expect(view.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "A little world made of paper.",
+    );
+    expect(view.getByRole("heading", { name: "Paper can hold a memory." })).toBeTruthy();
+    const accent = view.getByText(
+      "BiBi Studio began with a simple belief: little things can still touch your heart.",
+    );
+    expect(accent).toHaveClass("italic");
+    const quote = container.querySelector("blockquote");
+    expect(quote).toHaveClass("italic");
+    expect(quote).toHaveTextContent(
+      "“We make little things so stories and feelings have a place to stay.”",
+    );
+    expect(view.getAllByRole("heading", { level: 3 })).toHaveLength(7);
+    for (const label of [
+      "Stories in pictures",
+      "Drawn by hand, with care",
+      "Small details, real care",
+      "Gather",
+      "Sketch",
+      "Tell",
+      "Touch",
+    ])
+      expect(view.getByRole("heading", { level: 3, name: label })).toBeTruthy();
+    for (const step of [1, 2, 3, 4])
+      expect(view.getByText(`Step ${step}`, { exact: true })).toBeTruthy();
+    for (const caption of ["Explore Vietnam", "Cà phê", "Hội An", "Hồ Gươm"])
+      expect(view.getByText(caption, { exact: true })).toBeTruthy();
+    expect(view.getByRole("img", { name: "Magnet featuring Hồ Gươm" })).toBeTruthy();
+    expect(
+      view.getByRole("img", { name: "Illustrated postcards inspired by Vietnam" }),
+    ).toBeTruthy();
+    expect(view.getByRole("link", { name: /View all products/ })).toHaveAttribute(
+      "href",
+      "/en/products",
+    );
+    expect(view.getByRole("link", { name: /BiBi's chapters/ })).toHaveAttribute(
+      "href",
+      "/en/collections",
+    );
+    const content =
+      container.textContent +
+      JSON.stringify([...container.querySelectorAll("img")].map((image) => image.alt));
+    for (const key of keys) expect(content, key).toContain(en[key]);
+    expect(content).toContain("cà phê sữa đá");
+    expect(content).toContain("Sài Gòn");
+    expect(content).toContain("áo dài");
+  });
+});
+
 describe("English Home copy", () => {
   const en: Record<string, string> = JSON.parse(readFileSync("site/locales/en.json", "utf8"));
   const viCopy: Record<string, string> = JSON.parse(readFileSync("site/locales/vi.json", "utf8"));
