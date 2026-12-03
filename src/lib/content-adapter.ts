@@ -30,11 +30,11 @@ export type SeoProduct = Product & {
 export function toPublicProduct(api: PublicProductShape): SeoProduct {
   const legacy = getProduct(api.slug);
   const imageAlt = localized(api.image_alt, api.name.vi);
-  if (!Object.values(api.image_alt).some((value) => typeof value === "string" && value.trim())) {
-    for (const locale of Object.keys(api.name)) {
-      if (locale !== site.defaultLocale) {
-        (imageAlt as Record<string, string>)[locale] = tx(api.name, locale);
-      }
+  for (const locale of new Set([...Object.keys(api.name), ...Object.keys(api.image_alt)])) {
+    const alt = (api.image_alt as Record<string, string>)[locale];
+    if (locale !== site.defaultLocale && !(typeof alt === "string" && alt.trim())) {
+      (imageAlt as Record<string, string>)[locale] =
+        tx(api.name, locale) || (imageAlt as Record<string, string>)[site.defaultLocale];
     }
   }
   return {

@@ -46,22 +46,44 @@ describe("product display language", () => {
     expect(tx(value, "de")).toBe("Giấy");
     expect(tx(value)).toBe("Giấy");
   });
-  it.each(["", " \n"])(
-    "uses the EN name only when neither image alternative has text: %j",
-    (blank) => {
-      const raw = apiProduct({ image_alt: { vi: blank, en: blank } });
+  it.each(["", " \n"])("uses the EN name when its image alternative is blank: %j", (blank) => {
+    const raw = apiProduct({ image_alt: { vi: blank, en: blank } });
+    const product = toPublicProduct(raw);
+    expect(tx(product.imageAlt!, "en")).toBe("Paper name");
+    expect(product.imageAlt!.vi).toBe(blank || "Tên giấy");
+    expect(raw.image_alt).toEqual({ vi: blank, en: blank });
+    const missingName = toPublicProduct({ ...raw, name: { vi: "Tên giấy", en: "" } });
+    expect(tx(missingName.imageAlt!, "en")).toBe("Tên giấy");
+  });
+  it.each(["", " \n", null, undefined])(
+    "uses the locale name when only its alt is blank: %j",
+    (en) => {
+      const raw = apiProduct({
+        image_alt: { vi: "Ảnh giấy", en } as PublicProductShape["image_alt"],
+      });
       const product = toPublicProduct(raw);
       expect(tx(product.imageAlt!, "en")).toBe("Paper name");
-      expect(product.imageAlt!.vi).toBe(blank || "Tên giấy");
-      expect(raw.image_alt).toEqual({ vi: blank, en: blank });
-      const missingName = toPublicProduct({ ...raw, name: { vi: "Tên giấy", en: "" } });
-      expect(tx(missingName.imageAlt!, "en")).toBe("Tên giấy");
+      expect(product.imageAlt!.vi).toBe("Ảnh giấy");
+      expect(raw.image_alt).toEqual({ vi: "Ảnh giấy", en });
     },
   );
-  it("keeps an authored VI image description ahead of an EN name fallback", () => {
-    const product = toPublicProduct(apiProduct({ image_alt: { vi: "Ảnh giấy", en: "" } }));
-    expect(tx(product.imageAlt!, "en")).toBe("Ảnh giấy");
-    expect(product.imageAlt!.vi).toBe("Ảnh giấy");
+  it("preserves authored locale alternatives and falls back to the default alt if names are absent", () => {
+    const product = toPublicProduct(
+      apiProduct({ image_alt: { vi: "Ảnh giấy", en: " Paper photograph " } }),
+    );
+    expect(product.imageAlt!.en).toBe(" Paper photograph ");
+    expect(
+      toPublicProduct(
+        apiProduct({ name: { vi: "", en: "" }, image_alt: { vi: "Ảnh giấy", en: "" } }),
+      ).imageAlt!.en,
+    ).toBe("Ảnh giấy");
+    const name = { vi: "Tên giấy", en: "Paper name", fr: "Nom du papier" };
+    expect(
+      tx(
+        toPublicProduct(apiProduct({ name, image_alt: { vi: "Ảnh giấy", en: "" } })).imageAlt!,
+        "fr",
+      ),
+    ).toBe("Nom du papier");
   });
   it.each([undefined, null, "", " \n\t"])("falls back per field for absent EN %j", (en) => {
     const value = { vi: "Giấy", en } as Localized;
