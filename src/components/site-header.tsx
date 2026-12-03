@@ -126,7 +126,7 @@ export function SiteHeader() {
             ))}
           </ul>
           <div className="mt-6">
-            <LanguageSwitcher variant="drawer" />
+            <LanguageSwitcher variant="drawer" onDone={() => setOpen(false)} />
           </div>
         </nav>
       )}

@@ -45,6 +45,7 @@ vi.mock("@/components/brand/motion", async (original) => {
   };
 });
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => null,
   Link: ({
     to,
     params,
@@ -441,7 +442,7 @@ describe("English shared chrome", () => {
       "/en/collections",
     );
     expect(within(drawer).getByText("Language")).toBeInTheDocument();
-    expect(within(drawer).getByText("Coming soon")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Coming soon")).toBeNull();
     expect(within(drawer).getByText("English").closest("a,button,[tabindex]")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Close menu" }));
     expect(view.queryByRole("navigation", { name: "Mobile menu" })).toBeNull();
@@ -585,7 +586,7 @@ describe("page copy extraction", () => {
   });
 
   it.each(["header", "drawer"] as const)(
-    "localizes %s choices without activating EN by pointer or keyboard",
+    "localizes enabled %s choices without activation on opening",
     async (variant) => {
       const resources = await loadLocaleResources("vi");
       const instance = await createLocaleCache(async () => ({
@@ -604,13 +605,10 @@ describe("page copy extraction", () => {
       if (variant === "header") await user.click(screen.getByRole("button"));
       const english = screen.getByText("EN_LABEL");
       expect(screen.getByText("VI_LABEL")).toBeTruthy();
-      expect(english.closest("a,button,[tabindex]")).toBeNull();
+      expect(english.closest("button")).not.toBeNull();
       expect(view.container.querySelector("[aria-disabled]")).toBeNull();
-      if (variant === "header") expect(screen.getByText("HEADER_SOON")).toBeTruthy();
-      else expect(screen.getByText(resources["language.soon"])).toBeTruthy();
-      await user.click(english);
-      fireEvent.keyDown(english, { key: "Enter" });
-      fireEvent.keyDown(english, { key: " " });
+      expect(screen.queryByText("HEADER_SOON")).toBeNull();
+      expect(screen.queryByText(resources["language.soon"])).toBeNull();
       expect(window.location.href).toBe(location);
       expect(instance.language).toBe("vi");
       expect(document.activeElement).not.toBe(english);

@@ -330,7 +330,7 @@ test(
         },
       );
       await t.test(
-        "real link clicks and browser Back/Forward restore locale and cached dictionaries; English stays inert",
+        "explicit switching and browser Back/Forward restore locale and cached dictionaries",
         async () => {
           const state = await pageAt("/about");
           const { page } = state;
@@ -341,15 +341,12 @@ test(
           const english = page.getByRole("option", {
             name: new RegExp(messages.vi["language.english"]),
           });
-          assert.equal(await english.locator("a,button").count(), 0);
           await english.hover();
-          await english.click();
-          await page.waitForTimeout(150);
           await committed(page, "vi", "/about");
           assert.deepEqual(localeRequests(state.requests), ["vi"]);
-          await page.mouse.click(10, 500);
-          await navigate(page, "en");
+          await english.press("Enter");
           await committed(page, "en", "/en/about");
+          assert.equal(await page.evaluate(() => localStorage.getItem("site.locale.preference")), "en");
           await page.locator('header nav a[href="/en/contact"]').first().click();
           await committed(page, "en", "/en/contact");
           await page.goBack();

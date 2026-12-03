@@ -16,6 +16,7 @@ import { createLocaleCache } from "@/lib/i18n";
 const instance = await createLocaleCache().get("vi");
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => null,
   Link: ({
     to,
     params,

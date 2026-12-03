@@ -1,14 +1,17 @@
 // src/components/language-switcher.tsx
-// Simple language selector dropdown with flag icons. Vietnamese is active; English is shown as "coming soon".
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check } from "lucide-react";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useRouter } from "@tanstack/react-router";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
+import { switcherHref } from "@/lib/locale-path";
+import { storeLocalePreference } from "@/lib/locale-preference";
 import { availableLocales, site } from "@/platform/site";
 
 export type Language = "vi" | "en";
 
 interface LanguageSwitcherProps {
   variant?: "header" | "drawer";
+  onDone?: () => void;
 }
 
 function VietnamFlag({ className = "size-4" }: { className?: string }) {
@@ -27,33 +30,44 @@ function UkFlag({ className = "size-4" }: { className?: string }) {
   return (
     <svg viewBox="0 0 60 40" className={className} aria-hidden="true">
       <rect width="60" height="40" fill="#012169" />
-      <path
-        d="M0 0 L60 40 M60 0 L0 40"
-        stroke="white"
-        strokeWidth="8"
-        fill="none"
-      />
-      <path
-        d="M0 0 L60 40 M60 0 L0 40"
-        stroke="#C8102E"
-        strokeWidth="5"
-        fill="none"
-      />
+      <path d="M0 0 L60 40 M60 0 L0 40" stroke="white" strokeWidth="8" fill="none" />
+      <path d="M0 0 L60 40 M60 0 L0 40" stroke="#C8102E" strokeWidth="5" fill="none" />
       <path d="M30 0 V40 M0 20 H60" stroke="white" strokeWidth="13" fill="none" />
       <path d="M30 0 V40 M0 20 H60" stroke="#C8102E" strokeWidth="8" fill="none" />
     </svg>
   );
 }
 
-export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) {
+export function LanguageSwitcher({ variant = "header", onDone }: LanguageSwitcherProps) {
   const t = useSiteTranslation();
+  const i18n = useSiteI18n();
+  const router = useRouter({ warn: false });
   const languages = [
-    { code: "vi" as Language, label: t("language.vietnamese"), short: t("language.viShort"), Flag: VietnamFlag },
-    { code: "en" as Language, label: t("language.english"), short: t("language.enShort"), soon: true, Flag: UkFlag },
+    {
+      code: "vi" as Language,
+      label: t("language.vietnamese"),
+      short: t("language.viShort"),
+      Flag: VietnamFlag,
+    },
+    {
+      code: "en" as Language,
+      label: t("language.english"),
+      short: t("language.enShort"),
+      Flag: UkFlag,
+    },
   ].filter((language) => availableLocales.includes(language.code));
   const [open, setOpen] = useState(false);
-  const lang = site.defaultLocale;
+  const lang = i18n.language;
   const containerRef = useRef<HTMLDivElement>(null);
+  const activate = (locale: string) => {
+    storeLocalePreference(locale, site);
+    setOpen(false);
+    onDone?.();
+    if (router)
+      void router.navigate({
+        href: switcherHref(router.history.location.href, locale, router.options.basepath),
+      });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -63,7 +77,17 @@ export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) 
       }
     };
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        containerRef.current?.querySelector("button")?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   const active = languages.find((l) => l.code === lang) ?? languages[0];
@@ -86,10 +110,14 @@ export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) 
             const isActive = l.code === lang;
             const Flag = l.Flag;
             return (
-              <div
+              <Choice
                 key={l.code}
+                active={isActive}
+                activate={() => activate(l.code)}
                 className={`flex items-center justify-between rounded-md px-3 py-2.5 ${
-                  isActive ? "bg-secondary text-foreground" : "text-muted-foreground opacity-60"
+                  isActive
+                    ? "bg-secondary text-foreground"
+                    : "text-muted-foreground w-full text-left"
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -97,12 +125,7 @@ export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) 
                   {isActive && <Check className="size-4" />}
                   <span className="text-sm font-medium">{l.label}</span>
                 </div>
-                {l.soon && (
-                  <span className="rounded-md bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
-                    {t("language.soon")}
-                  </span>
-                )}
-              </div>
+              </Choice>
             );
           })}
         </div>
@@ -131,14 +154,16 @@ export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) 
             const isActive = l.code === lang;
             const Flag = l.Flag;
             return (
-              <div
+              <Choice
                 key={l.code}
+                active={isActive}
+                activate={() => activate(l.code)}
                 role="option"
                 aria-selected={isActive}
                 className={`flex items-center justify-between rounded-md px-3 py-2 text-sm ${
                   isActive
                     ? "bg-secondary font-medium text-foreground"
-                    : "text-muted-foreground opacity-60"
+                    : "text-muted-foreground w-full text-left"
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -146,16 +171,27 @@ export function LanguageSwitcher({ variant = "header" }: LanguageSwitcherProps) 
                   {isActive && <Check className="size-3.5" />}
                   <span>{l.label}</span>
                 </div>
-                {l.soon && (
-                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-tighter text-accent-foreground">
-                    {t("language.headerSoon")}
-                  </span>
-                )}
-              </div>
+              </Choice>
             );
           })}
         </div>
       )}
     </div>
+  );
+}
+
+function Choice({
+  active,
+  activate,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { active: boolean; activate: () => void }) {
+  return active ? (
+    <div {...props} />
+  ) : (
+    <button
+      type="button"
+      {...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}
+      onClick={activate}
+    />
   );
 }

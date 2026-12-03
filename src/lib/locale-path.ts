@@ -92,3 +92,17 @@ export function articleHref(path: string, locale: string): string {
   const blog = /^\/blog(?:\/|$)/.test(defaultHref.split(/[?#]/, 1)[0]);
   return blog ? defaultHref : localizedHref(path, locale);
 }
+
+export function switcherHref(path: string, locale: string, basepath = "/"): string {
+  const base = basepath.replace(/\/$/, "");
+  const appPath =
+    base && (path === base || path.startsWith(`${base}/`)) ? path.slice(base.length) || "/" : path;
+  const mapped = localizedHref(appPath, locale);
+  const unprefixed = localizedHref(appPath, site.defaultLocale);
+  const pathname = unprefixed.split(/[?#]/, 1)[0];
+  if (!isPublicPath(pathname)) {
+    const suffix = appPath.match(/[?#].*$/)?.[0] ?? "";
+    return base + localizedHref("/", locale) + suffix;
+  }
+  return base + mapped;
+}
