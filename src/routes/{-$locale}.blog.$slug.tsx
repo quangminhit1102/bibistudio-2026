@@ -139,7 +139,7 @@ function PostContent() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main lang={post.contentLocale}>
+      <main lang={post.contentLocale !== language ? post.contentLocale : undefined}>
         {/* Cover image full-width */}
         <div className="relative w-full overflow-hidden bg-secondary">
           <div className="mx-auto max-w-[1400px]">

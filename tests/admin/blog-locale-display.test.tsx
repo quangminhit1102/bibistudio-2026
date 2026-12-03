@@ -97,7 +97,7 @@ it("renders mixed EN cards, labels only whole-VI fallbacks and keeps their /en m
   expect(document.documentElement.lang).toBe("en");
   expect(
     main().getByRole("heading", { name: "An English story translated" }).closest("article"),
-  ).toHaveAttribute("lang", "en");
+  ).not.toHaveAttribute("lang");
   expect(fallback).toHaveAttribute("lang", "vi");
   expect(view.container.querySelectorAll("time")[0]).toHaveTextContent("01/02/2020");
   expect(view.container.querySelectorAll("time")[1]).toHaveTextContent("02/01/2020");
@@ -126,21 +126,28 @@ it("renders mixed EN cards, labels only whole-VI fallbacks and keeps their /en m
   await waitFor(() => expect(router.state.location.pathname).toBe("/en/blog/fallback"));
 });
 
-it.each(["translated", "fallback"])(
-  "tags the entire %s article, including hero and cover, while the /en UI stays English",
-  async (slug) => {
+it.each([
+  ["/en/blog/translated", "translated", undefined],
+  ["/en/blog/fallback", "fallback", "vi"],
+  ["/blog/translated", "translated", undefined],
+  ["/blog/fallback", "fallback", undefined],
+])(
+  "uses inherited language or tags the entire fallback article at %s",
+  async (path, slug, language) => {
     const value = { ...post(slug, slug === "translated"), cover_url: "/cover.jpg" };
     vi.mocked(api.findPublicPost).mockResolvedValue({ status: "found", value });
-    const { main, view } = await mount("/en/blog/" + slug);
-    const expected = slug === "translated" ? "en" : "vi";
-    const title = slug === "translated" ? value.title_en! : value.title;
+    const { main, view } = await mount(path!);
+    const english = path!.startsWith("/en/");
+    const title = english && slug === "translated" ? value.title_en! : value.title;
     const heading = main().getByRole("heading", { level: 1, name: title });
-    expect(document.documentElement.lang).toBe("en");
+    expect(document.documentElement.lang).toBe(english ? "en" : "vi");
     const wrapper = view.container.querySelector("main")!;
-    expect(wrapper).toHaveAttribute("lang", expected);
-    expect(heading.closest("[lang]")).toBe(wrapper);
-    expect(main().getByRole("img", { name: title }).closest("[lang]")).toBe(wrapper);
-    expect(view.container.querySelector(".article-body")?.closest("[lang]")).toBe(wrapper);
+    if (language) expect(wrapper).toHaveAttribute("lang", language);
+    else expect(wrapper).not.toHaveAttribute("lang");
+    const languageElement = language ? wrapper : document.documentElement;
+    expect(heading.closest("[lang]")).toBe(languageElement);
+    expect(main().getByRole("img", { name: title }).closest("[lang]")).toBe(languageElement);
+    expect(view.container.querySelector(".article-body")?.closest("[lang]")).toBe(languageElement);
   },
 );
 
@@ -235,8 +242,10 @@ it("uses only legacy VI content when the API is unavailable", async () => {
   else expect(view.container.querySelector(".article-body")).toBeNull();
 });
 
-it("keeps the VI list Vietnamese without language labels", async () => {
-  const { main } = await mount("/blog");
+it("keeps the VI list Vietnamese without redundant language attributes or labels", async () => {
+  const { main, view } = await mount("/blog");
+  expect(document.documentElement.lang).toBe("vi");
+  expect(view.container.querySelectorAll("article[lang]")).toHaveLength(0);
   expect(main().getByRole("heading", { name: "Bài tiếng Việt translated" })).toBeVisible();
   expect(main().queryByText("In Vietnamese")).not.toBeInTheDocument();
   expect(main().queryByText("Bằng tiếng Việt")).not.toBeInTheDocument();

@@ -115,7 +115,7 @@ function BlogIndexContent() {
             {postPage.items.map((post) => (
               <article
                 key={post.slug}
-                lang={post.contentLocale}
+                lang={post.contentLocale !== language ? post.contentLocale : undefined}
                 className="group flex flex-col overflow-hidden border border-border bg-card transition hover:shadow-md"
               >
                 <Link to="/blog/$slug" params={{ slug: post.slug }}>

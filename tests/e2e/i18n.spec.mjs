@@ -884,7 +884,7 @@ test(
             await state.page
               .getByRole("heading", { name: "A translated story", exact: true })
               .waitFor();
-            assert.equal(await state.page.locator("main").getAttribute("lang"), "en");
+            assert.equal(await state.page.locator("main").getAttribute("lang"), null);
             const article = await state.page
               .locator('script[type="application/ld+json"]')
               .evaluateAll((nodes) =>
