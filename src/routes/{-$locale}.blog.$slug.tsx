@@ -24,7 +24,7 @@ export const Route = createFileRoute("/{-$locale}/blog/$slug")({
     return {
       post:
         source.from === "api"
-          ? toPublicPost(source.value, translatorFor(i18nFor(context)))
+          ? toPublicPost(source.value, translatorFor(i18nFor(context)), context.locale)
           : staticPostToView(source.value),
     };
   },
@@ -56,11 +56,11 @@ function PostNotFound() {
   );
 }
 
-function formatDate(iso: string) {
+function formatDate(iso: string, locale: string) {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("vi-VN", {
+  return date.toLocaleDateString(locale === "en" ? "en-US" : "vi-VN", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -181,7 +181,7 @@ function PostContent() {
             {post.date && (
               <>
                 <span>•</span>
-                <time dateTime={post.date}>{formatDate(post.date)}</time>
+                <time dateTime={post.date}>{formatDate(post.date, post.contentLocale)}</time>
               </>
             )}
             {post.readTime && (
@@ -194,7 +194,10 @@ function PostContent() {
         </section>
 
         {/* Content body */}
-        <article className="mx-auto max-w-[880px] px-4 py-10 md:py-14">
+        <article
+          lang={language !== post.contentLocale ? post.contentLocale : undefined}
+          className="mx-auto max-w-[880px] px-4 py-10 md:py-14"
+        >
           {toc.length > 2 && <Toc toc={toc} />}
           {article ? (
             <div className={proseClasses} dangerouslySetInnerHTML={{ __html: article.html }} />

@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `4b1e7ca69c2e362746429bc3b38fb18ea127f1fc`. 1028 rows. **Pending Minh review — not approved.**
+Source base SHA: `68a459265789536eaf2720fd6c6e5d69b23ddffa`. 1029 rows. **Pending Minh review — not approved.**
 
 Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; derived formatting is not duplicated here. Site-owned content rows pair the proposed English fill with captured live Vietnamese sources, including all 11 complete article bodies and 3 categories. They replace duplicate product seed rows, not the seed files. These translations are pending Minh review; this export does not write data or enable publication.
 
@@ -796,6 +796,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | backToTop | Lên đầu trang | Back to top | translated (unreviewed) |
 | site/locales/en.json | blog.back | ← Quay lại Nhật ký | ← Back to the journal | translated (unreviewed) |
 | site/locales/en.json | blog.heading | Nhật ký {siteName} | The {siteName} journal | translated (unreviewed) |
+| site/locales/en.json | blog.inVietnamese | Bằng tiếng Việt | In Vietnamese | translated (unreviewed) |
 | site/locales/en.json | blog.lead | Cảm hứng, mẹo viết tay và những câu chuyện nhỏ xoay quanh sổ tay, scrapbook &amp; phụ kiện journaling. | Inspiration, handwriting tips, and little stories about notebooks, scrapbooks, and journaling accessories. | translated (unreviewed) |
 | site/locales/en.json | blog.metaDescription | Khám phá cảm hứng, hướng dẫn và câu chuyện xoay quanh sổ tay, scrapbook, bút và phụ kiện journaling tại {siteName}. | Find inspiration, guides, and stories about notebooks, scrapbooks, pens, and journaling accessories from {siteName}. | translated (unreviewed) |
 | site/locales/en.json | blog.metaTitle | Nhật ký{siteTitleSuffix} | Journal{siteTitleSuffix} | translated (unreviewed) |

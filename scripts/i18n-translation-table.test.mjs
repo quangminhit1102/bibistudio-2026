@@ -131,7 +131,15 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
   assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 55);
   assert.equal(rows.filter((row) => row.key.startsWith("posts/")).length, 11 * 5);
   assert.equal(rows.filter((row) => row.key.startsWith("categories/")).length, 3);
-  assert.equal(rows.length, 1028);
+  assert.equal(rows.length, 1029);
+  assert.ok(
+    rows.some(
+      (row) =>
+        row.key === "blog.inVietnamese" &&
+        row.vi === "Bằng tiếng Việt" &&
+        row.en === "In Vietnamese",
+    ),
+  );
   assert.equal(rows.filter((row) => row.status.startsWith("derived-seo")).length, 168);
   assert.equal(rows.filter((row) => row.status === "factual-unknown").length, 148);
   assert.ok(rows.some((row) => row.en === "Everyday life" && row.vi === "Đời thường"));

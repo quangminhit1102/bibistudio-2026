@@ -1,4 +1,6 @@
-import type { PublicPostSummary, PublicProductShape } from "./content-api";
+import type { PublicPostShape, PublicPostSummary, PublicProductShape } from "./content-api";
+import { postLocaleReady } from "../../backend/src/seo/content-readiness";
+import { visibleText } from "../../backend/src/seo/rich-content-readiness";
 import { getBlogPost, type ContentBlock } from "@/data/blog";
 import { getProduct, tx } from "@/data/catalogue";
 import type { Product } from "@/data/catalogue";
@@ -68,6 +70,8 @@ export function toPublicProduct(api: PublicProductShape): SeoProduct {
 // (with Vite-bundled images); API posts carry the raw `html-v1` envelope string that the
 // article body sanitizes at render time.
 export type PostView = {
+  enContentAvailable: boolean;
+  contentLocale: string;
   slug: string;
   title: string;
   excerpt: string;
@@ -84,23 +88,33 @@ export type PostView = {
 
 // The list endpoint sends summaries without the article body; only the detail has `content`.
 export function toPublicPost(
-  api: PublicPostSummary & { content?: string },
+  api: PublicPostSummary & Partial<Pick<PublicPostShape, "content" | "content_en">>,
   translate: Translate,
+  locale = site.defaultLocale,
 ): PostView {
   const legacy = getBlogPost(api.slug);
+  const enContentAvailable =
+    api.en_content_available === true &&
+    visibleText(api.title_en) &&
+    (!Object.hasOwn(api, "content") || postLocaleReady(api, "en"));
+  const english = locale === "en" && enContentAvailable;
   return {
+    enContentAvailable,
+    contentLocale: english ? "en" : site.defaultLocale,
     slug: api.slug,
-    title: api.title,
-    excerpt: api.excerpt ?? "",
-    category: api.category_name ?? translate("nav.journal"),
+    title: english ? api.title_en! : api.title,
+    excerpt: (english ? (visibleText(api.excerpt_en) ? api.excerpt_en : "") : api.excerpt) ?? "",
+    category:
+      (english && api.category_name_en?.trim() ? api.category_name_en : api.category_name) ??
+      translate("nav.journal"),
     author: api.author_name ?? site.name,
     authorType: api.author_name ? "Person" : "Organization",
     date: api.publish_at ?? "",
     readTime: api.read_time ?? "",
     coverImage: legacy ? legacy.coverImage : (api.cover_url ?? ""),
-    seoTitle: api.seo_title,
-    seoDescription: api.seo_description,
-    content: { kind: "html", html: api.content ?? "" },
+    seoTitle: (english ? api.seo_title_en : api.seo_title) ?? "",
+    seoDescription: (english ? api.seo_description_en : api.seo_description) ?? "",
+    content: { kind: "html", html: (english ? api.content_en : api.content) ?? "" },
   };
 }
 
@@ -116,6 +130,8 @@ export function staticPostToView(post: {
   content: ContentBlock[];
 }): PostView {
   return {
+    enContentAvailable: false,
+    contentLocale: site.defaultLocale,
     slug: post.slug,
     title: post.title,
     excerpt: post.excerpt,

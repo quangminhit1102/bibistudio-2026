@@ -52,7 +52,9 @@ const placeholders = (value: string) =>
 
 describe("completed site dictionaries", () => {
   it("assigns every one of the 253 original keys to exactly one reviewed batch", () => {
-    const keys = Object.keys(vi);
+    const { "blog.inVietnamese": fallbackLabel, ...original } = vi;
+    expect(fallbackLabel).toBe("Bằng tiếng Việt");
+    const keys = Object.keys(original);
     expect(keys).toHaveLength(253);
     const owned = groups.map((group) =>
       keys.filter((key) =>

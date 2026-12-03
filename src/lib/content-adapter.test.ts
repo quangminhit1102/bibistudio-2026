@@ -1,8 +1,108 @@
 import { describe, expect, it } from "vitest";
 import { tx, type Localized } from "@/data/catalogue";
-import { toPublicProduct } from "./content-adapter";
-import type { PublicProductShape } from "./content-api";
+import { staticPostToView, toPublicPost, toPublicProduct } from "./content-adapter";
+import type { PublicPostShape, PublicProductShape } from "./content-api";
+import type { Translate } from "./messages";
 import { attributeValue } from "./catalogue-attributes";
+
+const translate = ((key: string) => key) as Translate;
+const postFixture = (patch: Partial<PublicPostShape> = {}): PublicPostShape => ({
+  slug: "locale-display",
+  title: "Bài tiếng Việt",
+  excerpt: "Tóm tắt VI",
+  content: JSON.stringify({ format: "html-v1", html: "<p>Nội dung VI</p>" }),
+  category_name: "Cảm hứng",
+  author_name: "Tác giả",
+  publish_at: "2020-01-02T00:00:00Z",
+  read_time: "",
+  cover_url: "",
+  seo_title: "SEO VI",
+  seo_description: "Mô tả VI",
+  title_en: "An English story",
+  excerpt_en: "English summary",
+  content_en: JSON.stringify({
+    format: "html-v1",
+    html: "<h2>English story</h2><p>English body</p>",
+  }),
+  category_name_en: "Inspiration",
+  seo_title_en: "English SEO",
+  seo_description_en: "English description",
+  en_content_available: true,
+  ...patch,
+});
+
+describe("post display language", () => {
+  it("selects whole English content for ready details and body-free summaries without mutating the API", () => {
+    const raw = postFixture(),
+      original = structuredClone(raw);
+    expect(toPublicPost(raw, translate, "en")).toMatchObject({
+      title: raw.title_en,
+      excerpt: raw.excerpt_en,
+      category: "Inspiration",
+      contentLocale: "en",
+      enContentAvailable: true,
+      content: { kind: "html", html: raw.content_en },
+    });
+    const { content: _vi, content_en: _en, ...summary } = raw;
+    expect(toPublicPost(summary, translate, "en")).toMatchObject({
+      title: raw.title_en,
+      contentLocale: "en",
+      enContentAvailable: true,
+    });
+    expect(raw).toEqual(original);
+    expect(toPublicPost(raw, translate, "vi")).toMatchObject({
+      title: raw.title,
+      excerpt: raw.excerpt,
+      category: raw.category_name,
+      contentLocale: "vi",
+      enContentAvailable: true,
+      content: { html: raw.content },
+    });
+  });
+  it.each([
+    { en_content_available: false },
+    { title_en: "\u200b" },
+    { content_en: "" },
+    { content_en: JSON.stringify({ format: "html-v1", html: "<p>&ensp;</p>" }) },
+  ])("falls back as a whole on partial/unready English (%j)", (patch) => {
+    const raw = postFixture(patch);
+    expect(toPublicPost(raw, translate, "en")).toMatchObject({
+      title: raw.title,
+      excerpt: raw.excerpt,
+      category: raw.category_name,
+      contentLocale: "vi",
+      enContentAvailable: false,
+      content: { html: raw.content },
+    });
+  });
+  it.each(["", " \n", "\u200b"])(
+    "does not mix VI excerpts into English when blank (%j), while optional category names fall back",
+    (excerpt_en) => {
+      expect(
+        toPublicPost(postFixture({ excerpt_en, category_name_en: " " }), translate, "en"),
+      ).toMatchObject({ excerpt: "", category: "Cảm hứng", contentLocale: "en" });
+    },
+  );
+  it("keeps static fallback Vietnamese and unready", () => {
+    expect(
+      staticPostToView({
+        slug: "legacy",
+        title: "Bài tiếng Việt",
+        excerpt: "",
+        category: "",
+        author: "",
+        date: "",
+        readTime: "",
+        coverImage: "",
+        content: [{ type: "paragraph", text: "Nội dung" }],
+      }),
+    ).toMatchObject({
+      title: "Bài tiếng Việt",
+      contentLocale: "vi",
+      enContentAvailable: false,
+    });
+  });
+});
 
 const apiProduct = (patch: Partial<PublicProductShape> = {}): PublicProductShape => ({
   slug: "paper-example",

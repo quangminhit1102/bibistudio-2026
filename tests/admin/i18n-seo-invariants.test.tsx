@@ -151,7 +151,10 @@ describe("immutable PR2 Vietnamese SEO control", () => {
     },
   );
   it("checks the current default site snapshot, not frozen site inputs", () => {
-    expect(currentSite).toEqual(baseline.site);
+    expect(currentSite).toEqual({
+      ...baseline.site,
+      messages: { ...baseline.site.messages, "blog.inVietnamese": "Bằng tiếng Việt" },
+    });
   });
 
   it("retains the merged-main identity rather than a refreshed candidate snapshot", () => {

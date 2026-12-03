@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "sourceSha": "4b1e7ca69c2e362746429bc3b38fb18ea127f1fc",
+  "sourceSha": "68a459265789536eaf2720fd6c6e5d69b23ddffa",
   "approval": "pending Minh review",
-  "rows": 1028,
+  "rows": 1029,
   "bySource": {
     "backend/content-seed.json": 39,
     "site/catalogue.config.ts": 31,
     "site/content-translations.en.json": 650,
-    "site/locales/en.json": 253,
+    "site/locales/en.json": 254,
     "site/site.config.ts": 55
   },
   "byStatus": {
@@ -20,11 +20,11 @@
     "intentionally-vi-only (legal document identity)": 2,
     "same-as-vi (verify shared name/text)": 39,
     "shared-literal": 49,
-    "translated (unreviewed)": 548
+    "translated (unreviewed)": 549
   },
   "sourceFiles": {
-    "site/locales/vi.json": "e375312ffda509336563e07d218f24b4c9f35e90049b1af18041dca75a925c69",
-    "site/locales/en.json": "dc6b0a84ece5aaa21f5e39f02bb793df4bb88325ae9f3e1b6c34a6d947d59ee6",
+    "site/locales/vi.json": "c57c006cb409a10274ea68f18156c53801fe19e2af703e7aca1b44d78352b8fa",
+    "site/locales/en.json": "05dc6bf4db76198affe429d6319c754f107f572375bf0d857af6e9e4fe08a956",
     "site/catalogue.config.ts": "f04417cb995973cac95365a5e3390c701bb3a390bb41a7d470e910c1d531365a",
     "site/site.config.ts": "cd6b58975ad44e2c5994d3c7af764d74c2eaf78d630f8a1810d3e271c10a9ec4",
     "src/data/catalogue.ts": "eda92859b7a2551f27c3fa0648c547d553d3ce68c73b93cc3c93687cb7a32617",
@@ -41,7 +41,7 @@
     "src/features/admin/content/rich-content.ts": "6d9ce121ada3947e82e992dc662bcfddabf2c8f143f62301e329db5bcfdfce1c"
   },
   "outputs": {
-    "translations.md": "1fdc76c4d7c81910c3b1c7266507560ab0df3a79f83bb5c991f15dc8074dd037",
-    "translations.csv": "77cb3f086892d3d0b3a6acd4cea83803836a0ecfb1248729e25e9a767948eb0c"
+    "translations.md": "c951d7d7e1181aab00cbfab86f1929e21bc8e5534251a437105bbdaba857cf43",
+    "translations.csv": "aeb3bd3a8984e1ef00cd2b550eacb4017a0c4233c6742de5d4c4f718b997e77e"
   }
 }
