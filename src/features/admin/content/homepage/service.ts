@@ -7,6 +7,50 @@ import type {
   HeroStatus,
 } from "../../../../../backend/src/homepage/contracts";
 import type { ListResult } from "../../services/contracts";
+import type { HeroImage } from "../../../../../backend/src/homepage/contracts";
+export async function resolveHeroImage(
+  reference: string,
+  http: AdminHttpClient,
+): Promise<HeroImage> {
+  const url = reference.startsWith("/") ? reference : "/api/media/" + encodeURIComponent(reference);
+  if (!reference.startsWith("/")) {
+    const result = await http.request<{
+      items: { id: string; width: number; height: number; mime: string }[];
+    }>("/api/media");
+    const asset = result.items.find((item) => item.id === reference);
+    if (asset && asset.width > 0 && asset.height > 0)
+      return { url, width: asset.width, height: asset.height, mime: asset.mime };
+  }
+  return new Promise((resolve, reject) => {
+    const image = new Image(),
+      timer = setTimeout(() => {
+        image.onload = null;
+        image.onerror = null;
+        reject(new Error("Không đọc được ảnh. Vui lòng chọn lại."));
+      }, 10000);
+    image.onload = () => {
+      clearTimeout(timer);
+      if (!image.naturalWidth || !image.naturalHeight)
+        reject(new Error("Kích thước ảnh không hợp lệ."));
+      else
+        resolve({
+          url,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          mime: /\.png$/i.test(url)
+            ? "image/png"
+            : /\.webp$/i.test(url)
+              ? "image/webp"
+              : "image/jpeg",
+        });
+    };
+    image.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("Không đọc được ảnh. Vui lòng chọn lại."));
+    };
+    image.src = url;
+  });
+}
 export const HOME_HERO_BLOCK_ID = "00000000-0000-4000-8000-000000000001";
 export interface SlideQuery {
   blockId: string;

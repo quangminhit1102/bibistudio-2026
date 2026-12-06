@@ -252,7 +252,15 @@ export function HeroList({
         );
       },
     },
-    { accessorKey: "title", header: "Tiêu đề" },
+    {
+      accessorKey: "title",
+      header: "Tiêu đề",
+      cell: ({ row }) => (
+        <a href={"/admin/homepage/hero/" + encodeURIComponent(row.original.id) + "/edit"}>
+          {row.original.title}
+        </a>
+      ),
+    },
     { id: "status", header: "Trạng thái", cell: ({ row }) => labels[status(row.original)] },
     {
       accessorKey: "publishAt",
@@ -344,7 +352,17 @@ export function HeroList({
     return <p role="alert">Hero Slider cần kết nối API máy chủ; không lưu trong trình duyệt.</p>;
   return (
     <>
-      <PageTitle title="Hero Slider" description="Quản lý các trang chiếu trên trang chủ." />
+      <PageTitle
+        title="Hero Slider"
+        description="Quản lý các trang chiếu trên trang chủ."
+        actions={
+          create && (
+            <a className="a-btn a-btn-primary a-btn-md" href="/admin/homepage/hero/create">
+              Thêm trang chiếu
+            </a>
+          )
+        }
+      />
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       <div className="a-toolbar">
         <label>
