@@ -30,11 +30,11 @@ VI route/state matrix. `localeProvenance.routeLocale` records this selection;
 the browser stays `vi-VN` in a fresh context. English capture is layout evidence,
 not a VI pixel comparison or approval of blog translation/publication.
 
-The owner-approved content Task 11 transport declaration is `docs/i18n-transport-assets.json`.
+The current owner-approved transport declaration is `docs/i18n-transport-assets.json`.
 Pass `compare --approved-pr3 true --pr3-publication published
 --transport-declaration docs/i18n-transport-assets.json` along with the original
 capture/identity/error-control arguments. Its canonical digest is pinned in the
-comparator: it authorizes only the observed original-main and `eb9142769c2715f627f4dae205f7be745198e624` producer
+comparator: it authorizes only the observed original-main and `5041c86ea5107f09182d9f7f62a62f595f3db822` producer
 pair, not future builds. Both release and Vite manifests, source SHAs and every
 referenced producer file are verified before comparison. Full raw transport-tag
 sequences (after exact origin-to-path replacement only) must match each declared
@@ -87,6 +87,49 @@ The translation table is informational, not a merge gate: Minh delegated merge
 authority on 2026-12-03 21:32 (“tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”).
 This is not a claim of copy review or deployment approval; ask Minh before deploying.
 Functional or visual evidence does not replace that confirmation.
+
+## Homepage Hero Task 14 transport reapproval
+
+Under Minh's delegated authority, the owner explicitly approved the intentional
+hero home-route transport changes after the control-clearance and center media
+reservation fixes. This supersedes the historical content Task 11 producer pair
+above, not its strict comparison rules. The clean, frozen producer is
+`5041c86ea5107f09182d9f7f62a62f595f3db822`:
+
+- Release manifest SHA-256: `33fcd353a8b49032ee7e05d37072febd0f0cc94f4d84f1d62d91654ada8b77ff`.
+- Vite manifest SHA-256: `9d9d156bcd26836fc594f2e9a3678e3dd1dfa80fd426b9c0ea385a7b18fd68e8`.
+- Canonical declaration digest: `73726dcb28a0fba6a4224a2fde46c2c02856251b407e83197a4e473c2229a5a9`.
+- Exact producer inventory: 74 referenced files, with per-file hashes and all 62
+  ordered head/client-head arrays across the 31 captured states.
+
+The five additional tags, where observed, are explicitly covered:
+
+```html
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/use-site-translation-Css9qIZt.js">
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/hero-content-D2xDYEHv.js">
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/hero-links-ASKhIK6i.js">
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/motion-Bw4oo7VW.js">
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/registry-ifzGF7q0.js">
+```
+
+The approval also covers the observed JS and stylesheet filename/byte bindings.
+Removing only these five authorized logical tags from the new sequences leaves
+the prior ordered logical sequences unchanged: no other attribute, order or
+transport-shape changes are approved. All 31 DOM/decoded-pixel/geometry triples
+are identical to the approved PR #30 producer; the 3,641 original-baseline pixels
+are exactly the previously approved differences. Semantic heads are unchanged.
+
+Evidence is retained under `/home/ubuntu/repos/hero-slider-evidence/final-owner/`,
+including `receipt.json`, `transport-review/observations.json` and the unchanged
+clean package. The official approved comparison is retained separately under
+`/home/ubuntu/repos/hero-slider-evidence/final-owner-approved/` and documented in
+[the final report](superpowers/reports/2026-12-06-hero-final.md).
+
+Only the exact declaration and its pinned digest change. Frozen fixtures and all
+comparator rules remain untouched; preserve the negative mutation tests. Do not
+rebuild or replace this producer in the approval/report commit. Hero chunks stay
+eager/modulepreloaded. Future producers still require fresh explicit approval.
+This is neither performance calibration acceptance nor deployment approval.
 
 ## PR 2 final acceptance
 
