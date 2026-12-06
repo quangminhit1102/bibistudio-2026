@@ -3,6 +3,54 @@ import { createAdminStore } from "../../src/features/admin/demo/store";
 import { ensureDataset } from "../../src/features/admin/demo/registry";
 import { createEntityService } from "../../src/features/admin/services/entity-service";
 import { readRichContent, writeRichContent } from "../../src/features/admin/content/rich-content";
+it.each(["content", "contentEn"] as const)(
+  "retains an unchanged excessive %s during metadata edits and permits source repair",
+  async (field) => {
+    const store = createAdminStore("repair-post-" + crypto.randomUUID());
+    try {
+      await ensureDataset(store, "posts");
+      const post = (await store.list("posts"))[0];
+      const raw = JSON.stringify({
+        format: "html-v1",
+        html: "<b>".repeat(41) + "Giữ nguyên<script>bad()</script>",
+      });
+      await store.transaction(["posts"], async (tx) => {
+        await tx.put("posts", { ...post, [field]: raw });
+      });
+      const service = createEntityService(store, "posts", () => ({
+        userId: "user-1",
+        roleId: "super-admin",
+      }));
+      const updated = await service.update(post.id, { title: "Sửa tiêu đề" }, post.revision);
+      expect(updated[field]).toBe(raw);
+      expect(updated.title).toBe("Sửa tiêu đề");
+      await expect(
+        service.update(
+          post.id,
+          { [field]: JSON.stringify({ format: "html-v1", html: "<i>".repeat(42) }) },
+          updated.revision,
+        ),
+      ).rejects.toMatchObject({
+        code: "validation",
+        message: expect.stringContaining("Nội dung quá phức tạp"),
+      });
+      expect((await store.get("posts", post.id))?.[field]).toBe(raw);
+      const repaired = await service.update(
+        post.id,
+        {
+          [field]: JSON.stringify({
+            format: "html-v1",
+            html: "<p>Đã sửa<script>bad()</script></p>",
+          }),
+        },
+        updated.revision,
+      );
+      expect(readRichContent(repaired[field]!)).toBe("<p>Đã sửa</p>");
+    } finally {
+      await store.destroy();
+    }
+  },
+);
 it.each(["content", "contentEn"])(
   "refuses a complex %s update without overwriting either stored body",
   async (field) => {

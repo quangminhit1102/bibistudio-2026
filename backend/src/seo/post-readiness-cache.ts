@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { postLocaleReady } from "./content-readiness";
 
-type PostInput = { id?: unknown; revision?: unknown; title_en?: unknown; content_en?: unknown };
+type PostInput = { id?: unknown; title_en?: unknown; content_en?: unknown };
 
 export function createPostReadinessCache(
   check: (row: PostInput) => boolean = (row) => postLocaleReady(row, "en"),
@@ -16,7 +16,7 @@ export function createPostReadinessCache(
     )
       return check(row);
     const fingerprint = createHash("sha256")
-      .update(`${row.revision ?? ""}:${row.title_en.length}:`)
+      .update(`${row.title_en.length}:`)
       .update(row.title_en)
       .update(row.content_en)
       .digest("hex");

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-test("bounded readiness memo reuses unchanged rows and invalidates on actual content, title or revision", async () => {
+test("bounded readiness memo ignores revision and invalidates on actual content or title", async () => {
   const { createPostReadinessCache } = await import("../dist/seo/post-readiness-cache.js");
   let calls = 0;
   const ready = createPostReadinessCache((row) => {
@@ -12,6 +12,9 @@ test("bounded readiness memo reuses unchanged rows and invalidates on actual con
   assert.equal(ready(row), true);
   assert.equal(ready({ ...row }), true);
   assert.equal(calls, 1);
+  assert.equal(ready({ ...row, revision: 2 }), true);
+  assert.equal(ready({ id: row.id, title_en: row.title_en, content_en: row.content_en }), true);
+  assert.equal(calls, 1, "sitemap and public-service row shapes share one fingerprint");
   assert.equal(ready({ ...row, content_en: "empty" }), false);
   assert.equal(calls, 2);
   ready({ ...row, revision: 2 });

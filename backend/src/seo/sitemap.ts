@@ -124,7 +124,7 @@ export async function* iterateSitemapEntries(
       "article",
       "status='published' AND (publish_at IS NULL OR publish_at <= ?)",
       [now],
-      ",title_en,content_en,revision",
+      ",title_en,content_en",
     ],
   ] as const) {
     let cursor = "";
@@ -147,7 +147,6 @@ export async function* iterateSitemapEntries(
               : kind === "article"
                 ? cachedPostLocaleReady(pool, {
                     id: row.id,
-                    revision: row.revision,
                     title_en: row.title_en,
                     content_en: row.content_en,
                   })

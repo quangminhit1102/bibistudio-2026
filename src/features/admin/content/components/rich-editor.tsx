@@ -42,6 +42,7 @@ export default function RichEditor({
   const latest = useRef(value);
   latest.current = value;
   const [html, setHtml] = useState<string | null>(null);
+  const [source, setSource] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [complexityError, setComplexityError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -72,12 +73,15 @@ export default function RichEditor({
     setReady(false);
     setError("");
     setHtml(null);
+    setSource(null);
     setComplexityError(false);
     if (!richContentWithinLimits(latest.current)) {
-      setError(complexityMessage);
-      setHtml("");
+      setSource((JSON.parse(latest.current) as { html: string }).html);
+      setReady(true);
+      readyCallback.current?.(true);
       return () => {
         active.current = false;
+        readyCallback.current?.(false);
       };
     }
     let current = true;
@@ -161,7 +165,26 @@ export default function RichEditor({
           </Button>
         </div>
       )}
-      {html === null ? (
+      {source !== null ? (
+        <>
+          <p role="alert">
+            Nội dung quá phức tạp để mở trình soạn thảo. Sửa mã HTML bên dưới, hoặc giữ nguyên nội
+            dung để lưu các trường khác.
+          </p>
+          <textarea
+            className="a-textarea"
+            rows={16}
+            aria-label={`${label} (mã HTML)`}
+            disabled={disabled}
+            value={source}
+            onChange={(event) => {
+              const html = event.target.value;
+              setSource(html);
+              onChange(JSON.stringify({ format: "html-v1", html }));
+            }}
+          />
+        </>
+      ) : html === null ? (
         <Skeleton rows={5} />
       ) : (
         !error && (

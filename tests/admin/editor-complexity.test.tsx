@@ -61,15 +61,33 @@ it("cancels an excessive paste before it can replace selected stored content wit
   expect(screen.getByRole("alert")).toHaveTextContent("Nội dung quá phức tạp");
 });
 
-it("loading an excessive stored body keeps its raw value and blocks parser initialization", async () => {
+it("loading an excessive stored body offers ready source repair without parsing or changing stored bytes", async () => {
   const changed = vi.fn();
+  const ready = vi.fn();
   const parser = vi.spyOn(DOMPurify, "sanitize");
-  render(<RichEditor value={raw} onChange={changed} />);
+  render(<RichEditor value={raw} onChange={changed} onReadyChange={ready} />);
   expect(await screen.findByRole("alert")).toHaveTextContent("Nội dung quá phức tạp");
   expect(screen.queryByLabelText("editor")).toBeNull();
   expect(changed).not.toHaveBeenCalled();
   expect(parser).not.toHaveBeenCalled();
+  const source = screen.getByRole("textbox", { name: "Nội dung bài viết (mã HTML)" });
+  expect(source).toHaveValue(html);
+  expect(ready).toHaveBeenLastCalledWith(true);
+  fireEvent.change(source, { target: { value: "<p>Sửa lại<script>bad()</script></p>" } });
+  expect(changed).toHaveBeenLastCalledWith(
+    JSON.stringify({ format: "html-v1", html: "<p>Sửa lại<script>bad()</script></p>" }),
+  );
+  expect(parser).not.toHaveBeenCalled();
+  fireEvent.change(source, { target: { value: "" } });
+  expect(changed).toHaveBeenLastCalledWith(JSON.stringify({ format: "html-v1", html: "" }));
   parser.mockRestore();
+});
+
+it("keeps the source repair control disabled while writes are blocked", async () => {
+  render(<RichEditor value={raw} onChange={vi.fn()} disabled />);
+  expect(
+    await screen.findByRole("textbox", { name: "Nội dung bài viết (mã HTML)" }),
+  ).toBeDisabled();
 });
 
 it("typing an over-limit draft preserves it for validation, and reducing it allows editing again", async () => {

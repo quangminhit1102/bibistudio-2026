@@ -35,6 +35,25 @@ const catalogue = z
     seoDescription: z.string().max(320),
   })
   .passthrough();
+const postBodies = (before?: AdminModels["posts"]) => ({
+  content: z
+    .string()
+    .refine(
+      (value) => value === before?.content || richContentWithinLimits(value),
+      complexityMessage,
+    ),
+  contentEn: z
+    .string()
+    .refine(
+      (value) => new TextEncoder().encode(value).length <= 0xffffffff,
+      "Nội dung tiếng Anh quá dài",
+    )
+    .refine(
+      (value) => value === before?.contentEn || richContentWithinLimits(value),
+      complexityMessage,
+    )
+    .optional(),
+});
 export const schemas = {
   customers: z
     .object({
@@ -131,19 +150,11 @@ export const schemas = {
           "Tóm tắt tiếng Anh quá dài",
         )
         .optional(),
-      contentEn: z
-        .string()
-        .refine(
-          (value) => new TextEncoder().encode(value).length <= 0xffffffff,
-          "Nội dung tiếng Anh quá dài",
-        )
-        .refine(richContentWithinLimits, complexityMessage)
-        .optional(),
+      ...postBodies(),
       seoTitleEn: z.string().max(100).optional(),
       seoDescriptionEn: z.string().max(320).optional(),
       slug: name,
       excerpt: z.string().max(1000),
-      content: z.string().refine(richContentWithinLimits, complexityMessage),
       authorId: name,
       categoryId: z.string(),
       status: z.enum(["draft", "published"]),
@@ -162,7 +173,10 @@ export async function validateRecord<K extends EntityKey>(
   tx: AdminTransaction,
   old?: AdminModels[K],
 ) {
-  const schema = schemas[entity as keyof typeof schemas];
+  const schema =
+    entity === "posts" && old
+      ? schemas.posts.extend(postBodies(old as AdminModels["posts"]))
+      : schemas[entity as keyof typeof schemas];
   if (schema) {
     const result = schema.safeParse(row);
     if (!result.success)
@@ -254,11 +268,16 @@ export async function validateRecord<K extends EntityKey>(
       throw new ServiceError("validation", "Tác giả bài viết không tồn tại.");
     if (p.categoryId && (await tx.get("categories", p.categoryId))?.kind !== "content")
       throw new ServiceError("validation", "Chuyên mục không tồn tại.");
-    p.content = writeRichContent(readRichContent(p.content));
-    if (p.contentEn) p.contentEn = writeRichContent(readRichContent(p.contentEn));
+    const before = old as AdminModels["posts"] | undefined;
+    const retained = (field: "content" | "contentEn") =>
+      before && p[field] === before[field] && !richContentWithinLimits(p[field] ?? "");
+    const retainContent = retained("content");
+    const retainEnglish = retained("contentEn");
+    if (!retainContent) p.content = writeRichContent(readRichContent(p.content));
+    if (!retainEnglish && p.contentEn) p.contentEn = writeRichContent(readRichContent(p.contentEn));
     for (const id of [
-      ...documentMediaIds(p.content),
-      ...documentMediaIds(p.contentEn ?? ""),
+      ...(retainContent ? [] : documentMediaIds(p.content)),
+      ...(retainEnglish ? [] : documentMediaIds(p.contentEn ?? "")),
       ...(p.imageId ? [p.imageId] : []),
     ])
       if (!(await tx.get("media", id)))

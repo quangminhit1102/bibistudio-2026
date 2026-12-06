@@ -160,6 +160,30 @@ test("admin English inputs remain optional, strict, bounded and cannot replace r
       .status,
     400,
   );
+  const excessive = JSON.stringify({ format: "html-v1", html: "<b>".repeat(41) + "Giữ nguyên" });
+  await f.pool.query("UPDATE posts SET content=?,content_en=? WHERE id=?", [
+    excessive,
+    excessive,
+    post.id,
+  ]);
+  const metadataResponse = await write(`/posts/${post.id}`, "PUT", {
+    revision: post.revision,
+    title: "Sửa tiêu đề",
+  });
+  assert.equal(metadataResponse.status, 200);
+  const metadata = await metadataResponse.json();
+  assert.equal(metadata.content, excessive);
+  assert.equal(metadata.contentEn, excessive);
+  const fixed = JSON.stringify({ format: "html-v1", html: "<p>Đã sửa nội dung</p>" });
+  const repairResponse = await write(`/posts/${post.id}`, "PUT", {
+    revision: metadata.revision,
+    content: fixed,
+    contentEn: fixed,
+  });
+  assert.equal(repairResponse.status, 200);
+  const repaired = await repairResponse.json();
+  assert.equal(repaired.content, fixed);
+  assert.equal(repaired.contentEn, fixed);
 });
 
 test("content admin API requires auth, serves authorized lists and 404s unknown ids", async (t) => {
