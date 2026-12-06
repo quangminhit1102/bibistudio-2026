@@ -34,6 +34,20 @@ test("metadata lookup by bounded ids reaches older-than-200 images without expos
   assert(!JSON.stringify(filtered).includes("private-hidden"));
   assert.equal((await fetch(f.base + "/api/media?ids=invalid", { headers })).status, 400);
   assert.equal((await fetch(f.base + "/api/media?ids=" + id)).status, 401);
+  const ids = Array.from(
+    { length: 151 },
+    (_, i) => "10000000-0000-4000-8000-" + String(i).padStart(12, "0"),
+  );
+  assert.equal(
+    (await fetch(f.base + "/api/media?ids=" + ids.slice(0, 150).join(","), { headers })).status,
+    200,
+  );
+  assert.equal((await fetch(f.base + "/api/media?ids=" + ids.join(","), { headers })).status, 400);
+  const forbidden = await fetch(f.base + "/api/media?ids=" + id, {
+    headers: { Authorization: `Bearer ${f.user.accessToken}` },
+  });
+  assert.equal(forbidden.status, 403);
+  assert(!JSON.stringify(await forbidden.json()).includes(id));
 });
 
 test("profile avatar HTTP policy still rejects WebP", async (t) => {

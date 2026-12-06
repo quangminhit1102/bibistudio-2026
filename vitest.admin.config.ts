@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { siteLocalesPlugin } from "./scripts/site-locales-plugin.mjs";
+process.env.TZ = "Asia/Ho_Chi_Minh";
 const siteDir = process.env.SITE_DIR ?? "site";
 export default defineConfig({
   plugins: [siteLocalesPlugin({ siteDir }), react()],

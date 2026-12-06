@@ -11,7 +11,6 @@ Options -Indexes
   RewriteRule ^ _bibi/index.html [L]
 </IfModule>
 <IfModule mod_headers.c>
-  Header always set X-Frame-Options "SAMEORIGIN" "expr=%{THE_REQUEST} =~ m#^[A-Z]+[ ]/+admin(?:[/? ]|$)#"
   <FilesMatch "\.(?:html|json)$">
     Header set Cache-Control "no-store"
   </FilesMatch>

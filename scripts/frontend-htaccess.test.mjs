@@ -9,7 +9,8 @@ const header = (name) =>
   template.match(new RegExp(`^\\s*Header set ${name} "([^"]*)"\\s*$`, "m"))?.[1];
 
 test("admin frame policy permits only same-origin without changing public pages", async () => {
-  for (const source of [template, await readFile(join(root, "public/.htaccess"), "utf8")]) {
+  assert.doesNotMatch(template, /X-Frame-Options/);
+  for (const source of [await readFile(join(root, "public/.htaccess"), "utf8")]) {
     const line = source.split("\n").find((line) => line.includes("X-Frame-Options"));
     assert(line);
     assert.match(line, /Header always set X-Frame-Options "SAMEORIGIN" "expr=%\{THE_REQUEST\}/);
