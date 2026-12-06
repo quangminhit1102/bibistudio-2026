@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile, mkdtemp, rm, symlink } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { pngImage, jpegImage } from "./helpers/avatar-images.mjs";
@@ -18,7 +19,7 @@ import { HOME_HERO_BLOCK_ID as blockId, heroDefaults } from "../dist/homepage/de
 async function fixture(t) {
   const f = await createAuthFixture(t, { visitorHistory: false });
   await migrateContent(f.pool, resolve("backend/content-migrations"));
-  const root = await mkdtemp(resolve(".superpowers/hero-public-"));
+  const root = await mkdtemp(join(tmpdir(), "hero-public-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "catalogue"));
   await writeFile(join(root, "catalogue/hero.png"), pngImage(40, 60));
@@ -110,7 +111,7 @@ test("public homepage is read-only and filters disabled, ineffective and unusabl
 });
 test("public images confine decoded real paths, reject aliases/traversal/malformed bytes and resolve uploaded metadata", async (t) => {
   const f = await fixture(t),
-    outside = await mkdtemp(resolve(".superpowers/hero-outside-"));
+    outside = await mkdtemp(join(tmpdir(), "hero-outside-"));
   t.after(() => rm(outside, { recursive: true, force: true }));
   await writeFile(join(outside, "secret.png"), pngImage());
   await symlink(outside, join(f.root, "escape"));

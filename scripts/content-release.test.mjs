@@ -57,7 +57,7 @@ test("007 inventory rejects a stale six-file host and retains capability eight",
   assert.equal(content.requiredMin, 8);
   const { execFileSync } = await import("node:child_process");
   const { createRequire } = await import("node:module");
-  const dir = await mkdtemp(resolve(".superpowers/hero-stale-host-"));
+  const dir = await mkdtemp(join(tmpdir(), "hero-stale-host-"));
   try {
     const file = join(dir, "metadata.cjs");
     await writeFile(
