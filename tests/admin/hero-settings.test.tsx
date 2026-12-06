@@ -6,6 +6,7 @@ import {
 } from "@/features/admin/content/homepage/layout-settings";
 import { heroBlock, heroSlide } from "./helpers/hero-fixtures";
 import { AdminHttpError } from "@/lib/admin-http";
+import { site } from "@/platform/site";
 vi.mock("@/features/admin/content/homepage/preview-frame", () => ({
   HeroPreviewFrame: () => <p>Xem trước khung thật</p>,
 }));
@@ -23,6 +24,15 @@ vi.mock("@/features/admin/services/context", () => ({
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+it("offers English preview only if the active site configures English", () => {
+  render(
+    <HeroSettingsForm block={heroBlock()} slides={heroBlock().slides} writable onSave={vi.fn()} />,
+  );
+  fireEvent.click(screen.getAllByText("Xem trước")[0]);
+  expect(screen.queryAllByRole("option", { name: "English" })).toHaveLength(
+    site.locales.includes("en") ? 1 : 0,
+  );
 });
 it("keeps settings saveable through a broken and a pending image, fetching one id-filtered metadata map", async () => {
   const waiting: { onerror: (() => void) | null }[] = [];

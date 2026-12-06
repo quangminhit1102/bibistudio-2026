@@ -6,6 +6,7 @@ import type {
   PublicHeroSlide,
 } from "../../../../../backend/src/homepage/contracts";
 import { heroSettingsSchema } from "@/components/hero/hero-content";
+import { site } from "@/platform/site";
 import { AdminHttpError } from "@/lib/admin-http";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
@@ -275,7 +276,7 @@ export function HeroSettingsForm({
                 onChange={(event) => setLocale(event.target.value as "vi" | "en")}
               >
                 <option value="vi">Tiếng Việt</option>
-                <option value="en">English</option>
+                {site.locales.includes("en") && <option value="en">English</option>}
               </select>
             </label>
             <Button onClick={() => setPreview(undefined)}>Đóng xem trước</Button>

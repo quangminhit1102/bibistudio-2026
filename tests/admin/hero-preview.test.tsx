@@ -9,13 +9,40 @@ import {
 import { HeroPreviewFrame } from "@/features/admin/content/homepage/preview-frame";
 import { HeroPreviewRoute } from "@/features/admin/content/homepage/preview-route";
 import { readFileSync } from "node:fs";
-const state = vi.hoisted(() => ({ session: null as unknown }));
+const state = vi.hoisted(() => ({
+  session: null as unknown,
+  locales: ["vi", "en"],
+  calls: [] as string[],
+  fail: false,
+}));
+vi.mock("@/platform/site", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/platform/site")>();
+  return {
+    ...actual,
+    site: {
+      ...actual.site,
+      get locales() {
+        return state.locales;
+      },
+    },
+    loadLocaleResources: async (locale: string) => {
+      state.calls.push(locale);
+      if (state.fail || !state.locales.includes(locale)) throw new Error("Dictionary unavailable");
+      return actual.loadLocaleResources(actual.site.defaultLocale);
+    },
+  };
+});
 vi.mock("@/features/admin/services/context", () => ({
   useAdmin: () => ({ session: state.session, sessionLoading: false }),
 }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  state.session = null;
+  state.locales = ["vi", "en"];
+  state.calls.length = 0;
+  state.fail = false;
+  window.location.hash = "";
 });
 const nonce = "20000000-0000-4000-8000-000000000001",
   origin = window.location.origin,
@@ -126,4 +153,57 @@ it("denies unauthenticated preview and keeps public registry free of eager admin
   expect(screen.getByRole("alert")).toHaveTextContent("quyền");
   const registry = readFileSync("src/platform/blocks/registry.tsx", "utf8");
   expect(registry).not.toMatch(/block-editors|features\/admin/);
+});
+
+function receiveDraft(locale: "vi" | "en") {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((media: string) => ({
+      matches: false,
+      media,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  const parent = { postMessage: vi.fn() };
+  vi.stubGlobal("parent", parent);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  window.location.hash = "#" + nonce;
+  state.session = {
+    kind: "http",
+    userId: "u",
+    principal: { fullAccess: false, permissions: ["homepage.view"] },
+  };
+  render(<HeroPreviewRoute />);
+  fireEvent(
+    window,
+    new MessageEvent("message", {
+      origin,
+      source: parent as unknown as Window,
+      data: previewMessage({ ...draft(), locale }, nonce, 1),
+    }),
+  );
+}
+it("falls back to the default dictionary and content for an EN draft on a VI-only site", async () => {
+  state.locales = ["vi"];
+  receiveDraft("en");
+  expect(await screen.findByRole("main")).toHaveAttribute("lang", "vi");
+  expect(state.calls).toEqual(["vi"]);
+});
+it("renders a configured EN preview without depending on the active site's fixture dictionaries", async () => {
+  receiveDraft("en");
+  expect(await screen.findByRole("main")).toHaveAttribute("lang", "en");
+  expect(state.calls).toEqual(["en"]);
+});
+it("reports a configured dictionary failure rather than hanging the iframe", async () => {
+  state.fail = true;
+  receiveDraft("vi");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Không thể tải ngôn ngữ xem trước");
+  expect(screen.queryByRole("main")).not.toBeInTheDocument();
 });
