@@ -563,6 +563,10 @@ test("original public sitemap URIs retain XML rather than falling into HTML rend
 test("both sitemap transports advertise only head-approved bilingual clusters", async (t) => {
   const f = await createSeoFixture(t);
   await f.pool.query(
+    "UPDATE posts SET title_en='English story',content_en=? WHERE slug='post-000'",
+    [JSON.stringify({ format: "html-v1", html: "<p>English story body.</p>" })],
+  );
+  await f.pool.query(
     "UPDATE products SET name_en='English name',description_en='English body' WHERE slug='p-000'",
   );
   await f.pool.query(
@@ -576,6 +580,7 @@ test("both sitemap transports advertise only head-approved bilingual clusters", 
   ]);
   for (const published of [false, true]) {
     const site = localizedSeoSite(f.site, published);
+    site.localePublication.readyStaticPaths.en.push("/blog");
     const base = await serve(t, createApp(release, appOptions(f, { seo: { shell, site } })));
     const original = await rawRequest(base, "/sitemap.xml");
     const direct = await rawRequest(base, "/api/seo/sitemap.xml");
@@ -586,8 +591,8 @@ test("both sitemap transports advertise only head-approved bilingual clusters", 
     const en = urls.filter((node) =>
       new URL(node.querySelector("loc").textContent).pathname.startsWith("/en"),
     );
-    assert.equal(en.length, published ? 8 : 0);
-    assert.ok(!en.some((node) => /\/blog\//.test(node.querySelector("loc").textContent)));
+    assert.equal(en.length, published ? 10 : 0);
+    assert.ok(!en.some((node) => /\/blog\/post-001$/.test(node.querySelector("loc").textContent)));
     assert.ok(!en.some((node) => node.querySelector("loc").textContent.endsWith("/p-001")));
     if (!published) assert.doesNotMatch(original.body, /xmlns:xhtml|xhtml:link/);
     for (const path of [
@@ -604,7 +609,7 @@ test("both sitemap transports advertise only head-approved bilingual clusters", 
       assert.equal(head.headers["content-length"], get.headers["content-length"]);
     }
     for (const entry of urls.filter((node) =>
-      /\/(?:en\/)?(?:about|products\/p-000|products\/paper|collections\/stories)$/.test(
+      /\/(?:en\/)?(?:about|products\/p-000|products\/paper|collections\/stories|blog|blog\/post-000)$/.test(
         new URL(node.querySelector("loc").textContent).pathname,
       ),
     )) {

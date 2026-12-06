@@ -865,6 +865,31 @@ test(
           let state;
           try {
             const path = "/en/blog/" + post.slug;
+            const sitemapServer = await startSeoArtifactServer({ artifactDir: artifact, dbEnv });
+            cleanup.push(() => sitemapServer.close());
+            const sitemapResponse = await fetch(sitemapServer.baseUrl + "/sitemap.xml");
+            assert.equal(sitemapResponse.status, 200);
+            const sitemap = new JSDOM(await sitemapResponse.text(), {
+              contentType: "application/xml",
+            });
+            try {
+              const urls = [...sitemap.window.document.querySelectorAll("url")];
+              for (const entryPath of ["/blog", path.slice(3), "/en/blog", path]) {
+                const entry = urls.find(
+                  (url) => url.querySelector("loc").textContent === site.url + entryPath,
+                );
+                assert.ok(entry, "sitemap includes ready blog path " + entryPath);
+                const links = [
+                  ...entry.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "link"),
+                ];
+                assert.deepEqual(
+                  links.map((link) => link.getAttribute("hreflang")),
+                  ["vi", "en", "x-default"],
+                );
+              }
+            } finally {
+              sitemap.window.close();
+            }
             state = await pageAt(path);
             const raw = new JSDOM(await state.response.text());
             try {

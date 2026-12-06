@@ -81,7 +81,7 @@ test("only published raw EN evidence forms reciprocal sitemap pairs; type slugs 
     },
   };
   const entries = await collect(iterateSitemapEntries(pool, site, f.clock));
-  assert.equal(reads.length, 4, "translation evidence is read in the existing scans, never N+1");
+  assert.equal(reads.length, 5, "one global blog readiness read plus existing scans, never N+1");
   for (const read of reads) assert.equal(read.parameters.at(-1), 500);
   const english = entries.filter((entry) => new URL(entry.loc).pathname.startsWith("/en"));
   assert.deepEqual(
