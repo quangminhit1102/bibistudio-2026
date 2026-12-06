@@ -367,3 +367,46 @@ test("homepage POST parsers enforce 128kb only after authentication and retain v
   );
   assert.equal(valid.status, 200);
 });
+
+test("write-only actors cannot obtain draft DTOs or mutate through read-returning operations", async (t) => {
+  const f = await homepageFixture(t);
+  const row = (await f.request("/hero-slides", "POST", heroInput({ title: "Private draft" }))).body;
+  const other = (await f.request("/hero-slides", "POST", heroInput({ title: "Private archived" })))
+    .body;
+  const archived = (
+    await f.request(`/hero-slides/${other.id}/archive`, "POST", { revision: other.revision })
+  ).body;
+  const block = (await f.request(`/homepage/blocks/${blockId}`)).body;
+  const [before] = await f.pool.query(
+    "SELECT id,title,position,revision,archived_at FROM hero_slides ORDER BY id",
+  );
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id='homepage.view'",
+  );
+  for (const [path, method, body] of [
+    [`/hero-slides/${row.id}`, "PUT", { revision: row.revision, active: true }],
+    [`/hero-slides/${row.id}/archive`, "POST", { revision: row.revision }],
+    [`/hero-slides/${other.id}/restore`, "POST", { revision: archived.revision }],
+    ["/hero-slides/reorder", "PUT", { blockId, revision: block.revision, ids: [other.id, row.id] }],
+    [
+      `/homepage/blocks/${blockId}`,
+      "PUT",
+      { revision: block.revision, enabled: true, position: 0, settings: {} },
+    ],
+  ]) {
+    const response = await f.request(path, method, body);
+    assert.equal(response.status, 403, path);
+    assert.doesNotMatch(JSON.stringify(response.body), /Private draft|Private archived/);
+  }
+  assert.equal((await f.request(`/hero-slides/${row.id}`)).status, 403);
+  const bulk = await f.request("/hero-slides/bulk", "POST", {
+    action: "enable",
+    records: [{ id: row.id, revision: row.revision }],
+  });
+  assert.equal(bulk.body.updated, 0);
+  assert.equal(bulk.body.failures[0].status, 403);
+  const [after] = await f.pool.query(
+    "SELECT id,title,position,revision,archived_at FROM hero_slides ORDER BY id",
+  );
+  assert.deepEqual(after, before);
+});

@@ -132,6 +132,7 @@ export function createHomepageService({
   ) {
     return withRbacWrite(pool, async (c) => {
       const { principal } = await lockAuthorizedUsers(c, actor, `homepage.${action}`, clock);
+      if (action === "update") assertPermission(principal, "homepage.view");
       await assertContentReady(c);
       return work(c, principal);
     });
