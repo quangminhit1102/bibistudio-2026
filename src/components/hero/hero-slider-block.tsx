@@ -166,13 +166,25 @@ function ActiveHero({
     <section
       {...engine.stageProps}
       aria-roledescription="carousel"
-      aria-labelledby={headingId}
+      aria-label={t("hero.carousel")}
       data-hero-block-id={block.id}
     >
-      <Layout settings={block.settings} copy={copy} media={media} />
+      <div
+        role="group"
+        aria-roledescription="slide"
+        aria-label={t("hero.slideOf", { number: engine.index + 1, total: slides.length })}
+        aria-live={
+          block.settings.autoplay && slides.length > 1 && !engine.paused && engine.motion
+            ? "off"
+            : "polite"
+        }
+        aria-atomic="true"
+      >
+        <Layout settings={block.settings} copy={copy} media={media} />
+      </div>
       {slides.length > 1 && (
         <div className="flex items-center justify-center gap-3 p-4">
-          {block.settings.autoplay && (
+          {block.settings.autoplay && engine.motion && (
             <button type="button" onClick={engine.togglePause} className="rounded border px-4 py-2">
               {t(engine.userPaused ? "hero.play" : "hero.pause")}
             </button>

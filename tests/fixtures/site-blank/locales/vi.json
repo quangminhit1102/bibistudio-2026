@@ -4,6 +4,8 @@
   "hero.chooseSlide": "Chọn trang chiếu {number}",
   "hero.pause": "Tạm dừng",
   "hero.play": "Phát",
+  "hero.carousel": "Nội dung nổi bật",
+  "hero.slideOf": "{number} / {total}",
   "nav.home": "Trang chủ",
   "nav.products": "Sản phẩm",
   "nav.collections": "Bộ sưu tập",

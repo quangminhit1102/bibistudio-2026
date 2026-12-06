@@ -210,3 +210,37 @@ it("loads homepage concurrently with the product and taxonomy reads", async () =
   complete(null);
   expect((await result).homepage).toEqual(publicHomepage([]));
 });
+it.each(["network", "503", "schema", "json", "slow-fetch", "slow-body"])(
+  "retains last good hero on %s refresh; only an empty success restores legacy",
+  async (mode) => {
+    const fetch = vi.fn().mockImplementation(() =>
+      mode === "network"
+        ? Promise.reject(Error("offline"))
+        : mode === "slow-fetch"
+          ? new Promise(() => {})
+          : Promise.resolve(
+              mode === "503"
+                ? { ok: false, status: 503 }
+                : {
+                    ok: true,
+                    json: () =>
+                      mode === "slow-body"
+                        ? new Promise(() => {})
+                        : mode === "json"
+                          ? Promise.reject(Error("bad json"))
+                          : Promise.resolve({ invalid: true }),
+                  },
+            ),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const initial = publicHomepage(),
+      view = renderHook(() => useHomepageRefresh(initial));
+    await act(() => vi.advanceTimersByTimeAsync(61500));
+    expect(view.result.current).toEqual(initial);
+    fetch.mockResolvedValue({ ok: true, json: async () => publicHomepage([]) });
+    await act(() => vi.advanceTimersByTimeAsync(60000));
+    expect(view.result.current.blocks).toEqual([]);
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);

@@ -68,6 +68,8 @@ await i18n.init({
         "hero.chooseSlide": "Choose slide {number}",
         "hero.pause": "Pause",
         "hero.play": "Play",
+        "hero.carousel": "Hero highlights",
+        "hero.slideOf": "{number} / {total}",
       },
     },
   },
@@ -107,17 +109,31 @@ it("fills the fullwidth media chain and contains responsive editorial headings",
   );
   expect(editorial.container.querySelector('[data-hero-slot="copy"]')).toHaveClass("min-w-0");
 });
+it("has a stable carousel name and localized live slide-group announcements without autoplay", () => {
+  view(block());
+  const region = screen.getByRole("region");
+  expect(region).toHaveAccessibleName("Hero highlights");
+  const group = screen.getByRole("group");
+  expect(group).toHaveAttribute("aria-roledescription", "slide");
+  expect(group).toHaveAccessibleName("1 / 2");
+  expect(group).toHaveAttribute("aria-live", "polite");
+  fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+  expect(region).toHaveAccessibleName("Hero highlights");
+  expect(screen.getByRole("group")).toHaveAccessibleName("2 / 2");
+});
 it("provides a localized explicit pause/play toggle only for multi-slide autoplay and keeps controls after copy", () => {
   vi.useFakeTimers();
   try {
     const active = view(block({ autoplay: true, delayMs: 2000 }));
     expect(screen.getByRole("region")).toHaveAttribute("aria-roledescription", "carousel");
     const pause = screen.getByRole("button", { name: "Pause" });
+    expect(screen.getByRole("group")).toHaveAttribute("aria-live", "off");
     expect(
       active.container.querySelector('[data-hero-slot="copy"]')!.compareDocumentPosition(pause) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
     fireEvent.click(pause);
+    expect(screen.getByRole("group")).toHaveAttribute("aria-live", "polite");
     act(() => vi.advanceTimersByTime(8000));
     expect(active.container.querySelector("[data-hero-slide-id]")).toHaveAttribute(
       "data-hero-slide-id",
@@ -141,6 +157,12 @@ it("provides a localized explicit pause/play toggle only for multi-slide autopla
     cleanup();
     vi.useRealTimers();
   }
+});
+it("does not offer pause when reduced motion prevents rotation", () => {
+  reduced = true;
+  view(block({ autoplay: true }));
+  expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+  expect(screen.getByRole("group")).toHaveAttribute("aria-live", "polite");
 });
 it.each(["split", "fullwidth", "center", "showcase", "editorial"] as const)(
   "renders the distinct %s structure, one safe heading and only active text",

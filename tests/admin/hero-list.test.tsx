@@ -133,7 +133,7 @@ it("renders thumbnails, title, status, schedules, order and actions, with six se
   const client = mockClient();
   render(<HeroList client={client} session={session()} />);
   expect(await screen.findByText("Trang 1")).toBeTruthy();
-  expect(screen.getByRole("img", { name: "Trang 1" })).toHaveAttribute("src", "/a.webp");
+  expect(screen.getByAltText("")).toHaveAttribute("src", "/a.webp");
   expect(screen.getByText("Đang hoạt động", { selector: "td" })).toBeTruthy();
   expect(screen.getAllByText("Chưa đặt").length).toBe(2);
   expect(screen.getByRole("spinbutton", { name: "Vị trí Trang 1" })).toHaveValue(1);
@@ -194,7 +194,7 @@ it.each(["keyboard", "button", "manual", "drag"] as const)(
     vi.mocked(client.listSlides).mockResolvedValue(listResult([row(), row(1), row(2)]));
     render(<HeroList client={client} session={session()} />);
     await screen.findByText("Trang 1");
-    const source = screen.getByRole("row", { name: "Trang chiếu Trang 1" });
+    const source = screen.getByText("Trang 1", { exact: true }).closest("tr")!;
     if (method === "keyboard") fireEvent.keyDown(source, { key: "ArrowDown" });
     if (method === "button") fireEvent.click(screen.getByRole("button", { name: "Xuống Trang 1" }));
     if (method === "manual") {
@@ -205,10 +205,10 @@ it.each(["keyboard", "button", "manual", "drag"] as const)(
     if (method === "drag") {
       const data = { setData: vi.fn(), getData: () => row().id, effectAllowed: "" };
       fireEvent.dragStart(source, { dataTransfer: data });
-      fireEvent.dragOver(screen.getByRole("row", { name: "Trang chiếu Trang 2" }), {
+      fireEvent.dragOver(screen.getByText("Trang 2", { exact: true }).closest("tr")!, {
         dataTransfer: data,
       });
-      fireEvent.drop(screen.getByRole("row", { name: "Trang chiếu Trang 2" }), {
+      fireEvent.drop(screen.getByText("Trang 2", { exact: true }).closest("tr")!, {
         dataTransfer: data,
       });
     }
@@ -219,9 +219,10 @@ it.each(["keyboard", "button", "manual", "drag"] as const)(
         ids: [row(1).id, row().id, row(2).id],
       }),
     );
+    expect(await screen.findByText("Đã chuyển Trang 1 tới vị trí 2.")).toBeInTheDocument();
   },
 );
-it("a filtered page-two move preserves every hidden ID and conflict preserves visible attempted order until explicit reload", async () => {
+it("an unfiltered page-two move preserves every off-page ID and conflict preserves visible attempted order until explicit reload", async () => {
   const client = mockClient(),
     rows = Array.from({ length: 205 }, (_, n) => row(n));
   vi.mocked(client.listSlides).mockResolvedValue(listResult([rows[201]], 205, 2));
@@ -235,18 +236,18 @@ it("a filtered page-two move preserves every hidden ID and conflict preserves vi
   render(<HeroList client={client} session={session()} />);
   await screen.findByText("Trang 202");
   fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), {
-    target: { value: "active" },
+    target: { value: "all" },
   });
   await waitFor(() =>
     expect(client.listSlides).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: "active", page: 1 }),
+      expect.objectContaining({ status: "all", page: 1 }),
       expect.anything(),
     ),
   );
   fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
   await waitFor(() =>
     expect(client.listSlides).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: "active", page: 2 }),
+      expect.objectContaining({ status: "all", page: 2 }),
       expect.anything(),
     ),
   );
@@ -286,6 +287,88 @@ it("restores archived slides and gates every modifying control for a view-only p
   fireEvent.click(screen.getByRole("button", { name: "Khôi phục Trang 1" }));
   await waitFor(() => expect(client.restoreSlide).toHaveBeenCalledWith(row().id, 1));
 });
+it("hides order controls while clearing a filter awaits the full-list reload", async () => {
+  const client = mockClient(),
+    rows = Array.from({ length: 10 }, (_, n) => row(n));
+  let finish!: (value: ReturnType<typeof listResult>) => void;
+  vi.mocked(client.listSlides).mockImplementation(async (input) =>
+    input.status === "active" ? listResult([row(5)], 1) : listResult(rows),
+  );
+  render(<HeroList client={client} session={session()} />);
+  await screen.findByText("Trang 6");
+  fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), {
+    target: { value: "active" },
+  });
+  await waitFor(() => expect(client.listSlides).toHaveBeenCalledTimes(2));
+  vi.mocked(client.listSlides).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), {
+    target: { value: "all" },
+  });
+  expect(screen.queryByLabelText("Vị trí Trang 6")).toBeNull();
+  await act(async () => finish(listResult(rows)));
+  expect(screen.getByLabelText("Vị trí Trang 6")).not.toBeDisabled();
+  expect(screen.getByLabelText("Vị trí Trang 6")).toHaveAttribute("max", "10");
+});
+it("uses real filtered totals and disables every order mechanism instead of moving hidden neighbours", async () => {
+  const client = mockClient();
+  vi.mocked(client.listSlides).mockImplementation(async (input) =>
+    input.status === "active"
+      ? listResult([row(201)], 1)
+      : listResult(
+          Array.from({ length: 20 }, (_, n) => row(n)),
+          205,
+        ),
+  );
+  render(<HeroList client={client} session={session()} />);
+  await screen.findByText("Trang 1");
+  fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), {
+    target: { value: "active" },
+  });
+  await screen.findByText("Trang 202");
+  expect(screen.getByRole("button", { name: "Lên Trang 202" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Xuống Trang 202" })).toBeDisabled();
+  const order = screen.getByLabelText("Vị trí Trang 202");
+  expect(order).toBeDisabled();
+  expect(order).toHaveValue(202);
+  expect(order).not.toHaveAttribute("max");
+  const tr = screen.getByText("Trang 202", { exact: true }).closest("tr")!;
+  expect(tr).toHaveAttribute("draggable", "false");
+  fireEvent.keyDown(tr, { key: "ArrowUp" });
+  expect(screen.getByText(/Xóa bộ lọc/)).toBeInTheDocument();
+  expect(client.listAllSlideIds).not.toHaveBeenCalled();
+  expect(client.reorderSlides).not.toHaveBeenCalled();
+});
+it("does not reorder a self-drop, and bounds keyboard moves at the first/last full-list positions", async () => {
+  const client = mockClient();
+  render(<HeroList client={client} session={session()} />);
+  await screen.findByText("Trang 1");
+  const source = screen.getByText("Trang 1", { exact: true }).closest("tr")!;
+  fireEvent.keyDown(source, { key: "ArrowUp" });
+  const data = { setData: vi.fn(), getData: () => row().id, effectAllowed: "" };
+  fireEvent.dragStart(source, { dataTransfer: data });
+  fireEvent.drop(source, { dataTransfer: data });
+  expect(client.listAllSlideIds).not.toHaveBeenCalled();
+  expect(client.reorderSlides).not.toHaveBeenCalled();
+});
+it.each(["search", "title-sort"])(
+  "disables reorder while %s differs from full ascending positions",
+  async (mode) => {
+    const client = mockClient();
+    render(<HeroList client={client} session={session()} />);
+    await screen.findByText("Trang 1");
+    if (mode === "search")
+      fireEvent.change(screen.getByPlaceholderText("Tìm kiếm…"), { target: { value: "Trang" } });
+    else fireEvent.click(screen.getByRole("button", { name: /Tiêu đề/ }));
+    await waitFor(() => expect(screen.getByLabelText("Vị trí Trang 1")).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Xuống Trang 1" })).toBeDisabled();
+    expect(client.reorderSlides).not.toHaveBeenCalled();
+  },
+);
 it("serializes saves, wires lifecycle actions, confirms deletion and reports partial bulk failures", async () => {
   const client = mockClient();
   let finish!: (value: unknown) => void;
@@ -322,4 +405,5 @@ it("serializes saves, wires lifecycle actions, confirms deletion and reports par
   fireEvent.click(screen.getByRole("checkbox", { name: "Chọn " + row().id }));
   fireEvent.click(screen.getByRole("button", { name: "Tắt đã chọn" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(/1 thất bại/);
+  expect(screen.getByRole("alert")).toHaveTextContent("Trang 1: Đã thay đổi");
 });

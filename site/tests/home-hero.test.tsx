@@ -111,6 +111,29 @@ it("an active-to-empty API refresh restores the literal legacy subtree", async (
   expect(view.container.querySelector("[data-hero-block-id]")).toBeNull();
   expect(view.container.innerHTML).toBe(expected);
 });
+it("keeps the live CMS hero through failed refreshes and replaces it only after a valid empty success", async () => {
+  let mode = "network";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url !== "/api/public/homepage") return { ok: true, json: async () => [] };
+      if (mode === "network") throw Error("offline");
+      return {
+        ok: mode !== "503",
+        json: async () => (mode === "invalid" ? { blocks: [] } : publicHomepage([])),
+      };
+    }),
+  );
+  const view = render(page(publicHomepage()));
+  for (mode of ["network", "503", "invalid"]) {
+    await act(() => vi.advanceTimersByTimeAsync(60000));
+    expect(view.container.querySelector("[data-hero-block-id]")).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Tiêu đề" })).toBeInTheDocument();
+  }
+  mode = "empty";
+  await act(() => vi.advanceTimersByTimeAsync(60000));
+  expect(view.container.querySelector("[data-hero-block-id]")).toBeNull();
+});
 it("does not change head, canonical, alternates or readiness when translated slides are present, and the blank home needs no homepage prop", () => {
   const context = {
       locale: "en",

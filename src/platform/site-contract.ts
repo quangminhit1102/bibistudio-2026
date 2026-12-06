@@ -411,6 +411,8 @@ export const messageKeys = [
   "hero.chooseSlide",
   "hero.pause",
   "hero.play",
+  "hero.carousel",
+  "hero.slideOf",
   ...foundationMessageKeys,
   "language.vietnamese",
   "language.english",

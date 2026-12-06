@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useId } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { HeroSlideDto, HeroStatus } from "../../../../../backend/src/homepage/contracts";
 import { AdminHttpError } from "@/lib/admin-http";
@@ -49,7 +49,7 @@ function OrderInput({
   title: string;
   value: string;
   disabled: boolean;
-  total: number;
+  total: number | undefined;
   onCommit: (value: string) => void;
 }) {
   const [draft, setDraft] = useState(value);
@@ -103,6 +103,13 @@ export function HeroList({
     update = can(session, "homepage", "update"),
     create = can(session, "homepage", "create"),
     remove = can(session, "homepage", "delete");
+  const orderHint = useId(),
+    ordering =
+      !state.search.trim() &&
+      state.filters.status === "all" &&
+      state.sort?.field === "position" &&
+      state.sort.direction === "asc",
+    canOrder = update && ordering && !busy;
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -180,15 +187,30 @@ export function HeroList({
       if (mounted.current) setBusy(false);
     }
   }
-  function move(id: string, destination: { position: number } | { targetId: string }) {
-    if (!client || !update || saving.current) return;
+  function move(
+    id: string,
+    destination: { position: number } | { targetId: string } | { offset: number },
+  ) {
+    if (
+      !client ||
+      !canOrder ||
+      saving.current ||
+      ("targetId" in destination && destination.targetId === id)
+    )
+      return;
     void run(async () => {
       const snapshot = await client.listAllSlideIds(HOME_HERO_BLOCK_ID),
         ids = [...snapshot.ids],
         from = ids.indexOf(id),
-        to = "position" in destination ? destination.position : ids.indexOf(destination.targetId);
+        to =
+          "offset" in destination
+            ? from + destination.offset
+            : "position" in destination
+              ? destination.position
+              : ids.indexOf(destination.targetId);
       if (from < 0 || !Number.isInteger(to) || to < 0 || to >= ids.length)
         throw new Error("Vị trí không hợp lệ. Vui lòng tải lại.");
+      if (from === to) return;
       ids.splice(from, 1);
       ids.splice(to, 0, id);
       const positions = new Map(ids.map((value, index) => [value, index]));
@@ -208,9 +230,17 @@ export function HeroList({
         revision: snapshot.blockRevision,
         ids,
       });
+      return (
+        "Đã chuyển " +
+        (result.items.find((row) => row.id === id)?.title ?? id) +
+        " tới vị trí " +
+        (to + 1) +
+        "."
+      );
     });
   }
   function manual(row: HeroSlideDto, value: string) {
+    if (!canOrder) return;
     if (value === String(row.position + 1)) return;
     setDrafts((current) => ({ ...current, [row.id]: value }));
     move(row.id, { position: Number(value) - 1 });
@@ -223,7 +253,7 @@ export function HeroList({
         .map(({ id, revision }) => ({ id, revision }));
       if (!records.length) return;
       const response = await client.bulkSlides(action, records);
-      const text = `${response.updated} thành công; ${response.failures.length} thất bại.${response.failures.map((f) => " " + f.message).join("")}`;
+      const text = `${response.updated} thành công; ${response.failures.length} thất bại.${response.failures.map((f) => " " + (result.items.find((row) => row.id === f.id)?.title ?? f.id) + ": " + f.message).join("")}`;
       if (response.failures.length) {
         if (mounted.current) {
           setSelection(Object.fromEntries(response.failures.map((f) => [f.id, true])));
@@ -246,7 +276,7 @@ export function HeroList({
             ? "/api/media/" + row.imageDesktop
             : null;
         return src ? (
-          <img src={src} alt={row.title} width={96} height={54} style={{ objectFit: "cover" }} />
+          <img src={src} alt="" width={96} height={54} style={{ objectFit: "cover" }} />
         ) : (
           "Chưa có ảnh"
         );
@@ -274,23 +304,23 @@ export function HeroList({
       cell: ({ row: { original: row } }) => (
         <div className="a-actions">
           <Button
-            disabled={!update || busy || row.position <= 0}
+            disabled={!canOrder || row.position <= 0}
             aria-label={"Lên " + row.title}
-            onClick={() => move(row.id, { position: row.position - 1 })}
+            onClick={() => move(row.id, { offset: -1 })}
           >
             ↑
           </Button>
           <OrderInput
             title={row.title}
-            total={result.total}
-            disabled={!update || busy}
+            total={ordering ? result.total : undefined}
+            disabled={!canOrder}
             value={drafts[row.id] ?? String(row.position + 1)}
             onCommit={(value) => manual(row, value)}
           />
           <Button
-            disabled={!update || busy || row.position >= result.total - 1}
+            disabled={!canOrder || row.position >= result.total - 1}
             aria-label={"Xuống " + row.title}
-            onClick={() => move(row.id, { position: row.position + 1 })}
+            onClick={() => move(row.id, { offset: 1 })}
           >
             ↓
           </Button>
@@ -408,6 +438,13 @@ export function HeroList({
           </Button>
         ))}
       </div>
+      {update && (
+        <p id={orderHint}>
+          {ordering
+            ? "Dùng phím ↑/↓ trên hàng để đổi thứ tự."
+            : "Xóa bộ lọc và tìm kiếm; sắp xếp Thứ tự tăng dần để đổi vị trí."}
+        </p>
+      )}
       <DataTable
         columns={columns}
         result={result}
@@ -421,18 +458,20 @@ export function HeroList({
           if (!saving.current) setSelection(next);
         }}
         rowProps={(row) => ({
-          "aria-label": "Trang chiếu " + row.title,
-          tabIndex: update ? 0 : undefined,
-          draggable: update && !busy,
+          "aria-describedby": update ? orderHint : undefined,
+          tabIndex: canOrder ? 0 : undefined,
+          draggable: canOrder,
           onKeyDown: (e) => {
-            if (e.target !== e.currentTarget || !update || busy) return;
+            if (e.target !== e.currentTarget || !canOrder) return;
             if (e.key === "ArrowUp" || e.key === "ArrowDown") {
               e.preventDefault();
-              move(row.id, { position: row.position + (e.key === "ArrowUp" ? -1 : 1) });
+              const offset = e.key === "ArrowUp" ? -1 : 1;
+              if (row.position + offset >= 0 && row.position + offset < result.total)
+                move(row.id, { offset });
             }
           },
           onDragStart: (e) => {
-            if (!update || busy) {
+            if (!canOrder) {
               e.preventDefault();
               return;
             }
@@ -441,11 +480,11 @@ export function HeroList({
             e.dataTransfer.effectAllowed = "move";
           },
           onDragOver: (e) => {
-            if (update && !busy) e.preventDefault();
+            if (canOrder) e.preventDefault();
           },
           onDrop: (e) => {
             e.preventDefault();
-            if (update && !busy && dragging.current) {
+            if (canOrder && dragging.current) {
               const id = dragging.current;
               dragging.current = "";
               move(id, { targetId: row.id });

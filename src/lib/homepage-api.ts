@@ -95,9 +95,9 @@ const schema = z.object({
   ),
   generatedAt: timestamp,
 });
-function validated(value: unknown): PublicHomepage {
+function validated(value: unknown): PublicHomepage | null {
   const parsed = schema.safeParse(value);
-  if (!parsed.success) return empty;
+  if (!parsed.success) return null;
   const now = Date.parse(parsed.data.generatedAt);
   return {
     ...parsed.data,
@@ -119,7 +119,10 @@ function validated(value: unknown): PublicHomepage {
 }
 
 export async function getPublicHomepage(signal?: AbortSignal): Promise<PublicHomepage> {
-  if (typeof fetch !== "function" || signal?.aborted) return empty;
+  return (await fetchPublicHomepage(signal)) ?? empty;
+}
+async function fetchPublicHomepage(signal?: AbortSignal): Promise<PublicHomepage | null> {
+  if (typeof fetch !== "function" || signal?.aborted) return null;
   const controller = new AbortController(),
     abort = () => {
       clearTimeout(timeout);
@@ -140,12 +143,12 @@ export async function getPublicHomepage(signal?: AbortSignal): Promise<PublicHom
           cache: "no-cache",
           headers: { Accept: "application/json" },
         });
-        return response.ok ? validated(await response.json()) : empty;
+        return response.ok ? validated(await response.json()) : null;
       })(),
       abandoned,
     ]);
   } catch {
-    return empty;
+    return null;
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener("abort", abort);
@@ -154,9 +157,9 @@ export async function getPublicHomepage(signal?: AbortSignal): Promise<PublicHom
 }
 
 export function useHomepageRefresh(initial?: PublicHomepage): PublicHomepage {
-  const [homepage, setHomepage] = useState(() => validated(initial));
+  const [homepage, setHomepage] = useState(() => validated(initial) ?? empty);
   useEffect(() => {
-    setHomepage(validated(initial));
+    setHomepage(validated(initial) ?? empty);
   }, [initial]);
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined,
@@ -166,8 +169,8 @@ export function useHomepageRefresh(initial?: PublicHomepage): PublicHomepage {
       request?.abort();
       const current = new AbortController();
       request = current;
-      void getPublicHomepage(current.signal).then((value) => {
-        if (!stopped && !current.signal.aborted) setHomepage(value);
+      void fetchPublicHomepage(current.signal).then((value) => {
+        if (value && !stopped && !current.signal.aborted) setHomepage(value);
       });
     };
     const schedule = (fetchNow: boolean) => {
