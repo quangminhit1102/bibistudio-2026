@@ -27,15 +27,28 @@ const resolve = vi.fn(async (url: string) => ({
 }));
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+it("groups content and formats metadata without raw identifiers or list-managed position", async () => {
+  const row = { ...initial(), createdBy: "10000000-0000-4000-8000-000000000099", updatedBy: null };
+  const view = render(
+    <HeroEditorForm initial={row} onSave={vi.fn()} resolveImage={resolve} writable />,
+  );
+  await screen.findByText(/1600 × 800/);
+  for (const name of ["Nội dung", "Nút CTA", "SEO ảnh"])
+    expect(screen.getByRole("heading", { name, exact: true })).toBeInTheDocument();
+  expect(screen.queryByLabelText("Vị trí", { exact: true })).not.toBeInTheDocument();
+  expect(view.container.textContent).not.toContain(row.createdBy);
+  expect(view.container.textContent).not.toContain(row.createdAt);
+  expect(screen.getByRole("tabpanel")).toBeInTheDocument();
+});
 it("requires VI title and desktop, switches tabs without submit/reset and submits explicit EN clears without actors", async () => {
   const save = vi.fn(async () => initial());
   render(<HeroEditorForm initial={initial()} onSave={save} resolveImage={resolve} writable />);
   await screen.findByText(/1600 × 800/);
   change("Tiêu đề (VI)", "Giữ VI");
-  fireEvent.click(screen.getByRole("tab", { name: "English" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "English" }), { button: 0 });
   change("Tiêu đề (EN)", "");
   expect(save).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("tab", { name: "Tiếng Việt" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Tiếng Việt" }), { button: 0 });
   expect(screen.getByLabelText("Tiêu đề (VI)")).toHaveValue("Giữ VI");
   fireEvent.click(screen.getByText("Lưu trang chiếu"));
   await waitFor(() => expect(save).toHaveBeenCalled());
@@ -64,7 +77,6 @@ it("converts dates to UTC and saves lifecycle, CTA, order, tracking and optional
   await screen.findByText(/1600 × 800/);
   change("Bắt đầu xuất bản", "2027-01-01T10:30");
   change("Hết hạn", "2027-02-01T10:30");
-  change("Vị trí", "3");
   change("Mã theo dõi", "campaign.1");
   change("Tiêu điểm X", "20");
   fireEvent.click(screen.getAllByText("Chọn homepage")[1]);
@@ -74,7 +86,7 @@ it("converts dates to UTC and saves lifecycle, CTA, order, tracking and optional
   expect(save.mock.calls[0][0]).toMatchObject({
     publishAt: new Date("2027-01-01T10:30").toISOString(),
     expireAt: new Date("2027-02-01T10:30").toISOString(),
-    position: 3,
+    position: initial().position,
     focalX: 20,
     trackingKey: "campaign.1",
     imageTablet: "/new.webp",

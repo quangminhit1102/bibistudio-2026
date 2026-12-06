@@ -9,7 +9,8 @@ import { heroSettingsSchema } from "@/components/hero/hero-content";
 import { AdminHttpError } from "@/lib/admin-http";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
-import { Button, Card, PageTitle } from "../../shared/ui/primitives";
+import { Badge, Button, Card, PageTitle } from "../../shared/ui/primitives";
+import "./hero-admin.css";
 import {
   createHomepageClient,
   HOME_HERO_BLOCK_ID,
@@ -117,12 +118,19 @@ export function HeroSettingsForm({
         }}
       >
         {heroLayoutOptions.map((option) => (
-          <section aria-label={option.label} className="a-card" key={option.id}>
+          <section
+            aria-label={option.label}
+            className="a-card a-hero-layout-card"
+            data-active={stored.settings.layout === option.id}
+            key={option.id}
+          >
             <HeroLayoutThumbnail layout={option.id} />
-            <h2>{option.label}</h2>
+            <div className="a-hero-layout-heading">
+              <h2>{option.label}</h2>
+              {stored.settings.layout === option.id && <Badge>Đang dùng</Badge>}
+            </div>
             <p>{option.description}</p>
-            {stored.settings.layout === option.id && <strong>Đang dùng</strong>}
-            <div className="a-actions">
+            <div className="a-hero-layout-actions">
               <Button onClick={() => setPreview(option.id)}>Xem trước</Button>
               <Button disabled={locked} onClick={() => void save(option.id)}>
                 Áp dụng
@@ -133,24 +141,47 @@ export function HeroSettingsForm({
       </div>
       <Card>
         <h2>Giao diện</h2>
-        <fieldset disabled={locked} className="a-compose-stack" style={{ border: 0, padding: 0 }}>
+        <p className="a-compose-hint">
+          Các thay đổi chỉ có hiệu lực sau khi lưu. Xem trước dùng bản nháp hiện tại.
+        </p>
+        <fieldset disabled={locked} className="a-hero-grid" style={{ border: 0, padding: 0 }}>
           {(["arrows", "dots", "autoplay"] as const).map((key, index) => (
-            <label key={key}>
+            <label key={key} className="a-hero-switch-row">
+              <span>
+                <strong>{["Hiện mũi tên", "Hiện dấu chấm", "Tự chuyển trang chiếu"][index]}</strong>
+                <small>
+                  {
+                    [
+                      "Điều khiển chuyển ảnh trước / sau.",
+                      "Hiển thị vị trí trang chiếu hiện tại.",
+                      "Tạm dừng khi tương tác hoặc giảm chuyển động.",
+                    ][index]
+                  }
+                </small>
+              </span>
               <input
                 type="checkbox"
+                role="switch"
+                className="a-hero-switch"
+                aria-label={["Hiện mũi tên", "Hiện dấu chấm", "Tự chuyển trang chiếu"][index]}
                 checked={settings[key]}
                 onChange={(event) => setSettings({ ...settings, [key]: event.target.checked })}
               />
-              {["Hiện mũi tên", "Hiện dấu chấm", "Tự chuyển trang chiếu"][index]}
             </label>
           ))}
-          <label>
+          <label className="a-hero-switch-row">
+            <span>
+              <strong>Bật Hero Slider</strong>
+              <small>Tắt để sử dụng phần giới thiệu mặc định.</small>
+            </span>
             <input
               type="checkbox"
+              role="switch"
+              className="a-hero-switch"
+              aria-label="Bật Hero Slider"
               checked={enabled}
               onChange={(event) => setEnabled(event.target.checked)}
             />
-            Bật Hero Slider
           </label>
           <label className="a-field">
             Khoảng chuyển (ms)
@@ -209,7 +240,13 @@ export function HeroSettingsForm({
               ))}
             </select>
           </label>
-          <Button variant="primary" onClick={() => void save()} disabled={locked} loading={busy}>
+          <Button
+            variant="primary"
+            onClick={() => void save()}
+            disabled={locked}
+            loading={busy}
+            style={{ justifySelf: "start" }}
+          >
             Lưu giao diện
           </Button>
         </fieldset>

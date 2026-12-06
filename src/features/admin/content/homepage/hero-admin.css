@@ -1,0 +1,183 @@
+.admin-root .a-hero-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-root .a-hero-grid > * {
+  min-width: 0;
+}
+.admin-root .a-hero-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 68px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--a-border);
+}
+.admin-root .a-hero-switch-row small {
+  display: block;
+  color: var(--a-muted);
+  margin-top: 4px;
+}
+.admin-root input.a-hero-switch {
+  appearance: none;
+  width: 38px;
+  height: 22px;
+  flex: 0 0 38px;
+  padding: 2px;
+  border: 1px solid var(--a-border);
+  border-radius: 20px;
+  background: var(--a-hover);
+  cursor: pointer;
+}
+.admin-root input.a-hero-switch::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--a-muted);
+  transition: transform 0.15s;
+}
+.admin-root input.a-hero-switch:checked {
+  background: var(--a-accent);
+  border-color: var(--a-accent);
+}
+.admin-root input.a-hero-switch:checked::before {
+  transform: translateX(14px);
+  background: var(--a-on);
+}
+.admin-root input.a-hero-switch:focus-visible {
+  outline: 2px solid var(--a-accent);
+  outline-offset: 3px;
+}
+.admin-root input.a-hero-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.admin-root .a-hero-layout-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.admin-root .a-hero-layout-card[data-active="true"] {
+  border-color: var(--a-accent);
+  box-shadow: 0 0 0 1px var(--a-accent);
+}
+.admin-root .a-hero-layout-card svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: var(--a-hover);
+}
+.admin-root .a-hero-layout-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-root .a-hero-layout-heading h2 {
+  margin: 0;
+}
+.admin-root .a-hero-layout-card p {
+  color: var(--a-muted);
+  min-height: 42px;
+  margin: 0;
+}
+.admin-root .a-hero-layout-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+}
+.admin-root .a-hero-media-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--a-border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.admin-root .a-hero-media-card h3,
+.admin-root .a-hero-media-card p {
+  margin: 0;
+}
+.admin-root .a-hero-media-card .a-compose-hint {
+  margin: 0;
+}
+.admin-root .a-hero-thumbnail {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 160px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--a-hover);
+  color: var(--a-muted);
+}
+.admin-root .a-hero-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.admin-root .a-hero-focal-marker {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 0 0 1px #18181b;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.admin-root .a-hero-media-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-root .a-hero-warning {
+  color: var(--a-amber);
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.admin-root .a-hero-metadata {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 24px;
+  margin: 0;
+}
+.admin-root .a-hero-metadata dt {
+  color: var(--a-muted);
+}
+.admin-root .a-hero-metadata dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin-root .a-hero-preview-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--a-muted);
+  font-size: 12px;
+}
+@media (min-width: 768px) {
+  .admin-root .a-hero-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .admin-root .a-hero-grid.a-hero-media-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

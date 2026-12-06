@@ -94,6 +94,19 @@ it.each([1920, 768, 390] as const)(
     await waitFor(() => expect(drafts()).toHaveLength(count + 1));
     fireEvent.load(frame);
     await waitFor(() => expect(drafts()).toHaveLength(count + 2));
+    const sequence = drafts().at(-1)![0].sequence;
+    const size = (height: number, nonce = id) =>
+      new MessageEvent("message", {
+        origin,
+        source: frame.contentWindow,
+        data: { type: "HERO_PREVIEW_SIZE", version: 1, nonce, sequence, height },
+      });
+    fireEvent(window, size(287));
+    await waitFor(() => expect(frame).toHaveAttribute("height", "287"));
+    fireEvent(window, size(0));
+    fireEvent(window, size(90000));
+    fireEvent(window, size(400, crypto.randomUUID()));
+    expect(frame).toHaveAttribute("height", "287");
     view.unmount();
     send.mockClear();
     fireEvent(

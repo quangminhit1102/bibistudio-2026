@@ -108,6 +108,7 @@ it("shows five neutral SVG cards; Preview never saves and Apply saves revision-c
 it("saves disabled state and appearance enums/custom interval, retaining edits on conflict", async () => {
   const save = vi.fn().mockRejectedValue(new AdminHttpError(409, "CONFLICT", "Stale"));
   render(<HeroSettingsForm block={heroBlock()} slides={[]} writable onSave={save} />);
+  expect(screen.getByRole("switch", { name: "Bật Hero Slider" })).toBeChecked();
   fireEvent.click(screen.getByLabelText("Bật Hero Slider"));
   fireEvent.change(screen.getByLabelText("Khoảng chuyển (ms)"), { target: { value: "7250" } });
   fireEvent.change(screen.getByLabelText("Hiệu ứng"), { target: { value: "zoom" } });

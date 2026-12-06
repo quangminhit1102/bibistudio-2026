@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { HeroDraft } from "./block-editors";
-import { acceptReady, heroDraftSchema, previewMessage } from "./preview-protocol";
+import { acceptReady, acceptSize, heroDraftSchema, previewMessage } from "./preview-protocol";
 export function HeroPreviewFrame({
   draft,
   viewport,
@@ -13,7 +13,8 @@ export function HeroPreviewFrame({
     sequence = useRef(0),
     [nonce] = useState(() => crypto.randomUUID()),
     [ready, setReady] = useState(0),
-    [available, setAvailable] = useState(viewport as number);
+    [available, setAvailable] = useState(viewport as number),
+    [height, setHeight] = useState(480);
   useEffect(() => {
     const node = container.current;
     if (!node) return;
@@ -29,6 +30,14 @@ export function HeroPreviewFrame({
     const listen = (event: MessageEvent) => {
       if (acceptReady(event, frame.current?.contentWindow, location.origin, nonce))
         setReady((value) => value + 1);
+      const size = acceptSize(
+        event,
+        frame.current?.contentWindow,
+        location.origin,
+        nonce,
+        sequence.current,
+      );
+      if (size) setHeight(size.height);
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
@@ -41,19 +50,27 @@ export function HeroPreviewFrame({
         location.origin,
       );
   }, [ready, draft, nonce, valid]);
-  const scale = Math.min(1, available / viewport);
+  const scale = Math.min(1, Math.max(0, available - 8) / viewport);
   return (
     <div ref={container} style={{ width: "100%", overflow: "auto" }}>
+      <div className="a-hero-preview-label">
+        <span>
+          {viewport === 1920 ? "Máy tính" : viewport === 768 ? "Máy tính bảng" : "Điện thoại"}
+        </span>
+        <strong>{viewport} px</strong>
+      </div>
       {!valid ? (
         <p role="alert">Bản nháp quá lớn hoặc không hợp lệ để xem trước.</p>
       ) : (
         <div
           style={{
-            height: 900 * scale,
+            height: height * scale,
             width: viewport * scale,
             marginInline: "auto",
             overflow: "hidden",
             boxShadow: "0 0 0 1px var(--a-border)",
+            borderRadius: 12,
+            background: "var(--a-surface)",
           }}
         >
           <iframe
@@ -61,10 +78,10 @@ export function HeroPreviewFrame({
             title="Xem trước Hero Slider"
             src={"/admin/homepage/preview#" + nonce}
             width={viewport}
-            height={900}
+            height={height}
             style={{
               width: viewport,
-              height: 900,
+              height,
               border: 0,
               display: "block",
               transform: `scale(${scale})`,

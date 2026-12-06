@@ -12,7 +12,9 @@ export function HeroPreviewRoute() {
     allowed = session?.kind === "http" && can(session, "homepage", "view"),
     [draft, setDraft] = useState<HeroDraft>(),
     [translation, setTranslation] = useState<{ locale: string; instance: i18n }>(),
-    cache = useRef(createLocaleCache());
+    cache = useRef(createLocaleCache()),
+    content = useRef<HTMLElement>(null),
+    currentSequence = useRef(0);
   useEffect(() => {
     if (!allowed || window.parent === window) return;
     const nonce = location.hash.slice(1);
@@ -27,6 +29,7 @@ export function HeroPreviewRoute() {
       const value = acceptPreview(event, window.parent, location.origin, nonce, sequence);
       if (value) {
         sequence = value.sequence;
+        currentSequence.current = value.sequence;
         setDraft(value.payload);
       }
     };
@@ -44,6 +47,28 @@ export function HeroPreviewRoute() {
       live = false;
     };
   }, [draft]);
+  useEffect(() => {
+    const element = content.current;
+    if (!element || !allowed || !draft || translation?.locale !== draft.locale) return;
+    const report = () => {
+      const height = Math.ceil(element.getBoundingClientRect().height);
+      if (height > 0 && height <= 8192)
+        window.parent.postMessage(
+          {
+            type: "HERO_PREVIEW_SIZE",
+            version: 1,
+            nonce: location.hash.slice(1),
+            sequence: currentSequence.current,
+            height,
+          },
+          location.origin,
+        );
+    };
+    const observer = new ResizeObserver(report);
+    observer.observe(element);
+    report();
+    return () => observer.disconnect();
+  }, [allowed, draft, translation]);
   if (sessionLoading) return <p>Đang xác thực…</p>;
   if (!allowed) return <p role="alert">Bạn không có quyền xem trước Hero Slider.</p>;
   if (!draft || translation?.locale !== draft.locale)
@@ -51,6 +76,7 @@ export function HeroPreviewRoute() {
   return (
     <I18nextProvider i18n={translation.instance}>
       <main
+        ref={content}
         lang={draft.locale}
         onClickCapture={(event) => {
           if ((event.target as Element).closest("a")) event.preventDefault();

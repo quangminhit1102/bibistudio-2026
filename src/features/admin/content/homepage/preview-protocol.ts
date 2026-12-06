@@ -72,6 +72,24 @@ const ready = z
   .object({ type: z.literal("HERO_PREVIEW_READY"), version: z.literal(1), nonce: id })
   .strict();
 const ping = ready.extend({ type: z.literal("HERO_PREVIEW_PING") });
+const size = ready.extend({
+  type: z.literal("HERO_PREVIEW_SIZE"),
+  sequence: z.number().int().positive(),
+  height: z.number().int().min(1).max(8192),
+});
+export function acceptSize(
+  event: Message,
+  source: unknown,
+  origin: string,
+  nonce: string,
+  sequence: number,
+) {
+  if (!bound(event, source, origin)) return null;
+  const value = size.safeParse(event.data);
+  return value.success && value.data.nonce === nonce && value.data.sequence === sequence
+    ? value.data
+    : null;
+}
 export function acceptPing(event: Message, source: unknown, origin: string, nonce: string) {
   const value = ping.safeParse(event.data);
   return bound(event, source, origin) && value.success && value.data.nonce === nonce;

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
+import { Tabs } from "radix-ui";
+import "./hero-admin.css";
 import type {
   HeroSlideDto,
   HeroSlideInput,
@@ -47,12 +49,14 @@ export function HeroEditorForm({
   resolveImage,
   writable,
   preview,
+  actorNames = {},
 }: {
   initial: HeroSlideInput & Partial<HeroSlideDto>;
   onSave: (input: HeroSlideInput) => Promise<HeroSlideDto>;
   resolveImage: (reference: string) => Promise<HeroImage>;
   writable: boolean;
   preview?: (draft: HeroDraft) => ReactNode;
+  actorNames?: Record<string, string>;
 }) {
   const methods = useForm({ defaultValues: formOf(initial) }),
     { register, watch, handleSubmit, reset, setValue } = methods,
@@ -171,6 +175,31 @@ export function HeroEditorForm({
       setBusy(false);
     }
   });
+  const contentField = (base: (typeof textFields)[number][0], label: string) => {
+    const key = (locale === "en" ? base + "En" : base) as typeof base | `${typeof base}En`;
+    return (
+      <label
+        className="a-field"
+        key={key}
+        style={base === "description" ? { gridColumn: "1 / -1" } : undefined}
+      >
+        {label} ({locale.toUpperCase()})
+        {base === "description" ? (
+          <textarea rows={3} {...register(key)} />
+        ) : (
+          <input {...register(key)} />
+        )}
+      </label>
+    );
+  };
+  const localDate = (value?: string | null) =>
+    value && Number.isFinite(Date.parse(value))
+      ? new Intl.DateTimeFormat("vi-VN", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          hour12: false,
+        }).format(new Date(value))
+      : "—";
   return (
     <>
       <form className="a-compose a-compose-stack" onSubmit={submit} noValidate>
@@ -204,151 +233,209 @@ export function HeroEditorForm({
           style={{ border: 0, padding: 0, minWidth: 0 }}
         >
           <Card>
-            <div className="a-actions" role="tablist" aria-label="Ngôn ngữ nội dung">
-              {(["vi", "en"] as const).map((language) => (
-                <Button
-                  key={language}
-                  role="tab"
-                  aria-selected={locale === language}
-                  onClick={() => setLocale(language)}
-                >
-                  {language === "vi" ? "Tiếng Việt" : "English"}
-                </Button>
-              ))}
-            </div>
-            <p>Tiếng Việt là nội dung gốc. EN để trống sẽ dùng bản VI.</p>
-            {textFields.map(([base, label]) => {
-              const key = (locale === "en" ? base + "En" : base) as
-                typeof base | `${typeof base}En`;
-              return (
-                <label className="a-field" key={key}>
-                  {label} ({locale.toUpperCase()})
-                  {base === "description" ? (
-                    <textarea {...register(key)} />
-                  ) : (
-                    <input {...register(key)} />
-                  )}
-                </label>
-              );
-            })}
-            <label className="a-field">
-              URL nút chính
-              <input {...register("primaryUrl")} />
-            </label>
-            <label className="a-field">
-              URL nút phụ
-              <input {...register("secondaryUrl")} />
-            </label>
+            <Tabs.Root value={locale} onValueChange={(value) => setLocale(value as "vi" | "en")}>
+              <Tabs.List className="a-actions" aria-label="Ngôn ngữ nội dung">
+                {(["vi", "en"] as const).map((language) => (
+                  <Tabs.Trigger key={language} value={language} asChild>
+                    <Button key={language} variant={locale === language ? "secondary" : "ghost"}>
+                      {language === "vi" ? "Tiếng Việt" : "English"}
+                    </Button>
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
+              <p className="a-compose-hint">
+                Tiếng Việt là nội dung gốc. EN để trống sẽ dùng bản VI.
+              </p>
+              <Tabs.Content value={locale} className="a-compose-stack">
+                <section className="a-compose-stack">
+                  <h2>Nội dung</h2>
+                  <div className="a-hero-grid">
+                    {textFields.slice(0, 3).map(([base, label]) => contentField(base, label))}
+                  </div>
+                </section>
+                <section className="a-compose-stack">
+                  <h2>Nút CTA</h2>
+                  <div className="a-hero-grid">
+                    {contentField("primaryText", "Nhãn nút chính")}
+                    <label className="a-field">
+                      URL nút chính
+                      <input {...register("primaryUrl")} />
+                    </label>
+                    {contentField("secondaryText", "Nhãn nút phụ")}
+                    <label className="a-field">
+                      URL nút phụ
+                      <input {...register("secondaryUrl")} />
+                    </label>
+                  </div>
+                  <p className="a-compose-hint">
+                    URL dùng chung cho VI/EN. Dùng đường dẫn nội bộ hoặc HTTPS.
+                  </p>
+                </section>
+                <section className="a-compose-stack">
+                  <h2>SEO ảnh</h2>
+                  <div className="a-hero-grid">
+                    {contentField("alt", "Văn bản thay thế")}
+                    {contentField("imageTitle", "Tiêu đề ảnh")}
+                  </div>
+                </section>
+              </Tabs.Content>
+            </Tabs.Root>
           </Card>
           <Card>
             <h2>Ảnh và tiêu điểm</h2>
-            {images.map(([key, label, recommendation]) => (
-              <section key={key} aria-label={"Ảnh " + label}>
-                <h3>
-                  Ảnh {label}
-                  {key === "imageDesktop" ? " (bắt buộc)" : ""}
-                </h3>
-                <p>Khuyến nghị {recommendation} · không cắt ảnh tự động.</p>
-                {values[key] && (
-                  <>
-                    <code>{values[key]}</code>
-                    <Button
-                      onClick={() =>
-                        setValue(key, key === "imageDesktop" ? "" : null, { shouldDirty: true })
+            <div className="a-hero-grid a-hero-media-grid">
+              {images.map(([key, label, recommendation]) => (
+                <section key={key} aria-label={"Ảnh " + label} className="a-hero-media-card">
+                  <h3>
+                    Ảnh {label}
+                    {key === "imageDesktop" ? " (bắt buộc)" : ""}
+                  </h3>
+                  <p className="a-compose-hint">
+                    Khuyến nghị {recommendation} · không cắt ảnh tự động.
+                  </p>
+                  <div className="a-hero-thumbnail">
+                    {values[key] && media[values[key]!] ? (
+                      <>
+                        <img
+                          src={media[values[key]!].url}
+                          alt={"Xem ảnh " + label}
+                          style={{ objectPosition: `${values.focalX}% ${values.focalY}%` }}
+                        />
+                        <span
+                          aria-hidden
+                          className="a-hero-focal-marker"
+                          style={{ left: `${values.focalX}%`, top: `${values.focalY}%` }}
+                        />
+                      </>
+                    ) : (
+                      <span>Chưa có ảnh xem trước</span>
+                    )}
+                  </div>
+                  {values[key] && media[values[key]!] && (
+                    <>
+                      <a
+                        href={media[values[key]!].url}
+                        download={
+                          values[key]!.startsWith("/")
+                            ? values[key]!.split("/").pop()
+                            : `hero-${label}.${media[values[key]!].mime.split("/")[1].replace("jpeg", "jpg")}`
+                        }
+                      >
+                        {values[key]!.startsWith("/")
+                          ? values[key]!.split("/").pop()
+                          : `hero-${label}.${media[values[key]!].mime.split("/")[1].replace("jpeg", "jpg")}`}
+                      </a>
+                      <p className="a-compose-hint">
+                        {media[values[key]!].width} × {media[values[key]!].height} ·{" "}
+                        {media[values[key]!].mime}
+                      </p>
+                      {!values[key]!.startsWith("/") && (
+                        <p className="a-compose-hint">Tên tải về; CMS không lưu tên tệp gốc.</p>
+                      )}
+                    </>
+                  )}
+                  {key === "imageDesktop" &&
+                    desktop &&
+                    (desktop.width < 1920 || desktop.height < 900) && (
+                      <p role="status" className="a-hero-warning">
+                        Ảnh desktop nhỏ hơn khuyến nghị 1920×900; vẫn có thể lưu.
+                      </p>
+                    )}
+                  <div className="a-hero-media-actions">
+                    {values[key] && (
+                      <Button
+                        onClick={() =>
+                          setValue(key, key === "imageDesktop" ? "" : null, { shouldDirty: true })
+                        }
+                      >
+                        Bỏ ảnh {label}
+                      </Button>
+                    )}
+                    <MediaPicker
+                      scope="homepage"
+                      max={1}
+                      showSelection={false}
+                      value={values[key] ? [values[key]!] : []}
+                      onChange={(ids) =>
+                        setValue(key, ids[0] ?? (key === "imageDesktop" ? "" : null), {
+                          shouldDirty: true,
+                        })
                       }
-                    >
-                      Bỏ ảnh {label}
-                    </Button>
-                  </>
-                )}
-                <MediaPicker
-                  scope="homepage"
-                  max={1}
-                  showSelection={false}
-                  value={values[key] ? [values[key]!] : []}
-                  onChange={(ids) =>
-                    setValue(key, ids[0] ?? (key === "imageDesktop" ? "" : null), {
-                      shouldDirty: true,
-                    })
-                  }
-                />
-                {values[key] && media[values[key]!] && (
-                  <>
-                    <p>
-                      {media[values[key]!].width} × {media[values[key]!].height} ·{" "}
-                      {media[values[key]!].mime}
-                    </p>
-                    <img
-                      src={media[values[key]!].url}
-                      alt={"Xem ảnh " + label}
-                      style={{
-                        width: "100%",
-                        maxWidth: 480,
-                        height: 200,
-                        objectFit: "cover",
-                        objectPosition: `${values.focalX}% ${values.focalY}%`,
-                      }}
                     />
-                  </>
-                )}
-              </section>
-            ))}
-            {desktop && (desktop.width < 1920 || desktop.height < 900) && (
-              <p role="status">Ảnh desktop nhỏ hơn khuyến nghị 1920×900; vẫn có thể lưu.</p>
-            )}
+                  </div>
+                </section>
+              ))}
+            </div>
             {mediaError && <p role="alert">{mediaError}</p>}
             {pending && !mediaError && <p>Đang đọc kích thước ảnh…</p>}
-            {(["X", "Y"] as const).map((axis) => (
-              <label key={axis} className="a-field">
-                Tiêu điểm {axis}
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  {...register(`focal${axis}`, { valueAsNumber: true })}
-                />
-              </label>
-            ))}
+            <p className="a-compose-hint">
+              Điểm xanh là tiêu điểm của ảnh. 0–100% theo chiều ngang / dọc.
+            </p>
+            <div className="a-hero-grid">
+              {(["X", "Y"] as const).map((axis) => (
+                <label key={axis} className="a-field">
+                  Tiêu điểm {axis}
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    {...register(`focal${axis}`, { valueAsNumber: true })}
+                  />
+                </label>
+              ))}
+            </div>
           </Card>
           <Card>
             <h2>Xuất bản</h2>
-            <label className="a-field">
-              <input type="checkbox" {...register("active")} />
-              Đang hoạt động
+            <label className="a-hero-switch-row">
+              <span>Đang hoạt động</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="a-hero-switch"
+                {...register("active")}
+              />
             </label>
-            <label className="a-field">
-              Vị trí
-              <input type="number" min={0} {...register("position", { valueAsNumber: true })} />
-            </label>
+            <p className="a-compose-hint">Thứ tự trang chiếu được quản lý tại danh sách Hero.</p>
             <label className="a-field">
               Mã theo dõi
               <input {...register("trackingKey")} />
             </label>
-            <label className="a-field">
-              Bắt đầu xuất bản
-              <input type="datetime-local" {...register("publishAt")} />
-            </label>
-            <label className="a-field">
-              Hết hạn
-              <input type="datetime-local" {...register("expireAt")} />
-            </label>
-            <p>Thời gian theo múi giờ của thiết bị, lưu dưới dạng UTC.</p>
+            <div className="a-hero-grid">
+              <label className="a-field">
+                Bắt đầu xuất bản
+                <input type="datetime-local" lang="vi" {...register("publishAt")} />
+              </label>
+              <label className="a-field">
+                Hết hạn
+                <input type="datetime-local" lang="vi" {...register("expireAt")} />
+              </label>
+            </div>
+            <p className="a-compose-hint">
+              Nhập giờ 24 giờ theo múi giờ của thiết bị; định dạng ngày tùy trình duyệt. Máy chủ lưu
+              UTC.
+            </p>
           </Card>
         </fieldset>
         {initial.id && (
           <Card>
             <h2>Thông tin máy chủ</h2>
-            <p>
-              Phiên bản: {initial.revision} · Tạo: {initial.createdAt} · Cập nhật:{" "}
-              {initial.updatedAt}
-            </p>
-            <p>
-              Người tạo: {initial.createdBy ?? "—"} · Người cập nhật: {initial.updatedBy ?? "—"}
-            </p>
+            <dl className="a-hero-metadata">
+              <dt>Phiên bản</dt>
+              <dd>{initial.revision}</dd>
+              <dt>Tạo</dt>
+              <dd>{localDate(initial.createdAt)}</dd>
+              <dt>Cập nhật</dt>
+              <dd>{localDate(initial.updatedAt)}</dd>
+              <dt>Người tạo</dt>
+              <dd>{actorNames[initial.createdBy ?? ""] || "—"}</dd>
+              <dt>Người cập nhật</dt>
+              <dd>{actorNames[initial.updatedBy ?? ""] || "—"}</dd>
+            </dl>
             {initial.archivedAt && (
               <p>
-                Đã lưu trữ: {initial.archivedAt}. Khôi phục có thể xuất bản ngay theo trạng thái và
-                lịch.
+                Đã lưu trữ: {localDate(initial.archivedAt)}. Khôi phục có thể xuất bản ngay theo
+                trạng thái và lịch.
               </p>
             )}
           </Card>
@@ -416,6 +503,9 @@ export function HeroSlideEditor({ id }: { id?: string }) {
     <HeroEditorForm
       key={id ?? "new"}
       initial={row ?? emptyHeroInput()}
+      actorNames={
+        session?.kind === "http" ? { [session.userId]: session.principal.displayName } : undefined
+      }
       writable={writable}
       resolveImage={resolve}
       preview={(draft) => (
