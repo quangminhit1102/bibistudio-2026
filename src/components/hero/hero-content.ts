@@ -36,8 +36,9 @@ export function localizeHeroSlide(slide: PublicHeroSlide, locale: string): Local
   const copy = (field: CopyField) => {
     const en = slide[`${field}En`].trim();
     if (locale === "en" && en) return en;
-    if (locale === "en" && slide[field]) languages[field] = "vi";
-    return slide[field];
+    const vi = slide[field].trim();
+    if (locale === "en" && vi) languages[field] = "vi";
+    return vi;
   };
   return {
     id: slide.id,

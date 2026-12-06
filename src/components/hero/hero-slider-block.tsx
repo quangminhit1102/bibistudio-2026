@@ -82,6 +82,7 @@ function ActiveHero({
       <div
         key={slide.id}
         data-hero-effect={engine.motion ? block.settings.effect : "none"}
+        lang={slide.languages.alt}
         className={engine.motion ? effects[block.settings.effect] : undefined}
       >
         <HeroPicture slide={slide} first={slide.id === slides[0].id} />
