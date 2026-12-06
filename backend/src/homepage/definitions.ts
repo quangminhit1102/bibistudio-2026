@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { HERO_DESCRIPTION_MAX_LENGTH } from "./contracts";
 import type { HeroSettings, HeroSlideDto, HeroSlideInput, HeroStatus } from "./contracts";
 
 export const HOME_HERO_BLOCK_ID = "00000000-0000-4000-8000-000000000001";
@@ -95,8 +96,8 @@ export const heroSlideInputSchema = z
     titleEn: text(255),
     subtitle: text(1000),
     subtitleEn: text(1000),
-    description: text(10000),
-    descriptionEn: text(10000),
+    description: text(HERO_DESCRIPTION_MAX_LENGTH),
+    descriptionEn: text(HERO_DESCRIPTION_MAX_LENGTH),
     primaryText: label,
     primaryTextEn: label,
     primaryUrl: href,

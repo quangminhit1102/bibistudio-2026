@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { heroSettingsSchema } from "@/components/hero/hero-content";
 import { heroHref } from "@/components/hero/hero-links";
-import type { PublicHomepage } from "../../backend/src/homepage/contracts";
+import {
+  HERO_DESCRIPTION_MAX_LENGTH,
+  type PublicHomepage,
+} from "../../backend/src/homepage/contracts";
 export type { PublicHomepage } from "../../backend/src/homepage/contracts";
 
 const empty: PublicHomepage = { blocks: [], generatedAt: "" };
@@ -47,8 +50,8 @@ const slide = z.object({
   titleEn: text,
   subtitle: text,
   subtitleEn: text,
-  description: text,
-  descriptionEn: text,
+  description: z.string().max(HERO_DESCRIPTION_MAX_LENGTH),
+  descriptionEn: z.string().max(HERO_DESCRIPTION_MAX_LENGTH),
   primaryText: text,
   primaryTextEn: text,
   primaryUrl: ctaUrl,

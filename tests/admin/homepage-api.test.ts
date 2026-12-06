@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getPublicHomepage, useHomepageRefresh } from "@/lib/homepage-api";
 import { heroBlock, heroSlide, publicHomepage } from "./helpers/hero-fixtures";
+import { HERO_DESCRIPTION_MAX_LENGTH } from "../../backend/src/homepage/contracts";
 const route = vi.hoisted(() => ({
   products: vi.fn(),
   taxonomy: vi.fn(),
@@ -55,6 +56,30 @@ it("accepts uploaded media UUID references as well as static image paths, with r
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
   expect(await getPublicHomepage()).toEqual(data);
 });
+it("retains the complete hero with backend-valid 10,000-character VI and EN descriptions", async () => {
+  const data = publicHomepage([
+    heroBlock({
+      slides: [
+        heroSlide({
+          description: "ế".repeat(HERO_DESCRIPTION_MAX_LENGTH),
+          descriptionEn: "漢".repeat(HERO_DESCRIPTION_MAX_LENGTH),
+        }),
+      ],
+    }),
+  ]);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
+  expect(await getPublicHomepage()).toEqual(data);
+});
+it.each(["description", "descriptionEn"])(
+  "rejects %s above the shared description limit",
+  async (field) => {
+    const data = publicHomepage([
+      heroBlock({ slides: [heroSlide({ [field]: "x".repeat(HERO_DESCRIPTION_MAX_LENGTH + 1) })] }),
+    ]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
+    expect((await getPublicHomepage()).blocks).toEqual([]);
+  },
+);
 it.each([
   {},
   null,
