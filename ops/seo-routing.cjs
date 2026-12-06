@@ -79,7 +79,8 @@ function renderSeoRouting(template, release) {
     render = `RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
   RewriteCond %{THE_REQUEST} "\\s(/[^\\s]*)\\s"
   RewriteRule ^ /api/seo/render?path=%1 [B,BNP,L]`;
-    exclusions = "RewriteRule ^(?:admin|api-test)(?:/|$) _bibi/index.html [L]";
+    exclusions = `RewriteRule ^admin(?:/|$) - [E=BIBI_ADMIN_SHELL:1]
+  RewriteRule ^(?:admin|api-test)(?:/|$) _bibi/index.html [L]`;
     files = `RewriteCond %{DOCUMENT_ROOT}/_bibi/$1 -f
   RewriteRule ^((?:(?:catalogue|journal|vendor)/[A-Za-z0-9_./-]+\\.(?:html|css|js|mjs|json|map|txt|svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf)|vendor/tinymce-[0-9.]+/(?:license|langs/LICENSE)\\.md|[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf|webmanifest)|index\\.html|robots\\.txt|version\\.json|sitemap(?:-[0-9]+)?\\.xml))$ _bibi/$1 [L]`;
   }
