@@ -1011,7 +1011,6 @@ test(
             const path = "/en/blog/" + post.slug;
             const sitemapServer = await startSeoArtifactServer({ artifactDir: artifact, dbEnv });
             cleanup.push(() => sitemapServer.close());
-            const sitemapStarted = Date.now();
             const sitemapResponse = await fetch(sitemapServer.baseUrl + "/sitemap.xml");
             assert.equal(sitemapResponse.status, 200);
             const publishedXml = await sitemapResponse.text();
@@ -1262,10 +1261,20 @@ test(
                 document.window.close();
               }
             }
-            await new Promise((resolve) =>
-              setTimeout(resolve, Math.max(0, sitemapStarted + 61_000 - Date.now())),
-            );
-            const clearedXml = await (await fetch(sitemapServer.baseUrl + "/sitemap.xml")).text();
+            const sitemapDeadline = Date.now() + 75_000;
+            let clearedXml = publishedXml;
+            while (Date.now() < sitemapDeadline) {
+              const response = await fetch(sitemapServer.baseUrl + "/sitemap.xml", {
+                signal: AbortSignal.timeout(Math.max(1, sitemapDeadline - Date.now())),
+              });
+              assert.equal(response.status, 200);
+              clearedXml = await response.text();
+              if (clearedXml !== publishedXml) break;
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.min(1_000, Math.max(0, sitemapDeadline - Date.now()))),
+              );
+            }
+            assert.notEqual(clearedXml, publishedXml, "Sitemap did not expire within 75 seconds");
             assert.equal(
               clearedXml,
               await (await fetch(sitemapServer.baseUrl + "/api/seo/sitemap.xml")).text(),

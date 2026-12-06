@@ -558,7 +558,8 @@ paired backup DB/private assets và status complete/capability 8/sáu checksum;
 đối chiếu match/drift/not-found counts đã review cùng biên nhận wording của Minh.
 Thiếu bất kỳ bằng chứng nào thì chưa đủ điều kiện Approve, kể cả build/E2E xanh.
 Yêu cầu rollback target `bd45a06` đã chứng minh tương thích: xem
-[bằng chứng old-binary cô lập](i18n-review/README.md#rollback-compatibility-evidence).
+[bằng chứng old-binary cô lập](i18n-review/README.md#rollback-compatibility-evidence)
+và [cách dựng lại binary/harness từ git](superpowers/reports/2026-12-03-i18n-content-rollback.md#portable-reproduction).
 
 Nếu 006 dừng ở 0/1/2 bước hoặc ALTER chỉ áp dụng một phần, giữ activation dừng; kiểm tra ledger/DDL và paired backup trước recovery có chủ đích, không tự đoán số bước hay sửa fingerprint. Rollback không down-migrate, không xóa cột EN và không dùng migrator cũ để sửa ledger mới. Release `bd45a06` (005) là đích rollback: backend cũ chấp nhận ledger 6 đã complete, bỏ qua cột mới và vẫn báo capability 8 với năm checksum đã biết. Host tools mới tiếp tục chấp nhận manifest prefix 001–005. Seed của release cũ có thể chạy lại theo lifecycle hiện có; nó phải giữ nội dung đã có, không ghi đè EN. Không coi test version tương lai giả lập là bằng chứng thay cho chạy backend/status và đọc public/admin bằng binary `bd45a06` thật trên DB đã lên 006.
 
@@ -594,8 +595,10 @@ NODE_ENV=production BIBI_PRIVATE_ENV_FILE=/absolute/path/to/private/config.env n
 
 Lệnh không cần payload EN, không seed/migrate/ghi dữ liệu, chỉ `SHOW COLUMNS` và `SELECT` theo keyset 500 rows. Quét tất cả posts (kể cả draft và future), cả VI/EN, hỗ trợ DB chưa có cột `content_en`. Output `{ok:true,dryRun:true,richContent:{limits:{tags:2000,depth:40},scannedPosts,overLimitPosts,vi,en,posts:[{slug,locales}]}}`; `overLimitPosts` đếm post duy nhất, `vi`/`en` đếm body từng ngôn ngữ. Chỉ html-v1 có giới hạn HTML; legacy/plain text chứa dấu `<` không bị tính là thẻ. Lưu output để duyệt trước deploy; dữ liệu có thể đổi sau preview. Chưa chạy lên production. Body lưu sẵn vượt giới hạn không bị xóa: public hiển thị nguồn HTML dưới dạng văn bản đã escape. Admin mở textarea mã HTML kèm cảnh báo tiếng Việt, không chạy parser; giữ nguyên body vẫn lưu được metadata và bảo toàn bytes. Body mới hoặc đã sửa còn vượt giới hạn bị từ chối; sửa đơn giản hóa trong textarea rồi lưu bình thường. Không tự đổi dữ liệu khi load.
 
-**Độ trễ publication sau sửa/xóa EN:** detail/list/readiness đọc dữ liệu hiện tại;
-memo readiness dùng fingerprint title/body, không phụ thuộc revision. Sitemap giữ
+**Độ trễ publication sau sửa/xóa EN:** detail/list đọc dữ liệu hiện tại;
+memo readiness dùng fingerprint title/body, không phụ thuộc revision.
+`/api/public/blog-readiness` cache kết quả toàn cục 60 giây; detection của list có
+thể chờ cache này hết hạn sau sửa/xóa EN. Sitemap giữ
 generation tối đa 60 giây, failure backoff 5 giây; chờ cache hết hạn trước đối chiếu
 hai transport. Head client sau navigation phải khớp SSR, không giữ robots/hreflang
 của bài trước. Xóa EN trả bài về VI fallback/noindex, bỏ EN sitemap/alternate sau
@@ -603,7 +606,10 @@ expiry, không xóa VI hay đổi slug. Detection dùng session mới để ki�
 đã lưu vẫn thắng và lookup âm được nhớ theo path trong session. Redeploy seed chỉ
 điền ô rỗng đúng nguồn: có thể điền lại EN vừa xóa nếu hash VI còn khớp; muốn giữ
 unpublished phải quản lý payload/review thay vì coi thao tác clear là tombstone.
-Rollback không xóa cột/EN đã nhập. `english-preview`, `rich-content-preview` và
+Rollback không xóa cột/EN đã nhập. Sửa VI trong khi chạy binary cũ không làm mất EN:
+sau roll-forward, EN cũ vẫn có thể được tính ready dù đã lệch nguồn VI mới.
+Review lại EN trước khi re-deploy; readiness không chứng minh bản dịch còn đúng nguồn.
+`english-preview`, `rich-content-preview` và
 biên nhận match counts không thay thế approval wording hoặc chứng minh backup.
 
 ## 7. Staging đang tắt và cách bật lại
