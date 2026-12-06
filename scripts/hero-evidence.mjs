@@ -18,6 +18,8 @@ import {
 import { withoutPublication } from "../tests/fixtures/i18n-translations/delta.mjs";
 import { auditEvidence, assertLighthouseSettings } from "./seo-lighthouse.mjs";
 import { startHeroArtifact } from "../tests/e2e/helpers/hero-artifact.mjs";
+import { assertFinalBundle, captureFinalEvidence, verifyFinalFiles } from "./hero-final.mjs";
+export { assertFinalBundle, compareHomePerformance, verifyFinalFiles } from "./hero-final.mjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
@@ -272,7 +274,7 @@ async function compareVi(receipt, outDir) {
   return summary;
 }
 
-async function homeLighthouse(baseUrl, input, outDir) {
+async function homeLighthouse(baseUrl, input, outDir, scenario = "legacy") {
   const { default: lighthouse } = await import("lighthouse");
   const { launch } = await import("chrome-launcher");
   const { default: desktopConfig } = await import("lighthouse/core/config/desktop-config.js");
@@ -325,7 +327,7 @@ async function homeLighthouse(baseUrl, input, outDir) {
         await writeFile(prefix + ".json", JSON.stringify(result.lhr, null, 2));
         await save(prefix + "-run.json", {
           path: "/",
-          scenario: "legacy",
+          scenario,
           device,
           run: runNumber,
           lhr: result.lhr,
@@ -343,7 +345,7 @@ async function homeLighthouse(baseUrl, input, outDir) {
         assert(!result.lhr.runtimeError, JSON.stringify(result.lhr.runtimeError));
         assert.equal(violations.length, 0, "Unpinned font request");
         assert(replayed.length, "Fonts were not replayed");
-        reports.push({ path: "/", scenario: "legacy", device, run: runNumber, lhr: result.lhr });
+        reports.push({ path: "/", scenario, device, run: runNumber, lhr: result.lhr });
       } finally {
         await browser?.close();
         await chrome.kill();
@@ -432,7 +434,10 @@ async function main() {
   if (mode === "compare-vi") {
     assert(values.candidate, "--candidate required");
     await mkdir(outDir, { recursive: true });
-    await compareVi(await json(join(resolve(values.candidate), "receipt.json")), outDir);
+    const vi = await compareVi(await json(join(resolve(values.candidate), "receipt.json")), outDir);
+    assert.equal(vi.status, "MATCH", "VI transport approval required");
+    assert.equal(vi.comparisonStatus, "MATCH", "Complete VI comparison must MATCH");
+    console.log("VI_PIXEL_DOM_GATE MATCH");
     return;
   }
   assert(["baseline", "final"].includes(mode), "Expected baseline, final or compare-vi");
@@ -443,6 +448,12 @@ async function main() {
       ? (process.env.HERO_BASE_SHA ?? "721a6ec430e803eb6bdb84066440d3840191599e")
       : git(resolve(values["source-root"]), "rev-parse", "HEAD");
   if (mode === "final") assert(values.baseline, "--baseline required");
+  if (mode === "final")
+    assert.equal(
+      git(resolve(values["source-root"]), "status", "--porcelain"),
+      "",
+      "Final caller source must be clean",
+    );
   await mkdir(outDir);
   const sourceRoot = join(outDir, "source");
   await run("git", ["worktree", "add", "--detach", sourceRoot, baseSha], {
@@ -528,9 +539,51 @@ async function main() {
       fontManifest: input.fontManifest,
       approvedPr3: true,
     });
-    const vi = await compareVi(receipt, outDir);
+    let vi;
+    try {
+      vi = await compareVi(receipt, outDir);
+    } catch (error) {
+      if (mode !== "final") throw error;
+      vi = { status: "FAIL", comparisonStatus: "FAIL", error: error.stack };
+      await save(join(outDir, "vi-result.json"), vi);
+      console.error("HERO_VI_FAILURE", error.stack);
+    }
     const performance = await homeLighthouse(server.baseUrl, input, join(outDir, "lighthouse"));
-    if (mode === "final") assertFinalEvidence(vi, performance);
+    if (mode === "final") {
+      await server.close();
+      const bundle = await captureFinalEvidence({
+        receipt,
+        outDir,
+        baselineRoot: resolve(values.baseline),
+        legacyPerformance: performance,
+        vi,
+        homeLighthouse,
+      });
+      assert.deepEqual(
+        await treeHashes(artifactDir),
+        receipt.hashes.package,
+        "Package changed during capture",
+      );
+      assert.equal(
+        hash(await readFile(artifactDir + ".tgz")),
+        receipt.hashes.archive,
+        "Archive changed during capture",
+      );
+      assert.equal(
+        git(sourceRoot, "status", "--porcelain"),
+        "",
+        "Producer source changed during capture",
+      );
+      await save(join(outDir, "result.json"), {
+        status: vi.status === "NEEDS_APPROVAL" ? "NEEDS_APPROVAL" : "FAIL",
+        vi,
+        performance,
+        bundle: join(outDir, "final-bundle.json"),
+      });
+      await verifyFinalFiles(bundle);
+      assertFinalEvidence(vi, performance);
+      assertFinalBundle(bundle);
+    }
     await save(join(outDir, "result.json"), {
       status: mode === "baseline" ? "HERO_BASELINE_CAPTURED" : "HERO_FINAL_CAPTURED",
       vi,

@@ -17,7 +17,14 @@ export async function startHeroArtifact({
   scenario = "legacy",
   dependencyRoot,
 }) {
-  if (scenario === "hero") return startLiveHeroArtifact({ artifactDir, clock, seedInput });
+  if (scenario === "hero" || scenario === "final")
+    return startLiveHeroArtifact({
+      artifactDir,
+      clock,
+      seedInput,
+      dependencyRoot,
+      producerBound: scenario === "final",
+    });
   assert.equal(scenario, "legacy", "Only the legacy baseline is implemented at this stage");
   assert(dependencyRoot, "Exact producer dependencyRoot required");
   assert.deepEqual(
@@ -94,7 +101,13 @@ export async function startHeroArtifact({
   }
 }
 
-async function startLiveHeroArtifact({ artifactDir, clock, seedInput }) {
+async function startLiveHeroArtifact({
+  artifactDir,
+  clock,
+  seedInput,
+  dependencyRoot,
+  producerBound = false,
+}) {
   const cleanup = [],
     t = { after: (fn) => cleanup.push(fn) },
     close = async () => {
@@ -102,20 +115,29 @@ async function startLiveHeroArtifact({ artifactDir, clock, seedInput }) {
     };
   try {
     const f = await createAuthFixture(t, { visitorControls: true });
-    const require = createRequire(import.meta.url),
-      { createApp } = require("../../../backend/dist/app.js");
-    await require("../../../backend/dist/content/schema.js").migrateContent(
+    const backend = producerBound ? join(artifactDir, "backend") : resolve("backend");
+    if (producerBound) {
+      assert(dependencyRoot, "Exact producer dependencyRoot required");
+      assert.deepEqual(
+        await json(join(backend, "package-lock.json")),
+        await json(join(dependencyRoot, "../package-lock.json")),
+        "Producer dependency locks differ",
+      );
+      const link = join(backend, "node_modules");
+      await symlink(dependencyRoot, link, "dir");
+      cleanup.push(() => unlink(link));
+    }
+    const require = createRequire(join(backend, "package.json")),
+      { createApp } = require(join(backend, "dist/app.js"));
+    await require(join(backend, "dist/content/schema.js")).migrateContent(
       f.pool,
-      resolve("backend/content-migrations"),
+      join(backend, "content-migrations"),
     );
-    await require("../../../backend/dist/profile/schema.js").migrateProfiles(
+    await require(join(backend, "dist/profile/schema.js")).migrateProfiles(
       f.pool,
-      resolve("backend/profile-migrations"),
+      join(backend, "profile-migrations"),
     );
-    await require("../../../backend/dist/content/seed.js").seedContent(
-      f.pool,
-      await json(seedInput),
-    );
+    await require(join(backend, "dist/content/seed.js")).seedContent(f.pool, await json(seedInput));
     f.clock.set(clock ?? "2026-12-06T12:00:00.000Z");
     const evidence = resolve(process.env.HERO_EVIDENCE ?? "../hero-slider-evidence");
     await mkdir(evidence, { recursive: true });
@@ -139,11 +161,11 @@ async function startLiveHeroArtifact({ artifactDir, clock, seedInput }) {
       clock: f.clock,
       config: f.config,
       content: {
-        schemaDirectory: resolve("backend/content-migrations"),
+        schemaDirectory: join(backend, "content-migrations"),
         mediaDirectory: assets,
         publicImageRoot: frontend,
       },
-      profiles: { schemaDirectory: resolve("backend/profile-migrations"), assetDirectory: assets },
+      profiles: { schemaDirectory: join(backend, "profile-migrations"), assetDirectory: assets },
       seo: { shell, site: await json(join(artifactDir, "backend/seo-site.json")) },
     });
     app.use((req, res, next) =>

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { root, isMain } from "./runtime.mjs";
 import { assertTestDatabaseTarget } from "./test-database.mjs";
 import { devices } from "playwright";
+import * as finalEvidence from "./hero-final.mjs";
 
 const [dir, scenario, mode = "final"] = process.argv.slice(2),
   sha = "721a6ec430e803eb6bdb84066440d3840191599e";
@@ -36,6 +37,44 @@ for (const [key, path] of Object.entries({
 }))
   hashes[key] = hash(await readFile(path));
 await json(join(baseline, "receipt.json"), { hashes });
+mock.module(new URL("./hero-final.mjs", import.meta.url).href, {
+  exports: {
+    ...finalEvidence,
+    verifyFinalFiles: async () => {},
+    captureFinalEvidence: async ({ receipt, legacyPerformance, vi }) => {
+      const identity = {
+        sourceSha: receipt.sourceSha,
+        configSha256: "b".repeat(64),
+        mediaIdentity: "c".repeat(64),
+      };
+      return {
+        identity,
+        baseline: { sourceSha: sha, receiptSha256: "d".repeat(64), performance: legacyPerformance },
+        vi: { ...vi, cases: 31 },
+        scenarios: ["legacy", ...finalEvidence.FINAL_LAYOUTS].map((scenario) => ({
+          scenario,
+          identity,
+          performance: legacyPerformance,
+        })),
+        screenshots: finalEvidence.FINAL_SCREENSHOTS.slice(
+          scenario === "MISSING_BUNDLE" ? 1 : 0,
+        ).map((key) => ({ key, file: key + ".png", sha256: "e".repeat(64), identity })),
+        rollback: [
+          "bd45a06664f15ce07cabb1e5e39777568e547371",
+          "721a6ec430e803eb6bdb84066440d3840191599e",
+        ].map((sha) => ({
+          sha,
+          preserved: true,
+          checksums: 7,
+          capability: 8,
+          sourceFiles: 134,
+          schemaBinarySha256: "f".repeat(64),
+          actions: ["content-status", "content-seed"],
+        })),
+      };
+    },
+  },
+});
 mock.module("node:child_process", {
   exports: {
     ...child,

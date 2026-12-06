@@ -6,6 +6,84 @@ import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { validateEvidenceInputs, summarizeHomeRuns, homeRunEvidence } from "./hero-evidence.mjs";
+import * as evidence from "./hero-evidence.mjs";
+import { PNG } from "pngjs";
+
+const completeBundle = () => {
+  const identity = {
+      sourceSha: "a".repeat(40),
+      configSha256: "b".repeat(64),
+      mediaIdentity: "c".repeat(64),
+    },
+    performance = summarizeHomeRuns(reports());
+  return {
+    identity,
+    baseline: { sourceSha: "d".repeat(40), receiptSha256: "e".repeat(64), performance },
+    vi: { status: "MATCH", comparisonStatus: "MATCH", cases: 31 },
+    scenarios: ["legacy", "split", "fullwidth", "center", "showcase", "editorial"].map(
+      (scenario) => ({
+        scenario,
+        identity,
+        performance: {
+          ...performance,
+          calibration: ["mobile", "desktop"].flatMap((device) =>
+            [1, 2, 3].map((run) => ({ device, run, status: "MATCH" })),
+          ),
+        },
+      }),
+    ),
+    screenshots: [
+      ...["split", "fullwidth", "center", "showcase", "editorial"].flatMap((layout) =>
+        [1920, 768, 390].map((width) => layout + "-" + width),
+      ),
+      "legacy",
+      "admin-list",
+      "admin-editor-vi",
+      "admin-editor-en",
+      "admin-settings",
+      ...["1920", "768", "390"].map((width) => "admin-preview-" + width),
+    ].map((key) => ({ key, file: key + ".png", sha256: "f".repeat(64), identity })),
+    rollback: [
+      "bd45a06664f15ce07cabb1e5e39777568e547371",
+      "721a6ec430e803eb6bdb84066440d3840191599e",
+    ].map((sha) => ({
+      sha,
+      preserved: true,
+      capability: 8,
+      checksums: 7,
+      schemaBinarySha256: "1".repeat(64),
+      sourceFiles: 100,
+      actions: ["content-status", "content-seed"],
+    })),
+  };
+};
+test("final evidence requires the complete producer-bound matrix, baseline and rollback proof", () => {
+  assert.equal(
+    typeof evidence.assertFinalBundle,
+    "function",
+    "Final completeness validator missing",
+  );
+  assert.doesNotThrow(() => evidence.assertFinalBundle(completeBundle()));
+  for (const mutate of [
+    (b) => delete b.baseline,
+    (b) => b.screenshots.pop(),
+    (b) => b.scenarios.pop(),
+    (b) => b.rollback.pop(),
+    (b) => (b.vi.status = "NEEDS_APPROVAL"),
+    (b) => (b.scenarios[1].identity = { ...b.identity, sourceSha: "0".repeat(40) }),
+    (b) => (b.scenarios[1].identity = { ...b.identity, configSha256: "0".repeat(64) }),
+    (b) => (b.scenarios[1].identity = { ...b.identity, mediaIdentity: "0".repeat(64) }),
+    (b) => (b.scenarios[1].performance.calibration[0].status = "CALIBRATION_DRIFT"),
+    (b) => (b.scenarios[1].performance.cells[0].medians["largest-contentful-paint"] = Infinity),
+    (b) => delete b.scenarios[1].performance.cells[0].medians["largest-contentful-paint"],
+    (b) => (b.screenshots[0].sha256 = ""),
+    (b) => (b.rollback[0].preserved = false),
+  ]) {
+    const bundle = completeBundle();
+    mutate(bundle);
+    assert.throws(() => evidence.assertFinalBundle(bundle));
+  }
+});
 
 test("performance-only mode requires a retained candidate", () => {
   assert.throws(
@@ -18,12 +96,37 @@ test("performance-only mode requires a retained candidate", () => {
     (error) => /--candidate required/.test(error.stderr),
   );
 });
+test("final screenshot files must exist and match their retained PNG bytes", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "hero-final-files-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, "shot.png"),
+    bytes = PNG.sync.write(new PNG({ width: 1, height: 1 })),
+    bundle = { screenshots: [{ file, sha256: hash(bytes) }] };
+  await assert.rejects(evidence.verifyFinalFiles(bundle), /ENOENT/);
+  await writeFile(file, bytes);
+  await evidence.verifyFinalFiles(bundle);
+  await writeFile(file, "changed");
+  await assert.rejects(evidence.verifyFinalFiles(bundle), /bytes changed/);
+});
+test("performance comparisons retain signed deltas and ranges without inventing a tolerance", () => {
+  const bundle = completeBundle();
+  const same = evidence.compareHomePerformance(bundle.baseline.performance, bundle.scenarios);
+  assert.equal(same.length, 12);
+  assert(same.every((row) => Object.values(row.metrics).every((metric) => !metric.worse)));
+  bundle.scenarios[0].performance.cells[0].medians["largest-contentful-paint"] += 1;
+  const independent = summarizeHomeRuns(reports());
+  const changed = evidence.compareHomePerformance(independent, bundle.scenarios);
+  assert.equal(changed[0].metrics["largest-contentful-paint"].delta, 1);
+  assert.equal(changed[0].metrics["largest-contentful-paint"].worse, true);
+  assert.throws(() => evidence.compareHomePerformance({ cells: [] }, []));
+});
 
 test("actual CLI final orchestration exits nonzero on approval/drift, while MATCH and qualified baseline finish", async (t) => {
   for (const [mode, scenario, expected] of [
     ["final", "NEEDS_APPROVAL", 1],
     ["final", "CALIBRATION_DRIFT", 1],
     ["final", "MATCH", 0],
+    ["final", "MISSING_BUNDLE", 1],
     ["baseline", "CALIBRATION_DRIFT", 0],
   ]) {
     const dir = await mkdtemp(join(tmpdir(), "hero-cli-"));
@@ -43,9 +146,14 @@ test("actual CLI final orchestration exits nonzero on approval/drift, while MATC
     if (expected) {
       assert.match(
         child.stderr,
-        scenario === "NEEDS_APPROVAL" ? /Final VI gate must MATCH/ : /Final calibration must MATCH/,
+        scenario === "NEEDS_APPROVAL"
+          ? /Final VI gate must MATCH/
+          : scenario === "MISSING_BUNDLE"
+            ? /Missing required public\/admin screenshots/
+            : /Final calibration must MATCH/,
       );
-      await assert.rejects(readFile(join(dir, "output/result.json")), { code: "ENOENT" });
+      const incomplete = JSON.parse(await readFile(join(dir, "output/result.json"), "utf8"));
+      assert(["FAIL", "NEEDS_APPROVAL"].includes(incomplete.status));
       assert(!child.stdout.includes("HERO_FINAL_CAPTURED"));
     } else {
       const result = JSON.parse(await readFile(join(dir, "output/result.json"), "utf8"));
