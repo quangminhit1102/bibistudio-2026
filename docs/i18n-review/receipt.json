@@ -1,7 +1,13 @@
 {
   "schema": 1,
-  "sourceSha": "7f321e58991cf4f80d27993579f32f4b27de3755",
-  "approval": "pending Minh review",
+  "sourceSha": "7ea3b66d04f26db91cf3ba98cc458db4be68aeed",
+  "approval": "informational; Minh delegated merge authority 2026-12-03 21:32; ask before deploy",
+  "mergeAuthority": {
+    "delegatedBy": "Minh",
+    "delegatedAt": "2026-12-03 21:32",
+    "instruction": "tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi",
+    "deploymentRequiresConfirmation": true
+  },
   "rows": 1029,
   "bySource": {
     "backend/content-seed.json": 39,
@@ -31,7 +37,7 @@
     "src/data/blog.ts": "c93850f63f580f3db1412eb6c67fc277d2aa4d95cf3ea349b827aad8df65c607",
     "backend/content-seed.json": "4e9279c5776ba0877f626d1f6f0ae7b3c89fa31f4702bf123d784b04777b5dd2",
     "src/data/content-seed.generated.json": "4e9279c5776ba0877f626d1f6f0ae7b3c89fa31f4702bf123d784b04777b5dd2",
-    "scripts/i18n-translation-table.mjs": "85837327dde310de6c26e5a055880825f7d4b212a04c398b50c11cff28c0c544",
+    "scripts/i18n-translation-table.mjs": "13939e649d46c4749930e1d993001dc7ea4d8c8533fcf19cdd0a6b286a101fb2",
     "site/content-translations.en.json": "94aa464f57a39d1dad238c51a8c54a12534af5c4d0d3632c17caf565bc47a241",
     "site/content-translations.sources.json": "0696a35bdb685df7f5657c53b80353478ea6eaa2050bc373e64d853622a7c128",
     "backend/content-translations.en.json": "94aa464f57a39d1dad238c51a8c54a12534af5c4d0d3632c17caf565bc47a241",
@@ -41,7 +47,7 @@
     "src/features/admin/content/rich-content.ts": "7a9d403e45b73eea055920f265c2f1bf688ede279d4c332d9949f569d5482140"
   },
   "outputs": {
-    "translations.md": "048382019aa9a87c2d4584be611a48b9a16d283dc6550ff4b99e9e5b161bad10",
-    "translations.csv": "5659bad4557d7a2aff10f9ad70e49a3640ffa59e4d8e05c4526de2f0ac20f4ec"
+    "translations.md": "a5b74d6c110c3f6b511fbe5030001a0def4ae392f104d57c710091185f3a17ec",
+    "translations.csv": "ffab86156799157e88b8c271eb6c0bf3f7f92264037450744a95cc48a8369b21"
   }
 }

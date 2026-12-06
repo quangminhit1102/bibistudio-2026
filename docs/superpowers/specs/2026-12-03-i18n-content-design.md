@@ -25,7 +25,7 @@
 ## Bản dịch
 - 11 bài, giọng văn kể chuyện về văn hóa Việt Nam, tiếng Anh kiểu Mỹ. Giữ nguyên tên riêng như phố cổ, bánh mì, áo dài, có giải thích ngắn khi cần.
 - Riêng sản phẩm bạn đã sửa tiếng Việt trên admin thì dịch lại theo bản mới.
-- Trước khi merge, mình gửi bạn bảng VN | EN để duyệt.
+- Bảng VN | EN chỉ để tham khảo, không chặn merge: Minh đã giao toàn quyền merge lúc 2026-12-03 21:32 (“tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”). Trước khi deploy vẫn phải hỏi Minh.
 
 ## Ngoài phạm vi
 - Không đổi URL (slug dùng chung cho hai thứ tiếng).

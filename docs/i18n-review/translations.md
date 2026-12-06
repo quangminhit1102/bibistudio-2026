@@ -1,8 +1,10 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `7f321e58991cf4f80d27993579f32f4b27de3755`. 1029 rows. **Pending Minh review — not approved.**
+Source base SHA: `7ea3b66d04f26db91cf3ba98cc458db4be68aeed`. 1029 rows. **Informational — not a merge gate.**
 
-Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; derived formatting is not duplicated here. Site-owned content rows pair the proposed English fill with captured live Vietnamese sources, including all 11 complete article bodies and 3 categories. They replace duplicate product seed rows, not the seed files. These translations are pending Minh review; this export does not write data or enable publication.
+Minh delegated merge authority on 2026-12-03 21:32: “tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”. This table is informational and does not gate merge. Delegation is not a claim of copy review or production approval; ask Minh before deploying.
+
+Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; derived formatting is not duplicated here. Site-owned content rows pair the proposed English fill with captured live Vietnamese sources, including all 11 complete article bodies and 3 categories. They replace duplicate product seed rows, not the seed files. This export does not write data or enable publication.
 
 The receipt binds every input and both output digests. Source base SHA records HEAD at generation; file digests identify the exact working-tree inputs, including any uncommitted copy edits. CSV is UTF-8 with BOM, LF row separators and RFC 4180 quoting; an apostrophe makes formula-like cells inert in spreadsheet apps. Markdown shows markup as text and line breaks as `<br>`.
 

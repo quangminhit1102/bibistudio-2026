@@ -4,7 +4,7 @@
 - [UTF-8 CSV for a spreadsheet](translations.csv)
 - [Provenance, row counts and SHA-256 digests](receipt.json)
 
-**Pending Minh review. No approval is implied.** This export combines interface sources with the proposed site-owned English fill, paired with captured live Vietnamese content. It does not write to a database, fill content, or enable blog publication. Existing eligible catalogue publication and the switcher are unchanged.
+**Informational — not a merge gate.** Minh delegated merge authority on **2026-12-03 21:32**: “tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”. This does not assert copy review or production approval; ask Minh before deploying. This export combines interface sources with the proposed site-owned English fill, paired with captured live Vietnamese content. It does not write to a database, fill content, or enable blog publication. Existing eligible catalogue publication and the switcher are unchanged.
 
 ## Scope and reconciliation
 
@@ -48,7 +48,7 @@ The translation generator reads only the selected site's optional English file (
 
 The source base SHA is HEAD **when generated**. Per-file hashes bind the exact working-tree inputs, including any uncommitted copy edits and the exporter itself. The sync test reuses that base SHA while recomputing all source/output hashes, avoiding a self-referential commit hash when the artifacts themselves are committed. No timestamps or network calls affect output.
 
-After editorial changes, regenerate both formats and retain any actual Minh approval against the final output digests. Generating the table does not record approval. Use a separate explicit `--out-dir` to create an external handoff bundle, or copy these three files together unchanged.
+After editorial changes, regenerate both formats. The receipt records the delegated merge authority, not a claim that individual rows were copy-reviewed; row statuses remain informational. Retain any subsequent copy review against the final output digests. Use a separate explicit `--out-dir` to create an external handoff bundle, or copy these three files together unchanged.
 
 ## Rollback compatibility evidence
 
@@ -64,7 +64,7 @@ OLD_BINARY_COMPAT_OK bd45a06; status capability 8/five checksums; public 10 post
 ```
 
 Retain this evidence with the release handoff. Production approval still requires
-Minh's acknowledged final copy hashes, reviewed preview/match counts, verified
+Minh's explicit deployment confirmation, reviewed preview/match counts, verified
 paired DB/private-asset backup, bootstrap from the actual reviewed merge SHA with
 all six migration checksums and a complete capability-8 status. No production
 bootstrap, preview, migration, fill, activation or rollback was performed here.

@@ -577,7 +577,7 @@ Fill chạy trong cùng transaction seed ở cả nhánh DB có posts và nhánh
 
 CLI in `{ok:true,inserted,english:{products,posts,categories}}` sau commit; `inserted` giữ ý nghĩa lịch sử là tổng số lần ghi row nội dung của seed/backfill, không đếm ghi metadata marker. Mỗi nhóm EN báo `applied`, `alreadyFilled`, `alreadyApplied`, `alreadyAppliedSlugs`, `skippedForDrift`, `driftSlugs`, `notFound`, `notFoundSlugs`; tính theo record, không phải số cột. `alreadyFilled` nghĩa là không còn giá trị EN đề xuất không-rỗng nào có thể điền, không phải bằng chứng readiness/indexability. Deploy/rollback lifecycle in event JSON `content-english-backfill` kèm releaseId và report thực sau commit, trước activation; từ chối report thiếu một trong ba nhóm, count không phải số nguyên an toàn không âm, hoặc danh sách slug không khớp count. Host tool vẫn đọc report cũ chưa có `alreadyApplied` như 0 để inspect/rollback tương thích; không được chạy seed bằng binary 006 trước bản one-shot để giữ clear, vì binary đó không đọc marker. Log build `BIBI_RELEASE.englishContentRecords` chỉ đếm record trong **payload**, không giả là số đã áp dụng lên DB.
 
-Trên DB test mô phỏng nguồn live đã capture, lần đầu áp dụng **74 products, 11 posts, 3 categories**, replay áp dụng 0. Production cần đối chiếu report thực; nếu VI đã sửa thì xem danh sách drift thay vì kỳ vọng ghi đè. Fresh BiBi seed giữ 10 bài VI gốc: posts `applied=9`, `skippedForDrift=1` (`cam-nang-chon-but-viet-cho-tung-nhu-cau` có ảnh thứ ba chỉ ở live), `notFound=1` (bài live-only); không tạo bài thứ 11. Cả 74 products fresh seed đã có EN reviewed và được giữ nguyên, báo `alreadyFilled=74` dù nguồn VI frozen khác live. Ba content categories được điền. Seed legacy không truyền payload vẫn hoạt động; blank-site dùng payload EN rỗng. Chưa migrate, fill hay deploy production; Minh vẫn cần duyệt wording trước merge.
+Trên DB test mô phỏng nguồn live đã capture, lần đầu áp dụng **74 products, 11 posts, 3 categories**, replay áp dụng 0. Production cần đối chiếu report thực; nếu VI đã sửa thì xem danh sách drift thay vì kỳ vọng ghi đè. Fresh BiBi seed giữ 10 bài VI gốc: posts `applied=9`, `skippedForDrift=1` (`cam-nang-chon-but-viet-cho-tung-nhu-cau` có ảnh thứ ba chỉ ở live), `notFound=1` (bài live-only); không tạo bài thứ 11. Cả 74 products fresh seed đã có EN reviewed và được giữ nguyên, báo `alreadyFilled=74` dù nguồn VI frozen khác live. Ba content categories được điền. Seed legacy không truyền payload vẫn hoạt động; blank-site dùng payload EN rỗng. Chưa migrate, fill hay deploy production. Minh đã giao toàn quyền merge lúc 2026-12-03 21:32 (“tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”); bảng VI/EN là thông tin tham khảo, không chặn merge. Trước deploy vẫn hỏi Minh.
 
 **Dry-run chỉ đọc trước khi xin duyệt production:** người vận hành dùng backend của release candidate đã build/kiểm tra (không activate), với private env thật ở ngoài webroot:
 
@@ -617,7 +617,7 @@ Rollback không xóa cột/EN đã nhập. Sửa VI trong khi chạy binary cũ 
 sau roll-forward, EN cũ vẫn có thể được tính ready dù đã lệch nguồn VI mới.
 Review lại EN trước khi re-deploy; readiness không chứng minh bản dịch còn đúng nguồn.
 `english-preview`, `rich-content-preview` và
-biên nhận match counts không thay thế approval wording hoặc chứng minh backup.
+biên nhận match counts không thay thế xác nhận deploy của Minh hoặc chứng minh backup.
 
 ## 7. Staging đang tắt và cách bật lại
 

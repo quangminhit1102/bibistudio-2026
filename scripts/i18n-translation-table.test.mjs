@@ -273,7 +273,16 @@ test("SEO source labels follow runtime description-before-summary precedence wit
 test("checked-in Markdown, CSV and digest receipt are in sync with the current inputs", async () => {
   const receipt = await checkTables({ directory: root, outDir: join(root, "docs/i18n-review") });
   assert.equal(receipt.rows, collectRows(await loadInputs(root)).length);
-  assert.equal(receipt.approval, "pending Minh review");
+  assert.equal(
+    receipt.approval,
+    "informational; Minh delegated merge authority 2026-12-03 21:32; ask before deploy",
+  );
+  assert.deepEqual(receipt.mergeAuthority, {
+    delegatedBy: "Minh",
+    delegatedAt: "2026-12-03 21:32",
+    instruction: "tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi",
+    deploymentRequiresConfirmation: true,
+  });
 });
 
 test("sync checking rejects edited inputs, edited outputs and missing files without writing", async () => {

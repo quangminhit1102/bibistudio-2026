@@ -79,7 +79,10 @@ and Vite manifest SHA-256 `1a2c892e90a7fbf4750d1d0015a32fb9ae5b1f58c1eca0a040f95
 The approval commit does not rebuild or replace that producer. Future source/build
 pairs require fresh explicit approval; keep all negative
 mutation tests. Do not edit frozen VI DOM/PNG/geometry fixtures or relax comparators.
-Minh's copy approval is still pending; functional or visual evidence is not a receipt.
+The translation table is informational, not a merge gate: Minh delegated merge
+authority on 2026-12-03 21:32 (“tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”).
+This is not a claim of copy review or deployment approval; ask Minh before deploying.
+Functional or visual evidence does not replace that confirmation.
 
 ## PR 2 final acceptance
 
