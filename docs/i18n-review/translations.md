@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `7ea3b66d04f26db91cf3ba98cc458db4be68aeed`. 1029 rows. **Informational — not a merge gate.**
+Source base SHA: `4959054b9852a7937f133a60afc2ab06e7e920b5`. 1029 rows. **Informational — not a merge gate.**
 
 Minh delegated merge authority on 2026-12-03 21:32: “tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”. This table is informational and does not gate merge. Delegation is not a claim of copy review or production approval; ask Minh before deploying.
 

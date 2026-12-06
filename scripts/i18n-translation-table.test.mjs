@@ -240,7 +240,9 @@ test("sorts deterministically, escapes Markdown/CSV safely and retains placehold
   const { markdown, csv } = renderTable(rows, sourceSha);
   assert.ok(markdown.includes("Dòng &#124; &lt;b&gt; &amp;<br>{{count}}"));
   assert.ok(markdown.includes(sourceSha));
-  assert.ok(markdown.includes("Pending Minh review"));
+  assert.ok(markdown.includes("Informational — not a merge gate"));
+  assert.ok(markdown.includes("2026-12-03 21:32"));
+  assert.ok(markdown.includes("tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi"));
   assert.ok(csv.startsWith('\ufeff"Source","Key","VI","EN","Status","Source base SHA"\n'));
   assert.ok(csv.includes(`,"${sourceSha}"\n`));
   assert.ok(csv.includes('"Dòng | <b> &\n{{count}}"'));

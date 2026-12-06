@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sourceSha": "7ea3b66d04f26db91cf3ba98cc458db4be68aeed",
+  "sourceSha": "4959054b9852a7937f133a60afc2ab06e7e920b5",
   "approval": "informational; Minh delegated merge authority 2026-12-03 21:32; ask before deploy",
   "mergeAuthority": {
     "delegatedBy": "Minh",
@@ -47,7 +47,7 @@
     "src/features/admin/content/rich-content.ts": "7a9d403e45b73eea055920f265c2f1bf688ede279d4c332d9949f569d5482140"
   },
   "outputs": {
-    "translations.md": "a5b74d6c110c3f6b511fbe5030001a0def4ae392f104d57c710091185f3a17ec",
-    "translations.csv": "ffab86156799157e88b8c271eb6c0bf3f7f92264037450744a95cc48a8369b21"
+    "translations.md": "5a1c86bb66561517e173d7b0bb76ec63ba899fb3b346ad2dd95acf9c152ff6c5",
+    "translations.csv": "017eeff0ba84ef5be13bd8e7ad520b95103f0bc5ea9d4841db44f32c60e787c7"
   }
 }
