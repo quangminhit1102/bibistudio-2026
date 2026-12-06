@@ -30,11 +30,11 @@ VI route/state matrix. `localeProvenance.routeLocale` records this selection;
 the browser stays `vi-VN` in a fresh context. English capture is layout evidence,
 not a VI pixel comparison or approval of blog translation/publication.
 
-The approved Task 14 transport declaration is `docs/i18n-transport-assets.json`.
+The owner-approved content Task 11 transport declaration is `docs/i18n-transport-assets.json`.
 Pass `compare --approved-pr3 true --pr3-publication published
 --transport-declaration docs/i18n-transport-assets.json` along with the original
 capture/identity/error-control arguments. Its canonical digest is pinned in the
-comparator: it authorizes only the observed original-main and `d54cc8f` producer
+comparator: it authorizes only the observed original-main and `a300ab553aadbac5bc6a1151dbc163295e0abe77` producer
 pair, not future builds. Both release and Vite manifests, source SHAs and every
 referenced producer file are verified before comparison. Full raw transport-tag
 sequences (after exact origin-to-path replacement only) must match each declared
@@ -72,9 +72,12 @@ no brand copy, no EN resource requests/redirect or stored preference. Run
 `node scripts/check.mjs blank-site` separately; no optional translation file becomes
 required. Neither command substitutes for the immutable VI pixel/DOM gate.
 
-**Final transport approval is deferred to content-plan Task 11.** The existing
-declaration above does not authorize current builds. Reapprove once for the final
-reviewed producer with exact source/release/Vite/file bindings and keep all negative
+**Content-plan Task 11 transport approval is producer-bound.** The owner reviewed
+the exact transport differences and screenshots and approved the packaged `a300ab5`
+producer, release manifest SHA-256 `62476ae5565097a0c3b5df7d19d76c781518eff7c3fbabce837b125ad7bd98e6`
+and Vite manifest SHA-256 `1a2c892e90a7fbf4750d1d0015a32fb9ae5b1f58c1eca0a040f958c44ec28753`.
+The approval commit does not rebuild or replace that producer. Future source/build
+pairs require fresh explicit approval; keep all negative
 mutation tests. Do not edit frozen VI DOM/PNG/geometry fixtures or relax comparators.
 Minh's copy approval is still pending; functional or visual evidence is not a receipt.
 
