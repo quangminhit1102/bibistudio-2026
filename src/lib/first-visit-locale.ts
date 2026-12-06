@@ -47,7 +47,7 @@ export function firstVisitCandidate(config: Config, input: Visit): string | null
     return null;
   if (input.preference && config.locales.includes(input.preference)) return null;
   const resolved = visitPath(config, input);
-  if (!resolved || resolved.prefixed || /^\/blog(?:[/?#]|$)/.test(resolved.path)) return null;
+  if (!resolved || resolved.prefixed) return null;
   const primary = (value: string) => value.toLowerCase().split("-")[0];
   const languages = Array.isArray(input.languages)
     ? input.languages.filter((value): value is string => typeof value === "string")
@@ -87,6 +87,7 @@ export async function prepareLocaleVisit(
   const cacheKey = `site.locale.checked:${locale}:${base}${pathname}`;
   if (
     locale !== config.defaultLocale &&
+    pathname !== "/blog" &&
     input.publication &&
     Object.hasOwn(STATIC_SEO_KEYS, pathname)
   ) {
@@ -101,7 +102,7 @@ export async function prepareLocaleVisit(
           timer = setTimeout(() => resolve({ exists: false, ready: false }), 1000);
         }),
       ]);
-      ready = result.exists && result.ready;
+      ready = result?.exists === true && result?.ready === true;
     } catch {
       ready = false;
     } finally {

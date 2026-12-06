@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isPublicPagePath } from "../../backend/src/seo/public-path";
 import {
   localizedHref,
+  articleHref,
   publicLinkOptions,
   resolveLocale,
   type LocalizedDestination,
@@ -10,6 +11,14 @@ import {
 } from "@/lib/locale-path";
 
 const config = vi.hoisted(() => ({ defaultLocale: "vi", locales: ["vi", "en"] }));
+
+it.each(["/blog", "/blog/vi-only?a=1&a=2#part", "/en/blog/ready?a=%2f&a=2#part"])(
+  "preserves EN article link locale and raw suffix: %s",
+  (path) => {
+    expect(articleHref(path, "en")).toBe(path.startsWith("/en/") ? path : "/en" + path);
+    expect(articleHref(path, "vi")).toBe(path);
+  },
+);
 
 it.each([
   [[], true],

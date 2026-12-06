@@ -94,9 +94,7 @@ export function articleHref(path: string, locale: string): string {
   if (locale === site.defaultLocale) return path;
   const pathname = path.split(/[?#]/, 1)[0];
   if (/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(pathname)) return path;
-  const defaultHref = localizedHref(path, site.defaultLocale);
-  const blog = /^\/blog(?:\/|$)/.test(defaultHref.split(/[?#]/, 1)[0]);
-  return blog ? defaultHref : localizedHref(path, locale);
+  return localizedHref(path, locale);
 }
 
 export function switcherHref(path: string, locale: string, basepath = "/"): string {

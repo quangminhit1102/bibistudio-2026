@@ -37,11 +37,11 @@ describe("public article rendering", () => {
     ["/about\n", "/en/about"],
     ["/contact#", "/en/contact#"],
     ["/en/products/paper", "/en/products/paper"],
-    ["/blog", "/blog"],
-    ["/blog?page=2#next", "/blog?page=2#next"],
-    ["/blog/story?ref=a#heading", "/blog/story?ref=a#heading"],
-    ["/en/blog/story?ref=a#heading", "/blog/story?ref=a#heading"],
-    ["/en/blog/?page=2", "/blog/?page=2"],
+    ["/blog", "/en/blog"],
+    ["/blog?page=2#next", "/en/blog?page=2#next"],
+    ["/blog/story?ref=a#heading", "/en/blog/story?ref=a#heading"],
+    ["/en/blog/story?ref=a#heading", "/en/blog/story?ref=a#heading"],
+    ["/en/blog/?page=2", "/en/blog/?page=2"],
     ["/admin/products", "/admin/products"],
     ["/api/public/products", "/api/public/products"],
     ["/assets/app.js", "/assets/app.js"],
@@ -53,7 +53,7 @@ describe("public article rendering", () => {
     ["/products/%2e%2E", "/products/%2e%2E"],
     ["https://example.test/about?q=1#x", "https://example.test/about?q=1#x"],
     ["mailto:hello@example.test", "mailto:hello@example.test"],
-  ])("selects only public non-blog EN counterparts for %s", (href, expected) => {
+  ])("selects only public EN counterparts for %s", (href, expected) => {
     const raw = JSON.stringify({
       format: "html-v1",
       html: `<h2>Nội dung</h2><a href="${href.replaceAll("&", "&amp;")}" title="Giữ nguyên" target="_blank">Liên kết</a>`,
