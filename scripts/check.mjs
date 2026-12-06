@@ -17,9 +17,10 @@ export const E2E_SUITES = [
   "seo",
   "seo-parity",
   "i18n",
+  "hero",
 ];
 export const DEFAULT_E2E_SUITES = E2E_SUITES.filter(
-  (suite) => !["seo-parity", "i18n"].includes(suite),
+  (suite) => !["seo-parity", "i18n", "hero"].includes(suite),
 );
 export const SERIAL_BACKEND_SCRIPTS = [
   "i18n-startup.test.mjs",

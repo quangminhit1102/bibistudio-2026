@@ -51,6 +51,32 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
   assert.throws(() => release.validateManifest({ ...manifest, schemaVersion: 7 }));
 });
 
+test("007 inventory rejects a stale six-file host and retains capability eight", async () => {
+  const content = await metadata.createContentMetadata(resolve("backend"));
+  assert.equal(Object.keys(content.migrationChecksums).length, 7);
+  assert.equal(content.requiredMin, 8);
+  const { execFileSync } = await import("node:child_process");
+  const { createRequire } = await import("node:module");
+  const dir = await mkdtemp(resolve(".superpowers/hero-stale-host-"));
+  try {
+    const file = join(dir, "metadata.cjs");
+    await writeFile(
+      file,
+      execFileSync("git", ["show", "721a6ec:ops/content-metadata.cjs"], { encoding: "utf8" }),
+    );
+    const old = createRequire(import.meta.url)(file);
+    assert.throws(() => old.validateContentMetadata(content), /Invalid content metadata/);
+    assert.equal(
+      content.migrationChecksums["007_homepage_hero.sql"],
+      createHash("sha256")
+        .update(await readFile(resolve("backend/content-migrations/007_homepage_hero.sql")))
+        .digest("hex"),
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), "bibi-content-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

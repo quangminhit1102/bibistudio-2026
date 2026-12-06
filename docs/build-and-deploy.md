@@ -60,8 +60,8 @@ published post is EN-ready. Unready EN article mirrors retain VI content/canonic
 noindex and no EN discovery; EN lists label them "In Vietnamese" and use EN category
 chrome when available. Document language follows the route, with explicit VI language
 only on fallback content. Ready EN heads use `en_US`; VI and fallback blog
-heads use `vi_VN`. The host-tool migration allowlist must include all six files
-through `006_blog_en.sql`. Organization/Product/BreadcrumbList nodes do not gain
+heads use `vi_VN`. The host-tool migration allowlist must include all seven files
+through `007_homepage_hero.sql`. Organization/Product/BreadcrumbList nodes do not gain
 `inLanguage`; Organization identity stays identical across locales.
 
 The explicit manual acceptance gate is `node scripts/check.mjs e2e i18n`.
@@ -554,7 +554,7 @@ offline bundle bằng `node scripts/seo-bootstrap.mjs --sha "$MERGE_SHA" --outpu
 Đối chiếu `SOURCE_SHA`, mọi entry trong `SHA256SUMS` và digest `checksumsSha256`
 nhận qua kênh review tin cậy; sau đó Minh cài qua cPanel theo mục bootstrap ở trên.
 Không dùng PR head thay merge SHA để duyệt production. Giữ biên nhận bootstrap,
-paired backup DB/private assets và status complete/capability 8/sáu checksum;
+paired backup DB/private assets và status complete/capability 8/bảy checksum;
 đối chiếu match/drift/not-found counts đã review cùng biên nhận wording của Minh.
 Thiếu bất kỳ bằng chứng nào thì chưa đủ điều kiện Approve, kể cả build/E2E xanh.
 Yêu cầu rollback target `bd45a06` đã chứng minh tương thích: xem
@@ -618,6 +618,34 @@ sau roll-forward, EN cũ vẫn có thể được tính ready dù đã lệch ng
 Review lại EN trước khi re-deploy; readiness không chứng minh bản dịch còn đúng nguồn.
 `english-preview`, `rich-content-preview` và
 biên nhận match counts không thay thế xác nhận deploy của Minh hoặc chứng minh backup.
+
+### Homepage Hero Slider — migration 007
+
+`007_homepage_hero.sql` chỉ thêm `page_blocks`, `hero_slides`, FK/index và check constraints; không seed hero, không sửa VI/EN hay checksum 001–006. Capability/manifest vẫn là **8**, ledger hiện tại có **bảy checksum**. Không có DDL trong request; trang chủ không có dữ liệu hiệu lực giữ hero cũ. Lịch xuất bản/hết hạn được API tính theo UTC, cache thành công tối đa 60 giây; lỗi không cache. Client giữ dữ liệu tốt gần nhất khi refresh lỗi, không dùng lỗi refresh làm lệnh tắt hero.
+
+Trước Approve, chủ vận hành phải lấy **merge SHA thật đã review** (không dùng PR head), tạo bootstrap bundle pin SHA và SHA256SUMS theo quy trình ở trên, xác minh cả `SOURCE_SHA`, hash manifest checksums và từng file trước khi cài tools. Host metadata/lifecycle phải nhận prefix đủ 001–007; receiver sáu file từ chối `Invalid content metadata`. Upload ứng dụng không cập nhật tools. Trình tự bắt buộc: paired backup DB **và private media** có biên nhận xác minh → status → migrate nếu cần → status `complete`, capability 8, bảy checksum khớp candidate → seed idempotent → activation. Không đoán SHA, không tạo/chạy bootstrap hay deploy production trong phát triển; backup/approval vẫn do chủ vận hành xác nhận.
+
+Rollback ứng dụng không down-migrate và không xóa hero/media. Harness riêng chạy binary thật `bd45a06` (005) và `721a6ec` (006) trên DB test đã lên 007; status/read/seed cũ phải giữ nguyên hero, media và các ô EN đã xóa cùng marker one-shot 006. Migrator cũ phải từ chối ledger mới hơn, không dùng nó để sửa schema. Old frontend không hiển thị slider CMS; dữ liệu vẫn được giữ để roll-forward. Phục hồi DB cần paired backup tương ứng, không trộn DB và thư mục media từ hai thời điểm.
+
+WebP tĩnh được phục vụ bằng **bytes gốc**, chưa tạo derivative/responsive resize ở runtime; không thêm Sharp runtime. WebP chỉ nhận chunk allowlist đúng thứ tự, từ chối animation và EXIF/XMP; ICC profile phải hợp lệ. **Follow-up:** strip/normalize EXIF cho JPEG/PNG (gồm GPS), kiểm tra orientation và quy trình export trước khi triển khai việc chuyển ảnh; hiện chưa hứa metadata của JPEG/PNG được loại bỏ. Derivative pipeline là công việc riêng, không thay thế art-directed desktop/tablet/mobile hiện có.
+
+Gate thủ công: `node scripts/check.mjs e2e hero` (không tự thêm vào suite mặc định). Rollback bắt buộc, không skip:
+
+```sh
+export HERO_EVIDENCE=/absolute/persistent/evidence
+# Repository must be non-shallow. Detached worktrees, no fake version flags:
+git worktree add --detach "$HERO_EVIDENCE/old-bd45" bd45a06664f15ce07cabb1e5e39777568e547371
+git worktree add --detach "$HERO_EVIDENCE/old-721" 721a6ec
+npm ci --prefix "$HERO_EVIDENCE/old-bd45/backend"
+npm ci --prefix "$HERO_EVIDENCE/old-721/backend"
+npm --prefix backend run build
+BIBI_REQUIRE_HERO_ROLLBACK=1 \
+  BIBI_ROLLBACK_BACKEND="$HERO_EVIDENCE/old-bd45/backend" \
+  BIBI_HERO_PR30_BACKEND="$HERO_EVIDENCE/old-721/backend" \
+  node --test backend/test/hero-rollback.test.mjs scripts/content-release.test.mjs
+```
+
+Harness so sánh source với git objects rồi biên dịch lại từng backend trước khi import; lưu SHA/path/hash binary và kết quả không có credentials dưới `HERO_EVIDENCE`. Env DB test tạm thời có mode 0600, không đưa vào git hoặc chia sẻ evidence công khai. Chạy gate này chỉ chứng minh local/test compatibility, không chứng minh bootstrap/rollback production đã thực hiện.
 
 ## 7. Staging đang tắt và cách bật lại
 

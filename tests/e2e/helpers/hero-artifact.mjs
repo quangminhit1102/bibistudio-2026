@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { readFile, symlink, unlink } from "node:fs/promises";
+import { readFile, symlink, unlink, mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import express from "../../../backend/node_modules/express/index.js";
 import { createDatabaseFixture } from "../../../backend/test/helpers/database.mjs";
+import { createAuthFixture } from "../../../backend/test/helpers/auth.mjs";
 
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 
@@ -16,6 +17,7 @@ export async function startHeroArtifact({
   scenario = "legacy",
   dependencyRoot,
 }) {
+  if (scenario === "hero") return startLiveHeroArtifact({ artifactDir, clock, seedInput });
   assert.equal(scenario, "legacy", "Only the legacy baseline is implemented at this stage");
   assert(dependencyRoot, "Exact producer dependencyRoot required");
   assert.deepEqual(
@@ -86,6 +88,91 @@ export async function startHeroArtifact({
       close,
       database: { host: f.config.host, database: f.config.database },
     };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+async function startLiveHeroArtifact({ artifactDir, clock, seedInput }) {
+  const cleanup = [],
+    t = { after: (fn) => cleanup.push(fn) },
+    close = async () => {
+      for (const fn of cleanup.splice(0).reverse()) await fn();
+    };
+  try {
+    const f = await createAuthFixture(t, { visitorControls: true });
+    const require = createRequire(import.meta.url),
+      { createApp } = require("../../../backend/dist/app.js");
+    await require("../../../backend/dist/content/schema.js").migrateContent(
+      f.pool,
+      resolve("backend/content-migrations"),
+    );
+    await require("../../../backend/dist/profile/schema.js").migrateProfiles(
+      f.pool,
+      resolve("backend/profile-migrations"),
+    );
+    await require("../../../backend/dist/content/seed.js").seedContent(
+      f.pool,
+      await json(seedInput),
+    );
+    f.clock.set(clock ?? "2026-12-06T12:00:00.000Z");
+    const evidence = resolve(process.env.HERO_EVIDENCE ?? "../hero-slider-evidence");
+    await mkdir(evidence, { recursive: true });
+    const assets = await mkdtemp(join(evidence, "task-13-assets-")),
+      app = express(),
+      server = createServer(app);
+    await new Promise((yes, no) => {
+      server.once("error", no);
+      server.listen(0, "127.0.0.1", yes);
+    });
+    cleanup.push(async () => {
+      server.closeAllConnections();
+      await new Promise((yes) => server.close(yes));
+    });
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    f.config.allowedOrigins = [baseUrl];
+    const frontend = join(artifactDir, "frontend"),
+      shell = await readFile(join(frontend, "index.html"), "utf8");
+    const api = createApp(await json(join(artifactDir, "manifest.json")), {
+      db: f.pool,
+      clock: f.clock,
+      config: f.config,
+      content: {
+        schemaDirectory: resolve("backend/content-migrations"),
+        mediaDirectory: assets,
+        publicImageRoot: frontend,
+      },
+      profiles: { schemaDirectory: resolve("backend/profile-migrations"), assetDirectory: assets },
+      seo: { shell, site: await json(join(artifactDir, "backend/seo-site.json")) },
+    });
+    app.use((req, res, next) =>
+      req.path.startsWith("/api/") || req.path.startsWith("/sitemap")
+        ? api(req, res, next)
+        : next(),
+    );
+    app.use(express.static(frontend, { index: false }));
+    app.use((req, res, next) => {
+      if (req.path.startsWith("/admin")) return res.type("html").send(shell);
+      req.url = "/api/seo/render?path=" + encodeURIComponent(req.originalUrl);
+      api(req, res, next);
+    });
+    const grant = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+    const request = async (path, method = "GET", body) => {
+      const response = await fetch(baseUrl + "/api" + path, {
+        method,
+        headers: {
+          Authorization: `Bearer ${grant.accessToken}`,
+          Origin: baseUrl,
+          "X-Bibi-Request": "1",
+          "Content-Type": "application/json",
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      assert(response.ok, `${method} ${path}: ${response.status} ${await response.clone().text()}`);
+      return response.json();
+    };
+    return { baseUrl, close, clock: f.clock, request, secrets: f.secrets, pool: f.pool };
   } catch (error) {
     await close();
     throw error;
