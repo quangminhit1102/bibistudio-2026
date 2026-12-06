@@ -355,6 +355,8 @@ test("CTA URLs cannot carry usernames or passwords", () => {
     "https://:password@example.test",
     "http://user:password@example.test",
     "https://user%40name@example.test",
+    "https://@example.test/",
+    "https://:@example.test/",
   ]) {
     for (const prefix of ["primary", "secondary"])
       assert.equal(

@@ -8,12 +8,12 @@ import { createHomepageService } from "../dist/homepage/service.js";
 import { reorderInputSchema } from "../dist/homepage/order-service.js";
 import { HOME_HERO_BLOCK_ID as blockId, heroStatus } from "../dist/homepage/definitions.js";
 
-async function fixture(t) {
+async function fixture(t, options = {}) {
   const f = await createAuthFixture(t, { visitorHistory: false });
   await migrateContent(f.pool, resolve("backend/content-migrations"));
   const grant = await f.auth.login({ username: "admin", password: f.secrets.masterPassword }),
     actor = await f.auth.authenticate(grant.accessToken);
-  const service = createHomepageService({ pool: f.pool, clock: f.clock });
+  const service = createHomepageService({ pool: f.pool, clock: f.clock, ...options });
   const create = (extra = {}) =>
     service.createSlide(
       { blockId, title: "Tiêu đề", imageDesktop: "/catalogue/hero.webp", ...extra },
@@ -368,4 +368,44 @@ test("full-scope order is not page-limited and racing creation/reorder stays lin
     (await f.service.getBlock(blockId, f.actor)).revision,
     before.revision + (reordered.status === "fulfilled" ? 2 : 1),
   );
+});
+
+test("archive/restore no-ops preserve revisions, timestamps and audit; stale tokens still conflict", async (t) => {
+  const f = await fixture(t),
+    a = await f.create();
+  let before = await f.snapshot();
+  assert.deepEqual(await f.service.restoreSlide(a.id, a.revision, f.actor), a);
+  assert.deepEqual(await f.snapshot(), before);
+  const archived = await f.service.archiveSlide(a.id, a.revision, f.actor);
+  before = await f.snapshot();
+  f.clock.advance(1000);
+  assert.deepEqual(await f.service.archiveSlide(a.id, archived.revision, f.actor), archived);
+  assert.deepEqual(await f.snapshot(), before);
+  await assert.rejects(f.service.archiveSlide(a.id, a.revision, f.actor), { status: 409 });
+  assert.equal(
+    reorderInputSchema.safeParse({
+      blockId,
+      revision: 1,
+      ids: Array.from({ length: 3001 }, () => randomUUID()),
+    }).success,
+    false,
+  );
+});
+
+test("unexpected bulk failures are logged safely and returned per item without exposing internals", async (t) => {
+  const errors = [],
+    f = await fixture(t, { logger: { error: (...args) => errors.push(args) } }),
+    a = await f.create();
+  await f.pool.query(
+    "CREATE TRIGGER fail_bulk BEFORE UPDATE ON hero_slides FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='private SQL detail'",
+  );
+  const result = await f.service.bulkSlides(
+    { action: "enable", records: [{ id: a.id, revision: a.revision }] },
+    f.actor,
+  );
+  assert.equal(result.failures[0].status, 503);
+  assert(!JSON.stringify(result).includes("private SQL detail"));
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0][1].id, a.id);
+  assert.equal(errors[0][1].code, "ER_SIGNAL_EXCEPTION");
 });

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { validateEvidenceInputs, summarizeHomeRuns, homeRunEvidence } from "./hero-evidence.mjs";
 
@@ -17,6 +17,44 @@ test("performance-only mode requires a retained candidate", () => {
       ),
     (error) => /--candidate required/.test(error.stderr),
   );
+});
+
+test("actual CLI final orchestration exits nonzero on approval/drift, while MATCH and qualified baseline finish", async (t) => {
+  for (const [mode, scenario, expected] of [
+    ["final", "NEEDS_APPROVAL", 1],
+    ["final", "CALIBRATION_DRIFT", 1],
+    ["final", "MATCH", 0],
+    ["baseline", "CALIBRATION_DRIFT", 0],
+  ]) {
+    const dir = await mkdtemp(join(tmpdir(), "hero-cli-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const child = spawnSync(
+      process.execPath,
+      [
+        "--experimental-test-module-mocks",
+        join(import.meta.dirname, "hero-evidence-cli-fixture.mjs"),
+        dir,
+        scenario,
+        mode,
+      ],
+      { encoding: "utf8", timeout: 30000 },
+    );
+    assert.equal(child.status, expected, child.stdout + "\n" + child.stderr);
+    if (expected) {
+      assert.match(
+        child.stderr,
+        scenario === "NEEDS_APPROVAL" ? /Final VI gate must MATCH/ : /Final calibration must MATCH/,
+      );
+      await assert.rejects(readFile(join(dir, "output/result.json")), { code: "ENOENT" });
+      assert(!child.stdout.includes("HERO_FINAL_CAPTURED"));
+    } else {
+      const result = JSON.parse(await readFile(join(dir, "output/result.json"), "utf8"));
+      assert.equal(
+        result.status,
+        mode === "final" ? "HERO_FINAL_CAPTURED" : "HERO_BASELINE_CAPTURED",
+      );
+    }
+  }
 });
 
 const hash = (v) => createHash("sha256").update(v).digest("hex");

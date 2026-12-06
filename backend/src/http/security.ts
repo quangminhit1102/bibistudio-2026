@@ -52,7 +52,10 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
       (req.method === "POST" && /^\/api\/(?:media|customers\/import)\/?$/i.test(req.path)) ||
       (req.method === "POST" && /^\/api\/posts\/?$/i.test(req.path)) ||
       (req.method === "PUT" && /^\/api\/posts\/[^/]+\/?$/i.test(req.path)) ||
-      (req.method === "POST" && /^\/api\/hero-slides\/?$/i.test(req.path)) ||
+      (req.method === "POST" &&
+        /^\/api\/hero-slides(?:\/bulk|\/[^/]+\/(?:duplicate|archive|restore))?\/?$/i.test(
+          req.path,
+        )) ||
       (req.method === "PUT" && /^\/api\/hero-slides\/[^/]+\/?$/i.test(req.path))
     )
       return next();

@@ -2,6 +2,7 @@ import { Router, json } from "express";
 import { z } from "zod/v4";
 import type { AuthService } from "../auth/service";
 import { authenticate, requirePermission } from "../authorization/middleware";
+import { assertPermission } from "../authorization/permissions";
 import { requireBrowserOrigin, type SecurityConfig } from "../http/security";
 import { validate } from "../http/validation";
 import type { HomepageService } from "./service";
@@ -67,7 +68,17 @@ export function homepageRoutes({
     authenticate(auth),
     requireBrowserOrigin(config),
     json({ limit: "128kb" }),
-    async (req, res) => res.json(await service.bulkSlides(req.body, req.auth!)),
+    async (req, res) => {
+      const { action } = validate(
+        z.object({ action: z.enum(["enable", "disable", "delete"]) }).passthrough(),
+        req.body,
+      );
+      assertPermission(
+        req.auth!.principal,
+        action === "delete" ? "homepage.delete" : "homepage.update",
+      );
+      res.json(await service.bulkSlides(req.body, req.auth!));
+    },
   );
   r.put("/hero-slides/reorder", ...write("update"), async (req, res) =>
     res.json(await service.reorderSlides(req.body, req.auth!)),

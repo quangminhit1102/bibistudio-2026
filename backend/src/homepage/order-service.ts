@@ -10,7 +10,10 @@ interface OrderedSlide extends RowDataPacket {
 export const reorderInputSchema = z
   .object({
     blockId: z.uuid(),
-    ids: z.array(z.uuid()).refine((ids) => new Set(ids).size === ids.length, "Duplicate slide IDs"),
+    ids: z
+      .array(z.uuid())
+      .max(3000)
+      .refine((ids) => new Set(ids).size === ids.length, "Duplicate slide IDs"),
     revision: z.number().int().nonnegative(),
   })
   .strict();

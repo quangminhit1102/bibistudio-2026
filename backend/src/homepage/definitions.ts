@@ -53,6 +53,13 @@ function safeHref(value: string): boolean {
   if (value === "" || value.startsWith("#")) return true;
   if (value.startsWith("/")) return !value.startsWith("//");
   if (!/^https?:\/\//i.test(value)) return false;
+  if (
+    value
+      .replace(/^https?:\/\//i, "")
+      .split(/[/?#]/, 1)[0]
+      .includes("@")
+  )
+    return false;
   try {
     const url = new URL(value);
     return (

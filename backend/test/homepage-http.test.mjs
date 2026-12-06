@@ -276,3 +276,94 @@ test("lifecycle, bulk and reorder HTTP routes validate revisions and preserve pa
     403,
   );
 });
+
+test("all homepage routes authenticate and gate permissions, including action-specific bulk and duplicate source reads", async (t) => {
+  const f = await homepageFixture(t),
+    row = (await f.request("/hero-slides", "POST", heroInput())).body;
+  const routes = [
+    ["/homepage/blocks/" + blockId, "GET"],
+    ["/homepage/blocks/" + blockId, "PUT", { revision: 2 }],
+    ["/hero-slides?blockId=" + blockId, "GET"],
+    ["/hero-slides", "POST", heroInput()],
+    ["/hero-slides/" + row.id, "GET"],
+    ["/hero-slides/" + row.id, "PUT", { revision: 1, title: "Edit" }],
+    ["/hero-slides/" + row.id, "DELETE", { revision: 1 }],
+    ...["duplicate", "archive", "restore"].map((action) => [
+      "/hero-slides/" + row.id + "/" + action,
+      "POST",
+      { revision: 1 },
+    ]),
+    ...["enable", "disable", "delete"].map((action) => [
+      "/hero-slides/bulk",
+      "POST",
+      { action, records: [{ id: row.id, revision: 1 }] },
+    ]),
+    ["/hero-slides/reorder", "PUT", { blockId, revision: 2, ids: [row.id] }],
+  ];
+  for (const [path, method, body] of routes)
+    assert.equal((await f.request(path, method, body, "")).status, 401, path + method);
+  await f.pool.query("DELETE FROM role_permissions WHERE role_id='hero-editor'");
+  for (const [path, method, body] of routes)
+    assert.equal((await f.request(path, method, body)).status, 403, path + method);
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-editor','homepage.create')",
+  );
+  assert.equal(
+    (await f.request("/hero-slides/" + row.id + "/duplicate", "POST", { revision: 1 })).status,
+    403,
+  );
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-editor','homepage.update')",
+  );
+  assert.equal(
+    (
+      await f.request("/hero-slides/bulk", "POST", {
+        action: "delete",
+        records: [{ id: row.id, revision: 1 }],
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await f.request("/hero-slides/bulk", "POST", {
+        action: "disable",
+        records: [{ id: row.id, revision: 1 }],
+      })
+    ).status,
+    200,
+  );
+});
+
+test("homepage POST parsers enforce 128kb only after authentication and retain valid whitespace-heavy JSON", async (t) => {
+  const f = await homepageFixture(t),
+    row = (await f.request("/hero-slides", "POST", heroInput())).body;
+  const post = async (path, body, token = f.user.accessToken) =>
+    fetch(f.base + "/api" + path, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        Origin: f.config.allowedOrigins[0],
+        "X-Bibi-Request": "1",
+        "Content-Type": "application/json",
+      },
+      body,
+    });
+  const paths = [
+    "/hero-slides/bulk",
+    ...["duplicate", "archive", "restore"].map((action) => "/hero-slides/" + row.id + "/" + action),
+  ];
+  for (const path of paths) {
+    const payload = path.endsWith("bulk")
+      ? { action: "enable", records: [] }
+      : { revision: "invalid" };
+    assert.equal((await post(path, " ".repeat(20000) + JSON.stringify(payload))).status, 400, path);
+    assert.equal((await post(path, " ".repeat(131072) + "{}")).status, 413, path);
+    assert.equal((await post(path, " ".repeat(131072) + "{}", "")).status, 401, path);
+  }
+  const valid = await post(
+    "/hero-slides/" + row.id + "/archive",
+    " ".repeat(20000) + JSON.stringify({ revision: row.revision }),
+  );
+  assert.equal(valid.status, 200);
+});

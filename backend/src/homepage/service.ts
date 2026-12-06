@@ -116,7 +116,15 @@ function canonical(id: string) {
   if (id !== HOME_HERO_BLOCK_ID) throw missing();
 }
 
-export function createHomepageService({ pool, clock }: { pool: Pool; clock: Clock }) {
+export function createHomepageService({
+  pool,
+  clock,
+  logger = console,
+}: {
+  pool: Pool;
+  clock: Clock;
+  logger?: Pick<Console, "error">;
+}) {
   async function authorized<T>(
     actor: AuthPrincipal,
     action: string,
@@ -237,6 +245,7 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
       await lockSlideOrder(c, HOME_HERO_BLOCK_ID);
       const row = await readSlide(c, id);
       assertRevision(row, revision);
+      if (Boolean(row.archivedAt) === archive) return row;
       await c.execute(
         "UPDATE hero_slides SET archived_at=?,revision=revision+1,updated_at=?,updated_by=? WHERE id=? AND revision=?",
         [
@@ -482,6 +491,17 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
           );
         updated++;
       } catch (error) {
+        if (!(error instanceof ApiError)) {
+          const code =
+            error &&
+            typeof error === "object" &&
+            "code" in error &&
+            typeof error.code === "string" &&
+            /^[A-Z0-9_]+$/.test(error.code)
+              ? error.code
+              : "UNEXPECTED_ERROR";
+          logger.error("Homepage bulk mutation failed", { action, id: record.id, code });
+        }
         const safe =
           error instanceof ApiError
             ? error
