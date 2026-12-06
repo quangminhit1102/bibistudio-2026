@@ -131,7 +131,20 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
   assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 55);
   assert.equal(rows.filter((row) => row.key.startsWith("posts/")).length, 11 * 5);
   assert.equal(rows.filter((row) => row.key.startsWith("categories/")).length, 3);
-  assert.equal(rows.length, 1029);
+  const heroKeys = [
+    "hero.carousel",
+    "hero.chooseSlide",
+    "hero.next",
+    "hero.pause",
+    "hero.play",
+    "hero.previous",
+    "hero.slideOf",
+  ];
+  assert.deepEqual(
+    dictionary.filter((row) => row.key.startsWith("hero.")).map((row) => row.key),
+    heroKeys,
+  );
+  assert.equal(rows.length, 1029 + heroKeys.length);
   assert.ok(
     rows.some(
       (row) =>

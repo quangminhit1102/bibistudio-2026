@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `4959054b9852a7937f133a60afc2ab06e7e920b5`. 1029 rows. **Informational — not a merge gate.**
+Source base SHA: `22abd2c78b35181a71bed4994ab85f89e76dd912`. 1036 rows. **Informational — not a merge gate.**
 
 Minh delegated merge authority on 2026-12-03 21:32: “tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”. This table is informational and does not gate merge. Delegation is not a claim of copy review or production approval; ask Minh before deploying.
 
@@ -877,6 +877,13 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | header.openMenu | Mở menu | Open menu | translated (unreviewed) |
 | site/locales/en.json | header.productTypes | Loại sản phẩm | Product types | translated (unreviewed) |
 | site/locales/en.json | header.viewAll | Xem tất cả | View all | translated (unreviewed) |
+| site/locales/en.json | hero.carousel | Nội dung nổi bật | Hero highlights | translated (unreviewed) |
+| site/locales/en.json | hero.chooseSlide | Chọn trang chiếu {number} | Choose slide {number} | translated (unreviewed) |
+| site/locales/en.json | hero.next | Trang chiếu tiếp theo | Next slide | translated (unreviewed) |
+| site/locales/en.json | hero.pause | Tạm dừng | Pause | translated (unreviewed) |
+| site/locales/en.json | hero.play | Phát | Play | translated (unreviewed) |
+| site/locales/en.json | hero.previous | Trang chiếu trước | Previous slide | translated (unreviewed) |
+| site/locales/en.json | hero.slideOf | Trang chiếu {number} / {total} | Slide {number} / {total} | translated (unreviewed) |
 | site/locales/en.json | heroSlides.choose | Chọn ảnh | Choose image | translated (unreviewed) |
 | site/locales/en.json | home.description | {siteName} sáng tạo sổ tay, thiệp, postcard, bao thư, giấy viết thư và magnet lấy cảm hứng từ Việt Nam và những câu chuyện nhỏ. | Notebooks, cards, postcards, envelopes, writing paper, and magnets by {siteName}, inspired by Vietnam and the small stories of everyday life. | translated (unreviewed) |
 | site/locales/en.json | home.title | {siteName} — Little things, made to touch your heart | {siteName} — Little things, made to touch your heart | same-as-vi (verify shared name/text) |
