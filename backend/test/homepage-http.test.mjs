@@ -194,3 +194,85 @@ test("auth, revocation, browser guards, safe query validation and bounded large 
   assert.equal((await f.request("/hero-slides?blockId=" + blockId)).status, 403);
   assert.equal((await f.request("/hero-slides", "POST", heroInput())).status, 403);
 });
+
+test("lifecycle, bulk and reorder HTTP routes validate revisions and preserve partial results", async (t) => {
+  const f = await homepageFixture(t),
+    row = (await f.request("/hero-slides", "POST", heroInput({ active: true }))).body;
+  assert.equal(
+    (await f.request(`/hero-slides/${row.id}/archive`, "POST", { revision: 0 })).status,
+    400,
+  );
+  const archived = await f.request(`/hero-slides/${row.id}/archive`, "POST", {
+    revision: row.revision,
+  });
+  assert.equal(archived.status, 200);
+  assert(archived.body.archivedAt);
+  const restored = await f.request(`/hero-slides/${row.id}/restore`, "POST", {
+    revision: archived.body.revision,
+  });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.body.active, true);
+  const copy = await f.request(`/hero-slides/${row.id}/duplicate`, "POST", {
+    revision: restored.body.revision,
+  });
+  assert.equal(copy.status, 201);
+  assert.equal(copy.body.active, false);
+  const block = (await f.request(`/homepage/blocks/${blockId}`)).body;
+  const reordered = await f.request("/hero-slides/reorder", "PUT", {
+    blockId,
+    revision: block.revision,
+    ids: [copy.body.id, row.id],
+  });
+  assert.equal(reordered.status, 200);
+  assert.equal(reordered.body.slides[0].id, copy.body.id);
+  const bulk = await f.request("/hero-slides/bulk", "POST", {
+    action: "enable",
+    records: [
+      { id: copy.body.id, revision: reordered.body.slides[0].revision },
+      { id: randomUUID(), revision: 1 },
+    ],
+  });
+  assert.equal(bulk.status, 200);
+  assert.equal(bulk.body.updated, 1);
+  assert.equal(bulk.body.failures[0].status, 404);
+  const current = (await f.request(`/hero-slides/${copy.body.id}`)).body;
+  assert.equal(
+    (
+      await f.request("/hero-slides/bulk", "POST", {
+        action: "disable",
+        records: [{ id: current.id, revision: current.revision }],
+      })
+    ).body.updated,
+    1,
+  );
+  const latest = (await f.request(`/hero-slides/${copy.body.id}`)).body;
+  assert.equal(
+    (
+      await f.request("/hero-slides/bulk", "POST", {
+        action: "delete",
+        records: [{ id: latest.id, revision: latest.revision }],
+      })
+    ).body.updated,
+    1,
+  );
+  assert.equal(
+    (await f.request("/hero-slides/bulk", "POST", { action: "execute", records: [] })).status,
+    400,
+  );
+  assert.equal(
+    (await f.request("/hero-slides/reorder", "PUT", { blockId, revision: 1, ids: [] }, "")).status,
+    401,
+  );
+  assert.equal(
+    (
+      await f.request(
+        "/hero-slides/reorder",
+        "PUT",
+        { blockId, revision: 1, ids: [] },
+        f.user.accessToken,
+        { "X-Bibi-Request": "0" },
+      )
+    ).status,
+    403,
+  );
+});

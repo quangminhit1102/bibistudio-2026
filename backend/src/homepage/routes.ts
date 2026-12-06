@@ -62,6 +62,45 @@ export function homepageRoutes({
   r.post("/hero-slides", ...write("create"), async (req, res) =>
     res.status(201).json(await service.createSlide(req.body, req.auth!)),
   );
+  r.post(
+    "/hero-slides/bulk",
+    authenticate(auth),
+    requireBrowserOrigin(config),
+    json({ limit: "128kb" }),
+    async (req, res) => res.json(await service.bulkSlides(req.body, req.auth!)),
+  );
+  r.put("/hero-slides/reorder", ...write("update"), async (req, res) =>
+    res.json(await service.reorderSlides(req.body, req.auth!)),
+  );
+  r.post("/hero-slides/:id/duplicate", ...write("create"), async (req, res) =>
+    res
+      .status(201)
+      .json(
+        await service.duplicateSlide(
+          id(req.params.id),
+          validate(z.object({ revision }).strict(), req.body).revision,
+          req.auth!,
+        ),
+      ),
+  );
+  r.post("/hero-slides/:id/archive", ...write("update"), async (req, res) =>
+    res.json(
+      await service.archiveSlide(
+        id(req.params.id),
+        validate(z.object({ revision }).strict(), req.body).revision,
+        req.auth!,
+      ),
+    ),
+  );
+  r.post("/hero-slides/:id/restore", ...write("update"), async (req, res) =>
+    res.json(
+      await service.restoreSlide(
+        id(req.params.id),
+        validate(z.object({ revision }).strict(), req.body).revision,
+        req.auth!,
+      ),
+    ),
+  );
   r.get("/hero-slides/:id", ...read, async (req, res) =>
     res.json(await service.getSlide(id(req.params.id), req.auth!)),
   );

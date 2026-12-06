@@ -5,6 +5,8 @@ import type { Clock } from "../config";
 import type { AuthPrincipal } from "../auth/service";
 import { sqlDate } from "../auth/repository";
 import { withRbacWrite, lockAuthorizedUsers } from "../authorization/transaction";
+import { assertPermission } from "../authorization/permissions";
+import type { PrincipalDto } from "../http/contracts";
 import { writeAudit } from "../audit/repository";
 import { ApiError } from "../http/errors";
 import { validate } from "../http/validation";
@@ -18,6 +20,13 @@ import {
   HOME_PAGE_KEY,
   HERO_BLOCK_TYPE,
 } from "./definitions";
+import {
+  lockSlideOrder,
+  orderedSlideIds,
+  persistSlideOrder,
+  reorderInputSchema,
+  assertFullSlideOrder,
+} from "./order-service";
 
 const iso = (value: string | null) => (value === null ? null : sqlDate(value).toISOString());
 const keys = Object.keys(heroSlideInputSchema.shape) as (keyof HeroSlideInput)[];
@@ -47,6 +56,15 @@ const querySchema = z
       })
       .strict()
       .optional(),
+  })
+  .strict();
+const bulkInputSchema = z
+  .object({
+    action: z.enum(["enable", "disable", "delete"]),
+    records: z
+      .array(z.object({ id: z.uuid(), revision: revisionSchema }).strict())
+      .min(1)
+      .max(200),
   })
   .strict();
 
@@ -102,12 +120,12 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
   async function authorized<T>(
     actor: AuthPrincipal,
     action: string,
-    work: (c: PoolConnection) => Promise<T>,
+    work: (c: PoolConnection, principal: PrincipalDto) => Promise<T>,
   ) {
     return withRbacWrite(pool, async (c) => {
-      await lockAuthorizedUsers(c, actor, `homepage.${action}`, clock);
+      const { principal } = await lockAuthorizedUsers(c, actor, `homepage.${action}`, clock);
       await assertContentReady(c);
-      return work(c);
+      return work(c, principal);
     });
   }
   async function block(c: PoolConnection, id: string, create = false, actor?: AuthPrincipal) {
@@ -142,8 +160,8 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
   }
   async function readSlide(c: PoolConnection, id: string) {
     const [[row]] = await c.execute<RowDataPacket[]>(
-      "SELECT * FROM hero_slides WHERE id=? FOR UPDATE",
-      [validate(z.uuid(), id)],
+      "SELECT * FROM hero_slides WHERE id=? AND block_id=? FOR UPDATE",
+      [validate(z.uuid(), id), HOME_HERO_BLOCK_ID],
     );
     if (!row) throw missing();
     canonical(row.block_id);
@@ -173,6 +191,85 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
   function assertRevision(row: { revision: number }, revision: number) {
     validate(revisionSchema, revision);
     if (row.revision !== revision) throw conflict();
+  }
+  async function insertSlide(
+    c: PoolConnection,
+    value: HeroSlideInput,
+    actor: AuthPrincipal,
+    position?: number,
+    action = "slide.create",
+  ) {
+    canonical(value.blockId);
+    await block(c, value.blockId, true, actor);
+    const rows = await lockSlideOrder(c, value.blockId),
+      ids = orderedSlideIds(rows),
+      id = randomUUID(),
+      now = clock.now();
+    value.position = position === undefined ? rows.length : Math.min(position, rows.length);
+    ids.splice(value.position, 0, id);
+    const values = keys.map((key) =>
+      ["publishAt", "expireAt"].includes(key) && value[key] !== null
+        ? new Date(value[key] as string)
+        : value[key],
+    );
+    await c.execute(
+      `INSERT INTO hero_slides(id,${keys.map(column).join(",")},created_at,updated_at,created_by,updated_by) VALUES(${Array(
+        keys.length + 5,
+      )
+        .fill("?")
+        .join(",")})`,
+      [id, ...values, now, now, actor.principal.id, actor.principal.id],
+    );
+    await persistSlideOrder(
+      c,
+      await lockSlideOrder(c, value.blockId),
+      ids,
+      actor.principal.id,
+      now,
+    );
+    await bump(c, actor);
+    await audit(c, actor, action, id, keys);
+    return readSlide(c, id);
+  }
+  async function lifecycle(id: string, revision: number, actor: AuthPrincipal, archive: boolean) {
+    return authorized(actor, "update", async (c) => {
+      await block(c, HOME_HERO_BLOCK_ID);
+      await lockSlideOrder(c, HOME_HERO_BLOCK_ID);
+      const row = await readSlide(c, id);
+      assertRevision(row, revision);
+      await c.execute(
+        "UPDATE hero_slides SET archived_at=?,revision=revision+1,updated_at=?,updated_by=? WHERE id=? AND revision=?",
+        [
+          archive ? (row.archivedAt ? new Date(row.archivedAt) : clock.now()) : null,
+          clock.now(),
+          actor.principal.id,
+          id,
+          revision,
+        ],
+      );
+      await audit(c, actor, archive ? "slide.archive" : "slide.restore", id, ["archivedAt"]);
+      return readSlide(c, id);
+    });
+  }
+  async function deleteAndTrackMoves(id: string, revision: number, actor: AuthPrincipal) {
+    return authorized(actor, "delete", async (c) => {
+      await block(c, HOME_HERO_BLOCK_ID);
+      const rows = await lockSlideOrder(c, HOME_HERO_BLOCK_ID),
+        row = await readSlide(c, id);
+      assertRevision(row, revision);
+      await c.execute("DELETE FROM hero_slides WHERE id=? AND revision=?", [id, revision]);
+      const remaining = rows.filter((existing) => existing.id !== id);
+      const revisions = await persistSlideOrder(
+        c,
+        remaining,
+        orderedSlideIds(remaining),
+        actor.principal.id,
+        clock.now(),
+      );
+      await bump(c, actor);
+      await audit(c, actor, "slide.delete", id);
+      return { id, revisions };
+    });
   }
   const service = {
     getBlock: (id: string, actor: AuthPrincipal) =>
@@ -264,31 +361,12 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
     createSlide: (input: unknown, actor: AuthPrincipal) =>
       authorized(actor, "create", async (c) => {
         const value = validate(heroSlideInputSchema, input);
-        canonical(value.blockId);
-        await block(c, value.blockId, true, actor);
-        const [[last]] = await c.query<RowDataPacket[]>(
-          "SELECT COALESCE(MAX(position),-1)+1 position FROM hero_slides WHERE block_id=?",
-          [value.blockId],
+        return insertSlide(
+          c,
+          value,
+          actor,
+          Object.prototype.hasOwnProperty.call(input, "position") ? value.position : undefined,
         );
-        value.position = Number(last.position);
-        const id = randomUUID(),
-          now = clock.now();
-        const values = keys.map((key) =>
-          ["publishAt", "expireAt"].includes(key) && value[key] !== null
-            ? new Date(value[key] as string)
-            : value[key],
-        );
-        await c.execute(
-          `INSERT INTO hero_slides(id,${keys.map(column).join(",")},created_at,updated_at,created_by,updated_by) VALUES(${Array(
-            keys.length + 5,
-          )
-            .fill("?")
-            .join(",")})`,
-          [id, ...values, now, now, actor.principal.id, actor.principal.id],
-        );
-        await bump(c, actor);
-        await audit(c, actor, "slide.create", id, keys);
-        return readSlide(c, id);
       }),
     updateSlide: (
       id: string,
@@ -298,6 +376,7 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
     ) =>
       authorized(actor, "update", async (c) => {
         await block(c, HOME_HERO_BLOCK_ID);
+        const rows = await lockSlideOrder(c, HOME_HERO_BLOCK_ID);
         const old = await readSlide(c, id);
         assertRevision(old, revision);
         const patch = validate(
@@ -309,6 +388,12 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
           ...patch,
         });
         canonical(value.blockId);
+        value.position = Math.min(value.position, rows.length - 1);
+        if (value.position !== old.position) {
+          const ids = orderedSlideIds(rows).filter((existing) => existing !== id);
+          ids.splice(value.position, 0, id);
+          await persistSlideOrder(c, rows, ids, actor.principal.id, clock.now(), id);
+        }
         await c.execute(
           `UPDATE hero_slides SET ${keys.map((key) => column(key) + "=?").join(",")},revision=revision+1,updated_at=?,updated_by=? WHERE id=? AND revision=?`,
           [
@@ -327,17 +412,90 @@ export function createHomepageService({ pool, clock }: { pool: Pool; clock: Cloc
         await audit(c, actor, "slide.update", id, Object.keys(patch));
         return readSlide(c, id);
       }),
-    deleteSlide: (id: string, revision: number, actor: AuthPrincipal) =>
-      authorized(actor, "delete", async (c) => {
+    deleteSlide: async (id: string, revision: number, actor: AuthPrincipal) => {
+      await deleteAndTrackMoves(id, revision, actor);
+      return { id };
+    },
+    duplicateSlide: (id: string, revision: number, actor: AuthPrincipal) =>
+      authorized(actor, "create", async (c, principal) => {
+        assertPermission(principal, "homepage.view");
         await block(c, HOME_HERO_BLOCK_ID);
-        const row = await readSlide(c, id);
-        assertRevision(row, revision);
-        await c.execute("DELETE FROM hero_slides WHERE id=? AND revision=?", [id, revision]);
+        await lockSlideOrder(c, HOME_HERO_BLOCK_ID);
+        const old = await readSlide(c, id);
+        assertRevision(old, revision);
+        const value = validate(heroSlideInputSchema, {
+          ...Object.fromEntries(keys.map((key) => [key, old[key]])),
+          active: false,
+          trackingKey: null,
+          publishAt: null,
+          expireAt: null,
+        });
+        return insertSlide(c, value, actor, undefined, "slide.duplicate");
+      }),
+    archiveSlide: (id: string, revision: number, actor: AuthPrincipal) =>
+      lifecycle(id, revision, actor, true),
+    restoreSlide: (id: string, revision: number, actor: AuthPrincipal) =>
+      lifecycle(id, revision, actor, false),
+    reorderSlides: (input: unknown, actor: AuthPrincipal) =>
+      authorized(actor, "update", async (c) => {
+        const value = validate(reorderInputSchema, input),
+          row = await block(c, value.blockId);
+        if (!row) throw missing();
+        assertRevision({ revision: Number(row.revision) }, value.revision);
+        const rows = await lockSlideOrder(c, value.blockId);
+        assertFullSlideOrder(rows, value.ids);
+        await persistSlideOrder(c, rows, value.ids, actor.principal.id, clock.now());
         await bump(c, actor);
-        await audit(c, actor, "slide.delete", id);
-        return { id };
+        await audit(c, actor, "block.reorder", value.blockId, ["position"]);
+        const [slides] = await c.execute<RowDataPacket[]>(
+          "SELECT * FROM hero_slides WHERE block_id=? ORDER BY position,id",
+          [value.blockId],
+        );
+        return { block: blockDto((await block(c, value.blockId))!), slides: slides.map(slideDto) };
       }),
   };
-  return service;
+  async function bulkSlides(input: unknown, actor: AuthPrincipal) {
+    const { action, records } = validate(bulkInputSchema, input);
+    let updated = 0;
+    const failures: { id: string; message: string; code: string; status: number }[] = [];
+    const ownMoves = new Map<string, { from: number; to: number }>();
+    for (const record of records) {
+      try {
+        if (action === "delete") {
+          const own = ownMoves.get(record.id);
+          const revision = own?.from === record.revision ? own.to : record.revision;
+          const result = await deleteAndTrackMoves(record.id, revision, actor);
+          ownMoves.delete(record.id);
+          for (const move of result.revisions) {
+            const previous = ownMoves.get(move.id);
+            ownMoves.set(move.id, {
+              from: previous?.to === move.from ? previous.from : move.from,
+              to: move.to,
+            });
+          }
+        } else
+          await service.updateSlide(
+            record.id,
+            { active: action === "enable" },
+            record.revision,
+            actor,
+          );
+        updated++;
+      } catch (error) {
+        const safe =
+          error instanceof ApiError
+            ? error
+            : new ApiError(503, "SERVICE_UNAVAILABLE", "Dịch vụ tạm thời không khả dụng");
+        failures.push({
+          id: record.id,
+          message: safe.message,
+          code: safe.code,
+          status: safe.status,
+        });
+      }
+    }
+    return { updated, failures };
+  }
+  return { ...service, bulkSlides };
 }
 export type HomepageService = ReturnType<typeof createHomepageService>;
