@@ -13,7 +13,9 @@ test("admin frame policy permits only same-origin without changing public pages"
   for (const source of [await readFile(join(root, "public/.htaccess"), "utf8")]) {
     const line = source.split("\n").find((line) => line.includes("X-Frame-Options"));
     assert(line);
-    assert.match(line, /Header always set X-Frame-Options "SAMEORIGIN" "expr=%\{THE_REQUEST\}/);
+    assert.match(line, /Header always set X-Frame-Options "SAMEORIGIN" "expr=/);
+    assert.match(line, /reqenv\('BIBI_ADMIN_SHELL'\) == '1'/);
+    assert.match(line, /reqenv\('REDIRECT_BIBI_ADMIN_SHELL'\) == '1'/);
     const pattern = new RegExp(line.match(/m#([^#]+)#/)[1]);
     for (const path of ["/admin", "/admin/", "/admin/homepage/preview", "/admin?x=1"])
       assert(pattern.test("GET " + path + " HTTP/1.1"));

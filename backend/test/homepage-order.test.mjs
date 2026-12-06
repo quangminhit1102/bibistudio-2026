@@ -234,7 +234,7 @@ test("bulk keeps successful items and reports stale/missing/forbidden after mid-
   const grant = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
   await f.pool.query("INSERT INTO roles(id,name) VALUES ('hero-bulk','Hero bulk')");
   await f.pool.query(
-    "INSERT INTO role_permissions(role_id,permission_id) VALUES ('hero-bulk','homepage.update')",
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES ('hero-bulk','homepage.update'),('hero-bulk','homepage.view')",
   );
   await f.pool.execute("INSERT INTO user_roles(user_id,role_id) VALUES (?,'hero-bulk')", [
     grant.profile.id,
