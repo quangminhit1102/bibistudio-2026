@@ -61,8 +61,10 @@ export function FullwidthHero(props: HeroLayoutProps) {
 export function CenterHero(props: HeroLayoutProps) {
   return (
     <div data-hero-layout="center" className="mx-auto flex max-w-7xl flex-col">
-      <Copy {...props} className="mx-auto w-full max-w-4xl" />
-      <Media className="mx-auto w-full max-w-6xl">{props.media}</Media>
+      <Copy {...props} className="mx-auto min-h-96 w-full max-w-4xl sm:min-h-0" />
+      <Media className="mx-auto aspect-[32/15] h-[clamp(18rem,45vw,42rem)] min-h-72 w-full max-w-6xl">
+        {props.media}
+      </Media>
     </div>
   );
 }

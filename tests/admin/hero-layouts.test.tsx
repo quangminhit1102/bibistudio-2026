@@ -94,6 +94,36 @@ const view = (b = block(), event?: Parameters<typeof HeroSliderBlock>[0]["onHero
       <HeroSliderBlock block={b} locale="en" onHeroEvent={event} />
     </I18nextProvider>,
   );
+it("keeps every layout's controls above the fixed mobile contact dock", () => {
+  for (const layout of ["split", "fullwidth", "center", "showcase", "editorial"] as const) {
+    const rendered = view(block({ layout }));
+    expect(screen.getByRole("button", { name: "Previous slide" }).parentElement).toHaveClass(
+      "[body:has(.floating-contact)_&]:sticky",
+      "[body:has(.floating-contact)_&]:bottom-20",
+      "z-30",
+      "max-w-full",
+      "flex-wrap",
+      "xl:[body:has(.floating-contact)_&]:static",
+    );
+    expect(screen.getByRole("button", { name: "Previous slide" }).parentElement).not.toHaveClass(
+      "sticky",
+    );
+    rendered.unmount();
+  }
+});
+it("reserves center media and mobile copy space before web fonts load", () => {
+  const rendered = view(block({ layout: "center" }));
+  expect(rendered.container.querySelector('[data-hero-slot="copy"]')).toHaveClass(
+    "min-h-96",
+    "sm:min-h-0",
+  );
+  expect(rendered.container.querySelector('[data-hero-slot="media"]')).toHaveClass(
+    "aspect-[32/15]",
+    "min-h-72",
+    "h-[clamp(18rem,45vw,42rem)]",
+  );
+  expect(screen.getByRole("heading", { level: 1 })).toHaveClass("min-h-[2.5em]", "sm:min-h-0");
+});
 it("fills the fullwidth media chain and contains responsive editorial headings", () => {
   const full = view(block({ layout: "fullwidth", effect: "parallax" }));
   expect(full.container.querySelector("picture")).toHaveStyle({ height: "100%" });

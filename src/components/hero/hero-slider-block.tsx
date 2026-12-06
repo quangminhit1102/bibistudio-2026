@@ -125,7 +125,7 @@ function ActiveHero({
           className={
             block.settings.layout === "editorial"
               ? "font-display max-w-full text-4xl uppercase leading-none tracking-tight sm:text-6xl md:text-8xl break-words hyphens-auto"
-              : "font-display max-w-full break-words text-4xl leading-tight md:text-6xl"
+              : `font-display max-w-full break-words text-4xl leading-tight md:text-6xl ${block.settings.layout === "center" ? "min-h-[2.5em] sm:min-h-0" : ""}`
           }
         >
           {slide.title}
@@ -183,7 +183,7 @@ function ActiveHero({
         <Layout settings={block.settings} copy={copy} media={media} />
       </div>
       {slides.length > 1 && (
-        <div className="flex items-center justify-center gap-3 p-4">
+        <div className="z-30 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-3 bg-background/95 p-4 [body:has(.floating-contact)_&]:sticky [body:has(.floating-contact)_&]:bottom-20 xl:[body:has(.floating-contact)_&]:static">
           {block.settings.autoplay && engine.motion && (
             <button type="button" onClick={engine.togglePause} className="rounded border px-4 py-2">
               {t(engine.userPaused ? "hero.play" : "hero.pause")}
