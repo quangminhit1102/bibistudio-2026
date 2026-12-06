@@ -8,7 +8,7 @@ import { hasPermission } from "../authorization/permissions";
 import { requireBrowserHeaders, type SecurityConfig } from "../http/security";
 import { ApiError } from "../http/errors";
 import { validate } from "../http/validation";
-import { avatarHeader } from "../profile/avatar-header";
+import { mediaHeader } from "./media-header";
 import type { MediaStore } from "./media-store";
 
 const requireAnyPermission =
@@ -24,9 +24,14 @@ const requireAnyPermission =
       next(error);
     }
   };
-const requireMediaCreate = requireAnyPermission("product.create", "post.create");
+const requireMediaCreate = requireAnyPermission(
+  "product.create",
+  "post.create",
+  "homepage.create",
+  "homepage.update",
+);
 // The list reveals ids of images attached to drafts, so it is never public.
-const requireMediaList = requireAnyPermission("product.view", "post.view");
+const requireMediaList = requireAnyPermission("product.view", "post.view", "homepage.view");
 
 export function mediaRoutes(
   store: MediaStore,
@@ -45,7 +50,10 @@ export function mediaRoutes(
     async (req, res) => {
       const envelope = validate(
         z
-          .object({ mimeType: z.enum(["image/png", "image/jpeg"]), data: z.string().min(1) })
+          .object({
+            mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+            data: z.string().min(1),
+          })
           .strict(),
         req.body,
       );
@@ -60,8 +68,13 @@ export function mediaRoutes(
         throw new ApiError(400, "INVALID_MEDIA_ENCODING", "Dữ liệu ảnh không hợp lệ");
       let width: number, height: number;
       try {
-        ({ width, height } = avatarHeader(bytes, envelope.mimeType));
+        ({ width, height } = mediaHeader(bytes, envelope.mimeType));
       } catch (error) {
+        if (
+          error instanceof ApiError &&
+          ["MEDIA_TOO_LARGE", "MEDIA_FORMAT", "INVALID_MEDIA"].includes(error.code)
+        )
+          throw error;
         if (error instanceof ApiError && error.code === "AVATAR_TOO_LARGE")
           throw new ApiError(413, "MEDIA_TOO_LARGE", "Ảnh tối đa 2 MiB");
         if (error instanceof ApiError && error.code === "AVATAR_FORMAT")

@@ -4,7 +4,7 @@ import { resolve, relative, isAbsolute, extname } from "node:path";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
 import { sqlDate } from "../auth/repository";
-import { avatarHeader } from "../profile/avatar-header";
+import { mediaHeader } from "../content/media-header";
 import {
   HOME_HERO_BLOCK_ID,
   HOME_PAGE_KEY,
@@ -37,7 +37,7 @@ export function createHeroImageResolver({
       );
       if (
         !row ||
-        !["image/png", "image/jpeg"].includes(row.mime) ||
+        !["image/png", "image/jpeg", "image/webp"].includes(row.mime) ||
         !Number.isInteger(Number(row.width)) ||
         !Number.isInteger(Number(row.height)) ||
         row.width < 1 ||
@@ -67,17 +67,19 @@ export function createHeroImageResolver({
         path = await realpath(resolve(root, "." + decoded));
       if (!inside(root, path)) return null;
       const mime = (
-        { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" } as Record<
-          string,
-          string
-        >
+        {
+          ".png": "image/png",
+          ".jpg": "image/jpeg",
+          ".jpeg": "image/jpeg",
+          ".webp": "image/webp",
+        } as Record<string, string>
       )[extname(path).toLowerCase()];
       if (!mime) return null;
       const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
       try {
         const stat = await file.stat();
         if (!stat.isFile() || stat.size < 1 || stat.size > 2097152) return null;
-        const header = avatarHeader(await file.readFile(), mime);
+        const header = mediaHeader(await file.readFile(), mime);
         return { url: ref, width: header.width, height: header.height, mime };
       } finally {
         await file.close();

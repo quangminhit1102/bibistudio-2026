@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { pngImage, jpegImage } from "./helpers/avatar-images.mjs";
+import sharp from "sharp";
 import { migrateContent } from "../dist/content/schema.js";
 import { createHomepageService } from "../dist/homepage/service.js";
 import {
@@ -41,6 +42,28 @@ async function fixture(t) {
     );
   return { ...f, root, actor, admin, service, create, resolveImage };
 }
+
+test("public resolver validates packaged WebP and recognizes uploaded WebP metadata", async (t) => {
+  const f = await fixture(t),
+    bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+      .webp()
+      .toBuffer();
+  await writeFile(join(f.root, "hero.webp"), bytes);
+  await writeFile(join(f.root, "broken.webp"), bytes.subarray(0, bytes.length - 1));
+  assert.deepEqual(await f.resolveImage("/hero.webp"), {
+    url: "/hero.webp",
+    width: 40,
+    height: 60,
+    mime: "image/webp",
+  });
+  assert.equal(await f.resolveImage("/broken.webp"), null);
+  const id = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO media(id,mime,size,width,height,path,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
+    [id, "image/webp", bytes.length, 40, 60, "private-path", f.clock.now(), f.clock.now()],
+  );
+  assert.equal((await f.resolveImage(id)).mime, "image/webp");
+});
 test("public homepage is read-only and filters disabled, ineffective and unusable slides at exact UTC boundaries", async (t) => {
   const f = await fixture(t);
   assert.deepEqual((await f.service.getHomepage()).blocks, []);

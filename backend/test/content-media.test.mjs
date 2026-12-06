@@ -7,8 +7,62 @@ import { tmpdir } from "node:os";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { pngImage, jpegImage } from "./helpers/avatar-images.mjs";
+import sharp from "sharp";
+import { createProfileFixture } from "./helpers/profiles.mjs";
 
 const directory = resolve("backend/content-migrations");
+
+test("profile avatar HTTP policy still rejects WebP", async (t) => {
+  const f = await createProfileFixture(t),
+    bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+      .webp()
+      .toBuffer();
+  assert.equal((await f.upload(bytes, 1, { mime: "image/webp" })).status, 415);
+});
+
+test("homepage-only viewers select media, creators/updaters upload static WebP and originals remain immutable", async (t) => {
+  const f = await createMediaFixture(t);
+  await f.pool.query("INSERT INTO roles(id,name) VALUES('hero-media','Hero media')");
+  await f.pool.execute("INSERT INTO user_roles(user_id,role_id) VALUES(?,'hero-media')", [
+    f.user.profile.id,
+  ]);
+  const list = () =>
+    fetch(f.base + "/api/media", { headers: { Authorization: "Bearer " + f.user.accessToken } });
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-media','homepage.view')",
+  );
+  assert.equal((await list()).status, 200);
+  const bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+    .webp()
+    .toBuffer();
+  assert.equal(
+    (await f.upload(bytes, { mime: "image/webp", token: f.user.accessToken })).status,
+    403,
+  );
+  for (const permission of ["homepage.create", "homepage.update"]) {
+    await f.pool.query(
+      "DELETE FROM role_permissions WHERE role_id='hero-media' AND permission_id<>'homepage.view'",
+    );
+    await f.pool.execute(
+      "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-media',?)",
+      [permission],
+    );
+    const response = await f.upload(bytes, { mime: "image/webp", token: f.user.accessToken });
+    assert.equal(response.status, 201);
+    const data = await response.json();
+    assert.equal(data.width, 40);
+    assert.equal(data.height, 60);
+    const read = await fetch(f.base + "/api/media/" + data.id);
+    assert.equal(read.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    assert.match(read.headers.get("content-type"), /^image\/webp/);
+    assert.deepEqual(Buffer.from(await read.arrayBuffer()), bytes);
+  }
+  assert.equal((await f.upload(pngImage(), { mime: "image/webp" })).status, 415);
+  assert.equal(
+    (await f.upload(bytes.subarray(0, bytes.length - 1), { mime: "image/webp" })).status,
+    422,
+  );
+});
 
 async function createMediaFixture(t) {
   const f = await createAuthFixture(t);
