@@ -83,7 +83,7 @@ export function createHomepageClient(http: AdminHttpClient) {
     getBlock: (id: string) => http.request<PageBlockDto>(block(id)),
     updateBlock: (
       id: string,
-      input: { settings?: HeroSettings; enabled?: boolean },
+      input: { settings: HeroSettings; enabled: boolean; position: number },
       revision: number,
     ) => http.request<PageBlockDto>(block(id), { method: "PUT", body: { ...input, revision } }),
     listSlides: (input: SlideQuery, signal?: AbortSignal) => {

@@ -52,6 +52,7 @@ import { Route as AdminContentMediaRouteImport } from './routes/admin.content.me
 import { Route as AdminContentPostsRouteImport } from './routes/admin.content.posts'
 import { Route as AdminCustomersIdRouteImport } from './routes/admin.customers.$id'
 import { Route as AdminCustomersCreateRouteImport } from './routes/admin.customers.create'
+import { Route as AdminHomepagePreviewRouteImport } from './routes/admin.homepage.preview'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
 import { Route as AdminProductsIdRouteImport } from './routes/admin.products.$id'
 import { Route as AdminProductsCategoriesRouteImport } from './routes/admin.products.categories'
@@ -85,6 +86,7 @@ import { Route as AdminContentPostsCreateRouteImport } from './routes/admin.cont
 import { Route as AdminCustomersIdEditRouteImport } from './routes/admin.customers.$id.edit'
 import { Route as AdminHomepageHeroIndexRouteImport } from './routes/admin.homepage.hero.index'
 import { Route as AdminHomepageHeroCreateRouteImport } from './routes/admin.homepage.hero.create'
+import { Route as AdminHomepageHeroLayoutRouteImport } from './routes/admin.homepage.hero.layout'
 import { Route as AdminProductsIdEditRouteImport } from './routes/admin.products.$id.edit'
 import { Route as AdminSalesOrdersIdRouteImport } from './routes/admin.sales.orders.$id'
 import { Route as AdminSalesSlipsIdRouteImport } from './routes/admin.sales.slips.$id'
@@ -317,6 +319,11 @@ const AdminCustomersCreateRoute = AdminCustomersCreateRouteImport.update({
   path: '/create',
   getParentRoute: () => AdminCustomersRoute,
 } as any)
+const AdminHomepagePreviewRoute = AdminHomepagePreviewRouteImport.update({
+  id: '/homepage/preview',
+  path: '/homepage/preview',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
   id: '/products/',
   path: '/products/',
@@ -490,6 +497,11 @@ const AdminHomepageHeroCreateRoute = AdminHomepageHeroCreateRouteImport.update({
   path: '/homepage/hero/create',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminHomepageHeroLayoutRoute = AdminHomepageHeroLayoutRouteImport.update({
+  id: '/homepage/hero/layout',
+  path: '/homepage/hero/layout',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProductsIdEditRoute = AdminProductsIdEditRouteImport.update({
   id: '/edit',
   path: '/edit',
@@ -571,6 +583,7 @@ export interface FileRoutesByFullPath {
   '/admin/content/posts': typeof AdminContentPostsRouteWithChildren
   '/admin/customers/$id': typeof AdminCustomersIdRouteWithChildren
   '/admin/customers/create': typeof AdminCustomersCreateRoute
+  '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
   '/admin/products/create': typeof AdminProductsCreateRoute
@@ -608,6 +621,7 @@ export interface FileRoutesByFullPath {
   '/admin/content/posts/create': typeof AdminContentPostsCreateRoute
   '/admin/customers/$id/edit': typeof AdminCustomersIdEditRoute
   '/admin/homepage/hero/create': typeof AdminHomepageHeroCreateRoute
+  '/admin/homepage/hero/layout': typeof AdminHomepageHeroLayoutRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
   '/admin/sales/orders/$id': typeof AdminSalesOrdersIdRoute
   '/admin/sales/slips/$id': typeof AdminSalesSlipsIdRouteWithChildren
@@ -655,6 +669,7 @@ export interface FileRoutesByTo {
   '/admin/content/posts': typeof AdminContentPostsRouteWithChildren
   '/admin/customers/$id': typeof AdminCustomersIdRouteWithChildren
   '/admin/customers/create': typeof AdminCustomersCreateRoute
+  '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
   '/admin/products/create': typeof AdminProductsCreateRoute
@@ -692,6 +707,7 @@ export interface FileRoutesByTo {
   '/admin/content/posts/create': typeof AdminContentPostsCreateRoute
   '/admin/customers/$id/edit': typeof AdminCustomersIdEditRoute
   '/admin/homepage/hero/create': typeof AdminHomepageHeroCreateRoute
+  '/admin/homepage/hero/layout': typeof AdminHomepageHeroLayoutRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
   '/admin/sales/orders/$id': typeof AdminSalesOrdersIdRoute
   '/admin/sales/slips/$id': typeof AdminSalesSlipsIdRouteWithChildren
@@ -742,6 +758,7 @@ export interface FileRoutesById {
   '/admin/content/posts': typeof AdminContentPostsRouteWithChildren
   '/admin/customers/$id': typeof AdminCustomersIdRouteWithChildren
   '/admin/customers/create': typeof AdminCustomersCreateRoute
+  '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
   '/admin/products/create': typeof AdminProductsCreateRoute
@@ -779,6 +796,7 @@ export interface FileRoutesById {
   '/admin/content/posts/create': typeof AdminContentPostsCreateRoute
   '/admin/customers/$id/edit': typeof AdminCustomersIdEditRoute
   '/admin/homepage/hero/create': typeof AdminHomepageHeroCreateRoute
+  '/admin/homepage/hero/layout': typeof AdminHomepageHeroLayoutRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
   '/admin/sales/orders/$id': typeof AdminSalesOrdersIdRoute
   '/admin/sales/slips/$id': typeof AdminSalesSlipsIdRouteWithChildren
@@ -830,6 +848,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts'
     | '/admin/customers/$id'
     | '/admin/customers/create'
+    | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
     | '/admin/products/create'
@@ -867,6 +886,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts/create'
     | '/admin/customers/$id/edit'
     | '/admin/homepage/hero/create'
+    | '/admin/homepage/hero/layout'
     | '/admin/products/$id/edit'
     | '/admin/sales/orders/$id'
     | '/admin/sales/slips/$id'
@@ -914,6 +934,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts'
     | '/admin/customers/$id'
     | '/admin/customers/create'
+    | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
     | '/admin/products/create'
@@ -951,6 +972,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts/create'
     | '/admin/customers/$id/edit'
     | '/admin/homepage/hero/create'
+    | '/admin/homepage/hero/layout'
     | '/admin/products/$id/edit'
     | '/admin/sales/orders/$id'
     | '/admin/sales/slips/$id'
@@ -1000,6 +1022,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts'
     | '/admin/customers/$id'
     | '/admin/customers/create'
+    | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
     | '/admin/products/create'
@@ -1037,6 +1060,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts/create'
     | '/admin/customers/$id/edit'
     | '/admin/homepage/hero/create'
+    | '/admin/homepage/hero/layout'
     | '/admin/products/$id/edit'
     | '/admin/sales/orders/$id'
     | '/admin/sales/slips/$id'
@@ -1357,6 +1381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCustomersCreateRouteImport
       parentRoute: typeof AdminCustomersRoute
     }
+    '/admin/homepage/preview': {
+      id: '/admin/homepage/preview'
+      path: '/homepage/preview'
+      fullPath: '/admin/homepage/preview'
+      preLoaderRoute: typeof AdminHomepagePreviewRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/products/': {
       id: '/admin/products/'
       path: '/products'
@@ -1586,6 +1617,13 @@ declare module '@tanstack/react-router' {
       path: '/homepage/hero/create'
       fullPath: '/admin/homepage/hero/create'
       preLoaderRoute: typeof AdminHomepageHeroCreateRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/homepage/hero/layout': {
+      id: '/admin/homepage/hero/layout'
+      path: '/homepage/hero/layout'
+      fullPath: '/admin/homepage/hero/layout'
+      preLoaderRoute: typeof AdminHomepageHeroLayoutRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/products/$id/edit': {
@@ -1826,6 +1864,7 @@ interface AdminRouteChildren {
   AdminContentCategoriesRoute: typeof AdminContentCategoriesRoute
   AdminContentMediaRoute: typeof AdminContentMediaRoute
   AdminContentPostsRoute: typeof AdminContentPostsRouteWithChildren
+  AdminHomepagePreviewRoute: typeof AdminHomepagePreviewRoute
   AdminProductsIdRoute: typeof AdminProductsIdRouteWithChildren
   AdminProductsCategoriesRoute: typeof AdminProductsCategoriesRoute
   AdminProductsCreateRoute: typeof AdminProductsCreateRoute
@@ -1850,6 +1889,7 @@ interface AdminRouteChildren {
   AdminSalesIndexRoute: typeof AdminSalesIndexRoute
   AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
   AdminHomepageHeroCreateRoute: typeof AdminHomepageHeroCreateRoute
+  AdminHomepageHeroLayoutRoute: typeof AdminHomepageHeroLayoutRoute
   AdminHomepageHeroIndexRoute: typeof AdminHomepageHeroIndexRoute
   AdminHomepageHeroIdEditRoute: typeof AdminHomepageHeroIdEditRoute
 }
@@ -1885,6 +1925,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminContentCategoriesRoute: AdminContentCategoriesRoute,
   AdminContentMediaRoute: AdminContentMediaRoute,
   AdminContentPostsRoute: AdminContentPostsRouteWithChildren,
+  AdminHomepagePreviewRoute: AdminHomepagePreviewRoute,
   AdminProductsIdRoute: AdminProductsIdRouteWithChildren,
   AdminProductsCategoriesRoute: AdminProductsCategoriesRoute,
   AdminProductsCreateRoute: AdminProductsCreateRoute,
@@ -1909,6 +1950,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSalesIndexRoute: AdminSalesIndexRoute,
   AdminSettingsIndexRoute: AdminSettingsIndexRoute,
   AdminHomepageHeroCreateRoute: AdminHomepageHeroCreateRoute,
+  AdminHomepageHeroLayoutRoute: AdminHomepageHeroLayoutRoute,
   AdminHomepageHeroIndexRoute: AdminHomepageHeroIndexRoute,
   AdminHomepageHeroIdEditRoute: AdminHomepageHeroIdEditRoute,
 }

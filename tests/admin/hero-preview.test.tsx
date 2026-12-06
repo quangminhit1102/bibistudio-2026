@@ -1,0 +1,103 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { heroBlock } from "./helpers/hero-fixtures";
+import {
+  acceptPreview,
+  acceptReady,
+  previewMessage,
+} from "@/features/admin/content/homepage/preview-protocol";
+import { HeroPreviewFrame } from "@/features/admin/content/homepage/preview-frame";
+import { HeroPreviewRoute } from "@/features/admin/content/homepage/preview-route";
+import { readFileSync } from "node:fs";
+const state = vi.hoisted(() => ({ session: null as unknown }));
+vi.mock("@/features/admin/services/context", () => ({
+  useAdmin: () => ({ session: state.session, sessionLoading: false }),
+}));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const nonce = "20000000-0000-4000-8000-000000000001",
+  origin = window.location.origin,
+  draft = () => ({ block: heroBlock(), locale: "en" as const });
+it("validates both directions, binding source/origin/nonce/version and strictly increasing sequence", () => {
+  const source = {} as Window,
+    message = previewMessage(draft(), nonce, 2),
+    event = { origin, source, data: message };
+  expect(acceptPreview(event, source, origin, nonce, 1)?.payload.locale).toBe("en");
+  for (const bad of [
+    { ...event, origin: "https://evil.com" },
+    { ...event, source: {} },
+    { ...event, data: { ...message, nonce: crypto.randomUUID() } },
+    { ...event, data: { ...message, version: 2 } },
+    {
+      ...event,
+      data: {
+        ...message,
+        payload: { ...draft(), block: { ...heroBlock(), settings: { layout: "evil" } } },
+      },
+    },
+  ])
+    expect(acceptPreview(bad as MessageEvent, source, origin, nonce, 1)).toBeNull();
+  expect(acceptPreview(event, source, origin, nonce, 2)).toBeNull();
+  expect(acceptPreview(event, source, origin, nonce, 3)).toBeNull();
+  expect(
+    acceptPreview(
+      { ...event, data: { ...message, payload: "x".repeat(2097153) } },
+      source,
+      origin,
+      nonce,
+      0,
+    ),
+  ).toBeNull();
+  const ready = { origin, source, data: { type: "HERO_PREVIEW_READY", version: 1, nonce } };
+  expect(acceptReady(ready, source, origin, nonce)).toBe(true);
+  expect(acceptReady({ ...ready, source: {} }, source, origin, nonce)).toBe(false);
+});
+it.each([1920, 768, 390] as const)(
+  "keeps actual iframe width %s while scaling only its exterior and sends to exact origin after READY",
+  async (viewport) => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const view = render(<HeroPreviewFrame draft={draft()} viewport={viewport} />),
+      frame = screen.getByTitle("Xem trước Hero Slider") as HTMLIFrameElement;
+    expect(frame).toHaveAttribute("width", String(viewport));
+    expect(frame.style.width).toBe(viewport + "px");
+    const id = new URL(frame.src).hash.slice(1),
+      send = vi.spyOn(frame.contentWindow!, "postMessage");
+    fireEvent(
+      window,
+      new MessageEvent("message", {
+        origin,
+        source: frame.contentWindow,
+        data: { type: "HERO_PREVIEW_READY", version: 1, nonce: id },
+      }),
+    );
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0][1]).toBe(origin);
+    expect(send.mock.calls[0][0].payload.block.slides).toHaveLength(2);
+    view.unmount();
+    send.mockClear();
+    fireEvent(
+      window,
+      new MessageEvent("message", {
+        origin,
+        source: frame.contentWindow,
+        data: { type: "HERO_PREVIEW_READY", version: 1, nonce: id },
+      }),
+    );
+    expect(send).not.toHaveBeenCalled();
+  },
+);
+it("denies unauthenticated preview and keeps public registry free of eager admin editor imports", () => {
+  state.session = null;
+  render(<HeroPreviewRoute />);
+  expect(screen.getByRole("alert")).toHaveTextContent("quyền");
+  const registry = readFileSync("src/platform/blocks/registry.tsx", "utf8");
+  expect(registry).not.toMatch(/block-editors|features\/admin/);
+});

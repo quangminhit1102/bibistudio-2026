@@ -15,6 +15,7 @@ import { Button, Card, ConfirmDialog, PageTitle } from "../../shared/ui/primitiv
 import MediaPicker from "../components/media-picker";
 import { blockEditors, emptyHeroInput, toLocalDateTime, type HeroDraft } from "./block-editors";
 import { createHomepageClient, resolveHeroImage } from "./service";
+import { HeroPreviewFrame } from "./preview-frame";
 function inputOf(row: HeroSlideInput): HeroSlideInput {
   return Object.fromEntries(
     Object.keys(emptyHeroInput()).map((key) => [key, row[key as keyof HeroSlideInput]]),
@@ -110,7 +111,6 @@ export function HeroEditorForm({
     const slide: PublicHeroSlide = {
       ...parsed.data,
       id: initial.id ?? draftId.current,
-      active: true,
       archivedAt: null,
       revision: initial.revision ?? 0,
       createdAt: initial.createdAt ?? new Date().toISOString(),
@@ -374,6 +374,7 @@ export function HeroEditorForm({
   );
 }
 export function HeroSlideEditor({ id }: { id?: string }) {
+  const [previewWidth, setPreviewWidth] = useState<1920 | 768 | 390>();
   const { http, session } = useAdmin(),
     client = useMemo(() => (http ? createHomepageClient(http) : null), [http]),
     [row, setRow] = useState<HeroSlideDto>(),
@@ -417,6 +418,21 @@ export function HeroSlideEditor({ id }: { id?: string }) {
       initial={row ?? emptyHeroInput()}
       writable={writable}
       resolveImage={resolve}
+      preview={(draft) => (
+        <>
+          <div className="a-actions">
+            {([1920, 768, 390] as const).map((width) => (
+              <Button key={width} onClick={() => setPreviewWidth(width)}>
+                Xem trước {width}
+              </Button>
+            ))}
+            {previewWidth && (
+              <Button onClick={() => setPreviewWidth(undefined)}>Đóng xem trước</Button>
+            )}
+          </div>
+          {previewWidth && <HeroPreviewFrame draft={draft} viewport={previewWidth} />}
+        </>
+      )}
       onSave={async (input) => {
         const saved = row
           ? await client.updateSlide(row.id, input, row.revision)
