@@ -34,7 +34,7 @@ The owner-approved content Task 11 transport declaration is `docs/i18n-transport
 Pass `compare --approved-pr3 true --pr3-publication published
 --transport-declaration docs/i18n-transport-assets.json` along with the original
 capture/identity/error-control arguments. Its canonical digest is pinned in the
-comparator: it authorizes only the observed original-main and `a300ab553aadbac5bc6a1151dbc163295e0abe77` producer
+comparator: it authorizes only the observed original-main and `eb9142769c2715f627f4dae205f7be745198e624` producer
 pair, not future builds. Both release and Vite manifests, source SHAs and every
 referenced producer file are verified before comparison. Full raw transport-tag
 sequences (after exact origin-to-path replacement only) must match each declared
@@ -73,9 +73,13 @@ no brand copy, no EN resource requests/redirect or stored preference. Run
 required. Neither command substitutes for the immutable VI pixel/DOM gate.
 
 **Content-plan Task 11 transport approval is producer-bound.** The owner reviewed
-the exact transport differences and screenshots and approved the packaged `a300ab5`
-producer, release manifest SHA-256 `62476ae5565097a0c3b5df7d19d76c781518eff7c3fbabce837b125ad7bd98e6`
-and Vite manifest SHA-256 `1a2c892e90a7fbf4750d1d0015a32fb9ae5b1f58c1eca0a040f958c44ec28753`.
+the 27-row transport reapproval list relative to the previously approved `a300ab5`
+producer and approved the packaged `eb9142769c2715f627f4dae205f7be745198e624`
+producer, release manifest SHA-256 `f7dde8dcceaa14d30277b477b351c1eb75e45039d7a080c837611fa8f18d58ac`
+and Vite manifest SHA-256 `8b506684f6386565af69ddf1774d4456d5d2ee74dd3e29440fda4294cb859df8`.
+The reapproval changes only exact JS filename/file-hash bindings: no tag additions
+or removals, non-filename attribute changes, reordering or stylesheet changes;
+common files remain byte-identical.
 The approval commit does not rebuild or replace that producer. Future source/build
 pairs require fresh explicit approval; keep all negative
 mutation tests. Do not edit frozen VI DOM/PNG/geometry fixtures or relax comparators.
