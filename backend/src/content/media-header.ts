@@ -3,6 +3,12 @@ import { avatarHeader } from "../profile/avatar-header";
 
 const invalid = () => new ApiError(422, "INVALID_MEDIA", "Ảnh không hợp lệ hoặc đã bị hỏng");
 const unsupported = () => new ApiError(415, "MEDIA_FORMAT", "Dùng ảnh JPEG, PNG hoặc WebP tĩnh");
+const metadata = () =>
+  new ApiError(
+    422,
+    "MEDIA_METADATA",
+    "Ảnh chứa siêu dữ liệu EXIF/XMP. Vui lòng xuất lại ảnh không kèm siêu dữ liệu.",
+  );
 function dimensions(width: number, height: number) {
   if (!width || !height) throw invalid();
   if (width * height > 16000000)
@@ -17,8 +23,8 @@ export function mediaHeader(bytes: Buffer, mime: string): { width: number; heigh
   if (bytes.length > 2097152) throw new ApiError(413, "MEDIA_TOO_LARGE", "Ảnh tối đa2MiB");
   if (
     bytes.length < 12 ||
-    bytes.toString("ascii", 0, 4) !== "RIFF" ||
-    bytes.toString("ascii", 8, 12) !== "WEBP"
+    bytes.toString("latin1", 0, 4) !== "RIFF" ||
+    bytes.toString("latin1", 8, 12) !== "WEBP"
   )
     throw unsupported();
   if (bytes.readUInt32LE(4) !== bytes.length - 8) throw invalid();
@@ -33,7 +39,7 @@ export function mediaHeader(bytes: Buffer, mime: string): { width: number; heigh
   const seen = new Set<string>();
   while (cursor < bytes.length) {
     if (++count > 4096 || cursor + 8 > bytes.length) throw invalid();
-    const name = bytes.toString("ascii", cursor, cursor + 4),
+    const name = bytes.toString("latin1", cursor, cursor + 4),
       size = bytes.readUInt32LE(cursor + 4),
       start = cursor + 8,
       end = start + size,
@@ -42,12 +48,13 @@ export function mediaHeader(bytes: Buffer, mime: string): { width: number; heigh
       throw invalid();
     const data = bytes.subarray(start, end);
     if (name === "ANIM" || name === "ANMF") throw unsupported();
-    if (["VP8X", "VP8 ", "VP8L", "ALPH", "ICCP", "EXIF", "XMP "].includes(name) && seen.has(name))
-      throw invalid();
+    if (name === "EXIF" || name === "XMP ") throw metadata();
+    if (!["VP8X", "VP8 ", "VP8L", "ALPH", "ICCP"].includes(name) || seen.has(name)) throw invalid();
     if (name === "VP8X") {
       if (cursor !== 12 || size !== 10) throw invalid();
       flags = data[0];
       if (flags & 2) throw unsupported();
+      if (flags & 12) throw metadata();
       if (flags & 0xc1 || data[1] || data[2] || data[3]) throw invalid();
       canvas = dimensions(data.readUIntLE(4, 3) + 1, data.readUIntLE(7, 3) + 1);
     } else if (name === "VP8 ") {
@@ -80,19 +87,14 @@ export function mediaHeader(bytes: Buffer, mime: string): { width: number; heigh
       )
         throw invalid();
       alpha = true;
-    } else if (["ICCP", "EXIF", "XMP "].includes(name) && flags === undefined) throw invalid();
+    } else if (name === "ICCP" && (flags === undefined || image || alpha || !size)) throw invalid();
     seen.add(name);
     cursor = padded;
   }
   if (!image || (alpha && lossless)) throw invalid();
   if (canvas && (canvas.width !== image.width || canvas.height !== image.height)) throw invalid();
   if (flags !== undefined) {
-    if (
-      Boolean(flags & 16) !== (alpha || encodedAlpha) ||
-      Boolean(flags & 32) !== seen.has("ICCP") ||
-      Boolean(flags & 8) !== seen.has("EXIF") ||
-      Boolean(flags & 4) !== seen.has("XMP ")
-    )
+    if (Boolean(flags & 16) !== (alpha || encodedAlpha) || Boolean(flags & 32) !== seen.has("ICCP"))
       throw invalid();
   }
   return image;

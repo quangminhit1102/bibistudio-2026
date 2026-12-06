@@ -195,3 +195,27 @@ it("cleans up replaced intervals and retains only the latest visited outgoing ID
   view.unmount();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("resumes autoplay when ArrowRight removes the focused CTA and the browser drops focus to BODY", () => {
+  function WithCta() {
+    const engine = useHeroSlider({ slideIds: ["a", "b"], settings: defaults });
+    return (
+      <section {...engine.stageProps}>
+        <output>{engine.index}</output>
+        <span data-testid="paused">{String(engine.paused)}</span>
+        {engine.index === 0 && <a href="#cta">CTA</a>}
+      </section>
+    );
+  }
+  render(<WithCta />);
+  const cta = screen.getByRole("link");
+  act(() => cta.focus());
+  expect(document.activeElement).toBe(cta);
+  expect(screen.getByTestId("paused")).toHaveTextContent("true");
+  fireEvent.keyDown(cta, { key: "ArrowRight" });
+  expect(screen.getByRole("status")).toHaveTextContent("1");
+  expect(document.activeElement).toBe(document.body);
+  expect(screen.getByTestId("paused")).toHaveTextContent("false");
+  tick(5000);
+  expect(screen.getByRole("status")).toHaveTextContent("0");
+});

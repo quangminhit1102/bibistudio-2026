@@ -91,3 +91,49 @@ test("WebP rejects invalid sizes, chunks, signatures, animation, dimensions and 
   malformed[21] = 1;
   assert.throws(() => mediaHeader(malformed, "image/webp"));
 });
+
+test("WebP allowlist rejects unknown and privacy-sensitive chunks, enforces order and retains static ICC profiles", async () => {
+  const bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+      .webp()
+      .toBuffer(),
+    frame = bytes.subarray(20, 20 + bytes.readUInt32LE(16));
+  const nonAscii = Buffer.from(bytes);
+  nonAscii[12] |= 128;
+  assert.throws(() => mediaHeader(nonAscii, "image/webp"));
+  const extended = Buffer.alloc(10);
+  extended.writeUIntLE(39, 4, 3);
+  extended.writeUIntLE(59, 7, 3);
+  for (const chunks of [
+    [chunk("VP8 ", frame), chunk("HTML", Buffer.from("<html>"))],
+    [chunk("JUNK", Buffer.alloc(0)), chunk("VP8 ", frame)],
+    [chunk("ICCP", Buffer.from("icc")), chunk("VP8 ", frame)],
+    [chunk("VP8X", extended), chunk("VP8 ", frame), chunk("ICCP", Buffer.from("icc"))],
+    [
+      chunk("VP8X", extended),
+      chunk("ALPH", Buffer.from([0, 1])),
+      chunk("ICCP", Buffer.from("icc")),
+      chunk("VP8 ", frame),
+    ],
+  ])
+    assert.throws(() => mediaHeader(riff(chunks), "image/webp"));
+  for (const [name, flag] of [
+    ["EXIF", 8],
+    ["XMP ", 4],
+  ]) {
+    const canvas = Buffer.from(extended);
+    canvas[0] = flag;
+    for (const chunks of [
+      [chunk("VP8 ", frame), chunk(name, Buffer.from("GPS metadata"))],
+      [chunk("VP8X", canvas), chunk("VP8 ", frame), chunk(name, Buffer.from("GPS metadata"))],
+    ])
+      assert.throws(
+        () => mediaHeader(riff(chunks), "image/webp"),
+        (e) => e.code === "MEDIA_METADATA" && /xuất.*không.*siêu dữ liệu/.test(e.message),
+      );
+  }
+  const icc = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+    .withIccProfile("srgb")
+    .webp()
+    .toBuffer();
+  assert.deepEqual(mediaHeader(icc, "image/webp"), { width: 40, height: 60 });
+});

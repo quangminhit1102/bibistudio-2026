@@ -20,6 +20,20 @@ test("profile avatar HTTP policy still rejects WebP", async (t) => {
   assert.equal((await f.upload(bytes, 1, { mime: "image/webp" })).status, 415);
 });
 
+test("metadata-bearing WebP is rejected with export guidance before storage", async (t) => {
+  const f = await createMediaFixture(t),
+    bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+      .withMetadata()
+      .webp()
+      .toBuffer(),
+    response = await f.upload(bytes, { mime: "image/webp" });
+  assert.equal(response.status, 422);
+  const body = await response.json();
+  assert.equal(body.error.code, "MEDIA_METADATA");
+  assert.match(body.error.message, /xuất.*không.*siêu dữ liệu/);
+  assert.equal((await readdir(f.mediaDirectory)).length, 0);
+});
+
 test("homepage-only viewers select media, creators/updaters upload static WebP and originals remain immutable", async (t) => {
   const f = await createMediaFixture(t);
   await f.pool.query("INSERT INTO roles(id,name) VALUES('hero-media','Hero media')");

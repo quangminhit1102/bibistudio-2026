@@ -72,7 +72,9 @@ export function mediaRoutes(
       } catch (error) {
         if (
           error instanceof ApiError &&
-          ["MEDIA_TOO_LARGE", "MEDIA_FORMAT", "INVALID_MEDIA"].includes(error.code)
+          ["MEDIA_TOO_LARGE", "MEDIA_FORMAT", "INVALID_MEDIA", "MEDIA_METADATA"].includes(
+            error.code,
+          )
         )
           throw error;
         if (error instanceof ApiError && error.code === "AVATAR_TOO_LARGE")

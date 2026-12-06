@@ -47,6 +47,7 @@ export function useHeroSlider({
   const [hovered, setHovered] = useState(false),
     [focused, setFocused] = useState(false),
     paused = hovered || focused || reduced;
+  const stage = useRef<HTMLElement | null>(null);
   const index = selectedIndex(selection, ids),
     activeId = ids[index] ?? null,
     outgoingId =
@@ -56,6 +57,13 @@ export function useHeroSlider({
       ids.includes(selection.outgoing)
         ? selection.outgoing
         : null;
+  useEffect(() => {
+    setFocused((current) =>
+      current && stage.current && !stage.current.contains(stage.current.ownerDocument.activeElement)
+        ? false
+        : current,
+    );
+  }, [activeId]);
   useEffect(() => {
     setSelection((current) => {
       const index = selectedIndex(current, ids),
@@ -116,7 +124,10 @@ export function useHeroSlider({
     style: { "--hero-transition-ms": `${transitionMs}ms` } as CSSProperties,
     onMouseEnter: () => setHovered(true),
     onMouseLeave: () => setHovered(false),
-    onFocusCapture: () => setFocused(true),
+    onFocusCapture: (event) => {
+      stage.current = event.currentTarget;
+      setFocused(true);
+    },
     onBlurCapture: (event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
     },
