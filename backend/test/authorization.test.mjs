@@ -2,6 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAccountFixture } from "./helpers/accounts.mjs";
 
+test("homepage registers CRUD permissions without broad default role grants", async () => {
+  const { permissionDefinitions } = await import("../dist/authorization/registry.js");
+  assert.deepEqual(
+    permissionDefinitions
+      .filter((p) => p.code.startsWith("homepage."))
+      .map((p) => p.code)
+      .sort(),
+    ["homepage.create", "homepage.delete", "homepage.update", "homepage.view"],
+  );
+});
+
 test("management APIs enforce missing token401 and User permission403; server computes multi-role permission union", async (t) => {
   const { request, auth, pool } = await createAccountFixture(t);
   const user = await auth.login({ username: "user01", password: "Only-test-Auth!88" });

@@ -128,6 +128,7 @@ export type Resource =
   | "bookstore"
   | "sales"
   | "content"
+  | "homepage"
   | "accounts"
   | "audit"
   | "notifications"

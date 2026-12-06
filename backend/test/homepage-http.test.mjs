@@ -1,0 +1,196 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { createAuthFixture } from "./helpers/auth.mjs";
+import { serve } from "./helpers/http.mjs";
+import { createApp } from "../dist/app.js";
+import { HOME_HERO_BLOCK_ID as blockId } from "../dist/homepage/definitions.js";
+
+export async function homepageFixture(t) {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const { migrateContent } = await import("../dist/content/schema.js");
+  await migrateContent(f.pool, resolve("backend/content-migrations"));
+  const base = await serve(
+    t,
+    createApp(
+      { releaseId: "test", sourceSha: "test" },
+      {
+        db: f.pool,
+        clock: f.clock,
+        config: f.config,
+        content: { schemaDirectory: resolve("backend/content-migrations") },
+      },
+    ),
+  );
+  const admin = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+  const user = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
+  await f.pool.query("INSERT INTO roles(id,name) VALUES ('hero-editor','Hero only')");
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) SELECT 'hero-editor',code FROM permissions WHERE code LIKE 'homepage.%'",
+  );
+  await f.pool.execute("INSERT INTO user_roles(user_id,role_id) VALUES (?,'hero-editor')", [
+    user.profile.id,
+  ]);
+  const request = async (path, method = "GET", body, token = user.accessToken, headers = {}) => {
+    const r = await fetch(base + "/api" + path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Origin: f.config.allowedOrigins[0],
+        "X-Bibi-Request": "1",
+        "Content-Type": "application/json",
+        ...headers,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: r.status, headers: r.headers, body: await r.json() };
+  };
+  return { ...f, base, admin, user, request };
+}
+export const heroInput = (extra = {}) => ({
+  blockId,
+  title: "Trang chủ",
+  imageDesktop: "/catalogue/banner.webp",
+  ...extra,
+});
+
+test("homepage-only CRUD, virtual settings, revisions, audit and explicit EN clear", async (t) => {
+  const f = await homepageFixture(t),
+    path = `/homepage/blocks/${blockId}`;
+  const absent = await f.request(path);
+  assert.equal(absent.status, 200);
+  assert.equal(absent.body.revision, 0);
+  assert.equal(absent.body.enabled, false);
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM page_blocks"))[0][0].n, 0);
+  assert.equal((await f.request("/hero-slides?blockId=" + blockId)).body.total, 0);
+  const created = await f.request(
+    "/hero-slides",
+    "POST",
+    heroInput({ titleEn: "English", descriptionEn: "Keep", focalX: 25.1234 }),
+  );
+  assert.equal(created.status, 201);
+  const row = created.body;
+  assert.equal(row.createdBy, f.user.profile.id);
+  assert.equal(row.revision, 1);
+  const block = (await f.request(path)).body;
+  assert.equal(block.enabled, false);
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM page_blocks"))[0][0].n, 1);
+  const edited = await f.request(`/hero-slides/${row.id}`, "PUT", {
+    revision: row.revision,
+    title: "Sửa",
+  });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.body.titleEn, "English");
+  assert.equal(edited.body.descriptionEn, "Keep");
+  const cleared = await f.request(`/hero-slides/${row.id}`, "PUT", {
+    revision: edited.body.revision,
+    titleEn: "",
+  });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.titleEn, "");
+  assert.equal(
+    (await f.request(`/hero-slides/${row.id}`, "PUT", { revision: 1, title: "Stale" })).status,
+    409,
+  );
+  assert.equal((await f.request(`/hero-slides/${row.id}`, "DELETE", { revision: 1 })).status, 409);
+  assert.equal((await f.request(`/hero-slides/${row.id}`)).body.title, "Sửa");
+  assert.equal(
+    (
+      await f.request(path, "PUT", {
+        revision: block.revision,
+        enabled: true,
+        position: 0,
+        settings: { layout: "editorial" },
+      })
+    ).status,
+    200,
+  );
+  const list = await f.request(
+    "/hero-slides?blockId=" + blockId + "&search=Sửa&pageSize=1&sort=title&dir=desc",
+  );
+  assert.equal(list.body.total, 1);
+  assert.equal(list.body.page, 1);
+  assert.equal(list.body.pageSize, 1);
+  assert.equal(list.headers.get("cache-control"), "no-store");
+  assert.equal(
+    (await f.request(`/hero-slides/${row.id}`, "DELETE", { revision: cleared.body.revision }))
+      .status,
+    200,
+  );
+  assert.equal((await f.request(`/hero-slides/${row.id}`)).status, 404);
+  const [audit] = await f.pool.query("SELECT * FROM audit_logs WHERE action LIKE 'homepage.%'");
+  assert(audit.length >= 5);
+  assert(audit.every((x) => x.actor_id === f.user.profile.id));
+});
+test("concurrent first settings writes have one winner; foreign type/id and forged fields reject", async (t) => {
+  const f = await homepageFixture(t),
+    path = `/homepage/blocks/${blockId}`,
+    body = { revision: 0, enabled: false, position: 0, settings: {} };
+  const outcomes = await Promise.all([f.request(path, "PUT", body), f.request(path, "PUT", body)]);
+  assert.deepEqual(outcomes.map((r) => r.status).sort(), [200, 409]);
+  for (const patch of [
+    { createdBy: f.admin.profile.id },
+    { blockType: "other" },
+    { settings: { unknown: true } },
+  ])
+    assert.equal((await f.request(path, "PUT", { ...body, ...patch, revision: 1 })).status, 400);
+  assert.equal(
+    (await f.request("/hero-slides", "POST", heroInput({ createdBy: f.admin.profile.id }))).status,
+    400,
+  );
+  assert.equal(
+    (await f.request("/hero-slides", "POST", heroInput({ blockId: randomUUID() }))).status,
+    404,
+  );
+  assert.equal((await f.request(`/hero-slides/${randomUUID()}`)).status, 404);
+  await f.pool.query("UPDATE page_blocks SET block_type='future'");
+  assert.equal((await f.request(path, "PUT", { ...body, revision: 1 })).status, 409);
+});
+test("auth, revocation, browser guards, safe query validation and bounded large valid inputs", async (t) => {
+  const f = await homepageFixture(t);
+  assert.equal(
+    (await f.request("/hero-slides?blockId=" + blockId, "GET", undefined, "")).status,
+    401,
+  );
+  assert.equal(
+    (
+      await f.request("/hero-slides", "POST", heroInput(), f.user.accessToken, {
+        Origin: "https://evil.test",
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await f.request("/hero-slides", "POST", heroInput(), f.user.accessToken, {
+        "X-Bibi-Request": "0",
+      })
+    ).status,
+    403,
+  );
+  for (const query of [
+    "sort=title;DROP TABLE users",
+    "page=0",
+    "pageSize=201",
+    "status=bogus",
+    "unknown=x",
+  ])
+    assert.equal((await f.request("/hero-slides?blockId=" + blockId + "&" + query)).status, 400);
+  const created = await f.request(
+    "/hero-slides",
+    "POST",
+    heroInput({ description: "ế".repeat(10000), descriptionEn: "漢".repeat(10000) }),
+  );
+  assert.equal(created.status, 201);
+  assert.equal(
+    (await f.request("/hero-slides", "POST", heroInput({ description: "x".repeat(150000) })))
+      .status,
+    413,
+  );
+  await f.pool.execute("DELETE FROM user_roles WHERE user_id=? AND role_id='hero-editor'", [
+    f.user.profile.id,
+  ]);
+  assert.equal((await f.request("/hero-slides?blockId=" + blockId)).status, 403);
+  assert.equal((await f.request("/hero-slides", "POST", heroInput())).status, 403);
+});

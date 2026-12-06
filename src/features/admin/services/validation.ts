@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AdminModels, AdminTransaction, EntityKey } from "./contracts";
 import { ServiceError } from "./errors";
-import { defaultPermissions } from "../accounts/permissions";
+import { defaultPermissions, resources } from "../accounts/permissions";
 import {
   readRichContent,
   writeRichContent,
@@ -135,6 +135,7 @@ export const schemas = {
     .object({
       name,
       permissions: z.record(
+        z.enum(resources as [(typeof resources)[number], ...(typeof resources)[number][]]),
         z.array(z.enum(["view", "create", "update", "delete", "export", "settings"])),
       ),
     })

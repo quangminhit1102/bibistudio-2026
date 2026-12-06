@@ -41,6 +41,7 @@ const resources: Record<string, { label: string; actions: string[] }> = {
     label: "nội dung",
     actions: ["view", "create", "update", "delete", "export"],
   },
+  homepage: { label: "trang chủ", actions: ["view", "create", "update", "delete"] },
   notification: { label: "thông báo", actions: ["view", "update"] },
   settings: { label: "cài đặt", actions: ["view", "update", "settings"] },
   components: { label: "thành phần giao diện", actions: ["view"] },
