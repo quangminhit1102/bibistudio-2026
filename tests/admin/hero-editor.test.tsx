@@ -7,8 +7,16 @@ import { AdminHttpError } from "@/lib/admin-http";
 const guard = vi.hoisted(() => ({ status: "idle", proceed: vi.fn(), reset: vi.fn() }));
 vi.mock("@/features/admin/shared/forms/unsaved-guard", () => ({ useUnsavedChanges: () => guard }));
 vi.mock("@/features/admin/content/components/media-picker", () => ({
-  default: ({ onChange, scope }: { onChange: (v: string[]) => void; scope: string }) => (
-    <button type="button" onClick={() => onChange(["/new.webp"])}>
+  default: ({
+    onChange,
+    scope,
+    serverOnly,
+  }: {
+    onChange: (v: string[]) => void;
+    scope: string;
+    serverOnly?: boolean;
+  }) => (
+    <button type="button" data-server-only={serverOnly} onClick={() => onChange(["/new.webp"])}>
       Chọn {scope}
     </button>
   ),
@@ -39,6 +47,8 @@ it("groups content and formats metadata without raw identifiers or list-managed 
   expect(view.container.textContent).not.toContain(row.createdBy);
   expect(view.container.textContent).not.toContain(row.createdAt);
   expect(screen.getByRole("tabpanel")).toBeInTheDocument();
+  for (const picker of screen.getAllByText("Chọn homepage"))
+    expect(picker).toHaveAttribute("data-server-only", "true");
 });
 it("requires VI title and desktop, switches tabs without submit/reset and submits explicit EN clears without actors", async () => {
   const save = vi.fn(async () => initial());

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAdmin, useEntity } from "../../services/context";
 import { createMediaService } from "../media/service";
 import { validateMediaUpload } from "../media/limits";
@@ -13,12 +13,14 @@ export default function MediaPicker({
   max = 10,
   scope = "content",
   showSelection = true,
+  serverOnly = false,
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
   max?: number;
   scope?: "content" | "products" | "bookstore" | "homepage";
   showSelection?: boolean;
+  serverOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,12 +28,38 @@ export default function MediaPicker({
   const query = useQueryClient();
   const notice = useNotice();
   const input = useRef<HTMLInputElement>(null);
-  const media = useEntity("media", { page: 1, pageSize: 200 }, scope);
+  const localMedia = useEntity("media", { page: 1, pageSize: 200 }, scope, !serverOnly);
   const isHttp = runtime.session?.kind === "http";
+  const serverMedia = useQuery({
+    queryKey: [
+      "bibi-admin",
+      "media",
+      "server-picker",
+      runtime.session?.kind === "http"
+        ? [runtime.session.userId, runtime.session.principal.revision]
+        : null,
+      scope,
+    ],
+    enabled: serverOnly && isHttp && !!runtime.http,
+    queryFn: async ({ signal }) => {
+      if (!runtime.http) throw new ServiceError("forbidden", "Chưa sẵn sàng kết nối máy chủ.");
+      const result = await runtime.http.request<{
+        items: { id: string; width: number; height: number; mime: string }[];
+      }>("/api/media", { signal });
+      return {
+        items: result.items.map((asset) => ({
+          ...asset,
+          name: `Ảnh ${asset.width} × ${asset.height} (${asset.mime})`,
+        })),
+      };
+    },
+  });
+  const media = serverOnly ? serverMedia : localMedia;
   const canUpload =
-    !isHttp ||
-    can(runtime.session, scope, "create") ||
-    (scope === "homepage" && can(runtime.session, scope, "update"));
+    (!serverOnly || isHttp) &&
+    (!isHttp ||
+      can(runtime.session, scope, "create") ||
+      (scope === "homepage" && can(runtime.session, scope, "update")));
   const upload = async (files: File[]) => {
     if (!canUpload) return;
     setBusy(true);
@@ -76,7 +104,9 @@ export default function MediaPicker({
   return (
     <>
       <div className="a-actions">
-        <Button onClick={() => setOpen(true)}>Chọn từ thư viện</Button>
+        <Button disabled={serverOnly && !isHttp} onClick={() => setOpen(true)}>
+          Chọn từ thư viện
+        </Button>
         <Button loading={busy} disabled={!canUpload} onClick={() => input.current?.click()}>
           Nhập ảnh cục bộ
         </Button>
@@ -103,7 +133,7 @@ export default function MediaPicker({
         <div className="a-demo-gallery">
           {value.map((id) => (
             <div key={id}>
-              <MediaImage id={id} alt="Ảnh đã chọn" />
+              <MediaImage id={id} alt="Ảnh đã chọn" serverOnly={serverOnly} />
               <Button
                 size="sm"
                 variant="ghost"
@@ -134,7 +164,7 @@ export default function MediaPicker({
                     else if (value.length < max) onChange([...value, asset.id]);
                   }}
                 >
-                  <MediaImage id={asset.id} alt={asset.name} />
+                  <MediaImage id={asset.id} alt={asset.name} serverOnly={serverOnly} />
                   <div>
                     <strong>{asset.name}</strong>
                     <small>{value.includes(asset.id) ? "Đã chọn" : "Chọn ảnh"}</small>

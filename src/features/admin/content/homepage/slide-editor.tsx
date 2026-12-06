@@ -352,6 +352,7 @@ export function HeroEditorForm({
                       </Button>
                     )}
                     <MediaPicker
+                      serverOnly
                       scope="homepage"
                       max={1}
                       showSelection={false}
