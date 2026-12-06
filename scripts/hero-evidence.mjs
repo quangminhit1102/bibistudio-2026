@@ -147,6 +147,25 @@ export function homeSettingsEvidence(lhr, device) {
   }
 }
 
+export function assertFinalEvidence(vi, performance) {
+  assert.equal(vi.status, "MATCH", "Final VI gate must MATCH");
+  assert.equal(vi.comparisonStatus, "MATCH", "Final VI comparison must MATCH");
+  const calibration = performance.calibration;
+  assert(
+    Array.isArray(calibration) && calibration.length === 6,
+    "Missing final calibration evidence",
+  );
+  assert.deepEqual(
+    calibration.map((r) => `${r.device}:${r.run}`).sort(),
+    ["desktop:1", "desktop:2", "desktop:3", "mobile:1", "mobile:2", "mobile:3"],
+    "Six unique calibration runs required",
+  );
+  assert(
+    calibration.every((r) => r.status === "MATCH"),
+    "Final calibration must MATCH; CALIBRATION_DRIFT is not accepted",
+  );
+}
+
 async function treeHashes(dir, prefix = "") {
   const entries = {};
   for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
@@ -219,12 +238,19 @@ async function compareVi(receipt, outDir) {
     }
   }
   let ledgerStatus = "MATCH",
+    ledgerResult = null,
     ledgerError = null;
   try {
-    await compareCaptures(receipt.frozen, receipt.capture, join(outDir, "vi-ledger-comparison"), {
-      ...options,
-      transportDeclaration: await json(join(root, "docs/i18n-transport-assets.json")),
-    });
+    ledgerResult = await compareCaptures(
+      receipt.frozen,
+      receipt.capture,
+      join(outDir, "vi-ledger-comparison"),
+      {
+        ...options,
+        transportDeclaration: await json(join(root, "docs/i18n-transport-assets.json")),
+      },
+    );
+    ledgerStatus = ledgerResult.status;
   } catch (error) {
     assert.match(error.message, /Transport producer source differs/, "Unexpected ledger rejection");
     ledgerStatus = "NEEDS_APPROVAL";
@@ -232,7 +258,8 @@ async function compareVi(receipt, outDir) {
   }
   const summary = {
     status: ledgerStatus,
-    comparisonStatus: result.status,
+    comparisonStatus: ledgerResult?.status ?? result.status,
+    strictComparisonStatus: result.status,
     cases: result.cases.length,
     changedPixels: result.cases.reduce((n, c) => n + c.changedPixels, 0),
     differences: result.cases
@@ -322,7 +349,14 @@ async function homeLighthouse(baseUrl, input, outDir) {
         await chrome.kill();
       }
     }
-  const summary = summarizeHomeRuns(reports);
+  const summary = {
+    ...summarizeHomeRuns(reports),
+    calibration: reports.map((r) => ({
+      device: r.device,
+      run: r.run,
+      ...homeSettingsEvidence(r.lhr, r.device),
+    })),
+  };
   await save(join(outDir, "summary.json"), summary);
   return summary;
 }
@@ -496,6 +530,7 @@ async function main() {
     });
     const vi = await compareVi(receipt, outDir);
     const performance = await homeLighthouse(server.baseUrl, input, join(outDir, "lighthouse"));
+    if (mode === "final") assertFinalEvidence(vi, performance);
     await save(join(outDir, "result.json"), {
       status: mode === "baseline" ? "HERO_BASELINE_CAPTURED" : "HERO_FINAL_CAPTURED",
       vi,

@@ -180,7 +180,7 @@ test("positions are nonnegative integers and focal points finite in inclusive 0â
 });
 test("safe single-slash media paths and UUIDs validate on each image slot", () => {
   for (const key of ["imageDesktop", "imageTablet", "imageMobile"]) {
-    for (const ref of [HOME_HERO_BLOCK_ID, "/catalogue/hero.webp", "/images/banner%20one.png"])
+    for (const ref of [HOME_HERO_BLOCK_ID, "/catalogue/hero.webp", "/images/banner%2Done.png"])
       assert.equal(heroSlideInputSchema.safeParse(input({ [key]: ref })).success, true, ref);
     for (const ref of [
       "//evil.test/a.webp",
@@ -306,4 +306,98 @@ test("status precedence is archived, inactive, expired, scheduled, active", () =
   assert.equal(heroStatus(slide({ publishAt: now.toISOString() }), now), "active");
   assert.throws(() => effectiveSlide(slide(), new Date(NaN)), /clock/i);
   assert.throws(() => heroStatus(slide(), new Date(NaN)), /clock/i);
+});
+
+test("URLs reject all whitespace, separators, controls, formatting characters and backslashes", () => {
+  for (const bad of [
+    " ",
+    "\t",
+    "\n",
+    "\u00a0",
+    "\u2028",
+    "\u2029",
+    "\u2007",
+    "\u200b",
+    "\u0085",
+    "\\",
+  ]) {
+    for (const key of ["primaryUrl", "secondaryUrl"]) {
+      const prefix = key === "primaryUrl" ? "primary" : "secondary";
+      assert.equal(
+        heroSlideInputSchema.safeParse(input({ [prefix + "Text"]: "Xem", [key]: "/a" + bad + "b" }))
+          .success,
+        false,
+        key + JSON.stringify(bad),
+      );
+      assert.equal(
+        heroSlideInputSchema.safeParse(
+          input({ [prefix + "Text"]: "Xem", [key]: "https://example.test/a" + bad + "b" }),
+        ).success,
+        false,
+      );
+    }
+    for (const key of ["imageDesktop", "imageTablet", "imageMobile"]) {
+      assert.equal(
+        heroSlideInputSchema.safeParse(input({ [key]: "/a" + bad + "b.webp" })).success,
+        false,
+      );
+      assert.equal(
+        heroSlideInputSchema.safeParse(input({ [key]: "/a" + encodeURIComponent(bad) + "b.webp" }))
+          .success,
+        false,
+      );
+    }
+  }
+});
+test("CTA URLs cannot carry usernames or passwords", () => {
+  for (const url of [
+    "https://user@example.test",
+    "https://:password@example.test",
+    "http://user:password@example.test",
+    "https://user%40name@example.test",
+  ]) {
+    for (const prefix of ["primary", "secondary"])
+      assert.equal(
+        heroSlideInputSchema.safeParse(input({ [prefix + "Text"]: "Xem", [prefix + "Url"]: url }))
+          .success,
+        false,
+        url,
+      );
+  }
+});
+test("CTA labels normalize whitespace before pairing or storage", () => {
+  for (const prefix of ["primary", "secondary"]) {
+    const parsed = heroSlideInputSchema.parse(
+      input({
+        [prefix + "Text"]: "  Xem  ",
+        [prefix + "TextEn"]: "  View  ",
+        [prefix + "Url"]: "/",
+      }),
+    );
+    assert.equal(parsed[prefix + "Text"], "Xem");
+    assert.equal(parsed[prefix + "TextEn"], "View");
+    const empty = heroSlideInputSchema.parse(
+      input({ [prefix + "Text"]: " \u00a0 ", [prefix + "TextEn"]: " \u2028 " }),
+    );
+    assert.equal(empty[prefix + "Text"], "");
+    assert.equal(empty[prefix + "TextEn"], "");
+    assert.equal(
+      heroSlideInputSchema.safeParse(
+        input({ [prefix + "Text"]: " \u00a0 ", [prefix + "Url"]: "/" }),
+      ).success,
+      false,
+    );
+  }
+});
+test("tracking keys are bounded safe identifiers, with explicit blank normalized to null", () => {
+  for (const trackingKey of ["hero:summer-2026.vi_1", "a", "x".repeat(128)])
+    assert.equal(heroSlideInputSchema.parse(input({ trackingKey })).trackingKey, trackingKey);
+  assert.equal(heroSlideInputSchema.parse(input({ trackingKey: "" })).trackingKey, null);
+  assert.equal(heroSlideInputSchema.parse(input({ trackingKey: null })).trackingKey, null);
+  for (const trackingKey of [" ", "a b", "a/b", "a?b", "<script>", "áº£nh", "a\n", "x".repeat(129)])
+    assert.equal(
+      heroSlideInputSchema.safeParse(input({ trackingKey })).success,
+      false,
+      trackingKey,
+    );
 });

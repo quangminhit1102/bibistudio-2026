@@ -31,7 +31,7 @@ export const heroSettingsSchema = z
   })
   .strict() satisfies z.ZodType<HeroSettings>;
 
-const unsafeCharacters = /[\\\p{Cc}]/u;
+const unsafeCharacters = /[\\\s\p{C}\p{Z}]/u;
 const uuid = z.uuid();
 function safeMediaPath(value: string): boolean {
   try {
@@ -55,13 +55,19 @@ function safeHref(value: string): boolean {
   if (!/^https?:\/\//i.test(value)) return false;
   try {
     const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) && Boolean(url.hostname);
+    return (
+      ["http:", "https:"].includes(url.protocol) &&
+      Boolean(url.hostname) &&
+      !url.username &&
+      !url.password
+    );
   } catch {
     return false;
   }
 }
 
 const text = (max: number) => z.string().max(max).default("");
+const label = z.string().trim().max(120).default("");
 const href = z.string().max(2048).refine(safeHref, "Unsafe hero URL").default("");
 const media = z
   .string()
@@ -84,11 +90,11 @@ export const heroSlideInputSchema = z
     subtitleEn: text(1000),
     description: text(10000),
     descriptionEn: text(10000),
-    primaryText: text(120),
-    primaryTextEn: text(120),
+    primaryText: label,
+    primaryTextEn: label,
     primaryUrl: href,
-    secondaryText: text(120),
-    secondaryTextEn: text(120),
+    secondaryText: label,
+    secondaryTextEn: label,
     secondaryUrl: href,
     imageDesktop: media,
     imageTablet: media.nullable().default(null),
@@ -97,7 +103,14 @@ export const heroSlideInputSchema = z
     altEn: text(1000),
     imageTitle: text(255),
     imageTitleEn: text(255),
-    trackingKey: z.string().max(128).nullable().default(null),
+    trackingKey: z.preprocess(
+      (value) => (value === "" ? null : value),
+      z
+        .string()
+        .regex(/^[A-Za-z0-9_.:-]{1,128}$/)
+        .nullable()
+        .default(null),
+    ),
     focalX: focal,
     focalY: focal,
     publishAt: date,

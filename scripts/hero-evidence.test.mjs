@@ -59,6 +59,30 @@ test("home settings still reject bad throttling and invalid benchmark", async ()
   assert.throws(() => homeSettingsEvidence(bad, "desktop"), /throttling/);
   assert.throws(() => homeSettingsEvidence(desktopRun(NaN), "desktop"));
 });
+
+test("final evidence accepts only MATCH VI and six matching calibrations", async () => {
+  const { assertFinalEvidence } = await import("./hero-evidence.mjs");
+  const vi = { status: "MATCH", comparisonStatus: "MATCH" };
+  const calibration = ["mobile", "desktop"].flatMap((device) =>
+    [1, 2, 3].map((run) => ({ device, run, status: "MATCH" })),
+  );
+  assert.doesNotThrow(() => assertFinalEvidence(vi, { calibration }));
+  for (const bad of [
+    { ...vi, status: "NEEDS_APPROVAL" },
+    { ...vi, comparisonStatus: "DIFFERENT" },
+    {},
+  ])
+    assert.throws(() => assertFinalEvidence(bad, { calibration }), /VI/);
+  for (const bad of [
+    undefined,
+    [],
+    calibration.slice(1),
+    calibration.map((r, i) => (i === 0 ? { ...r, status: "CALIBRATION_DRIFT" } : r)),
+    calibration.map((r, i) => (i === 0 ? { ...r, status: "UNKNOWN" } : r)),
+    calibration.map(() => calibration[0]),
+  ])
+    assert.throws(() => assertFinalEvidence(vi, { calibration: bad }), /calibration/i);
+});
 const metrics = [
   "largest-contentful-paint",
   "first-contentful-paint",
