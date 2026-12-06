@@ -75,7 +75,7 @@ export interface HeroImage {
 }
 
 export type PublicHeroSlide = Omit<HeroSlideDto, "createdBy" | "updatedBy"> & {
-  desktop: HeroImage | null;
+  desktop: HeroImage;
   tablet: HeroImage | null;
   mobile: HeroImage | null;
 };
