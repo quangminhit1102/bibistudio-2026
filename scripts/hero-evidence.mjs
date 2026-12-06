@@ -34,6 +34,37 @@ const metrics = [
 ];
 const categories = ["performance", "accessibility", "best-practices", "seo"];
 
+export function frameFontResources(core, supplement) {
+  assert(supplement.size, "Empty frame font archive");
+  for (const url of supplement.keys()) {
+    assert(!core.has(url), "Frame fonts cannot override frozen fonts");
+    const parsed = new URL(url);
+    assert(
+      parsed.protocol === "https:" &&
+        ["fonts.googleapis.com", "fonts.gstatic.com"].includes(parsed.hostname),
+      "Google font URLs required for frame archive",
+    );
+  }
+  return supplement;
+}
+
+export function fontReplayResource(fonts, url, owner, baseUrl) {
+  if (fonts.resources.has(url)) return fonts.resources.get(url);
+  if (!fonts.frameResources?.has(url) || !owner.parentUrl) return undefined;
+  try {
+    const frame = new URL(owner.frameUrl);
+    if (
+      frame.origin === "https://www.google.com" &&
+      frame.pathname === "/maps/embed" &&
+      new URL(owner.parentUrl).origin === new URL(baseUrl).origin
+    )
+      return fonts.frameResources.get(url);
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 export async function validateEvidenceInputs(input) {
   for (const key of [
     "sourceRoot",
@@ -62,6 +93,11 @@ export async function validateEvidenceInputs(input) {
     "Frozen seed hash mismatch",
   );
   assert((await loadFontFixture(input.fontManifest)).resources.size, "Missing archived fonts");
+  if (input.fontSupplement)
+    frameFontResources(
+      (await loadFontFixture(input.fontManifest)).resources,
+      (await loadFontFixture(input.fontSupplement)).resources,
+    );
   if (input.db) assertTestDatabaseTarget(input.db);
   if (input.baseUrl) {
     const url = new URL(input.baseUrl);
@@ -281,12 +317,23 @@ async function homeLighthouse(baseUrl, input, outDir, scenario = "legacy") {
   const { saveAssets } = await import("lighthouse/core/lib/asset-saver.js");
   const fonts = await loadFontFixture(input.fontManifest),
     reports = [];
+  if (input.hashes?.fonts)
+    assert.equal(fonts.sha256, input.hashes.fonts, "Frozen font input changed");
+  let frameArchive;
+  if (input.fontSupplement) {
+    frameArchive = await loadFontFixture(input.fontSupplement);
+    if (input.hashes?.fontSupplement)
+      assert.equal(frameArchive.sha256, input.hashes.fontSupplement, "Frame font archive changed");
+    fonts.frameResources = frameFontResources(fonts.resources, frameArchive.resources);
+  }
   await mkdir(outDir);
   for (const device of ["mobile", "desktop"])
     for (const runNumber of [1, 2, 3]) {
       const prefix = join(outDir, device + "-" + runNumber),
         violations = [],
-        replayed = [];
+        replayed = [],
+        frameFonts = [],
+        fontOwners = [];
       const chrome = await launch({
         chromePath: input.chrome,
         chromeFlags: ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--lang=vi-VN"],
@@ -295,10 +342,18 @@ async function homeLighthouse(baseUrl, input, outDir, scenario = "legacy") {
       try {
         browser = await chromium.connectOverCDP(`http://127.0.0.1:${chrome.port}`);
         await browser.contexts()[0].route("**/*", async (route) => {
-          const url = route.request().url(),
-            resource = fonts.resources.get(url);
+          const request = route.request(),
+            url = request.url();
+          let owner = {};
+          if (["fonts.googleapis.com", "fonts.gstatic.com"].includes(new URL(url).hostname))
+            try {
+              const frame = request.frame();
+              owner = { frameUrl: frame.url(), parentUrl: frame.parentFrame()?.url() };
+            } catch {}
+          const resource = fontReplayResource(fonts, url, owner, baseUrl);
           if (resource) {
             replayed.push(url);
+            if (fonts.frameResources?.has(url)) frameFonts.push({ url, ...owner });
             return route.fulfill({
               status: 200,
               contentType: resource.contentType,
@@ -308,6 +363,7 @@ async function homeLighthouse(baseUrl, input, outDir, scenario = "legacy") {
           }
           if (["fonts.googleapis.com", "fonts.gstatic.com"].includes(new URL(url).hostname)) {
             violations.push(url);
+            fontOwners.push({ url, ...owner });
             return route.abort();
           }
           return route.continue();
@@ -339,6 +395,9 @@ async function homeLighthouse(baseUrl, input, outDir, scenario = "legacy") {
           ...evidence,
           replayedFonts: replayed,
           fontViolations: violations,
+          replayedFrameFonts: frameFonts,
+          fontViolationOwners: fontOwners,
+          frameFontArchiveSha256: frameArchive?.sha256 ?? null,
           settingsValidation: homeSettingsEvidence(result.lhr, device),
         });
         assert.equal(result.lhr.lighthouseVersion, "13.6.0");
@@ -376,6 +435,7 @@ async function main() {
         "seed-input",
         "baseline",
         "candidate",
+        "font-supplement",
       ].map((k) => [k, { type: "string" }]),
     ),
   });
@@ -397,6 +457,14 @@ async function main() {
       comparator: hash(await readFile(join(root, "scripts/i18n-visual.mjs"))),
       helper: hash(await readFile(join(root, "tests/e2e/helpers/hero-artifact.mjs"))),
     };
+    if (receipt.fontSupplement)
+      current.fontSupplement = (await loadFontFixture(receipt.fontSupplement)).sha256;
+    if (values["font-supplement"])
+      assert.equal(
+        resolve(values["font-supplement"]),
+        receipt.fontSupplement,
+        "Retained font archive differs",
+      );
     for (const [key, value] of Object.entries(current))
       assert.equal(value, receipt.hashes[key], "Retained input changed: " + key);
     assert.deepEqual(await treeHashes(receipt.artifactDir), receipt.hashes.package);
@@ -478,6 +546,7 @@ async function main() {
     seedInput: resolve(values["seed-input"]),
     chrome: resolve(values.chrome),
     fontManifest: join(resolve(values.frozen), "manifest.json"),
+    ...(values["font-supplement"] ? { fontSupplement: resolve(values["font-supplement"]) } : {}),
   };
   await validateEvidenceInputs(input);
   const chromeVersion = execFileSync(input.chrome, ["--version"], { encoding: "utf8" }).trim();
@@ -513,6 +582,9 @@ async function main() {
       harness: hash(await readFile(new URL(import.meta.url))),
       helper: hash(await readFile(join(root, "tests/e2e/helpers/hero-artifact.mjs"))),
       comparator: hash(await readFile(join(root, "scripts/i18n-visual.mjs"))),
+      ...(input.fontSupplement
+        ? { fontSupplement: (await loadFontFixture(input.fontSupplement)).sha256 }
+        : {}),
     },
   };
   await save(join(outDir, "receipt.json"), receipt);
@@ -548,7 +620,7 @@ async function main() {
       await save(join(outDir, "vi-result.json"), vi);
       console.error("HERO_VI_FAILURE", error.stack);
     }
-    const performance = await homeLighthouse(server.baseUrl, input, join(outDir, "lighthouse"));
+    const performance = await homeLighthouse(server.baseUrl, receipt, join(outDir, "lighthouse"));
     if (mode === "final") {
       await server.close();
       const bundle = await captureFinalEvidence({

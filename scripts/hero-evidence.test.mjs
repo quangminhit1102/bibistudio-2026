@@ -9,6 +9,57 @@ import { validateEvidenceInputs, summarizeHomeRuns, homeRunEvidence } from "./he
 import * as evidence from "./hero-evidence.mjs";
 import { PNG } from "pngjs";
 
+test("supplementary font bytes are scoped to the direct footer Maps frame and cannot override frozen fonts", () => {
+  assert.equal(typeof evidence.frameFontResources, "function");
+  assert.equal(typeof evidence.fontReplayResource, "function");
+  const main = "https://fonts.gstatic.com/main.woff2",
+    extra = "https://fonts.gstatic.com/maps.woff2",
+    baseUrl = "http://127.0.0.1:12345/";
+  const core = new Map([[main, { body: Buffer.from("main") }]]),
+    supplement = new Map([[extra, { body: Buffer.from("maps") }]]);
+  const fonts = { resources: core, frameResources: evidence.frameFontResources(core, supplement) };
+  assert.equal(
+    evidence.fontReplayResource(fonts, main, { frameUrl: baseUrl }, baseUrl),
+    core.get(main),
+  );
+  assert.equal(
+    evidence.fontReplayResource(
+      fonts,
+      extra,
+      { frameUrl: "https://www.google.com/maps/embed?x=1", parentUrl: baseUrl },
+      baseUrl,
+    ),
+    supplement.get(extra),
+  );
+  for (const owner of [
+    { frameUrl: baseUrl },
+    { frameUrl: "https://www.google.com/maps/embed?x=1" },
+    { frameUrl: "https://www.google.com/maps/embed", parentUrl: "https://foreign.test/" },
+    { frameUrl: "https://www.google.com/not-maps", parentUrl: baseUrl },
+    { frameUrl: "https://evil.test/maps/embed", parentUrl: baseUrl },
+    { frameUrl: "not-a-url", parentUrl: baseUrl },
+  ])
+    assert.equal(evidence.fontReplayResource(fonts, extra, owner, baseUrl), undefined);
+  assert.equal(
+    evidence.fontReplayResource({ resources: core }, extra, { frameUrl: baseUrl }, baseUrl),
+    undefined,
+  );
+  assert.equal(
+    evidence.fontReplayResource({ resources: new Map() }, main, { frameUrl: baseUrl }, baseUrl),
+    undefined,
+  );
+  assert.throws(() => evidence.frameFontResources(core, new Map([[main, {}]])), /override/);
+  assert.throws(
+    () => evidence.frameFontResources(core, new Map([["https://evil.test/font", {}]])),
+    /Google font/,
+  );
+  assert.throws(
+    () => evidence.frameFontResources(core, new Map([["http://fonts.gstatic.com/font", {}]])),
+    /Google font/,
+  );
+  assert.throws(() => evidence.frameFontResources(core, new Map()), /Empty/);
+});
+
 const completeBundle = () => {
   const identity = {
       sourceSha: "a".repeat(40),
@@ -78,11 +129,41 @@ test("final evidence requires the complete producer-bound matrix, baseline and r
     (b) => delete b.scenarios[1].performance.cells[0].medians["largest-contentful-paint"],
     (b) => (b.screenshots[0].sha256 = ""),
     (b) => (b.rollback[0].preserved = false),
+    (b) => (b.fontSupplement = { file: "archive.json", sha256: "1".repeat(64) }),
   ]) {
     const bundle = completeBundle();
     mutate(bundle);
     assert.throws(() => evidence.assertFinalBundle(bundle));
   }
+});
+
+test("retained frame font archive verifies the declared digest and resource bytes", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "hero-frame-font-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await mkdir(join(directory, "resources"));
+  const url = "https://fonts.gstatic.com/maps.woff2",
+    body = Buffer.from("fixture font bytes"),
+    sha256 = createHash("sha256").update(body).digest("hex"),
+    file = join(directory, "manifest.json");
+  await writeFile(join(directory, "resources", sha256), body);
+  await writeFile(
+    file,
+    JSON.stringify({
+      baseUrl: "http://127.0.0.1:1234/",
+      resources: [{ url, type: "font", status: 200, contentType: "font/woff2", sha256 }],
+    }),
+  );
+  const digest = createHash("sha256")
+      .update(JSON.stringify([[url, sha256]]))
+      .digest("hex"),
+    bundle = { screenshots: [], fontSupplement: { file, sha256: digest } };
+  await evidence.verifyFinalFiles(bundle);
+  await assert.rejects(
+    evidence.verifyFinalFiles({ ...bundle, fontSupplement: { file, sha256: "0".repeat(64) } }),
+    /Frame font archive changed/,
+  );
+  await writeFile(join(directory, "resources", sha256), "changed");
+  await assert.rejects(evidence.verifyFinalFiles(bundle), /Font fixture hash mismatch/);
 });
 
 test("performance-only mode requires a retained candidate", () => {

@@ -55,6 +55,14 @@ export function assertFinalBundle(bundle) {
   assert.match(bundle.identity?.sourceSha ?? "", /^[a-f0-9]{40}$/, "Missing producer SHA");
   digest(bundle.identity.configSha256);
   digest(bundle.identity.mediaIdentity);
+  if (bundle.fontSupplement || bundle.identity.fontSupplementSha256) {
+    digest(bundle.identity.fontSupplementSha256);
+    assert.equal(
+      bundle.fontSupplement?.sha256,
+      bundle.identity.fontSupplementSha256,
+      "Frame font identity differs",
+    );
+  }
   digest(bundle.baseline.receiptSha256);
   assert.match(bundle.baseline.sourceSha ?? "", /^[a-f0-9]{40}$/);
   performance(bundle.baseline.performance);
@@ -124,6 +132,12 @@ export async function verifyFinalFiles(bundle) {
     const image = PNG.sync.read(bytes);
     assert(image.width > 0 && image.height > 0, "Empty screenshot");
   }
+  if (bundle.fontSupplement)
+    assert.equal(
+      (await loadFontFixture(bundle.fontSupplement.file)).sha256,
+      bundle.fontSupplement.sha256,
+      "Frame font archive changed",
+    );
 }
 
 export function compareHomePerformance(baseline, scenarios) {
@@ -174,6 +188,9 @@ export async function captureFinalEvidence({
     sourceSha: receipt.sourceSha,
     configSha256: hash(await readFile(join(receipt.artifactDir, "backend/seo-site.json"))),
     mediaIdentity: receipt.fixture.mediaIdentity,
+    ...(receipt.hashes.fontSupplement
+      ? { fontSupplementSha256: receipt.hashes.fontSupplement }
+      : {}),
   };
   const baselineReceipt = await readFile(join(baselineRoot, "receipt.json"));
   const baselinePerformanceRoot = join(dirname(baselineRoot), "home-performance");
@@ -467,6 +484,12 @@ export async function captureFinalEvidence({
       height: 800,
       adminFixtureOnly: true,
     };
+    if (receipt.fontSupplement)
+      bundle.fontSupplement = {
+        file: receipt.fontSupplement,
+        sha256: (await loadFontFixture(receipt.fontSupplement)).sha256,
+      };
+    await save(join(outDir, "final-bundle-partial.json"), bundle);
     await browser.close();
     const restore = await app.request("/hero-slides/" + row.id);
     await app.request("/hero-slides/" + row.id, "PUT", {
