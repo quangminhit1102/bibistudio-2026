@@ -21,6 +21,44 @@ function riff(chunks) {
   size.writeUInt32LE(data.length);
   return Buffer.concat([Buffer.from("RIFF"), size, data]);
 }
+test("WebP ICCP requires a complete ICC header, exact declared size and unmasked acsp signature", async () => {
+  const bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+      .webp()
+      .toBuffer(),
+    frame = bytes.subarray(20, 20 + bytes.readUInt32LE(16)),
+    extended = Buffer.alloc(10);
+  extended[0] = 32;
+  extended.writeUIntLE(39, 4, 3);
+  extended.writeUIntLE(59, 7, 3);
+  const valid = Buffer.alloc(128);
+  valid.writeUInt32BE(valid.length);
+  valid.write("acsp", 36, "latin1");
+  const wrongSize = Buffer.from(valid);
+  wrongSize.writeUInt32BE(127);
+  const wrongSignature = Buffer.from(valid);
+  wrongSignature[36] |= 128;
+  const profiles = [
+    Buffer.alloc(0),
+    Buffer.from("abc"),
+    Buffer.alloc(127),
+    wrongSize,
+    wrongSignature,
+  ];
+  for (const profile of profiles)
+    assert.throws(() =>
+      mediaHeader(
+        riff([chunk("VP8X", extended), chunk("ICCP", profile), chunk("VP8 ", frame)]),
+        "image/webp",
+      ),
+    );
+  assert.deepEqual(
+    mediaHeader(
+      riff([chunk("VP8X", extended), chunk("ICCP", valid), chunk("VP8 ", frame)]),
+      "image/webp",
+    ),
+    { width: 40, height: 60 },
+  );
+});
 test("media header supports static VP8, VP8L and VP8X without changing JPEG/PNG or avatar policy", async () => {
   for (const options of [
     { lossless: true },

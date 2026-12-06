@@ -196,7 +196,7 @@ it("cleans up replaced intervals and retains only the latest visited outgoing ID
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it("resumes autoplay when ArrowRight removes the focused CTA and the browser drops focus to BODY", () => {
+it("retains focus on the stage without scrolling and remains paused when ArrowRight removes the focused CTA", () => {
   function WithCta() {
     const engine = useHeroSlider({ slideIds: ["a", "b"], settings: defaults });
     return (
@@ -212,10 +212,48 @@ it("resumes autoplay when ArrowRight removes the focused CTA and the browser dro
   act(() => cta.focus());
   expect(document.activeElement).toBe(cta);
   expect(screen.getByTestId("paused")).toHaveTextContent("true");
+  const stage = cta.closest("section")!,
+    focus = vi.spyOn(stage, "focus");
   fireEvent.keyDown(cta, { key: "ArrowRight" });
   expect(screen.getByRole("status")).toHaveTextContent("1");
-  expect(document.activeElement).toBe(document.body);
-  expect(screen.getByTestId("paused")).toHaveTextContent("false");
+  expect(document.activeElement).toBe(stage);
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  expect(screen.getByTestId("paused")).toHaveTextContent("true");
+  tick(5000);
+  expect(screen.getByRole("status")).toHaveTextContent("1");
+  act(() => stage.blur());
   tick(5000);
   expect(screen.getByRole("status")).toHaveTextContent("0");
+  focus.mockRestore();
+});
+it("retains stage focus when refresh removes a CTA without changing the slide ID, but never steals outside focus", () => {
+  function WithCta({ show = true }: { show?: boolean }) {
+    const engine = useHeroSlider({ slideIds: ["a", "b"], settings: defaults });
+    return (
+      <>
+        <section {...engine.stageProps}>
+          <output>{engine.index}</output>
+          <span data-testid="paused">{String(engine.paused)}</span>
+          {show && <a href="#cta">CTA</a>}
+        </section>
+        <button>Outside</button>
+      </>
+    );
+  }
+  const view = render(<WithCta />),
+    cta = screen.getByRole("link"),
+    stage = cta.closest("section")!;
+  act(() => cta.focus());
+  view.rerender(<WithCta show={false} />);
+  expect(document.activeElement).toBe(stage);
+  expect(screen.getByTestId("paused")).toHaveTextContent("true");
+  tick(5000);
+  expect(screen.getByRole("status")).toHaveTextContent("0");
+  const outside = screen.getByText("Outside");
+  act(() => outside.focus());
+  view.rerender(<WithCta show={false} />);
+  expect(document.activeElement).toBe(outside);
+  expect(screen.getByTestId("paused")).toHaveTextContent("false");
+  tick(5000);
+  expect(screen.getByRole("status")).toHaveTextContent("1");
 });

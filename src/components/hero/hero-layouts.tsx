@@ -15,15 +15,26 @@ function Copy({ copy, settings, className = "" }: HeroLayoutProps & { className?
   return (
     <div
       data-hero-slot="copy"
-      className={`flex flex-col gap-6 p-6 sm:p-10 lg:p-14 ${horizontal[settings.alignH]} ${vertical[settings.alignV]} ${className}`}
+      className={`flex min-w-0 flex-col gap-6 p-6 sm:p-10 lg:p-14 ${horizontal[settings.alignH]} ${vertical[settings.alignV]} ${className}`}
     >
       {copy}
     </div>
   );
 }
-function Media({ children, className = "" }: { children: ReactNode; className?: string }) {
+function Media({
+  children,
+  className = "",
+  overlay = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  overlay?: boolean;
+}) {
   return (
-    <div data-hero-slot="media" className={`relative min-w-0 overflow-hidden ${className}`}>
+    <div
+      data-hero-slot="media"
+      className={`${overlay ? "absolute inset-0 -z-10" : "relative"} min-w-0 overflow-hidden ${className}`}
+    >
       {children}
     </div>
   );
@@ -42,7 +53,7 @@ export function FullwidthHero(props: HeroLayoutProps) {
       data-hero-layout="fullwidth"
       className="relative isolate grid min-h-[clamp(18rem,45vw,42rem)] bg-foreground text-background"
     >
-      <Media className="absolute inset-0 -z-10">{props.media}</Media>
+      <Media overlay>{props.media}</Media>
       <Copy {...props} className="bg-black/40" />
     </div>
   );

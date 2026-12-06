@@ -27,6 +27,20 @@ const slide = (id = "a"): HeroSlideView => ({
   focalX: 0,
   focalY: 100,
 });
+it("fills overlay layouts, puts fallback language on the image, and never labels decorative errors with the heading", () => {
+  const { container } = render(
+      <HeroPicture slide={{ ...slide(), alt: "" }} first fill altLang="vi" />,
+    ),
+    img = container.querySelector("img")!;
+  expect(container.querySelector("picture")).toHaveStyle({ height: "100%" });
+  expect(img).toHaveAttribute("lang", "vi");
+  fireEvent.error(img);
+  fireEvent.error(container.querySelector("img")!);
+  const placeholder = container.querySelector("[data-hero-image-unavailable]")!;
+  expect(placeholder).toHaveAttribute("aria-hidden", "true");
+  expect(placeholder).not.toHaveAttribute("role");
+  expect(placeholder).not.toHaveAttribute("aria-label");
+});
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal(

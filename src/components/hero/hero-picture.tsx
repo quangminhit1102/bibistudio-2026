@@ -12,9 +12,13 @@ const focal = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.min(
 export function HeroPicture({
   slide,
   first,
+  fill = false,
+  altLang,
 }: {
   slide: HeroSlideView;
   first: boolean;
+  fill?: boolean;
+  altLang?: string;
 }): ReactElement {
   const key = JSON.stringify([slide.id, slide.desktop.url, slide.tablet?.url, slide.mobile?.url]);
   const [failure, setFailure] = useState({ key: "", level: 0 }),
@@ -22,7 +26,8 @@ export function HeroPicture({
   const desktop = slide.desktop,
     tablet = slide.tablet ?? desktop,
     mobile = level ? desktop : (slide.mobile ?? desktop),
-    label = slide.alt || slide.title;
+    label = slide.alt,
+    style = fill ? { ...frame, height: "100%", aspectRatio: undefined } : frame;
   function fail(event: SyntheticEvent<HTMLImageElement>) {
     let desktopFailed = level === 1;
     try {
@@ -37,7 +42,8 @@ export function HeroPicture({
   if (level === 2)
     return (
       <div
-        style={frame}
+        style={style}
+        lang={altLang}
         className="bg-muted"
         role={label ? "img" : undefined}
         aria-label={label || undefined}
@@ -46,7 +52,7 @@ export function HeroPicture({
       />
     );
   return (
-    <picture style={frame}>
+    <picture style={style}>
       {level === 0 && (
         <>
           <source
@@ -70,6 +76,7 @@ export function HeroPicture({
         width={mobile.width}
         height={mobile.height}
         alt={slide.alt}
+        lang={altLang}
         title={slide.imageTitle || undefined}
         loading={first ? "eager" : "lazy"}
         fetchPriority={first ? "high" : "auto"}

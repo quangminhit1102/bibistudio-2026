@@ -68,30 +68,42 @@ function ActiveHero({
     slide = slides[engine.index],
     Layout = heroLayouts[block.settings.layout];
   const outgoing = slides.find((s) => s.id === engine.outgoingId);
+  const fill = block.settings.layout === "fullwidth";
   const image = (
-    <div className="relative">
+    <div className={fill ? "relative h-full" : "relative"}>
       {outgoing && (
         <div
           aria-hidden="true"
           inert
           className="absolute inset-0 animate-out fade-out duration-[350ms] fill-mode-forwards"
         >
-          <HeroPicture slide={outgoing} first={outgoing.id === slides[0].id} />
+          <HeroPicture
+            slide={outgoing}
+            first={outgoing.id === slides[0].id}
+            fill={fill}
+            altLang={outgoing.languages.alt}
+          />
         </div>
       )}
       <div
         key={slide.id}
         data-hero-effect={engine.motion ? block.settings.effect : "none"}
-        lang={slide.languages.alt}
-        className={engine.motion ? effects[block.settings.effect] : undefined}
+        className={`${fill ? "h-full " : ""}${engine.motion ? effects[block.settings.effect] : ""}`}
       >
-        <HeroPicture slide={slide} first={slide.id === slides[0].id} />
+        <HeroPicture
+          slide={slide}
+          first={slide.id === slides[0].id}
+          fill={fill}
+          altLang={slide.languages.alt}
+        />
       </div>
     </div>
   );
   const media =
     block.settings.effect === "parallax" && engine.motion ? (
-      <Parallax strength={12}>{image}</Parallax>
+      <Parallax strength={12} className={fill ? "h-full" : undefined}>
+        {image}
+      </Parallax>
     ) : (
       image
     );
@@ -112,8 +124,8 @@ function ActiveHero({
           lang={slide.languages.title}
           className={
             block.settings.layout === "editorial"
-              ? "font-display text-6xl uppercase leading-none tracking-tight md:text-8xl"
-              : "font-display text-4xl leading-tight md:text-6xl"
+              ? "font-display max-w-full text-4xl uppercase leading-none tracking-tight sm:text-6xl md:text-8xl break-words hyphens-auto"
+              : "font-display max-w-full break-words text-4xl leading-tight md:text-6xl"
           }
         >
           {slide.title}
@@ -151,10 +163,20 @@ function ActiveHero({
     </>
   );
   return (
-    <section {...engine.stageProps} aria-labelledby={headingId} data-hero-block-id={block.id}>
+    <section
+      {...engine.stageProps}
+      aria-roledescription="carousel"
+      aria-labelledby={headingId}
+      data-hero-block-id={block.id}
+    >
       <Layout settings={block.settings} copy={copy} media={media} />
       {slides.length > 1 && (
         <div className="flex items-center justify-center gap-3 p-4">
+          {block.settings.autoplay && (
+            <button type="button" onClick={engine.togglePause} className="rounded border px-4 py-2">
+              {t(engine.userPaused ? "hero.play" : "hero.pause")}
+            </button>
+          )}
           {block.settings.arrows && (
             <button
               type="button"

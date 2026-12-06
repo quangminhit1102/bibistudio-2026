@@ -3,6 +3,20 @@ import { render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { blockRegistry, renderBlock } from "../../src/platform/blocks/registry";
+import { heroBlock } from "./helpers/hero-fixtures";
+it("renders registered blocks with parsed defaults and rejects invalid settings and non-array slides", () => {
+  const result = renderBlock({ ...heroBlock(), settings: {} }, { locale: "en" });
+  expect(result?.type).toBe(blockRegistry.hero_slider.Renderer);
+  expect(result?.props.block.settings).toEqual(blockRegistry.hero_slider.defaults);
+  expect(result?.props.locale).toBe("en");
+  expect(
+    renderBlock({ ...heroBlock(), settings: { delayMs: 15001 } }, { locale: "vi" }),
+  ).toBeNull();
+  expect(renderBlock({ ...heroBlock(), slides: {} }, { locale: "vi" })).toBeNull();
+  expect(
+    renderBlock({ ...heroBlock(), settings: { unsupported: true } }, { locale: "vi" }),
+  ).toBeNull();
+});
 it("registers the public renderer and strict settings without importing admin implementations", () => {
   const entry = blockRegistry.hero_slider;
   expect(entry.adminEditor).toBe("hero_slider");
@@ -18,6 +32,7 @@ it("unknown and blank blocks return null and imports do not initiate analytics",
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   try {
+    vi.resetModules();
     expect(
       render(renderBlock({ blockType: "unknown" }, { locale: "vi" })).container,
     ).toBeEmptyDOMElement();

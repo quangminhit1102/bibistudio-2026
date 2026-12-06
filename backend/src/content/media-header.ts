@@ -87,7 +87,16 @@ export function mediaHeader(bytes: Buffer, mime: string): { width: number; heigh
       )
         throw invalid();
       alpha = true;
-    } else if (name === "ICCP" && (flags === undefined || image || alpha || !size)) throw invalid();
+    } else if (
+      name === "ICCP" &&
+      (flags === undefined ||
+        image ||
+        alpha ||
+        size < 128 ||
+        data.readUInt32BE(0) !== size ||
+        data.toString("latin1", 36, 40) !== "acsp")
+    )
+      throw invalid();
     seen.add(name);
     cursor = padded;
   }

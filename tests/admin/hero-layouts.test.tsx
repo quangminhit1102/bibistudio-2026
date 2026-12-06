@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { HeroSliderBlock } from "../../src/components/hero/hero-slider-block";
@@ -66,6 +66,8 @@ await i18n.init({
         "hero.previous": "Previous slide",
         "hero.next": "Next slide",
         "hero.chooseSlide": "Choose slide {number}",
+        "hero.pause": "Pause",
+        "hero.play": "Play",
       },
     },
   },
@@ -90,6 +92,56 @@ const view = (b = block(), event?: Parameters<typeof HeroSliderBlock>[0]["onHero
       <HeroSliderBlock block={b} locale="en" onHeroEvent={event} />
     </I18nextProvider>,
   );
+it("fills the fullwidth media chain and contains responsive editorial headings", () => {
+  const full = view(block({ layout: "fullwidth", effect: "parallax" }));
+  expect(full.container.querySelector("picture")).toHaveStyle({ height: "100%" });
+  expect(full.container.querySelector("[data-hero-effect]")).toHaveClass("h-full");
+  expect(full.container.querySelector('[data-hero-slot="media"] > div')).toHaveClass("h-full");
+  full.unmount();
+  const editorial = view(block({ layout: "editorial" }));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveClass(
+    "text-4xl",
+    "sm:text-6xl",
+    "md:text-8xl",
+    "break-words",
+  );
+  expect(editorial.container.querySelector('[data-hero-slot="copy"]')).toHaveClass("min-w-0");
+});
+it("provides a localized explicit pause/play toggle only for multi-slide autoplay and keeps controls after copy", () => {
+  vi.useFakeTimers();
+  try {
+    const active = view(block({ autoplay: true, delayMs: 2000 }));
+    expect(screen.getByRole("region")).toHaveAttribute("aria-roledescription", "carousel");
+    const pause = screen.getByRole("button", { name: "Pause" });
+    expect(
+      active.container.querySelector('[data-hero-slot="copy"]')!.compareDocumentPosition(pause) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    fireEvent.click(pause);
+    act(() => vi.advanceTimersByTime(8000));
+    expect(active.container.querySelector("[data-hero-slide-id]")).toHaveAttribute(
+      "data-hero-slide-id",
+      "a",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(active.container.querySelector("[data-hero-slide-id]")).toHaveAttribute(
+      "data-hero-slide-id",
+      "b",
+    );
+    active.unmount();
+    const off = view(block());
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+    off.unmount();
+    const single = block({ autoplay: true });
+    single.slides = [slide()];
+    view(single);
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
+});
 it.each(["split", "fullwidth", "center", "showcase", "editorial"] as const)(
   "renders the distinct %s structure, one safe heading and only active text",
   (layout) => {
@@ -125,6 +177,11 @@ it("localizes fields independently without mutating raw translations; VI fallbac
   expect(raw.subtitleEn).toBe(" ");
   view();
   expect(screen.getByText("Phụ đề")).toHaveAttribute("lang", "vi");
+  expect(screen.getByRole("img", { name: "Ảnh" })).toHaveAttribute("lang", "vi");
+  expect(screen.getByRole("link", { name: "Xem" })).toHaveAttribute(
+    "href",
+    "https://example.org/products",
+  );
   expect(screen.getByRole("button", { name: "Next slide" }).closest('[lang="vi"]')).toBeNull();
   expect(screen.getByText("English description").closest('[lang="vi"]')).toBeNull();
 });
@@ -207,4 +264,16 @@ it("maps internal locale URLs once, retaining query/hash and external/fragment d
   expect(heroHref("#more", "en", config)).toBe("#more");
   expect(heroHref("https://example.com/a?q=x", "en", config)).toBe("https://example.com/a?q=x");
   expect(heroHref("javascript:alert(1)", "en", config)).toBe("");
+  expect(heroHref("/en", "vi", config)).toBe("/");
+  for (const unsafe of [
+    "//evil.com",
+    "https://u@h",
+    "https://@h",
+    "/a\\b",
+    "/two words",
+    "/x\u00a0y",
+    "/x\u2028y",
+    "/x\u200by",
+  ])
+    expect(heroHref(unsafe, "en", config)).toBe("");
 });
