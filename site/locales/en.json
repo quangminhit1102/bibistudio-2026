@@ -5,7 +5,7 @@
   "hero.pause": "Pause",
   "hero.play": "Play",
   "hero.carousel": "Hero highlights",
-  "hero.slideOf": "{number} / {total}",
+  "hero.slideOf": "Slide {number} / {total}",
   "nav.home": "Home",
   "nav.products": "Products",
   "nav.collections": "Collections",

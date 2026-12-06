@@ -59,10 +59,13 @@ describe("completed site dictionaries", () => {
       "hero.chooseSlide": chooseSlide,
       "hero.pause": pause,
       "hero.play": play,
+      "hero.carousel": carousel,
+      "hero.slideOf": slideOf,
       ...original
     } = vi;
     expect(fallbackLabel).toBe("Bằng tiếng Việt");
     expect([pause, play]).toEqual(["Tạm dừng", "Phát"]);
+    expect([carousel, slideOf]).toEqual(["Nội dung nổi bật", "Trang chiếu {number} / {total}"]);
     expect([previous, next, chooseSlide]).toEqual([
       "Trang chiếu trước",
       "Trang chiếu tiếp theo",
