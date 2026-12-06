@@ -862,6 +862,16 @@ test(
             },
             actor,
           );
+          const fallback = await service.createPost(
+            {
+              slug: "unready-english-head",
+              title: "Bài chưa dịch",
+              content: JSON.stringify({ format: "html-v1", html: "<p>Chỉ tiếng Việt.</p>" }),
+              status: "published",
+              publishAt: fixture.clock.now().toISOString(),
+            },
+            actor,
+          );
           let state;
           try {
             const path = "/en/blog/" + post.slug;
@@ -940,9 +950,72 @@ test(
                 site.seo.indexableLocales.includes("en") ? 3 : 0,
               );
             }
+            for (const target of [fallback, post, fallback, post]) {
+              const ready = target.id === post.id;
+              const path = "/en/blog/" + target.slug;
+              await state.page.evaluate(
+                ({ slug }) =>
+                  window.__TSR_ROUTER__.navigate({
+                    to: "/{-$locale}/blog/$slug",
+                    params: { locale: "en", slug },
+                  }),
+                { slug: target.slug },
+              );
+              await state.page.waitForFunction(
+                (path) =>
+                  location.pathname === path &&
+                  window.__TSR_ROUTER__?.state.status === "idle" &&
+                  !document.querySelector('[data-seo="ssr"]'),
+                path,
+              );
+              const head = await state.page.evaluate(() => ({
+                canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+                robots:
+                  document.querySelector('meta[name="robots"]')?.getAttribute("content") ?? "",
+                alternates: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+                  (link) => ({
+                    hreflang: link.getAttribute("hreflang"),
+                    href: link.getAttribute("href"),
+                  }),
+                ),
+              }));
+              assert.equal(head.canonical, site.url + (ready ? path : path.slice(3)));
+              assert.equal(/noindex/.test(head.robots), !ready);
+              assert.deepEqual(
+                head.alternates,
+                ready
+                  ? [
+                      { hreflang: "vi", href: site.url + path.slice(3) },
+                      { hreflang: "en", href: site.url + path },
+                      { hreflang: "x-default", href: site.url + path.slice(3) },
+                    ]
+                  : [],
+              );
+              const raw = new JSDOM(await (await fetch(server.baseUrl + path)).text());
+              try {
+                assert.equal(
+                  raw.window.document.querySelector('link[rel="canonical"]').href,
+                  head.canonical,
+                );
+                assert.equal(
+                  /noindex/.test(
+                    raw.window.document.querySelector('meta[name="robots"]')?.content ?? "",
+                  ),
+                  !ready,
+                );
+                assert.deepEqual(
+                  [...raw.window.document.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+                    (link) => ({ hreflang: link.hreflang, href: link.href }),
+                  ),
+                  head.alternates,
+                );
+              } finally {
+                raw.window.close();
+              }
+            }
           } finally {
             await state?.context.close();
-            await fixture.pool.query("DELETE FROM posts WHERE id=?", [post.id]);
+            await fixture.pool.query("DELETE FROM posts WHERE id IN (?,?)", [post.id, fallback.id]);
           }
         },
       );

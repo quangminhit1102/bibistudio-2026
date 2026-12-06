@@ -119,7 +119,12 @@ export function seoSiteForLocale(
     isBlogSeoContent(page.kind) &&
     locale !== config.defaultLocale &&
     !(page.kind === "blog"
-      ? blogLocaleReady(site.localePublication, locale, page.enContentAvailable === true)
+      ? blogLocaleReady(
+          site.localePublication,
+          locale,
+          page.enContentAvailable === true,
+          config.defaultLocale,
+        )
       : locale === "en" && page.enContentAvailable === true)
   )
     locale = config.defaultLocale;

@@ -82,7 +82,7 @@ export async function* iterateSitemapEntries(
     config.locales.includes("en") &&
     site.localePublication?.indexableLocales.includes("en") === true &&
     Object.hasOwn(site.staticPages, "/blog") &&
-    blogLocaleReady(site.localePublication, "en", true)
+    blogLocaleReady(site.localePublication, "en", true, config.defaultLocale)
       ? await createContentPublicService(pool, clock).hasEnglishPosts()
       : false;
   function* localizedEntries(

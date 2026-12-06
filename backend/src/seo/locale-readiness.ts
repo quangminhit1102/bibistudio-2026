@@ -35,9 +35,10 @@ export function blogLocaleReady(
   publication: SeoLocalePublication | undefined,
   locale: string,
   hasEnglishPosts: boolean,
+  defaultLocale: string,
 ): boolean {
   return (
-    locale === "vi" ||
+    locale === defaultLocale ||
     (locale === "en" && hasEnglishPosts && staticLocaleReady(publication, "/blog", locale))
   );
 }

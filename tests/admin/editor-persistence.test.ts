@@ -3,6 +3,35 @@ import { createAdminStore } from "../../src/features/admin/demo/store";
 import { ensureDataset } from "../../src/features/admin/demo/registry";
 import { createEntityService } from "../../src/features/admin/services/entity-service";
 import { readRichContent, writeRichContent } from "../../src/features/admin/content/rich-content";
+it.each(["content", "contentEn"])(
+  "refuses a complex %s update without overwriting either stored body",
+  async (field) => {
+    const store = createAdminStore("complex-post-" + crypto.randomUUID());
+    try {
+      await ensureDataset(store, "posts");
+      const post = (await store.list("posts"))[0];
+      const service = createEntityService(store, "posts", () => ({
+        userId: "user-1",
+        roleId: "super-admin",
+      }));
+      await expect(
+        service.update(
+          post.id,
+          {
+            [field]: JSON.stringify({ format: "html-v1", html: "<b>".repeat(41) + "Giữ nội dung" }),
+          },
+          post.revision,
+        ),
+      ).rejects.toMatchObject({
+        code: "validation",
+        message: expect.stringContaining("Nội dung quá phức tạp"),
+      });
+      expect(await store.get("posts", post.id)).toEqual(post);
+    } finally {
+      await store.destroy();
+    }
+  },
+);
 it("persists optional English independently, sanitizes its body and protects its media references", async () => {
   const store = createAdminStore("english-post-" + crypto.randomUUID());
   const actor = () => ({ userId: "user-1", roleId: "super-admin" });

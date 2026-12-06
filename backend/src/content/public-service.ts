@@ -49,7 +49,6 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
   const postReady = (row: RowDataPacket) =>
     cachedPostLocaleReady(pool, {
       id: row.id,
-      revision: row.revision,
       title_en: row.title_en,
       content_en: row.content_en,
     });

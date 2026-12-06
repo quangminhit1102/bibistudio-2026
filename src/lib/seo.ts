@@ -48,7 +48,12 @@ export function getSeoSite(
     isBlogSeoContent(page.kind) &&
     locale !== site.defaultLocale &&
     !(page.kind === "blog"
-      ? blogLocaleReady(localePublication, locale, page.enContentAvailable === true)
+      ? blogLocaleReady(
+          localePublication,
+          locale,
+          page.enContentAvailable === true,
+          site.defaultLocale,
+        )
       : locale === "en" && page.enContentAvailable === true)
   ) {
     locale = site.defaultLocale;

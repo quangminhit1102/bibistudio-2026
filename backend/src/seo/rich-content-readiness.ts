@@ -50,9 +50,9 @@ export function richContentWithinLimits(value: string): boolean {
     )
       return richHtmlWithinLimits(parsed.html);
   } catch {
-    return richHtmlWithinLimits(value);
+    return true;
   }
-  return richHtmlWithinLimits(value);
+  return true;
 }
 
 export function visibleText(value: unknown): boolean {

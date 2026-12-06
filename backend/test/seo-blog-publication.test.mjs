@@ -90,15 +90,20 @@ test("ready blog/article pairs publish reciprocal heads and untranslated mirrors
 });
 test("blog readiness needs raw static metadata and global availability", () => {
   assert.equal(typeof readiness.blogLocaleReady, "function");
-  assert.equal(readiness.blogLocaleReady(site.localePublication, "en", true), true);
-  assert.equal(readiness.blogLocaleReady(site.localePublication, "en", false), false);
+  assert.equal(readiness.blogLocaleReady(site.localePublication, "en", true, "vi"), true);
+  assert.equal(readiness.blogLocaleReady(site.localePublication, "en", false, "vi"), false);
   const unavailable = {
     ...site,
     localePublication: { ...site.localePublication, readyStaticPaths: { en: [] } },
   };
-  assert.equal(readiness.blogLocaleReady(unavailable.localePublication, "en", true), false);
+  assert.equal(readiness.blogLocaleReady(unavailable.localePublication, "en", true, "vi"), false);
   assert.equal(decideSeoLocale(unavailable, page("blog"), "en").indexable, false);
   assert.deepEqual(decideSeoLocale(unavailable, page("blog"), "vi").alternates, []);
+});
+test("blog readiness uses the configured default locale rather than assuming Vietnamese", () => {
+  assert.equal(readiness.blogLocaleReady(undefined, "fr", false, "fr"), true);
+  assert.equal(readiness.blogLocaleReady(undefined, "vi", false, "fr"), false);
+  assert.equal(readiness.blogLocaleReady(site.localePublication, "en", true, "fr"), true);
 });
 test("English blog discovery targets localize only ready articles and preserve organization identity", () => {
   const p = {

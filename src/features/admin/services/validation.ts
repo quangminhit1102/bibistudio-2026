@@ -2,7 +2,12 @@ import { z } from "zod";
 import type { AdminModels, AdminTransaction, EntityKey } from "./contracts";
 import { ServiceError } from "./errors";
 import { defaultPermissions } from "../accounts/permissions";
-import { readRichContent, writeRichContent } from "../content/rich-content";
+import {
+  readRichContent,
+  writeRichContent,
+  richContentWithinLimits,
+  complexityMessage,
+} from "../content/rich-content";
 export function documentMediaIds(raw: string): string[] {
   const template = document.createElement("template");
   template.innerHTML = readRichContent(raw);
@@ -132,12 +137,13 @@ export const schemas = {
           (value) => new TextEncoder().encode(value).length <= 0xffffffff,
           "Nội dung tiếng Anh quá dài",
         )
+        .refine(richContentWithinLimits, complexityMessage)
         .optional(),
       seoTitleEn: z.string().max(100).optional(),
       seoDescriptionEn: z.string().max(320).optional(),
       slug: name,
       excerpt: z.string().max(1000),
-      content: z.string(),
+      content: z.string().refine(richContentWithinLimits, complexityMessage),
       authorId: name,
       categoryId: z.string(),
       status: z.enum(["draft", "published"]),

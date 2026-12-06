@@ -30,7 +30,12 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
   const ready = (value: string) => {
     if (value === config.defaultLocale) return true;
     if (page.kind === "blog")
-      return blogLocaleReady(site.localePublication, value, page.enContentAvailable === true);
+      return blogLocaleReady(
+        site.localePublication,
+        value,
+        page.enContentAvailable === true,
+        config.defaultLocale,
+      );
     if (["home", "products", "collections", "about", "contact"].includes(page.kind))
       return (
         Object.hasOwn(STATIC_SEO_KEYS, path) &&

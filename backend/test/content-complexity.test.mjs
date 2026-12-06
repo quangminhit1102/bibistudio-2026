@@ -7,6 +7,15 @@ import { validateEnglishContent } from "../dist/content/english-data.js";
 import { buildSeoHead } from "../dist/seo/model.js";
 import { decideSeoLocale } from "../dist/seo/locale-policy.js";
 
+test("legacy plain text and legacy JSON do not treat literal less-than signs as HTML tags", () => {
+  for (const raw of [
+    "x < y\n".repeat(3000),
+    JSON.stringify({ type: "doc", content: [{ type: "text", text: "<".repeat(3000) }] }),
+    "<b>".repeat(3000),
+  ])
+    assert.equal(rich.richContentWithinLimits(raw), true);
+});
+
 test("post complexity limits reject deep, mismatched, self-closing and wide parser workloads", async () => {
   assert.equal(typeof rich.richHtmlWithinLimits, "function");
   const data = JSON.parse(await readFile("backend/content-translations.en.json", "utf8"));

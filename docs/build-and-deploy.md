@@ -569,6 +569,14 @@ NODE_ENV=production BIBI_PRIVATE_ENV_FILE=/absolute/path/to/private/config.env n
 
 Lệnh chỉ đọc payload EN của candidate và DB đích, không gọi seed/migrate, không thêm bài live-only hoặc thay đổi dữ liệu/ledger. Nó chạy transaction `REPEATABLE READ`, `WITH CONSISTENT SNAPSHOT, READ ONLY` rồi rollback; không lấy row locks. Hỗ trợ DB đã có migrations 001–005 nhưng chưa có 006: chỉ các cột EN của 006 chưa tồn tại được coi như rỗng trong dự báo; không tạo cột. Output `{ok:true,dryRun:true,english:{products,posts,categories}}` dùng cùng bộ đếm/slugs với fill thật, nhưng `applied` nghĩa là **sẽ điền**. Lưu output, đối chiếu kỳ vọng 74/11/3 và quyết định xử lý mọi drift trước khi xin Approve; không sửa payload/hash để che drift. Preview không thay thế paired backup, schema verification, bootstrap hay approval. DB có thể được biên tập sau snapshot nên fill thật vẫn kiểm tra hash và lock lại, report lúc deploy có thể khác; không coi preview là bảo đảm hoặc quyền ghi. Chưa chạy lệnh này lên production trong phát triển.
 
+**Kiểm tra body quá phức tạp trước deploy (chỉ đọc):**
+
+```sh
+NODE_ENV=production BIBI_PRIVATE_ENV_FILE=/absolute/path/to/private/config.env node /absolute/path/to/candidate/backend/dist/content/cli.js rich-content-preview
+```
+
+Lệnh không cần payload EN, không seed/migrate/ghi dữ liệu, chỉ `SHOW COLUMNS` và `SELECT` theo keyset 500 rows. Quét tất cả posts (kể cả draft và future), cả VI/EN, hỗ trợ DB chưa có cột `content_en`. Output `{ok:true,dryRun:true,richContent:{limits:{tags:2000,depth:40},scannedPosts,overLimitPosts,vi,en,posts:[{slug,locales}]}}`; `overLimitPosts` đếm post duy nhất, `vi`/`en` đếm body từng ngôn ngữ. Chỉ html-v1 có giới hạn HTML; legacy/plain text chứa dấu `<` không bị tính là thẻ. Lưu output để duyệt trước deploy; dữ liệu có thể đổi sau preview. Chưa chạy lên production. Body lưu sẵn vượt giới hạn không bị xóa: public hiển thị nguồn HTML dưới dạng văn bản đã escape, admin chặn khởi tạo parser và lưu body đó với lỗi tiếng Việt; cần biên tập đơn giản hóa có chủ đích, không tự đổi dữ liệu khi load.
+
 ## 7. Staging đang tắt và cách bật lại
 
 Staging hosting cũ vẫn được giữ tại `/home/vhplasti/staging.bibistudio.vn`, release root `/home/vhplasti/bibi-deploy/staging`. Hostname tạm `bibi-staging.103-130-217-103.sslip.io` đã dùng được DNS/HTTPS; domain `staging.bibistudio.vn` chưa resolve DNS công khai khi nghiệm thu. Staging không thuộc luồng phát hành hiện tại.
