@@ -8,19 +8,28 @@ function validEnglishReport(report, payload) {
     typeof report === "object" &&
     !Array.isArray(report) &&
     ["products", "posts", "categories"].every((key) => {
-      const group = report[key];
+      const value = report[key];
+      if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+      const group = {
+        ...value,
+        alreadyApplied: Object.hasOwn(value, "alreadyApplied") ? value.alreadyApplied : 0,
+        alreadyAppliedSlugs: Object.hasOwn(value, "alreadyAppliedSlugs")
+          ? value.alreadyAppliedSlugs
+          : [],
+      };
       return (
         group &&
         typeof group === "object" &&
         !Array.isArray(group) &&
-        ["applied", "alreadyFilled", "skippedForDrift", "notFound"].every(
+        ["applied", "alreadyFilled", "alreadyApplied", "skippedForDrift", "notFound"].every(
           (key) => Number.isSafeInteger(group[key]) && group[key] >= 0,
         ) &&
-        ["applied", "alreadyFilled", "skippedForDrift", "notFound"].reduce(
+        ["applied", "alreadyFilled", "alreadyApplied", "skippedForDrift", "notFound"].reduce(
           (total, name) => total + group[name],
           0,
         ) === payload[key]?.length &&
         [
+          ["alreadyAppliedSlugs", "alreadyApplied"],
           ["driftSlugs", "skippedForDrift"],
           ["notFoundSlugs", "notFound"],
         ].every(

@@ -1,9 +1,12 @@
 import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
+import { createHash } from "node:crypto";
 import { englishSourceSha, validateEnglishContent, type EnglishContentData } from "./english-data";
 
 export interface EnglishBackfillCounts {
   applied: number;
   alreadyFilled: number;
+  alreadyApplied: number;
+  alreadyAppliedSlugs: string[];
   skippedForDrift: number;
   driftSlugs: string[];
   notFound: number;
@@ -61,6 +64,8 @@ const mappings = {
 const emptyCounts = (): EnglishBackfillCounts => ({
   applied: 0,
   alreadyFilled: 0,
+  alreadyApplied: 0,
+  alreadyAppliedSlugs: [],
   skippedForDrift: 0,
   driftSlugs: [],
   notFound: 0,
@@ -116,12 +121,83 @@ async function fillEnglishContent(
 ): Promise<EnglishBackfillReport> {
   const payload = validateEnglishContent(structuredClone(data));
   const report = { products: emptyCounts(), posts: emptyCounts(), categories: emptyCounts() };
+  const groups = ["products", "posts", "categories"] as const;
+  if (groups.every((group) => !payload[group].length)) return report;
+  const sorted = (records: readonly { slug: string; sourceSha256: string; fields: object }[]) =>
+    [...records].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+  const payloadSha256 = createHash("sha256")
+    .update(
+      JSON.stringify(
+        groups.map((group) => [
+          group,
+          sorted(payload[group]).map((record) => [
+            record.slug,
+            record.sourceSha256,
+            Object.keys(mappings[group].fields).map(
+              (key) => (record.fields as unknown as Record<string, string>)[key],
+            ),
+          ]),
+        ]),
+      ),
+    )
+    .digest("hex");
+  const [[ledger]] = await connection.execute<RowDataPacket[]>(
+    `SELECT ddl_hashes,state FROM content_schema_migrations WHERE version=6${dryRun ? "" : " FOR UPDATE"}`,
+  );
+  if (!dryRun && ledger?.state !== "complete")
+    throw new Error("English backfill requires completed migration 006");
+  const hashes: Record<string, unknown> = ledger
+    ? typeof ledger.ddl_hashes === "string"
+      ? JSON.parse(ledger.ddl_hashes)
+      : ledger.ddl_hashes
+    : {};
+  const marker = hashes._englishBackfill as
+    { schema: number; payloads: Record<string, string[]> } | undefined;
+  if (
+    marker !== undefined &&
+    (!marker ||
+      typeof marker !== "object" ||
+      Array.isArray(marker) ||
+      marker.schema !== 1 ||
+      !marker.payloads ||
+      typeof marker.payloads !== "object" ||
+      Array.isArray(marker.payloads) ||
+      Object.entries(marker.payloads).some(
+        ([digest, keys]) =>
+          !/^[a-f0-9]{64}$/.test(digest) ||
+          !Array.isArray(keys) ||
+          new Set(keys).size !== keys.length ||
+          keys.some((key) => {
+            if (typeof key !== "string") return true;
+            try {
+              const value: unknown = JSON.parse(key);
+              return (
+                !Array.isArray(value) ||
+                value.length !== 2 ||
+                !groups.includes(value[0]) ||
+                typeof value[1] !== "string" ||
+                !value[1] ||
+                JSON.stringify(value) !== key
+              );
+            } catch {
+              return true;
+            }
+          }),
+      ))
+  )
+    throw new Error("Invalid English backfill ledger");
+  const applied = new Set(marker?.payloads[payloadSha256] ?? []);
+  let changed = false;
+  const remember = (key: string) => {
+    if (!applied.has(key)) {
+      applied.add(key);
+      changed = true;
+    }
+  };
   for (const group of ["products", "posts", "categories"] as const) {
     const mapping = mappings[group];
     const count = report[group];
-    for (const record of [...payload[group]].sort((a, b) =>
-      a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0,
-    )) {
+    for (const record of sorted(payload[group])) {
       const columns = ["id", "slug", "revision", ...mapping.source];
       const englishColumns = Object.values(mapping.fields).map((column) => {
         if (!availableColumns || availableColumns.has(`${mapping.table}.${column}`))
@@ -141,11 +217,18 @@ async function fillEnglishContent(
         continue;
       }
       const values = record.fields as unknown as Record<string, string>;
+      const key = JSON.stringify([group, record.slug]);
       const pending = Object.entries(mapping.fields).filter(
         ([key, column]) => values[key] !== "" && (row[column] === null || row[column] === ""),
       );
       if (!pending.length) {
         count.alreadyFilled++;
+        remember(key);
+        continue;
+      }
+      if (applied.has(key)) {
+        count.alreadyApplied++;
+        count.alreadyAppliedSlugs.push(record.slug);
         continue;
       }
       if (
@@ -169,7 +252,19 @@ async function fillEnglishContent(
       );
       if (result.affectedRows !== 1) throw new Error("English content changed during backfill");
       count.applied++;
+      remember(key);
     }
+  }
+  if (!dryRun && changed) {
+    hashes._englishBackfill = {
+      schema: 1,
+      payloads: { ...marker?.payloads, [payloadSha256]: [...applied].sort() },
+    };
+    const [result] = await connection.execute<ResultSetHeader>(
+      "UPDATE content_schema_migrations SET ddl_hashes=? WHERE version=6 AND state='complete'",
+      [JSON.stringify(hashes)],
+    );
+    if (result.affectedRows !== 1) throw new Error("English backfill ledger changed");
   }
   return report;
 }

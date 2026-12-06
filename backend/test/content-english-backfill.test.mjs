@@ -56,15 +56,175 @@ const groups = {
   },
   categories: { table: "content_categories", source: ["name"], keys: ["name"], en: ["name_en"] },
 };
-const counts = (applied = 0, alreadyFilled = 0, driftSlugs = [], notFoundSlugs = []) => ({
+const counts = (
+  applied = 0,
+  alreadyFilled = 0,
+  driftSlugs = [],
+  notFoundSlugs = [],
+  alreadyAppliedSlugs = [],
+) => ({
   applied,
   alreadyFilled,
+  alreadyApplied: alreadyAppliedSlugs.length,
+  alreadyAppliedSlugs,
   skippedForDrift: driftSlugs.length,
   driftSlugs,
   notFound: notFoundSlugs.length,
   notFoundSlugs,
 });
 const zero = () => ({ products: counts(), posts: counts(), categories: counts() });
+const history = async (pool) =>
+  (await pool.query("SELECT * FROM content_schema_migrations ORDER BY version"))[0];
+
+test("one-shot payloads preserve cleared fields, allow a new digest, and keep preview read-only", async (t) => {
+  const f = await fixture(t);
+  const { seedContentWithReport, previewEnglishContent } = await import("../dist/content/seed.js");
+  await seedContentWithReport(f.pool, original, english);
+  for (const [key, g] of Object.entries(groups))
+    await f.pool.execute(`UPDATE ${g.table} SET ${g.en[0]}='' WHERE slug=?`, [
+      english[key][0].slug,
+    ]);
+  const cleared = await snapshot(f.pool);
+  const ledger = await history(f.pool);
+  const preview = await previewEnglishContent(f.pool, english);
+  const repeated = await seedContentWithReport(f.pool, original, english);
+  assert.deepEqual(await snapshot(f.pool), cleared);
+  assert.deepEqual(await history(f.pool), ledger);
+  assert.deepEqual(repeated.english, preview);
+  assert.equal(repeated.inserted, 0);
+  for (const key of Object.keys(groups)) {
+    assert.equal(preview[key].alreadyApplied, 1);
+    assert.deepEqual(preview[key].alreadyAppliedSlugs, [english[key][0].slug]);
+    assert.equal(preview[key].alreadyFilled, english[key].length - 1);
+  }
+  const reordered = structuredClone(english);
+  for (const key of Object.keys(groups)) reordered[key].reverse();
+  assert.deepEqual((await seedContentWithReport(f.pool, original, reordered)).english, preview);
+  const next = structuredClone(english);
+  next.posts[0].fields.excerptEn += " Updated payload.";
+  const predicted = await previewEnglishContent(f.pool, next);
+  assert.deepEqual(await history(f.pool), ledger);
+  const applied = await seedContentWithReport(f.pool, original, next);
+  assert.deepEqual(applied.english, predicted);
+  for (const key of Object.keys(groups)) assert.equal(applied.english[key].applied, 1);
+  const after = await snapshot(f.pool);
+  for (const [key, g] of Object.entries(groups))
+    for (const row of after[key])
+      for (const column of g.en.slice(1))
+        assert.equal(row[column], cleared[key].find((old) => old.slug === row.slug)[column]);
+  await f.pool.execute("UPDATE posts SET title_en='' WHERE slug=?", [next.posts[0].slug]);
+  const beforeReplay = await snapshot(f.pool);
+  assert.equal(
+    (await seedContentWithReport(f.pool, original, next)).english.posts.alreadyApplied,
+    1,
+  );
+  assert.deepEqual(await snapshot(f.pool), beforeReplay);
+  const decode = (value) =>
+    typeof value === "string" ? JSON.parse(value) : structuredClone(value);
+  const oldHashes = decode(ledger.at(-1).ddl_hashes);
+  const newHashes = decode((await history(f.pool)).at(-1).ddl_hashes);
+  delete oldHashes._englishBackfill;
+  delete newHashes._englishBackfill;
+  assert.deepEqual(newHashes, oldHashes);
+  await migrateContent(f.pool, resolve("backend/content-migrations"));
+  assert.deepEqual(await snapshot(f.pool), beforeReplay);
+});
+
+test("one-shot markers include already-filled rows but leave drifted and missing records retryable", async (t) => {
+  const f = await fixture(t);
+  const { seedContentWithReport } = await import("../dist/content/seed.js");
+  const data = {
+    schema: 1,
+    products: [],
+    categories: [],
+    posts: structuredClone(english.posts.slice(0, 2)),
+  };
+  const [filled, drift] = data.posts;
+  data.posts.push({ ...structuredClone(filled), slug: "later-record" });
+  await f.pool.execute(
+    `UPDATE posts SET ${groups.posts.en.map((c) => `${c}='Authored'`).join(",")} WHERE slug=?`,
+    [filled.slug],
+  );
+  await f.pool.execute("UPDATE posts SET title=CONCAT(title,' drift') WHERE slug=?", [drift.slug]);
+  assert.deepEqual(
+    (await seedContentWithReport(f.pool, original, data)).english.posts,
+    counts(0, 1, [drift.slug], ["later-record"]),
+  );
+  await f.pool.execute("UPDATE posts SET title_en='' WHERE slug=?", [filled.slug]);
+  await f.pool.execute("UPDATE posts SET title=? WHERE slug=?", [
+    sources.posts.find((p) => p.slug === drift.slug).fields.title,
+    drift.slug,
+  ]);
+  await f.pool.execute(
+    "INSERT INTO posts(id,slug,title,excerpt,content,seo_title,seo_description,author_id,status,created_at,updated_at,revision) SELECT 'later-record','later-record',title,excerpt,content,seo_title,seo_description,author_id,'draft',created_at,updated_at,1 FROM posts WHERE slug=?",
+    [filled.slug],
+  );
+  assert.deepEqual(
+    (await seedContentWithReport(f.pool, original, data)).english.posts,
+    counts(2, 0, [], [], [filled.slug]),
+  );
+});
+
+test("one-shot marker writes roll back with English updates, and malformed markers fail closed", async (t) => {
+  const f = await fixture(t);
+  const { seedContentWithReport, previewEnglishContent } = await import("../dist/content/seed.js");
+  const before = await snapshot(f.pool),
+    ledger = await history(f.pool);
+  const pool = {
+    async getConnection() {
+      const c = await f.pool.getConnection();
+      return new Proxy(c, {
+        get(target, key) {
+          if (key === "execute")
+            return (sql, args) => {
+              if (/^UPDATE content_schema_migrations/.test(sql))
+                throw Error("injected marker failure");
+              return c.execute(sql, args);
+            };
+          const value = Reflect.get(target, key);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    },
+  };
+  await assert.rejects(seedContentWithReport(pool, original, english), /injected marker failure/);
+  assert.deepEqual(await snapshot(f.pool), before);
+  assert.deepEqual(await history(f.pool), ledger);
+  await f.pool.query(
+    "UPDATE content_schema_migrations SET ddl_hashes=JSON_SET(ddl_hashes,'$._englishBackfill',JSON_OBJECT('schema',99)) WHERE version=6",
+  );
+  const malformed = await history(f.pool);
+  await assert.rejects(previewEnglishContent(f.pool, english), /Invalid English backfill ledger/);
+  await assert.rejects(
+    seedContentWithReport(f.pool, original, english),
+    /Invalid English backfill ledger/,
+  );
+  assert.deepEqual(await snapshot(f.pool), before);
+  assert.deepEqual(await history(f.pool), malformed);
+});
+
+test("concurrent one-shot fills commit a single durable application and preserve later clears", async (t) => {
+  const f = await fixture(t);
+  const { seedContentWithReport } = await import("../dist/content/seed.js");
+  const first = await Promise.all([
+    seedContentWithReport(f.pool, original, english),
+    seedContentWithReport(f.pool, original, english),
+  ]);
+  assert.deepEqual(
+    first.map((r) => r.inserted).sort((a, b) => a - b),
+    [0, 88],
+  );
+  await f.pool.execute("UPDATE posts SET title_en='' WHERE slug=?", [english.posts[0].slug]);
+  const before = await snapshot(f.pool),
+    ledger = await history(f.pool);
+  for (const report of await Promise.all([
+    seedContentWithReport(f.pool, original, english),
+    seedContentWithReport(f.pool, original, english),
+  ]))
+    assert.equal(report.english.posts.alreadyApplied, 1);
+  assert.deepEqual(await snapshot(f.pool), before);
+  assert.deepEqual(await history(f.pool), ledger);
+});
 async function snapshot(pool) {
   return Object.fromEntries(
     await Promise.all(
@@ -232,7 +392,7 @@ test("fresh BiBi seed completes with the frozen pen post skipped and the live-on
   console.log("ENGLISH_FRESH_SEED_OK posts applied=9 drift=1 notFound=1; frozen VI seed unchanged");
 });
 
-test("completed translations remain already-filled after a VI edit, but a partially cleared row skips for drift", async (t) => {
+test("completed translations remain already-filled after a VI edit, and a partially cleared row stays consumed", async (t) => {
   const f = await fixture(t);
   const { seedContentWithReport } = await import("../dist/content/seed.js");
   await seedContentWithReport(f.pool, original, english);
@@ -254,7 +414,7 @@ test("completed translations remain already-filled after a VI edit, but a partia
   const partial = await snapshot(f.pool);
   assert.deepEqual(
     (await seedContentWithReport(f.pool, original, english)).english.posts,
-    counts(0, 10, [slug]),
+    counts(0, 10, [], [], [slug]),
   );
   assert.deepEqual(await snapshot(f.pool), partial);
 });

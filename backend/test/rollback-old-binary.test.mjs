@@ -58,6 +58,43 @@ test(
       f.pool,
       JSON.parse(await readFile(join(baseline, "content-seed.json"), "utf8")),
     );
+    const { seedContentWithReport } = await import("../dist/content/seed.js");
+    const { englishSourceSha } = await import("../dist/content/english-data.js");
+    const [[source]] = await f.pool.query("SELECT * FROM posts ORDER BY slug LIMIT 1");
+    await seedContentWithReport(
+      f.pool,
+      JSON.parse(await readFile(join(baseline, "content-seed.json"), "utf8")),
+      {
+        schema: 1,
+        products: [],
+        categories: [],
+        posts: [
+          {
+            slug: source.slug,
+            sourceSha256: englishSourceSha(
+              "post",
+              ["title", "excerpt", "content", "seo_title", "seo_description"].map((key) =>
+                String(source[key] ?? ""),
+              ),
+            ),
+            fields: {
+              titleEn: "Rollback compatibility",
+              excerptEn: "",
+              contentEn: JSON.stringify({
+                format: "html-v1",
+                html: "<p>Preserved English content.</p>",
+              }),
+              seoTitleEn: "",
+              seoDescriptionEn: "",
+            },
+          },
+        ],
+      },
+    );
+    assert.equal(
+      (await current.contentSchemaStatus(f.pool, join(root, "backend/content-migrations"))).state,
+      "complete",
+    );
     const status = await old.contentSchemaStatus(f.pool, join(baseline, "content-migrations"));
     assert.equal(status.state, "complete");
     assert.equal(status.version, 8);

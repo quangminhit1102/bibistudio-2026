@@ -536,6 +536,28 @@ test("content preparation reports exact seed counts and aborts on a failed seed"
     log: (value) => logs.push(value),
   });
   assert.deepEqual(logs, [{ event: "content-english-backfill", releaseId: undefined, english }]);
+  const payload = JSON.parse(
+    await readFile(join(f.dir, "backend/content-translations.en.json"), "utf8"),
+  );
+  const consumed = Object.fromEntries(
+    Object.entries(payload)
+      .filter(([key]) => key !== "schema")
+      .map(([key, records]) => [
+        key,
+        {
+          ...count(0),
+          alreadyApplied: records.length,
+          alreadyAppliedSlugs: records.map((record) => record.slug),
+        },
+      ]),
+  );
+  await lifecycle.prepareContent({}, null, f, {
+    backupReceipt,
+    run: async (...args) =>
+      args[2] === "content-seed" ? { ok: true, inserted: 0, english: consumed } : run(...args),
+    log: (value) => logs.push(value),
+  });
+  assert.deepEqual(logs.at(-1).english, consumed);
   for (const invalid of [
     {},
     { ...english, products: { ...count(73) } },
@@ -543,6 +565,16 @@ test("content preparation reports exact seed counts and aborts on a failed seed"
     { ...english, products: { ...count(0), applied: -1 } },
     { ...english, products: { ...count(0), applied: 0.5 } },
     { ...english, products: { ...count(0), alreadyFilled: "1" } },
+    { ...english, products: { ...count(0), alreadyApplied: -1 } },
+    { ...english, products: { ...count(0), alreadyApplied: 74, alreadyAppliedSlugs: [] } },
+    {
+      ...english,
+      products: {
+        ...count(0),
+        alreadyApplied: 74,
+        alreadyAppliedSlugs: Array(74).fill("duplicate"),
+      },
+    },
     { ...english, posts: { ...count(0), skippedForDrift: 1 } },
     { ...english, categories: { ...count(0), notFoundSlugs: null } },
   ]) {
