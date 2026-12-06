@@ -1,4 +1,7 @@
 {
+  "hero.previous": "Trang chiếu trước",
+  "hero.next": "Trang chiếu tiếp theo",
+  "hero.chooseSlide": "Chọn trang chiếu {number}",
   "nav.home": "Trang chủ",
   "nav.products": "Sản phẩm",
   "nav.collections": "Bộ sưu tập",

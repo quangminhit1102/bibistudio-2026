@@ -1,0 +1,76 @@
+import type { ReactNode } from "react";
+import type { HeroSettings } from "./types";
+export interface HeroLayoutProps {
+  copy: ReactNode;
+  media: ReactNode;
+  settings: HeroSettings;
+}
+const horizontal = {
+    left: "text-left items-start",
+    center: "text-center items-center",
+    right: "text-right items-end",
+  },
+  vertical = { top: "justify-start", center: "justify-center", bottom: "justify-end" };
+function Copy({ copy, settings, className = "" }: HeroLayoutProps & { className?: string }) {
+  return (
+    <div
+      data-hero-slot="copy"
+      className={`flex flex-col gap-6 p-6 sm:p-10 lg:p-14 ${horizontal[settings.alignH]} ${vertical[settings.alignV]} ${className}`}
+    >
+      {copy}
+    </div>
+  );
+}
+function Media({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div data-hero-slot="media" className={`relative min-w-0 overflow-hidden ${className}`}>
+      {children}
+    </div>
+  );
+}
+export function SplitHero(props: HeroLayoutProps) {
+  return (
+    <div data-hero-layout="split" className="grid lg:grid-cols-2">
+      <Copy {...props} />
+      <Media>{props.media}</Media>
+    </div>
+  );
+}
+export function FullwidthHero(props: HeroLayoutProps) {
+  return (
+    <div
+      data-hero-layout="fullwidth"
+      className="relative isolate grid min-h-[clamp(18rem,45vw,42rem)] bg-foreground text-background"
+    >
+      <Media className="absolute inset-0 -z-10">{props.media}</Media>
+      <Copy {...props} className="bg-black/40" />
+    </div>
+  );
+}
+export function CenterHero(props: HeroLayoutProps) {
+  return (
+    <div data-hero-layout="center" className="mx-auto flex max-w-7xl flex-col">
+      <Copy {...props} className="mx-auto w-full max-w-4xl" />
+      <Media className="mx-auto w-full max-w-6xl">{props.media}</Media>
+    </div>
+  );
+}
+export function ShowcaseHero(props: HeroLayoutProps) {
+  return (
+    <div
+      data-hero-layout="showcase"
+      className="grid items-center gap-8 bg-muted p-6 lg:grid-cols-[3fr_4fr] lg:p-12"
+    >
+      <Copy {...props} />
+      <Media className="rotate-2 scale-95 rounded-xl shadow-xl">{props.media}</Media>
+    </div>
+  );
+}
+export function EditorialHero(props: HeroLayoutProps) {
+  return (
+    <div data-hero-layout="editorial" className="grid border-y border-border lg:grid-cols-12">
+      <Copy {...props} className="lg:col-span-7" />
+      <Media className="border-border lg:col-span-5 lg:border-l">{props.media}</Media>
+    </div>
+  );
+}

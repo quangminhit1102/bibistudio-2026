@@ -52,8 +52,19 @@ const placeholders = (value: string) =>
 
 describe("completed site dictionaries", () => {
   it("assigns every one of the 253 original keys to exactly one reviewed batch", () => {
-    const { "blog.inVietnamese": fallbackLabel, ...original } = vi;
+    const {
+      "blog.inVietnamese": fallbackLabel,
+      "hero.previous": previous,
+      "hero.next": next,
+      "hero.chooseSlide": chooseSlide,
+      ...original
+    } = vi;
     expect(fallbackLabel).toBe("Bằng tiếng Việt");
+    expect([previous, next, chooseSlide]).toEqual([
+      "Trang chiếu trước",
+      "Trang chiếu tiếp theo",
+      "Chọn trang chiếu {number}",
+    ]);
     const keys = Object.keys(original);
     expect(keys).toHaveLength(253);
     const owned = groups.map((group) =>

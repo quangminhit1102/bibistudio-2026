@@ -1,0 +1,210 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
+import { HeroSliderBlock } from "../../src/components/hero/hero-slider-block";
+import { heroDefaults, localizeHeroSlide } from "../../src/components/hero/hero-content";
+import { heroHref } from "../../src/components/hero/hero-links";
+import type { PublicHeroBlock, PublicHeroSlide } from "../../backend/src/homepage/contracts";
+
+export const slide = (id = "a"): PublicHeroSlide => ({
+  id,
+  blockId: "home",
+  title: "Tiêu đề",
+  titleEn: " English title ",
+  subtitle: "Phụ đề",
+  subtitleEn: " ",
+  description: "Mô tả",
+  descriptionEn: "English description",
+  primaryText: "Xem",
+  primaryTextEn: " ",
+  primaryUrl: "https://example.org/products",
+  secondaryText: "More",
+  secondaryTextEn: "Read",
+  secondaryUrl: "#more",
+  imageDesktop: "/a.webp",
+  imageTablet: null,
+  imageMobile: null,
+  desktop: { url: "/" + id + ".webp", width: 1920, height: 900, mime: "image/webp" },
+  tablet: null,
+  mobile: null,
+  alt: "Ảnh",
+  altEn: " ",
+  imageTitle: "Tiêu đề ảnh",
+  imageTitleEn: "Title",
+  trackingKey: "test",
+  focalX: 25,
+  focalY: 75,
+  position: 0,
+  active: true,
+  publishAt: null,
+  expireAt: null,
+  revision: 1,
+  archivedAt: null,
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+});
+export const block = (settings: Partial<PublicHeroBlock["settings"]> = {}): PublicHeroBlock => ({
+  id: "home",
+  pageKey: "/",
+  blockType: "hero_slider",
+  position: 0,
+  enabled: true,
+  settings: { ...heroDefaults, autoplay: false, ...settings },
+  revision: 1,
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+  slides: [slide(), slide("b")],
+});
+const i18n = createInstance();
+await i18n.init({
+  lng: "en",
+  keySeparator: false,
+  resources: {
+    en: {
+      translation: {
+        "hero.previous": "Previous slide",
+        "hero.next": "Next slide",
+        "hero.chooseSlide": "Choose slide {number}",
+      },
+    },
+  },
+  interpolation: { prefix: "{", suffix: "}", escapeValue: false },
+});
+let reduced = false;
+beforeEach(() => {
+  reduced = false;
+  vi.stubGlobal("fetch", vi.fn());
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: reduced, addEventListener: () => {}, removeEventListener: () => {} })),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const view = (b = block(), event?: Parameters<typeof HeroSliderBlock>[0]["onHeroEvent"]) =>
+  render(
+    <I18nextProvider i18n={i18n}>
+      <HeroSliderBlock block={b} locale="en" onHeroEvent={event} />
+    </I18nextProvider>,
+  );
+it.each(["split", "fullwidth", "center", "showcase", "editorial"] as const)(
+  "renders the distinct %s structure, one safe heading and only active text",
+  (layout) => {
+    const { container } = view(block({ layout }));
+    expect(container.querySelector("[data-hero-layout]")).toHaveAttribute(
+      "data-hero-layout",
+      layout,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("English title");
+    expect(container.querySelector('[data-hero-slot="copy"]')).toBeTruthy();
+    expect(container.querySelector('[data-hero-slot="media"]')).toBeTruthy();
+    expect(container.querySelector("[data-hero-layout]")).toHaveClass(
+      layout === "split"
+        ? "lg:grid-cols-2"
+        : layout === "fullwidth"
+          ? "isolate"
+          : layout === "center"
+            ? "flex-col"
+            : layout === "showcase"
+              ? "bg-muted"
+              : "lg:grid-cols-12",
+    );
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+  },
+);
+it("localizes fields independently without mutating raw translations; VI fallback does not cover English controls", () => {
+  const raw = slide(),
+    localized = localizeHeroSlide(raw, "en");
+  expect(localized.title).toBe("English title");
+  expect(localized.subtitle).toBe("Phụ đề");
+  expect(localized.languages.subtitle).toBe("vi");
+  expect(raw.subtitleEn).toBe(" ");
+  view();
+  expect(screen.getByText("Phụ đề")).toHaveAttribute("lang", "vi");
+  expect(screen.getByRole("button", { name: "Next slide" }).closest('[lang="vi"]')).toBeNull();
+  expect(screen.getByText("English description").closest('[lang="vi"]')).toBeNull();
+});
+it("controls respect visibility and emit one impression/click hook without network side effects", () => {
+  const event = vi.fn(),
+    { container, rerender } = view(block(), event);
+  expect(event).toHaveBeenCalledWith({
+    type: "impression",
+    blockId: "home",
+    slideId: "a",
+    trackingKey: "test",
+  });
+  const link = screen.getByRole("link", { name: "Xem" });
+  link.addEventListener("click", (event) => event.preventDefault());
+  fireEvent.click(link);
+  expect(event.mock.calls.filter(([e]) => e.type === "click")).toEqual([
+    [{ type: "click", blockId: "home", slideId: "a", trackingKey: "test", cta: "primary" }],
+  ]);
+  expect(container.querySelector('[data-hero-slide-id="a"]')).toHaveAttribute(
+    "data-tracking-key",
+    "test",
+  );
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+  rerender(
+    <I18nextProvider i18n={i18n}>
+      <HeroSliderBlock block={block({ arrows: false, dots: false })} locale="en" />
+    </I18nextProvider>,
+  );
+  expect(screen.queryByRole("button")).toBeNull();
+});
+it.each(["fade", "slide", "zoom", "parallax"] as const)(
+  "wires %s to bounded effect classes, with reduced-motion override",
+  (effect) => {
+    const { container, unmount } = view(block({ effect }));
+    expect(container.querySelector("[data-hero-effect]")).toHaveAttribute(
+      "data-hero-effect",
+      effect,
+    );
+    expect(container.querySelector("[data-hero-effect]")).toHaveClass("animate-in");
+    unmount();
+    reduced = true;
+    const next = view(block({ effect }));
+    expect(next.container.querySelector("[data-hero-effect]")).toHaveAttribute(
+      "data-hero-effect",
+      "none",
+    );
+    expect(next.container.querySelector("[data-hero-effect]")).not.toHaveClass("animate-in");
+  },
+);
+it.each(["left", "center", "right"] as const)(
+  "supports horizontal %s and all vertical alignments",
+  (alignH) => {
+    for (const alignV of ["top", "center", "bottom"] as const) {
+      const v = view(block({ alignH, alignV }));
+      expect(v.container.querySelector('[data-hero-slot="copy"]')).toHaveClass(
+        { left: "text-left", center: "text-center", right: "text-right" }[alignH],
+        { top: "justify-start", center: "justify-center", bottom: "justify-end" }[alignV],
+      );
+      v.unmount();
+    }
+  },
+);
+it("ignores disabled/empty blocks and renders text as text, not HTML", () => {
+  const b = block();
+  b.slides[0].titleEn = "<img src=x onerror=alert(1)>";
+  const v = view(b);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "<img src=x onerror=alert(1)>",
+  );
+  expect(v.container.querySelectorAll("img")).toHaveLength(1);
+  v.unmount();
+  expect(view({ ...block(), slides: [] }).container).toBeEmptyDOMElement();
+  expect(view({ ...block(), enabled: false }).container).toBeEmptyDOMElement();
+});
+it("maps internal locale URLs once, retaining query/hash and external/fragment destinations", () => {
+  const config = { defaultLocale: "vi", locales: ["vi", "en"] };
+  expect(heroHref("/products?q=x#y", "en", config)).toBe("/en/products?q=x#y");
+  expect(heroHref("/en/products", "en", config)).toBe("/en/products");
+  expect(heroHref("/en/products", "vi", config)).toBe("/products");
+  expect(heroHref("#more", "en", config)).toBe("#more");
+  expect(heroHref("https://example.com/a?q=x", "en", config)).toBe("https://example.com/a?q=x");
+  expect(heroHref("javascript:alert(1)", "en", config)).toBe("");
+});

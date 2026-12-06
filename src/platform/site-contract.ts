@@ -405,6 +405,9 @@ export const foundationMessageKeys = [
 
 /** Every text the public interface asks its site for. `{name}` marks a value filled in by the caller. */
 export const messageKeys = [
+  "hero.previous",
+  "hero.next",
+  "hero.chooseSlide",
   ...foundationMessageKeys,
   "language.vietnamese",
   "language.english",
