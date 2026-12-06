@@ -70,17 +70,20 @@ function formatDate(iso: string, locale: string) {
 
 const proseClasses = "article-body";
 
-function Toc({ toc }: { toc: TocItem[] }) {
+function Toc({ toc, contentLocale }: { toc: TocItem[]; contentLocale: string }) {
   const t = useSiteTranslation();
+  const { language } = useSiteI18n();
+  const fallback = contentLocale !== language;
   return (
     <nav
+      lang={fallback ? language : undefined}
       aria-label={t("blog.toc")}
       className="mb-10 rounded-sm border border-border bg-secondary/40 px-5 py-5"
     >
       <h2 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
         {t("blog.toc")}
       </h2>
-      <ol className="mt-3 space-y-1.5">
+      <ol lang={fallback ? contentLocale : undefined} className="mt-3 space-y-1.5">
         {toc.map((item) => (
           <li key={item.id} className={item.level === 3 ? "pl-4" : ""}>
             <a
@@ -110,6 +113,8 @@ function PostContent() {
   const t = useSiteTranslation();
   const { language } = useSiteI18n();
   const { post }: { post: PostView } = Route.useLoaderData();
+  const fallbackLanguage = post.contentLocale !== language ? post.contentLocale : undefined;
+  const chromeLanguage = fallbackLanguage ? language : undefined;
 
   const article = useMemo(
     () =>
@@ -139,7 +144,7 @@ function PostContent() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main lang={post.contentLocale !== language ? post.contentLocale : undefined}>
+      <main lang={fallbackLanguage}>
         {/* Cover image full-width */}
         <div className="relative w-full overflow-hidden bg-secondary">
           <div className="mx-auto max-w-[1400px]">
@@ -160,7 +165,7 @@ function PostContent() {
         </div>
 
         {/* Article header */}
-        <section className="mx-auto max-w-[880px] px-4 pt-10 pb-2 md:pt-14">
+        <section lang={chromeLanguage} className="mx-auto max-w-[880px] px-4 pt-10 pb-2 md:pt-14">
           <SimpleBreadcrumb
             crumbs={[
               { label: t("nav.home"), to: "/" },
@@ -171,13 +176,24 @@ function PostContent() {
           <span className="mt-6 inline-block rounded-full bg-secondary px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-foreground">
             {post.category}
           </span>
-          <h1 className="mt-4 text-[26px] font-semibold leading-[1.25] tracking-tight text-foreground md:text-[34px]">
+          <h1
+            lang={fallbackLanguage}
+            className="mt-4 text-[26px] font-semibold leading-[1.25] tracking-tight text-foreground md:text-[34px]"
+          >
             {post.title}
           </h1>
           {post.excerpt && (
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{post.excerpt}</p>
+            <p
+              lang={fallbackLanguage}
+              className="mt-3 text-[15px] leading-relaxed text-muted-foreground"
+            >
+              {post.excerpt}
+            </p>
           )}
-          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+          <div
+            lang={fallbackLanguage}
+            className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground"
+          >
             <span className="font-medium text-foreground">{post.author}</span>
             {post.date && (
               <>
@@ -196,7 +212,7 @@ function PostContent() {
 
         {/* Content body */}
         <article className="mx-auto max-w-[880px] px-4 py-10 md:py-14">
-          {toc.length > 2 && <Toc toc={toc} />}
+          {toc.length > 2 && <Toc toc={toc} contentLocale={post.contentLocale} />}
           {article ? (
             <div className={proseClasses} dangerouslySetInnerHTML={{ __html: article.html }} />
           ) : (
@@ -259,7 +275,10 @@ function PostContent() {
           )}
 
           {/* Tags / share */}
-          <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
+          <div
+            lang={chromeLanguage}
+            className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6"
+          >
             <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
               <span>{t("blog.topic")}</span>
               <span className="rounded-full border border-border px-3 py-1 text-foreground">

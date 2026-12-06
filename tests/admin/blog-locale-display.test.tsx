@@ -13,6 +13,13 @@ vi.mock("@/platform/site", async (original) => {
   return { ...actual, site: { ...actual.site, locales: ["vi", "en"] } };
 });
 const envelope = (html: string) => JSON.stringify({ format: "html-v1", html });
+const englishChrome = {
+  "nav.home": "Home",
+  "nav.journal": "Journal",
+  "blog.toc": "On this page",
+  "blog.topic": "Topic:",
+  "blog.back": "Back to journal",
+} as const;
 const englishHtml =
   '<h2>A story from Vietnam</h2><p>English paragraph.</p><h3>Small traditions</h3><ul><li>Thoughtful gifts</li></ul><h2>Shared stories</h2><table><tbody><tr><td>Memories</td></tr></tbody></table><blockquote>Keep a little wonder.</blockquote><p><a href="#shared-stories-2">Jump</a><a href="/about?ref=story#craft">About</a><a href="https://example.test/story" target="_blank">External</a><a href="javascript:alert(1)">Unsafe</a></p><img data-media-id="00000000-0000-4000-8000-000000000001" alt="Paper craft"><script>bad()</script>';
 const post = (slug = "translated", ready = true): api.PublicPostShape => ({
@@ -70,6 +77,7 @@ async function mount(href: string) {
   const cache = createLocaleCache(async (locale) => ({
     ...base,
     "blog.inVietnamese": locale === "en" ? "In Vietnamese" : "Bằng tiếng Việt",
+    ...(locale === "en" ? englishChrome : {}),
   }));
   const router = getRouter({
     localeCache: cache,
@@ -132,9 +140,15 @@ it.each([
   ["/blog/translated", "translated", undefined],
   ["/blog/fallback", "fallback", undefined],
 ])(
-  "uses inherited language or tags the entire fallback article at %s",
+  "scopes article content and chrome languages without redundant attributes at %s",
   async (path, slug, language) => {
-    const value = { ...post(slug, slug === "translated"), cover_url: "/cover.jpg" };
+    const value = {
+      ...post(slug, slug === "translated"),
+      cover_url: "/cover.jpg",
+      content: envelope(
+        "<h2>Phần một</h2><p>Nội dung tiếng Việt.</p><h2>Phần hai</h2><h2>Phần ba</h2>",
+      ),
+    };
     vi.mocked(api.findPublicPost).mockResolvedValue({ status: "found", value });
     const { main, view } = await mount(path!);
     const english = path!.startsWith("/en/");
@@ -145,9 +159,26 @@ it.each([
     if (language) expect(wrapper).toHaveAttribute("lang", language);
     else expect(wrapper).not.toHaveAttribute("lang");
     const languageElement = language ? wrapper : document.documentElement;
-    expect(heading.closest("[lang]")).toBe(languageElement);
+    expect(heading.closest("[lang]")).toHaveAttribute("lang", english && !language ? "en" : "vi");
     expect(main().getByRole("img", { name: title }).closest("[lang]")).toBe(languageElement);
     expect(view.container.querySelector(".article-body")?.closest("[lang]")).toBe(languageElement);
+    const defaultMessages = await loadLocaleResources(site.defaultLocale);
+    for (const key of Object.keys(englishChrome) as (keyof typeof englishChrome)[]) {
+      const text = english ? englishChrome[key] : defaultMessages[key];
+      for (const element of main().getAllByText(text))
+        expect(element.closest("[lang]")).toHaveAttribute("lang", english ? "en" : "vi");
+    }
+    for (const element of main().getAllByText(english ? "Inspiration" : "Cảm hứng"))
+      expect(element.closest("[lang]")).toHaveAttribute("lang", english ? "en" : "vi");
+    const toc = main().getByRole("navigation", {
+      name: english ? "On this page" : defaultMessages["blog.toc"],
+    });
+    expect(toc.closest("[lang]")).toHaveAttribute("lang", english ? "en" : "vi");
+    expect(within(toc).getAllByRole("link")[0].closest("[lang]")).toHaveAttribute(
+      "lang",
+      english && !language ? "en" : "vi",
+    );
+    if (!language) expect(wrapper.querySelectorAll("[lang]")).toHaveLength(0);
   },
 );
 
