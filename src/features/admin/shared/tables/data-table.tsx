@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode, type HTMLAttributes } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -45,6 +45,7 @@ export function DataTable<T extends { id: string }>({
   selectable = true,
   mobileRow,
   pageSizes = [10, 20, 50, 100],
+  rowProps,
 }: {
   columns: ColumnDef<T, unknown>[];
   result: ListResult<T>;
@@ -60,6 +61,7 @@ export function DataTable<T extends { id: string }>({
   selectable?: boolean;
   mobileRow?: (row: T) => ReactNode;
   pageSizes?: number[];
+  rowProps?: (row: T) => HTMLAttributes<HTMLTableRowElement>;
 }) {
   const [localSelection, setLocalSelection] = useState<RowSelectionState>({});
   const [showColumns, setShowColumns] = useState(false);
@@ -261,7 +263,7 @@ export function DataTable<T extends { id: string }>({
             </thead>
             <tbody>
               {table.getRowModel().rows.map((row) => (
-                <tr key={row.id} data-selected={row.getIsSelected()}>
+                <tr key={row.id} data-selected={row.getIsSelected()} {...rowProps?.(row.original)}>
                   {selectable && (
                     <td className="a-select-cell">
                       <input

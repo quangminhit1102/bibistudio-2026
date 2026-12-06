@@ -5,6 +5,7 @@ import {
   disabledAdminPath,
   moduleEnabled,
   moduleForAdminPath,
+  resourceEnabled,
 } from "../../src/features/admin/modules";
 import { buildNavigation } from "../../src/features/admin/shell/navigation";
 import blankSite from "../fixtures/site-blank/site.config";
@@ -17,6 +18,40 @@ const paths = (enabled: string[]) =>
 const every = adminModules.flatMap((module) => (module.id === "core" ? [] : [module.id]));
 
 describe("admin modules", () => {
+  it("homepage-only principals see both homepage items while content-only principals do not", async () => {
+    const { canAccessAdminPath, filterNavigation } =
+      await import("../../src/features/admin/shell/navigation");
+    const principal = (permissions: string[]) =>
+      ({
+        kind: "http" as const,
+        userId: "u",
+        principal: { id: "u", permissions, fullAccess: false },
+      }) as import("../../src/features/admin/services/contracts").DemoSession;
+    const home = principal(["homepage.view"]),
+      content = principal(["post.view"]);
+    expect(
+      filterNavigation(home)
+        .flatMap((group) => group.items)
+        .map((item) => item.label),
+    ).toEqual(["Hero Slider", "Bố cục Hero"]);
+    for (const path of ["/admin/homepage/hero", "/admin/homepage/hero/layout"]) {
+      expect(canAccessAdminPath(home, path)).toBe(true);
+      expect(canAccessAdminPath(content, path)).toBe(false);
+    }
+  });
+  it("associates homepage permissions and both menu paths with the content module without a new site module", () => {
+    expect(moduleForAdminPath("/admin/homepage/hero")).toBe("content");
+    expect(moduleForAdminPath("/admin/homepage/hero/layout")).toBe("content");
+    expect(resourceEnabled("homepage", new Set())).toBe(false);
+    expect(resourceEnabled("homepage", new Set(["content"]))).toBe(true);
+    const entries = buildNavigation(new Set(["content"]))
+      .flatMap((group) => group.items)
+      .filter((item) => item.resource === "homepage");
+    expect(entries.map((item) => [item.label, item.path])).toEqual([
+      ["Hero Slider", "/admin/homepage/hero"],
+      ["Bố cục Hero", "/admin/homepage/hero/layout"],
+    ]);
+  });
   it("builds today's menu, in order, when every module is on", () => {
     expect(paths(every)).toEqual([
       ["overview", "dashboard", "analytics/visitors"],
@@ -29,7 +64,15 @@ describe("admin modules", () => {
         "products/inventory",
       ],
       ["business", "customers", "sales/slips", "sales/reports"],
-      ["content", "content/posts", "content/posts/create", "content/categories", "content/media"],
+      [
+        "content",
+        "homepage/hero",
+        "homepage/hero/layout",
+        "content/posts",
+        "content/posts/create",
+        "content/categories",
+        "content/media",
+      ],
       [
         "management",
         "accounts/users",
@@ -54,7 +97,15 @@ describe("admin modules", () => {
   it("builds only the listed modules, and always the dashboard and own preferences", () => {
     expect(paths(["content", "accounts"])).toEqual([
       ["overview", "dashboard"],
-      ["content", "content/posts", "content/posts/create", "content/categories", "content/media"],
+      [
+        "content",
+        "homepage/hero",
+        "homepage/hero/layout",
+        "content/posts",
+        "content/posts/create",
+        "content/categories",
+        "content/media",
+      ],
       [
         "management",
         "accounts/users",
@@ -112,6 +163,23 @@ describe("admin modules", () => {
 });
 
 describe("a module that is off", () => {
+  it("turning content off disables homepage permissions and addresses even for full-access users", async () => {
+    vi.resetModules();
+    vi.doMock("@/platform/site", async (original) => {
+      const real = await original<typeof import("@/platform/site")>();
+      return { ...real, site: { ...real.site, admin: { ...real.site.admin, modules: [] } } };
+    });
+    try {
+      const { can } = await import("../../src/features/admin/accounts/permissions");
+      const { canAccessAdminPath } = await import("../../src/features/admin/shell/navigation");
+      const session = { userId: "u", roleId: "super-admin" };
+      expect(can(session, "homepage", "view")).toBe(false);
+      expect(canAccessAdminPath(session, "/admin/homepage/hero")).toBe(false);
+    } finally {
+      vi.doUnmock("@/platform/site");
+      vi.resetModules();
+    }
+  });
   it("is refused by can() and by canAccessAdminPath, whatever the role allows", async () => {
     vi.resetModules();
     vi.doMock("@/platform/site", async (original) => {

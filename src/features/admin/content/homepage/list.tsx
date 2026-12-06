@@ -1,0 +1,457 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import type { HeroSlideDto, HeroStatus } from "../../../../../backend/src/homepage/contracts";
+import { AdminHttpError } from "@/lib/admin-http";
+import { can } from "../../accounts/permissions";
+import { useAdmin } from "../../services/context";
+import type { DemoSession, ListResult } from "../../services/contracts";
+import { DataTable, type TableState } from "../../shared/tables/data-table";
+import { Button, PageTitle, ConfirmDialog } from "../../shared/ui/primitives";
+import {
+  createHomepageClient,
+  HOME_HERO_BLOCK_ID,
+  type HomepageClient,
+  type SlideQuery,
+  type BulkAction,
+} from "./service";
+const labels: Record<HeroStatus | "all", string> = {
+  all: "Tất cả",
+  active: "Đang hoạt động",
+  inactive: "Đã tắt",
+  scheduled: "Đã lên lịch",
+  expired: "Đã hết hạn",
+  archived: "Đã lưu trữ",
+};
+function status(row: HeroSlideDto): HeroStatus {
+  if (row.archivedAt) return "archived";
+  if (!row.active) return "inactive";
+  const now = Date.now();
+  if (row.expireAt && Date.parse(row.expireAt) <= now) return "expired";
+  if (row.publishAt && Date.parse(row.publishAt) > now) return "scheduled";
+  return "active";
+}
+const date = (value: string | null) =>
+  value ? new Date(value).toLocaleString("vi-VN") : "Chưa đặt";
+const initial: TableState = {
+  page: 1,
+  pageSize: 20,
+  search: "",
+  filters: { status: "all" },
+  sort: { field: "position", direction: "asc" },
+};
+function OrderInput({
+  title,
+  value,
+  disabled,
+  total,
+  onCommit,
+}: {
+  title: string;
+  value: string;
+  disabled: boolean;
+  total: number;
+  onCommit: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <input
+      aria-label={"Vị trí " + title}
+      type="number"
+      min={1}
+      max={total}
+      disabled={disabled}
+      value={draft}
+      style={{ width: 72 }}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => onCommit(draft)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          onCommit(draft);
+        }
+      }}
+    />
+  );
+}
+export function HeroList({
+  client,
+  session,
+}: {
+  client: HomepageClient | null;
+  session: DemoSession | null;
+}) {
+  const [state, setState] = useState(initial),
+    [result, setResult] = useState<ListResult<HeroSlideDto>>({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    }),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState<unknown>(),
+    [reload, setReload] = useState(0),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null),
+    [selection, setSelection] = useState<Record<string, boolean>>({}),
+    [drafts, setDrafts] = useState<Record<string, string>>({}),
+    [confirm, setConfirm] = useState<{ title: string; run: () => Promise<void> } | null>(null);
+  const saving = useRef(false),
+    dragging = useRef(""),
+    mounted = useRef(true),
+    view = can(session, "homepage", "view"),
+    update = can(session, "homepage", "update"),
+    create = can(session, "homepage", "create"),
+    remove = can(session, "homepage", "delete");
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!view || !client) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError(undefined);
+    client
+      .listSlides(
+        {
+          blockId: HOME_HERO_BLOCK_ID,
+          page: state.page,
+          pageSize: state.pageSize,
+          search: state.search,
+          status: state.filters.status as SlideQuery["status"],
+          sort: state.sort as SlideQuery["sort"],
+        },
+        controller.signal,
+      )
+      .then(
+        (data) => {
+          if (!controller.signal.aborted) setResult(data);
+        },
+        (e) => {
+          if (!controller.signal.aborted) setError(e);
+        },
+      )
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [client, view, session, state, reload]);
+  const change = (next: TableState) => {
+    if (saving.current) return;
+    setState(next);
+    setSelection({});
+  };
+  const refresh = () => {
+    if (saving.current) return;
+    setDrafts({});
+    setSelection({});
+    setNotice(null);
+    setReload((n) => n + 1);
+  };
+  async function run(action: () => Promise<string | void>) {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const message = await action();
+      if (mounted.current) {
+        setDrafts({});
+        setSelection({});
+        setNotice({ text: message || "Đã lưu thay đổi.", error: false });
+        setReload((n) => n + 1);
+      }
+    } catch (e) {
+      if (mounted.current)
+        setNotice({
+          text:
+            e instanceof AdminHttpError && e.status === 409
+              ? "Dữ liệu đã thay đổi. Thao tác chưa được lưu; vui lòng tải lại và thử lại."
+              : e instanceof Error
+                ? e.message
+                : "Không thể lưu thay đổi.",
+          error: true,
+        });
+    } finally {
+      saving.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+  function move(id: string, destination: { position: number } | { targetId: string }) {
+    if (!client || !update || saving.current) return;
+    void run(async () => {
+      const snapshot = await client.listAllSlideIds(HOME_HERO_BLOCK_ID),
+        ids = [...snapshot.ids],
+        from = ids.indexOf(id),
+        to = "position" in destination ? destination.position : ids.indexOf(destination.targetId);
+      if (from < 0 || !Number.isInteger(to) || to < 0 || to >= ids.length)
+        throw new Error("Vị trí không hợp lệ. Vui lòng tải lại.");
+      ids.splice(from, 1);
+      ids.splice(to, 0, id);
+      const positions = new Map(ids.map((value, index) => [value, index]));
+      if (mounted.current)
+        setResult((current) => ({
+          ...current,
+          items: current.items
+            .map((row) => ({ ...row, position: positions.get(row.id) ?? row.position }))
+            .sort((a, b) =>
+              state.sort?.field === "position"
+                ? (a.position - b.position) * (state.sort.direction === "desc" ? -1 : 1)
+                : 0,
+            ),
+        }));
+      await client.reorderSlides({
+        blockId: HOME_HERO_BLOCK_ID,
+        revision: snapshot.blockRevision,
+        ids,
+      });
+    });
+  }
+  function manual(row: HeroSlideDto, value: string) {
+    if (value === String(row.position + 1)) return;
+    setDrafts((current) => ({ ...current, [row.id]: value }));
+    move(row.id, { position: Number(value) - 1 });
+  }
+  async function bulk(action: BulkAction) {
+    if (!client) return;
+    await run(async () => {
+      const records = result.items
+        .filter((row) => selection[row.id])
+        .map(({ id, revision }) => ({ id, revision }));
+      if (!records.length) return;
+      const response = await client.bulkSlides(action, records);
+      const text = `${response.updated} thành công; ${response.failures.length} thất bại.${response.failures.map((f) => " " + f.message).join("")}`;
+      if (response.failures.length) {
+        if (mounted.current) {
+          setSelection(Object.fromEntries(response.failures.map((f) => [f.id, true])));
+          setReload((n) => n + 1);
+        }
+        throw new Error(text);
+      }
+      return text;
+    });
+  }
+  const columns: ColumnDef<HeroSlideDto, unknown>[] = [
+    {
+      id: "image",
+      header: "Ảnh",
+      enableSorting: false,
+      cell: ({ row: { original: row } }) => {
+        const src = /^\/(?!\/)/.test(row.imageDesktop)
+          ? row.imageDesktop
+          : /^[a-f\d-]{36}$/i.test(row.imageDesktop)
+            ? "/api/media/" + row.imageDesktop
+            : null;
+        return src ? (
+          <img src={src} alt={row.title} width={96} height={54} style={{ objectFit: "cover" }} />
+        ) : (
+          "Chưa có ảnh"
+        );
+      },
+    },
+    { accessorKey: "title", header: "Tiêu đề" },
+    { id: "status", header: "Trạng thái", cell: ({ row }) => labels[status(row.original)] },
+    {
+      accessorKey: "publishAt",
+      header: "Xuất bản",
+      cell: ({ row }) => date(row.original.publishAt),
+    },
+    { accessorKey: "expireAt", header: "Hết hạn", cell: ({ row }) => date(row.original.expireAt) },
+    {
+      accessorKey: "position",
+      header: "Thứ tự",
+      cell: ({ row: { original: row } }) => (
+        <div className="a-actions">
+          <Button
+            disabled={!update || busy || row.position <= 0}
+            aria-label={"Lên " + row.title}
+            onClick={() => move(row.id, { position: row.position - 1 })}
+          >
+            ↑
+          </Button>
+          <OrderInput
+            title={row.title}
+            total={result.total}
+            disabled={!update || busy}
+            value={drafts[row.id] ?? String(row.position + 1)}
+            onCommit={(value) => manual(row, value)}
+          />
+          <Button
+            disabled={!update || busy || row.position >= result.total - 1}
+            aria-label={"Xuống " + row.title}
+            onClick={() => move(row.id, { position: row.position + 1 })}
+          >
+            ↓
+          </Button>
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: "Thao tác",
+      enableSorting: false,
+      cell: ({ row: { original: row } }) => (
+        <div className="a-actions">
+          <Button
+            disabled={!create || busy}
+            aria-label={"Nhân bản " + row.title}
+            onClick={() =>
+              void run(async () => {
+                await client!.duplicateSlide(row.id, row.revision);
+              })
+            }
+          >
+            Nhân bản
+          </Button>
+          <Button
+            disabled={!update || busy}
+            aria-label={(row.archivedAt ? "Khôi phục " : "Lưu trữ ") + row.title}
+            onClick={() =>
+              void run(async () => {
+                await (row.archivedAt ? client!.restoreSlide : client!.archiveSlide)(
+                  row.id,
+                  row.revision,
+                );
+              })
+            }
+          >
+            {row.archivedAt ? "Khôi phục" : "Lưu trữ"}
+          </Button>
+          <Button
+            disabled={!remove || busy}
+            aria-label={"Xóa " + row.title}
+            onClick={() =>
+              setConfirm({
+                title: "Xóa vĩnh viễn trang chiếu?",
+                run: () =>
+                  run(async () => {
+                    await client!.deleteSlide(row.id, row.revision);
+                  }),
+              })
+            }
+          >
+            Xóa
+          </Button>
+        </div>
+      ),
+    },
+  ];
+  if (!view) return <p role="alert">Bạn không có quyền xem Hero Slider.</p>;
+  if (!client)
+    return <p role="alert">Hero Slider cần kết nối API máy chủ; không lưu trong trình duyệt.</p>;
+  return (
+    <>
+      <PageTitle title="Hero Slider" description="Quản lý các trang chiếu trên trang chủ." />
+      {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      <div className="a-toolbar">
+        <label>
+          Trạng thái{" "}
+          <select
+            aria-label="Trạng thái"
+            disabled={busy}
+            value={state.filters.status}
+            onChange={(e) => change({ ...state, page: 1, filters: { status: e.target.value } })}
+          >
+            {Object.entries(labels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button disabled={busy} onClick={refresh}>
+          Tải lại
+        </Button>
+        {(["enable", "disable", "delete"] as const).map((action) => (
+          <Button
+            key={action}
+            disabled={
+              busy ||
+              !Object.values(selection).some(Boolean) ||
+              !(action === "delete" ? remove : update)
+            }
+            onClick={() =>
+              action === "delete"
+                ? setConfirm({
+                    title: "Xóa vĩnh viễn các trang chiếu đã chọn?",
+                    run: () => bulk(action),
+                  })
+                : void bulk(action)
+            }
+          >
+            {action === "enable"
+              ? "Bật đã chọn"
+              : action === "disable"
+                ? "Tắt đã chọn"
+                : "Xóa đã chọn"}
+          </Button>
+        ))}
+      </div>
+      <DataTable
+        columns={columns}
+        result={result}
+        state={state}
+        onStateChange={change}
+        loading={loading}
+        error={error}
+        onRetry={refresh}
+        selection={selection}
+        onSelectionChange={(next) => {
+          if (!saving.current) setSelection(next);
+        }}
+        rowProps={(row) => ({
+          "aria-label": "Trang chiếu " + row.title,
+          tabIndex: update ? 0 : undefined,
+          draggable: update && !busy,
+          onKeyDown: (e) => {
+            if (e.target !== e.currentTarget || !update || busy) return;
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              e.preventDefault();
+              move(row.id, { position: row.position + (e.key === "ArrowUp" ? -1 : 1) });
+            }
+          },
+          onDragStart: (e) => {
+            if (!update || busy) {
+              e.preventDefault();
+              return;
+            }
+            dragging.current = row.id;
+            e.dataTransfer.setData("text/plain", row.id);
+            e.dataTransfer.effectAllowed = "move";
+          },
+          onDragOver: (e) => {
+            if (update && !busy) e.preventDefault();
+          },
+          onDrop: (e) => {
+            e.preventDefault();
+            if (update && !busy && dragging.current) {
+              const id = dragging.current;
+              dragging.current = "";
+              move(id, { targetId: row.id });
+            }
+          },
+          onDragEnd: () => {
+            dragging.current = "";
+          },
+        })}
+      />
+      <ConfirmDialog
+        open={!!confirm}
+        title={confirm?.title ?? "Xác nhận"}
+        description="Không thể hoàn tác thao tác xóa."
+        onCancel={() => setConfirm(null)}
+        onConfirm={async () => {
+          await confirm?.run();
+        }}
+      />
+    </>
+  );
+}
+export default function HomepageHeroList() {
+  const { http, session } = useAdmin(),
+    client = useMemo(() => (http ? createHomepageClient(http) : null), [http]);
+  return <HeroList key={session?.userId} client={client} session={session} />;
+}

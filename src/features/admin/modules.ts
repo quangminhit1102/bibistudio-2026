@@ -29,6 +29,7 @@ export type AdminModule = {
   id: AdminModuleId | "core";
   /** The permission resource that is refused while the module is off. */
   resource?: Resource;
+  additionalResources?: Resource[];
   /** Address prefixes the module owns. */
   paths: string[];
   /** Modules this one works on; it is on only while they are. */
@@ -75,7 +76,9 @@ export function resourceEnabled(
   resource: Resource,
   enabled: ReadonlySet<string> = enabledModules,
 ): boolean {
-  const owners = adminModules.filter((module) => module.resource === resource);
+  const owners = adminModules.filter(
+    (module) => module.resource === resource || module.additionalResources?.includes(resource),
+  );
   return owners.length === 0 || owners.some((module) => isOn(module, enabled));
 }
 
