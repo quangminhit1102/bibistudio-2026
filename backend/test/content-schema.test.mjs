@@ -203,7 +203,7 @@ async function migratedWithNewerRow(t, state) {
   const schema = await import("../dist/content/schema.js");
   await schema.migrateContent(f.pool, directory);
   await f.pool.query(
-    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(7,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
+    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(8,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
     [state],
   );
   await f.pool.query("ALTER TABLE products ADD COLUMN later_column VARCHAR(10) NULL");
@@ -223,6 +223,7 @@ test("a newer complete schema version keeps the packaged release ready", async (
     "004_customers_inventory.sql",
     "005_product_seo_en.sql",
     "006_blog_en.sql",
+    "007_homepage_hero.sql",
   ]);
   await assert.rejects(f.migrateContent(f.pool, directory), /newer/i);
 });
@@ -391,7 +392,7 @@ test("version 4 products gain empty EN SEO without changing VI, inventory, custo
   assert.deepEqual((await f.pool.query("SELECT * FROM customers"))[0], customers);
   assert.deepEqual((await f.pool.query("SELECT * FROM stock_movements"))[0], stock);
   const [complete] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
-  assert.equal(complete.length, 6);
+  assert.equal(complete.length, 7);
   assert.deepEqual(complete.slice(0, 4), history);
   assert.equal(complete[4].completed_steps, 1);
   assert.equal(complete[4].state, "complete");
@@ -525,7 +526,7 @@ test("sixth migration adds blank optional fields without changing existing rows,
   assert.equal(posts.length, 1);
   await schema.migrateContent(f.pool, directory);
   const [complete] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
-  assert.equal(complete.length, 6);
+  assert.equal(complete.length, 7);
   assert.deepEqual(complete.slice(0, 5), history);
   assert.equal(complete[5].completed_steps, 2);
   const [[post]] = await f.pool.query("SELECT * FROM posts");
@@ -539,8 +540,9 @@ test("sixth migration adds blank optional fields without changing existing rows,
   assert.deepEqual((await f.pool.query("SELECT * FROM products"))[0], products);
   const [afterColumns] = await f.pool.query("SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT FROM information_schema.columns WHERE table_schema=DATABASE() ORDER BY TABLE_NAME,ORDINAL_POSITION");
   const oldColumns = new Set(columns.map((c) => `${c.TABLE_NAME}.${c.COLUMN_NAME}`));
+  const oldTables = new Set(columns.map((c) => c.TABLE_NAME));
   assert.deepEqual(afterColumns.filter((c) => oldColumns.has(`${c.TABLE_NAME}.${c.COLUMN_NAME}`)), columns);
-  assert.deepEqual(afterColumns.filter((c) => !oldColumns.has(`${c.TABLE_NAME}.${c.COLUMN_NAME}`)).map((c) => [`${c.TABLE_NAME}.${c.COLUMN_NAME}`, c.COLUMN_TYPE, c.IS_NULLABLE]), [
+  assert.deepEqual(afterColumns.filter((c) => oldTables.has(c.TABLE_NAME) && !oldColumns.has(`${c.TABLE_NAME}.${c.COLUMN_NAME}`)).map((c) => [`${c.TABLE_NAME}.${c.COLUMN_NAME}`, c.COLUMN_TYPE, c.IS_NULLABLE]), [
     ["content_categories.name_en", "varchar(191)", "NO"],
     ["posts.title_en", "varchar(255)", "NO"],
     ["posts.excerpt_en", "text", "YES"],
@@ -625,4 +627,235 @@ test("sixth owner detects DDL drift, invalid step counts and checksum tampering"
   await f.pool.query("UPDATE content_schema_migrations SET checksum=REPEAT('a',64) WHERE version=6");
   assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "incompatible");
   await assert.rejects(schema.migrateContent(f.pool, directory, { resumeDirty: true }), /checksum mismatch/);
+});
+
+async function applySix(pool) {
+  await applyFive(pool);
+  await applyByHand(pool, 6, "006_blog_en.sql", ["posts", "content_categories"]);
+}
+
+test("seventh migration is additive, preserves all old DDL/ledger/markers and seeds no hero data", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await applySix(f.pool);
+  await insertProduct(f.pool, "preserved");
+  await f.pool.query(
+    "UPDATE content_schema_migrations SET ddl_hashes=JSON_SET(ddl_hashes,'$._englishBackfill',JSON_OBJECT('payload','kept')) WHERE version=6",
+  );
+  const [tables] = await f.pool.query("SHOW TABLES");
+  const oldDdl = {};
+  for (const row of tables) {
+    const name = Object.values(row)[0];
+    const [[ddl]] = await f.pool.query(`SHOW CREATE TABLE \`${name}\``);
+    oldDdl[name] = ddl["Create Table"];
+  }
+  const [oldRows] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
+  const [products] = await f.pool.query("SELECT * FROM products");
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+  await schema.migrateContent(f.pool, directory);
+  const [rows] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
+  assert.equal(rows.length, 7);
+  assert.deepEqual(rows.slice(0, 6), oldRows);
+  assert.equal(rows[6].completed_steps, 2);
+  assert.equal(rows[6].state, "complete");
+  for (const [name, sql] of Object.entries(oldDdl)) {
+    const [[ddl]] = await f.pool.query(`SHOW CREATE TABLE \`${name}\``);
+    assert.equal(ddl["Create Table"], sql, name);
+  }
+  assert.deepEqual((await f.pool.query("SELECT * FROM products"))[0], products);
+  for (const name of ["page_blocks", "hero_slides"])
+    assert.equal((await f.pool.query(`SELECT COUNT(*) n FROM ${name}`))[0][0].n, 0);
+  const status = await schema.contentSchemaStatus(f.pool, directory);
+  assert.equal(status.version, 8);
+  assert.equal(status.state, "complete");
+  assert.equal(Object.keys(status.migrationChecksums).length, 7);
+  await schema.assertContentReady(f.pool);
+  await schema.migrateContent(f.pool, directory);
+  assert.deepEqual(
+    (await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version"))[0],
+    rows,
+  );
+});
+
+test("seventh schema has JSON settings, UTC precision, focal points, indexes and safe actor/block FKs", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  const schema = await import("../dist/content/schema.js");
+  await schema.migrateContent(f.pool, directory);
+  const { heroDefaults, HOME_HERO_BLOCK_ID } = await import("../dist/homepage/definitions.js");
+  await f.pool.query(
+    "INSERT INTO users(id,username,display_name,password_hash) VALUES('hero-actor','hero-actor','Actor','test-hash')",
+  );
+  await f.pool.execute(
+    "INSERT INTO page_blocks(id,page_key,block_type,settings,created_at,updated_at,created_by,updated_by) VALUES(?,'/','hero_slider',?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'hero-actor','hero-actor')",
+    [HOME_HERO_BLOCK_ID, JSON.stringify(heroDefaults)],
+  );
+  await f.pool.execute(
+    "INSERT INTO hero_slides(id,block_id,title,image_desktop,focal_x,focal_y,created_at,updated_at,created_by,updated_by) VALUES('slide',?,'Tiêu đề','/hero.webp',0,100,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),'hero-actor','hero-actor')",
+    [HOME_HERO_BLOCK_ID],
+  );
+  const [[block]] = await f.pool.query("SELECT * FROM page_blocks"),
+    [[slide]] = await f.pool.query("SELECT * FROM hero_slides");
+  assert.equal(block.revision, 1);
+  assert.equal(block.enabled, 0);
+  assert.equal(slide.revision, 1);
+  assert.equal(slide.active, 0);
+  assert.equal(Number(slide.focal_x), 0);
+  assert.equal(Number(slide.focal_y), 100);
+  assert.equal(slide.archived_at, null);
+  assert.equal(slide.publish_at, null);
+  assert.equal(slide.expire_at, null);
+  assert.equal(slide.title_en, "");
+  assert.equal(slide.image_tablet, null);
+  assert.equal(slide.image_mobile, null);
+  await assert.rejects(f.pool.query("DELETE FROM page_blocks"), { code: "ER_ROW_IS_REFERENCED_2" });
+  await assert.rejects(f.pool.query("UPDATE page_blocks SET settings='invalid-json'"));
+  await assert.rejects(f.pool.query("UPDATE hero_slides SET focal_x=101"));
+  await assert.rejects(
+    f.pool.query("UPDATE hero_slides SET publish_at='2026-12-07',expire_at='2026-12-06'"),
+  );
+  const [cols] = await f.pool.query(
+    "SELECT COLUMN_NAME,COLUMN_TYPE,DATETIME_PRECISION FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('page_blocks','hero_slides')",
+  );
+  assert(cols.filter((c) => c.COLUMN_NAME === "id").every((c) => c.COLUMN_TYPE === "varchar(36)"));
+  assert.equal(cols.find((c) => c.COLUMN_NAME === "block_type").COLUMN_TYPE, "varchar(64)");
+  assert(
+    cols.filter((c) => /_at$/.test(c.COLUMN_NAME)).every((c) => Number(c.DATETIME_PRECISION) === 3),
+  );
+  const [indexes] = await f.pool.query(
+    "SELECT TABLE_NAME,INDEX_NAME,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) cols FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name IN ('page_blocks','hero_slides') GROUP BY TABLE_NAME,INDEX_NAME",
+  );
+  assert(indexes.some((i) => i.cols === "page_key,enabled,position,id"));
+  assert(
+    indexes.some((i) => i.cols === "block_id,archived_at,active,publish_at,expire_at,position,id"),
+  );
+  assert(indexes.some((i) => i.cols === "block_id,position,id"));
+  await f.pool.query("DELETE FROM users WHERE id='hero-actor'");
+  for (const name of ["page_blocks", "hero_slides"]) {
+    const [[row]] = await f.pool.query(`SELECT created_by,updated_by FROM ${name}`);
+    assert.equal(row.created_by, null);
+    assert.equal(row.updated_by, null);
+  }
+});
+
+test("dirty seventh migration resumes only explicitly at recorded steps 0/1/2", async (t) => {
+  for (const completed of [0, 1, 2])
+    await t.test(String(completed), async (t) => {
+      const f = await createAuthFixture(t, { visitorHistory: false });
+      const schema = await import("../dist/content/schema.js");
+      await applySix(f.pool);
+      const sql = await readFile(resolve(directory, "007_homepage_hero.sql"), "utf8"),
+        steps = sql
+          .split(";")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        hashes = {};
+      for (let i = 0; i < completed; i++) {
+        await f.pool.query(steps[i]);
+        const name = ["page_blocks", "hero_slides"][i],
+          [[ddl]] = await f.pool.query(`SHOW CREATE TABLE ${name}`);
+        hashes[name] = digest(ddl["Create Table"]);
+      }
+      await f.pool.execute(
+        "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(7,?,'dirty',?,?)",
+        [digest(sql), completed, JSON.stringify(hashes)],
+      );
+      assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+      await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+      await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content schema/);
+      await schema.migrateContent(f.pool, directory, { resumeDirty: true });
+      assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "complete");
+      await schema.assertContentReady(f.pool);
+    });
+});
+
+test("seventh assets reject missing, renamed, non-additive or extra DDL before executing", async (t) => {
+  const f = await createDatabaseFixture(t),
+    schema = await import("../dist/content/schema.js");
+  for (const mutate of [
+    (dir) => rm(resolve(dir, "007_homepage_hero.sql")),
+    (dir) => rename(resolve(dir, "007_homepage_hero.sql"), resolve(dir, "007_wrong.sql")),
+    (dir) =>
+      writeFile(
+        resolve(dir, "007_homepage_hero.sql"),
+        "ALTER TABLE products ADD COLUMN changed INT;",
+      ),
+    (dir) => writeFile(resolve(dir, "007_homepage_hero.sql"), "CREATE TABLE page_blocks (id INT);"),
+    (dir) =>
+      writeFile(
+        resolve(dir, "007_homepage_hero.sql"),
+        "CREATE TABLE page_blocks (id INT);CREATE TABLE other (id INT);",
+      ),
+    async (dir) =>
+      writeFile(
+        resolve(dir, "007_homepage_hero.sql"),
+        (await readFile(resolve(dir, "007_homepage_hero.sql"), "utf8")) +
+          ";ALTER TABLE posts ADD COLUMN changed INT;",
+      ),
+  ]) {
+    const dir = await mkdtemp(resolve(tmpdir(), "hero-assets-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    await cp(directory, dir, { recursive: true });
+    await mutate(dir);
+    await assert.rejects(
+      schema.migrateContent(f.pool, dir),
+      /Unknown content migration assets|Invalid content DDL assets/,
+    );
+    assert.equal((await f.pool.query("SHOW TABLES"))[0].length, 0);
+  }
+});
+
+test("untracked new tables and unrecorded CREATEs are not adopted", async (t) => {
+  for (const name of ["page_blocks", "hero_slides"])
+    await t.test(name, async (t) => {
+      const f = await createDatabaseFixture(t),
+        schema = await import("../dist/content/schema.js");
+      await f.pool.query(`CREATE TABLE ${name} (id INT)`);
+      assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+      await assert.rejects(
+        schema.migrateContent(f.pool, directory, { resumeDirty: true }),
+        /Untracked content DDL/,
+      );
+    });
+  await t.test("partial seventh CREATE", async (t) => {
+    const f = await createAuthFixture(t, { visitorHistory: false }),
+      schema = await import("../dist/content/schema.js");
+    await applySix(f.pool);
+    const sql = await readFile(resolve(directory, "007_homepage_hero.sql"), "utf8");
+    await f.pool.query(sql.split(";")[0]);
+    await f.pool.execute(
+      "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(7,?,'dirty',0,'{}')",
+      [digest(sql)],
+    );
+    await assert.rejects(
+      schema.migrateContent(f.pool, directory, { resumeDirty: true }),
+      /Unrecorded content DDL/,
+    );
+  });
+});
+
+test("seventh owner detects fingerprint drift, bad steps and changed checksum", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false }),
+    schema = await import("../dist/content/schema.js");
+  await schema.migrateContent(f.pool, directory);
+  for (const step of [0, 1, 3]) {
+    await f.pool.execute("UPDATE content_schema_migrations SET completed_steps=? WHERE version=7", [
+      step,
+    ]);
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+    await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+  }
+  await f.pool.query("UPDATE content_schema_migrations SET completed_steps=2 WHERE version=7");
+  for (const name of ["page_blocks", "hero_slides"]) {
+    await f.pool.query(`ALTER TABLE ${name} ADD COLUMN unexpected INT NULL`);
+    assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
+    await f.pool.query(`ALTER TABLE ${name} DROP COLUMN unexpected`);
+  }
+  await f.pool.query(
+    "UPDATE content_schema_migrations SET checksum=REPEAT('a',64) WHERE version=7",
+  );
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "incompatible");
+  await assert.rejects(
+    schema.migrateContent(f.pool, directory, { resumeDirty: true }),
+    /checksum mismatch/,
+  );
 });

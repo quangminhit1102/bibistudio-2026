@@ -16,6 +16,8 @@ const allTables = [
   "media",
   "product_types",
   "stock_movements",
+  "page_blocks",
+  "hero_slides",
 ] as const;
 
 /** Expected completed_steps per migration version; must match the parsed SQL assets. */
@@ -26,6 +28,7 @@ const versionStepCounts = new Map<number, number>([
   [4, 2],
   [5, 1],
   [6, 2],
+  [7, 2],
 ]);
 
 export interface ContentSchemaStatus {
@@ -54,13 +57,13 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   const names = (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort();
   if (
     names.join() !==
-    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql,006_blog_en.sql"
+    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql,006_blog_en.sql,007_homepage_hero.sql"
   )
     throw new Error("Unknown content migration assets");
   const files = await Promise.all(
     names.map(async (name) => ({ name, sql: await readFile(join(directory, name), "utf8") })),
   );
-  const [first, second, third, fourth, fifth, sixth] = files;
+  const [first, second, third, fourth, fifth, sixth, seventh] = files;
 
   const firstStatements = first.sql
     .split(";")
@@ -128,6 +131,17 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   )
     throw new Error("Invalid content DDL assets");
 
+  const seventhStatements = seventh.sql
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (
+    seventhStatements.length !== 2 ||
+    !/^CREATE TABLE page_blocks /.test(seventhStatements[0]) ||
+    !/^CREATE TABLE hero_slides /.test(seventhStatements[1])
+  )
+    throw new Error("Invalid content DDL assets");
+
   return [
     {
       version: 1,
@@ -189,6 +203,16 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
         },
       ],
       verifyTargets: ["posts", "content_categories"],
+    },
+    {
+      version: 7,
+      name: seventh.name,
+      checksum: digest(seventh.sql),
+      steps: [
+        { sql: seventhStatements[0], target: "page_blocks", create: true },
+        { sql: seventhStatements[1], target: "hero_slides", create: true },
+      ],
+      verifyTargets: ["page_blocks", "hero_slides"],
     },
   ];
 }

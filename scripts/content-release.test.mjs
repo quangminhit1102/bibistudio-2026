@@ -36,6 +36,7 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
     "004_customers_inventory.sql",
     "005_product_seo_en.sql",
     "006_blog_en.sql",
+    "007_homepage_hero.sql",
   ]);
   assert.equal(manifest.content.requiredMin, 8);
   assert.equal(manifest.content.compatibleMax, 8);
@@ -66,6 +67,49 @@ async function fixture(t) {
   return { dir, manifest: { content } };
 }
 const backupReceipt = { verified: true, profiles: true, sha256: "a".repeat(64), bytes: 100 };
+
+test("seventh metadata pins all ordered checksums and remains capability eight", async (t) => {
+  const actual = await metadata.createContentMetadata(resolve("backend"));
+  const entries = Object.entries(actual.migrationChecksums);
+  assert.equal(entries.length, 7);
+  assert.equal(entries[6][0], "007_homepage_hero.sql");
+  assert.equal(actual.requiredMin, 8);
+  assert.equal(actual.compatibleMax, 8);
+  for (const [name, checksum] of entries)
+    assert.equal(
+      checksum,
+      createHash("sha256")
+        .update(await readFile(resolve("backend/content-migrations", name)))
+        .digest("hex"),
+    );
+  for (let count = 1; count <= 7; count++)
+    assert.doesNotThrow(() =>
+      metadata.validateContentMetadata({
+        ...actual,
+        migrationChecksums: Object.fromEntries(entries.slice(0, count)),
+      }),
+    );
+  for (const checksums of [
+    Object.fromEntries(entries.filter(([name]) => name !== "006_blog_en.sql")),
+    { ...actual.migrationChecksums, "008_unknown.sql": "a".repeat(64) },
+    { ...Object.fromEntries(entries.slice(0, 6)), "007_wrong.sql": "a".repeat(64) },
+  ])
+    assert.throws(() =>
+      metadata.validateContentMetadata({ ...actual, migrationChecksums: checksums }),
+    );
+  const dir = await mkdtemp(join(tmpdir(), "hero-content-release-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await cp(resolve("backend/content-migrations"), join(dir, "content-migrations"), {
+    recursive: true,
+  });
+  await cp(
+    resolve("backend/content-translations.en.json"),
+    join(dir, "content-translations.en.json"),
+  );
+  await metadata.verifyContentAssets(dir, actual);
+  await writeFile(join(dir, "content-migrations/007_homepage_hero.sql"), "changed");
+  await assert.rejects(metadata.verifyContentAssets(dir, actual), /checksum mismatch/);
+});
 
 test("real activation A/B/A and legacy rollback regenerate release-specific SEO rules and retain old assets", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "seo-cycle-"));
@@ -381,6 +425,7 @@ async function fiveFileFixture(t) {
     recursive: true,
   });
   await rm(join(dir, "backend/content-migrations/006_blog_en.sql"), { force: true });
+  await rm(join(dir, "backend/content-migrations/007_homepage_hero.sql"), { force: true });
   const content = await metadata.createContentMetadata(join(dir, "backend"));
   assert.equal(Object.keys(content.migrationChecksums).length, 5);
   return { dir, manifest: { content } };
@@ -486,6 +531,7 @@ async function sixFileFixture(t) {
   await cp(resolve("backend/content-migrations"), join(dir, "backend/content-migrations"), {
     recursive: true,
   });
+  await rm(join(dir, "backend/content-migrations/007_homepage_hero.sql"), { force: true });
   const content = await metadata.createContentMetadata(join(dir, "backend"));
   assert.equal(Object.keys(content.migrationChecksums).length, 6);
   await writeFile(
