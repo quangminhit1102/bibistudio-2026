@@ -8,11 +8,11 @@
 
 ## Scope and reconciliation
 
-The 1,028 rows comprise:
+The 1,029 rows comprise:
 
 | Source                                                                               | Rows |
 | ------------------------------------------------------------------------------------ | ---: |
-| Every dictionary key, including Home/About/Contact, plural forms and SEO             |  253 |
+| Every dictionary key, including Home/About/Contact, plural forms and SEO             |  254 |
 | 74 products × 8 proposed raw EN fields against captured live VI                      |  592 |
 | 11 live posts × title, excerpt, complete rich body and two optional SEO overrides    |   55 |
 | 3 live content-category names                                                        |    3 |
@@ -27,7 +27,7 @@ All 11 live posts are included, including `thiep-hoa-giay-xoan-moi-tam-thiep-la-
 
 For `do-what-you-love-notebook`, the live name is `Do What You Love What You Do` (without the seed's comma). Its name, full description and identical VI summary were freshly translated from the captured live values. Other ancillary EN fields retain reviewed seed values; the other 73 products retain all eight reviewed EN fields. Existing English wording is not permission to overwrite a future database value. Minh must approve the final output digests before merge.
 
-VI and EN cells contain **raw values**, never display fallbacks. Status distinguishes unreviewed translations, identical/shared text, missing EN, English-only text and factual unknowns. The 148 empty material/format fields are factual unknowns, not translation tasks. The 168 optional empty SEO overrides (148 product, 20 post) stay empty and are labeled with their EN derivation source. Runtime SEO formatting and eligibility remain application responsibilities. No new runtime publication is wired in this task.
+VI and EN cells contain **raw values**, never display fallbacks. Status distinguishes unreviewed translations, identical/shared text, missing EN, English-only text and factual unknowns. The 148 empty material/format fields are factual unknowns, not translation tasks. The 168 optional empty SEO overrides (148 product, 20 post) stay empty and are labeled with their EN derivation source. Runtime SEO formatting and eligibility remain application responsibilities. The export itself never publishes content; runtime now supports readiness-gated EN blog heads, sitemap and first-visit detection. Unready posts remain VI fallbacks with no EN discovery.
 
 Markdown escapes pipes/markup and represents embedded newlines with `<br>`. CSV uses LF row separators, preserves quoted newlines, double quotes and placeholders, and includes a UTF-8 BOM for Vietnamese text. A leading apostrophe neutralizes formula-like spreadsheet cells; remove it only after checking the value if reusing CSV as data. This is a **review export, not an import format**.
 
@@ -49,3 +49,24 @@ The translation generator reads only the selected site's optional English file (
 The source base SHA is HEAD **when generated**. Per-file hashes bind the exact working-tree inputs, including any uncommitted copy edits and the exporter itself. The sync test reuses that base SHA while recomputing all source/output hashes, avoiding a self-referential commit hash when the artifacts themselves are committed. No timestamps or network calls affect output.
 
 After editorial changes, regenerate both formats and retain any actual Minh approval against the final output digests. Generating the table does not record approval. Use a separate explicit `--out-dir` to create an external handoff bundle, or copy these three files together unchanged.
+
+## Rollback compatibility evidence
+
+Task 1 exercised the actual `bd45a06664f15ce07cabb1e5e39777568e547371`
+binary, not a synthetic future-version test, on an isolated post-006 database.
+Task 10 reran the retained harness against the current migration/lifecycle tools;
+see the [committed compatibility evidence](../superpowers/reports/2026-12-03-i18n-content-rollback.md).
+This is isolated local evidence, not a production acceptance.
+
+```text
+OLD_HOST_ROLLBACK_OK current prepareContent + actual old CLI; no migrate; validated old five-file assets; idempotent seed
+OLD_BINARY_COMPAT_OK bd45a06; status capability 8/five checksums; public 10 posts/74 products; authenticated admin reads; seed no-op; old DDL rejected; ledger/EN unchanged
+```
+
+Retain this evidence with the release handoff. Production approval still requires
+Minh's acknowledged final copy hashes, reviewed preview/match counts, verified
+paired DB/private-asset backup, bootstrap from the actual reviewed merge SHA with
+all six migration checksums and a complete capability-8 status. No production
+bootstrap, preview, migration, fill, activation or rollback was performed here.
+See [build and deploy](../build-and-deploy.md#6-truy-cập-và-bootstrap) for the
+owner-run procedure and the distinction between pre-merge canary and production.

@@ -20,6 +20,39 @@ const signature = (raw: string) => {
 };
 
 describe("reviewable English content", () => {
+  it("uses the same raw readiness for every reviewed article, display and cleared fallback", async () => {
+    const { postLocaleReady } = await import("../../backend/src/seo/content-readiness");
+    const { toPublicPost } = await import("../../src/lib/blog-content-adapter");
+    const data = json("../content-translations.en.json");
+    const sources = json("../content-translations.sources.json");
+    for (const post of data.posts) {
+      const vi = sources.posts.find((p: { slug: string }) => p.slug === post.slug).fields;
+      const raw: Parameters<typeof toPublicPost>[0] = {
+        slug: post.slug,
+        title: vi.title,
+        content: vi.content,
+        excerpt: vi.excerpt,
+        title_en: post.fields.titleEn,
+        content_en: post.fields.contentEn,
+        excerpt_en: post.fields.excerptEn,
+        en_content_available: true,
+        category_name: null,
+        author_name: null,
+        publish_at: null,
+        read_time: null,
+        cover_url: null,
+        seo_title: vi.seoTitle,
+        seo_description: vi.seoDescription,
+      };
+      expect(postLocaleReady(raw, "en")).toBe(true);
+      expect(toPublicPost(raw, (key) => key, "en").contentLocale).toBe("en");
+      const cleared = { ...raw, title_en: "", content_en: "", en_content_available: false };
+      expect(postLocaleReady(cleared, "en")).toBe(false);
+      const fallback = toPublicPost(cleared, (key) => key, "en");
+      expect(fallback.contentLocale).toBe("vi");
+      expect(fallback.title).toBe(vi.title);
+    }
+  });
   it("keeps reviewed meaning, US English and the khai giảng cultural gloss", () => {
     const data = json("../content-translations.en.json");
     const fields = data.products.find(

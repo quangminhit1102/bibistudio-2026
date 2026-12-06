@@ -53,9 +53,15 @@ PR 3 enables `seo.indexableLocales: ["vi", "en"]` for BiBi through the existing
 publication gate. This is source configuration, not a hosting activation or
 translation-approval receipt. PR 2 provided the infrastructure. Readiness still
 requires raw EN SEO title/description for static pages and raw EN name/long
-description for products. Use `vi_VN` plus page-level `inLanguage`; never advertise EN blog
-copies; retain only the fifth-content-migration allowlist change in
-`ops/content-metadata.cjs`. Organization/Product/BreadcrumbList nodes do not gain
+description for products. EN-ready blog posts require meaningful raw EN title/body;
+their EN URLs have self-canonicals, Article `inLanguage: "en"`, and reciprocal
+VI/EN/x-default head and sitemap alternates. `/en/blog` is eligible once any live,
+published post is EN-ready. Unready EN article mirrors retain VI content/canonical,
+noindex and no EN discovery; EN lists label them "In Vietnamese" and use EN category
+chrome when available. Document language follows the route, with explicit VI language
+only on fallback content. Ready EN heads use `en_US`; VI and fallback blog
+heads use `vi_VN`. The host-tool migration allowlist must include all six files
+through `006_blog_en.sql`. Organization/Product/BreadcrumbList nodes do not gain
 `inLanguage`; Organization identity stays identical across locales.
 
 The explicit manual acceptance gate is `node scripts/check.mjs e2e i18n`.
@@ -543,6 +549,17 @@ Migration nội dung thứ sáu (`006_blog_en.sql`) chỉ thêm cột trong hai 
 
 **Điều kiện bắt buộc trước khi Approve release mang 006:** người vận hành bootstrap lại host tools từ merge commit đã review có allowlist đủ sáu file, kiểm tra SHA và SHA256SUMS theo quy trình ở trên. Upload ứng dụng không cập nhật `/home/vhplasti/bibi-deploy/tools`; tool cũ từ chối `Invalid content metadata` trước activation. Chỉ tạo gói bootstrap sau khi có SHA merge thật, không đoán SHA và không chạy bootstrap/deploy production trong bước phát triển này. Luồng hiện có giữ nguyên: paired backup DB + private assets đã xác minh → `content-status` → `content-migrate` nếu cần → `content-status` complete/capability 8/đủ sáu checksum khớp manifest → `content-seed` → đủ điều kiện activation. Chỉ kiểm chứng trên DB test cô lập, chưa migrate production.
 
+Từ checkout merge thật đã review và không shallow, Minh/người vận hành phải tạo
+offline bundle bằng `node scripts/seo-bootstrap.mjs --sha "$MERGE_SHA" --output "$BUNDLE"`.
+Đối chiếu `SOURCE_SHA`, mọi entry trong `SHA256SUMS` và digest `checksumsSha256`
+nhận qua kênh review tin cậy; sau đó Minh cài qua cPanel theo mục bootstrap ở trên.
+Không dùng PR head thay merge SHA để duyệt production. Giữ biên nhận bootstrap,
+paired backup DB/private assets và status complete/capability 8/sáu checksum;
+đối chiếu match/drift/not-found counts đã review cùng biên nhận wording của Minh.
+Thiếu bất kỳ bằng chứng nào thì chưa đủ điều kiện Approve, kể cả build/E2E xanh.
+Yêu cầu rollback target `bd45a06` đã chứng minh tương thích: xem
+[bằng chứng old-binary cô lập](i18n-review/README.md#rollback-compatibility-evidence).
+
 Nếu 006 dừng ở 0/1/2 bước hoặc ALTER chỉ áp dụng một phần, giữ activation dừng; kiểm tra ledger/DDL và paired backup trước recovery có chủ đích, không tự đoán số bước hay sửa fingerprint. Rollback không down-migrate, không xóa cột EN và không dùng migrator cũ để sửa ledger mới. Release `bd45a06` (005) là đích rollback: backend cũ chấp nhận ledger 6 đã complete, bỏ qua cột mới và vẫn báo capability 8 với năm checksum đã biết. Host tools mới tiếp tục chấp nhận manifest prefix 001–005. Seed của release cũ có thể chạy lại theo lifecycle hiện có; nó phải giữ nội dung đã có, không ghi đè EN. Không coi test version tương lai giả lập là bằng chứng thay cho chạy backend/status và đọc public/admin bằng binary `bd45a06` thật trên DB đã lên 006.
 
 Trong khi content version 6 còn `dirty`, release live `bd45a06` trả 503 `CONTENT_NOT_READY` trên readiness và các route nội dung admin; các public read vẫn hoạt động.
@@ -575,7 +592,19 @@ Lệnh chỉ đọc payload EN của candidate và DB đích, không gọi seed/
 NODE_ENV=production BIBI_PRIVATE_ENV_FILE=/absolute/path/to/private/config.env node /absolute/path/to/candidate/backend/dist/content/cli.js rich-content-preview
 ```
 
-Lệnh không cần payload EN, không seed/migrate/ghi dữ liệu, chỉ `SHOW COLUMNS` và `SELECT` theo keyset 500 rows. Quét tất cả posts (kể cả draft và future), cả VI/EN, hỗ trợ DB chưa có cột `content_en`. Output `{ok:true,dryRun:true,richContent:{limits:{tags:2000,depth:40},scannedPosts,overLimitPosts,vi,en,posts:[{slug,locales}]}}`; `overLimitPosts` đếm post duy nhất, `vi`/`en` đếm body từng ngôn ngữ. Chỉ html-v1 có giới hạn HTML; legacy/plain text chứa dấu `<` không bị tính là thẻ. Lưu output để duyệt trước deploy; dữ liệu có thể đổi sau preview. Chưa chạy lên production. Body lưu sẵn vượt giới hạn không bị xóa: public hiển thị nguồn HTML dưới dạng văn bản đã escape, admin chặn khởi tạo parser và lưu body đó với lỗi tiếng Việt; cần biên tập đơn giản hóa có chủ đích, không tự đổi dữ liệu khi load.
+Lệnh không cần payload EN, không seed/migrate/ghi dữ liệu, chỉ `SHOW COLUMNS` và `SELECT` theo keyset 500 rows. Quét tất cả posts (kể cả draft và future), cả VI/EN, hỗ trợ DB chưa có cột `content_en`. Output `{ok:true,dryRun:true,richContent:{limits:{tags:2000,depth:40},scannedPosts,overLimitPosts,vi,en,posts:[{slug,locales}]}}`; `overLimitPosts` đếm post duy nhất, `vi`/`en` đếm body từng ngôn ngữ. Chỉ html-v1 có giới hạn HTML; legacy/plain text chứa dấu `<` không bị tính là thẻ. Lưu output để duyệt trước deploy; dữ liệu có thể đổi sau preview. Chưa chạy lên production. Body lưu sẵn vượt giới hạn không bị xóa: public hiển thị nguồn HTML dưới dạng văn bản đã escape. Admin mở textarea mã HTML kèm cảnh báo tiếng Việt, không chạy parser; giữ nguyên body vẫn lưu được metadata và bảo toàn bytes. Body mới hoặc đã sửa còn vượt giới hạn bị từ chối; sửa đơn giản hóa trong textarea rồi lưu bình thường. Không tự đổi dữ liệu khi load.
+
+**Độ trễ publication sau sửa/xóa EN:** detail/list/readiness đọc dữ liệu hiện tại;
+memo readiness dùng fingerprint title/body, không phụ thuộc revision. Sitemap giữ
+generation tối đa 60 giây, failure backoff 5 giây; chờ cache hết hạn trước đối chiếu
+hai transport. Head client sau navigation phải khớp SSR, không giữ robots/hreflang
+của bài trước. Xóa EN trả bài về VI fallback/noindex, bỏ EN sitemap/alternate sau
+expiry, không xóa VI hay đổi slug. Detection dùng session mới để kiểm tra; preference
+đã lưu vẫn thắng và lookup âm được nhớ theo path trong session. Redeploy seed chỉ
+điền ô rỗng đúng nguồn: có thể điền lại EN vừa xóa nếu hash VI còn khớp; muốn giữ
+unpublished phải quản lý payload/review thay vì coi thao tác clear là tombstone.
+Rollback không xóa cột/EN đã nhập. `english-preview`, `rich-content-preview` và
+biên nhận match counts không thay thế approval wording hoặc chứng minh backup.
 
 ## 7. Staging đang tắt và cách bật lại
 

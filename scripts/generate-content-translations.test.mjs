@@ -192,7 +192,27 @@ test("generation is deterministic, site-selected, empty when absent and fails be
   await mkdir(join(directory, "blank"));
   const source = join(directory, "site/content-translations.en.json");
   const output = join(directory, "backend/content-translations.en.json");
-  const data = { ...empty(), categories: [category(), { ...category(), slug: "z-last" }] };
+  const data = {
+    ...empty(),
+    products: [
+      {
+        slug: "paper",
+        sourceSha256: "c".repeat(64),
+        fields: {
+          nameEn: "Paper",
+          shortDescriptionEn: "",
+          descriptionEn: "",
+          materialEn: "",
+          formatEn: "",
+          imageAltEn: "",
+          seoTitleEn: "",
+          seoDescriptionEn: "",
+        },
+      },
+    ],
+    posts: [post()],
+    categories: [category(), { ...category(), slug: "z-last" }],
+  };
   await writeFile(source, JSON.stringify(data));
   await writeEnglishContent(directory, "site");
   const bytes = await readFile(output, "utf8");

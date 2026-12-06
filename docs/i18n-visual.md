@@ -24,7 +24,7 @@ browser in the VI baseline harness or change its storage midway through a captur
 Only the isolated i18n E2E human-visit fixtures override `navigator.webdriver`.
 
 `capture --locale en` explicitly selects a configured locale, prefixes the same
-ten routes (including the VI-only blog mirrors), and uses site-owned dictionary
+ten routes (including readiness-gated blog pages), and uses site-owned dictionary
 labels for menu/search/gallery interactions. Omitting it preserves the default
 VI route/state matrix. `localeProvenance.routeLocale` records this selection;
 the browser stays `vi-VN` in a fresh context. English capture is layout evidence,
@@ -43,6 +43,40 @@ tags, unrelated renames, altered attributes/order or producer bytes fail closed.
 Metadata nodes, publication clusters, response, DOM, geometry, pixel and selector
 rules are unchanged. Do not regenerate this declaration to bless another build;
 any new producer pair requires explicit review and approval.
+
+## Bilingual journal acceptance (content plan Tasks 1–10)
+
+The numbered PR3 milestones above are historical, not the current content-plan
+task numbers. Eligible posts now render EN at `/en/blog/<slug>` with EN canonical,
+Article language and reciprocal VI/EN/x-default head and sitemap alternates.
+Readiness requires meaningful raw EN title/body; fallback-filled text never qualifies.
+`seo.indexableLocales` still gates discovery. `/en/blog` and its paginated heads are
+eligible once any live/published post is ready. An unready article keeps VI content,
+VI canonical and noindex at its EN mirror, with no EN alternate or sitemap entry.
+Lists include it with "In Vietnamese"; category names remain route-locale chrome.
+`html[lang]` follows the route; only VI fallback cards and the complete fallback
+article wrapper under `/en` need explicit `lang="vi"`. Matching languages inherit.
+Internal article links preserve the active route locale, even to fallback articles.
+
+Client-only first visits use exact-post readiness or global list readiness before
+redirecting a non-VI browser. Existing preference, bot/admin exclusion, storage
+write/read-back and timeout rules remain authoritative. Direct prefixed arrivals
+are preference-neutral. Unavailable lookups stay VI; a session-negative result
+requires a fresh session to retry. Explicit switching is not automatic detection.
+
+Run the manual cross-surface gate with `node scripts/check.mjs e2e i18n`:
+authenticated EN save → public list/detail/head → sitemap/detection, legacy API
+fallback, and explicit EN clear → fallback/noindex and sitemap expiry. The blank
+artifact must have an empty generated translation payload, an isolated empty DB,
+no brand copy, no EN resource requests/redirect or stored preference. Run
+`node scripts/check.mjs blank-site` separately; no optional translation file becomes
+required. Neither command substitutes for the immutable VI pixel/DOM gate.
+
+**Final transport approval is deferred to content-plan Task 11.** The existing
+declaration above does not authorize current builds. Reapprove once for the final
+reviewed producer with exact source/release/Vite/file bindings and keep all negative
+mutation tests. Do not edit frozen VI DOM/PNG/geometry fixtures or relax comparators.
+Minh's copy approval is still pending; functional or visual evidence is not a receipt.
 
 ## PR 2 final acceptance
 
