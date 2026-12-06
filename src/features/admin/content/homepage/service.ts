@@ -8,18 +8,26 @@ import type {
 } from "../../../../../backend/src/homepage/contracts";
 import type { ListResult } from "../../services/contracts";
 import type { HeroImage } from "../../../../../backend/src/homepage/contracts";
+type HeroMedia = { id: string; width: number; height: number; mime: string };
+export async function loadHeroMedia(http: AdminHttpClient, references: string[]) {
+  const ids = [...new Set(references.filter((ref) => !ref.startsWith("/")))];
+  if (!ids.length) return new Map<string, HeroMedia>();
+  const result = await http.request<{ items: HeroMedia[] }>(
+    "/api/media?ids=" + encodeURIComponent(ids.join(",")),
+  );
+  return new Map(result.items.map((asset) => [asset.id, asset]));
+}
 export async function resolveHeroImage(
   reference: string,
   http: AdminHttpClient,
+  media?: ReadonlyMap<string, HeroMedia>,
 ): Promise<HeroImage> {
   const url = reference.startsWith("/") ? reference : "/api/media/" + encodeURIComponent(reference);
   if (!reference.startsWith("/")) {
-    const result = await http.request<{
-      items: { id: string; width: number; height: number; mime: string }[];
-    }>("/api/media");
-    const asset = result.items.find((item) => item.id === reference);
+    const asset = (media ?? (await loadHeroMedia(http, [reference]))).get(reference);
     if (asset && asset.width > 0 && asset.height > 0)
       return { url, width: asset.width, height: asset.height, mime: asset.mime };
+    throw new Error("Không đọc được thông tin ảnh. Vui lòng chọn lại.");
   }
   return new Promise((resolve, reject) => {
     const image = new Image(),

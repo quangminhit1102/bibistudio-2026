@@ -83,6 +83,38 @@ it("converts dates to UTC and saves lifecycle, CTA, order, tracking and optional
   });
   expect(toLocalDateTime(new Date("2027-01-01T10:30").toISOString())).toBe("2027-01-01T10:30");
 });
+it.skipIf(process.env.TZ !== "Asia/Ho_Chi_Minh")(
+  "stores literal UTC from Vietnamese wall time (dedicated TZ run)",
+  async () => {
+    const save = vi.fn(async () => initial());
+    render(<HeroEditorForm initial={initial()} onSave={save} resolveImage={resolve} writable />);
+    await screen.findByText(/1600 × 800/);
+    change("Bắt đầu xuất bản", "2027-01-01T10:30");
+    change("Hết hạn", "2027-02-01T10:30");
+    fireEvent.click(screen.getByText("Lưu trang chiếu"));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][0]).toMatchObject({
+      publishAt: "2027-01-01T03:30:00.000Z",
+      expireAt: "2027-02-01T03:30:00.000Z",
+    });
+  },
+);
+it.each([
+  [1600, 800, true],
+  [1920, 900, false],
+])("shows resolution guidance for %s×%s without blocking save", async (width, height, warning) => {
+  render(
+    <HeroEditorForm
+      initial={initial()}
+      onSave={vi.fn()}
+      resolveImage={async (url) => ({ url, width, height, mime: "image/webp" })}
+      writable
+    />,
+  );
+  await screen.findByText(new RegExp(`${width} × ${height}`));
+  expect(Boolean(screen.queryByText(/Ảnh desktop nhỏ hơn/))).toBe(warning);
+  expect(screen.getByText("Lưu trang chiếu")).not.toBeDisabled();
+});
 it.each([409, 403])("retains edits on %s and blocks after permission loss", async (status) => {
   const save = vi.fn().mockRejectedValue(new AdminHttpError(status, "FAILED", "Không thể lưu"));
   const view = render(

@@ -81,6 +81,19 @@ it.each([1920, 768, 390] as const)(
     await waitFor(() => expect(send).toHaveBeenCalled());
     expect(send.mock.calls[0][1]).toBe(origin);
     expect(send.mock.calls[0][0].payload.block.slides).toHaveLength(2);
+    const drafts = () => send.mock.calls.filter(([message]) => message.type === "HERO_PREVIEW");
+    const count = drafts().length;
+    fireEvent(
+      window,
+      new MessageEvent("message", {
+        origin,
+        source: frame.contentWindow,
+        data: { type: "HERO_PREVIEW_READY", version: 1, nonce: id },
+      }),
+    );
+    await waitFor(() => expect(drafts()).toHaveLength(count + 1));
+    fireEvent.load(frame);
+    await waitFor(() => expect(drafts()).toHaveLength(count + 2));
     view.unmount();
     send.mockClear();
     fireEvent(

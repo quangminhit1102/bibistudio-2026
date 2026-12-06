@@ -12,7 +12,7 @@ export function HeroPreviewFrame({
     container = useRef<HTMLDivElement>(null),
     sequence = useRef(0),
     [nonce] = useState(() => crypto.randomUUID()),
-    [ready, setReady] = useState(false),
+    [ready, setReady] = useState(0),
     [available, setAvailable] = useState(viewport as number);
   useEffect(() => {
     const node = container.current;
@@ -27,7 +27,8 @@ export function HeroPreviewFrame({
   }, []);
   useEffect(() => {
     const listen = (event: MessageEvent) => {
-      if (acceptReady(event, frame.current?.contentWindow, location.origin, nonce)) setReady(true);
+      if (acceptReady(event, frame.current?.contentWindow, location.origin, nonce))
+        setReady((value) => value + 1);
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
@@ -70,7 +71,12 @@ export function HeroPreviewFrame({
               transformOrigin: "top left",
             }}
             onLoad={() => {
-              setReady(false);
+              setReady(0);
+              if (valid)
+                frame.current?.contentWindow?.postMessage(
+                  previewMessage(draft, nonce, ++sequence.current),
+                  location.origin,
+                );
               frame.current?.contentWindow?.postMessage(
                 { type: "HERO_PREVIEW_PING", version: 1, nonce },
                 location.origin,

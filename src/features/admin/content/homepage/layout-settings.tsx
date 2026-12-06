@@ -10,7 +10,12 @@ import { AdminHttpError } from "@/lib/admin-http";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
 import { Button, Card, PageTitle } from "../../shared/ui/primitives";
-import { createHomepageClient, HOME_HERO_BLOCK_ID, resolveHeroImage } from "./service";
+import {
+  createHomepageClient,
+  HOME_HERO_BLOCK_ID,
+  resolveHeroImage,
+  loadHeroMedia,
+} from "./service";
 import { HeroLayoutThumbnail } from "./layout-thumbnails";
 import { HeroPreviewFrame } from "./preview-frame";
 import type { HeroDraft } from "./block-editors";
@@ -248,7 +253,8 @@ export function HeroLayoutSettings() {
   const { http, session } = useAdmin(),
     client = useMemo(() => (http ? createHomepageClient(http) : null), [http]),
     [data, setData] = useState<{ block: PageBlockDto; slides: PublicHeroSlide[] }>(),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [warning, setWarning] = useState("");
   const readable = can(session, "homepage", "view");
   useEffect(() => {
     let live = true;
@@ -264,18 +270,38 @@ export function HeroLayoutSettings() {
         }),
       ])
         .then(async ([block, result]) => {
-          const slides = await Promise.all(
+          if (live) setData({ block, slides: [] });
+          const media = await loadHeroMedia(
+            http,
+            result.items.flatMap((row) =>
+              [row.imageDesktop, row.imageTablet, row.imageMobile].filter((ref): ref is string =>
+                Boolean(ref),
+              ),
+            ),
+          ).catch(() => new Map());
+          const resolved = await Promise.allSettled(
             result.items.map(async (row) => {
               const { createdBy: _created, updatedBy: _updated, ...fields } = row;
               const [desktop, tablet, mobile] = await Promise.all([
-                resolveHeroImage(row.imageDesktop, http),
-                row.imageTablet ? resolveHeroImage(row.imageTablet, http) : null,
-                row.imageMobile ? resolveHeroImage(row.imageMobile, http) : null,
+                resolveHeroImage(row.imageDesktop, http, media),
+                row.imageTablet ? resolveHeroImage(row.imageTablet, http, media) : null,
+                row.imageMobile ? resolveHeroImage(row.imageMobile, http, media) : null,
               ]);
               return { ...fields, desktop, tablet, mobile };
             }),
           );
-          if (live) setData({ block, slides });
+          if (live) {
+            const slides = resolved.flatMap((value) =>
+                value.status === "fulfilled" ? [value.value] : [],
+              ),
+              failed = resolved.length - slides.length;
+            setData({ block, slides });
+            setWarning(
+              failed
+                ? `${failed} trang chiếu có ảnh không đọc được đã được bỏ qua trong xem trước. Bố cục vẫn lưu được bình thường.`
+                : "",
+            );
+          }
         })
         .catch((e) => {
           if (live) setError(e instanceof Error ? e.message : "Không thể tải bố cục.");
@@ -293,12 +319,19 @@ export function HeroLayoutSettings() {
   if (error) return <p role="alert">{error}</p>;
   if (!data) return <p>Đang tải bố cục…</p>;
   return (
-    <HeroSettingsForm
-      key={session?.userId}
-      {...data}
-      writable={can(session, "homepage", "update")}
-      onSave={save}
-    />
+    <>
+      {warning && (
+        <p role="status" className="a-compose-hint">
+          {warning}
+        </p>
+      )}
+      <HeroSettingsForm
+        key={session?.userId}
+        {...data}
+        writable={can(session, "homepage", "update")}
+        onSave={save}
+      />
+    </>
   );
 }
 export default HeroLayoutSettings;

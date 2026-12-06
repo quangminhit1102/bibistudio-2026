@@ -1,12 +1,78 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { HeroSettingsForm } from "@/features/admin/content/homepage/layout-settings";
-import { heroBlock } from "./helpers/hero-fixtures";
+import { cleanup, render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
+import {
+  HeroSettingsForm,
+  HeroLayoutSettings,
+} from "@/features/admin/content/homepage/layout-settings";
+import { heroBlock, heroSlide } from "./helpers/hero-fixtures";
 import { AdminHttpError } from "@/lib/admin-http";
 vi.mock("@/features/admin/content/homepage/preview-frame", () => ({
   HeroPreviewFrame: () => <p>Xem trước khung thật</p>,
 }));
-afterEach(cleanup);
+const runtime = vi.hoisted(() => ({ http: null as unknown }));
+vi.mock("@/features/admin/services/context", () => ({
+  useAdmin: () => ({
+    http: runtime.http,
+    session: {
+      kind: "http",
+      userId: "u",
+      principal: { permissions: ["homepage.view", "homepage.update"], fullAccess: false },
+    },
+  }),
+}));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+it("keeps settings saveable through a broken and a pending image, fetching one id-filtered metadata map", async () => {
+  const waiting: { onerror: (() => void) | null }[] = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      naturalWidth = 1920;
+      naturalHeight = 900;
+      set src(value: string) {
+        if (value.includes("slow")) waiting.push(this);
+        else queueMicrotask(() => this.onerror?.());
+      }
+    },
+  );
+  const id = "10000000-0000-4000-8000-000000000099";
+  const request = vi.fn(async (path: string, options?: { method?: string; body?: unknown }) => {
+    if (path.startsWith("/api/homepage"))
+      return {
+        ...heroBlock(),
+        ...(options?.body as object),
+        revision: options?.method === "PUT" ? 8 : 7,
+      };
+    if (path.startsWith("/api/hero-slides"))
+      return {
+        items: [
+          heroSlide({ imageDesktop: id }),
+          heroSlide({ id: crypto.randomUUID(), imageDesktop: "/bad.webp" }),
+          heroSlide({ id: crypto.randomUUID(), imageDesktop: "/slow.webp" }),
+        ],
+      };
+    return { items: [{ id, width: 1920, height: 900, mime: "image/webp" }] };
+  });
+  runtime.http = { request };
+  render(<HeroLayoutSettings />);
+  await screen.findByText("Lưu giao diện");
+  fireEvent.click(screen.getByText("Lưu giao diện"));
+  await waitFor(() =>
+    expect(request.mock.calls.some(([, options]) => options?.method === "PUT")).toBe(true),
+  );
+  await act(async () => {
+    for (const image of waiting) image.onerror?.();
+  });
+  await screen.findByText(/2 trang chiếu/);
+  const media = request.mock.calls.filter(([path]) => path.startsWith("/api/media"));
+  expect(media).toHaveLength(1);
+  expect(media[0][0]).toContain("ids=" + id);
+  expect(screen.getByText("Lưu giao diện")).not.toBeDisabled();
+});
 it("rejects an out-of-bounds interval without submitting or losing edits", () => {
   const save = vi.fn();
   render(<HeroSettingsForm block={heroBlock()} slides={[]} writable onSave={save} />);

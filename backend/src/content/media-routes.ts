@@ -105,9 +105,19 @@ export function mediaRoutes(
       res.status(201).json({ id: stored.id, width, height, size: bytes.length });
     },
   );
-  router.get("/", authenticate(auth), requireMediaList, async (_req, res) => {
+  router.get("/", authenticate(auth), requireMediaList, async (req, res) => {
+    const ids =
+      req.query.ids === undefined
+        ? null
+        : validate(
+            z.array(z.uuid()).min(1).max(150),
+            validate(z.string(), req.query.ids).split(","),
+          );
     const [rows] = await pool.execute<RowDataPacket[]>(
-      "SELECT id,mime,size,width,height,created_at FROM media ORDER BY created_at DESC LIMIT 200",
+      ids
+        ? `SELECT id,mime,size,width,height,created_at FROM media WHERE id IN (${ids.map(() => "?").join(",")})`
+        : "SELECT id,mime,size,width,height,created_at FROM media ORDER BY created_at DESC LIMIT 200",
+      ids ?? [],
     );
     res.json({
       items: rows.map((row) => ({

@@ -12,6 +12,30 @@ import { createProfileFixture } from "./helpers/profiles.mjs";
 
 const directory = resolve("backend/content-migrations");
 
+test("metadata lookup by bounded ids reaches older-than-200 images without exposing paths", async (t) => {
+  const f = await createMediaFixture(t),
+    id = "10000000-0000-4000-8000-000000000001";
+  await f.pool.execute(
+    "INSERT INTO media(id,mime,size,width,height,path,created_at,updated_at) VALUES (?,'image/webp',1,1920,900,'private-hidden','2000-01-01','2000-01-01')",
+    [id],
+  );
+  await f.pool.query(
+    "INSERT INTO media(id,mime,size,width,height,path,created_at,updated_at) SELECT UUID(),'image/png',1,10,10,'hidden',NOW(),NOW() FROM information_schema.columns LIMIT 201",
+  );
+  const headers = { Authorization: `Bearer ${f.master.accessToken}` };
+  const newest = await (await fetch(f.base + "/api/media", { headers })).json();
+  assert(!newest.items.some((x) => x.id === id));
+  const filtered = await (await fetch(f.base + "/api/media?ids=" + id, { headers })).json();
+  assert.deepEqual(
+    filtered.items.map((x) => x.id),
+    [id],
+  );
+  assert.equal(filtered.items[0].mime, "image/webp");
+  assert(!JSON.stringify(filtered).includes("private-hidden"));
+  assert.equal((await fetch(f.base + "/api/media?ids=invalid", { headers })).status, 400);
+  assert.equal((await fetch(f.base + "/api/media?ids=" + id)).status, 401);
+});
+
 test("profile avatar HTTP policy still rejects WebP", async (t) => {
   const f = await createProfileFixture(t),
     bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
