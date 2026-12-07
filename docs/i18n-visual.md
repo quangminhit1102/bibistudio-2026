@@ -34,7 +34,7 @@ The current owner-approved transport declaration is `docs/i18n-transport-assets.
 Pass `compare --approved-pr3 true --pr3-publication published
 --transport-declaration docs/i18n-transport-assets.json` along with the original
 capture/identity/error-control arguments. Its canonical digest is pinned in the
-comparator: it authorizes only the observed original-main and `a71434ec3f78641f52142f47e9b87fa468d7e604` producer
+comparator: it authorizes only the observed original-main and `5dc693f046fa3659a703e5a58d547403324a4520` producer
 pair, not future builds. Both release and Vite manifests, source SHAs and every
 referenced producer file are verified before comparison. Full raw transport-tag
 sequences (after exact origin-to-path replacement only) must match each declared
@@ -434,3 +434,93 @@ five slides to restore legacy fallback. Actual pre-classic rollback returned
 legacy VI/EN homepages with HTTP 200 and left all rows unchanged. This approval
 is local visual/transport acceptance, not a claim of CI or deployment completion.
 Future producer pairs still require fresh explicit approval.
+
+## PR #34 review-fix transport reapproval (5dc693f)
+
+Minh's explicit final-producer authority also covers this reapproval after the
+five review fixes. The frozen implementation producer is now
+`5dc693f046fa3659a703e5a58d547403324a4520`; the ledger/docs delivery commit
+does not rebuild or replace it. The original baseline and its exact arrays
+remain unchanged.
+
+- Release manifest SHA-256: `ddc2312e6624c6b77cfd630433c07bd064208d387632ed7505bbfc83028d4e77`.
+- Vite manifest SHA-256: `83a35163015874574cdf6b9616f1b9acf0a4c62e69629689d0b6c548287fd1a5`.
+- Canonical declaration digest: `75b37c9ee7fb8f4e4ef77bf3c8872a296f21518ee7647b16e4cfe9faedc1c4df`.
+- All 75 candidate files and 62 exact ordered arrays are pinned.
+- All 31 DOM snapshots, decoded screenshots and geometry arrays are identical
+  to the approved `a71434e` capture; all 62 semantic heads match.
+- All transport shapes, tag counts, attributes and logical orders are unchanged
+  from `a71434e`. Only the 29 filename/byte bindings below change.
+- The 3,641 raw frozen-baseline pixel differences are still only the previously
+  approved selector variant; the comparator logic and pixel exceptions are unchanged.
+
+| Logical output | a71434e filename | 5dc693f filename |
+| --- | --- | --- |
+| `_-_locale_.js` | `_-_locale_-dUOsboJ-.js` | `_-_locale_-Ddse8Qa2.js` |
+| `_-_locale_.about.js` | `_-_locale_.about-BqFlhkRf.js` | `_-_locale_.about-DGzA-Ipj.js` |
+| `_-_locale_.blog._slug.js` | `_-_locale_.blog._slug-D8jTYowo.js` | `_-_locale_.blog._slug-BpwvCub7.js` |
+| `_-_locale_.blog.index.js` | `_-_locale_.blog.index-DxUPRQfA.js` | `_-_locale_.blog.index-gsEtKTlX.js` |
+| `_-_locale_.collections._slug.js` | `_-_locale_.collections._slug-BJFAHCOW.js` | `_-_locale_.collections._slug-DbAVeL3Y.js` |
+| `_-_locale_.collections.index.js` | `_-_locale_.collections.index-D3Hb4cAs.js` | `_-_locale_.collections.index-C97Xv-9h.js` |
+| `_-_locale_.contact.js` | `_-_locale_.contact-Doi52UHx.js` | `_-_locale_.contact-wJJo4Go5.js` |
+| `_-_locale_.index.js` | `_-_locale_.index-D94KBiAC.js` | `_-_locale_.index-cikTwllG.js` |
+| `_-_locale_.products._slug.js` | `_-_locale_.products._slug-B0caqeE_.js` | `_-_locale_.products._slug-TXuMLxxe.js` |
+| `_-_locale_.products.index.js` | `_-_locale_.products.index-C0HkQ0aj.js` | `_-_locale_.products.index-DyTH_rhd.js` |
+| `catalogue-card.js` | `catalogue-card-CbF405bN.js` | `catalogue-card-DGtVi6Zg.js` |
+| `catalogue-taxonomy.js` | `catalogue-taxonomy-CKDT9vK7.js` | `catalogue-taxonomy-Wj9whgGS.js` |
+| `contact-cta.js` | `contact-cta-EwY1ZOIy.js` | `contact-cta-CQl_HMDL.js` |
+| `cpanel.css` | `cpanel-Ca_aeO_6.css` | `cpanel-Dv805C2A.css` |
+| `cpanel.js` | `cpanel-XD8izD7d.js` | `cpanel-bN7hKUgc.js` |
+| `fileRoute.js` | `fileRoute-CVjurMR1.js` | `fileRoute-1H1W5k7E.js` |
+| `lazy-image.js` | `lazy-image-B15j889x.js` | `lazy-image-B3Pb7eW1.js` |
+| `lazyRouteComponent.js` | `lazyRouteComponent-DT80hN0j.js` | `lazyRouteComponent-C1wIcvU7.js` |
+| `link.js` | `link-C9YeDK2g.js` | `link-IyAPMSA5.js` |
+| `page-shell.js` | `page-shell-AbDIsBTp.js` | `page-shell-BgR_bEr4.js` |
+| `registry.js` | `registry-ChMecwPJ.js` | `registry-CJyNF6HE.js` |
+| `responsive-image.js` | `responsive-image-DlYu_F07.js` | `responsive-image-BE9Wkkqf.js` |
+| `router.js` | `router-C92QderB.js` | `router-B4-W1cWn.js` |
+| `seo.js` | `seo-BCB0et_s.js` | `seo-BFNDrQsi.js` |
+| `site-footer.js` | `site-footer-DWMrMgZK.js` | `site-footer-BDsTDHlU.js` |
+| `useMatch.js` | `useMatch-7zF9LpyV.js` | `useMatch-DQUYdET9.js` |
+| `useNavigate.js` | `useNavigate-D4VWc0SV.js` | `useNavigate-DIXlyheC.js` |
+| `useParams.js` | `useParams-C38YDruU.js` | `useParams-CFfxdeqJ.js` |
+| `useSearch.js` | `useSearch-Bs-224CE.js` | `useSearch-DlmTNfxR.js` |
+
+### Review fixes and checks
+
+1. `4cb7096`: Classic alignment/effect selectors are disabled with a note
+   explaining its original styling.
+2. `5c104ff`, `cd24490`, `5dc693f`: arrows use centered dock-aware controls.
+   Browser checks caught and corrected desktop image stacking and inherited
+   sticky-bottom offset; real Next clicks now succeed without contact overlap
+   at 1920/768/390.
+3. `d4a30bb`: absent mobile art direction falls back to desktop, not tablet.
+4. `0dc792e`: applying and previewing Classic preserve the saved interval;
+   5500 remains only the missing-value default.
+5. `df85e5c`: hover, focus-within and manual pause independently stop rotation.
+   The keyboard pause/play affordance is materialized on keyboard navigation
+   or carousel focus, remains visually hidden until focused, and works even
+   without arrows/dots. The untouched default DOM therefore stays identical.
+
+Local static checks passed, the admin suite passed 1505/1505, and the final hero
+E2E suite passed 2/2. Added Classic tests passed 7/7 and settings tests 8/8.
+A real-browser check additionally printed:
+
+```text
+CLASSIC_REVIEW_CONTROLS_OK arrow click/no dock overlap=1920/768/390; hover+keyboard pause/play verified
+```
+
+The official command on this producer printed:
+
+```text
+VI_PIXEL_DOM_GATE MATCH
+```
+
+Evidence: `/home/ubuntu/repos/classic-hero-evidence/review34-5dc693f/`, including
+`receipt.json`, `official-vi-approved.log`,
+`transport-approval/observations.json`, `arrows-{1920,768,390}.png` and
+`keyboard-pause.png`. The supplemental VI/EN 1920/768/390 comparisons still have
+zero changed pixels and exact DOM/geometry; raw strict results retain the known
+transport differences and identical preexisting browser error pair.
+CI status is reported separately on the delivery HEAD; this is not deployment
+acceptance. Future producers still require explicit reapproval.
