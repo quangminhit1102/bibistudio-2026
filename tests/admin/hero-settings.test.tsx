@@ -138,3 +138,18 @@ it("enforces read-only permission and interval bounds", () => {
   expect(screen.getByText("Lưu giao diện")).toBeDisabled();
   expect(screen.getByLabelText("Khoảng chuyển (ms)")).toBeDisabled();
 });
+it("disables Classic-only unsupported alignment and effect controls with an explanation", () => {
+  const block = heroBlock();
+  render(
+    <HeroSettingsForm
+      block={{ ...block, settings: { ...block.settings, layout: "classic" } }}
+      slides={[]}
+      writable
+      onSave={vi.fn()}
+    />,
+  );
+  for (const label of ["Hiệu ứng", "Căn ngang", "Căn dọc"])
+    expect(screen.getByLabelText(label)).toBeDisabled();
+  expect(screen.getByText(/Classic dùng kiểu dáng nguyên bản/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Khoảng chuyển (ms)")).not.toBeDisabled();
+});
