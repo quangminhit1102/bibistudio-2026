@@ -10,11 +10,17 @@ import {
   heroDefaults,
 } from "../../backend/dist/homepage/definitions.js";
 
+let builtArtifact;
+const artifact = () =>
+  (builtArtifact ??= process.env.BIBI_HERO_TEST_ARTIFACT
+    ? Promise.resolve(process.env.BIBI_HERO_TEST_ARTIFACT)
+    : buildRelease().then((release) => release.bundleDir));
+
 test(
   "hero HTTP lifecycle, schedule, cold heads, all fifteen layout/viewport cases and real admin preview",
   { timeout: 240000 },
   async (t) => {
-    const artifactDir = process.env.BIBI_HERO_TEST_ARTIFACT ?? (await buildRelease()).bundleDir;
+    const artifactDir = await artifact();
     const app = await startHeroArtifact({
       artifactDir,
       scenario: "hero",
@@ -217,6 +223,115 @@ test(
     );
     console.log(
       "HERO_CROSS_SURFACE_OK layouts=5 viewports=3 cases=15; real HTTP lifecycle; exact schedule boundaries; GET/HEAD heads; EN clear/fallback; selected media; frames/no overflow; real admin unsaved preview/no writes",
+    );
+  },
+);
+
+test(
+  "admin Classic-to-Split settings reach the public homepage and all-disabled slides restore legacy",
+  { timeout: 180000 },
+  async (t) => {
+    const artifactDir = await artifact();
+    const app = await startHeroArtifact({
+      artifactDir,
+      scenario: "hero",
+      seedInput: join(artifactDir, "backend/content-seed.json"),
+    });
+    t.after(() => app.close());
+    const { seedContent } = await import("../../backend/dist/content/seed.js");
+    const generated = await import("../../backend/dist/content/homepage-hero.generated.js");
+    const homepageHero = generated.default.default ?? generated.default;
+    await seedContent(app.pool, {
+      ...JSON.parse(await readFile(join(artifactDir, "backend/content-seed.json"), "utf8")),
+      homepageHero,
+    });
+    const original = await app.request("/public/homepage");
+    assert.equal(original.blocks[0].settings.layout, "classic");
+    assert.equal(original.blocks[0].slides.length, 5);
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const context = await browser.newContext({ reducedMotion: "reduce", locale: "vi-VN" });
+    const page = await context.newPage(),
+      publicPage = await context.newPage();
+    const out = resolve(process.env.HERO_EVIDENCE ?? "../classic-hero-evidence");
+    await mkdir(out, { recursive: true });
+    for (const locale of ["vi", "en"]) {
+      for (const width of [1920, 768, 390]) {
+        await publicPage.setViewportSize({ width, height: 1000 });
+        await publicPage.goto(app.baseUrl + (locale === "en" ? "/en/" : "/"));
+        await publicPage.locator("main h1").filter({ hasText: "Little things," }).waitFor();
+        await publicPage
+          .locator("main section")
+          .first()
+          .locator("img")
+          .first()
+          .evaluate((image) => image.decode());
+        await publicPage.evaluate(() => document.fonts.ready);
+        await publicPage.screenshot({
+          path: join(out, `classic-${locale}-${width}.png`),
+          fullPage: true,
+        });
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 1050 });
+    await page.goto(app.baseUrl + "/admin/homepage/hero");
+    await page.getByLabel("Tên tài khoản").fill("admin");
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(app.secrets.masterPassword);
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await page.locator('a[href$="/edit"]').first().waitFor();
+    assert.equal(await page.locator('a[href$="/edit"]').count(), 5);
+    await page.screenshot({ path: join(out, "admin-five-slides.png"), fullPage: true });
+    const first = original.blocks[0].slides[0];
+    await page.goto(app.baseUrl + "/admin/homepage/hero/" + first.id + "/edit");
+    await page.getByLabel("Tiêu đề (VI)", { exact: true }).waitFor();
+    await page.screenshot({ path: join(out, "admin-slide-1.png"), fullPage: true });
+    await page.goto(app.baseUrl + "/admin/homepage/hero/layout");
+    const classic = page.getByRole("region", { name: "Classic", exact: true });
+    await classic.waitFor();
+    await page.screenshot({ path: join(out, "admin-classic-layout.png"), fullPage: true });
+    await page
+      .getByRole("region", { name: "Chia đôi", exact: true })
+      .getByRole("button", { name: "Áp dụng", exact: true })
+      .click();
+    await page.getByRole("status").filter({ hasText: "Đã lưu bố cục" }).waitFor();
+    await page.getByLabel("Hiện dấu chấm", { exact: false }).uncheck();
+    await page.getByLabel("Căn ngang").selectOption("center");
+    await page.getByRole("button", { name: "Lưu giao diện", exact: true }).click();
+    await page.getByRole("status").filter({ hasText: "Đã lưu bố cục" }).waitFor();
+    const stored = await app.request("/homepage/blocks/" + blockId);
+    assert.equal(stored.settings.layout, "split");
+    assert.equal(stored.settings.dots, false);
+    assert.equal(stored.settings.alignH, "center");
+    await publicPage.goto(app.baseUrl + "/");
+    await publicPage.locator('[data-hero-layout="split"]').waitFor();
+    assert.equal(
+      await publicPage
+        .locator('[data-hero-slot="copy"]')
+        .evaluate((element) => element.classList.contains("text-center")),
+      true,
+    );
+    assert.equal(await publicPage.locator("[data-hero-block-id] button[aria-current]").count(), 0);
+    for (const slide of original.blocks[0].slides) {
+      await page.goto(app.baseUrl + "/admin/homepage/hero/" + slide.id + "/edit");
+      await page.getByRole("switch", { name: "Đang hoạt động", exact: true }).uncheck();
+      await page.getByRole("button", { name: "Lưu trang chiếu", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: "Đã lưu trang chiếu" }).waitFor();
+    }
+    assert.deepEqual((await app.request("/public/homepage")).blocks, []);
+    await publicPage.reload();
+    await publicPage.locator("main h1 em").filter({ hasText: "made to touch" }).waitFor();
+    assert.equal(await publicPage.locator('[data-hero-layout="split"]').count(), 0);
+    assert.equal(await publicPage.locator("[data-hero-block-id]").count(), 0);
+    assert.equal(
+      await publicPage
+        .getByRole("group", { name: "Chọn ảnh", exact: true })
+        .getByRole("button")
+        .count(),
+      5,
+    );
+    assert.equal((await app.request("/homepage/blocks/" + blockId)).settings.layout, "split");
+    console.log(
+      "CLASSIC_ADMIN_PROPAGATION_OK seeded=5 Classic→Split dots=false alignH=center; existing no-cache homepage fetch; all five disabled in admin→legacy fallback; canonical block retained",
     );
   },
 );
