@@ -70,7 +70,7 @@ it("obeys settings delay/autoplay/dots/arrows, handles empty input and treats co
   expect(screen.getAllByRole("button")[0].parentElement).toHaveClass(
     "[body:has(.floating-contact)_&]:sticky",
     "[body:has(.floating-contact)_&]:bottom-20",
-    "xl:[body:has(.floating-contact)_&]:static",
+    "xl:[body:has(.floating-contact)_&]:relative",
     "mx-auto",
     "w-fit",
   );
