@@ -2,24 +2,191 @@
 
 **Status: PASS for the requested fixes, functional/browser checks and official VI gate. Performance is owner-qualified lab evidence; the unchanged strict performance gate remains OPEN.**
 
-Minh's delegated decision explicitly approves the five added modulepreloads and changed producer bindings after the fixes. It also accepts the **previous paired** no-data deltas (+44 ms desktop LCP, +58 ms mobile FCP) as run-to-run noise given calibration drift. No Lighthouse tolerance, comparator rule relaxation or lazy hero loading was introduced.
+Minh's delegated decisions approve the original five added modulepreloads for `5041c86` and the exact PR #31 review-fix transport replacement/bindings for final producer `dee8efa`, recorded below. The earlier decision accepts the **previous paired** no-data deltas (+44 ms desktop LCP, +58 ms mobile FCP) as run-to-run noise given calibration drift. No Lighthouse tolerance, comparator rule relaxation or lazy hero loading was introduced.
 
-**Remaining open:** the fresh producer has 21/36 calibration drifts and new no-data deltas of **+221.9 ms mobile LCP, +64.3 ms desktop LCP and +122.2 ms mobile FCP against the original Task 1 baseline**. These are not the earlier paired deltas. The raw strict guards still fail; this report does not expand the owner's original metric decision into an unqualified performance pass. All hero-layout median LCPs still improve on both devices. No deployment approval is claimed.
+**Remaining open:** the historical `5041c86` performance capture has 21/36 calibration drifts and no-data deltas of **+221.9 ms mobile LCP, +64.3 ms desktop LCP and +122.2 ms mobile FCP against the original Task 1 baseline**. These are not the earlier paired deltas. The raw strict guards still fail; this report does not expand the owner's original metric decision into an unqualified performance pass. All measured hero-layout median LCPs improve on both devices. Lighthouse was not rerun or relabelled for the PR #31 review fixes. No deployment approval is claimed.
 
 ## Identity and evidence
 
 - Branch: `devin/1796575594-hero-slider`.
-- Final implementation/source producer: `5041c86ea5107f09182d9f7f62a62f595f3db822`, the single commit containing both fixes.
+- Final implementation/source producer: `dee8efa545366e9d4c0d7930335c61f4c74b11c5`, including all PR #31 review and CI fixture fixes.
+- Historical Task 14 layout/performance/screenshot producer: `5041c86ea5107f09182d9f7f62a62f595f3db822`, containing both original UI fixes.
 - The approval/report delivery commit is distinct and is reported at handoff. It does not rebuild or replace this producer.
 - Earlier Task 14 harness/audit/font commits: `dc0e385`, `22abd2c`, `74a5fcb`, `1d931fd`; separate review fix: `4bfaad4c64a2dc47b8bfbe2314cb640bda76e4ad`.
-- Evidence root: `/home/ubuntu/repos/hero-slider-evidence`; final clean package, source and 36-run capture: `/home/ubuntu/repos/hero-slider-evidence/final-owner`.
-- Approved comparison/acceptance receipts: `/home/ubuntu/repos/hero-slider-evidence/final-owner-approved`.
-- Release manifest SHA-256: `33fcd353a8b49032ee7e05d37072febd0f0cc94f4d84f1d62d91654ada8b77ff`.
-- Vite manifest SHA-256: `9d9d156bcd26836fc594f2e9a3678e3dd1dfa80fd426b9c0ea385a7b18fd68e8`.
+- Evidence root: `/home/ubuntu/repos/hero-slider-evidence`; final no-data capture/receipt: `review31-head-vi/`; frozen clean package: `/home/ubuntu/repos/hero-slider/.releases/local-dee8efa545366e9d4c0d7930335c61f4c74b11c5/`.
+- Current approved comparison: `review31-head-vi-approved/`; transport review: `review31-transport-approval/`.
+- Historical `5041c86` package, screenshots and 36-run capture: `final-owner/`; original comparison/acceptance receipts: `final-owner-approved/`.
+- Final release manifest SHA-256: `383751199b97215e5f78ffbb954ba67ac7fca3d5e795cd5d6a395e4dae543ab1`.
+- Final Vite manifest SHA-256: `e53545634f1f457dfd7a74d987d85be24c61ed1023738072666361bf34e9f378`.
 - Config/media identity: `63e5c45af5e5cecf231cb140e2950b88e6a78ada43bb3b64a9d311cc3456e895` / `91cc02e8a170879e6f74108a3b89157f7c28681c6747dfa7be4340db35c04f64`.
 - Chrome for Testing **156.0.8078.4**, Lighthouse **13.6.0**, Node **v24.22.3**.
 - Clock `2026-11-29T12:00:00.000Z`; browser locale `vi-VN`, timezone `Asia/Ho_Chi_Minh`. Original Task 1 seed/media/core fonts, immutable VI baseline and independent error control are preserved.
 - Fresh isolated no-data DB for official VI/legacy performance; a separate live seeded CMS fixture supplies enabled layouts/admin. Test slides never enter the no-data fixture.
+
+## PR #31 review closure and final producer approval
+
+The final implementation producer is `dee8efa545366e9d4c0d7930335c61f4c74b11c5`.
+Devin Review on this producer is clean (**0 findings**); its CI review check also
+passed. All six reported findings were verified as real and fixed with regression
+coverage:
+
+| Finding | Implementation | Commit |
+| --- | --- | --- |
+| Draft disclosure in read-returning writes | Require `homepage.view` for update operations in `backend/src/homepage/service.ts`; covers update, archive, restore and reorder. | `dfa75e6` |
+| Normalized admin aliases lack XFO | Set a decoded admin-route marker in `ops/seo-routing.cjs` before the shell rewrite; consume it in `public/.htaccess`. Real Apache covers nine admin variants and public negatives; pinned legacy template unchanged. | `00c73b7` |
+| Browser-only media IDs | Server-only hero picker/list/uploads and remote-only thumbnails in `media-picker.tsx`, `media-image.tsx`, `resolve.ts`, `services/context.tsx` and `slide-editor.tsx`. | `43a1e8d` |
+| Description validation mismatch | Shared 10,000-character constant in homepage `contracts.ts`, backend `definitions.ts` and public `homepage-api.ts`. | `8d97b32` |
+| VI-only preview hangs on EN | Hide unconfigured EN preview in `layout-settings.tsx`; resolve to the configured default and show dictionary errors in `preview-route.tsx`. Default/blank-site coverage retained. | `7470dca` |
+| WebP thumbnail rejected | Allow only PNG/JPEG/WebP responses in `src/lib/admin-http.ts`; test accepted formats plus SVG/HTML/missing-MIME rejection. | `a5bfa7c` |
+
+`4037c75` aligns two existing test fixtures with the stricter view permission
+and route marker. The real CI failure was six tests using `mkdtemp` below an
+absent ignored `.superpowers/` directory. `dee8efa` fixes
+`backend/test/homepage-public.test.mjs` and `scripts/content-release.test.mjs`
+to use disposable OS temporary directories with cleanup. Their focused run
+passed 21/21, and final CI backend passed. No workflow was changed.
+
+### Final implementation verification and CI
+
+Fresh `npm run check` on `dee8efa`, including both actual old binaries:
+```text
+ Test Files  191 passed (191)
+      Tests  1496 passed (1496)
+ Test Files  178 passed (178)
+      Tests  1250 passed | 8 skipped (1258)
+ℹ tests 1023
+ℹ pass 1023
+ℹ fail 0
+ℹ skipped 0
+REVIEW31_HEAD_CHECK_EXIT=0
+```
+
+Fresh hero E2E on the same producer:
+```text
+HERO_CROSS_SURFACE_OK layouts=5 viewports=3 cases=15; real HTTP lifecycle; exact schedule boundaries; GET/HEAD heads; EN clear/fallback; selected media; frames/no overflow; real admin unsaved preview/no writes
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+REVIEW31_HEAD_HERO_EXIT=0
+```
+
+Logs: `review31-head-check.log`, `review31-head-hero.log`. WebP focused coverage
+passed 18/18; blank-site preview/settings coverage passed 14/14. Picker/locale UI
+changes were not separately visually inspected; the actual admin preview is
+covered by hero E2E. The screenshots and Lighthouse tables below remain
+explicitly identified as historical `5041c86` evidence.
+
+Completed producer CI, obtained with `git_pr_checks(wait_mode="all")`:
+
+| Check | Result on dee8efa | Job ID |
+| --- | --- | --- |
+| static | PASS | 146301219176 |
+| admin | PASS | 146301219311 |
+| backend | PASS | 146301218983 |
+| blank-site | PASS | 146301219340 |
+| e2e (seo) | PASS | 146301219356 |
+| Devin Review | PASS; 0 findings | — |
+| build | Artifact quota only; test passed 1/1 | 146301219324 |
+| e2e (auth) | Artifact quota only; test passed 1/1 | 146301219307 |
+| e2e (profile) | Artifact quota only; test passed 1/1 | 146301219349 |
+| e2e (admin-usability) | Artifact quota only; test passed 1/1 | 146301219361 |
+| e2e (visitor-relay) | Artifact quota only; test passed 1/1 | 146301219409 |
+| e2e (visitor-analytics) | Artifact quota only; test passed 1/1 | 146301219451 |
+| canary | SKIPPED | 146301219974 |
+
+There were no pending checks. All six failed-job logs were inspected; each prints
+`ℹ pass 1`, `ℹ fail 0` before:
+```text
+##[error]Failed to CreateArtifact: Artifact storage quota has been hit. Unable to upload any new artifacts. Usage is recalculated every 6-12 hours.
+```
+No quota workaround or workflow change was made. The five required checks on the
+subsequent ledger/docs delivery HEAD are verified after pushing and reported at
+handoff; this table records the completed implementation-producer run, not a
+self-referential delivery-commit claim.
+
+### Exact dee8efa transport approval versus 5041c86
+
+Under Minh's explicit delegated authority, this review approves only the frozen
+`dee8efa` producer. All 31 DOM byte strings, decoded screenshots and geometry
+arrays match `5041c86` exactly; all 62 semantic heads match. Original frozen
+baseline differences remain exactly the previously approved 3,641 pixels.
+
+All 31 client heads replace the same transport-array index 33 preload:
+```html
+<!-- removed -->
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/hero-content-D2xDYEHv.js">
+<!-- added -->
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/contracts-ChAAO-C2.js">
+```
+This reflects the shared description-limit contract. All per-head tag counts
+remain unchanged (home client heads stay at 54), as do every other logical tag's
+order and attributes. In addition to that logical replacement, exactly 27 JS
+filename/byte bindings change; no stylesheet changes are present:
+
+| Logical module | 5041c86 filename | dee8efa filename |
+| --- | --- | --- |
+| `_-_locale_.about.js` | `_-_locale_.about-DGZ6v-KG.js` | `_-_locale_.about-BDwmPZgu.js` |
+| `_-_locale_.blog._slug.js` | `_-_locale_.blog._slug-BeLtDyzL.js` | `_-_locale_.blog._slug-C_zdUIfb.js` |
+| `_-_locale_.blog.index.js` | `_-_locale_.blog.index-CaaCbYN9.js` | `_-_locale_.blog.index-CE3KL6tS.js` |
+| `_-_locale_.collections._slug.js` | `_-_locale_.collections._slug-3hKAtQlx.js` | `_-_locale_.collections._slug-DBXBLK5c.js` |
+| `_-_locale_.collections.index.js` | `_-_locale_.collections.index-U7n0VuCk.js` | `_-_locale_.collections.index-CMDwjLYD.js` |
+| `_-_locale_.contact.js` | `_-_locale_.contact-nBW9h66A.js` | `_-_locale_.contact-BWDUx2c1.js` |
+| `_-_locale_.index.js` | `_-_locale_.index-B7t6hHkr.js` | `_-_locale_.index-Cb7VPTu8.js` |
+| `_-_locale_.js` | `_-_locale_-C3lwXEUH.js` | `_-_locale_-CsF2K5ga.js` |
+| `_-_locale_.products._slug.js` | `_-_locale_.products._slug-DaUku4y5.js` | `_-_locale_.products._slug-CbfzOgv8.js` |
+| `_-_locale_.products.index.js` | `_-_locale_.products.index-DkpQGbLc.js` | `_-_locale_.products.index-BaKIw7c3.js` |
+| `catalogue-card.js` | `catalogue-card-BARzLiqn.js` | `catalogue-card-CxzW-blK.js` |
+| `catalogue-taxonomy.js` | `catalogue-taxonomy-Co4FLbJ9.js` | `catalogue-taxonomy-B3-ToiYd.js` |
+| `contact-cta.js` | `contact-cta-CcvqX2sR.js` | `contact-cta-BHEZWqst.js` |
+| `contracts.js` | — | `contracts-ChAAO-C2.js` |
+| `cpanel.js` | `cpanel-YvyvQ4w0.js` | `cpanel-CHQNxXyq.js` |
+| `fileRoute.js` | `fileRoute-Bczr6iON.js` | `fileRoute-CpRIE7om.js` |
+| `hero-content.js` | `hero-content-D2xDYEHv.js` | — |
+| `lazy-image.js` | `lazy-image-MK8Xqj46.js` | `lazy-image-C8bW5FOD.js` |
+| `lazyRouteComponent.js` | `lazyRouteComponent-BIXHWhO-.js` | `lazyRouteComponent-_DmDn_N8.js` |
+| `link.js` | `link-CHquu2V1.js` | `link-D73VpMS_.js` |
+| `page-shell.js` | `page-shell-CHJPhpxW.js` | `page-shell-DT2UHxgx.js` |
+| `registry.js` | `registry-ifzGF7q0.js` | `registry-OJ86cXST.js` |
+| `router.js` | `router-DiTKnW0T.js` | `router-B7y7slYC.js` |
+| `seo.js` | `seo-CoGVSS53.js` | `seo-Os7NSiF8.js` |
+| `site-footer.js` | `site-footer-CxXc53hg.js` | `site-footer-lCKavTDU.js` |
+| `useMatch.js` | `useMatch-C-GFFkbZ.js` | `useMatch-D0J_Qoti.js` |
+| `useNavigate.js` | `useNavigate-B7F2ioUv.js` | `useNavigate-DOt0OGI4.js` |
+| `useParams.js` | `useParams-BFxcWceP.js` | `useParams-Aqf6XHKm.js` |
+| `useSearch.js` | `useSearch-CXPqrxUG.js` | `useSearch-BOJ3dGcp.js` |
+
+The exact 74-file hash inventory and 62 ordered arrays are in
+`docs/i18n-transport-assets.json`. Canonical digest:
+`e8cecdf8734bff0d730a26b20a1a57b60d57fc62bfcc1a9b071658e083117a5c`. Baseline bindings/arrays and all comparison
+rules stay unchanged; only one approved digest literal changes in the comparator.
+There is no lazy hero loading, tolerance or new performance acceptance.
+
+Official comparison, without a rebuild:
+```sh
+node scripts/hero-evidence.mjs compare-vi \
+  --candidate /home/ubuntu/repos/hero-slider-evidence/review31-head-vi \
+  --out /home/ubuntu/repos/hero-slider-evidence/review31-head-vi-approved
+```
+```text
+VI_PIXEL_DOM_GATE MATCH
+REVIEW31_APPROVED_OFFICIAL_VI_EXIT=0
+```
+
+Approval and negative-mutation/evidence tests:
+```text
+ℹ tests 128
+ℹ pass 128
+ℹ fail 0
+ℹ skipped 0
+REVIEW31_APPROVAL_TESTS_EXIT=0
+```
+
+Complete raw output: `review31-approved-official-vi.log`; comparison/result:
+`review31-head-vi-approved/`; strict triples and raw old/new tags:
+`review31-transport-approval/observations.json`; unchanged no-data capture:
+`review31-head-vi/`. The earlier NEEDS_APPROVAL receipts remain retained.
+The ledger/docs delivery commit does not replace this producer or relabel the
+historical screenshots/Lighthouse captures below.
 
 ## Specification testing checklist
 
@@ -29,21 +196,24 @@ Minh's delegated decision explicitly approves the five added modulepreloads and 
 - [x] Controls retain normal flow in chrome-free admin preview: three real iframe widths, no CTA/control intersection.
 - [x] Center media has explicit clamp height/aspect/min-height; mobile copy/two-line heading reserve font space. Delayed font replay proves identical media rectangles before/after fonts.
 - [x] Shared layout/picture/engine/preview tests, ESLint and TypeScript cover the final implementation.
-- [x] `npm run check` refreshed after the final implementation and approval pin; its blank-site stage passes. Explicit standalone blank-site also ran earlier in Task 14. Fresh final i18n E2E passes.
-- [x] Responsive-images, responsive-images-plugin, site-boundary, visual and negative mutation tests are covered by general gates; post-ledger visual/evidence/boundary subset passes.
+- [x] `npm run check` passes on final implementation `dee8efa`, including blank-site. The approval/evidence subset covers the new ledger pin. Explicit standalone blank-site and i18n E2E receipts from Task 14 remain retained, not relabelled as new runs.
+- [x] Responsive-images, responsive-images-plugin, site-boundary, visual and negative mutation tests are covered by general gates; the current approval visual/evidence subset passes.
 - [x] Fresh `node scripts/check.mjs e2e hero`: real HTTP CRUD/lifecycle/schedule/reorder/bulk/archive/restore, locale clear/fallback, GET/HEAD, selected media and unsaved authenticated previews.
 - [x] Arrows/dots, keyboard, focus retention with preventScroll, hover/focus pause, explicit pause/play, reduced motion, localized carousel/slide/live-region semantics.
 - [x] Desktop/tablet/mobile image selection and positive media bounds, CTA links/legibility, no page overflow.
-- [x] Fresh public screenshots: five layouts × three widths; separate unchanged legacy. Real seeded-admin list, VI/EN editor, focal/media warning, settings and all preview widths.
+- [x] Retained `5041c86` screenshots: five layouts × three widths; separate legacy. Real seeded-admin list, VI/EN editor, focal/media warning, settings and all preview widths. Final `dee8efa` has a separate 31-case no-data capture.
 - [x] Official no-data VI comparison: complete MATCH/exit 0 using the new exact approved producer ledger.
 - [x] Post-approval negative mutation tests remain intact and pass.
-- [x] All 36 fresh Lighthouse reports retained: no-data and each enabled layout, n=3/device, medians/ranges and worse metrics below.
+- [x] All 36 `5041c86` Lighthouse reports retained: no-data and each enabled layout, n=3/device, medians/ranges and worse metrics below.
 - [x] Actual old-binary rollback receipts retained for both required versions; seven migration checksums/capability 8 preserved.
 - [x] Bootstrap/migration documentation, deterministic timezone, media-ID permission/bounds and real Apache admin/public header regression checks are covered by general gates.
 - [ ] Strict automated performance acceptance: **OPEN**, 21/36 calibration drifts; owner-qualified interpretation is not a changed gate.
 - [ ] Live hosting/deployment and field INP: **not performed or claimed**.
 
 ## Changes and focused output
+
+The following Task 14 layout checks are historical `5041c86` receipts. The
+latest implementation/full/hero/approval results are in the PR #31 section above.
 
 `src/components/hero/hero-layouts.tsx` reserves center geometry and mobile copy space.
 `src/components/hero/hero-slider-block.tsx` reserves center heading space and uses wrapping, dock-aware sticky controls below xl (5rem above the bottom); no dock means normal-flow controls. This avoids overlaying the CTA in a short preview iframe. Desktop controls stay in flow.
@@ -82,6 +252,9 @@ The earlier complete `1d931fd` general-gate receipts are retained as `task-14-ch
 
 ### Final general-gate refresh
 
+This subsection preserves the historical Task 14 general-gate refresh. The
+larger final `dee8efa` run and its CI status are recorded above.
+
 After the final implementation and ledger/digest changes, `npm run check`
 completed successfully, including the same `blank-site` action selected by
 `node scripts/check.mjs blank-site`. The already-passing identical stage was not
@@ -116,6 +289,9 @@ Logs: `task-14-owner-full-check.log`, `task-14-owner-i18n.log`;
 pipeline exit receipt: `task-14-owner-full-i18n.exit` = `0`.
 
 ## Official VI gate and delegated transport approval
+
+This is the historical `5041c86` approval and its original output. The
+superseding, explicitly authorized `dee8efa` approval is recorded above.
 
 All 31 DOM bytes, decoded pixels and geometry values are identical to the approved PR #30 producer: **zero new DOM/pixel/geometry deltas**. The 3,641 original-baseline pixels are exactly the prior approved differences, not new changes. All 62 semantic heads match. Removing only the five authorized logical additions leaves every prior ordered logical transport sequence unchanged.
 
@@ -152,6 +328,9 @@ Raw heads, per-tag bindings/order/attribute/style inventories, logical additions
 `final-owner/transport-review/observations.json`. The initial pre-approval capture's NEEDS_APPROVAL/result and exit 1 are retained, not overwritten. The unchanged official compare now prints MATCH. Approval changes exactly one comparator digest literal; package/archive bytes and detached source remain unchanged.
 
 ## Lighthouse: qualified lab evidence
+
+All measurements in this section belong to the retained `5041c86` capture,
+not to a newly measured `dee8efa` performance run.
 
 All medians are n=3/device/scenario. Mobile uses the original Lighthouse 412×823 emulation, desktop 1350×940; screenshot widths are a separate 1920/768/390 matrix. Same original seed/media/font/clock/config; all enabled layouts use identical CMS media/settings except layout, normal motion and autoplay. No-data keeps the original legacy hero, so this is a whole-scenario comparison, not an isolated claim about CSS or identical LCP assets. This is not field INP.
 
@@ -259,6 +438,10 @@ The native final-producer check holds archived font bodies until `document.fonts
 
 ## Real browser, screenshots and integrity
 
+The screenshots and native geometry receipts in this section are retained
+`5041c86` evidence, not newly inspected PR #31 picker/locale UI screenshots.
+The final `dee8efa` no-data capture and fresh actual hero E2E are recorded above.
+
 **Visual check passed:** all 15 final-producer public states and three native previews were inspected, plus final list, VI/EN editor, settings and settled legacy. Contact/control bounds never intersect in 45 native scroll checks; no horizontal overflow. Actual preview controls remain static and do not cover the CTA. Contact sheets: `final-owner/inspection/{split,fullwidth,center,showcase,editorial}.png`.
 
 Public images are deliberately distinct existing assets to prove art direction; these are test fixtures, not proposed publication artwork. Native public captures use normal motion with the carousel explicitly paused; the earlier automated collector also retains reduced-motion screenshots separately. Admin's 1600×800 desktop upload deliberately exposes the resolution warning. Editor metadata is formatted and unknown identities are not invented.
@@ -321,4 +504,12 @@ No production operations, history rewrite, deployment or workflow change. Real l
 
 ## Handoff
 
-Implementation, native UI, general checks and official approved VI requirements are met. Performance remains qualified/open as stated; do not represent the unchanged strict assertions as green. Approval-only documentation does not create another producer. A future merge/rebuild that changes source/UI requires affected evidence refresh and fresh binding approval.
+All six review fixes, the real CI fixture fix, final-producer general/hero checks
+and the explicitly reapproved official VI requirements are met for `dee8efa`.
+Implementation CI's required checks pass; the six upload-quota failures have
+passing test steps. Delivery-HEAD required checks are verified after the
+ledger/docs push and reported at handoff. Performance remains historical and
+qualified/open as stated; do not represent the unchanged strict assertions as
+green. Approval-only metadata/docs do not create another producer. A future
+merge/rebuild that changes source/UI requires affected evidence refresh and
+fresh binding approval.

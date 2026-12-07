@@ -34,7 +34,7 @@ The current owner-approved transport declaration is `docs/i18n-transport-assets.
 Pass `compare --approved-pr3 true --pr3-publication published
 --transport-declaration docs/i18n-transport-assets.json` along with the original
 capture/identity/error-control arguments. Its canonical digest is pinned in the
-comparator: it authorizes only the observed original-main and `5041c86ea5107f09182d9f7f62a62f595f3db822` producer
+comparator: it authorizes only the observed original-main and `dee8efa545366e9d4c0d7930335c61f4c74b11c5` producer
 pair, not future builds. Both release and Vite manifests, source SHAs and every
 referenced producer file are verified before comparison. Full raw transport-tag
 sequences (after exact origin-to-path replacement only) must match each declared
@@ -90,6 +90,9 @@ Functional or visual evidence does not replace that confirmation.
 
 ## Homepage Hero Task 14 transport reapproval
 
+**Historical approval for 5041c86.** The explicit PR #31 reapproval below is
+the current producer binding; this section preserves the original decision.
+
 Under Minh's delegated authority, the owner explicitly approved the intentional
 hero home-route transport changes after the control-clearance and center media
 reservation fixes. This supersedes the historical content Task 11 producer pair
@@ -130,6 +133,98 @@ comparator rules remain untouched; preserve the negative mutation tests. Do not
 rebuild or replace this producer in the approval/report commit. Hero chunks stay
 eager/modulepreloaded. Future producers still require fresh explicit approval.
 This is neither performance calibration acceptance nor deployment approval.
+
+## PR #31 review-fix transport reapproval (dee8efa)
+
+Under Minh's delegated authority, the explicit PR #31 reapproval supersedes only
+the candidate producer binding above. The frozen producer remains
+`dee8efa545366e9d4c0d7930335c61f4c74b11c5`; the ledger/docs delivery commit
+does not rebuild or replace it.
+
+- Release manifest SHA-256: `383751199b97215e5f78ffbb954ba67ac7fca3d5e795cd5d6a395e4dae543ab1`.
+- Vite manifest SHA-256: `e53545634f1f457dfd7a74d987d85be24c61ed1023738072666361bf34e9f378`.
+- Canonical declaration digest: `e8cecdf8734bff0d730a26b20a1a57b60d57fc62bfcc1a9b071658e083117a5c`.
+- Original baseline binding and all baseline arrays are unchanged.
+- All 74 referenced candidate files and all 62 exact ordered arrays are pinned.
+- All 31 DOM snapshots, decoded screenshots and geometry arrays match
+  `5041c86` exactly; all 62 semantic heads also match. The 3,641 frozen-baseline
+  pixel differences remain the previously approved pixels.
+
+### Exact tag differences from 5041c86
+
+Every one of the 31 client heads replaces this transport-array index 33 tag:
+```html
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/hero-content-D2xDYEHv.js">
+```
+with:
+```html
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/contracts-ChAAO-C2.js">
+```
+
+This bundler split accompanies the shared backend/public 10,000-character
+description limit introduced by the review fixes. Minh's delegated reapproval
+explicitly covers this observed logical preload replacement and the 27 JS
+filename/byte rebindings below. Each head retains its tag count (home client
+heads remain 54). All other logical transport order and attributes are unchanged;
+there are no stylesheet changes or additional logical additions/removals. Hero
+code remains eager/modulepreloaded; no lazy-loading change is included.
+
+| Logical module | 5041c86 filename | dee8efa filename |
+| --- | --- | --- |
+| `_-_locale_.about.js` | `_-_locale_.about-DGZ6v-KG.js` | `_-_locale_.about-BDwmPZgu.js` |
+| `_-_locale_.blog._slug.js` | `_-_locale_.blog._slug-BeLtDyzL.js` | `_-_locale_.blog._slug-C_zdUIfb.js` |
+| `_-_locale_.blog.index.js` | `_-_locale_.blog.index-CaaCbYN9.js` | `_-_locale_.blog.index-CE3KL6tS.js` |
+| `_-_locale_.collections._slug.js` | `_-_locale_.collections._slug-3hKAtQlx.js` | `_-_locale_.collections._slug-DBXBLK5c.js` |
+| `_-_locale_.collections.index.js` | `_-_locale_.collections.index-U7n0VuCk.js` | `_-_locale_.collections.index-CMDwjLYD.js` |
+| `_-_locale_.contact.js` | `_-_locale_.contact-nBW9h66A.js` | `_-_locale_.contact-BWDUx2c1.js` |
+| `_-_locale_.index.js` | `_-_locale_.index-B7t6hHkr.js` | `_-_locale_.index-Cb7VPTu8.js` |
+| `_-_locale_.js` | `_-_locale_-C3lwXEUH.js` | `_-_locale_-CsF2K5ga.js` |
+| `_-_locale_.products._slug.js` | `_-_locale_.products._slug-DaUku4y5.js` | `_-_locale_.products._slug-CbfzOgv8.js` |
+| `_-_locale_.products.index.js` | `_-_locale_.products.index-DkpQGbLc.js` | `_-_locale_.products.index-BaKIw7c3.js` |
+| `catalogue-card.js` | `catalogue-card-BARzLiqn.js` | `catalogue-card-CxzW-blK.js` |
+| `catalogue-taxonomy.js` | `catalogue-taxonomy-Co4FLbJ9.js` | `catalogue-taxonomy-B3-ToiYd.js` |
+| `contact-cta.js` | `contact-cta-CcvqX2sR.js` | `contact-cta-BHEZWqst.js` |
+| `contracts.js` | — | `contracts-ChAAO-C2.js` |
+| `cpanel.js` | `cpanel-YvyvQ4w0.js` | `cpanel-CHQNxXyq.js` |
+| `fileRoute.js` | `fileRoute-Bczr6iON.js` | `fileRoute-CpRIE7om.js` |
+| `hero-content.js` | `hero-content-D2xDYEHv.js` | — |
+| `lazy-image.js` | `lazy-image-MK8Xqj46.js` | `lazy-image-C8bW5FOD.js` |
+| `lazyRouteComponent.js` | `lazyRouteComponent-BIXHWhO-.js` | `lazyRouteComponent-_DmDn_N8.js` |
+| `link.js` | `link-CHquu2V1.js` | `link-D73VpMS_.js` |
+| `page-shell.js` | `page-shell-CHJPhpxW.js` | `page-shell-DT2UHxgx.js` |
+| `registry.js` | `registry-ifzGF7q0.js` | `registry-OJ86cXST.js` |
+| `router.js` | `router-DiTKnW0T.js` | `router-B7y7slYC.js` |
+| `seo.js` | `seo-CoGVSS53.js` | `seo-Os7NSiF8.js` |
+| `site-footer.js` | `site-footer-CxXc53hg.js` | `site-footer-lCKavTDU.js` |
+| `useMatch.js` | `useMatch-C-GFFkbZ.js` | `useMatch-D0J_Qoti.js` |
+| `useNavigate.js` | `useNavigate-B7F2ioUv.js` | `useNavigate-DOt0OGI4.js` |
+| `useParams.js` | `useParams-BFxcWceP.js` | `useParams-Aqf6XHKm.js` |
+| `useSearch.js` | `useSearch-CXPqrxUG.js` | `useSearch-BOJ3dGcp.js` |
+
+The complete old/new raw tags, per-case comparisons, semantic hashes and strict
+DOM/pixel/geometry receipts are retained in
+`/home/ubuntu/repos/hero-slider-evidence/review31-transport-approval/observations.json`.
+The declaration records every exact candidate file hash, not just these names.
+
+The unchanged official command is:
+```sh
+node scripts/hero-evidence.mjs compare-vi \
+  --candidate /home/ubuntu/repos/hero-slider-evidence/review31-head-vi \
+  --out /home/ubuntu/repos/hero-slider-evidence/review31-head-vi-approved
+```
+It printed:
+```text
+VI_PIXEL_DOM_GATE MATCH
+REVIEW31_APPROVED_OFFICIAL_VI_EXIT=0
+```
+
+The no-data capture/package remain at `review31-head-vi/` and
+`.releases/local-dee8efa545366e9d4c0d7930335c61f4c74b11c5/`; the approved
+comparison is separate from the retained pre-approval failure. Only the ledger,
+this documentation, the final report and one approval-digest literal in
+`scripts/i18n-visual.mjs` change. Comparator algorithms, frozen fixtures,
+negative mutation tests and performance guards are untouched. Future producers
+still need explicit review and approval; this grants no deployment approval.
 
 ## PR 2 final acceptance
 
