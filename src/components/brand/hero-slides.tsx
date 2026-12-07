@@ -30,15 +30,36 @@ export function HeroSlides({
 }) {
   const t = useSiteTranslation();
   const [index, setIndex] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [keyboardNavigation, setKeyboardNavigation] = useState(false);
+  const paused = hovered || focused || userPaused;
   useEffect(() => {
-    if (!autoplay || prefersReducedMotion() || slides.length < 2) return;
+    if (!autoplay || slides.length < 2) return;
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === "Tab") setKeyboardNavigation(true);
+    };
+    document.addEventListener("keydown", keyboard);
+    return () => document.removeEventListener("keydown", keyboard);
+  }, [autoplay, slides.length]);
+  useEffect(() => {
+    if (!autoplay || paused || prefersReducedMotion() || slides.length < 2) return;
     const timer = setInterval(() => setIndex((value) => (value + 1) % slides.length), delayMs);
     return () => clearInterval(timer);
-  }, [slides.length, delayMs, autoplay]);
+  }, [slides.length, delayMs, autoplay, paused]);
   if (!slides.length) return null;
   const selected = index % slides.length;
   return (
-    <div className="relative min-h-[50vh]">
+    <div
+      className="relative min-h-[50vh]"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+    >
       <div className="absolute inset-0 overflow-hidden">
         <Parallax strength={90} className="relative h-full w-full">
           <div className="absolute inset-0 animate-unveil">
@@ -111,6 +132,15 @@ export function HeroSlides({
             </button>
           ))}
         </div>
+      )}
+      {autoplay && slides.length > 1 && (keyboardNavigation || focused || userPaused) && (
+        <button
+          type="button"
+          className="sr-only focus:not-sr-only focus:absolute focus:bottom-20 focus:left-1/2 focus:z-30 focus:-translate-x-1/2 focus:rounded focus:bg-background focus:p-3"
+          onClick={() => setUserPaused((value) => !value)}
+        >
+          {t(userPaused ? "hero.play" : "hero.pause")}
+        </button>
       )}
     </div>
   );

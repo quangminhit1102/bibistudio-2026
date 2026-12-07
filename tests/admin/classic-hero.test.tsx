@@ -150,3 +150,34 @@ it("uses desktop rather than tablet on phones when no mobile image is supplied",
   );
   expect(screen.getByRole("img")).toHaveAttribute("src", "/desktop.jpg");
 });
+it("pauses independently for hover and focus-within, resuming only when both clear", () => {
+  const { container } = view();
+  const carousel = container.querySelector(".min-h-\\[50vh\\]")!;
+  const dot = screen.getAllByRole("button")[0];
+  fireEvent.mouseEnter(carousel);
+  act(() => vi.advanceTimersByTime(11000));
+  expect(screen.getByRole("img", { name: "One" })).toBeInTheDocument();
+  fireEvent.focus(dot);
+  fireEvent.mouseLeave(carousel);
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "One" })).toBeInTheDocument();
+  fireEvent.blur(dot, { relatedTarget: screen.getByRole("link", { name: "Primary" }) });
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "Two" })).toBeInTheDocument();
+});
+it("offers a keyboard-revealed pause/play control even without dots or arrows", () => {
+  view({
+    ...props,
+    settings: heroSettingsSchema.parse({ layout: "classic", dots: false, arrows: false }),
+  });
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  fireEvent.keyDown(document, { key: "Tab" });
+  const pause = screen.getByRole("button", { name: i18n.t("hero.pause") });
+  expect(pause).toHaveClass("sr-only", "focus:not-sr-only");
+  fireEvent.click(pause);
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "One" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: i18n.t("hero.play") }));
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "Two" })).toBeInTheDocument();
+});
