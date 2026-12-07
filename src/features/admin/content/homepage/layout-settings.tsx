@@ -22,6 +22,12 @@ import { HeroLayoutThumbnail } from "./layout-thumbnails";
 import { HeroPreviewFrame } from "./preview-frame";
 import type { HeroDraft } from "./block-editors";
 const heroLayoutOptions = [
+  {
+    id: "classic",
+    label: "Classic",
+    description:
+      "Giao diện trang chủ nguyên bản: nội dung cố định từ trang chiếu đầu tiên, ảnh luân phiên.",
+  },
   { id: "split", label: "Chia đôi", description: "Ảnh và nội dung nằm cạnh nhau." },
   {
     id: "fullwidth",
@@ -59,7 +65,10 @@ export function HeroSettingsForm({
   const locked = !writable || busy || blocked;
   const save = async (layout = settings.layout) => {
     if (locked) return;
-    const parsed = heroSettingsSchema.safeParse({ ...settings, layout });
+    const parsed = heroSettingsSchema.safeParse({
+      ...settings,
+      layout,
+    });
     if (!parsed.success) {
       setError("Khoảng chuyển phải từ 2000 đến 15000 ms và các lựa chọn phải hợp lệ.");
       return;
@@ -94,7 +103,11 @@ export function HeroSettingsForm({
       ...publicBlock,
       blockType: "hero_slider",
       enabled: true,
-      settings: { ...settings, layout: preview ?? settings.layout },
+      settings: {
+        ...settings,
+        layout: preview ?? settings.layout,
+        delayMs: settings.delayMs ?? ((preview ?? settings.layout) === "classic" ? 5500 : 5000),
+      },
       slides,
     },
   };
@@ -145,6 +158,11 @@ export function HeroSettingsForm({
         <p className="a-compose-hint">
           Các thay đổi chỉ có hiệu lực sau khi lưu. Xem trước dùng bản nháp hiện tại.
         </p>
+        {settings.layout === "classic" && (
+          <p className="a-compose-hint">
+            Classic dùng kiểu dáng nguyên bản; không tùy chỉnh căn chỉnh và hiệu ứng.
+          </p>
+        )}
         <fieldset disabled={locked} className="a-hero-grid" style={{ border: 0, padding: 0 }}>
           {(["arrows", "dots", "autoplay"] as const).map((key, index) => (
             <label key={key} className="a-hero-switch-row">
@@ -199,6 +217,7 @@ export function HeroSettingsForm({
           <label className="a-field">
             Hiệu ứng
             <select
+              disabled={settings.layout === "classic"}
               value={settings.effect}
               onChange={(event) =>
                 setSettings({ ...settings, effect: event.target.value as HeroSettings["effect"] })
@@ -214,6 +233,7 @@ export function HeroSettingsForm({
           <label className="a-field">
             Căn ngang
             <select
+              disabled={settings.layout === "classic"}
               value={settings.alignH}
               onChange={(event) =>
                 setSettings({ ...settings, alignH: event.target.value as HeroSettings["alignH"] })
@@ -229,6 +249,7 @@ export function HeroSettingsForm({
           <label className="a-field">
             Căn dọc
             <select
+              disabled={settings.layout === "classic"}
               value={settings.alignV}
               onChange={(event) =>
                 setSettings({ ...settings, alignV: event.target.value as HeroSettings["alignV"] })

@@ -18,16 +18,22 @@ export const heroDefaults: Readonly<HeroSettings> = Object.freeze({
 });
 export const heroSettingsSchema = z
   .object({
-    layout: z.enum(["split", "fullwidth", "center", "showcase", "editorial"]).default("split"),
+    layout: z
+      .enum(["split", "fullwidth", "center", "showcase", "editorial", "classic"])
+      .default("split"),
     arrows: z.boolean().default(true),
     dots: z.boolean().default(true),
     autoplay: z.boolean().default(true),
-    delayMs: z.number().int().min(2000).max(15000).default(5000),
+    delayMs: z.number().int().min(2000).max(15000).optional(),
     effect: z.enum(["fade", "slide", "zoom", "parallax"]).default("fade"),
     alignH: z.enum(["left", "center", "right"]).default("left"),
     alignV: z.enum(["top", "center", "bottom"]).default("center"),
   })
-  .strict();
+  .strict()
+  .transform((settings) => ({
+    ...settings,
+    delayMs: settings.delayMs ?? (settings.layout === "classic" ? 5500 : 5000),
+  }));
 type CopyField =
   "title" | "subtitle" | "description" | "primaryText" | "secondaryText" | "alt" | "imageTitle";
 export type LocalizedHeroSlide = HeroSlideView & { languages: Partial<Record<CopyField, "vi">> };

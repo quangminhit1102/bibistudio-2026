@@ -2,7 +2,8 @@ import type { HeroLayout } from "../../../../../backend/src/homepage/contracts";
 export function HeroLayoutThumbnail({ layout }: { layout: HeroLayout }) {
   const centered = layout === "center",
     overlay = layout === "fullwidth",
-    editorial = layout === "editorial";
+    editorial = layout === "editorial",
+    classic = layout === "classic";
   return (
     <svg
       data-hero-thumbnail={layout}
@@ -11,14 +12,17 @@ export function HeroLayoutThumbnail({ layout }: { layout: HeroLayout }) {
       style={{ width: "100%", height: 120, background: "var(--a-hover)", borderRadius: 8 }}
     >
       <rect
-        x={overlay ? 6 : centered ? 40 : editorial ? 122 : 126}
+        x={overlay ? 6 : centered ? 40 : classic ? 100 : editorial ? 122 : 126}
         y={centered ? 65 : 8}
-        width={overlay ? 228 : centered ? 160 : 106}
+        width={overlay ? 228 : centered ? 160 : classic ? 134 : 106}
         height={centered ? 48 : 104}
         rx={layout === "showcase" ? 16 : 3}
         fill="currentColor"
         opacity=".18"
       />
+      {classic && <circle cx="25" cy="17" r="6" fill="currentColor" />}
+      {classic &&
+        [150, 163, 176].map((x) => <circle key={x} cx={x} cy="104" r="3" fill="currentColor" />)}
       {[0, 1, 2].map((n) => (
         <rect
           key={n}

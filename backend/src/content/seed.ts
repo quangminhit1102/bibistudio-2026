@@ -3,6 +3,14 @@ import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql
 import { attributesFromLegacy } from "./legacy-attributes";
 import { validateEnglishContent, type EnglishContentData } from "./english-data";
 import { backfillEnglishContentWithReport, type EnglishBackfillReport } from "./english-backfill";
+import {
+  HOME_HERO_BLOCK_ID,
+  HOME_PAGE_KEY,
+  HERO_BLOCK_TYPE,
+  heroSettingsSchema,
+  heroSlideInputSchema,
+} from "../homepage/definitions";
+import type { HeroSettings, HeroSlideInput } from "../homepage/contracts";
 export { previewEnglishContent } from "./english-backfill";
 
 /** `{ "<locale>": { name, plural?, tagline?, intro? } }` */
@@ -65,12 +73,71 @@ export interface SeedProduct {
   imageAltVi?: string | null;
   imageAltEn?: string | null;
 }
+export interface SeedHomepageHero {
+  enabled: boolean;
+  settings: HeroSettings;
+  slides: (Partial<HeroSlideInput> & Pick<HeroSlideInput, "title" | "imageDesktop">)[];
+}
 export interface ContentSeedData {
+  homepageHero?: SeedHomepageHero;
   posts: SeedPost[];
   products: SeedProduct[];
   productCategories: SeedCategory[];
   productTypes?: SeedProductType[];
   contentCategories: SeedCategory[];
+}
+
+async function seedHomepageHero(
+  c: PoolConnection,
+  hero: SeedHomepageHero | undefined,
+  now: Date,
+): Promise<number> {
+  if (!hero) return 0;
+  await c.query("SELECT version FROM content_schema_migrations WHERE version=7 FOR UPDATE");
+  const [existing] = await c.query<RowDataPacket[]>(
+    "SELECT id FROM page_blocks WHERE id=? FOR UPDATE",
+    [HOME_HERO_BLOCK_ID],
+  );
+  if (existing.length) return 0;
+  const settings = heroSettingsSchema.parse(hero.settings);
+  const slides = hero.slides.map((slide, position) =>
+    heroSlideInputSchema.parse({ ...slide, blockId: HOME_HERO_BLOCK_ID, position }),
+  );
+  try {
+    await c.execute(
+      "INSERT INTO page_blocks(id,page_key,block_type,position,enabled,settings,created_at,updated_at) VALUES(?,?,?,0,?,?,?,?)",
+      [
+        HOME_HERO_BLOCK_ID,
+        HOME_PAGE_KEY,
+        HERO_BLOCK_TYPE,
+        hero.enabled,
+        JSON.stringify(settings),
+        now,
+        now,
+      ],
+    );
+  } catch (error) {
+    if ((error as { code?: string }).code === "ER_DUP_ENTRY") return 0;
+    throw error;
+  }
+  const keys = Object.keys(heroSlideInputSchema.shape) as (keyof HeroSlideInput)[];
+  const columns = keys.map((key) => key.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase()));
+  for (const slide of slides) {
+    const values = keys.map((key) =>
+      (key === "publishAt" || key === "expireAt") && slide[key]
+        ? new Date(slide[key] as string)
+        : slide[key],
+    );
+    await c.execute(
+      `INSERT INTO hero_slides(id,${columns.join(",")},created_at,updated_at) VALUES(${Array(
+        keys.length + 3,
+      )
+        .fill("?")
+        .join(",")})`,
+      [randomUUID(), ...values, now, now],
+    );
+  }
+  return slides.length + 1;
 }
 
 /** Ruling 2: posts.author_id is NOT NULL and FK → users; seed a stable system author. */
@@ -200,7 +267,8 @@ export async function seedContentWithReport(
   try {
     await c.beginTransaction();
     const now = new Date();
-    let inserted = await seedProductTypes(c, data.productTypes ?? [], now);
+    let inserted = await seedHomepageHero(c, data.homepageHero, now);
+    inserted += await seedProductTypes(c, data.productTypes ?? [], now);
     const [[{ n }]] = await c.query<RowDataPacket[]>("SELECT COUNT(*) n FROM posts");
     if (n > 0) {
       inserted += await backfillCatalogue(c, data);

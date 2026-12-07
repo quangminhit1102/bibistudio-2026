@@ -725,3 +725,38 @@ Không xóa domain, key, secret hoặc các run cũ chỉ để làm sạch side
 Agent cần đọc tài liệu này trước khi đổi local/CI/deploy/rollback; xác định release/môi trường, kiểm tra trước/sau, báo rõ commit/build/run/live state và giới hạn chưa kiểm chứng. Lệnh package.json, workflow source, response HTTP và kết quả browser là bằng chứng vận hành.
 
 Luồng `deploy/cpanel-prod`/`deploy:cpanel:prod:push` cũ chỉ lưu lịch sử ở [cpanel-artifact-deploy.md](cpanel-artifact-deploy.md). Không chạy song song để tránh ghi đè routing release mới; không force-push lịch sử Lovable.
+
+### Classic homepage hero import
+
+The sixth Hero Slider layout, **Classic**, shares the legacy homepage markup and
+carousel. Copy stays on the first effective slide; all effective slide images
+rotate, respecting desktop/tablet/mobile selection. Newline-separated title
+lines wrapped in `*...*` use the italic accent treatment in Classic. Other
+layouts display ordinary title text without the line markers. The Classic
+default interval is 5500 ms, with the legacy 1800 ms image transition and parallax.
+
+`site/homepage-hero.seed.json` owns the optional bilingual import. Content-seed
+generation compiles it to `backend/src/content/homepage-hero.generated.ts`;
+the existing deploy-time content CLI supplies that payload to the transactional
+seeder. The catalogue seed JSON stays byte-stable. A site without the source
+payload (including the blank site) compiles an undefined payload and imports no
+hero. No migration or host-tool bootstrap is required.
+
+The canonical hero block's existence is the consumed marker: existing blocks,
+including disabled or empty blocks, and their slides are never updated. First
+import creates one enabled Classic block and five active slides in legacy order.
+The migration-007 ledger row serializes concurrent seeds; it is only locked, not
+modified. Block and slides commit atomically. Deleting slides does not delete
+the block and never causes re-import.
+
+The desk uses `/share-home.jpg`. The responsive-image configuration's
+`publicPaths` maps stable public references to byte-identical bundled originals;
+the build rejects mismatched aliases. The desk therefore uses the same emitted
+original and AVIF/WebP variants as the legacy hero, without a duplicate image set.
+Other configured public catalogue paths retain their existing responsive records.
+
+Pre-classic `9ff7174` rejects the unknown layout in its public homepage API
+(HTTP 503), while its frontend's existing failed-fetch handling renders the
+legacy homepage (HTTP 200) in both locales. Rollback preserves the Classic block
+and slides; roll-forward does not reseed them. The dedicated regression accepts
+`BIBI_CLASSIC_ROLLBACK_ARTIFACT` pointing at the actual built pre-classic release.

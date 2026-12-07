@@ -1,5 +1,6 @@
 import ts from "typescript";
-import { readFile, writeFile } from "node:fs/promises";
+import { format } from "prettier";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { root, isMain } from "./runtime.mjs";
 
@@ -387,12 +388,30 @@ export function buildContentImageOverrides(catalogue, blog, assets = {}) {
   return overrides;
 }
 
-export async function writeContentSeed(directory = root) {
+export async function writeContentSeed(directory = root, siteDir = process.env.SITE_DIR ?? "site") {
   const [catalogue, blog] = await Promise.all([
     readFile(join(directory, "src/data/catalogue.ts"), "utf8"),
     readFile(join(directory, "src/data/blog.ts"), "utf8"),
   ]);
   const seed = buildContentSeed(catalogue, blog, await readCatalogueAssets(catalogue, directory));
+  let homepageHero;
+  try {
+    homepageHero = JSON.parse(
+      await readFile(join(directory, siteDir, "homepage-hero.seed.json"), "utf8"),
+    );
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  await mkdir(join(directory, "backend/src/content"), { recursive: true });
+  await writeFile(
+    join(directory, "backend/src/content/homepage-hero.generated.ts"),
+    await format(
+      'import type { SeedHomepageHero } from "./seed";\n\nconst homepageHero: SeedHomepageHero | undefined = ' +
+        (homepageHero ? JSON.stringify(homepageHero, null, 2) : "undefined") +
+        ";\n\nexport default homepageHero;\n",
+      { parser: "typescript", printWidth: 100 },
+    ),
+  );
   const json = JSON.stringify(seed, null, 2) + "\n";
   await Promise.all([
     writeFile(join(directory, "src/data/content-seed.generated.json"), json),

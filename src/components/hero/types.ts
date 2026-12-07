@@ -1,4 +1,4 @@
-export type HeroLayout = "split" | "fullwidth" | "center" | "showcase" | "editorial";
+export type HeroLayout = "split" | "fullwidth" | "center" | "showcase" | "editorial" | "classic";
 export type HeroEffect = "fade" | "slide" | "zoom" | "parallax";
 export interface HeroSettings {
   layout: HeroLayout;

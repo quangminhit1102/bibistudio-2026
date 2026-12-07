@@ -128,3 +128,34 @@ test("collection groups contain only lazy imports and safely omit unknown collec
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("public aliases reuse variants only when bytes match their configured original", async () => {
+  const root = await mkdtemp(join(tmpdir(), "responsive-alias-"));
+  try {
+    await mkdir(join(root, "site"));
+    await mkdir(join(root, "public"));
+    const bytes = await sharp({ create: { width: 80, height: 40, channels: 3, background: "red" } })
+      .png()
+      .toBuffer();
+    await writeFile(join(root, "site/desk.png"), bytes);
+    await writeFile(join(root, "public/share.png"), bytes);
+    await writeFile(
+      join(root, "site/performance.config.ts"),
+      'export default {images:["site/desk.png"],publicPaths:{"/share.png":"site/desk.png"},scopes:{home:["site/"]},widths:[80],quality:{avif:60,webp:82}}',
+    );
+    const plugin = responsiveImagesPlugin();
+    plugin.configResolved({ root, base: "/base/" });
+    await plugin.buildStart.call({ emitFile: () => "desk" });
+    assert.match(
+      plugin.load(plugin.resolveId("@/lib/responsive-manifest?scope=home")),
+      /"\/share.png":"site\/desk.png"/,
+    );
+    await writeFile(join(root, "public/share.png"), Buffer.from("different"));
+    await assert.rejects(
+      plugin.buildStart.call({ emitFile: () => "desk" }),
+      /must match its responsive original/,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

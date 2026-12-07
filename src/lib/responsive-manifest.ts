@@ -1,4 +1,5 @@
 export type ResponsiveImageRecord = {
+  original?: string;
   width: number;
   height: number;
   variants: { format: string; width: number; url: string }[];

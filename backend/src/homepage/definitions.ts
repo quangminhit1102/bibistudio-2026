@@ -20,17 +20,21 @@ export const heroDefaults: Readonly<HeroSettings> = Object.freeze({
 export const heroSettingsSchema = z
   .object({
     layout: z
-      .enum(["split", "fullwidth", "center", "showcase", "editorial"])
+      .enum(["split", "fullwidth", "center", "showcase", "editorial", "classic"])
       .default(heroDefaults.layout),
     arrows: z.boolean().default(heroDefaults.arrows),
     dots: z.boolean().default(heroDefaults.dots),
     autoplay: z.boolean().default(heroDefaults.autoplay),
-    delayMs: z.number().int().min(2000).max(15000).default(heroDefaults.delayMs),
+    delayMs: z.number().int().min(2000).max(15000).optional(),
     effect: z.enum(["fade", "slide", "zoom", "parallax"]).default(heroDefaults.effect),
     alignH: z.enum(["left", "center", "right"]).default(heroDefaults.alignH),
     alignV: z.enum(["top", "center", "bottom"]).default(heroDefaults.alignV),
   })
-  .strict() satisfies z.ZodType<HeroSettings>;
+  .strict()
+  .transform((settings) => ({
+    ...settings,
+    delayMs: settings.delayMs ?? (settings.layout === "classic" ? 5500 : 5000),
+  })) satisfies z.ZodType<HeroSettings>;
 
 const unsafeCharacters = /[\\\s\p{C}\p{Z}]/u;
 const uuid = z.uuid();
