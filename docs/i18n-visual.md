@@ -34,7 +34,7 @@ The current owner-approved transport declaration is `docs/i18n-transport-assets.
 Pass `compare --approved-pr3 true --pr3-publication published
 --transport-declaration docs/i18n-transport-assets.json` along with the original
 capture/identity/error-control arguments. Its canonical digest is pinned in the
-comparator: it authorizes only the observed original-main and `dee8efa545366e9d4c0d7930335c61f4c74b11c5` producer
+comparator: it authorizes only the observed original-main and `a71434ec3f78641f52142f47e9b87fa468d7e604` producer
 pair, not future builds. Both release and Vite manifests, source SHAs and every
 referenced producer file are verified before comparison. Full raw transport-tag
 sequences (after exact origin-to-path replacement only) must match each declared
@@ -324,3 +324,113 @@ The unchanged main build initially differed in four states because the same Goog
 The original baseline used only the `ef8c7197…` stylesheet and is preserved. The independent control also archived `c10fda68…`, using different font URLs and bytes. Extra frames and 100 ms of virtual time did not change the pixels. Two more live same-build captures reproduced 371 differing pixels in two states; the changing route set reflects the changing external response, not a deterministic application difference. Evidence is under `/home/ubuntu/repos/seo-audit-artifacts/i18n/pr1/` in `diagnostic-diffs/`, `diagnostic-crops/`, `same-build-font-counterfactual/` and `same-build-repro-comparison/`.
 
 Independent loopback servers may use different ports. Enumerate each side's **complete observed asset URL** to its unchanged pathname (for example `http://127.0.0.1:45679/assets/lazy-12345678.js` → `/assets/lazy-12345678.js`) using that side's identity file. Retain the JSON; only a valid bundled node's source attribute can use it. Mapping one origin directly to another is rejected. Do not normalize an entire origin, turn foreign-origin tags into bundled `/assets/` tags, or rewrite DOM/routes. Same-origin capture on a fixed port is another valid option.
+
+## Classic homepage transport reapproval (a71434e)
+
+Minh explicitly authorized this producer-bound reapproval under full delegated
+authority (“Duyệt, toàn quyền tới khi deploy”). It supersedes the candidate
+binding for `dee8efa`, not the frozen baseline or comparison rules.
+The implementation producer remains
+`a71434ec3f78641f52142f47e9b87fa468d7e604`; the ledger/docs delivery commit
+does not rebuild or replace that producer.
+
+- Release manifest SHA-256: `b2efd69953613b1df33488043b9e4214610f9fc1882ff24b6da8bf2bb946bc64`.
+- Vite manifest SHA-256: `7a0b44086f62c3e8e47f1be76c9cbe3e0a40c71cda74b7596c5bf04dfbf8f9d6`.
+- Canonical declaration digest: `c04d0e9ac5ec889874531e8d3da4aef65c313f69789e7d3fee1bcf8a02664670`.
+- All 75 referenced candidate files and 62 exact ordered transport arrays are pinned.
+- The original baseline binding and every baseline array remain unchanged.
+- All 31 DOM snapshots, decoded screenshots and geometry arrays match the
+  approved `dee8efa` capture exactly; all 62 semantic heads also match.
+- The 3,641 raw frozen-baseline pixel differences remain exclusively the
+  previously approved English-selector variant. No new pixel exception exists.
+
+### Exact transport differences from dee8efa
+
+Every server head retains 14 transport tags. Every client head adds exactly one
+site-owned brand-mark preload:
+
+```html
+<link rel="modulepreload" as="script" crossorigin="" href="/assets/brand-logo-BHP6qDAg.js">
+```
+
+The extraction keeps brand-specific markup in `site/`; it does not lazy-load
+the hero. Client counts are 54→55 (11 states), 55→56 (6), 56→57 (8), 51→52 (2),
+50→51 (2), and 49→50 (2). There are no logical removals or attribute changes.
+The ordered arrays also explicitly approve these observed bundler reorderings
+(indices below are zero-based after excluding the new brand-mark tag):
+
+- Nine homepage states swap `responsive-image-data.js` and `registry.js`
+  at indices 51/52.
+- Both blog-detail states move `rich-content-readiness.js` from index 45 to
+  index 40, shifting `lazy-image.js`, `responsive-image-data.js`,
+  `chevron-right.js`, `dist.js`, and `clsx.js` one position later.
+- The other 20 client sequences and all server sequences keep logical order.
+
+The following 32 JS/CSS filename or byte bindings also change. Exact
+file SHA-256 values and complete ordered raw tags are retained in the declaration
+and in `transport-approval/observations.json` under the evidence directory.
+
+| Logical output | dee8efa filename | a71434e filename |
+| --- | --- | --- |
+| `_-_locale_.js` | `_-_locale_-CsF2K5ga.js` | `_-_locale_-dUOsboJ-.js` |
+| `_-_locale_.about.js` | `_-_locale_.about-BDwmPZgu.js` | `_-_locale_.about-BqFlhkRf.js` |
+| `_-_locale_.blog._slug.js` | `_-_locale_.blog._slug-C_zdUIfb.js` | `_-_locale_.blog._slug-D8jTYowo.js` |
+| `_-_locale_.blog.index.js` | `_-_locale_.blog.index-CE3KL6tS.js` | `_-_locale_.blog.index-DxUPRQfA.js` |
+| `_-_locale_.collections._slug.js` | `_-_locale_.collections._slug-DBXBLK5c.js` | `_-_locale_.collections._slug-BJFAHCOW.js` |
+| `_-_locale_.collections.index.js` | `_-_locale_.collections.index-CMDwjLYD.js` | `_-_locale_.collections.index-D3Hb4cAs.js` |
+| `_-_locale_.contact.js` | `_-_locale_.contact-BWDUx2c1.js` | `_-_locale_.contact-Doi52UHx.js` |
+| `_-_locale_.index.js` | `_-_locale_.index-Cb7VPTu8.js` | `_-_locale_.index-D94KBiAC.js` |
+| `_-_locale_.products._slug.js` | `_-_locale_.products._slug-CbfzOgv8.js` | `_-_locale_.products._slug-B0caqeE_.js` |
+| `_-_locale_.products.index.js` | `_-_locale_.products.index-BaKIw7c3.js` | `_-_locale_.products.index-C0HkQ0aj.js` |
+| `_responsive-manifest_scope_collection_3Aexplore-vietnam.js` | `_responsive-manifest_scope_collection_3Aexplore-vietnam-BrdC2DDn.js` | `_responsive-manifest_scope_collection_3Aexplore-vietnam-Dpeu46Bp.js` |
+| `catalogue-card.js` | `catalogue-card-CxzW-blK.js` | `catalogue-card-CbF405bN.js` |
+| `catalogue-taxonomy.js` | `catalogue-taxonomy-B3-ToiYd.js` | `catalogue-taxonomy-CKDT9vK7.js` |
+| `contact-cta.js` | `contact-cta-BHEZWqst.js` | `contact-cta-EwY1ZOIy.js` |
+| `contracts.js` | `contracts-ChAAO-C2.js` | `contracts-B1-FZmnJ.js` |
+| `cpanel.js` | `cpanel-CHQNxXyq.js` | `cpanel-XD8izD7d.js` |
+| `fileRoute.js` | `fileRoute-CpRIE7om.js` | `fileRoute-CVjurMR1.js` |
+| `lazy-image.js` | `lazy-image-C8bW5FOD.js` | `lazy-image-B15j889x.js` |
+| `lazyRouteComponent.js` | `lazyRouteComponent-_DmDn_N8.js` | `lazyRouteComponent-DT80hN0j.js` |
+| `link.js` | `link-D73VpMS_.js` | `link-C9YeDK2g.js` |
+| `page-shell.js` | `page-shell-DT2UHxgx.js` | `page-shell-AbDIsBTp.js` |
+| `registry.js` | `registry-OJ86cXST.js` | `registry-ChMecwPJ.js` |
+| `responsive-image.js` | `responsive-image-CdiIMFKf.js` | `responsive-image-DlYu_F07.js` |
+| `responsive-image-data.js` | `responsive-image-data-CvHUIOnU.js` | `responsive-image-data-DnKpeDDc.js` |
+| `responsive-manifest.js` | `responsive-manifest-CerijuWA.js` | `responsive-manifest-bQxAGF_N.js` |
+| `router.js` | `router-B7y7slYC.js` | `router-C92QderB.js` |
+| `seo.js` | `seo-Os7NSiF8.js` | `seo-BCB0et_s.js` |
+| `site-footer.js` | `site-footer-lCKavTDU.js` | `site-footer-DWMrMgZK.js` |
+| `useMatch.js` | `useMatch-D0J_Qoti.js` | `useMatch-7zF9LpyV.js` |
+| `useNavigate.js` | `useNavigate-DOt0OGI4.js` | `useNavigate-D4VWc0SV.js` |
+| `useParams.js` | `useParams-Aqf6XHKm.js` | `useParams-C38YDruU.js` |
+| `useSearch.js` | `useSearch-BOJ3dGcp.js` | `useSearch-Bs-224CE.js` |
+
+With all five seeded slides active, supplemental comparisons against the actual
+`9ff7174` legacy release at 1920/768/390 have zero changed pixels, exact DOM and
+geometry, and equal semantic heads in VI and EN. Their raw strict comparison
+also records the transport changes and the identical existing duplicate
+view-transition error pair on both sides; neither was silently exempted.
+The official frozen gate retains its original independent error control.
+
+Evidence: `/home/ubuntu/repos/classic-hero-evidence/acceptance-a71434e/`, including
+`receipt.json`, `official-vi-capture/`, and `transport-approval/observations.json`.
+The unchanged official command is:
+
+```sh
+node scripts/hero-evidence.mjs compare-vi \
+  --candidate /home/ubuntu/repos/classic-hero-evidence/acceptance-a71434e \
+  --out /home/ubuntu/repos/classic-hero-evidence/acceptance-a71434e/official-vi-approved
+```
+
+It printed:
+
+```text
+VI_PIXEL_DOM_GATE MATCH
+```
+
+The implementation's `npm run check` passed, including blank-site; the hero E2E
+suite passed 2/2, including admin layout/settings propagation and disabling all
+five slides to restore legacy fallback. Actual pre-classic rollback returned
+legacy VI/EN homepages with HTTP 200 and left all rows unchanged. This approval
+is local visual/transport acceptance, not a claim of CI or deployment completion.
+Future producer pairs still require fresh explicit approval.

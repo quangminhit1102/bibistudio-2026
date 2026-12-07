@@ -316,7 +316,7 @@ export async function compareCaptures(
     assert(approvedPr3, "Transport declaration requires PR3 mode");
     assert.equal(
       hash(JSON.stringify(transportDeclaration)),
-      "e8cecdf8734bff0d730a26b20a1a57b60d57fc62bfcc1a9b071658e083117a5c",
+      "c04d0e9ac5ec889874531e8d3da4aef65c313f69789e7d3fee1bcf8a02664670",
       "Unapproved transport declaration",
     );
     assert.equal(transportDeclaration.schema, 1);
