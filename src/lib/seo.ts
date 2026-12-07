@@ -3,6 +3,7 @@
 
 import { site, localePublication } from "@/platform/site";
 import { decideSeoLocale, isBlogSeoContent } from "../../backend/src/seo/locale-policy";
+import { blogLocaleReady } from "../../backend/src/seo/locale-readiness";
 import { resolveFoundationPath } from "../../backend/src/seo/foundation-locale";
 import { siteUrl, messageKeys, localizedSiteSeo } from "@/platform/site-contract";
 import {
@@ -40,9 +41,21 @@ export type SeoContext = {
 
 export function getSeoSite(
   { translate, defaultTranslate, locale }: SeoContext,
-  kind?: SeoPage["kind"],
+  page?: Pick<SeoPage, "kind" | "enContentAvailable">,
 ): SeoSite {
-  if (isBlogSeoContent(kind ?? "")) {
+  if (
+    page &&
+    isBlogSeoContent(page.kind) &&
+    locale !== site.defaultLocale &&
+    !(page.kind === "blog"
+      ? blogLocaleReady(
+          localePublication,
+          locale,
+          page.enContentAvailable === true,
+          site.defaultLocale,
+        )
+      : locale === "en" && page.enContentAvailable === true)
+  ) {
     locale = site.defaultLocale;
     translate = defaultTranslate;
   }
@@ -118,7 +131,7 @@ export function toRouteHead(head: HeadModel): {
 export type RouteHead = ReturnType<typeof toRouteHead>;
 
 function pageHead(page: SeoPage, ctx: SeoContext): RouteHead {
-  const seoSite = getSeoSite(ctx, page.kind);
+  const seoSite = getSeoSite(ctx, page);
   if (
     ctx.path &&
     ctx.locale !== site.defaultLocale &&
@@ -186,9 +199,13 @@ export function staticHead(
   products: Product[] = [],
   posts: PostView[] = [],
   page = 1,
+  blogEnContentAvailable = false,
 ): RouteHead {
-  if (path === "/blog" && english(ctx)) ctx = { ...ctx, translate: ctx.defaultTranslate };
-  const seoSite = getSeoSite(ctx, path === "/blog" ? "blog" : undefined);
+  const availability =
+    path === "/blog"
+      ? { kind: "blog" as const, enContentAvailable: blogEnContentAvailable }
+      : undefined;
+  const seoSite = getSeoSite(ctx, availability);
   const kinds = {
     "/": "home",
     "/products": "products",
@@ -206,10 +223,15 @@ export function staticHead(
             url: "/collections/" + encodeURIComponent(c.slug),
             enContentAvailable: collectionReady(c),
           }))
-        : posts.map((p) => ({ name: p.title, url: "/blog/" + encodeURIComponent(p.slug) }));
+        : posts.map((p) => ({
+            name: p.title,
+            url: "/blog/" + encodeURIComponent(p.slug),
+            enContentAvailable: p.enContentAvailable,
+          }));
   return pageHead(
     {
       kind: kinds[path],
+      ...(availability ? { enContentAvailable: availability.enContentAvailable } : {}),
       path: path === "/blog" && page > 1 ? "/blog?page=" + page : path,
       title: seoSite.staticPages[path].title,
       description: seoSite.staticPages[path].description,
@@ -346,7 +368,7 @@ export function collectionHead(ctx: SeoContext, id: string, products: Product[])
 }
 
 export function postHead(ctx: SeoContext, post: PostView): RouteHead {
-  const translate = english(ctx) ? ctx.defaultTranslate : ctx.translate;
+  const translate = english(ctx) && !post.enContentAvailable ? ctx.defaultTranslate : ctx.translate;
   const path = "/blog/" + encodeURIComponent(post.slug);
   const date = new Date(post.date.includes(" ") ? post.date.replace(" ", "T") + "Z" : post.date);
   const resolved = resolveSeo({
@@ -358,12 +380,17 @@ export function postHead(ctx: SeoContext, post: PostView): RouteHead {
   return pageHead(
     {
       kind: "article",
+      enContentAvailable: post.enContentAvailable,
       path,
       ...resolved,
       image: post.coverImage,
       breadcrumbs: [
-        { name: translate("nav.journal"), url: "/blog" },
-        { name: post.title, url: path },
+        {
+          name: translate("nav.journal"),
+          url: "/blog",
+          enContentAvailable: post.enContentAvailable,
+        },
+        { name: post.title, url: path, enContentAvailable: post.enContentAvailable },
       ],
       article: {
         headline: post.title,

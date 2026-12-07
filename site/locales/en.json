@@ -107,6 +107,7 @@
   "blog.viewAll": "View all articles",
   "blog.toc": "On this page",
   "blog.topic": "Topic:",
+  "blog.inVietnamese": "In Vietnamese",
   "blog.back": "← Back to the journal",
   "apiTest.metaTitle": "API test{siteTitleSuffix}",
   "apiTest.unreachable": "Can't connect to the API",

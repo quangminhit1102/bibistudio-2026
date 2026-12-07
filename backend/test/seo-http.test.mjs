@@ -36,6 +36,59 @@ const bodyOf = (html) => html.slice(html.indexOf("<body"));
 const documentOf = (html) => new JSDOM(html).window.document;
 const endpoint = (base, path) => base + "/api/seo/render?path=" + encodeURIComponent(path);
 
+test("ready English blog heads publish on both raw transports; VI-only and missing/future posts remain safe", async (t) => {
+  const f = await createSeoFixture(t, { postCount: 12 });
+  const site = localizedSeoSite(f.site, true);
+  site.localePublication.readyStaticPaths.en.push("/blog");
+  site.localeVariants.en.description = "English site fallback";
+  await f.pool.query(
+    "UPDATE posts SET title_en='An English story',excerpt_en='',content_en=? WHERE slug='post-011'",
+    [JSON.stringify({ format: "html-v1", html: "<p>English story.</p>" })],
+  );
+  await f.pool.query("UPDATE posts SET publish_at='2099-01-01' WHERE slug='post-010'");
+  const base = await serve(t, createApp(release, appOptions(f, { seo: { shell, site } })));
+  for (const [path, status, canonical, english] of [
+    ["/en/blog", 200, "/en/blog", true],
+    ["/en/blog?page=2", 200, "/en/blog?page=2", true],
+    ["/en/blog/post-011", 200, "/en/blog/post-011", true],
+    ["/en/blog/post-000", 200, "/blog/post-000", false],
+    ["/en/blog/missing", 404, "/en/blog/missing", false],
+    ["/en/blog/post-010", 404, "/en/blog/post-010", false],
+  ])
+    for (const target of [path, endpoint("", path)]) {
+      const get = await rawRequest(base, target);
+      assert.equal(get.status, status, target);
+      const doc = documentOf(get.body);
+      assert.equal(doc.documentElement.lang, "en", target);
+      assert.equal(doc.querySelector('link[rel="canonical"]').href, site.origin + canonical);
+      assert.equal(doc.querySelectorAll('link[hreflang="en"]').length, english ? 1 : 0);
+      assert.equal(
+        doc.querySelector('meta[name="robots"]')?.content,
+        english ? undefined : "noindex, follow",
+      );
+      if (english) assert.equal(doc.querySelector('meta[property="og:locale"]').content, "en_US");
+      if (path.endsWith("post-011")) {
+        assert.equal(
+          doc.querySelector('meta[name="description"]').content,
+          "English site fallback",
+        );
+        assert.match(doc.title, /An English story/);
+        const article = [...doc.querySelectorAll('script[type="application/ld+json"]')]
+          .map((n) => JSON.parse(n.textContent))
+          .find((n) => n["@type"] === "Article");
+        assert.equal(article.inLanguage, "en");
+        assert.equal(article.headline, "An English story");
+      }
+      const head = await rawRequest(base, target, "HEAD");
+      assert.equal(head.status, status);
+      assert.equal(head.body, "");
+      assert.equal(head.headers["content-length"], get.headers["content-length"]);
+    }
+  const vi = documentOf((await rawRequest(base, "/blog/post-011")).body);
+  assert.equal(vi.querySelector('link[hreflang="en"]').href, site.origin + "/en/blog/post-011");
+  assert.match(vi.title, /Post 011/);
+});
+
 test("EN blog uses VI site-owned fallback description and share alt on both transports", async (t) => {
   const f = await createSeoFixture(t, { postCount: 12 });
   const site = localizedSeoSite(f.site, true);
@@ -148,7 +201,7 @@ test("both transports localize published/withheld heads, unknowns and blog while
       assert.equal(get.status, status, path);
       const doc = documentOf(get.body);
       const blog = path === "/en/blog/post-000" || path.startsWith("/en/blog?");
-      assert.equal(doc.documentElement.lang, blog ? "vi" : "en", path);
+      assert.equal(doc.documentElement.lang, "en", path);
       assert.equal(doc.querySelector('link[rel="canonical"]').href, site.origin + canonical);
       assert.equal(doc.querySelector('meta[property="og:url"]').content, site.origin + canonical);
       assert.equal(
@@ -510,6 +563,10 @@ test("original public sitemap URIs retain XML rather than falling into HTML rend
 test("both sitemap transports advertise only head-approved bilingual clusters", async (t) => {
   const f = await createSeoFixture(t);
   await f.pool.query(
+    "UPDATE posts SET title_en='English story',content_en=? WHERE slug='post-000'",
+    [JSON.stringify({ format: "html-v1", html: "<p>English story body.</p>" })],
+  );
+  await f.pool.query(
     "UPDATE products SET name_en='English name',description_en='English body' WHERE slug='p-000'",
   );
   await f.pool.query(
@@ -523,6 +580,7 @@ test("both sitemap transports advertise only head-approved bilingual clusters", 
   ]);
   for (const published of [false, true]) {
     const site = localizedSeoSite(f.site, published);
+    site.localePublication.readyStaticPaths.en.push("/blog");
     const base = await serve(t, createApp(release, appOptions(f, { seo: { shell, site } })));
     const original = await rawRequest(base, "/sitemap.xml");
     const direct = await rawRequest(base, "/api/seo/sitemap.xml");
@@ -533,8 +591,8 @@ test("both sitemap transports advertise only head-approved bilingual clusters", 
     const en = urls.filter((node) =>
       new URL(node.querySelector("loc").textContent).pathname.startsWith("/en"),
     );
-    assert.equal(en.length, published ? 8 : 0);
-    assert.ok(!en.some((node) => /\/blog\//.test(node.querySelector("loc").textContent)));
+    assert.equal(en.length, published ? 10 : 0);
+    assert.ok(!en.some((node) => /\/blog\/post-001$/.test(node.querySelector("loc").textContent)));
     assert.ok(!en.some((node) => node.querySelector("loc").textContent.endsWith("/p-001")));
     if (!published) assert.doesNotMatch(original.body, /xmlns:xhtml|xhtml:link/);
     for (const path of [
@@ -551,7 +609,7 @@ test("both sitemap transports advertise only head-approved bilingual clusters", 
       assert.equal(head.headers["content-length"], get.headers["content-length"]);
     }
     for (const entry of urls.filter((node) =>
-      /\/(?:en\/)?(?:about|products\/p-000|products\/paper|collections\/stories)$/.test(
+      /\/(?:en\/)?(?:about|products\/p-000|products\/paper|collections\/stories|blog|blog\/post-000)$/.test(
         new URL(node.querySelector("loc").textContent).pathname,
       ),
     )) {

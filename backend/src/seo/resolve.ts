@@ -2,7 +2,13 @@ import type { Pool } from "mysql2/promise";
 import type { Clock } from "../config";
 import { createContentPublicService } from "../content/public-service";
 import type { SeoPage, SeoSite, StaticPath } from "./model";
-import { productLocaleReady, typeLocaleReady, collectionLocaleReady } from "./content-readiness";
+import {
+  productLocaleReady,
+  typeLocaleReady,
+  collectionLocaleReady,
+  blogLocaleReady,
+} from "./content-readiness";
+import { visibleText } from "./rich-content-readiness";
 import { isBlogSeoContent } from "./locale-policy";
 
 const staticKinds: Record<StaticPath, SeoPage["kind"]> = {
@@ -101,10 +107,27 @@ function productItems(
   });
 }
 
-export function seoSiteForLocale(site: SeoSite, locale: string, kind?: SeoPage["kind"]): SeoSite {
+export function seoSiteForLocale(
+  site: SeoSite,
+  locale: string,
+  page?: Pick<SeoPage, "kind" | "enContentAvailable">,
+): SeoSite {
   const config = site.foundationLocales ?? { defaultLocale: site.locale, locales: [site.locale] };
   if (!config.locales.includes(locale)) throw new Error("Unsupported SEO locale");
-  if (isBlogSeoContent(kind ?? "")) locale = config.defaultLocale;
+  if (
+    page &&
+    isBlogSeoContent(page.kind) &&
+    locale !== config.defaultLocale &&
+    !(page.kind === "blog"
+      ? blogLocaleReady(
+          site.localePublication,
+          locale,
+          page.enContentAvailable === true,
+          config.defaultLocale,
+        )
+      : locale === "en" && page.enContentAvailable === true)
+  )
+    locale = config.defaultLocale;
   const variant = site.localeVariants?.[locale];
   if (!variant) return site;
   const text = (value: string | undefined, fallback: string) => (value?.trim() ? value : fallback);
@@ -160,9 +183,13 @@ export async function resolveSeoPage(
   const request = parseRequest(requestPath);
   if (!request) return null;
   const { path, segments } = request;
+  const sourceSite = site;
   site = seoSiteForLocale(
     site,
-    segments[0] === "blog" ? (site.foundationLocales?.defaultLocale ?? site.locale) : locale,
+    locale,
+    segments[0] === "blog"
+      ? { kind: segments.length === 1 ? "blog" : "article", enContentAvailable: false }
+      : undefined,
   );
   const english =
     locale === "en" && locale !== (site.foundationLocales?.defaultLocale ?? site.locale);
@@ -214,7 +241,18 @@ export async function resolveSeoPage(
           : [];
       });
     if (path === "/blog") {
-      const posts = [...(await service.listPosts())].sort(
+      const [listed, hasEnglishPosts] = await Promise.all([
+        service.listPosts(),
+        service.hasEnglishPosts(),
+      ]);
+      site = seoSiteForLocale(sourceSite, locale, {
+        kind: "blog",
+        enContentAvailable: hasEnglishPosts,
+      });
+      page.enContentAvailable = hasEnglishPosts;
+      page.title = site.staticPages["/blog"].title;
+      page.description = site.staticPages["/blog"].description;
+      const posts = [...listed].sort(
         (a, b) =>
           Date.parse(isoDate(b.publish_at) ?? "1970-01-01") -
           Date.parse(isoDate(a.publish_at) ?? "1970-01-01"),
@@ -226,7 +264,15 @@ export async function resolveSeoPage(
       page.path = safePage > 1 ? "/blog?page=" + safePage : "/blog";
       page.items = posts.slice((safePage - 1) * 9, safePage * 9).flatMap((post) => {
         const url = contentUrl("blog", post.slug);
-        return url ? [{ name: post.title, url }] : [];
+        return url
+          ? [
+              {
+                name: english && post.en_content_available ? post.title_en : post.title,
+                url,
+                enContentAvailable: post.en_content_available,
+              },
+            ]
+          : [];
       });
     }
     return page;
@@ -353,20 +399,36 @@ export async function resolveSeoPage(
     if (!post) return null;
     const pagePath = contentUrl("blog", post.slug);
     if (!pagePath) return null;
+    const enContentAvailable = post.en_content_available;
+    site = seoSiteForLocale(sourceSite, locale, { kind: "article", enContentAvailable });
+    const useEnglish = english && enContentAvailable;
+    const title = useEnglish ? post.title_en : post.title;
+    const excerpt = useEnglish
+      ? visibleText(post.excerpt_en)
+        ? post.excerpt_en
+        : ""
+      : post.excerpt;
     return {
       ...base(
         "article",
         pagePath,
-        (post.seo_title.trim() || post.title + site.titleSuffix).trim(),
-        (post.seo_description.trim() || post.excerpt || "").trim(),
+        (
+          (useEnglish ? post.seo_title_en : post.seo_title).trim() || title + site.titleSuffix
+        ).trim(),
+        (
+          (useEnglish ? post.seo_description_en : post.seo_description).trim() ||
+          excerpt ||
+          ""
+        ).trim(),
       ),
+      enContentAvailable,
       image: primaryImage(site, "article:" + post.slug, post.cover_url),
       breadcrumbs: [
-        { name: site.messages["nav.journal"], url: "/blog" },
-        { name: post.title, url: pagePath },
+        { name: site.messages["nav.journal"], url: "/blog", enContentAvailable },
+        { name: title, url: pagePath, enContentAvailable },
       ],
       article: {
-        headline: post.title,
+        headline: title,
         author: post.author_name || site.name,
         authorType: post.author_name ? "Person" : "Organization",
         datePublished: isoDate(post.publish_at),

@@ -8,8 +8,9 @@ const MIGRATION_FILES = [
   "003_content_catalogue.sql",
   "004_customers_inventory.sql",
   "005_product_seo_en.sql",
+  "006_blog_en.sql",
 ];
-/** A release carries the first one to five migrations, never a gap or another name. */
+/** A release carries the first one to six migrations, never a gap or another name. */
 const knownFiles = (names) =>
   names.length > 0 && names.join(",") === MIGRATION_FILES.slice(0, names.length).join(",");
 function validateContentMetadata(data) {
@@ -77,6 +78,14 @@ async function verifyContentAssets(backend, metadata) {
     JSON.stringify(validateContentMetadata(metadata))
   )
     throw new Error("Content asset checksum mismatch");
+  await readEnglishAsset(backend, metadata);
+}
+async function readEnglishAsset(backend, metadata) {
+  if (!validateContentMetadata(metadata).migrationChecksums["006_blog_en.sql"]) return undefined;
+  const file = join(backend, "content-translations.en.json");
+  const info = await lstat(file);
+  if (!info.isFile() || info.isSymbolicLink()) throw new Error("Invalid English content asset");
+  return JSON.parse(await readFile(file, "utf8"));
 }
 function checkContentCompatibility(metadata, status) {
   const expected = validateContentMetadata(metadata);
@@ -88,6 +97,7 @@ function checkContentCompatibility(metadata, status) {
     throw new Error("Incompatible content schema/checksum");
 }
 module.exports = {
+  readEnglishAsset,
   validateContentMetadata,
   createContentMetadata,
   verifyContentAssets,

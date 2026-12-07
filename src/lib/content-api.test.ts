@@ -7,9 +7,110 @@ import {
   getPublicProducts,
   getPublicCategories,
   getPublicCollections,
+  getPublicBlogReadiness,
 } from "./content-api";
 
 describe("content-api", () => {
+  const emptyEnglish = {
+    title_en: "",
+    excerpt_en: "",
+    seo_title_en: "",
+    seo_description_en: "",
+    category_name_en: "",
+    en_content_available: false,
+  };
+  it("preserves translated fields and readiness, strips list bodies and normalizes content category English", async () => {
+    const english = {
+      title_en: "English",
+      excerpt_en: "Summary",
+      seo_title_en: "SEO",
+      seo_description_en: "Description",
+      category_name_en: "Inspiration",
+      en_content_available: true,
+    };
+    const row = {
+      slug: "story",
+      title: "VI",
+      ...english,
+      content_en: JSON.stringify({ format: "html-v1", html: "<p>A story.</p>" }),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string) =>
+        Promise.resolve(reply(200, "application/json", path === "/api/public/posts" ? [row] : row)),
+      ),
+    );
+    expect(await findPublicPost("story")).toEqual({ status: "found", value: row });
+    expect(await getPublicPosts()).toEqual([{ slug: "story", title: "VI", ...english }]);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          reply(200, "application/json", [
+            { name: "VI", name_en: "English" },
+            { name: "VI" },
+            { name: "VI", name_en: 3 },
+          ]),
+        ),
+    );
+    expect(await getPublicCategories("content")).toEqual([
+      { name: "VI", name_en: "English" },
+      { name: "VI", name_en: "" },
+      { name: "VI", name_en: "" },
+    ]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, "application/json", [])));
+    expect(await getPublicPosts()).toEqual([]);
+  });
+  it("normalizes legacy and malformed post English consistently for list and detail", async () => {
+    for (const fields of [
+      {},
+      { title_en: 3, content_en: [], en_content_available: true },
+      { title_en: "English", content_en: "bad JSON", en_content_available: true },
+    ]) {
+      const row = { slug: "story", title: "VI", ...fields };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((path: string) =>
+          Promise.resolve(
+            reply(200, "application/json", path === "/api/public/posts" ? [row] : row),
+          ),
+        ),
+      );
+      const detail = await findPublicPost("story");
+      expect(detail.status).toBe("found");
+      if (detail.status === "found") {
+        expect(detail.value.content_en).toBe(
+          typeof fields.content_en === "string" ? fields.content_en : "",
+        );
+        expect(detail.value.en_content_available).toBe(false);
+      }
+      const list = await getPublicPosts();
+      expect(list?.[0].en_content_available).toBe(false);
+      expect(list?.[0]).not.toHaveProperty("content_en");
+    }
+    for (const body of [null, 3, "bad"]) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, "application/json", body)));
+      expect(await getPublicPosts()).toBeNull();
+      expect(await findPublicPost("story")).toEqual({ status: "unavailable" });
+    }
+  });
+  it("reads strict boolean blog readiness without treating errors as a missing article", async () => {
+    for (const value of [true, false]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(reply(200, "application/json", { enContentAvailable: value })),
+      );
+      expect(await getPublicBlogReadiness()).toEqual({ enContentAvailable: value });
+      expect(fetch).toHaveBeenCalledWith("/api/public/blog-readiness");
+    }
+    for (const payload of [{}, { enContentAvailable: "true" }, null]) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, "application/json", payload)));
+      expect(await getPublicBlogReadiness()).toBeNull();
+    }
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    expect(await getPublicBlogReadiness()).toBeNull();
+  });
   it.each([
     [{}, { seo_title_en: "", seo_description_en: "", short_description_en: null }],
     [
@@ -110,7 +211,10 @@ describe("content-api", () => {
     };
     const fetchMock = vi.fn().mockResolvedValue(reply(200, "application/json", payload));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await findPublicPost("hello-world")).toEqual({ status: "found", value: payload });
+    expect(await findPublicPost("hello-world")).toEqual({
+      status: "found",
+      value: { ...payload, ...emptyEnglish, content_en: "" },
+    });
     expect(fetchMock.mock.calls).toEqual([["/api/public/posts/hello-world"]]);
   });
 
@@ -151,7 +255,7 @@ describe("content-api", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await getPublicPosts()).toEqual(posts);
+    expect(await getPublicPosts()).toEqual(posts.map((post) => ({ ...post, ...emptyEnglish })));
     expect(await getPublicProducts()).toEqual(
       products.map((product) => ({
         ...product,
@@ -161,7 +265,9 @@ describe("content-api", () => {
       })),
     );
     expect(await getPublicCategories()).toEqual(categories);
-    expect(await getPublicCategories("content")).toEqual(categories);
+    expect(await getPublicCategories("content")).toEqual(
+      categories.map((cat) => ({ ...cat, name_en: "" })),
+    );
     expect(await getPublicCollections()).toEqual(collections);
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([

@@ -1,0 +1,1358 @@
+{
+  "schema": 1,
+  "capturedOn": "2026-12-03",
+  "approval": "pending Minh review",
+  "seedSourceSha": "bd45a06664f15ce07cabb1e5e39777568e547371",
+  "seedSha256": "4e9279c5776ba0877f626d1f6f0ae7b3c89fa31f4702bf123d784b04777b5dd2",
+  "snapshotSha256": {
+    "products": "bd6ff2ba8b0f4aeb02c773e05b3d4f1bcde312199542df7e62d1f091ba902c07",
+    "posts": "43567101de2c9e2795cd027f99040fab79cc65603b41a56d4400a4d0a3243c51",
+    "categories": "cd2243df3de28b196a45ea1642d663d907ec27b087f48e66943b7fb7135da7bf"
+  },
+  "products": [
+    {
+      "slug": "ao-dai-buu-dien-card",
+      "sourceSha256": "c84866e641836576416981ce25240c7727453a02eb23931bbddb25aa8ab9e345",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Áo dài & Bưu điện Sài Gòn",
+        "description": "Bưu điện Thành phố hiện lên sau dáng áo dài mềm mại và chiếc xe đạp hoa. Một khung cảnh hoài niệm dành cho những lời nhắn viết tay.",
+        "shortDescription": "Bưu điện Thành phố hiện lên sau dáng áo dài mềm mại và chiếc xe đạp hoa. Một khung cảnh hoài niệm dành cho những lời nhắn viết tay.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ao-dai-da-nang-card",
+      "sourceSha256": "2d259db92e343e2a6ddfd551bffecf0d43a3eba84598e05162adc007b30878f0",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Áo dài Đà Nẵng",
+        "description": "Tà áo dài bên sông Hàn và những cây cầu của Đà Nẵng tạo nên một lời chào hiện đại từ miền Trung. Thiết kế sáng và đầy sức sống.",
+        "shortDescription": "Tà áo dài bên sông Hàn và những cây cầu của Đà Nẵng tạo nên một lời chào hiện đại từ miền Trung. Thiết kế sáng và đầy sức sống.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ao-dai-ha-noi-card",
+      "sourceSha256": "84a39d6927bd8f5258bb2aa82a72e018ad93f7d7bd549c889aa6c9f2ba68b89a",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Áo dài Hà Nội",
+        "description": "Phố Hà Nội, sắc hoa và tà áo dài xanh tạo nên một khung hình trong trẻo. Tấm thiệp gợi cảm giác bình yên của những ngày dạo phố.",
+        "shortDescription": "Phố Hà Nội, sắc hoa và tà áo dài xanh tạo nên một khung hình trong trẻo. Tấm thiệp gợi cảm giác bình yên của những ngày dạo phố.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ao-dai-hoi-an-card",
+      "sourceSha256": "b6d72785e6c781f4b47c8aaa46b50a5ba7ceb27db047a0fd824a6ddf3140ddc0",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Áo dài Hội An",
+        "description": "Sắc hồng của áo dài, đèn lồng và phố cổ gặp nhau trong một buổi chiều Hội An. Tấm thiệp giữ lại vẻ lãng mạn của miền di sản.",
+        "shortDescription": "Sắc hồng của áo dài, đèn lồng và phố cổ gặp nhau trong một buổi chiều Hội An. Tấm thiệp giữ lại vẻ lãng mạn của miền di sản.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ao-dai-hue-card",
+      "sourceSha256": "7ebe76c2e51eff079ef4657ae02fec6770d8a6eca5d1fd9f5ddb2a881c9c31df",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Áo dài Huế",
+        "description": "Nét trầm mặc của Huế được làm dịu bởi tà áo dài tím và những đóa sen. Một tấm thiệp thanh nhã cho người yêu vẻ đẹp truyền thống.",
+        "shortDescription": "Nét trầm mặc của Huế được làm dịu bởi tà áo dài tím và những đóa sen. Một tấm thiệp thanh nhã cho người yêu vẻ đẹp truyền thống.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ao-dai-saigon-card",
+      "sourceSha256": "d5a520e45ce04581f826810afd2376f70bc6b72aa8f13d15a8d595c5cfdf4e52",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Áo dài Sài Gòn",
+        "description": "Tà áo dài đỏ bên những dấu ấn Sài Gòn tạo nên một tấm thiệp rực rỡ mà duyên dáng. Phù hợp để gửi lời chào, lời nhớ hoặc làm một món quà nhỏ từ Việt Nam.",
+        "shortDescription": "Tà áo dài đỏ bên những dấu ấn Sài Gòn tạo nên một tấm thiệp rực rỡ mà duyên dáng. Phù hợp để gửi lời chào, lời nhớ hoặc làm một món quà nhỏ từ Việt Nam.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "banh-mi-notebook",
+      "sourceSha256": "3dd880c45fcc2e087fdaabe99ff4aabcba3def74981df33edf30654f15eac87f",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Bánh mì",
+        "description": "Ổ bánh mì giòn với lớp nhân đầy màu sắc trở thành một minh họa vui tươi, gọn gàng. Mẫu sổ nhỏ dành cho người luôn muốn mang một chút Việt Nam bên mình.",
+        "shortDescription": "Ổ bánh mì giòn với lớp nhân đầy màu sắc trở thành một minh họa vui tươi, gọn gàng. Mẫu sổ nhỏ dành cho người luôn muốn mang một chút Việt Nam bên mình.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "banh-xeo-notebook",
+      "sourceSha256": "e7188af308388491f06abd6269f3f49aaa6e7e74876a5c222dce20ff92326ff3",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Bánh xèo miền Tây",
+        "description": "Màu vàng ấm của bánh xèo bên rổ rau xanh gợi một bữa ăn miền Tây rộn ràng. Thiết kế dành cho những trang ghi chép đầy hương vị và niềm vui.",
+        "shortDescription": "Màu vàng ấm của bánh xèo bên rổ rau xanh gợi một bữa ăn miền Tây rộn ràng. Thiết kế dành cho những trang ghi chép đầy hương vị và niềm vui.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "be-happy-cactus-notebook",
+      "sourceSha256": "95d5b9be951d14dbcf9719e199a52b3859e8f033751b176fbed6ac1bd7d29296",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Be Happy",
+        "description": "Nền giấy kraft ấm cùng những chậu xương rồng vẽ tay mang nét mộc mạc, đáng yêu. Một cuốn sổ nhỏ xinh để gieo thêm niềm vui vào từng ngày.",
+        "shortDescription": "Nền giấy kraft ấm cùng những chậu xương rồng vẽ tay mang nét mộc mạc, đáng yêu. Một cuốn sổ nhỏ xinh để gieo thêm niềm vui vào từng ngày.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ben-bach-dang-magnet",
+      "sourceSha256": "8b52c444454071be186f05d3fe7c7843a7bdb31a65b0f732a3b541844399a076",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Bến Bạch Đằng",
+        "description": "Dòng sông và đường chân trời Sài Gòn thu lại trong một khung hình nhỏ. Mẫu magnet gợi nhớ những buổi chiều bên bến và nhịp thành phố phía xa.",
+        "shortDescription": "Dòng sông và đường chân trời Sài Gòn thu lại trong một khung hình nhỏ. Mẫu magnet gợi nhớ những buổi chiều bên bến và nhịp thành phố phía xa.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "bun-bo-hue-notebook",
+      "sourceSha256": "6243ff58878d677df2c09b9226ea5f105576845a5fd020452e4a87df7ef2a433",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Bún bò Huế",
+        "description": "Một góc ẩm thực Huế được kể bằng nét vẽ dịu dàng: tô bún nóng, sắc rau xanh và những chi tiết thân quen. Mẫu sổ dành cho người yêu món Việt, thích ghi lại hành trình và những bữa ăn đáng nhớ.",
+        "shortDescription": "Một góc ẩm thực Huế được kể bằng nét vẽ dịu dàng: tô bún nóng, sắc rau xanh và những chi tiết thân quen. Mẫu sổ dành cho người yêu món Việt, thích ghi lại hành trình và những bữa ăn đáng nhớ.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "bun-cha-ha-noi-notebook",
+      "sourceSha256": "d4c8fbfd3764e93ac09e24252df32d82fcc606b3374dd7bb6a87e8edf311edd2",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Bún chả Hà Nội",
+        "description": "Hương vị Hà Nội hiện lên qua mẹt bún, rau xanh và bát nước chấm đậm đà. Mẫu sổ mang theo một ký ức ẩm thực bình dị mà khó quên.",
+        "shortDescription": "Hương vị Hà Nội hiện lên qua mẹt bún, rau xanh và bát nước chấm đậm đà. Mẫu sổ mang theo một ký ức ẩm thực bình dị mà khó quên.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ca-mau-map-notebook",
+      "sourceSha256": "e7d251488eed025a0817fd0b251e3c0a4db8db98e40a1cb5356df157c3e484fd",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Cà Mau",
+        "description": "Mũi Cà Mau, rừng U Minh Hạ và những dòng sông hiện lên trên bìa sổ bản đồ nhiều chi tiết. Một cuốn sổ gợi nhớ miền đất cuối trời và những hành trình về phương Nam.",
+        "shortDescription": "Mũi Cà Mau, rừng U Minh Hạ và những dòng sông hiện lên trên bìa sổ bản đồ nhiều chi tiết. Một cuốn sổ gợi nhớ miền đất cuối trời và những hành trình về phương Nam.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ca-phe-sua-da-notebook",
+      "sourceSha256": "39143bf5a14cd8e25a1246177f548a46b5a9e1b02d975ec99421c985f66ebbb7",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Cà phê sữa đá",
+        "description": "Phin cà phê, ly đá và sắc nâu sữa quen thuộc tạo nên một khoảng dừng rất Việt Nam. Mẫu sổ hợp với những buổi sáng chậm và các ý tưởng cần được giữ lại.",
+        "shortDescription": "Phin cà phê, ly đá và sắc nâu sữa quen thuộc tạo nên một khoảng dừng rất Việt Nam. Mẫu sổ hợp với những buổi sáng chậm và các ý tưởng cần được giữ lại.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ca-phe-voi-nguoi-thuong-notebook",
+      "sourceSha256": "9d534a7649e33492da5e3093505d242ebf20a0b6e8bbd2770113b8fbfe27d208",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Cà Phê Với Người Thương",
+        "description": "Ly cà phê vẽ tay trên nền kraft gợi những buổi hẹn hò bình dị và ấm áp. Cuốn sổ nhỏ dành cho những lời nhắn gửi người thương và những câu chuyện ngày thường.",
+        "shortDescription": "Ly cà phê vẽ tay trên nền kraft gợi những buổi hẹn hò bình dị và ấm áp. Cuốn sổ nhỏ dành cho những lời nhắn gửi người thương và những câu chuyện ngày thường.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "cam-on-foil-card",
+      "sourceSha256": "bb426c8d5a6fdab421e025f869bc10b1eba5b3d60c3f8ba54c3458d91fced0af",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Cảm ơn",
+        "description": "Lời “Cảm ơn” tiếng Việt được ép nhũ vàng trên nền giấy nhuộm hồng đất, đi cùng vài cánh hoa khô bình dị. Một cách gửi lời biết ơn thật đầy đủ và đúng ý.",
+        "shortDescription": "Lời “Cảm ơn” tiếng Việt được ép nhũ vàng trên nền giấy nhuộm hồng đất, đi cùng vài cánh hoa khô bình dị. Một cách gửi lời biết ơn thật đầy đủ và đúng ý.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "canh-hoa-be-be-card",
+      "sourceSha256": "910a7a161fdf22a941d034366344900647c5c7090635151854da718ea2ee9915",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Cành Hoa Bé Bé",
+        "description": "Từng bông hoa bé bé được ép khô, dán thành một cành hoa duyên dáng trên nền giấy trắng kem có vân. Viền răng cưa kiểu xưa làm tấm thiệp thêm dịu dàng và mộc mạc.",
+        "shortDescription": "Từng bông hoa bé bé được ép khô, dán thành một cành hoa duyên dáng trên nền giấy trắng kem có vân. Viền răng cưa kiểu xưa làm tấm thiệp thêm dịu dàng và mộc mạc.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "cau-rong-magnet",
+      "sourceSha256": "83245062eac8afecf596a8de28c17bdda5d38202b74c62a955884f0e87c7af6b",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Cầu Rồng Đà Nẵng",
+        "description": "Cầu Rồng rực sáng bên mặt nước mang theo năng lượng trẻ của Đà Nẵng. Mẫu magnet như một tấm bưu ảnh thu nhỏ từ thành phố biển.",
+        "shortDescription": "Cầu Rồng rực sáng bên mặt nước mang theo năng lượng trẻ của Đà Nẵng. Mẫu magnet như một tấm bưu ảnh thu nhỏ từ thành phố biển.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "cau-vang-magnet",
+      "sourceSha256": "f9fae252d0116764b63d98a5a870fc81b5dd30972744a1ad2b5514de5ce6c352",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Cầu Vàng Đà Nẵng",
+        "description": "Cầu Vàng uốn qua mây núi trong gam màu ấm, gợi cảm giác về một chuyến đi trên cao. Một dấu nhớ nhỏ về Đà Nẵng.",
+        "shortDescription": "Cầu Vàng uốn qua mây núi trong gam màu ấm, gợi cảm giác về một chuyến đi trên cao. Một dấu nhớ nhỏ về Đà Nẵng.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "cho-ben-thanh-magnet",
+      "sourceSha256": "4f0bfbed14119b980cd7aee0532615edccfa9f72d563a2483f2b5e56cee651ad",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Chợ Bến Thành",
+        "description": "Biểu tượng Chợ Bến Thành được kể bằng nét vẽ giàu màu sắc và không khí phố xá. Một kỷ niệm nhỏ, dễ nhận ra về Sài Gòn.",
+        "shortDescription": "Biểu tượng Chợ Bến Thành được kể bằng nét vẽ giàu màu sắc và không khí phố xá. Một kỷ niệm nhỏ, dễ nhận ra về Sài Gòn.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "cho-ben-thanh-notebook",
+      "sourceSha256": "f17b8bc0dcc91ced02aa362f1eed65fc22fd6dfbf0d5387ef2caa86574fdbad2",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Chợ Bến Thành",
+        "description": "Mái ngói đỏ và tháp đồng hồ của Chợ Bến Thành trở thành điểm nhấn trên bìa sổ. Một hình ảnh Sài Gòn thân quen dành cho ghi chép và quà tặng.",
+        "shortDescription": "Mái ngói đỏ và tháp đồng hồ của Chợ Bến Thành trở thành điểm nhấn trên bìa sổ. Một hình ảnh Sài Gòn thân quen dành cho ghi chép và quà tặng.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "choose-to-be-happy-notebook",
+      "sourceSha256": "32eeb1bb990f52a0a2d219f4767f5a0f54923807c0ff09965a63b1d442c13679",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "I Choose To Be Happy",
+        "description": "Mặt biển xanh dịu và thông điệp giản dị gợi một khoảng thở bình yên giữa ngày bận rộn. Cuốn sổ dành cho nhật ký biết ơn, những dự định mới và các điều khiến bạn mỉm cười.",
+        "shortDescription": "Mặt biển xanh dịu và thông điệp giản dị gợi một khoảng thở bình yên giữa ngày bận rộn. Cuốn sổ dành cho nhật ký biết ơn, những dự định mới và các điều khiến bạn mỉm cười.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "com-tam-notebook",
+      "sourceSha256": "c44399a85d4b0ff9127ed6eb5d8a764847a210ea111f433e25859e1f786b4c5a",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Cơm tấm",
+        "description": "Đĩa cơm tấm đủ đầy được minh họa bằng bảng màu nhẹ nhàng, gần gũi. Một lựa chọn vui cho người yêu Sài Gòn và những bữa cơm quen.",
+        "shortDescription": "Đĩa cơm tấm đủ đầy được minh họa bằng bảng màu nhẹ nhàng, gần gũi. Một lựa chọn vui cho người yêu Sài Gòn và những bữa cơm quen.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "da-lat-map-notebook",
+      "sourceSha256": "ef7020e13518af5c6a7e6028618e4b140c889261c71e690310cfbd0628b906c0",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Đà Lạt",
+        "description": "Hồ Xuân Hương, ga Đà Lạt và những đồi chè được gom vào một bản đồ minh họa ấm áp. Cuốn sổ dành cho những ghi chép và ký ức về thành phố cao nguyên.",
+        "shortDescription": "Hồ Xuân Hương, ga Đà Lạt và những đồi chè được gom vào một bản đồ minh họa ấm áp. Cuốn sổ dành cho những ghi chép và ký ức về thành phố cao nguyên.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "da-nang-map-notebook",
+      "sourceSha256": "61780ad0bbbc5db8dd6729c6ce456303a5a5f8c69e9aff45d52ff62eca56b08f",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Đà Nẵng",
+        "description": "Đà Nẵng được thu nhỏ thành một bản đồ minh họa đầy nắng, biển và những dấu mốc thân quen. Mẫu sổ như một tấm bản đồ ký ức cho mỗi chuyến đi.",
+        "shortDescription": "Đà Nẵng được thu nhỏ thành một bản đồ minh họa đầy nắng, biển và những dấu mốc thân quen. Mẫu sổ như một tấm bản đồ ký ức cho mỗi chuyến đi.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "do-what-you-love-colour-notebook",
+      "sourceSha256": "00241e59a7e282c2c961123f0f0ab0a297b85679dfc0250871948b87981fe92a",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Do What You Love — Sắc Màu",
+        "description": "Phiên bản rực rỡ của dòng chữ quen thuộc: từng chữ cái khoác sắc màu vui tươi trên nền than tối. Một cuốn sổ đầy năng lượng cho những đam mê đang cháy.",
+        "shortDescription": "Phiên bản rực rỡ của dòng chữ quen thuộc: từng chữ cái khoác sắc màu vui tươi trên nền than tối. Một cuốn sổ đầy năng lượng cho những đam mê đang cháy.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "do-what-you-love-notebook",
+      "sourceSha256": "fb00641da20d090937faa020a07bca72b4a1f8be2f4b7e2767527f087734b95c",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Name, description and summary freshly translated from live VI; ancillary EN retained from reviewed seed",
+      "fields": {
+        "name": "Do What You Love What You Do",
+        "description": "Chữ khắc sắc vàng trên nền xám khói cùng dải ruy băng xanh dịu tạo nên một cuốn sổ trầm tĩnh. Dành cho những ngày cần một lời nhắc theo đuổi điều mình yêu.",
+        "shortDescription": "Chữ khắc sắc vàng trên nền xám khói cùng dải ruy băng xanh dịu tạo nên một cuốn sổ trầm tĩnh. Dành cho những ngày cần một lời nhắc theo đuổi điều mình yêu.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "dream-big-work-hard-notebook",
+      "sourceSha256": "361ad38c7ac5fd8e472cf23be92082f3128d72b6dd2b8456a43f96d95e332ab2",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Dream Big, Work Hard",
+        "description": "Dòng chữ mạnh mẽ trên nền đen tạo nên một cuốn sổ dành cho những mục tiêu lớn và hành trình bền bỉ. Đây là nơi để biến ước mơ thành kế hoạch, rồi kiên nhẫn hoàn thành từng bước.",
+        "shortDescription": "Dòng chữ mạnh mẽ trên nền đen tạo nên một cuốn sổ dành cho những mục tiêu lớn và hành trình bền bỉ. Đây là nơi để biến ước mơ thành kế hoạch, rồi kiên nhẫn hoàn thành từng bước.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "enjoy-today-notebook",
+      "sourceSha256": "a9b8fefa6eb42371cf6fbae05cd0ad634fbf0b4964082631645f59e19104895e",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Enjoy Today",
+        "description": "Những đóa hồng rực rỡ trên nền xanh đêm làm nên một cuốn sổ ấm áp và lãng mạn. Thông điệp “Enjoy Today” là một lời nhắc nhỏ để trân trọng từng ngày đang trôi.",
+        "shortDescription": "Những đóa hồng rực rỡ trên nền xanh đêm làm nên một cuốn sổ ấm áp và lãng mạn. Thông điệp “Enjoy Today” là một lời nhắc nhỏ để trân trọng từng ngày đang trôi.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "goi-cuon-notebook",
+      "sourceSha256": "5aec3153256d5ac38f8f8d84665f149579d5abb249f6fa53d7b99cc949626423",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Gỏi cuốn",
+        "description": "Những cuốn gỏi trong trẻo, rau xanh và chén nước chấm tạo nên bìa sổ tươi mát. Thiết kế nhẹ nhàng cho công việc, học tập hoặc nhật ký mỗi ngày.",
+        "shortDescription": "Những cuốn gỏi trong trẻo, rau xanh và chén nước chấm tạo nên bìa sổ tươi mát. Thiết kế nhẹ nhàng cho công việc, học tập hoặc nhật ký mỗi ngày.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ha-giang-map-notebook",
+      "sourceSha256": "2893a656611dd7e39674bbf0b4e9670758a84f5c07bbbf68d984fe605480a312",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Hà Giang",
+        "description": "Những cung đường, dãy núi và sắc màu vùng cao được gom vào một bìa sổ giàu chi tiết. Dành cho người thích đi xa và lưu lại từng chặng đường.",
+        "shortDescription": "Những cung đường, dãy núi và sắc màu vùng cao được gom vào một bìa sổ giàu chi tiết. Dành cho người thích đi xa và lưu lại từng chặng đường.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ha-noi-map-notebook",
+      "sourceSha256": "bee472639f262946758bd4a535e80ab1f3d92d8c46c2109ba3f3bbeaa41580fc",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Hà Nội",
+        "description": "Tháp Rùa, cầu Long Biên và những dấu mốc quen thuộc của Hà Nội trải trên bìa sổ bản đồ. Một góc thủ đô để mang theo trong những trang ghi chép hằng ngày.",
+        "shortDescription": "Tháp Rùa, cầu Long Biên và những dấu mốc quen thuộc của Hà Nội trải trên bìa sổ bản đồ. Một góc thủ đô để mang theo trong những trang ghi chép hằng ngày.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "hang-rao-la-nho-card",
+      "sourceSha256": "59adce349822b76a02705902a66c8f30affd4cf340819ce81b33d796135dff6a",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Hàng Rào Lá Nhỏ",
+        "description": "Cỏ và lá nhỏ khô được sắp thành một hàng rào xanh chạy dọc thiệp, nền giấy tái chế nhuộm hồng dịu. Một tấm thiệp gợi cảm giác buổi chiều vườn cũ yên ả.",
+        "shortDescription": "Cỏ và lá nhỏ khô được sắp thành một hàng rào xanh chạy dọc thiệp, nền giấy tái chế nhuộm hồng dịu. Một tấm thiệp gợi cảm giác buổi chiều vườn cũ yên ả.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ho-guom-magnet",
+      "sourceSha256": "e29ba7adce05275a5f05dc2a7927a1d452037622c777ebc96ce0085ec91eb965",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Hồ Hoàn Kiếm",
+        "description": "Mặt hồ xanh, Tháp Rùa và sắc cây Hà Nội tạo thành một cảnh bình yên. Mẫu magnet dành cho người muốn giữ gần một góc thủ đô.",
+        "shortDescription": "Mặt hồ xanh, Tháp Rùa và sắc cây Hà Nội tạo thành một cảnh bình yên. Mẫu magnet dành cho người muốn giữ gần một góc thủ đô.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "hoa-do-tren-hong-card",
+      "sourceSha256": "cf257f4b50c8dad9efc48f500f02fde7aaa2fe5f29e0da93ea48023d374c1d8d",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Hoa Đỏ Trên Hồng",
+        "description": "Những đóa hoa khô đỏ rực được dán trên nền giấy nhuộm hồng, như một vườn hoa thu nhỏ giữa trang giấy. Phù hợp gửi tặng người thương vào mọi dịp.",
+        "shortDescription": "Những đóa hoa khô đỏ rực được dán trên nền giấy nhuộm hồng, như một vườn hoa thu nhỏ giữa trang giấy. Phù hợp gửi tặng người thương vào mọi dịp.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "hoi-an-map-notebook",
+      "sourceSha256": "726dd2559ae2d548aafaace3de9601f566e9c58652a278a0af9c8af861ec9af8",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Hội An",
+        "description": "Chùa Cầu, mái nhà phố cổ và những chiếc đèn lồng tạo nên bản đồ Hội An đầy màu sắc. Cuốn sổ lưu lại nét dịu dàng của miền phố bên dòng Thu Bồn.",
+        "shortDescription": "Chùa Cầu, mái nhà phố cổ và những chiếc đèn lồng tạo nên bản đồ Hội An đầy màu sắc. Cuốn sổ lưu lại nét dịu dàng của miền phố bên dòng Thu Bồn.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "hu-tieu-go-notebook",
+      "sourceSha256": "38be01c374fc32ad4b97c6c5827ffc4eab2531fc60f69c5fe5a32d8612d669c0",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Hủ tiếu gõ",
+        "description": "Chiếc xe hủ tiếu nhỏ là một dấu chấm thân thương trong nhịp đêm thành phố. Thiết kế lưu lại âm thanh, ánh sáng và vẻ đẹp mộc mạc của hàng quán ven đường.",
+        "shortDescription": "Chiếc xe hủ tiếu nhỏ là một dấu chấm thân thương trong nhịp đêm thành phố. Thiết kế lưu lại âm thanh, ánh sáng và vẻ đẹp mộc mạc của hàng quán ven đường.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "hue-map-notebook",
+      "sourceSha256": "445bca57fc4d9f4000b83b4dcef9cfe4f42ae529fa2a804e5199e3cc567ec307",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Huế",
+        "description": "Đại Nội, cầu Trường Tiền và chùa Thiên Mụ được kể lại bằng nét vẽ trên bìa sổ bản đồ Huế. Một thiết kế gợi nhớ dòng sông Hương và những chuyến ghé thăm cố đô.",
+        "shortDescription": "Đại Nội, cầu Trường Tiền và chùa Thiên Mụ được kể lại bằng nét vẽ trên bìa sổ bản đồ Huế. Một thiết kế gợi nhớ dòng sông Hương và những chuyến ghé thăm cố đô.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "landmark-81-notebook",
+      "sourceSha256": "63e00dae44006c414d6a624efcf14a945e347219c7a57e426dde58b15bd32627",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Bến Bạch Đằng & Landmark 81",
+        "description": "Đường chân trời hiện đại bên dòng sông Sài Gòn được ghi lại trong gam màu hoàng hôn. Một góc thành phố mới mẻ để đồng hành cùng những kế hoạch mới.",
+        "shortDescription": "Đường chân trời hiện đại bên dòng sông Sài Gòn được ghi lại trong gam màu hoàng hôn. Một góc thành phố mới mẻ để đồng hành cùng những kế hoạch mới.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "life-is-better-laughing-notebook",
+      "sourceSha256": "0a383c9cd10231e41098d7206015a67b777b2fa5a220a158f61dd21005d0456f",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Life Is Better When You're Laughing",
+        "description": "Một lời nhắc vui vẻ trên nền bìa xanh trầm: cuộc sống luôn nhẹ hơn khi ta dành chỗ cho tiếng cười. Cuốn sổ phù hợp để ghi lại những điều tích cực, kỷ niệm nhỏ và niềm vui mỗi ngày.",
+        "shortDescription": "Một lời nhắc vui vẻ trên nền bìa xanh trầm: cuộc sống luôn nhẹ hơn khi ta dành chỗ cho tiếng cười. Cuốn sổ phù hợp để ghi lại những điều tích cực, kỷ niệm nhỏ và niềm vui mỗi ngày.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "life-is-too-short-notebook",
+      "sourceSha256": "7de33088ecfe411ea6b732f317bf8b683dc5ae2fb7d1d8f1d7d54db4ea510612",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Life Is Too Short To Worry",
+        "description": "Nền xanh lá hoài cổ cùng hoạ tiết bút chì nhỏ mang một lời nhắc thong thả: đời ngắn lắm, đừng lo lắng quá. Cuốn sổ cho những kế hoạch nhẹ nhàng và tinh thần thư thái.",
+        "shortDescription": "Nền xanh lá hoài cổ cùng hoạ tiết bút chì nhỏ mang một lời nhắc thong thả: đời ngắn lắm, đừng lo lắng quá. Cuốn sổ cho những kế hoạch nhẹ nhàng và tinh thần thư thái.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "love-yourself-notebook",
+      "sourceSha256": "a302215b1699ba61f001480b16e2444f561b7bcaf20358bd93b9fc10eb5b5e19",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Love Yourself",
+        "description": "Hoa nở rực trên nền tối và hai chữ “Love Yourself” như một lời tự nhắc dịu dàng. Cuốn sổ dành cho nhật ký cảm xúc và những khoảnh khắc trân trọng bản thân.",
+        "shortDescription": "Hoa nở rực trên nền tối và hai chữ “Love Yourself” như một lời tự nhắc dịu dàng. Cuốn sổ dành cho nhật ký cảm xúc và những khoảnh khắc trân trọng bản thân.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "nguyen-hue-notebook",
+      "sourceSha256": "97561ec649412b52d24e6ab6061f0365aeb38344f1644ba83f593be73531d914",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Phố đi bộ Nguyễn Huệ",
+        "description": "Khoảng phố rộng, hàng cây và nhịp người qua lại tạo nên một Sài Gòn trẻ trung. Mẫu sổ mang năng lượng thành phố vào từng trang viết.",
+        "shortDescription": "Khoảng phố rộng, hàng cây và nhịp người qua lại tạo nên một Sài Gòn trẻ trung. Mẫu sổ mang năng lượng thành phố vào từng trang viết.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "nha-hat-thanh-pho-notebook",
+      "sourceSha256": "1d6269e72841a782f98959bcdbf06a94c00aafb468060ff7f871441c35c35168",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Nhà hát Thành phố",
+        "description": "Kiến trúc thanh lịch của Nhà hát Thành phố được đặt giữa sắc cây và ánh nắng Sài Gòn. Mẫu sổ mang nét cổ điển, nhẹ nhàng và giàu ký ức.",
+        "shortDescription": "Kiến trúc thanh lịch của Nhà hát Thành phố được đặt giữa sắc cây và ánh nắng Sài Gòn. Mẫu sổ mang nét cổ điển, nhẹ nhàng và giàu ký ức.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "nha-tho-duc-ba-magnet",
+      "sourceSha256": "6b24b7910729cba3c28c6494d05c5835f4ffa2ad3bc51cacbc9d54a11662ba3f",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Nhà thờ Đức Bà Sài Gòn",
+        "description": "Nhà thờ Đức Bà trong sắc trời trong trẻo là một hình ảnh thân thuộc của trung tâm Sài Gòn. Mẫu magnet mang vẻ cổ điển, dễ thương và giàu ký ức.",
+        "shortDescription": "Nhà thờ Đức Bà trong sắc trời trong trẻo là một hình ảnh thân thuộc của trung tâm Sài Gòn. Mẫu magnet mang vẻ cổ điển, dễ thương và giàu ký ức.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "nha-tho-duc-ba-notebook",
+      "sourceSha256": "ecbc2fe4fb9a36b69ec6e1419f9822d3f1835e925bfc4d7e013d9a89c8165ff0",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Nhà thờ Đức Bà",
+        "description": "Hai tháp chuông quen thuộc nổi bật trên nền trời dịu, gợi những buổi dạo quanh trung tâm Sài Gòn. Một thiết kế trang nhã cho người yêu kiến trúc và thành phố.",
+        "shortDescription": "Hai tháp chuông quen thuộc nổi bật trên nền trời dịu, gợi những buổi dạo quanh trung tâm Sài Gòn. Một thiết kế trang nhã cho người yêu kiến trúc và thành phố.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "nha-tho-tan-dinh-magnet",
+      "sourceSha256": "35fcd29a38d2b5ff82ce382bc1289a821b947c1e2693252179ea08d8a075269d",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Nhà thờ Tân Định",
+        "description": "Sắc hồng đặc trưng của Nhà thờ Tân Định nổi bật giữa bầu trời Sài Gòn. Một mẫu magnet tươi sáng dành cho người yêu những góc kiến trúc khác biệt.",
+        "shortDescription": "Sắc hồng đặc trưng của Nhà thờ Tân Định nổi bật giữa bầu trời Sài Gòn. Một mẫu magnet tươi sáng dành cho người yêu những góc kiến trúc khác biệt.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "nha-trang-map-notebook",
+      "sourceSha256": "bf34b41ba17c7f82ac60c3f98982a23e652b591e7e8e0bfa45fc476e36970c41",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Nha Trang",
+        "description": "Tháp Bà Ponagar, chợ Đầm và những điểm đến ven biển hiện lên trên bản đồ Nha Trang. Sắc xanh biển cùng những nét vẽ thân quen mang không khí chuyến đi vào cuốn sổ.",
+        "shortDescription": "Tháp Bà Ponagar, chợ Đầm và những điểm đến ven biển hiện lên trên bản đồ Nha Trang. Sắc xanh biển cùng những nét vẽ thân quen mang không khí chuyến đi vào cuốn sổ.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "pho-co-ha-noi-magnet",
+      "sourceSha256": "2934aa7107052f381cf1a042be0d3b4317809a601e050ff35bc902585bde07e6",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Phố cổ Hà Nội",
+        "description": "Mái phố cũ, hàng quán và nhịp xe qua lại làm nên một Hà Nội đời thường. Mẫu magnet lưu lại vẻ đẹp thân thuộc của phố cổ.",
+        "shortDescription": "Mái phố cũ, hàng quán và nhịp xe qua lại làm nên một Hà Nội đời thường. Mẫu magnet lưu lại vẻ đẹp thân thuộc của phố cổ.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "phu-quoc-map-notebook",
+      "sourceSha256": "eb437a38e792da7ddec54b3a61001c20d9ad9c30f2b5d5b67e207e9031eab021",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Phú Quốc",
+        "description": "Bãi Sao, rừng xanh và những điểm đến trên đảo được thu nhỏ thành bản đồ Phú Quốc. Bìa sổ với sắc biển xanh gợi những ngày khám phá đảo và các kỷ niệm muốn giữ lại.",
+        "shortDescription": "Bãi Sao, rừng xanh và những điểm đến trên đảo được thu nhỏ thành bản đồ Phú Quốc. Bìa sổ với sắc biển xanh gợi những ngày khám phá đảo và các kỷ niệm muốn giữ lại.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "phu-yen-map-notebook",
+      "sourceSha256": "31ba3f8daad27d958159ac3abeb6a20c2680d97fc961a672aba5f91b56ce0760",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Phú Yên",
+        "description": "Gành Đá Đĩa, hải đăng Mũi Điện và tháp Nhạn được nối lại trên bìa sổ bản đồ Phú Yên. Một cuốn sổ mang theo sắc biển và những dấu mốc của miền đất này.",
+        "shortDescription": "Gành Đá Đĩa, hải đăng Mũi Điện và tháp Nhạn được nối lại trên bìa sổ bản đồ Phú Yên. Một cuốn sổ mang theo sắc biển và những dấu mốc của miền đất này.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "quang-ninh-map-notebook",
+      "sourceSha256": "4003f8c6952cbea4f11c3f9e6a397de0d8a01e15d4706512ffa86c5f2560e230",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Quảng Ninh",
+        "description": "Vịnh Hạ Long, bảo tàng Quảng Ninh và những dấu mốc vùng biển được minh họa trên bìa sổ. Một bản đồ nhỏ để gợi nhớ hành trình qua những miền núi, đảo và vịnh xanh.",
+        "shortDescription": "Vịnh Hạ Long, bảo tàng Quảng Ninh và những dấu mốc vùng biển được minh họa trên bìa sổ. Một bản đồ nhỏ để gợi nhớ hành trình qua những miền núi, đảo và vịnh xanh.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "sai-gon-map-notebook",
+      "sourceSha256": "5d5c8cef61e2aa06cf38820f2d672c36fb9d0e79e73f248bafda3dda752bb4f9",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Sài Gòn",
+        "description": "Một Sài Gòn sống động với những biểu tượng quen thuộc được kể lại bằng nét vẽ đầy màu sắc. Mẫu sổ dành cho người thương thành phố và nhịp sống không ngừng.",
+        "shortDescription": "Một Sài Gòn sống động với những biểu tượng quen thuộc được kể lại bằng nét vẽ đầy màu sắc. Mẫu sổ dành cho người thương thành phố và nhịp sống không ngừng.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "sun-will-rise-notebook",
+      "sourceSha256": "c93817f396339486ab2d0cb107a1f33540ab6c05d036216ea52b464823e69e8f",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sun Will Rise",
+        "description": "Mặt trời cam ấm trên nền xanh trầm mang một lời hứa dịu dàng: ngày mai vẫn sẽ tốt đẹp. Cuốn sổ đi kèm dấu sách in lại hoạ tiết mặt trời cùng thông điệp.",
+        "shortDescription": "Mặt trời cam ấm trên nền xanh trầm mang một lời hứa dịu dàng: ngày mai vẫn sẽ tốt đẹp. Cuốn sổ đi kèm dấu sách in lại hoạ tiết mặt trời cùng thông điệp.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "thank-you-foil-card",
+      "sourceSha256": "e3b7f061a27b6f0ef3e73126385e3434c03d43e61beef1be4f4fd41ad89656af",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Thank You Ép Nhũ Vàng",
+        "description": "Hai chữ “Thank You” ép nhũ vàng lấp lánh giữa những cành hoa khô và một trái tim nhỏ. Nền giấy thủ công nhuộm tông ấm, viền răng cưa hoàn thiện nét vintage.",
+        "shortDescription": "Hai chữ “Thank You” ép nhũ vàng lấp lánh giữa những cành hoa khô và một trái tim nhỏ. Nền giấy thủ công nhuộm tông ấm, viền răng cưa hoàn thiện nét vintage.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "tra-da-via-he-notebook",
+      "sourceSha256": "6d535fb72dc889a0c9047ce4a4cb04ce355511b17bcf5ed701fa3d5589000993",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Trà đá vỉa hè",
+        "description": "Gợi nhớ chiếc bàn thấp, cốc trà mát và những cuộc chuyện trò không vội nơi góc phố. Một thiết kế gần gũi dành cho những ghi chép nhỏ trong ngày.",
+        "shortDescription": "Gợi nhớ chiếc bàn thấp, cốc trà mát và những cuộc chuyện trò không vội nơi góc phố. Một thiết kế gần gũi dành cho những ghi chép nhỏ trong ngày.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "trai-dat-tron-notebook",
+      "sourceSha256": "d11014a6682c867b2033eb5b6137f3ae4a25619f373b7c0ef2128891ce83a8e4",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Trái Đất Tròn, Không Gì Là Không Thể",
+        "description": "Hình ảnh Trái Đất đầy màu sắc đi cùng một câu nhắn lạc quan bằng tiếng Việt. Cuốn sổ khơi gợi sự tò mò, niềm tin và tinh thần sẵn sàng bước ra khám phá thế giới.",
+        "shortDescription": "Hình ảnh Trái Đất đầy màu sắc đi cùng một câu nhắn lạc quan bằng tiếng Việt. Cuốn sổ khơi gợi sự tò mò, niềm tin và tinh thần sẵn sàng bước ra khám phá thế giới.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "trai-tim-nho-card",
+      "sourceSha256": "58d1407b916e390219b19c414fa242613157456fbd014e50069c973b87c8112c",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Trái Tim Nhỏ",
+        "description": "Một trái tim nhỏ ghép từ cánh hoa khô, nằm trên nền giấy xanh dịu có vân giấy thủ công. Thiệp gọn gàng cho những lời yêu thương không cần dài dòng.",
+        "shortDescription": "Một trái tim nhỏ ghép từ cánh hoa khô, nằm trên nền giấy xanh dịu có vân giấy thủ công. Thiệp gọn gàng cho những lời yêu thương không cần dài dòng.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "ubnd-tphcm-notebook",
+      "sourceSha256": "4331387885dedfc40fa30aa06cf1f3e04f409acdd7c64d41e26786bfc6158d7d",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Ủy ban Nhân dân TP.HCM",
+        "description": "Tòa nhà cổ kính với sắc vàng ấm được minh họa như một tấm bưu ảnh về Sài Gòn. Một món đồ giấy trang nhã để ghi nhớ thành phố.",
+        "shortDescription": "Tòa nhà cổ kính với sắc vàng ấm được minh họa như một tấm bưu ảnh về Sài Gòn. Một món đồ giấy trang nhã để ghi nhớ thành phố.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "viet-nam-map-notebook",
+      "sourceSha256": "a213bafc2a344a47c74c2785fc93041fca7631ffc41507ca33b6093557de1581",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Sổ tay bản đồ Việt Nam",
+        "description": "Dáng hình Việt Nam cùng những địa danh từ Bắc vào Nam được vẽ lại trên bìa sổ bản đồ. Một cuốn sổ dành cho những ghi chép hành trình và tình yêu với những miền đất Việt.",
+        "shortDescription": "Dáng hình Việt Nam cùng những địa danh từ Bắc vào Nam được vẽ lại trên bìa sổ bản đồ. Một cuốn sổ dành cho những ghi chép hành trình và tình yêu với những miền đất Việt.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "walk-when-i-want-to-fly-notebook",
+      "sourceSha256": "d5265e43e372c7c1dab7faabef9deb746714b2f2326a470bc30254b7814c4f3a",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "Don't Make Me Walk When I Want To Fly",
+        "description": "Dòng chữ đậm chất tự do trên nền tối cổ điển dành cho những ai luôn muốn bay cao, bay xa. Một cuốn sổ cho ước mơ lớn và những kế hoạch bạo dạn.",
+        "shortDescription": "Dòng chữ đậm chất tự do trên nền tối cổ điển dành cho những ai luôn muốn bay cao, bay xa. Một cuốn sổ cho ước mơ lớn và những kế hoạch bạo dạn.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-apron-bouquet-card",
+      "sourceSha256": "884159ee24885d32dbe39eea08754f039c0c467cf66575b464426191764a5712",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Tạp Dề Cắm Hoa",
+        "description": "Chiếc tạp dề xanh cài bó hoa hồng phấn và con số 8, trên nền cam cháy nghệ thuật. Một thiết kế vui tươi, gần gũi và đầy tính Việt Nam.",
+        "shortDescription": "Chiếc tạp dề xanh cài bó hoa hồng phấn và con số 8, trên nền cam cháy nghệ thuật. Một thiết kế vui tươi, gần gũi và đầy tính Việt Nam.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-blue-floral-card",
+      "sourceSha256": "581f36fd29f80a148c40c8832c3925e1eb108b5b051139576656308c9accfbec",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Hoa Xanh Cobalt",
+        "description": "Những đường hoa vẽ tay tinh tế trên nền xanh cobalt trầm lắng. Một tấm thiệp thanh lịch dành cho người yêu nét đẹp giản dị mà sâu sắc.",
+        "shortDescription": "Những đường hoa vẽ tay tinh tế trên nền xanh cobalt trầm lắng. Một tấm thiệp thanh lịch dành cho người yêu nét đẹp giản dị mà sâu sắc.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-daisy-frame-card",
+      "sourceSha256": "6076dda853a43de2680b34abd1ffacc97eacb839cd3c6a1b7a9679a5da2214ca",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Khung Cúc Hồng",
+        "description": "Những bông cúc hồng nhung nhí xếp thành khung quanh nét chữ thư pháp mềm mại. Tấm thiệp ngọt ngào như một bó hoa nhỏ gửi đến người thương.",
+        "shortDescription": "Những bông cúc hồng nhung nhí xếp thành khung quanh nét chữ thư pháp mềm mại. Tấm thiệp ngọt ngào như một bó hoa nhỏ gửi đến người thương.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-floral-border-card",
+      "sourceSha256": "c615968f208676139a0e1edf20094397a51ec3c65d0c9b639ec03a45a947d399",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Viền Hoa Rực Rỡ",
+        "description": "Những đóa hoa đỏ hồng và lá xanh ôm quanh lời chúc “Happy Women's Day” trên nền giấy kem. Một tấm thiệp tươi sáng để gửi đến mẹ, chị, bạn gái hay đồng nghiệp trong ngày 8/3.",
+        "shortDescription": "Những đóa hoa đỏ hồng và lá xanh ôm quanh lời chúc “Happy Women's Day” trên nền giấy kem. Một tấm thiệp tươi sáng để gửi đến mẹ, chị, bạn gái hay đồng nghiệp trong ngày 8/3.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-flower-envelope-card",
+      "sourceSha256": "7e3be374aa3e6fc9585202cc8674872b9ceedcaed34f18f0e1ce5a68c4d662c0",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Thư Hoa Đỏ",
+        "description": "Bông hoa đỏ nhô ra từ phong thư hồng trên nền đỏ tươi, điểm một trái tim nhỏ. Tấm thiệp rực rỡ để nói lời yêu thương ngày 8/3.",
+        "shortDescription": "Bông hoa đỏ nhô ra từ phong thư hồng trên nền đỏ tươi, điểm một trái tim nhỏ. Tấm thiệp rực rỡ để nói lời yêu thương ngày 8/3.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-hearts-card",
+      "sourceSha256": "0c86be97a2c932b75b1fbe8603a91859566960c59c3fd0798274207b0924b5f4",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Trăm Trái Tim",
+        "description": "Hàng trăm trái tim đỏ hồng bay quanh lời chúc “Happy Women Day”. Một thiết kế rực rỡ cho ngày 8/3 đầy yêu thương.",
+        "shortDescription": "Hàng trăm trái tim đỏ hồng bay quanh lời chúc “Happy Women Day”. Một thiết kế rực rỡ cho ngày 8/3 đầy yêu thương.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-moon-bouquet-card",
+      "sourceSha256": "6c5028918c3b233936c839cd3850cc2e4b45e16331bbf51e0e6080080636d663",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Bó Hoa Dưới Trăng",
+        "description": "Một bó hoa nhiều sắc nở dưới vòng trăng hồng dịu, kèm dòng “8th March” nhỏ nhắn. Tấm thiệp dịu dàng và lãng mạn cho ngày Quốc tế Phụ nữ.",
+        "shortDescription": "Một bó hoa nhiều sắc nở dưới vòng trăng hồng dịu, kèm dòng “8th March” nhỏ nhắn. Tấm thiệp dịu dàng và lãng mạn cho ngày Quốc tế Phụ nữ.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-pink-garden-card",
+      "sourceSha256": "221247b2c7dacee5b2bf64e1d28b174708d8a8f2c58b65cc7f1bcede435aa581",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Vườn Hồng",
+        "description": "Cả một khu vườn hoa hồng, lá xanh và cành khô bao quanh dòng chữ “Happy Women's Day”. Tấm thiệp như một bó hoa không bao giờ tàn.",
+        "shortDescription": "Cả một khu vườn hoa hồng, lá xanh và cành khô bao quanh dòng chữ “Happy Women's Day”. Tấm thiệp như một bó hoa không bao giờ tàn.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-striped-vase-card",
+      "sourceSha256": "834221422b098fc46939bedc55d3dce5ccfd99abe849b60025ff6913e4c1a54f",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Bình Hoa Kẻ Sọc",
+        "description": "Bình hoa cúc vàng và lavender trên nền sọc mực đen trắng mạnh mẽ. Một tấm thiệp cá tính cho người phụ nữ hiện đại.",
+        "shortDescription": "Bình hoa cúc vàng và lavender trên nền sọc mực đen trắng mạnh mẽ. Một tấm thiệp cá tính cho người phụ nữ hiện đại.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-tulip-envelope-card",
+      "sourceSha256": "cd9940acfaadf5e33c85c9d9ab9809f889d79ae4b77147d3345e7da56619aa1f",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Phong Bì Tuilip",
+        "description": "Chiếc phong bì hồng mở ra những bông tuilip và trái tim bay lên, viền xanh navy trang nhã. Lời chúc 8/3 như một lá thư tình nhỏ.",
+        "shortDescription": "Chiếc phong bì hồng mở ra những bông tuilip và trái tim bay lên, viền xanh navy trang nhã. Lời chúc 8/3 như một lá thư tình nhỏ.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-vase-sunset-card",
+      "sourceSha256": "59d17da97ba3cb73e1597fcb60f4d4fca451087ea627887ce2f519bdbca4d329",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Bình Hoa Hoàng Hôn",
+        "description": "Bình hoa lavender và lá xanh nổi bật trên nền cam vàng như nắng chiều. Một tấm thiệp ấm áp, tươi vui cho ngày Quốc tế Phụ nữ.",
+        "shortDescription": "Bình hoa lavender và lá xanh nổi bật trên nền cam vàng như nắng chiều. Một tấm thiệp ấm áp, tươi vui cho ngày Quốc tế Phụ nữ.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "womens-day-wreath-ribbon-card",
+      "sourceSha256": "ce29d97e1c5513e4dd86ec516caee1caf7a59af215a1022affe5595057f64729",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "8/3 Vòng Hoa Ruy Băng",
+        "description": "Vòng hoa đỏ ôm lấy lời chúc “Happy Women's Day” trên nền hồng san hô, điểm thêm dải ruy băng ghi ngày 8 tháng 3. Một thiết kế cổ điển, ấm áp và đầy trân trọng.",
+        "shortDescription": "Vòng hoa đỏ ôm lấy lời chúc “Happy Women's Day” trên nền hồng san hô, điểm thêm dải ruy băng ghi ngày 8 tháng 3. Một thiết kế cổ điển, ấm áp và đầy trân trọng.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "youre-beautiful-notebook",
+      "sourceSha256": "3cf97affa7920eaaddf4a0d31bd67c5c674729b46260518ccc51cbc4bae82623",
+      "endpoint": "https://bibistudio.vn/api/public/products?limit=500",
+      "englishOrigin": "Reviewed seed EN matched by slug",
+      "fields": {
+        "name": "You're Beautiful",
+        "description": "Tách trà và hoa cúc vẽ tay trên nền kraft ấm mang một lời khen nhỏ dành cho người cầm sổ. Một món quà dịu dàng để nhắc ai đó rằng họ thật đẹp.",
+        "shortDescription": "Tách trà và hoa cúc vẽ tay trên nền kraft ấm mang một lời khen nhỏ dành cho người cầm sổ. Một món quà dịu dàng để nhắc ai đó rằng họ thật đẹp.",
+        "materialVi": "",
+        "formatVi": "",
+        "imageAltVi": "",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    }
+  ],
+  "posts": [
+    {
+      "slug": "5-thoi-quen-viet-tay-de-song-cham-hon",
+      "sourceSha256": "9a71747d9094d92a736db63a39ec6465d2e589740ee3661486a324e0c61641aa",
+      "endpoint": "https://bibistudio.vn/api/public/posts/5-thoi-quen-viet-tay-de-song-cham-hon",
+      "fields": {
+        "title": "5 thói quen viết tay để sống chậm hơn mỗi ngày",
+        "excerpt": "Viết tay không chỉ là cách ghi lại thông tin, mà còn là một hành trình kết nối với chính mình. Dưới đây là 5 thói quen nhỏ giúp bạn sống chậm lại.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Giữa những bộn bề của cuộc sống, đôi khi điều chúng ta cần chỉ là một nhịp thở chậm lại để lắng nghe chính mình. Dưới đây là 5 thói quen nhỏ mà BiBi Studio tin rằng sẽ giúp bạn tìm lại sự an yên và cảm hứng trong từng ngày.</p><h2>1. Bắt đầu ngày mới bằng 10 phút viết nhật ký</h2><p>Viết ra những suy nghĩ, cảm xúc hoặc đơn giản là danh sách những điều bạn muốn làm trong ngày sẽ giúp tâm trí bạn nhẹ nhàng và tập trung hơn. Một cuốn sổ tay chất lượng và cây bút mực êm tay chính là người bạn đồng hành lý tưởng.</p><figure><img data-media-id=\\\"journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-3\\\" alt=\\\"Sổ tay Ghibli collection\\\"><figcaption>Sổ tay Ghibli collection — mềm mại và đầy cảm hứng.</figcaption></figure><h2>2. Lập kế hoạch theo cách của bạn</h2><p>Thay vì những danh sách dài đằng đẵng, hãy thử viết kế hoạch theo cách riêng: ngắn gọn, linh hoạt và có không gian cho cảm hứng bất chợt. Một tập giấy kẻ ô vuông hoặc chấm bi sẽ giúp bạn tự do sắp xếp ý tưởng.</p><blockquote>Sống chậm không phải là làm ít đi, mà là hiện diện nhiều hơn trong từng khoảnh khắc.</blockquote><h2>3. Ghi lại những điều nhỏ bé</h2><p>Những điều nhỏ bé thường mang lại hạnh phúc lớn lao. Hãy tập ghi lại những khoảnh khắc đáng nhớ trong ngày: một câu nói, một bản nhạc hay, hay chỉ là ánh nắng buổi chiều.</p><figure><img data-media-id=\\\"journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9\\\" alt=\\\"Sổ tay Cloudy collection\\\"><figcaption>Cloudy collection — nhẹ nhàng như một ngày nhiều mây.</figcaption></figure><h2>4. Dành thời gian cho sáng tạo</h2><p>Scrapbook, washi tape, sticker hay postcard đều là những công cụ tuyệt vời để bạn thể hiện cá tính. Đừng ngại thử nghiệm màu sắc, chất liệu và bố cục riêng.</p><h2>5. Kết thúc ngày bằng lời biết ơn</h2><p>Trước khi đi ngủ, hãy dành vài phút để viết ra ba điều bạn biết ơn trong ngày. Thói quen này giúp tâm trí thư giãn và dễ dàng chìm vào giấc ngủ sâu hơn.</p><p>Sống chậm không phải là làm ít đi, mà là hiện diện nhiều hơn trong từng khoảnh khắc. Hãy bắt đầu từ những trang giấy trắng, và để viết tay đồng hành cùng bạn mỗi ngày.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "bullet-journal-la-gi-huong-dan-cho-nguoi-moi",
+      "sourceSha256": "fa8877f887f2ae3ab3d37dfc566ab2b33a2b7a0b5a43e9310bbf2c3946d7bd16",
+      "endpoint": "https://bibistudio.vn/api/public/posts/bullet-journal-la-gi-huong-dan-cho-nguoi-moi",
+      "fields": {
+        "title": "Bullet Journal là gì? Hướng dẫn cho người mới",
+        "excerpt": "Bullet Journal là phương pháp ghi chép linh hoạt kết hợp giữa nhật ký, lập kế hoạch và sáng tạo. Bài viết này sẽ hướng dẫn bạn bắt đầu từ con số 0.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Bullet Journal (BuJo) là hệ thống ghi chép do Ryder Carroll sáng tạo, giúp bạn theo dõi công việc, sự kiện và ý tưởng trong một cuốn sổ duy nhất. Điểm mạnh của BuJo là tính linh hoạt: bạn tự thiết kế bố cục phù hợp với nhu cầu.</p><h2>Những thành phần cơ bản</h2><p>Một Bullet Journal thường có Index (mục lục), Future Log (lịch dài hạn), Monthly Log (tháng) và Daily Log (ngày). Bạn có thể thêm Collection để theo dõi sách, phim, thói quen hay bất cứ điều gì bạn thích.</p><figure><img data-media-id=\\\"journal-inline-bullet-journal-la-gi-huong-dan-cho-nguoi-moi-3\\\" alt=\\\"Sổ tay Botanical Ruled\\\"><figcaption>Sổ tay Botanical Ruled — nền tảng hoàn hảo cho BuJo.</figcaption></figure><h2>Bắt đầu đơn giản</h2><p>Đừng cố gắng biến cuốn sổ đầu tiên thành tác phẩm nghệ thuật. Hãy bắt đầu với các ký hiệu cơ bản: dấu chấm cho nhiệm vụ, dấu X khi hoàn thành, dấu mũi tên khi dời lịch và dấu gạch ngang cho ghi chú.</p><blockquote>Bullet Journal không hoàn hảo — nó chỉ cần phù hợp với bạn.</blockquote><p>Khi đã quen, bạn có thể thêm màu sắc, washi tape, sticker và hình vẽ nhỏ để tăng cảm hứng. Hãy nhớ rằng mục tiêu chính vẫn là tổ chức và sống có ý thức.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "cach-bao-quan-va-luu-tru-but-muc-lau-dai",
+      "sourceSha256": "916552c89477e07052c54965c6b2a3556d086ac584cf7bdc95fac8548945886e",
+      "endpoint": "https://bibistudio.vn/api/public/posts/cach-bao-quan-va-luu-tru-but-muc-lau-dai",
+      "fields": {
+        "title": "Cách bảo quản bút mực để dùng được lâu dài",
+        "excerpt": "Bút gel để ngang hay ngửa? Bút máy bao lâu phải rửa một lần? Những mẹo nhỏ giúp cây bút yêu thích của bạn luôn ra mực đều.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Một cây bút tốt có thể theo bạn nhiều năm nếu được bảo quản đúng cách. Nguyên tắc đầu tiên: luôn đậy nắp khi không dùng và cất bút nằm ngang.</p><h2>Bút gel và bút bi</h2><p>Tránh để bút ở nơi quá nóng như cốp xe hay cạnh cửa sổ nắng gắt — nhiệt độ cao làm khô mực và khiến hạt bi bị kẹt. Cất ngang để mực luôn ở đầu bi.</p><h2>Bút máy</h2><p>Nếu dùng hằng ngày, chỉ cần rửa ngòi bằng nước sạch mỗi 2–3 tuần khi thay màu mực. Nếu cất lâu, hãy rửa sạch, để khô rồi mới cất để tránh mực đóng cặn.</p><p>Và một lưu ý cuối: đừng dùng chung một cây bút máy cho mực pigment và mực dye — cặn pigment rất khó làm sạch ngòi.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "cach-chon-so-tay-phu-hop",
+      "sourceSha256": "bb278c84c7f7779a820478c1815baf52a2ec23ea5a5b78949eed7bdaa6a4258a",
+      "endpoint": "https://bibistudio.vn/api/public/posts/cach-chon-so-tay-phu-hop",
+      "fields": {
+        "title": "Cách chọn sổ tay phù hợp với phong cách của bạn",
+        "excerpt": "Từ kích thước, loại giấy đến thiết kế bìa, mỗi chi tiết đều ảnh hưởng đến trải nghiệm viết. Cùng BiBi Studio tìm cuốn sổ hoàn hảo nhé.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Chọn sổ tay không chỉ là chọn một món đồ văn phòng phẩm, mà còn là chọn người bạn đồng hành cho hành trình sáng tạo và quản lý thời gian của bạn.</p><h2>Xác định mục đích sử dụng</h2><p>Nếu bạn cần ghi chép công việc hàng ngày, một cuốn sổ A5 kẻ ngang sẽ là lựa chọn thực tế. Nếu bạn thích vẽ phác thảo hoặc bullet journal, giấy trắng mịn và khổ vuông A5 sẽ linh hoạt hơn.</p><figure><img data-media-id=\\\"journal-inline-cach-chon-so-tay-phu-hop-3\\\" alt=\\\"Sổ mẫu độc quyền A5\\\"><figcaption>Sổ mẫu độc quyền A5 — nhỏ gọn và đa năng.</figcaption></figure><h2>Chất liệu giấy quan trọng như thế nào?</h2><p>Giấy dày 80–100gsm sẽ hạn chế tình trạng bút lông, bút máy bị lem. Nếu bạn hay dùng bút dạ quang hoặc marker, hãy ưu tiên giấy dày và có độ trắng vừa phải để màu sắc hiển thị đẹp nhất.</p><blockquote>Một cuốn sổ tốt không chỉ đẹp mắt, mà còn phải khiến bạn muốn mở ra viết mỗi ngày.</blockquote><p>Cuối cùng, hãy chọn một thiết kế bìa khiến bạn cảm thấy vui mỗi khi nhìn thấy. Dù là tối giản, vintage hay đầy màu sắc, sổ tay phải phản ánh chính bạn.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "cam-nang-chon-but-viet-cho-tung-nhu-cau",
+      "sourceSha256": "06c273fe08e70a88b19b1ebd96ed36868bc24f7831d0f3649b18853e2e3aa180",
+      "endpoint": "https://bibistudio.vn/api/public/posts/cam-nang-chon-but-viet-cho-tung-nhu-cau",
+      "fields": {
+        "title": "Cẩm nang chọn bút viết: gel, bi, kim, máy và dạ quang",
+        "excerpt": "Mỗi loại bút cho một trải nghiệm viết khác nhau. Bài viết phân tích chi tiết từng dòng bút, cỡ ngòi, loại mực và cách chọn theo mục đích sử dụng.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Một cây bút phù hợp có thể thay đổi hoàn toàn cảm giác viết: nét mực đều, tay không mỏi, chữ không lem. Ngược lại, cây bút sai sẽ khiến bạn ngại mở sổ. Dưới đây là cẩm nang đầy đủ giúp bạn chọn đúng ngay từ đầu.</p>\\n<h2>1. Hiểu về các loại mực</h2>\\n<p>Trước khi bàn tới kiểu dáng, hãy hiểu ba loại mực chính vì chúng quyết định 80% trải nghiệm viết.</p>\\n<h3>1.1. Mực dầu (ballpoint)</h3>\\n<p>Đặc sệt, khô rất nhanh, hầu như không lem và không thấm ngược mặt sau. Nhược điểm là cần tì tay mạnh hơn và nét mực đôi khi ngắt quãng. Phù hợp ký giấy tờ, viết trên giấy mỏng, ghi chép nhanh.</p>\\n<h3>1.2. Mực gel</h3>\\n<p>Lỏng hơn mực dầu, cho nét đậm mượt và màu tươi. Đây là lựa chọn phổ biến nhất cho journaling. Nhược điểm: khô chậm hơn, người thuận tay trái dễ bị quệt lem — nên chọn dòng quick-dry.</p>\\n<figure><img alt=\\\"Combo phụ kiện trang trí sổ tay\\\" data-media-id=\\\"journal-inline-cam-nang-chon-but-viet-cho-tung-nhu-cau-7\\\" src=\\\"bibi-media:journal-inline-cam-nang-chon-but-viet-cho-tung-nhu-cau-7\\\">\\n<figcaption>Bút gel nhiều màu là công cụ cơ bản của mọi cuốn journal.</figcaption>\\n</figure>\\n<h3>1.3. Mực nước và bút máy</h3>\\n<p>Mực nước cho nét thanh đậm rõ ràng và cảm giác trượt trên giấy rất dễ chịu. Đổi lại, bạn cần giấy tốt (từ 90gsm, tráng mịn) để tránh thấm ngược và tòe nét.</p>\\n<h2>2. Chọn cỡ ngòi</h2>\\n<p>Cỡ ngòi tính bằng milimet, thể hiện độ rộng nét viết trên giấy.</p>\\n<h3>2.1. Ngòi 0.28 – 0.38mm</h3>\\n<p>Rất mảnh, hợp với chữ nhỏ, ghi chú bên lề, viết trong ô lịch tháng của bullet journal. Cần giấy mịn, nếu giấy nhám nét sẽ bị xước.</p>\\n<h3>2.2. Ngòi 0.5mm</h3>\\n<p>Cỡ tiêu chuẩn, cân bằng giữa độ rõ nét và độ mượt. Nếu bạn chỉ mua một cây bút duy nhất, hãy chọn 0.5mm.</p>\\n<h3>2.3. Ngòi 0.7 – 1.0mm</h3>\\n<p>Nét đậm, thích hợp viết tiêu đề, ký tên hoặc cho những ai viết chữ to. Trên giấy mỏng dưới 70gsm có thể thấy bóng mực ở mặt sau.</p>\\n<blockquote>Không có cây bút tốt nhất — chỉ có cây bút phù hợp nhất với loại giấy và cỡ chữ của bạn.</blockquote>\\n<h2>3. Chọn bút theo mục đích</h2>\\n<h3>3.1. Ghi chép học tập</h3>\\n<p>Ưu tiên bút gel 0.5mm mực đen hoặc xanh, thân bút có grip cao su để viết lâu không mỏi. Chuẩn bị thêm hai màu phụ để phân cấp thông tin: một màu cho tiêu đề, một màu cho phần cần nhớ.</p>\\n<h3>3.2. Bullet journal và trang trí</h3>\\n<p>Bộ bút gel vintage nhiều màu sẽ hữu ích. Kết hợp bút kim 0.3mm để kẻ khung, bút brush để viết tiêu đề kiểu lettering, và dạ quang tông pastel để đánh dấu mà không chói mắt.</p>\\n<h3>3.3. Viết thư và nhật ký</h3>\\n<p>Đây là lúc bút máy tỏa sáng. Chọn ngòi F (fine) cho chữ Việt có dấu, mực màu nâu đen hoặc xanh rêu để hợp tông giấy kem.</p>\\n<h3>3.4. Đánh dấu và highlight</h3>\\n<p>Dạ quang pastel dạng đầu vát 4mm cho phép vừa tô rộng vừa gạch chân mảnh. Tránh highlight quá ba màu trên một trang vì sẽ mất tác dụng phân loại.</p>\\n<h2>4. Giấy và bút — cặp đôi không thể tách rời</h2>\\n<p>Giấy 70gsm hợp bút bi; 80gsm là mức tối thiểu cho bút gel; từ 100gsm trở lên mới thực sự thoải mái với bút máy và marker. Độ nhẵn bề mặt cũng quan trọng không kém định lượng: giấy quá nhẵn làm mực khô chậm, giấy quá nhám làm mòn ngòi.</p>\\n<figure><img alt=\\\"Tập may chỉ B5 giấy kem 80gsm\\\" data-media-id=\\\"journal-inline-cam-nang-chon-but-viet-cho-tung-nhu-cau-30\\\" src=\\\"bibi-media:journal-inline-cam-nang-chon-but-viet-cho-tung-nhu-cau-30\\\">\\n<figcaption>Giấy kem 80gsm — mức cân bằng tốt cho bút gel và bút bi.</figcaption>\\n</figure>\\n<h2>5. Bảo quản bút đúng cách</h2>\\n<h3>5.1. Bút gel và bút bi</h3>\\n<p>Cất nằm ngang hoặc để ngòi hướng xuống. Nếu bút tắc mực, viết vài vòng tròn lên giấy nháp hoặc chấm nhẹ ngòi vào nước ấm.</p>\\n<h3>5.2. Bút máy</h3>\\n<p>Rửa ngòi bằng nước sạch mỗi 4–6 tuần, không để mực khô trong ống dẫn. Khi không dùng lâu, hãy hút hết mực và làm sạch trước khi cất.</p>\\n<h2>6. Bộ bút gợi ý theo ngân sách</h2>\\n<p>Dưới 100.000₫: một bút gel 0.5mm đen và một dạ quang pastel. Khoảng 250.000₫: thêm bộ gel vintage 5 màu và bút kim 0.3mm. Trên 500.000₫: bổ sung một bút máy ngòi F cùng lọ mực và một cuốn sổ giấy 100gsm.</p>\\n<p>Hãy thử viết trực tiếp trước khi mua nếu có thể. Cảm giác tay là thứ không thể mô tả bằng thông số — và đó chính là điều khiến việc chọn bút trở nên thú vị.</p>\\n<figure><img alt=\\\"\\\" data-media-id=\\\"91480ba0-c8b9-4587-82d8-bc0f31894b3d\\\" src=\\\"bibi-media:91480ba0-c8b9-4587-82d8-bc0f31894b3d\\\"></figure>\\n<p>&nbsp;</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "chon-so-tay-theo-muc-dich-su-dung",
+      "sourceSha256": "06bce2e421c2718bf644b3979e3ccbeb2d3fd199f26e52ed5b77bc8edb4ecc95",
+      "endpoint": "https://bibistudio.vn/api/public/posts/chon-so-tay-theo-muc-dich-su-dung",
+      "fields": {
+        "title": "Chọn sổ tay theo mục đích sử dụng: học tập, làm việc hay journaling",
+        "excerpt": "Sổ ruled cho ghi chép công việc, sổ chấm bi cho bullet journal, sổ ô vuông cho vẽ kỹ thuật — cách chọn đúng ruột sổ cho từng nhu cầu.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Trước khi mua một cuốn sổ mới, hãy tự hỏi cuốn sổ ấy sẽ làm gì trong đời bạn. Cùng một kích cỡ B5 nhưng ruột kẻ dòng, ô vuông hay chấm bi lại phục vụ những thói quen rất khác nhau.</p><h2>Sổ kẻ dòng (ruled)</h2><p>Phù hợp cho ghi chú cuộc họp, ghi bài giảng và viết thư. Khoảng cách dòng 8mm là chuẩn thoải mái nhất với chữ viết tay Việt Nam.</p><h2>Sổ chấm bi (dot grid)</h2><p>Lựa chọn của người làm bullet journal: dòng chấm mờ hướng dẫn bố cục mà không cạnh tranh với chữ viết hay hình vẽ.</p><p>Mẹo nhỏ: nếu bạn chưa chắc mình thuộc nhóm nào, hãy bắt đầu bằng một cuốn B5 kẻ dòng 80gsm — an toàn, bền và dễ dùng cho mọi nhu cầu.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "goi-qua-handmade-y-nghia-ngay-khai-giang",
+      "sourceSha256": "567547b6ecbe2bced6714681221f358ae554ad16957eae70956411d33f2a68cc",
+      "endpoint": "https://bibistudio.vn/api/public/posts/goi-qua-handmade-y-nghia-ngay-khai-giang",
+      "fields": {
+        "title": "Gợi ý gói quà handmade ý nghĩa cho ngày khai giảng",
+        "excerpt": "Một bộ vở xinh, chiếc bút máy đầu tiên và tấm thiệp tự viết — cách gói quà tự làm khiến món quà tựu trường trở nên đặc biệt hơn.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Ngày khai giảng không cần món quà đắt tiền. Một gói quà được chọn và tự tay gói lại sẽ đi cùng kỷ niệm lâu hơn nhiều so với giá trị của nó.</p><h2>Chuẩn bị bên trong</h2><p>Chọn 2–3 cuốn vở giấy kem, một cây bút máy ngòi F phù hợp với người mới tập viết, và một bộ sticker nhãn vở để các em tự trang trí sách vở.</p><h2>Gói và viết thiệp</h2><p>Dùng giấy gói màu trơn, điểm thêm một đoạn washi tape và một tấm thiệp nhỏ viết tay vài lời chúc năm học mới. Nét chữ của người tặng chính là phần quý nhất của món quà.</p><p>Mẹo: ghim một cuốn sổ A5 nhỏ vào gói quà như một lời mời gọi viết — món quà sẽ còn tiếp tục lớn lên cùng năm học.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "huong-dan-toan-tap-scrapbook-cho-nguoi-moi",
+      "sourceSha256": "8ebc22799586bf5394e67a0303cb04258df0eecd06d6d3f302573e2f03a454d9",
+      "endpoint": "https://bibistudio.vn/api/public/posts/huong-dan-toan-tap-scrapbook-cho-nguoi-moi",
+      "fields": {
+        "title": "Hướng dẫn toàn tập Scrapbook cho người mới bắt đầu",
+        "excerpt": "Từ dụng cụ cơ bản, cách chọn giấy, bố cục trang, phối màu đến bảo quản album — tất cả những gì bạn cần để bắt đầu hành trình scrapbook.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Scrapbook là nghệ thuật lưu giữ kỷ niệm bằng hình ảnh, giấy, chữ viết và những chi tiết trang trí nhỏ. Khác với việc lưu ảnh trong điện thoại, một cuốn scrapbook cho phép bạn chạm vào ký ức: nếp giấy, vệt mực, chiếc vé xem phim cũ dán nghiêng ở góc trang. Bài viết này sẽ đi qua toàn bộ quy trình, từ chuẩn bị dụng cụ đến hoàn thiện và bảo quản album.</p><h2>1. Scrapbook là gì và vì sao nên bắt đầu</h2><p>Scrapbook xuất hiện từ thế kỷ 15 ở châu Âu, khi người ta dán những mẩu báo, thơ và tranh khắc vào sổ tay cá nhân. Ngày nay scrapbook trở thành một hình thức sáng tạo kết hợp giữa nhiếp ảnh, thiết kế và viết lách. Điểm hấp dẫn nhất là bạn không cần khéo tay: chỉ cần một cuốn sổ, vài tấm ảnh và mong muốn kể lại câu chuyện của mình.</p><h3>1.1. Lợi ích với sức khỏe tinh thần</h3><p>Việc cắt, dán, sắp xếp bằng tay giúp não bộ chuyển sang trạng thái tập trung nhẹ nhàng — tương tự thiền động. Nhiều người chia sẻ rằng 30 phút làm scrapbook mỗi tuần giúp họ giảm cảm giác quá tải và ngủ ngon hơn.</p><h3>1.2. Scrapbook như một món quà</h3><p>Một cuốn album tự làm luôn có giá trị tình cảm cao hơn bất kỳ món quà mua sẵn nào. Bạn có thể làm album kỷ niệm ngày cưới, album cho bạn thân sắp đi xa, hoặc album một năm đầu đời của em bé.</p><h2>2. Bộ dụng cụ cơ bản</h2><p>Bạn không cần mua tất cả ngay từ đầu. Danh sách dưới đây được sắp xếp theo thứ tự ưu tiên: bắt đầu với ba món đầu tiên, rồi bổ sung dần khi đã quen tay.</p><h3>2.1. Album hoặc sổ nền</h3><p>Khổ vuông 21x21cm là lựa chọn cân bằng: đủ rộng để bố cục thoải mái nhưng vẫn dễ cất giữ. Nếu bạn thích album to hơn, khổ A4 ngang sẽ hợp với ảnh phong cảnh. Ưu tiên giấy nền dày từ 200gsm trở lên để không bị cong khi dán ảnh và keo.</p><figure><img data-media-id=\\\"journal-inline-huong-dan-toan-tap-scrapbook-cho-nguoi-moi-11\\\" alt=\\\"Sổ dán ảnh A5 giấy mỹ thuật\\\"><figcaption>Sổ dán ảnh A5 — giấy mỹ thuật 250gsm, phù hợp cho người mới.</figcaption></figure><h3>2.2. Keo và băng dính</h3><p>Keo khan (glue stick) dùng cho giấy mỏng, keo hai mặt dạng con lăn cho ảnh in, và mút xốp hai mặt để tạo hiệu ứng nổi. Tránh keo nước gốc PVA cho ảnh vì độ ẩm có thể làm ảnh bị gợn sóng.</p><h3>2.3. Kéo, dao rọc và thước</h3><p>Một chiếc kéo nhỏ mũi nhọn để cắt chi tiết, dao rọc giấy kèm thảm cắt để cắt đường thẳng dài. Thước kim loại luôn tốt hơn thước nhựa vì không bị dao cắt lẹm cạnh.</p><h3>2.4. Bút và phụ kiện trang trí</h3><p>Bút gel mực đen 0.5mm cho chú thích, bút kim để viết tiêu đề, washi tape để che mép và tạo khung, sticker và tem giấy để lấp khoảng trống. Hãy giữ bảng màu giới hạn trong 3–4 tông để trang không bị rối.</p><blockquote>Đừng mua thêm dụng cụ khi bạn chưa dùng hết những gì đang có — sự sáng tạo sinh ra từ giới hạn.</blockquote><h2>3. Chọn và chuẩn bị ảnh</h2><p>Một trang scrapbook đẹp thường chỉ có 1–3 tấm ảnh. Hãy chọn ảnh kể được câu chuyện thay vì ảnh đẹp nhất về mặt kỹ thuật: bàn tay đang cầm ly cà phê, một góc phố lúc chiều muộn, khoảnh khắc cười vỡ oà.</p><h3>3.1. Kích thước in phổ biến</h3><p>Ảnh 9x13cm dễ bố cục nhất. Ảnh polaroid 5.4x8.6cm hợp để xếp thành dải nhỏ. Với ảnh chủ đạo, in khổ 13x18cm và đặt lệch tâm trang để tạo điểm nhìn.</p><figure><img data-media-id=\\\"journal-inline-huong-dan-toan-tap-scrapbook-cho-nguoi-moi-23\\\" alt=\\\"Set hình polaroid in theo yêu cầu\\\"><figcaption>Ảnh polaroid nhỏ rất linh hoạt khi xếp bố cục nhiều hình.</figcaption></figure><h3>3.2. Xử lý ảnh trước khi in</h3><p>Giảm nhẹ độ bão hòa và tăng một chút độ ấm sẽ giúp ảnh hòa hợp với tông giấy kem. Nếu album có nhiều ảnh chụp ở các thời điểm khác nhau, hãy dùng chung một preset màu để toàn bộ album trông thống nhất.</p><h2>4. Nguyên tắc bố cục trang</h2><p>Bố cục là yếu tố quyết định trang scrapbook trông chuyên nghiệp hay lộn xộn. Bốn nguyên tắc dưới đây đủ dùng cho hầu hết mọi trang.</p><h3>4.1. Quy tắc số lẻ</h3><p>Nhóm các thành phần theo số lẻ (1, 3, 5) tạo cảm giác tự nhiên hơn số chẵn. Ví dụ: một ảnh lớn, ba sticker nhỏ, một dòng chú thích.</p><h3>4.2. Khoảng trắng là bạn</h3><p>Chừa ít nhất 1.5cm lề quanh trang và đừng lấp kín mọi khoảng trống. Khoảng trắng giúp mắt nghỉ và làm nổi bật ảnh chính.</p><h3>4.3. Đường dẫn mắt</h3><p>Sắp xếp ảnh theo đường chéo hoặc chữ Z để mắt người xem di chuyển qua toàn bộ trang. Washi tape dán chéo là cách đơn giản để tạo đường dẫn này.</p><h3>4.4. Phân cấp thông tin</h3><p>Mỗi trang nên có một tiêu đề lớn, một hoặc hai dòng ngày tháng/địa điểm, và một đoạn chú thích ngắn. Kích cỡ chữ giảm dần theo mức độ quan trọng.</p><h2>5. Phối màu theo tinh thần BiBi Studio</h2><p>Bảng màu ivory – be ấm – xanh sage – terracotta rất dễ phối và luôn cho cảm giác dịu mắt. Cách áp dụng: nền ivory, giấy phụ màu be, chi tiết nhấn terracotta khoảng 10% diện tích, xanh sage cho các mảng lớn thứ hai.</p><h3>5.1. Ba công thức phối màu an toàn</h3><p>Đơn sắc: chọn một màu và biến tấu độ đậm nhạt. Tương đồng: chọn ba màu cạnh nhau trên vòng thuần sắc. Nhấn tương phản: nền trung tính cộng một màu nhấn duy nhất. Người mới nên bắt đầu với công thức thứ ba.</p><h2>6. Viết chú thích (journaling)</h2><p>Phần chữ mới là thứ khiến bạn xúc động khi mở lại album sau nhiều năm. Đừng chỉ ghi &#39;Đà Lạt 2026&#39; — hãy viết bạn đã cảm thấy gì, trời hôm ấy ra sao, ai đã nói câu gì khiến bạn nhớ mãi.</p><h3>6.1. Ba khung câu gợi ý</h3><p>‘Điều mình muốn nhớ nhất về ngày này là…’, ‘Nếu kể lại cho mình của 10 năm sau, mình sẽ nói…’, ‘Chi tiết nhỏ mà không ảnh nào chụp được là…’.</p><h2>7. Hoàn thiện và bảo quản</h2><p>Sau khi dán xong, ép album dưới vật nặng khoảng một giờ để keo khô phẳng. Bảo quản nơi khô ráo, tránh ánh nắng trực tiếp vì tia UV làm phai mực và ố giấy. Nếu album dày, dùng dây thun vải hoặc hộp đựng riêng để giữ form.</p><h3>7.1. Lịch làm scrapbook bền vững</h3><p>Thay vì làm dồn một lần, hãy đặt lịch 45 phút mỗi tuần. Mỗi buổi hoàn thành một trang. Sau ba tháng bạn sẽ có một album 12 trang trọn vẹn mà không hề thấy áp lực.</p><p>Scrapbook không có đúng sai. Trang đầu tiên của bạn có thể lệch, keo có thể lem, nhưng đó chính là dấu vết của bàn tay thật. Hãy bắt đầu với một tấm ảnh bạn yêu thích nhất — phần còn lại sẽ tự đến.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "thiep-hoa-giay-xoan-moi-tam-thiep-la-mot-cau-chuyen-duoc-lam-bang-tay",
+      "sourceSha256": "41f4b581d2d644fadd340bc1bfda1ddd3e88008ed34bd492ff47437e337e4534",
+      "endpoint": "https://bibistudio.vn/api/public/posts/thiep-hoa-giay-xoan-moi-tam-thiep-la-mot-cau-chuyen-duoc-lam-bang-tay",
+      "fields": {
+        "title": "THIỆP HOA GIẤY XOẮN - Mỗi tấm thiệp là một câu chuyện được làm bằng tay",
+        "excerpt": "Có những lời chúc chỉ cần vài dòng để viết.\nNhưng cũng có những tình cảm mà chúng ta muốn gửi gắm theo một cách đặc biệt hơn.\nThiệp hoa giấy xoắn được tạo nên từ những dải giấy nhỏ, được cuộn, tạo hình và sắp xếp thủ công thành từng cánh hoa, chiếc lá và họa tiết trang trí.\nTừ những vật liệu tưởng chừng rất đơn giản, qua sự tỉ mỉ và khéo léo, mỗi tấm thiệp trở thành một món quà mang nét đẹp riêng.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<h2>ĐIỀU ĐẶC BIỆT CỦA THIỆP HOA GIẤY XOẮN</h2>\\n<p><strong>Được làm hoàn toàn thủ công</strong></p>\\n<p>Từng dải giấy được cuộn và tạo hình bằng tay. Mỗi chi tiết nhỏ đều cần sự kiên nhẫn và chăm chút để tạo nên một tổng thể hài hòa.</p>\\n<p><strong>Mỗi tấm thiệp mang một nét riêng</strong></p>\\n<p>Màu sắc, kiểu hoa, cách bố trí và nội dung có thể được thay đổi để phù hợp với từng người và từng dịp đặc biệt.</p>\\n<p><strong>Mang theo lời nhắn của riêng bạn</strong></p>\\n<p>Không chỉ là một tấm thiệp đẹp, bạn có thể gửi vào đó tên, lời chúc hoặc một thông điệp dành riêng cho người nhận.</p>\\n<p><strong>Phù hợp với nhiều dịp</strong></p>\\n<p>Sinh nhật, ngày kỷ niệm, lễ tình nhân, ngày Nhà giáo, ngày Phụ nữ, lời cảm ơn, lời chúc mừng hoặc đơn giản chỉ là một món quà dành cho người bạn yêu quý.</p>\\n<hr>\\n<h2>KHÔNG CHỈ LÀ MỘT TẤM THIỆP</h2>\\n<p>Một món quà có thể khiến chúng ta vui trong một khoảnh khắc.</p>\\n<p>Nhưng một tấm thiệp được làm bằng tay, mang tên của mình và chứa những lời chân thành đôi khi lại trở thành <strong>một kỷ niệm được giữ lại rất lâu</strong>.</p>\\n<p>Giá trị của thiệp hoa giấy xoắn không nằm ở sự cầu kỳ hay đắt giá.</p>\\n<p>Nó nằm ở <strong>thời gian, sự tỉ mỉ và tình cảm được đặt vào từng chi tiết nhỏ</strong>.</p>\\n<hr>\\n<h3>Mỗi vòng giấy tạo nên một cánh hoa.</h3>\\n<h3>Mỗi cánh hoa góp thành một món quà.</h3>\\n<h3>Và mỗi tấm thiệp đều mang theo một câu chuyện riêng.</h3>\\n<hr>\\n<h2>GỬI LỜI YÊU THƯƠNG THEO CÁCH CỦA RIÊNG BẠN</h2>\\n<p>Bạn có thể lựa chọn màu sắc, kiểu hoa, nội dung lời chúc và phong cách thiết kế để tạo nên một tấm thiệp dành riêng cho người đặc biệt.</p>\\n<p><strong>Thiệp hoa giấy xoắn handmade</strong></p>\\n<p>Nhỏ bé trong hình thức.<br>Chân thành trong thông điệp.<br><strong>Đặc biệt bởi được làm dành riêng cho một người.</strong></p>\\n<figure><img alt=\\\"Thiệp hoa xoắn - giáng sinh\\\" data-media-id=\\\"d12efdd8-2d69-4ab9-959b-5a6d8c31a0d7\\\" src=\\\"bibi-media:d12efdd8-2d69-4ab9-959b-5a6d8c31a0d7\\\">\\n<figcaption>Thiệp hoa xoắn - giáng sinh</figcaption>\\n</figure>\\n<p>&nbsp;</p>\"}",
+        "seoTitle": "Thiệp Hoa Giấy Xoắn Handmade Đẹp, Độc Đáo Và Ý Nghĩa",
+        "seoDescription": "Thiệp hoa giấy xoắn handmade với thiết kế tinh tế, được làm thủ công và có thể cá nhân hóa theo yêu cầu. Phù hợp làm thiệp sinh nhật, kỷ niệm, chúc mừng và quà tặng cho người thân."
+      }
+    },
+    {
+      "slug": "thiet-lap-goc-hoc-tap-truyen-cam-hung",
+      "sourceSha256": "98ce3f4f4073931f133ee9e596980213e8bd5eb42aea8cc747d1548380cea599",
+      "endpoint": "https://bibistudio.vn/api/public/posts/thiet-lap-goc-hoc-tap-truyen-cam-hung",
+      "fields": {
+        "title": "Thiết lập góc học tập truyền cảm hứng trong 7 bước",
+        "excerpt": "Một góc bàn gọn gàng, đủ sáng và đúng gu sẽ khiến bạn muốn ngồi vào học mỗi ngày. Hướng dẫn chi tiết từ ánh sáng, sắp xếp đến hệ thống lưu trữ văn phòng phẩm.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Không gian ảnh hưởng trực tiếp đến khả năng tập trung. Một góc học tập được thiết lập tốt giúp bạn vào việc nhanh hơn, ngồi lâu hơn mà ít mệt hơn. Bảy bước dưới đây có thể hoàn thành trong một buổi chiều.</p><h2>Bước 1. Chọn vị trí</h2><p>Ưu tiên nơi có cửa sổ bên trái (nếu bạn thuận tay phải) để ánh sáng tự nhiên không tạo bóng lên trang viết. Tránh đặt bàn quay lưng ra cửa ra vào vì cảm giác bất an sẽ khiến bạn dễ mất tập trung.</p><h3>1.1. Khi phòng nhỏ</h3><p>Một chiếc bàn rộng 80cm là đủ. Hãy tận dụng chiều cao: kệ treo tường phía trên bàn giúp giải phóng mặt bàn mà không tốn diện tích sàn.</p><h2>Bước 2. Ánh sáng</h2><p>Kết hợp ba lớp sáng: ánh sáng tổng thể của phòng, đèn bàn hướng vào vùng viết, và một nguồn sáng ấm nhỏ để giảm tương phản. Nhiệt độ màu 4000K là mức cân bằng giữa tỉnh táo và dễ chịu.</p><h2>Bước 3. Dọn sạch mặt bàn</h2><p>Bỏ mọi thứ xuống, lau bàn, rồi chỉ đặt lại những món bạn dùng hằng ngày. Nguyên tắc: nếu một tuần qua bạn không chạm vào nó, nó không thuộc về mặt bàn.</p><blockquote>Mặt bàn trống là lời mời gọi bắt đầu; mặt bàn bừa là lời nhắc về những việc chưa xong.</blockquote><h2>Bước 4. Hệ thống lưu trữ văn phòng phẩm</h2><h3>4.1. Phân theo tần suất dùng</h3><p>Tầng một (trên bàn): bút đang dùng, sổ hiện tại, đèn. Tầng hai (ngăn kéo trên cùng): washi tape, sticker, kéo, keo. Tầng ba (hộp cất): giấy dự trữ, bút chưa mở, album cũ.</p><h3>4.2. Đựng bút đúng cách</h3><p>Giới hạn ống bút ở 8–10 cây. Nhiều hơn sẽ khiến bạn mất thời gian tìm và thường xuyên rút nhầm cây đã hết mực. Định kỳ mỗi tháng thử lại toàn bộ và loại bỏ cây không viết được.</p><figure><img data-media-id=\\\"journal-inline-thiet-lap-goc-hoc-tap-truyen-cam-hung-15\\\" alt=\\\"Hộp quà handmade vintage\\\"><figcaption>Hộp giấy nhỏ giúp gom phụ kiện rời gọn gàng trong ngăn kéo.</figcaption></figure><h2>Bước 5. Trang trí có chừng mực</h2><p>Chọn tối đa ba điểm nhấn: một chậu cây nhỏ, một khung ảnh hoặc postcard, và một món đồ mang tính cá nhân. Quá nhiều đồ trang trí sẽ biến góc học thành nơi trưng bày.</p><h3>5.1. Bảng ghim cảm hứng</h3><p>Một tấm bảng nỉ hoặc dây kẹp ảnh treo trên bàn cho phép bạn thay đổi nội dung theo tháng: mục tiêu, vé xem phim, một câu trích dẫn đang tâm đắc.</p><h2>Bước 6. Thiết lập thói quen bắt đầu</h2><p>Tạo một nghi thức ngắn 2 phút trước khi học: rót nước, bật đèn, mở sổ và viết ba việc cần làm. Não bộ sẽ liên kết chuỗi hành động này với trạng thái tập trung.</p><h3>6.1. Kỹ thuật 25/5</h3><p>Học 25 phút, nghỉ 5 phút, sau bốn hiệp nghỉ dài 20 phút. Ghi lại số hiệp hoàn thành mỗi ngày vào sổ để theo dõi tiến bộ.</p><h2>Bước 7. Bảo trì hằng tuần</h2><p>Dành 10 phút cuối tuần để trả đồ về đúng chỗ, vứt giấy nháp, lau bàn và chuẩn bị sổ cho tuần mới. Đây là bước nhỏ nhất nhưng quyết định việc góc bàn có giữ được sự gọn gàng hay không.</p><p>Một góc học tập tốt không cần đắt tiền. Nó chỉ cần đủ sáng, đủ gọn và mang dấu ấn của bạn — để mỗi lần ngồi xuống, bạn thấy mình đang ở đúng nơi cần đến.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    },
+    {
+      "slug": "y-tuong-trang-tri-bullet-journal-thang-9",
+      "sourceSha256": "4c813b4c7a83ab42ecb767b217f28a0708017f5ce057618fafbe63dba1fbde5a",
+      "endpoint": "https://bibistudio.vn/api/public/posts/y-tuong-trang-tri-bullet-journal-thang-9",
+      "fields": {
+        "title": "5 ý tưởng trang trí bullet journal cho tháng 9",
+        "excerpt": "Từ bảng theo dõi thói quen hình ô dù đến trang mục tiêu màu đất — gợi ý bố cục nhẹ nhàng cho mùa thu với washi tape và bút highlight.",
+        "content": "{\"format\":\"html-v1\",\"html\":\"<p>Tháng 9 gợi nhắc về những buổi sáng se lạnh, chiếc áo khoác mỏng và mùa tựu trường. Hãy để cảm hứng đó đi vào từng trang bullet journal của bạn.</p><h2>1. Trang tổng quan với tông màu đất</h2><p>Chọn một bảng màu 3 tông như nâu, be và xanh rêu. Dùng bút highlight pastel để tô các ô ngày, washi tape họa tiết lá làm đường viền trang.</p><h2>2. Bảng theo dõi thói quen hình ô dù</h2><p>Vẽ 30 chiếc ô dù nhỏ, mỗi ô dù là một ngày trong tháng. Mỗi lần hoàn thành thói quen, tô màu một ô — đến cuối tháng bạn sẽ có một khu vườn ô dù đầy màu.</p><p>Đừng quên dành một góc trang cho danh sách nhạc và sách đang nghe, đang đọc trong tháng — tháng nào ghi lại được, cuối năm xem lại rất vui.</p>\"}",
+        "seoTitle": "",
+        "seoDescription": ""
+      }
+    }
+  ],
+  "categories": [
+    {
+      "slug": "cam-hung",
+      "sourceSha256": "95a587892e64154a1f55b8a2b5cfbbc438c2aa87ac7f2a3f1c7eb3d46fa08714",
+      "endpoint": "https://bibistudio.vn/api/public/categories?scope=content",
+      "fields": {
+        "name": "Cảm hứng"
+      }
+    },
+    {
+      "slug": "cam-nang",
+      "sourceSha256": "90558806d69989f804e8d3947ebf84a62b941b7dffb94ea9150df57e605d81ad",
+      "endpoint": "https://bibistudio.vn/api/public/categories?scope=content",
+      "fields": {
+        "name": "Cẩm nang"
+      }
+    },
+    {
+      "slug": "huong-dan",
+      "sourceSha256": "bcd08ed1778f827d6700770e653c1dc78760adf7f0596349651b4190a5a692f1",
+      "endpoint": "https://bibistudio.vn/api/public/categories?scope=content",
+      "fields": {
+        "name": "Hướng dẫn"
+      }
+    }
+  ]
+}

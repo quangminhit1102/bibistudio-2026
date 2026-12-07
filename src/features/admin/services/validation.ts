@@ -2,7 +2,12 @@ import { z } from "zod";
 import type { AdminModels, AdminTransaction, EntityKey } from "./contracts";
 import { ServiceError } from "./errors";
 import { defaultPermissions } from "../accounts/permissions";
-import { readRichContent, writeRichContent } from "../content/rich-content";
+import {
+  readRichContent,
+  writeRichContent,
+  richContentWithinLimits,
+  complexityMessage,
+} from "../content/rich-content";
 export function documentMediaIds(raw: string): string[] {
   const template = document.createElement("template");
   template.innerHTML = readRichContent(raw);
@@ -30,6 +35,25 @@ const catalogue = z
     seoDescription: z.string().max(320),
   })
   .passthrough();
+const postBodies = (before?: AdminModels["posts"]) => ({
+  content: z
+    .string()
+    .refine(
+      (value) => value === before?.content || richContentWithinLimits(value),
+      complexityMessage,
+    ),
+  contentEn: z
+    .string()
+    .refine(
+      (value) => new TextEncoder().encode(value).length <= 0xffffffff,
+      "Nội dung tiếng Anh quá dài",
+    )
+    .refine(
+      (value) => value === before?.contentEn || richContentWithinLimits(value),
+      complexityMessage,
+    )
+    .optional(),
+});
 export const schemas = {
   customers: z
     .object({
@@ -81,6 +105,7 @@ export const schemas = {
   categories: z
     .object({
       name,
+      nameEn: z.string().max(191).optional(),
       slug: name,
       parentId: z.string().nullable(),
       kind: z.enum(["product", "content", "genre"]),
@@ -117,9 +142,19 @@ export const schemas = {
   posts: z
     .object({
       title: name,
+      titleEn: z.string().max(255).optional(),
+      excerptEn: z
+        .string()
+        .refine(
+          (value) => new TextEncoder().encode(value).length <= 65535,
+          "Tóm tắt tiếng Anh quá dài",
+        )
+        .optional(),
+      ...postBodies(),
+      seoTitleEn: z.string().max(100).optional(),
+      seoDescriptionEn: z.string().max(320).optional(),
       slug: name,
       excerpt: z.string().max(1000),
-      content: z.string(),
       authorId: name,
       categoryId: z.string(),
       status: z.enum(["draft", "published"]),
@@ -138,7 +173,10 @@ export async function validateRecord<K extends EntityKey>(
   tx: AdminTransaction,
   old?: AdminModels[K],
 ) {
-  const schema = schemas[entity as keyof typeof schemas];
+  const schema =
+    entity === "posts" && old
+      ? schemas.posts.extend(postBodies(old as AdminModels["posts"]))
+      : schemas[entity as keyof typeof schemas];
   if (schema) {
     const result = schema.safeParse(row);
     if (!result.success)
@@ -230,8 +268,18 @@ export async function validateRecord<K extends EntityKey>(
       throw new ServiceError("validation", "Tác giả bài viết không tồn tại.");
     if (p.categoryId && (await tx.get("categories", p.categoryId))?.kind !== "content")
       throw new ServiceError("validation", "Chuyên mục không tồn tại.");
-    p.content = writeRichContent(readRichContent(p.content));
-    for (const id of [...documentMediaIds(p.content), ...(p.imageId ? [p.imageId] : [])])
+    const before = old as AdminModels["posts"] | undefined;
+    const retained = (field: "content" | "contentEn") =>
+      before && p[field] === before[field] && !richContentWithinLimits(p[field] ?? "");
+    const retainContent = retained("content");
+    const retainEnglish = retained("contentEn");
+    if (!retainContent) p.content = writeRichContent(readRichContent(p.content));
+    if (!retainEnglish && p.contentEn) p.contentEn = writeRichContent(readRichContent(p.contentEn));
+    for (const id of [
+      ...(retainContent ? [] : documentMediaIds(p.content)),
+      ...(retainEnglish ? [] : documentMediaIds(p.contentEn ?? "")),
+      ...(p.imageId ? [p.imageId] : []),
+    ])
       if (!(await tx.get("media", id)))
         throw new ServiceError("validation", "Ảnh bài viết không tồn tại.");
     if (p.publishAt && !Number.isFinite(Date.parse(p.publishAt)))
@@ -296,6 +344,7 @@ export async function assertDeletable(entity: EntityKey, id: string, tx: AdminTr
     if (
       entity === "media" &&
       (("content" in row && documentMediaIds(String(row.content)).includes(id)) ||
+        ("contentEn" in row && documentMediaIds(String(row.contentEn ?? "")).includes(id)) ||
         ("description" in row &&
           typeof row.description === "string" &&
           documentMediaIds(row.description).includes(id)))

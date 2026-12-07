@@ -7,6 +7,7 @@ import { validate } from "../http/validation";
 import type { ContentService, ListInput } from "./service";
 import { customerExtra, CUSTOMER_IMPORT_MAX_BYTES, type ImportRow } from "./customer-import";
 import { ApiError } from "../http/errors";
+import { richContentWithinLimits } from "../seo/rich-content-readiness";
 
 const uuid = z.uuid();
 const revision = z.number().int().positive();
@@ -40,9 +41,10 @@ const localizedFields = {
 };
 const optional = <T extends z.ZodRawShape>(shape: T) => z.object(shape).partial().shape;
 
-const categoryCreate = z.object(categoryFields).strict();
+const contentCategoryFields = { ...categoryFields, nameEn: z.string().max(191).optional() };
+const categoryCreate = z.object(contentCategoryFields).strict();
 const categoryUpdate = z
-  .object({ revision, ...optional(categoryFields) })
+  .object({ revision, ...optional(contentCategoryFields) })
   .strict()
   .refine(changesSomething);
 const productCategoryCreate = z.object({ ...categoryFields, ...localizedFields }).strict();
@@ -112,12 +114,36 @@ const customerUpdate = z
   .strict()
   .refine((value) => Object.keys(value).length > 1);
 
+const postEnglishFields = {
+  titleEn: z.string().max(255).optional(),
+  excerptEn: z
+    .string()
+    .refine((value) => Buffer.byteLength(value, "utf8") <= 65535)
+    .optional(),
+  contentEn: z
+    .string()
+    .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff)
+    .refine(richContentWithinLimits, "Nội dung quá phức tạp")
+    .optional(),
+  seoTitleEn: z.string().max(100).optional(),
+  seoDescriptionEn: z.string().max(320).optional(),
+};
+
 const postCreate = z
   .object({
+    ...postEnglishFields,
     slug: z.string().trim().min(1).max(191),
     title: z.string().trim().min(1).max(255),
-    excerpt: z.string().nullable().optional(),
-    content: z.string().min(1),
+    excerpt: z
+      .string()
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 65535, "Tóm tắt quá dài")
+      .nullable()
+      .optional(),
+    content: z
+      .string()
+      .min(1)
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff, "Nội dung quá dài")
+      .refine(richContentWithinLimits, "Nội dung quá phức tạp"),
     categoryId: uuid.nullable().optional(),
     authorId: uuid.nullable().optional(),
     status: z.string().max(16).optional(),
@@ -131,11 +157,21 @@ const postCreate = z
   .strict();
 const postUpdate = z
   .object({
+    ...postEnglishFields,
     revision,
     slug: z.string().trim().min(1).max(191).optional(),
     title: z.string().trim().min(1).max(255).optional(),
-    excerpt: z.string().nullable().optional(),
-    content: z.string().min(1).optional(),
+    excerpt: z
+      .string()
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 65535, "Tóm tắt quá dài")
+      .nullable()
+      .optional(),
+    content: z
+      .string()
+      .min(1)
+      .refine((value) => Buffer.byteLength(value, "utf8") <= 0xffffffff, "Nội dung quá dài")
+      .refine(richContentWithinLimits, "Nội dung quá phức tạp")
+      .optional(),
     categoryId: uuid.nullable().optional(),
     authorId: uuid.nullable().optional(),
     status: z.string().max(16).optional(),
@@ -279,6 +315,7 @@ function entity(
     authenticate(auth),
     write,
     requirePermission(`${permission}.create`),
+    ...(permission === "post" ? [json({ limit: "512kb", strict: true })] : []),
     async (req, res) =>
       res.status(201).json(await service.create(validate(createSchema, req.body), req.auth!)),
   );
@@ -287,6 +324,7 @@ function entity(
     authenticate(auth),
     write,
     requirePermission(`${permission}.update`),
+    ...(permission === "post" ? [json({ limit: "512kb", strict: true })] : []),
     async (req, res) => {
       const body = validate(updateSchema, req.body) as { revision: number } & Record<
         string,

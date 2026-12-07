@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { validateBundle } from "./build.mjs";
@@ -28,4 +28,46 @@ test("bundle validation rejects missing output, secrets and mismatched releases"
   await rm(join(dir, "frontend/.env"));
   await writeFile(join(dir, "frontend/version.json"), JSON.stringify({ ...m, releaseId: "other" }));
   await assert.rejects(validateBundle(dir), /mismatch/i);
+});
+
+test("English release asset validation rejects missing, malformed and unsafe payloads but retains five-file rollback", async (t) => {
+  const { validateEnglishBundleAsset } = await import("./build.mjs");
+  const { default: metadata } = await import("../ops/content-metadata.cjs");
+  const dir = await mkdtemp(join(tmpdir(), "english-bundle-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await cp("backend/content-migrations", join(dir, "content-migrations"), { recursive: true });
+  const content = await metadata.createContentMetadata(dir);
+  await assert.rejects(() => validateEnglishBundleAsset(dir, content));
+  for (const value of [
+    "bad JSON",
+    JSON.stringify({
+      schema: 1,
+      products: [],
+      posts: [
+        {
+          slug: "story",
+          sourceSha256: "a".repeat(64),
+          fields: {
+            titleEn: "Story",
+            excerptEn: "",
+            contentEn: JSON.stringify({
+              format: "html-v1",
+              html: "<p>Story.</p><script>bad()</script>",
+            }),
+            seoTitleEn: "",
+            seoDescriptionEn: "",
+          },
+        },
+      ],
+      categories: [],
+    }),
+  ]) {
+    await writeFile(join(dir, "content-translations.en.json"), value);
+    await assert.rejects(() => validateEnglishBundleAsset(dir, content));
+  }
+  await cp("backend/content-translations.en.json", join(dir, "content-translations.en.json"));
+  await validateEnglishBundleAsset(dir, content);
+  await rm(join(dir, "content-migrations/006_blog_en.sql"));
+  await rm(join(dir, "content-translations.en.json"));
+  await validateEnglishBundleAsset(dir, await metadata.createContentMetadata(dir));
 });

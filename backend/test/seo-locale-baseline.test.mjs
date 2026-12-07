@@ -60,6 +60,22 @@ before(async (t) => {
   );
   const site = await writeSeoSite({ siteDir: "site", outputFile: join(dir, "seo-site.json") });
   const shell = await readFile(join(dir, "index.html"), "utf8");
+  const manifest = JSON.parse(await readFile(join(dir, ".vite/manifest.json"), "utf8"));
+  const entryImports = new Set();
+  const visit = (key) => {
+    if (entryImports.has(key)) return;
+    entryImports.add(key);
+    for (const dependency of manifest[key].imports ?? []) visit(dependency);
+  };
+  visit("cpanel.html");
+  for (const key of entryImports) {
+    assert(
+      !["rich-content-readiness", "content-readiness", "blog-content-adapter"].includes(
+        manifest[key].name,
+      ),
+      "Rich body readiness entered the shell: " + key,
+    );
+  }
   const provider = [
     ...shell.matchAll(
       /href="(\/assets\/(?:i18next|public-path|locale-path)-[A-Za-z0-9_-]{8}\.js)"/g,
@@ -72,7 +88,14 @@ before(async (t) => {
     "Provider chunk must contain i18next",
   );
   const { localeVariants, localePublication, ...legacy } = site;
-  assert.deepEqual(legacy, baseline.site, "Current built VI SEO snapshot changed");
+  assert.deepEqual(
+    legacy,
+    {
+      ...baseline.site,
+      messages: { ...baseline.site.messages, "blog.inVietnamese": "Bằng tiếng Việt" },
+    },
+    "Current built VI SEO snapshot changed beyond the blog fallback label",
+  );
   assert.deepEqual(localeVariants.vi.staticPages, baseline.site.staticPages);
   assert.deepEqual(localeVariants.vi.notFound, baseline.site.notFound);
   for (const [key, value] of Object.entries(localeVariants.vi.messages))
@@ -244,7 +267,11 @@ test("merged-main VI raw HTTP baseline: both transports, GET/HEAD, healthy isola
     `PR2_VI_BASELINE_OK ${baseline.cases.length} paths; ${responses} GET/HEAD responses; both transports`,
   );
   const publishedSite = current.site;
-  assert.deepEqual(publishedSite.localePublication.readyStaticPaths.en, [...readyStaticPaths]);
+  assert.deepEqual(publishedSite.localePublication.readyStaticPaths.en, [
+    ...readyStaticPaths.slice(0, 3),
+    "/blog",
+    ...readyStaticPaths.slice(3),
+  ]);
   const publishedBase = await start(publishedSite);
   const publishedResponses = await assertHttpIdentity(publishedBase, publishedSite);
   console.log(

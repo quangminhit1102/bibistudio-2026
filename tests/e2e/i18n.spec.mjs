@@ -331,13 +331,13 @@ test(
         const response = await page.goto(server.baseUrl + path, { waitUntil: "domcontentloaded" });
         return { page, context, requests, response };
       }
-      async function committed(page, locale, path) {
-        const blog = locale === "en" && path.startsWith("/en/blog");
+      async function committed(page, locale, path, blogReady = false, canonicalPath = path) {
+        const blog = locale === "en" && path.startsWith("/en/blog") && !blogReady;
         await page.waitForFunction(
           (locale) =>
             document.documentElement.lang === locale &&
             window.__TSR_ROUTER__?.state.status === "idle",
-          blog ? "vi" : locale,
+          locale,
         );
         await page.locator("header nav a").first().waitFor({ state: "attached" });
         assert.equal(
@@ -374,7 +374,7 @@ test(
           await page.waitForFunction(
             (expected) =>
               document.querySelector('link[rel="canonical"]')?.getAttribute("href") === expected,
-            site.url + (blog ? path.slice(3) : path),
+            site.url + (blog ? canonicalPath.slice(3) : canonicalPath),
           );
           assert.equal(
             await page.locator('meta[property="og:locale"]').getAttribute("content"),
@@ -567,7 +567,7 @@ test(
         "/blog/5-thoi-quen-viet-tay-de-song-cham-hon",
         "/products/does-not-exist",
       ]) {
-        await t.test(`${path} is excluded from automatic detection`, async () => {
+        await t.test(`${path} is excluded or unready for automatic detection`, async () => {
           const state = await pageAt(path + "?campaign=%2F#story", {
             locale: "en-US",
             configure: human,
@@ -581,6 +581,128 @@ test(
           await state.context.close();
         });
       }
+      await t.test(
+        "ready blog detection, global readiness and fallback article links preserve locale",
+        async () => {
+          const slug = seed.posts[0].slug;
+          const fallback = seed.posts[1].slug;
+          const [before] = await fixture.pool.query(
+            "SELECT id,title_en,content_en FROM posts WHERE slug=?",
+            [slug],
+          );
+          await fixture.pool.query("UPDATE posts SET title_en=?,content_en=? WHERE id=?", [
+            "Ready browser story",
+            JSON.stringify({
+              format: "html-v1",
+              html: `<h2>English story</h2><p><a href="/blog/${fallback}?a=1&amp;a=2#part">Read Vietnamese story</a></p>`,
+            }),
+            before[0].id,
+          ]);
+          try {
+            const ready = await pageAt(`/blog/${slug}?a=1&a=2#part`, {
+              locale: "en-US",
+              configure: human,
+            });
+            await committed(ready.page, "en", `/en/blog/${slug}`, true);
+            await ready.page
+              .getByRole("heading", { level: 1, name: "Ready browser story", exact: true })
+              .waitFor();
+            assert.equal(
+              new URL(ready.page.url()).search + new URL(ready.page.url()).hash,
+              "?a=1&a=2#part",
+            );
+            assert.equal(
+              await ready.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+              "en",
+            );
+            await ready.context.close();
+            const root = await pageAt("/blog?a=1&a=2#list", {
+              locale: "en-US",
+              configure: async (context, page) => {
+                await human(context, page);
+                await page.addInitScript(() => {
+                  if (location.pathname === "/en/blog")
+                    sessionStorage.setItem(
+                      "i18n.blogArrival",
+                      location.pathname + location.search + location.hash,
+                    );
+                });
+              },
+            });
+            await committed(root.page, "en", "/en/blog", true);
+            assert.equal(
+              await root.page.evaluate(() => sessionStorage.getItem("i18n.blogArrival")),
+              "/en/blog?a=1&a=2#list",
+            );
+            await root.context.close();
+            const direct = await pageAt(`/en/blog/${slug}`, { locale: "en-US", configure: human });
+            await committed(direct.page, "en", `/en/blog/${slug}`, true);
+            assert.equal(
+              await direct.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+              null,
+            );
+            const link = direct.page.getByRole("link", {
+              name: "Read Vietnamese story",
+              exact: true,
+            });
+            assert.equal(await link.getAttribute("href"), `/en/blog/${fallback}?a=1&a=2#part`);
+            await link.click();
+            await committed(direct.page, "en", `/en/blog/${fallback}`);
+            assert.equal(await direct.page.locator('[lang="vi"] .article-body').count(), 1);
+            await direct.context.close();
+            for (const options of [
+              { locale: "vi-VN", configure: human, preference: "vi", path: `/blog/${slug}` },
+              {
+                locale: "en-US",
+                configure: async (context, page) => {
+                  await human(context, page);
+                  await page.addInitScript(() =>
+                    localStorage.setItem("site.locale.preference", "vi"),
+                  );
+                },
+                preference: "vi",
+                path: `/blog/${slug}`,
+              },
+              {
+                locale: "en-US",
+                configure: human,
+                userAgent: "Googlebot",
+                preference: null,
+                path: `/blog/${slug}`,
+              },
+              { locale: "en-US", configure: human, preference: null, path: `/blog/${fallback}` },
+              {
+                locale: "en-US",
+                configure: async (context, page) => {
+                  await human(context, page);
+                  await context.route("**/api/public/blog-readiness", (route) =>
+                    route.fulfill({ status: 503, body: "{}" }),
+                  );
+                },
+                preference: null,
+                path: "/blog",
+              },
+            ]) {
+              const state = await pageAt(options.path, options);
+              await committed(state.page, "vi", options.path);
+              assert.equal(
+                await state.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+                options.preference,
+              );
+              await state.context.close();
+            }
+            console.log(
+              "I18N_BLOG_DETECTION_OK ready article/root; duplicate suffix; direct neutral; explicit VI/browser VI/bot/unready/error stays; EN fallback link",
+            );
+          } finally {
+            await fixture.pool.query("UPDATE posts SET title_en=?,content_en=? WHERE id=?", [
+              before[0].title_en,
+              before[0].content_en,
+              before[0].id,
+            ]);
+          }
+        },
+      );
       await t.test(
         "an unready first page stores nothing so a later ready page still redirects",
         async () => {
@@ -738,7 +860,7 @@ test(
       }
 
       await t.test(
-        "EN blog retains VI metadata and document language after hydration and navigation",
+        "EN blog without translations retains VI metadata inside the EN document after hydration and navigation",
         async () => {
           const state = await pageAt("/en/blog");
           try {
@@ -757,7 +879,7 @@ test(
       );
 
       await t.test(
-        "EN article body follows EN public links but keeps blog links Vietnamese",
+        "EN fallback article body preserves active EN public and blog links without modifying stored content",
         async () => {
           const login = await fixture.auth.login({
             username: "admin",
@@ -791,7 +913,7 @@ test(
             );
             assert.equal(
               await body.getByRole("link", { name: "Body journal" }).getAttribute("href"),
-              "/blog?page=2#list",
+              "/en/blog?page=2#list",
             );
             assert.equal(
               await body.getByRole("link", { name: "Body external" }).getAttribute("href"),
@@ -803,7 +925,8 @@ test(
             );
             assert.equal(await body.locator("h2").textContent(), "Nội dung tiếng Việt");
             await state.page.waitForFunction(() => !document.querySelector('[data-seo="ssr"]'));
-            assert.equal(await state.page.locator("html").getAttribute("lang"), "vi");
+            assert.equal(await state.page.locator("html").getAttribute("lang"), "en");
+            assert.equal(await state.page.locator("main").getAttribute("lang"), "vi");
             assert.equal(
               await state.page.locator('link[rel="canonical"]').getAttribute("href"),
               site.url + "/blog/article-link-fixture",
@@ -821,13 +944,364 @@ test(
             await state.page.goBack();
             await body.getByRole("link", { name: "Body journal" }).waitFor();
             await Promise.all([
-              state.page.waitForURL("**/blog?page=2#list"),
+              state.page.waitForURL("**/en/blog?page=2#list"),
               body.getByRole("link", { name: "Body journal" }).click(),
             ]);
-            await committed(state.page, "vi", "/blog");
+            await committed(state.page, "en", "/en/blog", false, "/en/blog?page=2");
             assert.equal((await service.getPost(post.id, actor)).content, content);
           } finally {
             await state.context.close();
+          }
+        },
+      );
+
+      await t.test(
+        "ready EN article and globally ready list/page 2 retain server/client publication parity",
+        async () => {
+          const grant = await fixture.auth.login({
+            username: "admin",
+            password: fixture.secrets.masterPassword,
+          });
+          const actor = await fixture.auth.authenticate(grant.accessToken);
+          const service = createContentService(fixture.pool, fixture.clock);
+          const blog = addI18nLiveFixtures(structuredClone(seed)).posts?.[0];
+          assert.ok(
+            blog,
+            "cross-surface blog fixture must include VI and independently editable EN",
+          );
+          let post = await service.createPost(
+            { ...blog.vi, publishAt: fixture.clock.now().toISOString() },
+            actor,
+          );
+          const headers = {
+            Origin: server.baseUrl,
+            "Content-Type": "application/json",
+            "X-Bibi-Request": "1",
+          };
+          const login = await fetch(server.baseUrl + "/api/auth/login", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ username: "admin", password: fixture.secrets.masterPassword }),
+          });
+          assert.equal(login.status, 200);
+          headers.Authorization = "Bearer " + (await login.json()).accessToken;
+          const save = async (fields) => {
+            const response = await fetch(server.baseUrl + "/api/posts/" + post.id, {
+              method: "PUT",
+              headers,
+              body: JSON.stringify({ revision: post.revision, ...fields }),
+            });
+            assert.equal(response.status, 200);
+            post = await response.json();
+          };
+          await save(blog.en);
+          for (const [key, value] of Object.entries(blog.en)) assert.equal(post[key], value);
+          const fallback = await service.createPost(
+            {
+              slug: "unready-english-head",
+              title: "Bài chưa dịch",
+              content: JSON.stringify({ format: "html-v1", html: "<p>Chỉ tiếng Việt.</p>" }),
+              status: "published",
+              publishAt: fixture.clock.now().toISOString(),
+            },
+            actor,
+          );
+          let state;
+          try {
+            const path = "/en/blog/" + post.slug;
+            const sitemapServer = await startSeoArtifactServer({ artifactDir: artifact, dbEnv });
+            cleanup.push(() => sitemapServer.close());
+            const sitemapResponse = await fetch(sitemapServer.baseUrl + "/sitemap.xml");
+            assert.equal(sitemapResponse.status, 200);
+            const publishedXml = await sitemapResponse.text();
+            assert.equal(
+              publishedXml,
+              await (await fetch(sitemapServer.baseUrl + "/api/seo/sitemap.xml")).text(),
+            );
+            const sitemap = new JSDOM(publishedXml, {
+              contentType: "application/xml",
+            });
+            try {
+              const urls = [...sitemap.window.document.querySelectorAll("url")];
+              for (const entryPath of ["/blog", path.slice(3), "/en/blog", path]) {
+                const entry = urls.find(
+                  (url) => url.querySelector("loc").textContent === site.url + entryPath,
+                );
+                assert.ok(entry, "sitemap includes ready blog path " + entryPath);
+                const links = [
+                  ...entry.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "link"),
+                ];
+                assert.deepEqual(
+                  links.map((link) => link.getAttribute("hreflang")),
+                  ["vi", "en", "x-default"],
+                );
+              }
+            } finally {
+              sitemap.window.close();
+            }
+            state = await pageAt(path);
+            const raw = new JSDOM(await state.response.text());
+            try {
+              assert.equal(raw.window.document.documentElement.lang, "en");
+              assert.equal(
+                raw.window.document.querySelector('link[rel="canonical"]').href,
+                site.url + path,
+              );
+              assert.equal(
+                raw.window.document.querySelector('meta[property="og:locale"]').content,
+                "en_US",
+              );
+            } finally {
+              raw.window.close();
+            }
+            await committed(state.page, "en", path, true);
+            await state.page
+              .getByRole("heading", { name: "A translated story", exact: true })
+              .waitFor();
+            assert.equal(await state.page.locator("main").getAttribute("lang"), null);
+            const article = await state.page
+              .locator('script[type="application/ld+json"]')
+              .evaluateAll((nodes) =>
+                nodes
+                  .map((node) => JSON.parse(node.textContent))
+                  .find((value) => value["@type"] === "Article"),
+              );
+            assert.equal(article.headline, "A translated story");
+            assert.equal(article.inLanguage, "en");
+            const seenCards = new Set();
+            for (const list of ["/en/blog", "/en/blog?page=2"]) {
+              await state.page.goto(server.baseUrl + list, { waitUntil: "networkidle" });
+              await state.page.waitForFunction(
+                () =>
+                  window.__TSR_ROUTER__?.state.status === "idle" &&
+                  !document.querySelector('[data-seo="ssr"]'),
+              );
+              assert.equal(await state.page.locator("html").getAttribute("lang"), "en");
+              assert.equal(
+                await state.page.locator('link[rel="canonical"]').getAttribute("href"),
+                site.url + list,
+              );
+              assert.equal(
+                await state.page.locator('meta[property="og:locale"]').getAttribute("content"),
+                "en_US",
+              );
+              assert.equal(
+                await state.page.locator('link[rel="alternate"][hreflang]').count(),
+                site.seo.indexableLocales.includes("en") ? 3 : 0,
+              );
+              for (const target of [post, fallback]) {
+                const card = state.page
+                  .locator("#blog-listing article")
+                  .filter({ has: state.page.locator('a[href="/en/blog/' + target.slug + '"]') });
+                if (await card.count()) {
+                  seenCards.add(target.id);
+                  assert.equal(
+                    await card
+                      .getByRole("heading", {
+                        name: target.id === post.id ? blog.en.titleEn : target.title,
+                        exact: true,
+                      })
+                      .count(),
+                    1,
+                  );
+                  assert.equal(
+                    await card.getByText("In Vietnamese", { exact: true }).count(),
+                    target.id === post.id ? 0 : 1,
+                  );
+                }
+              }
+            }
+            assert.equal(seenCards.size, 2);
+            for (const target of [fallback, post, fallback, post]) {
+              const ready = target.id === post.id;
+              const path = "/en/blog/" + target.slug;
+              await state.page.evaluate(
+                ({ slug }) =>
+                  window.__TSR_ROUTER__.navigate({
+                    to: "/{-$locale}/blog/$slug",
+                    params: { locale: "en", slug },
+                  }),
+                { slug: target.slug },
+              );
+              await state.page.waitForFunction(
+                (path) =>
+                  location.pathname === path &&
+                  window.__TSR_ROUTER__?.state.status === "idle" &&
+                  !document.querySelector('[data-seo="ssr"]'),
+                path,
+              );
+              const head = await state.page.evaluate(() => ({
+                canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+                robots:
+                  document.querySelector('meta[name="robots"]')?.getAttribute("content") ?? "",
+                alternates: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+                  (link) => ({
+                    hreflang: link.getAttribute("hreflang"),
+                    href: link.getAttribute("href"),
+                  }),
+                ),
+              }));
+              assert.equal(head.canonical, site.url + (ready ? path : path.slice(3)));
+              assert.equal(/noindex/.test(head.robots), !ready);
+              assert.deepEqual(
+                head.alternates,
+                ready
+                  ? [
+                      { hreflang: "vi", href: site.url + path.slice(3) },
+                      { hreflang: "en", href: site.url + path },
+                      { hreflang: "x-default", href: site.url + path.slice(3) },
+                    ]
+                  : [],
+              );
+              const raw = new JSDOM(await (await fetch(server.baseUrl + path)).text());
+              try {
+                assert.equal(
+                  raw.window.document.querySelector('link[rel="canonical"]').href,
+                  head.canonical,
+                );
+                assert.equal(
+                  /noindex/.test(
+                    raw.window.document.querySelector('meta[name="robots"]')?.content ?? "",
+                  ),
+                  !ready,
+                );
+                assert.deepEqual(
+                  [...raw.window.document.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+                    (link) => ({ hreflang: link.hreflang, href: link.href }),
+                  ),
+                  head.alternates,
+                );
+              } finally {
+                raw.window.close();
+              }
+            }
+            for (const target of ["/blog/" + post.slug, "/blog"]) {
+              const detected = await pageAt(target, { locale: "en-US", configure: human });
+              await committed(detected.page, "en", "/en" + target, true);
+              assert.equal(
+                await detected.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+                "en",
+              );
+              await detected.context.close();
+            }
+            const legacy = (row) =>
+              Object.fromEntries(
+                Object.entries(row).filter(
+                  ([key]) => !key.endsWith("_en") && key !== "en_content_available",
+                ),
+              );
+            await state.context.route("**/api/public/posts/" + post.slug, async (route) => {
+              const response = await route.fetch();
+              await route.fulfill({ response, json: legacy(await response.json()) });
+            });
+            await state.page.goto(server.baseUrl + path, { waitUntil: "networkidle" });
+            await committed(state.page, "en", path);
+            await state.page.getByRole("heading", { name: blog.vi.title, exact: true }).waitFor();
+            assert.equal(await state.page.locator("main").getAttribute("lang"), "vi");
+            await state.context.unroute("**/api/public/posts/" + post.slug);
+            await save(Object.fromEntries(Object.keys(blog.en).map((key) => [key, ""])));
+            assert.equal(
+              (await (await fetch(server.baseUrl + "/api/public/blog-readiness")).json())
+                .enContentAvailable,
+              false,
+            );
+            const cleared = await pageAt(path);
+            await committed(cleared.page, "en", path);
+            await cleared.page.getByRole("heading", { name: blog.vi.title, exact: true }).waitFor();
+            await cleared.context.close();
+            let clearedCard = false;
+            for (const list of ["/en/blog", "/en/blog?page=2"]) {
+              await state.page.goto(server.baseUrl + list, { waitUntil: "networkidle" });
+              await committed(state.page, "en", "/en/blog", false, list);
+              const card = state.page
+                .locator("#blog-listing article")
+                .filter({ has: state.page.locator('a[href="' + path + '"]') });
+              if (await card.count()) {
+                clearedCard = true;
+                assert.equal(
+                  await card.getByRole("heading", { name: blog.vi.title, exact: true }).count(),
+                  1,
+                );
+                assert.equal(await card.getByText("In Vietnamese", { exact: true }).count(), 1);
+              }
+            }
+            assert.equal(clearedCard, true);
+            for (const target of ["/blog/" + post.slug, "/blog"]) {
+              const visit = await pageAt(target, { locale: "en-US", configure: human });
+              await committed(visit.page, "vi", target);
+              assert.equal(
+                await visit.page.evaluate(() => localStorage.getItem("site.locale.preference")),
+                null,
+              );
+              await visit.context.close();
+            }
+            for (const target of [path, "/api/seo/render?path=" + encodeURIComponent(path)]) {
+              const response = await fetch(server.baseUrl + target);
+              const head = await fetch(server.baseUrl + target, { method: "HEAD" });
+              assert.equal(response.status, 200);
+              assert.equal(head.status, 200);
+              assert.equal(await head.text(), "");
+              assert.equal(head.headers.get("x-robots-tag"), response.headers.get("x-robots-tag"));
+              const document = new JSDOM(await response.text());
+              try {
+                assert.equal(
+                  document.window.document.querySelector('link[rel="canonical"]').href,
+                  site.url + path.slice(3),
+                );
+                assert.match(
+                  document.window.document.querySelector('meta[name="robots"]').content,
+                  /noindex/,
+                );
+                assert.equal(
+                  document.window.document.querySelectorAll('link[rel="alternate"][hreflang]')
+                    .length,
+                  0,
+                );
+              } finally {
+                document.window.close();
+              }
+            }
+            const sitemapDeadline = Date.now() + 75_000;
+            let clearedXml = publishedXml;
+            while (Date.now() < sitemapDeadline) {
+              const response = await fetch(sitemapServer.baseUrl + "/sitemap.xml", {
+                signal: AbortSignal.timeout(Math.max(1, sitemapDeadline - Date.now())),
+              });
+              assert.equal(response.status, 200);
+              clearedXml = await response.text();
+              if (clearedXml !== publishedXml) break;
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.min(1_000, Math.max(0, sitemapDeadline - Date.now()))),
+              );
+            }
+            assert.notEqual(clearedXml, publishedXml, "Sitemap did not expire within 75 seconds");
+            assert.equal(
+              clearedXml,
+              await (await fetch(sitemapServer.baseUrl + "/api/seo/sitemap.xml")).text(),
+            );
+            const map = new JSDOM(clearedXml, { contentType: "application/xml" });
+            try {
+              const entries = [...map.window.document.querySelectorAll("url")];
+              for (const target of [path, "/en/blog"])
+                assert(
+                  !entries.some(
+                    (entry) => entry.querySelector("loc").textContent === site.url + target,
+                  ),
+                );
+              const vi = entries.find(
+                (entry) => entry.querySelector("loc").textContent === site.url + path.slice(3),
+              );
+              assert.ok(vi);
+              assert.equal(vi.querySelectorAll('[hreflang="en"]').length, 0);
+            } finally {
+              map.window.close();
+            }
+            console.log(
+              "I18N_BLOG_LIFECYCLE_OK authenticated EN save; detail/list/head/sitemap/detection; legacy API fallback; clear EN; GET/HEAD both transports; real 60s sitemap expiry",
+            );
+          } finally {
+            await state?.context.close();
+            await fixture.pool.query("DELETE FROM posts WHERE id IN (?,?)", [post.id, fallback.id]);
           }
         },
       );
@@ -1082,12 +1556,31 @@ test(
             await readFile(join(blank, "frontend/.vite/manifest.json")),
           );
           assert.deepEqual(
+            JSON.parse(await readFile(join(blank, "backend/content-translations.en.json"), "utf8")),
+            { schema: 1, products: [], posts: [], categories: [] },
+          );
+          const empty = await createAuthFixture(
+            { after: (close) => cleanup.push(close) },
+            { visitorControls: true },
+          );
+          await migrateContent(empty.pool, resolve("backend/content-migrations"));
+          assert.deepEqual(
             Object.keys(blankManifest)
               .filter((key) => /\/locales\//.test(key))
               .map((key) => key.split("/").pop()),
             ["vi.json"],
           );
-          const blankServer = await startSeoArtifactServer({ artifactDir: blank, dbEnv });
+          const blankServer = await startSeoArtifactServer({
+            artifactDir: blank,
+            dbEnv: {
+              ...dbEnv,
+              DB_HOST: empty.dbConfig.host,
+              DB_PORT: String(empty.dbConfig.port),
+              DB_NAME: empty.dbConfig.database,
+              DB_USER: empty.dbConfig.user,
+              DB_PASSWORD: empty.dbConfig.password,
+            },
+          });
           cleanup.push(() => blankServer.close());
           const blankXml = await (await fetch(blankServer.baseUrl + "/sitemap.xml")).text();
           assert.equal(
@@ -1134,6 +1627,21 @@ test(
           assert.equal(
             await page.locator('link[rel="alternate"][hreflang], a[href^="/en"]').count(),
             0,
+          );
+          for (const resource of ["posts", "products"])
+            assert.deepEqual(
+              await (await fetch(blankServer.baseUrl + "/api/public/" + resource)).json(),
+              [],
+            );
+          await page.goto(blankServer.baseUrl + "/blog", { waitUntil: "networkidle" });
+          assert.equal(new URL(page.url()).pathname, "/blog");
+          assert.equal(
+            await page.evaluate(() => localStorage.getItem("site.locale.preference")),
+            null,
+          );
+          assert.equal(
+            (await page.locator("body").textContent()).includes(seed.posts[0].title),
+            false,
           );
           const blankSite = await loadSiteConfig("tests/fixtures/site-blank");
           assert.equal(blankSite.i18n?.autoDetect?.enabled ?? false, false);

@@ -1,10 +1,17 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Editor } from "@tinymce/tinymce-react";
-import type { Editor as TinyEditor } from "tinymce";
+import type { Editor as TinyEditor, EditorEvent } from "tinymce";
 import { useAdmin } from "../../services/context";
 import { AdminThemeContext } from "../../shared/ui/admin-theme";
 import { Button, Modal, Skeleton } from "../../shared/ui/primitives";
-import { readRichContent, writeRichContent, escapeHtml } from "../rich-content";
+import {
+  readRichContent,
+  writeRichContent,
+  escapeHtml,
+  richContentWithinLimits,
+  richHtmlWithinLimits,
+  complexityMessage,
+} from "../rich-content";
 import { resolveMedia } from "../media/resolve";
 import {
   tinyAssetBase,
@@ -35,7 +42,9 @@ export default function RichEditor({
   const latest = useRef(value);
   latest.current = value;
   const [html, setHtml] = useState<string | null>(null);
+  const [source, setSource] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [complexityError, setComplexityError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
@@ -64,6 +73,17 @@ export default function RichEditor({
     setReady(false);
     setError("");
     setHtml(null);
+    setSource(null);
+    setComplexityError(false);
+    if (!richContentWithinLimits(latest.current)) {
+      setSource((JSON.parse(latest.current) as { html: string }).html);
+      setReady(true);
+      readyCallback.current?.(true);
+      return () => {
+        active.current = false;
+        readyCallback.current?.(false);
+      };
+    }
     let current = true;
     const owned: (() => void)[] = [];
     const inserted = leases.current;
@@ -129,6 +149,7 @@ export default function RichEditor({
   const retrySuffix = attempt ? `?retry=${attempt}` : "";
   return (
     <div className="a-editor-wrap">
+      {complexityError && <p role="alert">{complexityMessage}</p>}
       {error && (
         <div role="alert" className="a-dialog-body">
           <p>{error}</p>
@@ -144,7 +165,26 @@ export default function RichEditor({
           </Button>
         </div>
       )}
-      {html === null ? (
+      {source !== null ? (
+        <>
+          <p role="alert">
+            Nội dung quá phức tạp để mở trình soạn thảo. Sửa mã HTML bên dưới, hoặc giữ nguyên nội
+            dung để lưu các trường khác.
+          </p>
+          <textarea
+            className="a-textarea"
+            rows={16}
+            aria-label={`${label} (mã HTML)`}
+            disabled={disabled}
+            value={source}
+            onChange={(event) => {
+              const html = event.target.value;
+              setSource(html);
+              onChange(JSON.stringify({ format: "html-v1", html }));
+            }}
+          />
+        </>
+      ) : html === null ? (
         <Skeleton rows={5} />
       ) : (
         !error && (
@@ -160,7 +200,14 @@ export default function RichEditor({
               if (!assetFailed.current) setReady(true);
             }}
             onEditorChange={(content) => {
-              if (editor.current?.initialized) onChange(writeRichContent(content));
+              if (!editor.current?.initialized) return;
+              const withinLimits = richHtmlWithinLimits(content);
+              setComplexityError(!withinLimits);
+              onChange(
+                withinLimits
+                  ? writeRichContent(content)
+                  : JSON.stringify({ format: "html-v1", html: content }),
+              );
             }}
             init={{
               base_url: tinyAssetBase.replace(/\/$/, ""),
@@ -215,6 +262,12 @@ export default function RichEditor({
               content_style:
                 "body{font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:1.8;padding:14px}img{max-width:100%;height:auto}figure{margin:24px 0}figcaption{font-size:13px;color:#71717a;text-align:center}blockquote{border-left:3px solid #c1a77b;padding-left:18px;margin-left:0}h2,h3,h4{line-height:1.4}table{border-collapse:collapse;max-width:100%;margin:20px 0}td,th{border:1px solid #a1a1aa;padding:10px;overflow-wrap:anywhere}th{font-weight:600}sup,sub{font-size:75%}hr{border:0;border-top:1px solid #a1a1aa;margin:24px 0}",
               paste_preprocess: (_plugin, args) => {
+                if (!richHtmlWithinLimits(args.content)) {
+                  setComplexityError(true);
+                  (args as EditorEvent<typeof args>).preventDefault();
+                  args.content = "";
+                  return;
+                }
                 const draft = document.createElement("div");
                 draft.innerHTML = args.content;
                 draft.querySelectorAll("img").forEach((img) => img.remove());

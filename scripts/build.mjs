@@ -15,10 +15,19 @@ import controlsMetadata from "../ops/visitor-controls-metadata.cjs";
 import contentMetadata from "../ops/content-metadata.cjs";
 import { writeAnalyticsCatalogue } from "./analytics-catalogue.mjs";
 import { writeContentSeed } from "./generate-content-seed.mjs";
+import {
+  writeEnglishContent,
+  validateEnglishContentAsset,
+} from "./generate-content-translations.mjs";
 import { prepareCountryDataset } from "./prepare-geoip.mjs";
 import { writeSeoSite } from "./seo-site.mjs";
 import seoRouting from "../ops/seo-routing.cjs";
 import { validateResponsiveAssets } from "./responsive-images.mjs";
+
+export async function validateEnglishBundleAsset(backend, content) {
+  const data = await contentMetadata.readEnglishAsset(backend, content);
+  if (data !== undefined) return validateEnglishContentAsset(data);
+}
 
 export async function validateBundle(dir) {
   for (const name of [
@@ -69,6 +78,7 @@ export async function validateBundle(dir) {
   }
   if (manifest.content) {
     await contentMetadata.verifyContentAssets(join(dir, "backend"), manifest.content);
+    await validateEnglishBundleAsset(join(dir, "backend"), manifest.content);
     await stat(join(dir, "backend/dist/content/cli.js"));
   }
   async function scan(path) {
@@ -95,6 +105,7 @@ export async function buildRelease({
   sourceSha ??= execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   await writeAnalyticsCatalogue(root);
   await writeContentSeed(root);
+  await writeEnglishContent(root);
   await prepareCountryDataset();
   const manifest = makeManifest(
     sourceSha,
@@ -172,6 +183,10 @@ export async function buildRelease({
     join(bundleDir, "backend/analytics-catalogue.json"),
   );
   await cp(join(root, "backend/content-seed.json"), join(bundleDir, "backend/content-seed.json"));
+  await cp(
+    join(root, "backend/content-translations.en.json"),
+    join(bundleDir, "backend/content-translations.en.json"),
+  );
   for (const name of [
     "relay",
     "geoip",
@@ -214,7 +229,15 @@ export async function buildRelease({
       .update(await readFile(archive))
       .digest("hex") + "\n",
   );
-  console.log(`BIBI_RELEASE ${JSON.stringify({ archive, checksumFile, manifest })}`);
+  const english = await validateEnglishBundleAsset(join(bundleDir, "backend"), manifest.content);
+  const englishContentRecords =
+    english &&
+    Object.fromEntries(
+      ["products", "posts", "categories"].map((key) => [key, english[key].length]),
+    );
+  console.log(
+    `BIBI_RELEASE ${JSON.stringify({ archive, checksumFile, manifest, englishContentRecords })}`,
+  );
   return { archive, checksumFile, manifest, bundleDir };
 }
 if (isMain(import.meta.url)) {

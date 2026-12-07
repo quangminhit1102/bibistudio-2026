@@ -45,11 +45,13 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
     },
   });
   app.use((req, res, next) => {
-    // Avatar/media envelopes are bounded and parsed only after authentication/preflight.
+    // Large envelopes are bounded and parsed only after authentication/preflight.
     if (
       (req.method === "PUT" &&
         /^\/api\/(?:profile|accounts\/[a-f0-9-]{36})\/avatar\/?$/i.test(req.path)) ||
-      (req.method === "POST" && /^\/api\/(?:media|customers\/import)\/?$/i.test(req.path))
+      (req.method === "POST" && /^\/api\/(?:media|customers\/import)\/?$/i.test(req.path)) ||
+      (req.method === "POST" && /^\/api\/posts\/?$/i.test(req.path)) ||
+      (req.method === "PUT" && /^\/api\/posts\/[^/]+\/?$/i.test(req.path))
     )
       return next();
     json(req, res, next);

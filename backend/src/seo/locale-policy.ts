@@ -1,5 +1,5 @@
 import { resolveFoundationPath } from "./foundation-locale";
-import { staticLocaleReady } from "./content-readiness";
+import { blogLocaleReady, staticLocaleReady } from "./locale-readiness";
 import { SEO_OG_LOCALES, STATIC_SEO_KEYS, seoOrigin, seoPageUrl } from "./model";
 import type { SeoSite, SeoPage, SeoLocaleDecision } from "./model";
 
@@ -29,6 +29,13 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
   const published = site.localePublication?.indexableLocales ?? [config.defaultLocale];
   const ready = (value: string) => {
     if (value === config.defaultLocale) return true;
+    if (page.kind === "blog")
+      return blogLocaleReady(
+        site.localePublication,
+        value,
+        page.enContentAvailable === true,
+        config.defaultLocale,
+      );
     if (["home", "products", "collections", "about", "contact"].includes(page.kind))
       return (
         Object.hasOwn(STATIC_SEO_KEYS, path) &&
@@ -39,10 +46,9 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
   const available = [...new Set(config.locales)].filter(
     (value) => published.includes(value) && ready(value),
   );
-  const indexable =
-    !missing && (!blog || locale === config.defaultLocale) && available.includes(locale);
+  const indexable = !missing && available.includes(locale);
   const alternates =
-    !blog && indexable && available.includes(config.defaultLocale) && available.length > 1
+    indexable && available.includes(config.defaultLocale) && available.length > 1
       ? [
           ...available.map((value) => ({
             hreflang: value,
@@ -54,11 +60,11 @@ export function decideSeoLocale(site: SeoSite, page: SeoPage, locale: string): S
           },
         ]
       : [];
-  const contentLanguage = blog ? config.defaultLocale : locale;
+  const contentLanguage = blog && !ready(locale) ? config.defaultLocale : locale;
   return {
     locale,
     contentLanguage,
-    canonicalPath: localizedPath(blog ? config.defaultLocale : locale),
+    canonicalPath: localizedPath(contentLanguage),
     ogLocale:
       site.localeVariants?.[contentLanguage]?.ogLocale ??
       SEO_OG_LOCALES[contentLanguage] ??

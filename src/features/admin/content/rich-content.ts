@@ -1,4 +1,11 @@
 import DOMPurify from "dompurify";
+import {
+  richContentWithinLimits,
+  richHtmlWithinLimits,
+} from "../../../../backend/src/seo/rich-content-readiness";
+export { richContentWithinLimits, richHtmlWithinLimits };
+export const complexityMessage =
+  "Nội dung quá phức tạp. Vui lòng giảm số thẻ hoặc độ lồng nhau trước khi lưu.";
 
 export interface LegacyNode {
   type?: string;
@@ -65,6 +72,7 @@ function legacyHtml(node: LegacyNode, depth = 0): string {
 
 /** Only durable media references survive. Runtime src values never reach storage. */
 export function sanitizeRichHtml(html: string): string {
+  if (!richHtmlWithinLimits(html)) return `<pre>${escapeHtml(html)}</pre>`;
   const fragment = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: [
       "p",
@@ -228,6 +236,7 @@ export function readRichContent(raw: string): string {
   return `<p>${escapeHtml(raw).replace(/\r?\n/g, "<br>")}</p>`;
 }
 export function writeRichContent(html: string): string {
+  if (!richHtmlWithinLimits(html)) throw new Error(complexityMessage);
   return JSON.stringify({ format: "html-v1", html: sanitizeRichHtml(html) });
 }
 export function richContentText(raw: string): string {

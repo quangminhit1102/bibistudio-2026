@@ -52,8 +52,9 @@ describe("English catalogue, SEO and remaining UI copy", () => {
       expect(t("product.related", { name: name.en })).toBe(`More from the ${name.en} collection`);
   });
 
-  it("covers the planned 94 keys with unchanged dictionary/plural structure", () => {
-    expect(ownedKeys).toHaveLength(94);
+  it("covers 95 UI keys including the blog fallback label with matching dictionary/plural structure", () => {
+    expect(ownedKeys).toHaveLength(95);
+    expect(en["blog.inVietnamese"]).toBe("In Vietnamese");
     expect(Object.keys(en).sort()).toEqual(Object.keys(vi).sort());
     expect(ownedKeys.map((key) => en[key]).join(" ")).not.toMatch(
       /\b(?:add to cart|buy now|in stock|free shipping)\b/i,
@@ -153,13 +154,14 @@ describe("English catalogue, SEO and remaining UI copy", () => {
     }
   });
 
-  it("publishes eligible real EN metadata while keeping missing and blog heads protected", async () => {
+  it("publishes eligible real EN metadata while keeping missing and untranslated blog heads protected", async () => {
     const cache = createLocaleCache();
     await Promise.all([cache.get("en"), cache.get("vi")]);
     expect(localePublication.indexableLocales).toEqual(["vi", "en"]);
     expect([...localePublication.readyStaticPaths.en].sort()).toEqual([
       "/",
       "/about",
+      "/blog",
       "/collections",
       "/contact",
       "/products",

@@ -6,7 +6,7 @@ import * as messages from "@/lib/messages";
 import { createLocaleCache, translatorFor } from "@/lib/i18n";
 import { loadLocaleResources, site } from "@/platform/site";
 import { getSeoSite, staticHead } from "@/lib/seo";
-import { toPublicPost } from "@/lib/content-adapter";
+import { toPublicPost } from "@/lib/blog-content-adapter";
 
 vi.mock("@/platform/site", async (original) => {
   const actual = await original<typeof import("@/platform/site")>();
@@ -97,7 +97,7 @@ it("requires explicit contexts and translators at the TypeScript boundary", () =
   const filename = resolve("src/lib/__explicit-context-contract__.ts");
   const source = `
     import { getSeoSite, staticHead, typeHead, productHead, collectionHead, postHead, notFoundHead, type SeoContext } from './seo';
-    import { toPublicPost } from './content-adapter';
+    import { toPublicPost } from './blog-content-adapter';
     declare const ctx: SeoContext;
     const defaultTranslator: SeoContext['translate'] = ctx.defaultTranslate;
     // @ts-expect-error a default SEO translator is mandatory

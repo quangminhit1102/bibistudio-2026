@@ -1,6 +1,7 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
 import { mergeAttributes } from "./legacy-attributes";
+import { cachedPostLocaleReady } from "../seo/post-readiness-cache";
 
 const imageIds = (value: unknown): string[] => {
   if (value == null) return [];
@@ -45,6 +46,12 @@ const LIVE_POST = "p.status='published' AND (p.publish_at IS NULL OR p.publish_a
 export const PUBLIC_LIST_LIMIT = 500;
 
 export function createContentPublicService(pool: Pool, clock: Clock) {
+  const postReady = (row: RowDataPacket) =>
+    cachedPostLocaleReady(pool, {
+      id: row.id,
+      title_en: row.title_en,
+      content_en: row.content_en,
+    });
   const postSummary = (row: RowDataPacket) => {
     const coverRef = row.cover_image_id ?? row.image_id;
     return {
@@ -58,9 +65,19 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
       cover_url: coverRef == null ? null : resolveImage(String(coverRef)),
       seo_title: str(row.seo_title),
       seo_description: str(row.seo_description),
+      title_en: str(row.title_en),
+      excerpt_en: str(row.excerpt_en),
+      seo_title_en: str(row.seo_title_en),
+      seo_description_en: str(row.seo_description_en),
+      category_name_en: str(row.category_name_en),
+      en_content_available: postReady(row),
     };
   };
-  const postShape = (row: RowDataPacket) => ({ ...postSummary(row), content: str(row.content) });
+  const postShape = (row: RowDataPacket) => ({
+    ...postSummary(row),
+    content: str(row.content),
+    content_en: str(row.content_en),
+  });
   const productShape = (row: RowDataPacket) => ({
     slug: String(row.slug),
     name: { vi: str(row.name), en: str(row.name_en) },
@@ -96,10 +113,25 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
   });
 
   return {
+    async hasEnglishPosts(): Promise<boolean> {
+      const now = clock.now();
+      let after = "";
+      for (;;) {
+        const [rows] = await pool.query<RowDataPacket[]>(
+          `SELECT p.id,p.title_en,p.content_en FROM posts p WHERE ${LIVE_POST} AND p.id>? ORDER BY p.id LIMIT ?`,
+          [now, after, PUBLIC_LIST_LIMIT],
+        );
+        if (rows.some(postReady)) return true;
+        if (rows.length < PUBLIC_LIST_LIMIT) return false;
+        after = String(rows[rows.length - 1].id);
+      }
+    },
     async listPosts() {
+      // Readiness needs sanitized body text/media, not SQL LENGTH; never expose the body here.
       const [rows] = await pool.query<RowDataPacket[]>(
         `SELECT p.id,p.slug,p.title,p.excerpt,p.seo_title,p.seo_description,p.publish_at,p.read_time,p.image_id,p.cover_image_id,
-                c.name AS category_name,u.display_name AS author_name
+                p.title_en,p.excerpt_en,p.content_en,p.seo_title_en,p.seo_description_en,
+                c.name AS category_name,c.name_en AS category_name_en,u.display_name AS author_name
          FROM posts p
          LEFT JOIN content_categories c ON c.id=p.category_id
          LEFT JOIN users u ON u.id=p.author_id
@@ -113,7 +145,8 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
     async getPost(slug: string) {
       const [[row]] = await pool.query<RowDataPacket[]>(
         `SELECT p.id,p.slug,p.title,p.excerpt,p.content,p.seo_title,p.seo_description,p.publish_at,p.read_time,p.image_id,p.cover_image_id,
-                c.name AS category_name,u.display_name AS author_name
+                p.title_en,p.excerpt_en,p.content_en,p.seo_title_en,p.seo_description_en,
+                c.name AS category_name,c.name_en AS category_name_en,u.display_name AS author_name
          FROM posts p
          LEFT JOIN content_categories c ON c.id=p.category_id
          LEFT JOIN users u ON u.id=p.author_id
@@ -144,9 +177,11 @@ export function createContentPublicService(pool: Pool, clock: Clock) {
     async listCategories(scope: string) {
       const table = scope === "content" ? "content_categories" : "product_categories";
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT name,slug,parent_id,position FROM \`${table}\` ORDER BY position`,
+        `SELECT name,slug,parent_id,position${scope === "content" ? ",name_en" : ""} FROM \`${table}\` ORDER BY position`,
       );
-      return rows;
+      return scope === "content"
+        ? rows.map((row) => ({ ...row, name_en: str(row.name_en) }))
+        : rows;
     },
     async listCollections() {
       const [rows] = await pool.query<RowDataPacket[]>(

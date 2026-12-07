@@ -3,6 +3,9 @@ import type { Clock } from "../config";
 import { seoOrigin, type SeoPage, type SeoSite } from "./model";
 import { decideSeoLocale } from "./locale-policy";
 import { productReady, typeReady, collectionReady } from "./resolve";
+import { createContentPublicService } from "../content/public-service";
+import { blogLocaleReady } from "./locale-readiness";
+import { cachedPostLocaleReady } from "./post-readiness-cache";
 
 export type SitemapEntry = {
   loc: string;
@@ -75,6 +78,13 @@ export async function* iterateSitemapEntries(
   const seen = new Set<string>();
   const now = clock.now();
   const config = site.foundationLocales ?? { defaultLocale: site.locale, locales: [site.locale] };
+  const hasEnglishPosts =
+    config.locales.includes("en") &&
+    site.localePublication?.indexableLocales.includes("en") === true &&
+    Object.hasOwn(site.staticPages, "/blog") &&
+    blogLocaleReady(site.localePublication, "en", true, config.defaultLocale)
+      ? await createContentPublicService(pool, clock).hasEnglishPosts()
+      : false;
   function* localizedEntries(
     path: string,
     kind: SeoPage["kind"],
@@ -102,7 +112,7 @@ export async function* iterateSitemapEntries(
     const kind = staticKinds[path as keyof typeof staticKinds];
     const loc = new URL(path, base).href;
     seen.add(loc);
-    yield* localizedEntries(path, kind);
+    yield* localizedEntries(path, kind, kind === "blog" && hasEnglishPosts);
   }
   for (const [table, root, kind, predicate, parameters, columns] of [
     ["product_types", "products", "productType", "active=1", [], ",translations"],
@@ -114,7 +124,7 @@ export async function* iterateSitemapEntries(
       "article",
       "status='published' AND (publish_at IS NULL OR publish_at <= ?)",
       [now],
-      "",
+      ",title_en,content_en",
     ],
   ] as const) {
     let cursor = "";
@@ -134,7 +144,13 @@ export async function* iterateSitemapEntries(
             ? productReady({ name: { en: row.name_en }, description: { en: row.description_en } })
             : kind === "productType"
               ? typeReady({ translations: { en: english } })
-              : kind === "collection" && collectionReady({ translations: { en: english } });
+              : kind === "article"
+                ? cachedPostLocaleReady(pool, {
+                    id: row.id,
+                    title_en: row.title_en,
+                    content_en: row.content_en,
+                  })
+                : kind === "collection" && collectionReady({ translations: { en: english } });
         yield* localizedEntries(new URL(loc).pathname, kind, ready, date);
       }
       if (rows.length < 500) break;

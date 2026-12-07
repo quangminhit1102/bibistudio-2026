@@ -1,0 +1,1187 @@
+{
+  "schema": 1,
+  "products": [
+    {
+      "slug": "ao-dai-buu-dien-card",
+      "sourceSha256": "c84866e641836576416981ce25240c7727453a02eb23931bbddb25aa8ab9e345",
+      "fields": {
+        "nameEn": "Ao Dai & Saigon Post Office",
+        "shortDescriptionEn": "The Central Post Office frames a flowing ao dai and flower bicycle. A nostalgic city scene made for handwritten messages.",
+        "descriptionEn": "The Central Post Office frames a flowing ao dai and flower bicycle. A nostalgic city scene made for handwritten messages.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Card illustrated with an áo dài, Saigon Central Post Office and a bicycle carrying flowers",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ao-dai-da-nang-card",
+      "sourceSha256": "2d259db92e343e2a6ddfd551bffecf0d43a3eba84598e05162adc007b30878f0",
+      "fields": {
+        "nameEn": "Da Nang Ao Dai Card",
+        "shortDescriptionEn": "An ao dai beside the Han River and Da Nang bridges becomes a modern greeting from central Vietnam. Bright, graceful and full of life.",
+        "descriptionEn": "An ao dai beside the Han River and Da Nang bridges becomes a modern greeting from central Vietnam. Bright, graceful and full of life.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Card illustrated with an áo dài beside the Han River and Da Nang bridges",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ao-dai-ha-noi-card",
+      "sourceSha256": "84a39d6927bd8f5258bb2aa82a72e018ad93f7d7bd549c889aa6c9f2ba68b89a",
+      "fields": {
+        "nameEn": "Hanoi Ao Dai Card",
+        "shortDescriptionEn": "Hanoi streets, flowers and a blue ao dai create a clear, peaceful scene. A card recalling gentle days spent wandering the city.",
+        "descriptionEn": "Hanoi streets, flowers and a blue ao dai create a clear, peaceful scene. A card recalling gentle days spent wandering the city.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Card showing a blue áo dài, flowers and Hanoi streets",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ao-dai-hoi-an-card",
+      "sourceSha256": "b6d72785e6c781f4b47c8aaa46b50a5ba7ceb27db047a0fd824a6ddf3140ddc0",
+      "fields": {
+        "nameEn": "Hoi An Ao Dai Card",
+        "shortDescriptionEn": "Pink ao dai, lanterns and old streets meet in a Hoi An afternoon. A card holding the romance of Vietnam's heritage town.",
+        "descriptionEn": "Pink ao dai, lanterns and old streets meet in a Hoi An afternoon. A card holding the romance of Vietnam's heritage town.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Card showing a pink áo dài, lanterns and old streets in Hoi An",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ao-dai-hue-card",
+      "sourceSha256": "7ebe76c2e51eff079ef4657ae02fec6770d8a6eca5d1fd9f5ddb2a881c9c31df",
+      "fields": {
+        "nameEn": "Hue Ao Dai Card",
+        "shortDescriptionEn": "Hue's quiet grace is softened by a purple ao dai and lotus flowers. An elegant card for admirers of traditional Vietnamese beauty.",
+        "descriptionEn": "Hue's quiet grace is softened by a purple ao dai and lotus flowers. An elegant card for admirers of traditional Vietnamese beauty.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Card with a purple áo dài and lotus flowers in a Hue scene",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ao-dai-saigon-card",
+      "sourceSha256": "d5a520e45ce04581f826810afd2376f70bc6b72aa8f13d15a8d595c5cfdf4e52",
+      "fields": {
+        "nameEn": "Saigon Ao Dai Card",
+        "shortDescriptionEn": "A red ao dai among Saigon landmarks makes a vivid yet graceful card. A lovely way to send a greeting, a memory or a small piece of Vietnam.",
+        "descriptionEn": "A red ao dai among Saigon landmarks makes a vivid yet graceful card. A lovely way to send a greeting, a memory or a small piece of Vietnam.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Card showing a red áo dài among Saigon landmarks",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "banh-mi-notebook",
+      "sourceSha256": "3dd880c45fcc2e087fdaabe99ff4aabcba3def74981df33edf30654f15eac87f",
+      "fields": {
+        "nameEn": "Banh Mi",
+        "shortDescriptionEn": "A crisp banh mi and its colorful fillings become a cheerful, compact illustration. A notebook for carrying a little taste of Vietnam everywhere.",
+        "descriptionEn": "A crisp banh mi and its colorful fillings become a cheerful, compact illustration. A notebook for carrying a little taste of Vietnam everywhere.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover with a colorful illustration of a filled bánh mì",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "banh-xeo-notebook",
+      "sourceSha256": "e7188af308388491f06abd6269f3f49aaa6e7e74876a5c222dce20ff92326ff3",
+      "fields": {
+        "nameEn": "Mekong Delta Banh Xeo",
+        "shortDescriptionEn": "Golden banh xeo beside fresh herbs recalls a lively Mekong Delta meal. A bright notebook for flavorful memories and joyful notes.",
+        "descriptionEn": "Golden banh xeo beside fresh herbs recalls a lively Mekong Delta meal. A bright notebook for flavorful memories and joyful notes.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook illustrated with golden bánh xèo and fresh herbs",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "be-happy-cactus-notebook",
+      "sourceSha256": "95d5b9be951d14dbcf9719e199a52b3859e8f033751b176fbed6ac1bd7d29296",
+      "fields": {
+        "nameEn": "Be Happy",
+        "shortDescriptionEn": "Warm kraft paper and hand-drawn cacti feel simple and endearing. A sweet little notebook for planting a little joy in every day.",
+        "descriptionEn": "Warm kraft paper and hand-drawn cacti feel simple and endearing. A sweet little notebook for planting a little joy in every day.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Kraft notebook illustrated with cacti and the words Be Happy",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ben-bach-dang-magnet",
+      "sourceSha256": "8b52c444454071be186f05d3fe7c7843a7bdb31a65b0f732a3b541844399a076",
+      "fields": {
+        "nameEn": "Bach Dang Wharf Magnet",
+        "shortDescriptionEn": "The Saigon River and skyline meet in a small illustrated keepsake. A magnet recalling afternoons by the wharf and the city beyond.",
+        "descriptionEn": "The Saigon River and skyline meet in a small illustrated keepsake. A magnet recalling afternoons by the wharf and the city beyond.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Illustrated magnet showing the Saigon River and skyline at Bach Dang Wharf",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "bun-bo-hue-notebook",
+      "sourceSha256": "6243ff58878d677df2c09b9226ea5f105576845a5fd020452e4a87df7ef2a433",
+      "fields": {
+        "nameEn": "Bun Bo Hue",
+        "shortDescriptionEn": "A gentle illustration of Hue's beloved noodle soup, fresh herbs and familiar table details. A notebook for food lovers, travelers and everyday memories.",
+        "descriptionEn": "A gentle illustration of Hue's beloved noodle soup, fresh herbs and familiar table details. A notebook for food lovers, travelers and everyday memories.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover illustrated with a bowl of bún bò Huế and fresh herbs",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "bun-cha-ha-noi-notebook",
+      "sourceSha256": "d4c8fbfd3764e93ac09e24252df32d82fcc606b3374dd7bb6a87e8edf311edd2",
+      "fields": {
+        "nameEn": "Hanoi Bun Cha",
+        "shortDescriptionEn": "Hanoi appears through rice noodles, fresh herbs and a fragrant dipping bowl. A notebook carrying one of the city's most comforting food memories.",
+        "descriptionEn": "Hanoi appears through rice noodles, fresh herbs and a fragrant dipping bowl. A notebook carrying one of the city's most comforting food memories.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover showing Hanoi bún chả with noodles, herbs and dipping sauce",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ca-mau-map-notebook",
+      "sourceSha256": "e7d251488eed025a0817fd0b251e3c0a4db8db98e40a1cb5356df157c3e484fd",
+      "fields": {
+        "nameEn": "Ca Mau Map Notebook",
+        "shortDescriptionEn": "Cape Ca Mau, U Minh Ha forest and winding rivers meet on this illustrated map cover. A notebook recalling Vietnam’s southern tip and journeys to the south.",
+        "descriptionEn": "Cape Ca Mau, U Minh Ha forest and winding rivers meet on this illustrated map cover. A notebook recalling Vietnam’s southern tip and journeys to the south.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook map cover showing Cape Ca Mau, U Minh Ha forest and winding rivers",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ca-phe-sua-da-notebook",
+      "sourceSha256": "39143bf5a14cd8e25a1246177f548a46b5a9e1b02d975ec99421c985f66ebbb7",
+      "fields": {
+        "nameEn": "Vietnamese Iced Coffee",
+        "shortDescriptionEn": "The coffee filter, ice and caramel tones create a distinctly Vietnamese pause. A notebook for slow mornings and ideas worth keeping.",
+        "descriptionEn": "The coffee filter, ice and caramel tones create a distinctly Vietnamese pause. A notebook for slow mornings and ideas worth keeping.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover showing a Vietnamese coffee filter and iced coffee",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ca-phe-voi-nguoi-thuong-notebook",
+      "sourceSha256": "9d534a7649e33492da5e3093505d242ebf20a0b6e8bbd2770113b8fbfe27d208",
+      "fields": {
+        "nameEn": "Coffee With Someone Dear",
+        "shortDescriptionEn": "A hand-drawn coffee cup on warm kraft recalls easy, unhurried meetings. A small notebook for notes to someone dear and the stories of ordinary days.",
+        "descriptionEn": "A hand-drawn coffee cup on warm kraft recalls easy, unhurried meetings. A small notebook for notes to someone dear and the stories of ordinary days.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Kraft notebook illustrated with a hand-drawn coffee cup",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "cam-on-foil-card",
+      "sourceSha256": "bb426c8d5a6fdab421e025f869bc10b1eba5b3d60c3f8ba54c3458d91fced0af",
+      "fields": {
+        "nameEn": "Thank You, in Vietnamese",
+        "shortDescriptionEn": "A Vietnamese “Cảm ơn” in gold foil on earthy pink-dyed paper, framed by a few simple pressed petals. A heartfelt way to say thank you, just as you mean it.",
+        "descriptionEn": "A Vietnamese “Cảm ơn” in gold foil on earthy pink-dyed paper, framed by a few simple pressed petals. A heartfelt way to say thank you, just as you mean it.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Earthy pink card with gold Cảm ơn lettering and pressed petals",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "canh-hoa-be-be-card",
+      "sourceSha256": "910a7a161fdf22a941d034366344900647c5c7090635151854da718ea2ee9915",
+      "fields": {
+        "nameEn": "Baby's Breath Branch",
+        "shortDescriptionEn": "Baby's breath, pressed and laid petal by petal into a graceful branch on textured cream paper. A vintage scalloped edge keeps the card soft and homespun.",
+        "descriptionEn": "Baby's breath, pressed and laid petal by petal into a graceful branch on textured cream paper. A vintage scalloped edge keeps the card soft and homespun.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Textured cream card with pressed baby's breath arranged in a branch and a scalloped edge",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "cau-rong-magnet",
+      "sourceSha256": "83245062eac8afecf596a8de28c17bdda5d38202b74c62a955884f0e87c7af6b",
+      "fields": {
+        "nameEn": "Da Nang Dragon Bridge Magnet",
+        "shortDescriptionEn": "Dragon Bridge glows above the water with Da Nang's youthful energy. A miniature postcard from the coastal city.",
+        "descriptionEn": "Dragon Bridge glows above the water with Da Nang's youthful energy. A miniature postcard from the coastal city.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Magnet showing Da Nang's Dragon Bridge glowing above the water",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "cau-vang-magnet",
+      "sourceSha256": "f9fae252d0116764b63d98a5a870fc81b5dd30972744a1ad2b5514de5ce6c352",
+      "fields": {
+        "nameEn": "Golden Bridge Magnet",
+        "shortDescriptionEn": "The Golden Bridge curves through mountain clouds in warm color. A small reminder of a journey high above Da Nang.",
+        "descriptionEn": "The Golden Bridge curves through mountain clouds in warm color. A small reminder of a journey high above Da Nang.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Warm-toned magnet showing the Golden Bridge curving through mountain clouds",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "cho-ben-thanh-magnet",
+      "sourceSha256": "4f0bfbed14119b980cd7aee0532615edccfa9f72d563a2483f2b5e56cee651ad",
+      "fields": {
+        "nameEn": "Ben Thanh Market Magnet",
+        "shortDescriptionEn": "Ben Thanh Market is rendered with rich color and street atmosphere. A small, instantly recognizable memory of Saigon.",
+        "descriptionEn": "Ben Thanh Market is rendered with rich color and street atmosphere. A small, instantly recognizable memory of Saigon.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Colorful magnet illustrated with Ben Thanh Market and its street setting",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "cho-ben-thanh-notebook",
+      "sourceSha256": "f17b8bc0dcc91ced02aa362f1eed65fc22fd6dfbf0d5387ef2caa86574fdbad2",
+      "fields": {
+        "nameEn": "Ben Thanh Market",
+        "shortDescriptionEn": "The red roof and clock tower of Ben Thanh Market anchor this illustrated cover. A familiar Saigon keepsake for notes or gifting.",
+        "descriptionEn": "The red roof and clock tower of Ben Thanh Market anchor this illustrated cover. A familiar Saigon keepsake for notes or gifting.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover with Ben Thanh Market's red roof and clock tower",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "choose-to-be-happy-notebook",
+      "sourceSha256": "32eeb1bb990f52a0a2d219f4767f5a0f54923807c0ff09965a63b1d442c13679",
+      "fields": {
+        "nameEn": "I Choose To Be Happy",
+        "shortDescriptionEn": "A calm blue horizon and a simple affirmation offer a quiet pause in a busy day. A notebook for gratitude, fresh intentions and the things that make you smile.",
+        "descriptionEn": "A calm blue horizon and a simple affirmation offer a quiet pause in a busy day. A notebook for gratitude, fresh intentions and the things that make you smile.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook with a blue horizon and the words I Choose To Be Happy",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "com-tam-notebook",
+      "sourceSha256": "c44399a85d4b0ff9127ed6eb5d8a764847a210ea111f433e25859e1f786b4c5a",
+      "fields": {
+        "nameEn": "Broken Rice",
+        "shortDescriptionEn": "A generous plate of broken rice is illustrated in a soft, familiar palette. A joyful choice for anyone who loves Saigon and its everyday meals.",
+        "descriptionEn": "A generous plate of broken rice is illustrated in a soft, familiar palette. A joyful choice for anyone who loves Saigon and its everyday meals.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook illustrated with a plate of Saigon broken rice",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "da-lat-map-notebook",
+      "sourceSha256": "ef7020e13518af5c6a7e6028618e4b140c889261c71e690310cfbd0628b906c0",
+      "fields": {
+        "nameEn": "Da Lat Map Notebook",
+        "shortDescriptionEn": "Xuan Huong Lake, Da Lat Railway Station and tea hills gather on a warm illustrated map. A notebook for notes and memories of the highland city.",
+        "descriptionEn": "Xuan Huong Lake, Da Lat Railway Station and tea hills gather on a warm illustrated map. A notebook for notes and memories of the highland city.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook map cover with Xuan Huong Lake, Da Lat Railway Station and tea hills",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "da-nang-map-notebook",
+      "sourceSha256": "61780ad0bbbc5db8dd6729c6ce456303a5a5f8c69e9aff45d52ff62eca56b08f",
+      "fields": {
+        "nameEn": "Da Nang Map Notebook",
+        "shortDescriptionEn": "Da Nang becomes an illustrated map of sunshine, sea and familiar landmarks. A notebook that feels like a memory map from the journey.",
+        "descriptionEn": "Da Nang becomes an illustrated map of sunshine, sea and familiar landmarks. A notebook that feels like a memory map from the journey.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook with an illustrated map of Da Nang and its coastal landmarks",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "do-what-you-love-colour-notebook",
+      "sourceSha256": "00241e59a7e282c2c961123f0f0ab0a297b85679dfc0250871948b87981fe92a",
+      "fields": {
+        "nameEn": "Do What You Love in Color",
+        "shortDescriptionEn": "A vivid take on the familiar phrase: every letter dressed in playful color over dark charcoal. An energetic notebook for passions that burn bright.",
+        "descriptionEn": "A vivid take on the familiar phrase: every letter dressed in playful color over dark charcoal. An energetic notebook for passions that burn bright.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Charcoal notebook with colorful Do What You Love lettering",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "do-what-you-love-notebook",
+      "sourceSha256": "fb00641da20d090937faa020a07bca72b4a1f8be2f4b7e2767527f087734b95c",
+      "fields": {
+        "nameEn": "Do What You Love What You Do",
+        "shortDescriptionEn": "Gold lettering on a smoky gray cover, finished with a soft teal ribbon, makes for a calm, quiet notebook. For the days you need a reminder to pursue what you love.",
+        "descriptionEn": "Gold lettering on a smoky gray cover, finished with a soft teal ribbon, makes for a calm, quiet notebook. For the days you need a reminder to pursue what you love.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Smoky gray notebook with gold Do What You Love lettering and a teal ribbon",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "dream-big-work-hard-notebook",
+      "sourceSha256": "361ad38c7ac5fd8e472cf23be92082f3128d72b6dd2b8456a43f96d95e332ab2",
+      "fields": {
+        "nameEn": "Dream Big, Work Hard",
+        "shortDescriptionEn": "Bold lettering on a deep black cover makes this a notebook for ambitious goals and steady progress. A place to turn dreams into plans, one considered step at a time.",
+        "descriptionEn": "Bold lettering on a deep black cover makes this a notebook for ambitious goals and steady progress. A place to turn dreams into plans, one considered step at a time.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Black notebook with bold Dream Big, Work Hard lettering",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "enjoy-today-notebook",
+      "sourceSha256": "a9b8fefa6eb42371cf6fbae05cd0ad634fbf0b4964082631645f59e19104895e",
+      "fields": {
+        "nameEn": "Enjoy Today",
+        "shortDescriptionEn": "Bright roses over a midnight blue cover make a warm, romantic notebook. The words “Enjoy Today” are a gentle reminder to treasure each passing day.",
+        "descriptionEn": "Bright roses over a midnight blue cover make a warm, romantic notebook. The words “Enjoy Today” are a gentle reminder to treasure each passing day.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Midnight blue notebook with roses and Enjoy Today lettering",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "goi-cuon-notebook",
+      "sourceSha256": "5aec3153256d5ac38f8f8d84665f149579d5abb249f6fa53d7b99cc949626423",
+      "fields": {
+        "nameEn": "Fresh Spring Rolls",
+        "shortDescriptionEn": "Fresh rolls, green herbs and dipping sauce create a light, refreshing cover. A gentle companion for work, study or daily journaling.",
+        "descriptionEn": "Fresh rolls, green herbs and dipping sauce create a light, refreshing cover. A gentle companion for work, study or daily journaling.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover showing fresh spring rolls, herbs and dipping sauce",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ha-giang-map-notebook",
+      "sourceSha256": "2893a656611dd7e39674bbf0b4e9670758a84f5c07bbbf68d984fe605480a312",
+      "fields": {
+        "nameEn": "Ha Giang Map Notebook",
+        "shortDescriptionEn": "Mountain roads and northern highland colors gather on a richly illustrated cover. Made for travelers who keep a record of every road.",
+        "descriptionEn": "Mountain roads and northern highland colors gather on a richly illustrated cover. Made for travelers who keep a record of every road.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover illustrated with Ha Giang mountain roads and highland scenery",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ha-noi-map-notebook",
+      "sourceSha256": "bee472639f262946758bd4a535e80ab1f3d92d8c46c2109ba3f3bbeaa41580fc",
+      "fields": {
+        "nameEn": "Hanoi Map Notebook",
+        "shortDescriptionEn": "Turtle Tower, Long Bien Bridge and familiar Hanoi landmarks unfold across this map cover. A little of the capital to carry into everyday notes.",
+        "descriptionEn": "Turtle Tower, Long Bien Bridge and familiar Hanoi landmarks unfold across this map cover. A little of the capital to carry into everyday notes.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook with a Hanoi map featuring Turtle Tower and Long Bien Bridge",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "hang-rao-la-nho-card",
+      "sourceSha256": "59adce349822b76a02705902a66c8f30affd4cf340819ce81b33d796135dff6a",
+      "fields": {
+        "nameEn": "Little Leaf Fence",
+        "shortDescriptionEn": "Dried grasses and little leaves arranged into a green fence line on softly pink-dyed recycled paper. A card that recalls a quiet afternoon in the old garden.",
+        "descriptionEn": "Dried grasses and little leaves arranged into a green fence line on softly pink-dyed recycled paper. A card that recalls a quiet afternoon in the old garden.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Pink recycled-paper card with dried grasses and leaves arranged in a little fence",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ho-guom-magnet",
+      "sourceSha256": "e29ba7adce05275a5f05dc2a7927a1d452037622c777ebc96ce0085ec91eb965",
+      "fields": {
+        "nameEn": "Hoan Kiem Lake Magnet",
+        "shortDescriptionEn": "Green water, Turtle Tower and Hanoi trees form a peaceful scene. A magnet for keeping a corner of the capital close.",
+        "descriptionEn": "Green water, Turtle Tower and Hanoi trees form a peaceful scene. A magnet for keeping a corner of the capital close.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Magnet showing Turtle Tower, green Hoan Kiem Lake and Hanoi trees",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "hoa-do-tren-hong-card",
+      "sourceSha256": "cf257f4b50c8dad9efc48f500f02fde7aaa2fe5f29e0da93ea48023d374c1d8d",
+      "fields": {
+        "nameEn": "Red Blooms on Pink",
+        "shortDescriptionEn": "Vivid red dried blooms laid over pink-dyed paper, like a small garden kept between the pages. Lovely for the people you hold dear, on any occasion.",
+        "descriptionEn": "Vivid red dried blooms laid over pink-dyed paper, like a small garden kept between the pages. Lovely for the people you hold dear, on any occasion.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Pink-dyed card with vivid red dried flowers",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "hoi-an-map-notebook",
+      "sourceSha256": "726dd2559ae2d548aafaace3de9601f566e9c58652a278a0af9c8af861ec9af8",
+      "fields": {
+        "nameEn": "Hoi An Map Notebook",
+        "shortDescriptionEn": "The Covered Bridge, old-town rooftops and lanterns create a colorful map of Hoi An. A notebook recalling the gentle riverside town.",
+        "descriptionEn": "The Covered Bridge, old-town rooftops and lanterns create a colorful map of Hoi An. A notebook recalling the gentle riverside town.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook map cover with Hoi An's Covered Bridge, rooftops and lanterns",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "hu-tieu-go-notebook",
+      "sourceSha256": "38be01c374fc32ad4b97c6c5827ffc4eab2531fc60f69c5fe5a32d8612d669c0",
+      "fields": {
+        "nameEn": "Street Noodle Soup",
+        "shortDescriptionEn": "The humble noodle cart is a familiar mark in the city's evening rhythm. This cover remembers the sound, light and charm of Vietnamese street food.",
+        "descriptionEn": "The humble noodle cart is a familiar mark in the city's evening rhythm. This cover remembers the sound, light and charm of Vietnamese street food.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook illustrated with a Vietnamese street noodle cart",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "hue-map-notebook",
+      "sourceSha256": "445bca57fc4d9f4000b83b4dcef9cfe4f42ae529fa2a804e5199e3cc567ec307",
+      "fields": {
+        "nameEn": "Hue Map Notebook",
+        "shortDescriptionEn": "The Imperial Citadel, Truong Tien Bridge and Thien Mu Pagoda appear on an illustrated map of Hue. A cover recalling the Perfume River and visits to the former capital.",
+        "descriptionEn": "The Imperial Citadel, Truong Tien Bridge and Thien Mu Pagoda appear on an illustrated map of Hue. A cover recalling the Perfume River and visits to the former capital.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook map cover with Hue's Imperial Citadel, Truong Tien Bridge and Thien Mu Pagoda",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "landmark-81-notebook",
+      "sourceSha256": "63e00dae44006c414d6a624efcf14a945e347219c7a57e426dde58b15bd32627",
+      "fields": {
+        "nameEn": "Bach Dang Wharf & Landmark 81",
+        "shortDescriptionEn": "Saigon's modern skyline meets the river in sunset tones. A contemporary city view to accompany new plans and fresh pages.",
+        "descriptionEn": "Saigon's modern skyline meets the river in sunset tones. A contemporary city view to accompany new plans and fresh pages.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover showing Bach Dang Wharf and Landmark 81 beside the Saigon River at sunset",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "life-is-better-laughing-notebook",
+      "sourceSha256": "0a383c9cd10231e41098d7206015a67b777b2fa5a220a158f61dd21005d0456f",
+      "fields": {
+        "nameEn": "Life Is Better When You're Laughing",
+        "shortDescriptionEn": "A cheerful reminder on a muted green cover that life feels lighter when there is room for laughter. A notebook for positive thoughts, small memories and everyday joy.",
+        "descriptionEn": "A cheerful reminder on a muted green cover that life feels lighter when there is room for laughter. A notebook for positive thoughts, small memories and everyday joy.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Muted green notebook with the words Life Is Better When You're Laughing",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "life-is-too-short-notebook",
+      "sourceSha256": "7de33088ecfe411ea6b732f317bf8b683dc5ae2fb7d1d8f1d7d54db4ea510612",
+      "fields": {
+        "nameEn": "Life Is Too Short To Worry",
+        "shortDescriptionEn": "A vintage green cover patterned with little pencils carries an easygoing note that life is too short to worry. A notebook for light plans and a settled mind.",
+        "descriptionEn": "A vintage green cover patterned with little pencils carries an easygoing note that life is too short to worry. A notebook for light plans and a settled mind.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Vintage green notebook with little pencil illustrations and Life Is Too Short To Worry lettering",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "love-yourself-notebook",
+      "sourceSha256": "a302215b1699ba61f001480b16e2444f561b7bcaf20358bd93b9fc10eb5b5e19",
+      "fields": {
+        "nameEn": "Love Yourself",
+        "shortDescriptionEn": "Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for journaling your feelings and the moments you choose to be kind to yourself.",
+        "descriptionEn": "Rich blooms on a dark cover frame two soft words, “Love Yourself”. A notebook for journaling your feelings and the moments you choose to be kind to yourself.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Dark notebook cover with bright flowers surrounding the words Love Yourself",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "nguyen-hue-notebook",
+      "sourceSha256": "97561ec649412b52d24e6ab6061f0365aeb38344f1644ba83f593be73531d914",
+      "fields": {
+        "nameEn": "Nguyen Hue Walking Street",
+        "shortDescriptionEn": "An open boulevard, trees and passing crowds capture youthful Saigon. A notebook that brings city energy to every page.",
+        "descriptionEn": "An open boulevard, trees and passing crowds capture youthful Saigon. A notebook that brings city energy to every page.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook illustrated with Nguyen Hue Walking Street, trees and passing crowds",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "nha-hat-thanh-pho-notebook",
+      "sourceSha256": "1d6269e72841a782f98959bcdbf06a94c00aafb468060ff7f871441c35c35168",
+      "fields": {
+        "nameEn": "Saigon Opera House",
+        "shortDescriptionEn": "The elegant Opera House sits among trees and Saigon light. A classic, graceful notebook filled with the atmosphere of the old city.",
+        "descriptionEn": "The elegant Opera House sits among trees and Saigon light. A classic, graceful notebook filled with the atmosphere of the old city.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook illustrated with the Saigon Opera House and surrounding trees",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "nha-tho-duc-ba-magnet",
+      "sourceSha256": "6b24b7910729cba3c28c6494d05c5835f4ffa2ad3bc51cacbc9d54a11662ba3f",
+      "fields": {
+        "nameEn": "Saigon Cathedral Magnet",
+        "shortDescriptionEn": "Saigon Cathedral beneath a clear sky is a familiar city-center landmark. A charming, classic magnet filled with memory.",
+        "descriptionEn": "Saigon Cathedral beneath a clear sky is a familiar city-center landmark. A charming, classic magnet filled with memory.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Magnet illustrated with Saigon Notre-Dame Cathedral beneath a clear sky",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "nha-tho-duc-ba-notebook",
+      "sourceSha256": "ecbc2fe4fb9a36b69ec6e1419f9822d3f1835e925bfc4d7e013d9a89c8165ff0",
+      "fields": {
+        "nameEn": "Notre-Dame Cathedral",
+        "shortDescriptionEn": "The cathedral's twin towers rise against a soft sky, recalling walks through central Saigon. An elegant design for lovers of architecture and place.",
+        "descriptionEn": "The cathedral's twin towers rise against a soft sky, recalling walks through central Saigon. An elegant design for lovers of architecture and place.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover showing Saigon Notre-Dame Cathedral's twin towers against a soft sky",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "nha-tho-tan-dinh-magnet",
+      "sourceSha256": "35fcd29a38d2b5ff82ce382bc1289a821b947c1e2693252179ea08d8a075269d",
+      "fields": {
+        "nameEn": "Tan Dinh Church Magnet",
+        "shortDescriptionEn": "Tan Dinh Church's signature pink stands bright against the Saigon sky. A cheerful magnet for lovers of distinctive architecture.",
+        "descriptionEn": "Tan Dinh Church's signature pink stands bright against the Saigon sky. A cheerful magnet for lovers of distinctive architecture.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Magnet showing Tan Dinh Church's pink facade against the Saigon sky",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "nha-trang-map-notebook",
+      "sourceSha256": "bf34b41ba17c7f82ac60c3f98982a23e652b591e7e8e0bfa45fc476e36970c41",
+      "fields": {
+        "nameEn": "Nha Trang Map Notebook",
+        "shortDescriptionEn": "Po Nagar Cham Towers, Dam Market and coastal sights appear on this map of Nha Trang. Sea-blue tones and familiar illustrations bring a little of the journey to the notebook.",
+        "descriptionEn": "Po Nagar Cham Towers, Dam Market and coastal sights appear on this map of Nha Trang. Sea-blue tones and familiar illustrations bring a little of the journey to the notebook.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Blue notebook map cover showing Po Nagar Cham Towers and Nha Trang coastal sights",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "pho-co-ha-noi-magnet",
+      "sourceSha256": "2934aa7107052f381cf1a042be0d3b4317809a601e050ff35bc902585bde07e6",
+      "fields": {
+        "nameEn": "Hanoi Old Quarter Magnet",
+        "shortDescriptionEn": "Old roofs, shopfronts and passing traffic form everyday Hanoi. A magnet preserving the familiar charm of the Old Quarter.",
+        "descriptionEn": "Old roofs, shopfronts and passing traffic form everyday Hanoi. A magnet preserving the familiar charm of the Old Quarter.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Magnet with Hanoi Old Quarter rooftops, shopfronts and passing traffic",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "phu-quoc-map-notebook",
+      "sourceSha256": "eb437a38e792da7ddec54b3a61001c20d9ad9c30f2b5d5b67e207e9031eab021",
+      "fields": {
+        "nameEn": "Phu Quoc Map Notebook",
+        "shortDescriptionEn": "Sao Beach, green forests and island destinations become a map of Phu Quoc. A sea-blue notebook cover recalling days of exploring the island and memories worth keeping.",
+        "descriptionEn": "Sao Beach, green forests and island destinations become a map of Phu Quoc. A sea-blue notebook cover recalling days of exploring the island and memories worth keeping.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Blue notebook cover with a Phu Quoc map, Sao Beach and green forests",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "phu-yen-map-notebook",
+      "sourceSha256": "31ba3f8daad27d958159ac3abeb6a20c2680d97fc961a672aba5f91b56ce0760",
+      "fields": {
+        "nameEn": "Phu Yen Map Notebook",
+        "shortDescriptionEn": "Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower meet on this illustrated map of Phu Yen. A notebook carrying coastal colors and landmarks from the region.",
+        "descriptionEn": "Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower meet on this illustrated map of Phu Yen. A notebook carrying coastal colors and landmarks from the region.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook map cover featuring Ganh Da Dia, Mui Dien Lighthouse and Nhan Tower",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "quang-ninh-map-notebook",
+      "sourceSha256": "4003f8c6952cbea4f11c3f9e6a397de0d8a01e15d4706512ffa86c5f2560e230",
+      "fields": {
+        "nameEn": "Quang Ninh Map Notebook",
+        "shortDescriptionEn": "Ha Long Bay, Quang Ninh Museum and coastal landmarks are illustrated on this notebook cover. A small map recalling journeys through mountains, islands and blue bays.",
+        "descriptionEn": "Ha Long Bay, Quang Ninh Museum and coastal landmarks are illustrated on this notebook cover. A small map recalling journeys through mountains, islands and blue bays.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook map cover with Ha Long Bay, Quang Ninh Museum and coastal landmarks",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "sai-gon-map-notebook",
+      "sourceSha256": "5d5c8cef61e2aa06cf38820f2d672c36fb9d0e79e73f248bafda3dda752bb4f9",
+      "fields": {
+        "nameEn": "Saigon Map Notebook",
+        "shortDescriptionEn": "A lively Saigon of familiar icons, redrawn in vivid color. A notebook for those who love the city and its ceaseless rhythm.",
+        "descriptionEn": "A lively Saigon of familiar icons, redrawn in vivid color. A notebook for those who love the city and its ceaseless rhythm.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook with a colorful map of Saigon landmarks",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "sun-will-rise-notebook",
+      "sourceSha256": "c93817f396339486ab2d0cb107a1f33540ab6c05d036216ea52b464823e69e8f",
+      "fields": {
+        "nameEn": "Sun Will Rise",
+        "shortDescriptionEn": "A warm orange sun on a deep teal cover carries a soft promise that tomorrow will be kind. The notebook comes with a matching sun-print bookmark.",
+        "descriptionEn": "A warm orange sun on a deep teal cover carries a soft promise that tomorrow will be kind. The notebook comes with a matching sun-print bookmark.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Deep teal spiral notebook with an orange sun lettered 'Sun will rise and we will try again' on the cover and matching bookmark",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "thank-you-foil-card",
+      "sourceSha256": "e3b7f061a27b6f0ef3e73126385e3434c03d43e61beef1be4f4fd41ad89656af",
+      "fields": {
+        "nameEn": "Thank You in Gold Foil",
+        "shortDescriptionEn": "“Thank You” in shimmering gold foil sits between pressed blooms and a little heart. Hand-dyed craft paper and a scalloped edge complete the vintage charm.",
+        "descriptionEn": "“Thank You” in shimmering gold foil sits between pressed blooms and a little heart. Hand-dyed craft paper and a scalloped edge complete the vintage charm.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Scalloped card with gold Thank You lettering, pressed flowers and a small heart",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "tra-da-via-he-notebook",
+      "sourceSha256": "6d535fb72dc889a0c9047ce4a4cb04ce355511b17bcf5ed701fa3d5589000993",
+      "fields": {
+        "nameEn": "Street Iced Tea",
+        "shortDescriptionEn": "A familiar street-side scene of iced tea and unhurried conversations. A warm, everyday cover for notes and passing thoughts.",
+        "descriptionEn": "A familiar street-side scene of iced tea and unhurried conversations. A warm, everyday cover for notes and passing thoughts.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook with a Vietnamese sidewalk iced-tea scene on the cover",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "trai-dat-tron-notebook",
+      "sourceSha256": "d11014a6682c867b2033eb5b6137f3ae4a25619f373b7c0ef2128891ce83a8e4",
+      "fields": {
+        "nameEn": "The World Is Round, Nothing Is Impossible",
+        "shortDescriptionEn": "A colorful view of Earth carries an optimistic Vietnamese message. This notebook inspires curiosity, confidence and the courage to keep exploring the world.",
+        "descriptionEn": "A colorful view of Earth carries an optimistic Vietnamese message. This notebook inspires curiosity, confidence and the courage to keep exploring the world.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover with a colorful Earth illustration and an optimistic Vietnamese message",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "trai-tim-nho-card",
+      "sourceSha256": "58d1407b916e390219b19c414fa242613157456fbd014e50069c973b87c8112c",
+      "fields": {
+        "nameEn": "Little Heart",
+        "shortDescriptionEn": "A little heart built from pressed petals rests on soft blue craft paper with a woven texture. A compact card for feelings that need no long words.",
+        "descriptionEn": "A little heart built from pressed petals rests on soft blue craft paper with a woven texture. A compact card for feelings that need no long words.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Soft blue textured card with a small heart made from pressed petals",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "ubnd-tphcm-notebook",
+      "sourceSha256": "4331387885dedfc40fa30aa06cf1f3e04f409acdd7c64d41e26786bfc6158d7d",
+      "fields": {
+        "nameEn": "Ho Chi Minh City Hall",
+        "shortDescriptionEn": "The historic city hall glows in warm yellow like a vintage Saigon postcard. An elegant paper keepsake for remembering the city.",
+        "descriptionEn": "The historic city hall glows in warm yellow like a vintage Saigon postcard. An elegant paper keepsake for remembering the city.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook cover showing Ho Chi Minh City Hall in warm yellow",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "viet-nam-map-notebook",
+      "sourceSha256": "a213bafc2a344a47c74c2785fc93041fca7631ffc41507ca33b6093557de1581",
+      "fields": {
+        "nameEn": "Vietnam Map Notebook",
+        "shortDescriptionEn": "Vietnam’s outline and landmarks from north to south are illustrated on this map cover. A notebook for travel notes and a love of places across the country.",
+        "descriptionEn": "Vietnam’s outline and landmarks from north to south are illustrated on this map cover. A notebook for travel notes and a love of places across the country.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Notebook with an illustrated map of Vietnam and landmarks from north to south",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "walk-when-i-want-to-fly-notebook",
+      "sourceSha256": "d5265e43e372c7c1dab7faabef9deb746714b2f2326a470bc30254b7814c4f3a",
+      "fields": {
+        "nameEn": "Don't Make Me Walk When I Want To Fly",
+        "shortDescriptionEn": "Free-spirited lettering on a classic dark cover, made for those who always want to soar. A notebook for big dreams and brave plans.",
+        "descriptionEn": "Free-spirited lettering on a classic dark cover, made for those who always want to soar. A notebook for big dreams and brave plans.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Dark notebook with the words Don't Make Me Walk When I Want To Fly",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-apron-bouquet-card",
+      "sourceSha256": "884159ee24885d32dbe39eea08754f039c0c467cf66575b464426191764a5712",
+      "fields": {
+        "nameEn": "Women's Day Apron Bouquet",
+        "shortDescriptionEn": "A blue apron pocket holding pink blossoms and the number 8, over a bold orange canvas. A playful, familiar and very Vietnamese design.",
+        "descriptionEn": "A blue apron pocket holding pink blossoms and the number 8, over a bold orange canvas. A playful, familiar and very Vietnamese design.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Orange Women's Day card with pink blossoms and the number 8 in a blue apron pocket",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-blue-floral-card",
+      "sourceSha256": "581f36fd29f80a148c40c8832c3925e1eb108b5b051139576656308c9accfbec",
+      "fields": {
+        "nameEn": "Women's Day Cobalt Blue",
+        "shortDescriptionEn": "Delicate hand-drawn florals on a deep cobalt blue cover. An elegant card for those who love simple yet profound beauty.",
+        "descriptionEn": "Delicate hand-drawn florals on a deep cobalt blue cover. An elegant card for those who love simple yet profound beauty.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Cobalt blue Women's Day card with delicate hand-drawn flowers",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-daisy-frame-card",
+      "sourceSha256": "6076dda853a43de2680b34abd1ffacc97eacb839cd3c6a1b7a9679a5da2214ca",
+      "fields": {
+        "nameEn": "Women's Day Daisy Frame",
+        "shortDescriptionEn": "Velvety pink daisies frame soft calligraphy lettering. A card as sweet as a little bouquet for someone dear.",
+        "descriptionEn": "Velvety pink daisies frame soft calligraphy lettering. A card as sweet as a little bouquet for someone dear.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Women's Day card with pink daisies framing calligraphy",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-floral-border-card",
+      "sourceSha256": "c615968f208676139a0e1edf20094397a51ec3c65d0c9b639ec03a45a947d399",
+      "fields": {
+        "nameEn": "Women's Day Floral Border",
+        "shortDescriptionEn": "Red and pink blooms with green leaves frame the words “Happy Women's Day” on cream paper. A bright card for mothers, sisters, partners and colleagues on March 8.",
+        "descriptionEn": "Red and pink blooms with green leaves frame the words “Happy Women's Day” on cream paper. A bright card for mothers, sisters, partners and colleagues on March 8.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Cream Women's Day card with red and pink flowers and green leaves around the greeting",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-flower-envelope-card",
+      "sourceSha256": "7e3be374aa3e6fc9585202cc8674872b9ceedcaed34f18f0e1ce5a68c4d662c0",
+      "fields": {
+        "nameEn": "Women's Day Red Flower Letter",
+        "shortDescriptionEn": "Red blooms peek out of a pink envelope on a bright red cover, finished with a tiny heart. A vivid card to say you care on March 8.",
+        "descriptionEn": "Red blooms peek out of a pink envelope on a bright red cover, finished with a tiny heart. A vivid card to say you care on March 8.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Red Women's Day card with flowers peeking from a pink envelope and a small heart",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-hearts-card",
+      "sourceSha256": "0c86be97a2c932b75b1fbe8603a91859566960c59c3fd0798274207b0924b5f4",
+      "fields": {
+        "nameEn": "Women's Day Hundred Hearts",
+        "shortDescriptionEn": "Red and pink hearts flutter around a Women's Day greeting. A vivid design for a March 8 full of love.",
+        "descriptionEn": "Red and pink hearts flutter around a Women's Day greeting. A vivid design for a March 8 full of love.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Women's Day card with red and pink hearts surrounding a greeting",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-moon-bouquet-card",
+      "sourceSha256": "6c5028918c3b233936c839cd3850cc2e4b45e16331bbf51e0e6080080636d663",
+      "fields": {
+        "nameEn": "Women's Day Moon Bouquet",
+        "shortDescriptionEn": "A colorful bouquet blooms beneath a soft pink moon, with a small “8th March” note. A gentle, romantic card for International Women's Day.",
+        "descriptionEn": "A colorful bouquet blooms beneath a soft pink moon, with a small “8th March” note. A gentle, romantic card for International Women's Day.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Women's Day card with a colorful bouquet beneath a soft pink moon",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-pink-garden-card",
+      "sourceSha256": "221247b2c7dacee5b2bf64e1d28b174708d8a8f2c58b65cc7f1bcede435aa581",
+      "fields": {
+        "nameEn": "Women's Day Pink Garden",
+        "shortDescriptionEn": "A whole garden of pink blooms, green leaves and dry twigs surrounds the words “Happy Women's Day”. A card like a bouquet that never fades.",
+        "descriptionEn": "A whole garden of pink blooms, green leaves and dry twigs surrounds the words “Happy Women's Day”. A card like a bouquet that never fades.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Women's Day card with pink flowers, green leaves and twigs surrounding the greeting",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-striped-vase-card",
+      "sourceSha256": "834221422b098fc46939bedc55d3dce5ccfd99abe849b60025ff6913e4c1a54f",
+      "fields": {
+        "nameEn": "Women's Day Striped Vase",
+        "shortDescriptionEn": "A vase of yellow chrysanthemums and lavender on bold black-and-white ink stripes. A confident card for the modern woman.",
+        "descriptionEn": "A vase of yellow chrysanthemums and lavender on bold black-and-white ink stripes. A confident card for the modern woman.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Women's Day card with yellow chrysanthemums and lavender over black-and-white stripes",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-tulip-envelope-card",
+      "sourceSha256": "cd9940acfaadf5e33c85c9d9ab9809f889d79ae4b77147d3345e7da56619aa1f",
+      "fields": {
+        "nameEn": "Women's Day Tulip Envelope",
+        "shortDescriptionEn": "A pink envelope opens into tulips and floating hearts, framed by a neat navy border. A March 8 greeting like a little love letter.",
+        "descriptionEn": "A pink envelope opens into tulips and floating hearts, framed by a neat navy border. A March 8 greeting like a little love letter.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Women's Day card with tulips and hearts rising from a pink envelope inside a navy border",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-vase-sunset-card",
+      "sourceSha256": "59d17da97ba3cb73e1597fcb60f4d4fca451087ea627887ce2f519bdbca4d329",
+      "fields": {
+        "nameEn": "Women's Day Sunset Vase",
+        "shortDescriptionEn": "A vase of lavender and green leaves stands out against an orange-gold sunset wash. A warm, cheerful card for International Women's Day.",
+        "descriptionEn": "A vase of lavender and green leaves stands out against an orange-gold sunset wash. A warm, cheerful card for International Women's Day.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Women's Day card with a vase of lavender and green leaves against an orange-gold sunset",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "womens-day-wreath-ribbon-card",
+      "sourceSha256": "ce29d97e1c5513e4dd86ec516caee1caf7a59af215a1022affe5595057f64729",
+      "fields": {
+        "nameEn": "Women's Day Wreath & Ribbon",
+        "shortDescriptionEn": "A red floral wreath wraps around “Happy Women's Day” on a coral pink cover, finished with a ribbon marking March 8. A classic, warm and heartfelt design.",
+        "descriptionEn": "A red floral wreath wraps around “Happy Women's Day” on a coral pink cover, finished with a ribbon marking March 8. A classic, warm and heartfelt design.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Coral pink Women's Day card with a red floral wreath and a March 8 ribbon",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "youre-beautiful-notebook",
+      "sourceSha256": "3cf97affa7920eaaddf4a0d31bd67c5c674729b46260518ccc51cbc4bae82623",
+      "fields": {
+        "nameEn": "You're Beautiful",
+        "shortDescriptionEn": "A sketched teacup of daisies on warm kraft holds a small compliment for whoever opens it. A gentle gift that reminds someone how lovely they are.",
+        "descriptionEn": "A sketched teacup of daisies on warm kraft holds a small compliment for whoever opens it. A gentle gift that reminds someone how lovely they are.",
+        "materialEn": "",
+        "formatEn": "",
+        "imageAltEn": "Kraft notebook with a teacup of daisies and You're Beautiful lettering",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    }
+  ],
+  "posts": [
+    {
+      "slug": "5-thoi-quen-viet-tay-de-song-cham-hon",
+      "sourceSha256": "9a71747d9094d92a736db63a39ec6465d2e589740ee3661486a324e0c61641aa",
+      "fields": {
+        "titleEn": "5 Handwriting Habits for a Slower, More Mindful Day",
+        "excerptEn": "Writing by hand is more than a way to keep information. It can be a quiet path back to yourself. Begin with five small habits that make room for a slower day.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>In the middle of a busy life, sometimes all we need is a slower breath and a moment to listen to ourselves. At BiBi Studio, we believe these five small habits can help you find a little more calm and inspiration in each day.</p><h2>1. Begin with ten minutes of journaling</h2><p>Put your thoughts, feelings, or simply the things you hope to do today onto paper. It can leave your mind feeling lighter and more focused. A good notebook and a pen that glides comfortably make lovely companions.</p><figure><img data-media-id=\\\"journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-3\\\" alt=\\\"Ghibli collection notebook\\\" src=\\\"bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-3\\\"><figcaption>The Ghibli notebook collection—soft, gentle, and full of inspiration.</figcaption></figure><h2>2. Make plans your own way</h2><p>Instead of a never-ending list, try a plan that feels like you: concise, flexible, and with room for an unexpected idea. Graph or dot-grid paper gives your thoughts space to take their own shape.</p><blockquote>Slowing down is not about doing less. It is about being more present in each moment.</blockquote><h2>3. Notice the little things</h2><p>Small things often hold our greatest happiness. Try keeping a few moments from your day on paper: someone's words, a piece of music, or simply the afternoon sunshine.</p><figure><img data-media-id=\\\"journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9\\\" alt=\\\"Cloudy collection notebook\\\" src=\\\"bibi-media:journal-inline-5-thoi-quen-viet-tay-de-song-cham-hon-9\\\"><figcaption>The Cloudy collection—as gentle as an overcast day.</figcaption></figure><h2>4. Make time to create</h2><p>Scrapbooks, washi tape, stickers, and postcards are small invitations to express yourself. Try your own combinations of color, texture, and layout, without worrying about getting them right.</p><h2>5. Close the day with gratitude</h2><p>Before bed, spend a few minutes writing down three things you are grateful for. This small habit can help the mind unwind and make it easier to settle into restful sleep.</p><p>Slowing down is not about doing less, but about being more present in each moment. Begin with a blank page, and let writing by hand keep you company each day.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "bullet-journal-la-gi-huong-dan-cho-nguoi-moi",
+      "sourceSha256": "fa8877f887f2ae3ab3d37dfc566ab2b33a2b7a0b5a43e9310bbf2c3946d7bd16",
+      "fields": {
+        "titleEn": "What Is a Bullet Journal? A Beginner's Guide",
+        "excerptEn": "A bullet journal brings a diary, planning, and creativity into one flexible notebook. Here is a gentle guide to starting from the beginning.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>The Bullet Journal, or BuJo, is a system created by Ryder Carroll for keeping tasks, events, and ideas together in one notebook. Its strength is flexibility: you create the layouts that work for you.</p><h2>The basic building blocks</h2><p>A bullet journal usually includes an Index, a Future Log for longer-term plans, a Monthly Log, and a Daily Log. Add Collections for books, movies, habits, or anything else you would like to follow.</p><figure><img data-media-id=\\\"journal-inline-bullet-journal-la-gi-huong-dan-cho-nguoi-moi-3\\\" alt=\\\"Botanical Ruled notebook\\\" src=\\\"bibi-media:journal-inline-bullet-journal-la-gi-huong-dan-cho-nguoi-moi-3\\\"><figcaption>A Botanical Ruled notebook—a lovely foundation for your BuJo.</figcaption></figure><h2>Keep the beginning simple</h2><p>Your first notebook does not have to be a work of art. Begin with a few simple symbols: a dot for a task, an X when it is done, an arrow when it moves to another day, and a dash for a note.</p><blockquote>A bullet journal does not have to be perfect. It only has to work for you.</blockquote><p>As you find your rhythm, add color, washi tape, stickers, or small drawings if they inspire you. Remember that the real aim is to feel more organized and live with greater intention.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "cach-bao-quan-va-luu-tru-but-muc-lau-dai",
+      "sourceSha256": "916552c89477e07052c54965c6b2a3556d086ac584cf7bdc95fac8548945886e",
+      "fields": {
+        "titleEn": "How to Care for Your Pens So They Last",
+        "excerptEn": "Should gel pens lie flat or point upward? How often does a fountain pen need cleaning? A few small habits can keep your favorite pen writing smoothly.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>A good pen can stay with you for years when you care for it well. Start with one simple habit: replace the cap when you are not writing and store the pen horizontally.</p><h2>Gel pens and ballpoint pens</h2><p>Keep pens away from hot places, such as a motorbike storage compartment or a sunny windowsill. Heat can dry the ink and jam the ball tip. Store them flat to keep ink near the tip.</p><h2>Fountain pens</h2><p>For a pen you use every day, rinse the nib with clean water every two to three weeks when changing ink colors. Before storing it for a longer period, clean it and let it dry fully to prevent ink buildup.</p><p>One final note: avoid using the same fountain pen for both pigment-based and dye-based inks. Pigment deposits can be particularly difficult to clean from the nib.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "cach-chon-so-tay-phu-hop",
+      "sourceSha256": "bb278c84c7f7779a820478c1815baf52a2ec23ea5a5b78949eed7bdaa6a4258a",
+      "fields": {
+        "titleEn": "How to Choose a Notebook That Feels Like You",
+        "excerptEn": "From size and paper to the cover design, every detail shapes the way writing feels. Let BiBi Studio help you find a notebook you will want to return to.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>Choosing a notebook is more than picking up a piece of stationery. It is finding a companion for your ideas and the way you make time for them.</p><h2>Begin with what you need</h2><p>For everyday work notes, an A5 ruled notebook is a practical choice. If you enjoy sketching or bullet journaling, smooth blank paper and a square A5 format offer more flexibility.</p><figure><img data-media-id=\\\"journal-inline-cach-chon-so-tay-phu-hop-3\\\" alt=\\\"Exclusive A5 notebook design\\\" src=\\\"bibi-media:journal-inline-cach-chon-so-tay-phu-hop-3\\\"><figcaption>An exclusive A5 notebook design—compact and versatile.</figcaption></figure><h2>How much does paper matter?</h2><p>Paper weighing 80–100 gsm can help reduce smearing with brush pens and fountain pens. If you often use highlighters or markers, choose thicker paper with a moderate level of whiteness to let the colors show at their best.</p><blockquote>A good notebook should do more than look lovely. It should make you want to open it and write every day.</blockquote><p>Finally, choose a cover that makes you happy each time you see it. Minimal, vintage, or full of color, your notebook should reflect you.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "cam-nang-chon-but-viet-cho-tung-nhu-cau",
+      "sourceSha256": "06c273fe08e70a88b19b1ebd96ed36868bc24f7831d0f3649b18853e2e3aa180",
+      "fields": {
+        "titleEn": "Choosing the Right Pen: Gel, Ballpoint, Fineliner, Fountain Pen, and Highlighter",
+        "excerptEn": "Every kind of pen brings a different feeling to the page. Explore pen types, tip sizes, inks, and how to choose one for the way you write.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>The right pen can transform the feeling of writing: an even line of ink, a relaxed hand, and words that do not smudge. The wrong one can leave you reluctant to open your notebook at all. Here is a guide to finding a pen that feels right from the start.</p>\\n<h2>1. Getting to know your ink</h2>\\n<p>Before thinking about a pen's shape, get to know the three main ink types. They account for 80% of the writing experience.</p>\\n<h3>1.1. Oil-based ballpoint ink</h3>\\n<p>Thick and quick-drying, this ink rarely smudges or bleeds through paper. It does need a firmer hand, and the line can occasionally skip. It works well for signing documents, writing on thin paper, and taking quick notes.</p>\\n<h3>1.2. Gel ink</h3>\\n<p>More fluid than oil-based ink, gel ink gives a rich, smooth line and bright colors. It is the most popular choice for journaling. The trade-off is a longer drying time: left-handed writers may find it smudges, so a quick-dry version is worth choosing.</p>\\n<figure><img alt=\\\"Notebook decorating accessory set\\\" data-media-id=\\\"journal-inline-cam-nang-chon-but-viet-cho-tung-nhu-cau-7\\\" src=\\\"bibi-media:journal-inline-cam-nang-chon-but-viet-cho-tung-nhu-cau-7\\\">\\n<figcaption>A handful of colorful gel pens belongs in every journaling toolkit.</figcaption>\\n</figure>\\n<h3>1.3. Water-based ink and fountain pens</h3>\\n<p>Water-based ink offers expressive line variation and a lovely glide across the page. In return, it needs good paper—smooth-coated paper of at least 90 gsm—to help prevent bleed-through and feathering.</p>\\n<h2>2. Choosing a tip size</h2>\\n<p>Tip sizes are measured in millimeters and indicate the width of the line on the page.</p>\\n<h3>2.1. A 0.28–0.38 mm tip</h3>\\n<p>Very fine tips suit small handwriting, margin notes, and the little date boxes in a bullet journal's monthly spread. Use smooth paper; a rough surface can make the line feel scratchy.</p>\\n<h3>2.2. A 0.5 mm tip</h3>\\n<p>An everyday size that balances clarity with a smooth feel. If you are buying just one pen, make it a 0.5 mm.</p>\\n<h3>2.3. A 0.7–1.0 mm tip</h3>\\n<p>A bolder line for headings, signatures, or larger handwriting. On paper thinner than 70 gsm, the writing may show through on the back.</p>\\n<blockquote>There is no single best pen—only the pen that best suits your paper and your handwriting.</blockquote>\\n<h2>3. A pen for each purpose</h2>\\n<h3>3.1. Study notes</h3>\\n<p>Look for a 0.5 mm gel pen in black or blue, with a rubber grip to keep long writing sessions comfortable. Add two supporting colors: one for headings and one for the points you want to remember.</p>\\n<h3>3.2. Bullet journaling and decorating</h3>\\n<p>A set of vintage-toned gel pens is a useful starting point. Add a 0.3 mm fineliner for frames, a brush pen for hand-lettered headings, and pastel highlighters for a softer way to mark important details.</p>\\n<h3>3.3. Letters and diaries</h3>\\n<p>This is where a fountain pen comes into its own. A fine nib works well with the diacritics of Vietnamese handwriting; brown-black or moss-green ink sits beautifully on cream paper.</p>\\n<h3>3.4. Marking and highlighting</h3>\\n<p>A pastel highlighter with a 4 mm chisel tip can make both broad strokes and fine underlines. Try to keep to no more than three highlight colors on a page, so the categories remain easy to read.</p>\\n<h2>4. Paper and pen: a pair worth choosing together</h2>\\n<p>Paper at 70 gsm suits ballpoints; 80 gsm is a useful minimum for gel pens; and paper from 100 gsm upward gives fountain pens and markers more room to shine. Surface smoothness matters as much as weight. Very smooth paper can slow drying, while very rough paper can wear down a nib.</p>\\n<figure><img alt=\\\"B5 thread-sewn notebook with cream 80 gsm paper\\\" data-media-id=\\\"journal-inline-cam-nang-chon-but-viet-cho-tung-nhu-cau-30\\\" src=\\\"bibi-media:journal-inline-cam-nang-chon-but-viet-cho-tung-nhu-cau-30\\\">\\n<figcaption>Cream 80 gsm paper—a comfortable balance for gel pens and ballpoints.</figcaption>\\n</figure>\\n<h2>5. Caring for your pens</h2>\\n<h3>5.1. Gel pens and ballpoints</h3>\\n<p>Store them horizontally or with the tip pointing down. If the ink stops flowing, draw a few circles on scrap paper or gently dip the tip in warm water.</p>\\n<h3>5.2. Fountain pens</h3>\\n<p>Rinse the nib with clean water every four to six weeks, and do not let ink dry in the feed. Before a long break, empty and clean the pen before putting it away.</p>\\n<h2>6. A small pen kit for your budget</h2>\\n<p>Under 100,000 VND: a black 0.5 mm gel pen and a pastel highlighter. Around 250,000 VND: add a five-color vintage gel set and a 0.3 mm fineliner. Above 500,000 VND: include a fine-nib fountain pen, a bottle of ink, and a notebook with 100 gsm paper.</p>\\n<p>If you can, try a pen on paper before buying it. No specification can quite describe how it feels in your hand—and that is part of the pleasure of finding your pen.</p>\\n<figure><img alt=\\\"\\\" data-media-id=\\\"91480ba0-c8b9-4587-82d8-bc0f31894b3d\\\" src=\\\"bibi-media:91480ba0-c8b9-4587-82d8-bc0f31894b3d\\\"></figure>\\n<p>&nbsp;</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "chon-so-tay-theo-muc-dich-su-dung",
+      "sourceSha256": "06bce2e421c2718bf644b3979e3ccbeb2d3fd199f26e52ed5b77bc8edb4ecc95",
+      "fields": {
+        "titleEn": "Choosing a Notebook for Studying, Work, or Journaling",
+        "excerptEn": "Ruled pages for work notes, dot grids for bullet journaling, graph paper for technical drawing—find the page layout that fits the way you write.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>Before buying a new notebook, ask what place it will have in your day. Two notebooks may share the same B5 size, yet ruled, graph, and dot-grid pages lend themselves to very different habits.</p><h2>Ruled notebooks</h2><p>A practical choice for meeting notes, lectures, and letters. An 8 mm line spacing is a comfortable standard for Vietnamese handwriting.</p><h2>Dot-grid notebooks</h2><p>A favorite for bullet journaling: faint dots guide your layouts without competing with your words or drawings.</p><p>If you are still finding your style, start with a B5 ruled notebook with 80 gsm paper. It is a dependable, durable, and easy-to-use choice for everyday needs.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "goi-qua-handmade-y-nghia-ngay-khai-giang",
+      "sourceSha256": "567547b6ecbe2bced6714681221f358ae554ad16957eae70956411d33f2a68cc",
+      "fields": {
+        "titleEn": "Thoughtful Handmade Gift Wrapping for the First Day of School",
+        "excerptEn": "A lovely set of notebooks, a first fountain pen, and a handwritten card—wrapping a back-to-school gift yourself makes it feel all the more personal.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>A gift for khai giảng, Vietnam's school opening day each September, does not have to be expensive. Chosen with care and wrapped by hand, it can become a memory worth far more than its price.</p><h2>Choose what goes inside</h2><p>Gather two or three cream-paper notebooks, a beginner-friendly fine-nib fountain pen, and a set of notebook-label stickers so children can make their schoolbooks their own.</p><h2>Wrap it and write a card</h2><p>Use plain wrapping paper, add a strip of washi tape, and tuck in a small card with a few handwritten wishes for the school year ahead. The giver's handwriting is the most precious part of the gift.</p><p>A little tip: attach a small A5 notebook as an invitation to write. That way, the gift can keep growing throughout the school year.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "huong-dan-toan-tap-scrapbook-cho-nguoi-moi",
+      "sourceSha256": "8ebc22799586bf5394e67a0303cb04258df0eecd06d6d3f302573e2f03a454d9",
+      "fields": {
+        "titleEn": "A Complete Beginner's Guide to Scrapbooking",
+        "excerptEn": "From basic tools and paper choices to page layouts, color palettes, and album care, here is what you need to begin telling your stories through scrapbooking.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>Scrapbooking is the art of keeping memories through photographs, paper, handwriting, and small decorative details. Unlike photos stored on a phone, a scrapbook lets you touch a memory: a fold in the paper, a trail of ink, an old movie ticket tucked at an angle into a corner. This guide takes you from gathering your tools to finishing and caring for your album.</p><h2>1. What scrapbooking is, and why begin</h2><p>Scrapbooking traces its roots to 15th-century Europe, when people pasted newspaper clippings, poems, and engravings into personal notebooks. Today, it brings photography, design, and writing together in one creative practice. The loveliest part is that you do not have to be especially crafty. A notebook, a few photos, and a story you want to tell are enough.</p><h3>1.1. A little space for your well-being</h3><p>Cutting, pasting, and arranging by hand can draw the mind into a gentle focus, much like a moving meditation. Many people say that spending 30 minutes scrapbooking each week helps them feel less overwhelmed and sleep better.</p><h3>1.2. A scrapbook as a gift</h3><p>A handmade album carries a kind of affection no store-bought gift can quite match. Make one for a wedding anniversary, a close friend moving away, or a baby's first year.</p><h2>2. A basic toolkit</h2><p>There is no need to buy everything at once. The list below is in order of priority: begin with the first three items, then add more as you find your rhythm.</p><h3>2.1. An album or base notebook</h3><p>A 21 × 21 cm square format offers a useful balance: enough room to arrange a page, yet easy to put away. For something larger, a landscape A4 album suits scenic photos. Choose base paper of at least 200 gsm to help it stay flat under photographs and glue.</p><figure><img data-media-id=\\\"journal-inline-huong-dan-toan-tap-scrapbook-cho-nguoi-moi-11\\\" alt=\\\"A5 photo scrapbook with art paper\\\" src=\\\"bibi-media:journal-inline-huong-dan-toan-tap-scrapbook-cho-nguoi-moi-11\\\"><figcaption>An A5 photo scrapbook with 250 gsm art paper—a welcoming place to begin.</figcaption></figure><h3>2.2. Glue and adhesive tape</h3><p>Use a glue stick for thin paper, a double-sided tape roller for printed photos, and double-sided foam pads for raised details. Avoid water-based PVA glue on photographs, as the moisture can make them ripple.</p><h3>2.3. Scissors, a craft knife, and a ruler</h3><p>Small, pointed scissors help with fine details; a craft knife and cutting mat make long, straight cuts easier. A metal ruler is preferable to a plastic one because the blade will not cut into its edge.</p><h3>2.4. Pens and decorative touches</h3><p>Use a black 0.5 mm gel pen for captions, a fineliner for headings, washi tape to cover edges and create frames, and stickers or paper stamps for small gaps. Keep your palette to three or four colors so the page feels calm rather than crowded.</p><blockquote>Before buying another tool, explore what you already have. Creativity often grows from working within limits.</blockquote><h2>3. Choosing and preparing photographs</h2><p>A beautiful scrapbook page often needs only one to three photos. Choose images that tell a story, rather than simply the most technically perfect ones: a hand wrapped around a coffee cup, a street corner in the late afternoon, a sudden burst of laughter.</p><h3>3.1. Useful print sizes</h3><p>Photos measuring 9 × 13 cm are easy to arrange. Small 5.4 × 8.6 cm Polaroid-style prints work well in little strips. For a main image, try a 13 × 18 cm print placed slightly off-center to draw the eye.</p><figure><img data-media-id=\\\"journal-inline-huong-dan-toan-tap-scrapbook-cho-nguoi-moi-23\\\" alt=\\\"Custom-printed Polaroid-style photo set\\\" src=\\\"bibi-media:journal-inline-huong-dan-toan-tap-scrapbook-cho-nguoi-moi-23\\\"><figcaption>Small Polaroid-style photos are wonderfully flexible in a multi-photo layout.</figcaption></figure><h3>3.2. Editing before printing</h3><p>Slightly lower saturation and a little added warmth can help photos sit comfortably against cream paper. If your album brings together pictures taken at different times, use one color preset to give them a shared feel.</p><h2>4. Finding a page layout</h2><p>Layout makes the difference between a page that feels considered and one that feels cluttered. These four principles will carry you through most pages.</p><h3>4.1. Work with odd numbers</h3><p>Groups of one, three, or five elements tend to feel more natural than even-numbered groups. Try one large photo, three small stickers, and a single caption.</p><h3>4.2. Make friends with white space</h3><p>Leave a margin of at least 1.5 cm around the page, and resist filling every gap. Empty space gives the eye somewhere to rest and helps the main photograph stand out.</p><h3>4.3. Give the eye a path</h3><p>Arrange photos along a diagonal or in a Z shape to lead the viewer across the page. A diagonal strip of washi tape is a simple way to create that movement.</p><h3>4.4. Create a hierarchy</h3><p>Give each page one main heading, a line or two for the date and place, and a short caption. Let the lettering get smaller as the information becomes less prominent.</p><h2>5. A color palette in the spirit of BiBi Studio</h2><p>Ivory, warm beige, sage green, and terracotta are easy companions and gentle on the eye. Try an ivory background, beige supporting paper, terracotta accents over about 10% of the page, and sage green for the next-largest areas of color.</p><h3>5.1. Three approachable color combinations</h3><p>Monochromatic: explore lighter and darker shades of one color. Analogous: choose three neighboring colors on the color wheel. A contrasting accent: pair a neutral base with just one accent color. The third approach is a good place to start.</p><h2>6. Writing the story</h2><p>Years from now, the words may be the part that moves you most. Rather than writing only “Đà Lạt 2026,” tell the story of how you felt, what the weather was like, or the words someone said that have stayed with you.</p><h3>6.1. Three prompts to get you started</h3><p>“What I most want to remember about this day is…” “If I were telling this story to myself ten years from now, I would say…” “The small detail no photograph could capture is…”</p><h2>7. Finishing and caring for your album</h2><p>Once everything is glued in place, press the album under a heavy object for about an hour so the adhesive dries flat. Store it somewhere dry, out of direct sunlight: UV light can fade ink and yellow paper. For a thick album, a fabric elastic band or a dedicated box can help it keep its shape.</p><h3>7.1. A rhythm you can keep</h3><p>Instead of trying to finish everything in one sitting, set aside 45 minutes each week. Complete one page at a time. After three months, you will have a 12-page album without the pressure of a marathon session.</p><p>There is no right or wrong way to scrapbook. Your first page may be a little crooked and the glue may show, but those are the traces of a real pair of hands. Begin with one photograph you love. The rest will follow.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "thiep-hoa-giay-xoan-moi-tam-thiep-la-mot-cau-chuyen-duoc-lam-bang-tay",
+      "sourceSha256": "41f4b581d2d644fadd340bc1bfda1ddd3e88008ed34bd492ff47437e337e4534",
+      "fields": {
+        "titleEn": "Paper-Quilled Flower Cards: Every Card Tells a Handmade Story",
+        "excerptEn": "Some wishes take only a few lines to write.\nBut some feelings call for a more personal way of being shared.\nPaper-quilled flower cards begin with slender strips of paper, carefully rolled, shaped, and arranged by hand into petals, leaves, and delicate details.\nWith patience and skill, these simple materials become a small gift with a beauty all its own.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<h2>WHAT MAKES A PAPER-QUILLED FLOWER CARD SPECIAL</h2>\\n<p><strong>Made entirely by hand</strong></p>\\n<p>Each strip of paper is rolled and shaped by hand. Even the smallest detail takes patience and care, bringing every part together in harmony.</p>\\n<p><strong>A character of its own</strong></p>\\n<p>Colors, flowers, arrangements, and wording can all be adapted to suit the person and the occasion.</p>\\n<p><strong>A place for your own words</strong></p>\\n<p>More than a beautiful card, it can carry a name, a wish, or a message meant only for its recipient.</p>\\n<p><strong>For so many occasions</strong></p>\\n<p>Birthdays, anniversaries, Valentine's Day, Teachers' Day, Women's Day, a thank-you, a celebration—or simply a little gift for someone you love.</p>\\n<hr>\\n<h2>MORE THAN JUST A CARD</h2>\\n<p>A gift can make us happy for a moment.</p>\\n<p>But a handmade card, bearing our name and a few heartfelt words, can become <strong>a keepsake we hold on to for years</strong>.</p>\\n<p>The value of a paper-quilled flower card is not in how elaborate or expensive it is.</p>\\n<p>It lies in <strong>the time, care, and affection tucked into every small detail</strong>.</p>\\n<hr>\\n<h3>Each curl of paper becomes a petal.</h3>\\n<h3>Each petal helps make a gift.</h3>\\n<h3>And every card carries a story of its own.</h3>\\n<hr>\\n<h2>SEND A LITTLE LOVE IN YOUR OWN WAY</h2>\\n<p>Choose the colors, flowers, wishes, and design to create a card for someone special.</p>\\n<p><strong>Handmade paper-quilled flower cards</strong></p>\\n<p>Small in size.<br>Heartfelt in their words.<br><strong>Special because they were made for one person alone.</strong></p>\\n<figure><img alt=\\\"Paper-quilled flower card — Christmas\\\" data-media-id=\\\"d12efdd8-2d69-4ab9-959b-5a6d8c31a0d7\\\" src=\\\"bibi-media:d12efdd8-2d69-4ab9-959b-5a6d8c31a0d7\\\">\\n<figcaption>Paper-quilled flower card — Christmas</figcaption>\\n</figure>\\n<p>&nbsp;</p>\"}",
+        "seoTitleEn": "Beautiful, One-of-a-Kind Handmade Paper-Quilled Flower Cards",
+        "seoDescriptionEn": "Delicately crafted paper-quilled flower cards, handmade and personalized on request. For birthdays, anniversaries, congratulations, and gifts for someone you love."
+      }
+    },
+    {
+      "slug": "thiet-lap-goc-hoc-tap-truyen-cam-hung",
+      "sourceSha256": "98ce3f4f4073931f133ee9e596980213e8bd5eb42aea8cc747d1548380cea599",
+      "fields": {
+        "titleEn": "Create an Inspiring Study Corner in 7 Steps",
+        "excerptEn": "A tidy, well-lit desk that suits your style can make it easier to sit down and study every day. Here is a detailed guide to lighting, organization, and storage for your stationery.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>Your surroundings have a direct effect on your ability to focus. A well-planned study corner can help you settle in sooner and work longer with less fatigue. These seven steps can be finished in an afternoon.</p><h2>Step 1. Find your spot</h2><p>If you are right-handed, a window on your left helps keep your writing hand from casting a shadow across the page. Avoid sitting with your back to the doorway, where a sense of unease can make it harder to concentrate.</p><h3>1.1. When space is small</h3><p>A desk 80 cm wide can be enough. Think vertically: wall shelves above the desk free up the surface without taking up floor space.</p><h2>Step 2. Bring in the light</h2><p>Combine three layers of light: general room lighting, a desk lamp aimed at your writing area, and a small warm light to soften the contrast. A color temperature of 4000 K strikes a balance between alertness and comfort.</p><h2>Step 3. Clear the surface</h2><p>Take everything off, wipe the desk, and return only the things you use every day. A useful rule: if you have not touched it in the past week, it probably does not belong on the desktop.</p><blockquote>An open desk is an invitation to begin. A crowded one is a reminder of things left unfinished.</blockquote><h2>Step 4. Give your stationery a home</h2><h3>4.1. Sort by how often you use it</h3><p>First level, on the desk: your current pens, notebook, and lamp. Second level, in the top drawer: washi tape, stickers, scissors, and glue. Third level, in storage boxes: spare paper, unopened pens, and older albums.</p><h3>4.2. Keep your pen cup useful</h3><p>Limit a pen cup to eight or ten pens. More than that can mean time spent searching—and reaching for the one that has run dry. Once a month, test them all and remove any that no longer write.</p><figure><img data-media-id=\\\"journal-inline-thiet-lap-goc-hoc-tap-truyen-cam-hung-15\\\" alt=\\\"Vintage-style handmade gift box\\\" src=\\\"bibi-media:journal-inline-thiet-lap-goc-hoc-tap-truyen-cam-hung-15\\\"><figcaption>Small paper boxes keep loose accessories together in a drawer.</figcaption></figure><h2>Step 5. Decorate with a light touch</h2><p>Choose no more than three accents: a small plant, a framed photo or postcard, and something that means a little to you. Too many decorations can turn a study corner into a display shelf.</p><h3>5.1. An inspiration board</h3><p>A felt pinboard or a string of photo clips above the desk lets you change things each month: a few goals, a movie ticket, a quotation that stays with you.</p><h2>Step 6. Make a small beginning ritual</h2><p>Before studying, take two minutes to pour some water, turn on the lamp, open your notebook, and write down three things to do. Your mind can begin to connect this familiar sequence with a time for focus.</p><h3>6.1. The 25/5 rhythm</h3><p>Study for 25 minutes and rest for five. After four rounds, take a longer 20-minute break. Note the rounds you complete each day in your notebook to follow your progress.</p><h2>Step 7. A weekly reset</h2><p>At the end of the week, take ten minutes to put things back, clear away scrap paper, wipe the desk, and prepare your notebook for the week ahead. It is a small step, but it makes the difference between a desk that stays tidy and one that does not.</p><p>A good study corner does not have to cost much. It only needs enough light, a little order, and something of you—so that each time you sit down, you feel you are in the right place.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    },
+    {
+      "slug": "y-tuong-trang-tri-bullet-journal-thang-9",
+      "sourceSha256": "4c813b4c7a83ab42ecb767b217f28a0708017f5ce057618fafbe63dba1fbde5a",
+      "fields": {
+        "titleEn": "5 Bullet Journal Decorating Ideas for September",
+        "excerptEn": "From an umbrella-shaped habit tracker to an earth-toned goals page, find gentle fall layouts to bring to life with washi tape and highlighters.",
+        "contentEn": "{\"format\":\"html-v1\",\"html\":\"<p>September brings to mind cool mornings, a light jacket, and the start of a new school year. Let a little of that feeling find its way onto your bullet journal pages.</p><h2>1. An earth-toned overview page</h2><p>Choose three colors, such as brown, beige, and moss green. Fill the date boxes with pastel highlighters and use leaf-patterned washi tape to frame the page.</p><h2>2. An umbrella habit tracker</h2><p>Draw 30 little umbrellas, one for each day of the month. Color one in whenever you complete your habit. By the end of September, you will have a whole garden of colorful umbrellas.</p><p>Leave a little corner for the music and books keeping you company this month. These small lists are a joy to revisit at the end of the year.</p>\"}",
+        "seoTitleEn": "",
+        "seoDescriptionEn": ""
+      }
+    }
+  ],
+  "categories": [
+    {
+      "slug": "cam-hung",
+      "sourceSha256": "95a587892e64154a1f55b8a2b5cfbbc438c2aa87ac7f2a3f1c7eb3d46fa08714",
+      "fields": {
+        "nameEn": "Inspiration"
+      }
+    },
+    {
+      "slug": "cam-nang",
+      "sourceSha256": "90558806d69989f804e8d3947ebf84a62b941b7dffb94ea9150df57e605d81ad",
+      "fields": {
+        "nameEn": "Guides"
+      }
+    },
+    {
+      "slug": "huong-dan",
+      "sourceSha256": "bcd08ed1778f827d6700770e653c1dc78760adf7f0596349651b4190a5a692f1",
+      "fields": {
+        "nameEn": "How-to"
+      }
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import * as model from "../../backend/src/seo/model";
 import { localePublication, site } from "@/platform/site";
 
 describe("foundation snapshot message projection", () => {
-  it("never advertises blog readiness or placeholder-only static SEO fields", () => {
+  it("records raw blog metadata readiness and rejects placeholder-only static SEO fields", () => {
     const configured = {
       ...site,
       defaultLocale: "vi",
@@ -12,7 +12,12 @@ describe("foundation snapshot message projection", () => {
       seo: { ...site.seo, indexableLocales: ["vi", "en"] },
     };
     for (const value of ["", " \n", "{siteName}", "{siteName} — {siteShortName}"]) {
-      for (const field of ["about.title", "about.description"]) {
+      for (const field of [
+        "about.title",
+        "about.description",
+        "blog.metaTitle",
+        "blog.metaDescription",
+      ]) {
         const raw = {
           "about.title": "Our story",
           "about.description": "About our work",
@@ -21,8 +26,9 @@ describe("foundation snapshot message projection", () => {
           [field]: value,
         };
         const facts = localePublicationFor(configured, { en: raw }, model.STATIC_SEO_KEYS);
-        expect(facts.readyStaticPaths.en).not.toContain("/about");
-        expect(facts.readyStaticPaths.en).not.toContain("/blog");
+        expect(facts.readyStaticPaths.en).not.toContain(
+          field.startsWith("blog.") ? "/blog" : "/about",
+        );
       }
     }
     const raw = {
@@ -33,7 +39,7 @@ describe("foundation snapshot message projection", () => {
     };
     expect(
       localePublicationFor(configured, { en: raw }, model.STATIC_SEO_KEYS).readyStaticPaths.en,
-    ).toEqual(["/about"]);
+    ).toEqual(["/blog", "/about"]);
   });
   it("shares the static SEO key map and exports only locale publication facts", () => {
     expect(model.STATIC_SEO_KEYS["/about"]).toEqual(["about.title", "about.description"]);

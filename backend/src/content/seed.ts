@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { attributesFromLegacy } from "./legacy-attributes";
+import { validateEnglishContent, type EnglishContentData } from "./english-data";
+import { backfillEnglishContentWithReport, type EnglishBackfillReport } from "./english-backfill";
+export { previewEnglishContent } from "./english-backfill";
 
 /** `{ "<locale>": { name, plural?, tagline?, intro? } }` */
 export type SeedTranslations = Record<string, Record<string, string>>;
@@ -175,7 +178,24 @@ async function backfillCatalogue(c: PoolConnection, data: ContentSeedData): Prom
  * when `posts` is empty; product types only when there are none; then the catalogue
  * backfill. Returns the number of rows written.
  */
-export async function seedContent(pool: Pool, data: ContentSeedData): Promise<number> {
+export async function seedContent(
+  pool: Pool,
+  data: ContentSeedData,
+  english?: EnglishContentData,
+): Promise<number> {
+  return (await seedContentWithReport(pool, data, english)).inserted;
+}
+
+export async function seedContentWithReport(
+  pool: Pool,
+  data: ContentSeedData,
+  english?: EnglishContentData,
+): Promise<{ inserted: number; english: EnglishBackfillReport }> {
+  const payload = validateEnglishContent(
+    english === undefined
+      ? { schema: 1, products: [], posts: [], categories: [] }
+      : structuredClone(english),
+  );
   const c = await pool.getConnection();
   try {
     await c.beginTransaction();
@@ -184,8 +204,10 @@ export async function seedContent(pool: Pool, data: ContentSeedData): Promise<nu
     const [[{ n }]] = await c.query<RowDataPacket[]>("SELECT COUNT(*) n FROM posts");
     if (n > 0) {
       inserted += await backfillCatalogue(c, data);
+      const report = await backfillEnglishContentWithReport(c, payload);
+      inserted += Object.values(report).reduce((n, count) => n + count.applied, 0);
       await c.commit();
-      return inserted;
+      return { inserted, english: report };
     }
     await c.execute(
       `INSERT INTO users (id,username,display_name,password_hash,active,is_master,deleted_at)
@@ -282,8 +304,10 @@ export async function seedContent(pool: Pool, data: ContentSeedData): Promise<nu
       );
       inserted++;
     }
+    const report = await backfillEnglishContentWithReport(c, payload);
+    inserted += Object.values(report).reduce((n, count) => n + count.applied, 0);
     await c.commit();
-    return inserted;
+    return { inserted, english: report };
   } catch (error) {
     await c.rollback();
     throw error;

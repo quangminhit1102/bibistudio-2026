@@ -40,8 +40,6 @@ it.each([
   "/admin",
   "/admin/login",
   "/api/public/products",
-  "/blog",
-  "/blog/story?page=2#x",
   "/assets/main.js",
   "/unknown",
   "/about/x",
@@ -112,6 +110,143 @@ function run(overrides: Partial<Parameters<typeof prepareLocaleVisit>[1]> = {}) 
   );
   return { events, replace, counterpart, promise };
 }
+it.each(["/blog", "/blog/ready?a=1&a=2#part"])(
+  "detects ready blog counterpart %s dynamically, never from static metadata",
+  async (path) => {
+    const state = run({
+      path,
+      publication: { indexableLocales: ["fr"], readyStaticPaths: { de: ["/blog"] } },
+    });
+    expect(await state.promise).toBe(true);
+    expect(state.counterpart).toHaveBeenCalledWith(path, "de");
+    expect(state.replace).toHaveBeenCalledWith("/de" + path);
+    expect(localStorage.getItem("site.locale.preference")).toBe("de");
+  },
+);
+it.each(["/blog", "/blog/partial"])(
+  "does not use static readiness for an unready %s",
+  async (path) => {
+    const state = run({
+      path,
+      publication: { indexableLocales: ["fr"], readyStaticPaths: { de: ["/blog"] } },
+      counterpart: async () => ({ exists: true, ready: false }),
+    });
+    expect(await state.promise).toBe(false);
+    expect(localStorage.getItem("site.locale.preference")).toBeNull();
+    expect(state.replace).not.toHaveBeenCalled();
+  },
+);
+it("preserves raw blog suffixes/basepath and separates negative cache from later ready pages and sessions", async () => {
+  const unavailable = vi.fn(async () => ({ exists: true, ready: false }));
+  expect(
+    await run({
+      path: "/base/blog/partial?a=1&a=2#part",
+      basepath: "/base",
+      counterpart: unavailable,
+    }).promise,
+  ).toBe(false);
+  const retry = run({ path: "/base/blog/partial?other#part", basepath: "/base" });
+  expect(await retry.promise).toBe(false);
+  expect(retry.counterpart).not.toHaveBeenCalled();
+  const ready = run({ path: "/base/blog/ready?a=1&a=2#part", basepath: "/base" });
+  expect(await ready.promise).toBe(true);
+  expect(ready.replace).toHaveBeenCalledWith("/base/de/blog/ready?a=1&a=2#part");
+  localStorage.clear();
+  const otherBase = run({ path: "/other/blog/partial", basepath: "/other" });
+  expect(await otherBase.promise).toBe(true);
+  localStorage.clear();
+  const anotherLocale = vi.fn(async () => ({ exists: true, ready: true }));
+  expect(
+    await prepareLocaleVisit(
+      { ...config, locales: ["fr", "de", "en"] },
+      {
+        ...input,
+        languages: ["en-US"],
+        path: "/base/blog/partial",
+        basepath: "/base",
+        counterpart: anotherLocale,
+        replace: vi.fn(),
+      },
+    ),
+  ).toBe(true);
+  expect(anotherLocale).toHaveBeenCalledWith("/blog/partial", "en");
+  localStorage.clear();
+  sessionStorage.clear();
+  expect(await run({ path: "/base/blog/partial", basepath: "/base" }).promise).toBe(true);
+});
+it("honors an explicit choice before and during a blog lookup", async () => {
+  localStorage.setItem("site.locale.preference", "fr");
+  const before = run({ path: "/blog/ready" });
+  expect(await before.promise).toBe(false);
+  expect(before.counterpart).not.toHaveBeenCalled();
+  localStorage.clear();
+  const during = run({
+    path: "/blog/ready",
+    counterpart: async () => {
+      localStorage.setItem("site.locale.preference", "fr");
+      return { exists: true, ready: true };
+    },
+  });
+  expect(await during.promise).toBe(false);
+  expect(localStorage.getItem("site.locale.preference")).toBe("fr");
+});
+it.each([
+  ["en-US", true, "en"],
+  ["vi-VN", false, "vi"],
+] as const)(
+  "handles a %s first visit to a ready article",
+  async (language, redirected, preference) => {
+    const replace = vi.fn();
+    const counterpart = vi.fn(async () => ({ exists: true, ready: true }));
+    expect(
+      await prepareLocaleVisit(
+        {
+          ...config,
+          defaultLocale: "vi",
+          locales: ["vi", "en"],
+          i18n: { autoDetect: { enabled: true, fallbackLocale: "en" } },
+        },
+        { ...input, languages: [language], path: "/blog/ready?a=1&a=2#part", counterpart, replace },
+      ),
+    ).toBe(redirected);
+    expect(localStorage.getItem("site.locale.preference")).toBe(preference);
+    if (redirected) expect(replace).toHaveBeenCalledWith("/en/blog/ready?a=1&a=2#part");
+    else expect(counterpart).not.toHaveBeenCalled();
+  },
+);
+it.each([null, { exists: true, ready: "yes" }, { exists: "yes", ready: true }])(
+  "does not redirect for malformed readiness %j",
+  async (value) => {
+    const state = run({ path: "/blog/story", counterpart: async () => value as never });
+    expect(await state.promise).toBe(false);
+    expect(state.replace).not.toHaveBeenCalled();
+    expect(localStorage.getItem("site.locale.preference")).toBeNull();
+  },
+);
+it("bounds blog readiness and does not follow a late answer", async () => {
+  vi.useFakeTimers();
+  try {
+    let finish!: (value: { exists: boolean; ready: boolean }) => void;
+    const state = run({
+      path: "/blog",
+      counterpart: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await state.promise).toBe(false);
+    finish({ exists: true, ready: true });
+    await Promise.resolve();
+    expect(state.replace).not.toHaveBeenCalled();
+    expect(localStorage.getItem("site.locale.preference")).toBeNull();
+    const retry = run({ path: "/blog" });
+    expect(await retry.promise).toBe(false);
+    expect(retry.counterpart).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 it("skips statically unavailable counterparts without a lookup", async () => {
   const state = run({ publication: { indexableLocales: ["fr"], readyStaticPaths: { de: [] } } });
   expect(await state.promise).toBe(false);
@@ -195,8 +330,9 @@ it.each([
   expect(state.events).toEqual(["mount/analytics"]);
   expect(localStorage.getItem("site.locale.preference")).toBeNull();
 });
-it("stays on lookup failure", async () => {
+it.each(["/about", "/blog", "/blog/unready"])("stays on lookup failure for %s", async (path) => {
   const state = run({
+    path,
     counterpart: async () => {
       throw new Error("offline");
     },
@@ -204,7 +340,7 @@ it("stays on lookup failure", async () => {
   expect(await state.promise).toBe(false);
   expect(state.events).toEqual(["mount/analytics"]);
   expect(localStorage.getItem("site.locale.preference")).toBeNull();
-  const retry = run();
+  const retry = run({ path });
   expect(await retry.promise).toBe(false);
   expect(retry.counterpart).not.toHaveBeenCalled();
 });
@@ -224,7 +360,7 @@ it("records a direct non-default arrival even when detection is off", async () =
   expect(replace).not.toHaveBeenCalled();
 });
 it.each(["/de/blog", "/de/blog/story?page=2#body"])(
-  "never records a translated preference from the VI-only blog at %s",
+  "keeps direct prefixed blog arrival preference-neutral at %s",
   async (path) => {
     const state = run({ path });
     expect(await state.promise).toBe(false);
@@ -240,20 +376,23 @@ it("handles a basepath and encoded slug without adding a history entry or double
   await state.promise;
   expect(state.events).toEqual(["replace:/base/de/products/pap%65r?x=%2F#photo"]);
 });
-it("keeps VI renderable without redirecting when storage is blocked", async () => {
-  const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-    throw new Error("blocked");
-  });
-  const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-    throw new Error("blocked");
-  });
-  const state = run();
-  expect(await state.promise).toBe(false);
-  expect(state.replace).not.toHaveBeenCalled();
-  expect(state.events).toEqual(["mount/analytics"]);
-  get.mockRestore();
-  set.mockRestore();
-});
+it.each(["/about", "/blog", "/blog/unready"])(
+  "keeps VI renderable when storage is blocked for %s",
+  async (path) => {
+    const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const state = run({ path });
+    expect(await state.promise).toBe(false);
+    expect(state.replace).not.toHaveBeenCalled();
+    expect(state.events).toEqual(["mount/analytics"]);
+    get.mockRestore();
+    set.mockRestore();
+  },
+);
 it("does not redirect when writes silently fail or cannot be read back", async () => {
   const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {});
   try {

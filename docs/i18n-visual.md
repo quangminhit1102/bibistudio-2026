@@ -24,17 +24,17 @@ browser in the VI baseline harness or change its storage midway through a captur
 Only the isolated i18n E2E human-visit fixtures override `navigator.webdriver`.
 
 `capture --locale en` explicitly selects a configured locale, prefixes the same
-ten routes (including the VI-only blog mirrors), and uses site-owned dictionary
+ten routes (including readiness-gated blog pages), and uses site-owned dictionary
 labels for menu/search/gallery interactions. Omitting it preserves the default
 VI route/state matrix. `localeProvenance.routeLocale` records this selection;
 the browser stays `vi-VN` in a fresh context. English capture is layout evidence,
 not a VI pixel comparison or approval of blog translation/publication.
 
-The approved Task 14 transport declaration is `docs/i18n-transport-assets.json`.
+The owner-approved content Task 11 transport declaration is `docs/i18n-transport-assets.json`.
 Pass `compare --approved-pr3 true --pr3-publication published
 --transport-declaration docs/i18n-transport-assets.json` along with the original
 capture/identity/error-control arguments. Its canonical digest is pinned in the
-comparator: it authorizes only the observed original-main and `d54cc8f` producer
+comparator: it authorizes only the observed original-main and `eb9142769c2715f627f4dae205f7be745198e624` producer
 pair, not future builds. Both release and Vite manifests, source SHAs and every
 referenced producer file are verified before comparison. Full raw transport-tag
 sequences (after exact origin-to-path replacement only) must match each declared
@@ -43,6 +43,50 @@ tags, unrelated renames, altered attributes/order or producer bytes fail closed.
 Metadata nodes, publication clusters, response, DOM, geometry, pixel and selector
 rules are unchanged. Do not regenerate this declaration to bless another build;
 any new producer pair requires explicit review and approval.
+
+## Bilingual journal acceptance (content plan Tasks 1–10)
+
+The numbered PR3 milestones above are historical, not the current content-plan
+task numbers. Eligible posts now render EN at `/en/blog/<slug>` with EN canonical,
+Article language and reciprocal VI/EN/x-default head and sitemap alternates.
+Readiness requires meaningful raw EN title/body; fallback-filled text never qualifies.
+`seo.indexableLocales` still gates discovery. `/en/blog` and its paginated heads are
+eligible once any live/published post is ready. An unready article keeps VI content,
+VI canonical and noindex at its EN mirror, with no EN alternate or sitemap entry.
+Lists include it with "In Vietnamese"; category names remain route-locale chrome.
+`html[lang]` follows the route; only VI fallback cards and the complete fallback
+article wrapper under `/en` need explicit `lang="vi"`. Matching languages inherit.
+Internal article links preserve the active route locale, even to fallback articles.
+
+Client-only first visits use exact-post readiness or global list readiness before
+redirecting a non-VI browser. Existing preference, bot/admin exclusion, storage
+write/read-back and timeout rules remain authoritative. Direct prefixed arrivals
+are preference-neutral. Unavailable lookups stay VI; a session-negative result
+requires a fresh session to retry. Explicit switching is not automatic detection.
+
+Run the manual cross-surface gate with `node scripts/check.mjs e2e i18n`:
+authenticated EN save → public list/detail/head → sitemap/detection, legacy API
+fallback, and explicit EN clear → fallback/noindex and sitemap expiry. The blank
+artifact must have an empty generated translation payload, an isolated empty DB,
+no brand copy, no EN resource requests/redirect or stored preference. Run
+`node scripts/check.mjs blank-site` separately; no optional translation file becomes
+required. Neither command substitutes for the immutable VI pixel/DOM gate.
+
+**Content-plan Task 11 transport approval is producer-bound.** The owner reviewed
+the 27-row transport reapproval list relative to the previously approved `a300ab5`
+producer and approved the packaged `eb9142769c2715f627f4dae205f7be745198e624`
+producer, release manifest SHA-256 `f7dde8dcceaa14d30277b477b351c1eb75e45039d7a080c837611fa8f18d58ac`
+and Vite manifest SHA-256 `8b506684f6386565af69ddf1774d4456d5d2ee74dd3e29440fda4294cb859df8`.
+The reapproval changes only exact JS filename/file-hash bindings: no tag additions
+or removals, non-filename attribute changes, reordering or stylesheet changes;
+common files remain byte-identical.
+The approval commit does not rebuild or replace that producer. Future source/build
+pairs require fresh explicit approval; keep all negative
+mutation tests. Do not edit frozen VI DOM/PNG/geometry fixtures or relax comparators.
+The translation table is informational, not a merge gate: Minh delegated merge
+authority on 2026-12-03 21:32 (“tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”).
+This is not a claim of copy review or deployment approval; ask Minh before deploying.
+Functional or visual evidence does not replace that confirmation.
 
 ## PR 2 final acceptance
 

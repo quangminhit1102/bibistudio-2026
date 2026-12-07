@@ -35,6 +35,7 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
     "003_content_catalogue.sql",
     "004_customers_inventory.sql",
     "005_product_seo_en.sql",
+    "006_blog_en.sql",
   ]);
   assert.equal(manifest.content.requiredMin, 8);
   assert.equal(manifest.content.compatibleMax, 8);
@@ -379,6 +380,7 @@ async function fiveFileFixture(t) {
   await cp(resolve("backend/content-migrations"), join(dir, "backend/content-migrations"), {
     recursive: true,
   });
+  await rm(join(dir, "backend/content-migrations/006_blog_en.sql"), { force: true });
   const content = await metadata.createContentMetadata(join(dir, "backend"));
   assert.equal(Object.keys(content.migrationChecksums).length, 5);
   return { dir, manifest: { content } };
@@ -425,17 +427,35 @@ test("fifth metadata pins the real asset and rejects gaps, wrong names, future f
   );
 });
 
-test("fifth release still requires paired backup and verifies migration before seeding", async (t) => {
-  const f = await fiveFileFixture(t);
+test("sixth release still requires paired backup and verifies migration before seeding", async (t) => {
+  const f = await sixFileFixture(t);
   const checksums = f.manifest.content.migrationChecksums;
   const oldChecksums = { ...checksums };
-  delete oldChecksums["005_product_seo_en.sql"];
+  delete oldChecksums["006_blog_en.sql"];
   const calls = [];
   let complete = false;
   let verified = false;
   const run = async (_config, dir, action) => {
     assert.equal(dir, f.dir);
     calls.push(action);
+    if (action === "content-seed")
+      return {
+        ok: true,
+        inserted: 0,
+        english: Object.fromEntries(
+          ["products", "posts", "categories"].map((key) => [
+            key,
+            {
+              applied: 0,
+              alreadyFilled: 0,
+              skippedForDrift: 0,
+              driftSlugs: [],
+              notFound: 0,
+              notFoundSlugs: [],
+            },
+          ]),
+        ),
+      };
     if (action === "content-migrate") complete = true;
     return {
       state: complete ? "complete" : "dirty",
@@ -458,6 +478,169 @@ test("fifth release still requires paired backup and verifies migration before s
   calls.length = 0;
   await lifecycle.prepareContent({}, null, f, { run, backupReceipt });
   assert.deepEqual(calls, ["content-status", "content-migrate", "content-status", "content-seed"]);
+});
+
+async function sixFileFixture(t) {
+  const dir = await mkdtemp(join(tmpdir(), "bibi-content-six-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await cp(resolve("backend/content-migrations"), join(dir, "backend/content-migrations"), {
+    recursive: true,
+  });
+  const content = await metadata.createContentMetadata(join(dir, "backend"));
+  assert.equal(Object.keys(content.migrationChecksums).length, 6);
+  await writeFile(
+    join(dir, "backend/content-translations.en.json"),
+    JSON.stringify({ schema: 1, products: [], posts: [], categories: [] }),
+  );
+  return { dir, manifest: { content } };
+}
+
+test("006 requires a regular parseable English asset; old releases need none", async (t) => {
+  const f = await sixFileFixture(t);
+  const file = join(f.dir, "backend/content-translations.en.json");
+  await rm(file);
+  await assert.rejects(metadata.verifyContentAssets(join(f.dir, "backend"), f.manifest.content));
+  await writeFile(file, "invalid JSON");
+  await assert.rejects(metadata.verifyContentAssets(join(f.dir, "backend"), f.manifest.content));
+  const old = await fiveFileFixture(t);
+  await metadata.verifyContentAssets(join(old.dir, "backend"), old.manifest.content);
+});
+
+test("content preparation reports exact seed counts and aborts on a failed seed", async (t) => {
+  const f = await sixFileFixture(t);
+  await cp(
+    resolve("backend/content-translations.en.json"),
+    join(f.dir, "backend/content-translations.en.json"),
+  );
+  const count = (applied) => ({
+    applied,
+    alreadyFilled: 0,
+    skippedForDrift: 0,
+    driftSlugs: [],
+    notFound: 0,
+    notFoundSlugs: [],
+  });
+  const english = { products: count(74), posts: count(11), categories: count(3) };
+  const logs = [];
+  const run = async (_c, _dir, action) =>
+    action === "content-seed"
+      ? { ok: true, inserted: 88, english }
+      : {
+          state: "complete",
+          version: 8,
+          migrationChecksums: f.manifest.content.migrationChecksums,
+        };
+  await lifecycle.prepareContent({}, null, f, {
+    backupReceipt,
+    run,
+    log: (value) => logs.push(value),
+  });
+  assert.deepEqual(logs, [{ event: "content-english-backfill", releaseId: undefined, english }]);
+  const payload = JSON.parse(
+    await readFile(join(f.dir, "backend/content-translations.en.json"), "utf8"),
+  );
+  const consumed = Object.fromEntries(
+    Object.entries(payload)
+      .filter(([key]) => key !== "schema")
+      .map(([key, records]) => [
+        key,
+        {
+          ...count(0),
+          alreadyApplied: records.length,
+          alreadyAppliedSlugs: records.map((record) => record.slug),
+        },
+      ]),
+  );
+  await lifecycle.prepareContent({}, null, f, {
+    backupReceipt,
+    run: async (...args) =>
+      args[2] === "content-seed" ? { ok: true, inserted: 0, english: consumed } : run(...args),
+    log: (value) => logs.push(value),
+  });
+  assert.deepEqual(logs.at(-1).english, consumed);
+  for (const invalid of [
+    {},
+    { ...english, products: { ...count(73) } },
+    { ...english, posts: undefined },
+    { ...english, products: { ...count(0), applied: -1 } },
+    { ...english, products: { ...count(0), applied: 0.5 } },
+    { ...english, products: { ...count(0), alreadyFilled: "1" } },
+    { ...english, products: { ...count(0), alreadyApplied: -1 } },
+    { ...english, products: { ...count(0), alreadyApplied: 74, alreadyAppliedSlugs: [] } },
+    {
+      ...english,
+      products: {
+        ...count(0),
+        alreadyApplied: 74,
+        alreadyAppliedSlugs: Array(74).fill("duplicate"),
+      },
+    },
+    { ...english, posts: { ...count(0), skippedForDrift: 1 } },
+    { ...english, categories: { ...count(0), notFoundSlugs: null } },
+  ]) {
+    await assert.rejects(
+      lifecycle.prepareContent({}, null, f, {
+        backupReceipt,
+        run: async (...args) =>
+          args[2] === "content-seed" ? { ok: true, english: invalid } : run(...args),
+        log() {
+          throw Error("invalid report logged");
+        },
+      }),
+      /English content seed report/,
+    );
+  }
+  await assert.rejects(
+    lifecycle.prepareContent({}, null, f, {
+      backupReceipt,
+      run: async (...args) => {
+        if (args[2] === "content-seed") throw Error("invalid payload");
+        return run(...args);
+      },
+    }),
+    /invalid payload/,
+  );
+});
+
+test("sixth metadata accepts old contiguous prefixes but rejects gaps, names and changed bytes", async (t) => {
+  const f = await sixFileFixture(t);
+  const actual = f.manifest.content;
+  await metadata.verifyContentAssets(join(f.dir, "backend"), actual);
+  const entries = Object.entries(actual.migrationChecksums);
+  for (let n = 1; n <= 6; n++)
+    assert.doesNotThrow(() =>
+      metadata.validateContentMetadata({
+        ...actual,
+        migrationChecksums: Object.fromEntries(entries.slice(0, n)),
+      }),
+    );
+  for (const migrationChecksums of [
+    Object.fromEntries(entries.filter(([name]) => name !== "005_product_seo_en.sql")),
+    { ...actual.migrationChecksums, "006_blog_en.sql": "invalid" },
+    { ...actual.migrationChecksums, "007_future.sql": "a".repeat(64) },
+    { ...Object.fromEntries(entries.slice(0, 5)), "006_wrong.sql": "a".repeat(64) },
+  ])
+    assert.throws(() => metadata.validateContentMetadata({ ...actual, migrationChecksums }));
+  const old = { ...actual, migrationChecksums: Object.fromEntries(entries.slice(0, 5)) };
+  assert.doesNotThrow(() =>
+    metadata.checkContentCompatibility(old, {
+      version: 8,
+      state: "complete",
+      migrationChecksums: old.migrationChecksums,
+    }),
+  );
+  assert.throws(() =>
+    metadata.checkContentCompatibility(actual, {
+      version: 8,
+      state: "complete",
+      migrationChecksums: old.migrationChecksums,
+    }),
+  );
+  await writeFile(join(f.dir, "backend/content-migrations/006_blog_en.sql"), "changed");
+  await assert.rejects(
+    metadata.verifyContentAssets(join(f.dir, "backend"), actual),
+    /checksum mismatch/,
+  );
 });
 
 test("content prepare requires backup, migrates, seeds and verifies before activation", async (t) => {

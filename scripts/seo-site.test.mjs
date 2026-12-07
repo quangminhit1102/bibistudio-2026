@@ -24,6 +24,7 @@ test("snapshot variants separate localized display from raw SEO eligibility and 
   assert.deepEqual([...snapshot.localePublication.readyStaticPaths.en].sort(), [
     "/",
     "/about",
+    "/blog",
     "/collections",
     "/contact",
     "/products",
@@ -81,8 +82,10 @@ test("only foundation and locale descriptors extend the unchanged main f629bf6 s
   });
   assert.deepEqual(localeVariants.vi.staticPages, snapshot.staticPages);
   assert.deepEqual(localePublication.indexableLocales, ["vi", "en"]);
+  const { "blog.inVietnamese": fallbackLabel, ...originalMessages } = snapshot.messages;
+  assert.equal(fallbackLabel, "Bằng tiếng Việt");
   assert.equal(
-    JSON.stringify(snapshot, null, 2) + "\n",
+    JSON.stringify({ ...snapshot, messages: originalMessages }, null, 2) + "\n",
     await readFile("site/tests/fixtures/seo-main.json", "utf8"),
   );
   const legacy = JSON.parse(await readFile("site/tests/fixtures/seo-main.json", "utf8"));

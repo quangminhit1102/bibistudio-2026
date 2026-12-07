@@ -66,5 +66,29 @@ export function addI18nLiveFixtures(seed) {
     name: "VI collision product must not win",
     nameEn: "LIVE collision product must not win",
   });
-  return { seed, products, taxonomies };
+  const posts = [
+    {
+      vi: {
+        slug: "ready-english-head",
+        title: "Bài đã dịch",
+        excerpt: "Tóm tắt",
+        content: JSON.stringify({
+          format: "html-v1",
+          html: "<h2>Nội dung</h2><p>Bài tiếng Việt.</p>",
+        }),
+        status: "published",
+      },
+      en: {
+        titleEn: "A translated story",
+        excerptEn: "English summary",
+        contentEn: JSON.stringify({
+          format: "html-v1",
+          html: "<h2>English content</h2><p>A real English story.</p>",
+        }),
+        seoTitleEn: "A translated story",
+        seoDescriptionEn: "English summary",
+      },
+    },
+  ];
+  return { seed, products, taxonomies, posts };
 }

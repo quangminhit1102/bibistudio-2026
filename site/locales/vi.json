@@ -107,6 +107,7 @@
   "blog.viewAll": "Xem tất cả bài viết",
   "blog.toc": "Mục lục",
   "blog.topic": "Chủ đề:",
+  "blog.inVietnamese": "Bằng tiếng Việt",
   "blog.back": "← Quay lại Nhật ký",
   "apiTest.metaTitle": "Kiểm tra API{siteTitleSuffix}",
   "apiTest.unreachable": "Không kết nối được API",

@@ -1,4 +1,8 @@
-import { readRichContent, safeLink } from "@/features/admin/content/rich-content";
+import {
+  readRichContent,
+  safeLink,
+  richContentWithinLimits,
+} from "@/features/admin/content/rich-content";
 
 // Client-side rendering of a blog post's `html-v1` envelope. `readRichContent` unwraps the
 // envelope and sanitizes via DOMPurify (the same sanitize path the admin editor uses). The
@@ -31,6 +35,7 @@ export function slugifyHeading(text: string, index: number): string {
 
 export function renderArticle(raw: string, mapHref?: (href: string) => string): RenderedArticle {
   if (typeof document === "undefined") return { html: "", toc: [] };
+  if (!richContentWithinLimits(raw)) return { html: readRichContent(raw), toc: [] };
   const host = document.implementation.createHTMLDocument("").createElement("div");
   host.innerHTML = readRichContent(raw);
   if (mapHref) {

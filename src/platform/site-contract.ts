@@ -360,6 +360,7 @@ export const foundationMessageKeys = [
   "blog.viewAll",
   "blog.toc",
   "blog.topic",
+  "blog.inVietnamese",
   "blog.back",
   "apiTest.metaTitle",
   "apiTest.unreachable",

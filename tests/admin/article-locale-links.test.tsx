@@ -74,7 +74,7 @@ it("maps article anchors from the active provider without stale links across loc
   );
   expect(body().getByRole("link", { name: "Bài viết" })).toHaveAttribute(
     "href",
-    "/blog?page=2#list",
+    "/en/blog?page=2#list",
   );
   expect(body().getByRole("link", { name: "Ngoài trang" })).toHaveAttribute(
     "href",

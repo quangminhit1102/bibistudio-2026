@@ -27,7 +27,7 @@ const blockTags = new Set([
   "HR",
 ]);
 
-function richFingerprint(raw: unknown): string {
+export function richFingerprint(raw: unknown): string {
   const holder = document.createElement("div");
   holder.innerHTML = readRichContent(typeof raw === "string" ? raw : "");
   for (const [from, to] of [
@@ -78,7 +78,11 @@ function stable(value: unknown): unknown {
     );
   return value;
 }
-export function formFingerprint(kind: "post" | "product", values: FormValues): string {
+export function formFingerprint(
+  kind: "post" | "product",
+  values: FormValues,
+  rich: Partial<Record<"content" | "contentEn" | "description", string>> = {},
+): string {
   const body = kind === "post" ? "content" : "description";
   const date = values.publishAt;
   const publishAt =
@@ -86,9 +90,18 @@ export function formFingerprint(kind: "post" | "product", values: FormValues): s
   return JSON.stringify(
     stable({
       ...values,
-      ...(kind === "post" ? { publishAt } : {}),
+      ...(kind === "post"
+        ? {
+            publishAt,
+            titleEn: values.titleEn ?? "",
+            excerptEn: values.excerptEn ?? "",
+            contentEn: rich.contentEn ?? richFingerprint(values.contentEn),
+            seoTitleEn: values.seoTitleEn ?? "",
+            seoDescriptionEn: values.seoDescriptionEn ?? "",
+          }
+        : {}),
       slug: values.slug ?? "",
-      [body]: richFingerprint(values[body]),
+      [body]: rich[body] ?? richFingerprint(values[body]),
     }),
   );
 }

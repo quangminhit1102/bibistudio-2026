@@ -5,6 +5,55 @@ import { createAuthFixture } from "./helpers/auth.mjs";
 
 const directory = resolve("backend/content-migrations");
 
+test("public English summaries and readiness expose content facts without leaking bodies or scheduled content", async (t) => {
+  const { f, base } = await buildApp(t);
+  const get = (path) => fetch(base + "/api/public" + path);
+  let response = await get("/blog-readiness");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "public, max-age=60");
+  assert.deepEqual(await response.json(), { enContentAvailable: false });
+  const content = JSON.stringify({ format: "html-v1", html: "<p>A story.</p>" });
+  await f.pool.query(
+    "UPDATE posts SET title_en='English',content_en=? WHERE slug IN ('post-draft','post-scheduled')",
+    [content],
+  );
+  assert.deepEqual(await (await get("/blog-readiness")).json(), { enContentAvailable: false });
+  await f.pool.query(
+    "UPDATE posts SET title_en='English',excerpt_en='Summary',content_en=?,seo_title_en='SEO EN',seo_description_en='Description EN' WHERE slug='post-old'",
+    [content],
+  );
+  await f.pool.query("UPDATE content_categories SET name_en='Inspiration' WHERE slug='cam-hung'");
+  assert.deepEqual(await (await get("/blog-readiness")).json(), { enContentAvailable: true });
+  const posts = await (await get("/posts")).json();
+  const summary = posts.find((p) => p.slug === "post-old");
+  assert.equal(summary.title_en, "English");
+  assert.equal(summary.excerpt_en, "Summary");
+  assert.equal(summary.seo_title_en, "SEO EN");
+  assert.equal(summary.seo_description_en, "Description EN");
+  assert.equal(summary.category_name_en, "Inspiration");
+  assert.equal(summary.en_content_available, true);
+  for (const post of posts) assert.equal("content_en" in post, false);
+  assert.equal(posts.find((p) => p.slug === "post-new").en_content_available, false);
+  const detail = await (await get("/posts/post-old")).json();
+  assert.equal(detail.content_en, content);
+  for (const [key, value] of Object.entries(summary)) assert.deepEqual(detail[key], value);
+  const cats = await (await get("/categories?scope=content")).json();
+  assert.equal(cats.find((c) => c.slug === "cam-hung").name_en, "Inspiration");
+  assert.equal((await get("/posts/unknown")).headers.get("cache-control"), "no-store");
+  const query = f.pool.query;
+  t.after(() => {
+    f.pool.query = query;
+  });
+  f.pool.query = function (sql, ...args) {
+    if (String(sql).includes("SELECT p.id,p.title_en,p.content_en"))
+      throw Error("readiness unavailable");
+    return query.call(this, sql, ...args);
+  };
+  response = await get("/blog-readiness");
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
 const seed = {
   posts: [
     {

@@ -7,6 +7,16 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { buildContentSeed, readCatalogueAssets } from "./generate-content-seed.mjs";
 import { isMain, root } from "./runtime.mjs";
+import { validateEnglishContent, englishSourceSha } from "./generate-content-translations.mjs";
+
+const reviewStatus =
+  "informational; Minh delegated merge authority 2026-12-03 21:32; ask before deploy";
+const mergeAuthority = {
+  delegatedBy: "Minh",
+  delegatedAt: "2026-12-03 21:32",
+  instruction: "tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi",
+  deploymentRequiresConfirmation: true,
+};
 
 const inputFiles = [
   "site/locales/vi.json",
@@ -18,6 +28,13 @@ const inputFiles = [
   "backend/content-seed.json",
   "src/data/content-seed.generated.json",
   "scripts/i18n-translation-table.mjs",
+  "site/content-translations.en.json",
+  "site/content-translations.sources.json",
+  "backend/content-translations.en.json",
+  "backend/src/content/english-data.ts",
+  "backend/src/seo/rich-content-readiness.ts",
+  "scripts/generate-content-translations.mjs",
+  "src/features/admin/content/rich-content.ts",
 ];
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const own = (object, key) => Object.hasOwn(object, key);
@@ -73,7 +90,7 @@ function status(vi, en) {
   return vi === en ? "same-as-vi (verify shared name/text)" : "translated (unreviewed)";
 }
 
-export function collectRows({ vi, en, catalogue, site, seed }) {
+export function collectRows({ vi, en, catalogue, site, seed, english, translationSources }) {
   const rows = [];
   const add = (source, key, vi, en, state) => {
     vi = string(vi);
@@ -157,7 +174,46 @@ export function collectRows({ vi, en, catalogue, site, seed }) {
   }
   walk(catalogue, "site/catalogue.config.ts");
   walk(site, "site/site.config.ts");
-  walk(seed, "backend/content-seed.json");
+  const replaced = new Set(english?.products.map((p) => p.slug) ?? []);
+  walk(
+    {
+      ...seed,
+      ...(seed.products ? { products: seed.products.filter((p) => !replaced.has(p.slug)) } : {}),
+    },
+    "backend/content-seed.json",
+  );
+  for (const group of ["products", "posts", "categories"]) {
+    for (const record of english?.[group] ?? []) {
+      const source = translationSources?.[group]?.find((s) => s.slug === record.slug);
+      if (!source) throw new Error(`Missing translation source: ${group}/${record.slug}`);
+      for (const [field, value] of Object.entries(record.fields)) {
+        const base = field.slice(0, -2);
+        const vi = source.fields[`${base}Vi`] ?? source.fields[base];
+        let state;
+        if (["materialEn", "formatEn"].includes(field) && !populated(vi) && !populated(value))
+          state = "factual-unknown";
+        if (["seoTitleEn", "seoDescriptionEn"].includes(field) && !populated(value)) {
+          const from = (
+            field === "seoTitleEn"
+              ? [group === "posts" ? "titleEn" : "nameEn"]
+              : group === "posts"
+                ? ["excerptEn"]
+                : ["descriptionEn", "shortDescriptionEn"]
+          ).find((key) => populated(record.fields[key]));
+          state = from
+            ? `derived-seo (EN: ${from}; raw EN override empty)`
+            : "derived-seo unavailable (missing EN source)";
+        }
+        add(
+          "site/content-translations.en.json",
+          `${group}/${record.slug}/${field}`,
+          vi,
+          value,
+          state,
+        );
+      }
+    }
+  }
   rows.sort((a, b) => compare(a.source, b.source) || compare(a.key, b.key));
   if (new Set(rows.map((row) => `${row.source}:${row.key}`)).size !== rows.length)
     throw new Error("Duplicate review row identity");
@@ -182,9 +238,11 @@ export function renderTable(rows, sourceSha) {
   const markdown = [
     "# VI | EN translation review — Minh",
     "",
-    `Source base SHA: \`${sourceSha}\`. ${rows.length} rows. **Pending Minh review — not approved.**`,
+    `Source base SHA: \`${sourceSha}\`. ${rows.length} rows. **Informational — not a merge gate.**`,
     "",
-    "Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; the derived title suffix/description formatting is not duplicated here. Blog has no seed EN fields and remains VI-only. This export neither proposes backfill nor changes publication eligibility.",
+    `Minh delegated merge authority on ${mergeAuthority.delegatedAt}: “${mergeAuthority.instruction}”. This table is informational and does not gate merge. Delegation is not a claim of copy review or production approval; ask Minh before deploying.`,
+    "",
+    "Raw source values only: empty EN stays empty, never silently replaced by VI. Same-as-VI and shared literals are not assumed to be translations. Factual unknowns are not translation gaps. Empty optional SEO overrides derive from the EN field named in status; derived formatting is not duplicated here. Site-owned content rows pair the proposed English fill with captured live Vietnamese sources, including all 11 complete article bodies and 3 categories. They replace duplicate product seed rows, not the seed files. This export does not write data or enable publication.",
     "",
     "The receipt binds every input and both output digests. Source base SHA records HEAD at generation; file digests identify the exact working-tree inputs, including any uncommitted copy edits. CSV is UTF-8 with BOM, LF row separators and RFC 4180 quoting; an apostrophe makes formula-like cells inert in spreadsheet apps. Markdown shows markup as text and line breaks as `<br>`.",
     "",
@@ -209,6 +267,64 @@ export async function loadInputs(directory = root) {
     ),
   );
   const seed = JSON.parse(sourceFiles["backend/content-seed.json"]);
+  const english = validateEnglishContent(
+    JSON.parse(sourceFiles["site/content-translations.en.json"]),
+  );
+  const translationSources = JSON.parse(sourceFiles["site/content-translations.sources.json"]);
+  assert.deepEqual(
+    english,
+    JSON.parse(sourceFiles["backend/content-translations.en.json"]),
+    "Generated English content differs; run node scripts/generate-content-translations.mjs",
+  );
+  const sourceFields = {
+    products: [
+      "name",
+      "description",
+      "shortDescription",
+      "materialVi",
+      "formatVi",
+      "imageAltVi",
+      "seoTitle",
+      "seoDescription",
+    ],
+    posts: ["title", "excerpt", "content", "seoTitle", "seoDescription"],
+    categories: ["name"],
+  };
+  for (const [group, kind] of Object.entries({
+    products: "product",
+    posts: "post",
+    categories: "category",
+  })) {
+    const sources = translationSources[group];
+    assert.ok(Array.isArray(sources), `Missing translation sources: ${group}`);
+    assert.equal(
+      new Set(sources.map((s) => s.slug)).size,
+      sources.length,
+      "Duplicate translation source",
+    );
+    assert.deepEqual(
+      sources.map((s) => s.slug).sort(),
+      english[group].map((s) => s.slug).sort(),
+      "Translation source slugs differ",
+    );
+    for (const record of english[group]) {
+      const source = sources.find((s) => s.slug === record.slug);
+      const digest = englishSourceSha(
+        kind,
+        sourceFields[group].map((key) => string(source.fields[key])),
+      );
+      assert.equal(
+        record.sourceSha256,
+        digest,
+        `Translation source drift: ${group}/${record.slug}`,
+      );
+      assert.equal(
+        source.sourceSha256,
+        digest,
+        `Translation source digest differs: ${group}/${record.slug}`,
+      );
+    }
+  }
   assert.deepEqual(
     seed,
     JSON.parse(sourceFiles["src/data/content-seed.generated.json"]),
@@ -230,6 +346,8 @@ export async function loadInputs(directory = root) {
     catalogue: parseConfig(sourceFiles["site/catalogue.config.ts"]),
     site: parseConfig(sourceFiles["site/site.config.ts"]),
     seed,
+    english,
+    translationSources,
     sourceFiles: Object.fromEntries(
       Object.entries(sourceFiles).map(([file, text]) => [file, hash(text)]),
     ),
@@ -249,7 +367,8 @@ async function artifacts(directory, sourceSha) {
   const receipt = {
     schema: 1,
     sourceSha,
-    approval: "pending Minh review",
+    approval: reviewStatus,
+    mergeAuthority,
     rows: rows.length,
     bySource: count("source"),
     byStatus: count("status"),
@@ -296,6 +415,6 @@ if (isMain(import.meta.url)) {
   const outDir = values["out-dir"] ? resolve(values["out-dir"]) : undefined;
   const receipt = values.check ? await checkTables({ outDir }) : await writeTables({ outDir });
   console.log(
-    `TRANSLATION_TABLE_${values.check ? "IN_SYNC" : "WRITTEN"} ${receipt.rows} rows; pending Minh review`,
+    `TRANSLATION_TABLE_${values.check ? "IN_SYNC" : "WRITTEN"} ${receipt.rows} rows; ${receipt.approval}`,
   );
 }

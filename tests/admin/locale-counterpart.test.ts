@@ -7,6 +7,67 @@ const publication = {
   readyStaticPaths: { de: ["/", "/about"] as const },
 };
 afterEach(() => vi.restoreAllMocks());
+it.each([true, false, null])(
+  "resolves global blog readiness %j rather than static metadata",
+  async (available) => {
+    const lookup = vi
+      .spyOn(api, "getPublicBlogReadiness")
+      .mockResolvedValue(available === null ? null : { enContentAvailable: available });
+    expect(
+      await resolveLocaleCounterpart("/blog?page=2#list", "en", {
+        indexableLocales: [],
+        readyStaticPaths: { en: [] },
+      }),
+    ).toEqual({ exists: available !== null, ready: available === true });
+    expect(lookup).toHaveBeenCalledOnce();
+  },
+);
+it.each([
+  ["English title", "<p>English story</p>", true],
+  ["", "<p>English story</p>", false],
+  ["\u200b", "<p>English story</p>", false],
+  ["English title", "<iframe>Invisible</iframe>", false],
+  ["English title", "", false],
+])("uses raw post readiness for %j / %j", async (title_en, html, ready) => {
+  const post = vi
+    .spyOn(api, "findPublicPost")
+    .mockResolvedValue({
+      status: "found",
+      value: {
+        title_en,
+        content_en: JSON.stringify({ format: "html-v1", html }),
+        en_content_available: true,
+      } as api.PublicPostShape,
+    });
+  expect(
+    await resolveLocaleCounterpart("/blog/ready%2Dstory?a=1&a=2#part", "en", publication),
+  ).toEqual({ exists: true, ready });
+  expect(post).toHaveBeenCalledWith("ready-story");
+});
+it.each(["missing", "unavailable"] as const)(
+  "does not invent an English %s article",
+  async (status) => {
+    vi.spyOn(api, "findPublicPost").mockResolvedValue({ status });
+    expect(await resolveLocaleCounterpart("/blog/story", "en", publication)).toEqual({
+      exists: false,
+      ready: false,
+    });
+  },
+);
+it("does not auto-detect English when a contradictory API response withholds English display", async () => {
+  vi.spyOn(api, "findPublicPost").mockResolvedValue({
+    status: "found",
+    value: {
+      title_en: "English",
+      content_en: JSON.stringify({ format: "html-v1", html: "<p>English story</p>" }),
+      en_content_available: false,
+    } as api.PublicPostShape,
+  });
+  expect(await resolveLocaleCounterpart("/blog/story", "en", publication)).toEqual({
+    exists: true,
+    ready: false,
+  });
+});
 it("starts the product lookup alongside types but preserves type priority", async () => {
   let finish!: (value: api.PublicProductTypeShape[]) => void;
   vi.spyOn(api, "getPublicProductTypes").mockReturnValue(

@@ -13,10 +13,10 @@ import { Pagination } from "@/components/ui/pagination";
 import { useScrollToOnPage } from "@/hooks/use-scroll-to-on-page";
 import { getAllBlogPosts } from "@/data/blog";
 import { paginate, POSTS_PER_PAGE, type Paged } from "@/data/pagination";
-import { getPublicPosts } from "@/lib/content-api";
-import { staticPostToView, toPublicPost, type PostView } from "@/lib/content-adapter";
+import { getPublicBlogReadiness, getPublicPosts } from "@/lib/content-api";
+import type { PostView } from "@/lib/blog-content-adapter";
 import { staticHead } from "@/lib/seo";
-import { useSiteTranslation } from "@/lib/use-site-translation";
+import { useSiteI18n, useSiteTranslation } from "@/lib/use-site-translation";
 
 const blogSearchSchema = z.object({
   page: z.coerce.number().int().min(1).catch(1),
@@ -29,9 +29,10 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
     page: search.page,
   }),
   loader: async ({ deps, context }) => {
-    const api = await getPublicPosts();
+    const { staticPostToView, toPublicPost } = await import("@/lib/blog-content-adapter");
+    const [api, readiness] = await Promise.all([getPublicPosts(), getPublicBlogReadiness()]);
     const posts: PostView[] = api
-      ? api.map((post) => toPublicPost(post, translatorFor(i18nFor(context))))
+      ? api.map((post) => toPublicPost(post, translatorFor(i18nFor(context)), context.locale))
       : getAllBlogPosts().map(staticPostToView);
     const sorted = [...posts].sort(
       (a, b) =>
@@ -44,7 +45,10 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
         search: { page: postPage.totalPages },
       });
     }
-    return { postPage };
+    return {
+      postPage,
+      blogEnContentAvailable: api !== null && readiness?.enContentAvailable === true,
+    };
   },
   head: ({ loaderData, match: { context } }) =>
     staticHead(
@@ -53,15 +57,16 @@ export const Route = createFileRoute("/{-$locale}/blog/")({
       [],
       loaderData?.postPage.items,
       loaderData?.postPage.page,
+      loaderData?.blogEnContentAvailable,
     ),
   component: BlogIndexPage,
 });
 
-function formatDate(iso: string) {
+function formatDate(iso: string, locale: string) {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("vi-VN", {
+  return date.toLocaleDateString(locale === "en" ? "en-US" : "vi-VN", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -78,6 +83,7 @@ function BlogIndexPage() {
 
 function BlogIndexContent() {
   const t = useSiteTranslation();
+  const { language } = useSiteI18n();
   const { postPage }: { postPage: Paged<PostView> } = Route.useLoaderData();
   const search = Route.useSearch();
 
@@ -109,6 +115,7 @@ function BlogIndexContent() {
             {postPage.items.map((post) => (
               <article
                 key={post.slug}
+                lang={post.contentLocale !== language ? post.contentLocale : undefined}
                 className="group flex flex-col overflow-hidden border border-border bg-card transition hover:shadow-md"
               >
                 <Link to="/blog/$slug" params={{ slug: post.slug }}>
@@ -124,6 +131,14 @@ function BlogIndexContent() {
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-accent">
                     {post.category}
                   </span>
+                  {language === "en" && !post.enContentAvailable && (
+                    <span
+                      lang={language}
+                      className="mt-2 text-[11px] font-medium text-muted-foreground"
+                    >
+                      {t("blog.inVietnamese")}
+                    </span>
+                  )}
                   <h2 className="mt-2 text-[17px] font-semibold leading-snug text-foreground">
                     <Link
                       to="/blog/$slug"
@@ -137,7 +152,7 @@ function BlogIndexContent() {
                     {post.excerpt}
                   </p>
                   <div className="mt-4 flex items-center justify-between text-[12px] text-muted-foreground">
-                    <time dateTime={post.date}>{formatDate(post.date)}</time>
+                    <time dateTime={post.date}>{formatDate(post.date, post.contentLocale)}</time>
                     <span>{post.readTime}</span>
                   </div>
                 </div>

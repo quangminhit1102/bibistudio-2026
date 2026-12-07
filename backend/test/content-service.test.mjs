@@ -5,6 +5,55 @@ import { createAuthFixture } from "./helpers/auth.mjs";
 
 const directory = resolve("backend/content-migrations");
 
+test("post and content category English fields round-trip, preserve omitted patches and clear explicitly", async (t) => {
+  const { service, actor, userActor, pool } = await setup(t);
+  let cat = await service.createContentCategory(
+    { name: "Cảm hứng", slug: "inspiration", nameEn: "Inspiration" },
+    actor,
+  );
+  assert.equal(cat.nameEn, "Inspiration");
+  cat = await service.updateContentCategory(cat.id, { description: "VI" }, cat.revision, actor);
+  assert.equal(cat.nameEn, "Inspiration");
+  const fields = {
+    titleEn: "A story",
+    excerptEn: "A summary",
+    contentEn: JSON.stringify({ format: "html-v1", html: "<p>A story.</p>" }),
+    seoTitleEn: "SEO EN",
+    seoDescriptionEn: "Description EN",
+  };
+  let post = await service.createPost(
+    { slug: "story", title: "Bài VI", content: "<p>VI</p>", categoryId: cat.id, ...fields },
+    actor,
+  );
+  for (const [key, value] of Object.entries(fields)) assert.equal(post[key], value);
+  assert.equal((await service.getPost(post.id, actor)).titleEn, "A story");
+  assert.equal((await service.listPosts({}, actor)).items[0].contentEn, fields.contentEn);
+  const revision = post.revision;
+  post = await service.updatePost(post.id, { title: "VI sửa" }, revision, actor);
+  assert.equal(post.titleEn, "A story");
+  await assert.rejects(service.updatePost(post.id, { titleEn: "stale" }, revision, actor), {
+    status: 409,
+  });
+  await assert.rejects(
+    service.updatePost(post.id, { titleEn: "forbidden" }, post.revision, userActor),
+    { status: 403 },
+  );
+  post = await service.updatePost(
+    post.id,
+    Object.fromEntries(Object.keys(fields).map((k) => [k, ""])),
+    post.revision,
+    actor,
+  );
+  for (const key of Object.keys(fields)) assert.equal(post[key], "");
+  assert.equal(post.title, "VI sửa");
+  await pool.query("UPDATE posts SET excerpt_en=NULL,content_en=NULL WHERE id=?", [post.id]);
+  assert.equal((await service.getPost(post.id, actor)).contentEn, "");
+  cat = await service.updateContentCategory(cat.id, { nameEn: "" }, cat.revision, actor);
+  assert.equal(cat.nameEn, "");
+  const productCat = await service.createProductCategory({ name: "Giấy", slug: "paper" }, actor);
+  assert.equal("nameEn" in productCat, false);
+});
+
 test("product EN SEO defaults, partial updates and clears preserve VI, attributes and inventory", async (t) => {
   const f = await setup(t);
   const { service, actor, userActor } = f;

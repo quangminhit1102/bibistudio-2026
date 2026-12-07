@@ -1,9 +1,8 @@
-import type { PublicPostSummary, PublicProductShape } from "./content-api";
-import { getBlogPost, type ContentBlock } from "@/data/blog";
+import type { PublicProductShape } from "./content-api";
 import { getProduct, tx } from "@/data/catalogue";
 import type { Product } from "@/data/catalogue";
 import { selectOptions } from "./catalogue-attributes";
-import type { Translate } from "./messages";
+export type { PostView } from "./blog-content-adapter";
 import { site } from "@/platform/site";
 
 // Map the public API content shapes to the shapes the existing public components
@@ -61,71 +60,5 @@ export function toPublicProduct(api: PublicProductShape): SeoProduct {
       short_description: api.short_description,
       short_description_en: api.short_description_en,
     },
-  };
-}
-
-// Unified article shape the blog routes render. Static posts carry legacy ContentBlock[]
-// (with Vite-bundled images); API posts carry the raw `html-v1` envelope string that the
-// article body sanitizes at render time.
-export type PostView = {
-  slug: string;
-  title: string;
-  excerpt: string;
-  category: string;
-  author: string;
-  authorType?: "Person" | "Organization";
-  date: string;
-  readTime: string;
-  coverImage: string;
-  seoTitle: string;
-  seoDescription: string;
-  content: { kind: "blocks"; blocks: ContentBlock[] } | { kind: "html"; html: string };
-};
-
-// The list endpoint sends summaries without the article body; only the detail has `content`.
-export function toPublicPost(
-  api: PublicPostSummary & { content?: string },
-  translate: Translate,
-): PostView {
-  const legacy = getBlogPost(api.slug);
-  return {
-    slug: api.slug,
-    title: api.title,
-    excerpt: api.excerpt ?? "",
-    category: api.category_name ?? translate("nav.journal"),
-    author: api.author_name ?? site.name,
-    authorType: api.author_name ? "Person" : "Organization",
-    date: api.publish_at ?? "",
-    readTime: api.read_time ?? "",
-    coverImage: legacy ? legacy.coverImage : (api.cover_url ?? ""),
-    seoTitle: api.seo_title,
-    seoDescription: api.seo_description,
-    content: { kind: "html", html: api.content ?? "" },
-  };
-}
-
-export function staticPostToView(post: {
-  slug: string;
-  title: string;
-  excerpt: string;
-  category: string;
-  author: string;
-  date: string;
-  readTime: string;
-  coverImage: string;
-  content: ContentBlock[];
-}): PostView {
-  return {
-    slug: post.slug,
-    title: post.title,
-    excerpt: post.excerpt,
-    category: post.category,
-    author: post.author,
-    date: post.date,
-    readTime: post.readTime,
-    coverImage: post.coverImage,
-    seoTitle: "",
-    seoDescription: "",
-    content: { kind: "blocks", blocks: post.content },
   };
 }
