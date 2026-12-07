@@ -184,7 +184,7 @@ export function HeroEditorForm({
         style={base === "description" ? { gridColumn: "1 / -1" } : undefined}
       >
         {label} ({locale.toUpperCase()})
-        {base === "description" ? (
+        {base === "description" || base === "title" ? (
           <textarea rows={3} {...register(key)} />
         ) : (
           <input {...register(key)} />

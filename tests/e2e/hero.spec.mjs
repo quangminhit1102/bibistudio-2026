@@ -284,6 +284,7 @@ test(
     const first = original.blocks[0].slides[0];
     await page.goto(app.baseUrl + "/admin/homepage/hero/" + first.id + "/edit");
     await page.getByLabel("Tiêu đề (VI)", { exact: true }).waitFor();
+    assert.equal(await page.locator('textarea[name="title"]').inputValue(), first.title);
     await page.screenshot({ path: join(out, "admin-slide-1.png"), fullPage: true });
     await page.goto(app.baseUrl + "/admin/homepage/hero/layout");
     const classic = page.getByRole("region", { name: "Classic", exact: true });
