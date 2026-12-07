@@ -160,6 +160,40 @@ test("workflows pin actions and isolate deployment credentials from CI", async (
   assert.equal(workflows.rollback.jobs.rollback.steps.at(-1).env.DEPLOY_ENV, "production");
   assert.ok(!JSON.stringify(workflows.production).includes("npm run build"));
 });
+test("workflow artifacts have explicit retention and diagnostics upload only on failure", async () => {
+  const uploads = [];
+  const downloads = [];
+  for (const name of ["ci", "production", "rollback"]) {
+    const workflow = parse(
+      await readFile(new URL(`../.github/workflows/${name}.yml`, import.meta.url), "utf8"),
+    );
+    for (const job of Object.values(workflow.jobs))
+      for (const step of job.steps) {
+        if (step.uses?.startsWith("actions/upload-artifact@")) uploads.push(step);
+        if (step.uses?.startsWith("actions/download-artifact@"))
+          downloads.push({ workflow: name, step });
+      }
+  }
+  assert.equal(uploads.length, 4);
+  const diagnostics = uploads.filter((step) => step.with.name.startsWith("browser-evidence-"));
+  assert.equal(diagnostics.length, 2);
+  for (const step of diagnostics) {
+    assert.equal(step.if, "failure()");
+    assert.equal(step.with["retention-days"], 3);
+    assert.equal(step.with["if-no-files-found"], "ignore");
+  }
+  const release = uploads.find((step) => step.with.name.startsWith("release-"));
+  assert.equal(release.if, "github.event_name == 'push' && github.ref == 'refs/heads/main'");
+  assert.equal(release.with["retention-days"], 30);
+  const canary = uploads.find((step) => step.with.name.startsWith("canary-"));
+  assert.equal(canary.if, undefined);
+  assert.equal(canary.with["retention-days"], 7);
+  for (const step of uploads) assert.ok(Number.isInteger(step.with["retention-days"]));
+  assert.equal(downloads.length, 1);
+  assert.equal(downloads[0].workflow, "production");
+  assert.equal(downloads[0].step.with["artifact-ids"], "${{ steps.trusted.outputs.artifactId }}");
+  assert.equal(downloads[0].step.with["run-id"], "${{ steps.trusted.outputs.ciRunId }}");
+});
 test("CI runs every check stage and every automatic browser suite as its own job", async () => {
   const ci = parse(await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   const commands = Object.values(ci.jobs).flatMap((job) => job.steps.map((step) => step.run ?? ""));
