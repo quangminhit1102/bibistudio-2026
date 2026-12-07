@@ -71,6 +71,7 @@ it("obeys settings delay/autoplay/dots/arrows, handles empty input and treats co
     "[body:has(.floating-contact)_&]:sticky",
     "[body:has(.floating-contact)_&]:bottom-20",
     "xl:[body:has(.floating-contact)_&]:relative",
+    "xl:[body:has(.floating-contact)_&]:bottom-auto",
     "mx-auto",
     "w-fit",
   );

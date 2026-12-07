@@ -92,7 +92,7 @@ export function HeroSlides({
         </Parallax>
       </div>
       {arrows && slides.length > 1 && (
-        <div className="relative z-30 mx-auto flex w-fit justify-center gap-4 p-4 [body:has(.floating-contact)_&]:sticky [body:has(.floating-contact)_&]:bottom-20 xl:[body:has(.floating-contact)_&]:relative">
+        <div className="relative z-30 mx-auto flex w-fit justify-center gap-4 p-4 [body:has(.floating-contact)_&]:sticky [body:has(.floating-contact)_&]:bottom-20 xl:[body:has(.floating-contact)_&]:relative xl:[body:has(.floating-contact)_&]:bottom-auto">
           <button
             type="button"
             className="grid size-11 place-items-center rounded-full bg-background/95"
