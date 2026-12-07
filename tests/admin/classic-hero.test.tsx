@@ -132,3 +132,21 @@ it("unmapped public references safely retain the original source", () => {
   render(<ResponsiveImage src="/unknown.jpg" alt="Unknown" sizes="100vw" />);
   expect(screen.getByRole("img")).toHaveAttribute("src", "/unknown.jpg");
 });
+it("uses desktop rather than tablet on phones when no mobile image is supplied", () => {
+  const { container } = render(
+    <ResponsiveImage
+      src="/desktop.jpg"
+      alt="Desktop"
+      sizes="100vw"
+      artDirection={{
+        tablet: { url: "/tablet.jpg", width: 768, height: 900, mime: "image/jpeg" },
+      }}
+    />,
+  );
+  expect(container.querySelector('source[media="(max-width: 639px)"]')).toBeNull();
+  expect(container.querySelector("source")).toHaveAttribute(
+    "media",
+    "(min-width: 640px) and (max-width: 1023px)",
+  );
+  expect(screen.getByRole("img")).toHaveAttribute("src", "/desktop.jpg");
+});

@@ -37,8 +37,7 @@ export function ResponsiveImage({
   return (
     <picture style={{ display: "contents" }}>
       {(["mobile", "tablet"] as const).map((viewport) => {
-        const source =
-          artDirection?.[viewport] ?? (viewport === "mobile" ? artDirection?.tablet : undefined);
+        const source = artDirection?.[viewport];
         if (!source) return null;
         const record = manifest[source.url];
         const media =
