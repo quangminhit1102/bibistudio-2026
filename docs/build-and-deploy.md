@@ -261,7 +261,9 @@ query, credentials or trailing slash). On `pull_request` CI events only, the
 opt-in `canary` job checks out the PR head SHA, generates a sibling site profile
 with only its URL changed, builds with the real workflow run ID, and asserts
 snapshot origin, robots Sitemap, manifest/frontend identity and SEO capabilities.
-It uploads `canary-<PR-head-SHA>-<runId>` containing the `.tgz` and `.tgz.sha256`.
+It uploads `canary-<PR-head-SHA>-<runId>` containing the `.tgz` and `.tgz.sha256`,
+retained for 7 days. Download both A/B archives within that window and retain
+the verified copies with the owner receipt if the proof needs longer.
 An empty variable skips the job. No deploy, secrets or GitHub environment are used;
 the existing production build/upload jobs are unchanged.
 
@@ -426,9 +428,46 @@ CI chia thành các job chạy song song, mỗi job một giai đoạn của `sc
 
 `npm run check` không tham số vẫn chạy toàn bộ các giai đoạn theo thứ tự như trước; thêm tên giai đoạn để chạy riêng một phần khi debug local. Thêm bộ trình duyệt mới thì thêm vào `E2E_SUITES` trong `scripts/check.mjs` và matrix của job `e2e`; policy test sẽ báo nếu hai nơi lệch nhau. Một job lỗi làm cả CI run lỗi, nên artifact của run đó không được phát hành dù job `build` đã upload.
 
-Artifact tên `release-<source SHA đầy đủ>-<CI run ID>`, chứa `<release ID>.tgz` và `.tgz.sha256`, giữ 30 ngày theo giới hạn GitHub. Archive gồm frontend static, backend JavaScript đã biên dịch, backend package/lockfile và manifest; không chứa env thật, private key, node_modules, symlink hoặc source triển khai tùy ý. Local build mang tiền tố `local-` và không được dùng để phát hành.
+Artifact tên `release-<source SHA đầy đủ>-<CI run ID>`, chứa `<release ID>.tgz` và `.tgz.sha256`, giữ 30 ngày để duyệt/promote thủ công (không phải thời hạn mặc định của GitHub). Archive gồm frontend static, backend JavaScript đã biên dịch, backend package/lockfile và manifest; không chứa env thật, private key, node_modules, symlink hoặc source triển khai tùy ý. Local build mang tiền tố `local-` và không được dùng để phát hành.
 
 Production xác minh CI run là push main thành công, đúng repository/workflow/SHA; chọn đúng artifact còn hạn theo tên/ID, tải chính artifact đó và so sánh SHA256 archive với sidecar của artifact CI. Không build lại trên đường phát hành. Khi staging tắt, không có checksum độc lập lấy từ staging; cả archive và sidecar phải đến từ artifact CI đã xác minh.
+
+### Dung lượng Actions và chính sách giữ artifact
+
+Repository private dùng GitHub Free có **0,5 GB dung lượng Actions trong gói**;
+usage được tính trong kỳ thanh toán tháng, không phải mỗi tháng được upload thêm
+0,5 GB mà không cần xóa dữ liệu cũ. Mọi `upload-artifact` trong ba workflow đang
+hoạt động đều đặt `retention-days` rõ ràng, không dựa vào mặc định repository.
+
+| Artifact | Khi upload | Thời hạn | Consumer/lý do |
+| --- | --- | --- | --- |
+| `browser-evidence-<suite>-<sha>-<runId>` | Chỉ khi job e2e lỗi (`failure()`) | 3 ngày | Ảnh chẩn đoán; không workflow/job downstream nào tải. Job thành công hoặc chỉ bị hủy không upload. |
+| `browser-evidence-bundle-<sha>-<runId>` | Chỉ khi job build lỗi (`failure()`) | 3 ngày | Ảnh chẩn đoán bundle; không phải đầu vào deploy. Thiếu ảnh không làm upload lỗi. |
+| `release-<sha>-<runId>` | Build đạt trên push `main` | 30 ngày, giữ nguyên | `production.yml` tải đúng artifact ID từ successful main CI sau kiểm tra nguồn. Cần giữ cửa sổ duyệt environment/promote tay hiện có, kể cả `AUTO_DEPLOY=false` hoặc `[skip deploy]`; không có hạn promote ngắn hơn đã được chấp thuận. PR/codex không upload release này. |
+| `canary-<PR-head-sha>-<runId>` | Job canary đạt trên PR, chỉ khi `CANARY_ORIGIN` được cấu hình | 7 ngày (trước đây 30) | Minh tải thủ công hai archive A/B cho proof trước merge; vẫn cần upload khi thành công. Một tuần để tải/kiểm checksum; cần lâu hơn thì lưu bản đã xác minh ngoài Actions trước khi hết hạn. |
+
+Giữ trigger upload release hiện có: tất cả PR checks vẫn build/kiểm tra tại chỗ,
+không job nào cần tải release từ PR. Không chuyển release hoặc canary thành
+`failure()`: chúng là gói dùng để phát hành/proof, không phải ảnh chẩn đoán.
+Browser evidence trước thay đổi này trên `origin/main` đã giữ 7 ngày, không phải
+90 ngày; cả hai upload nay chỉ giữ ảnh từ job lỗi trong 3 ngày.
+
+`production.yml` không upload artifact. Nó tải archive ngay trong job promote,
+sau khi environment cho chạy và `github-release.mjs` xác minh CI/artifact còn hạn;
+cả auto-deploy và dispatch tay dùng cùng đường này. Duyệt/promote trước khi hết
+30 ngày; artifact đã xóa/hết hạn bị từ chối, không tự build thay thế.
+`rollback.yml` không upload/download artifact: `DEPLOY_ACTION=rollback` gọi SSH
+rollback đến release thành công đã nằm trên host (hoặc baseline), rồi return
+trước khi đọc `.release-download`. Vì vậy rollback không cần giữ thêm bản sao
+Actions; retention không xóa release/receipt/backup trên hosting.
+
+Chính sách mới chỉ áp dụng upload mới, **không xóa artifact đã tồn tại** và không
+đảm bảo tự hết lỗi quota ngay. Khi dung lượng đã đầy, Minh cần rà/xóa artifact
+chẩn đoán hoặc canary cũ không còn cần ở Actions (giữ lại release đang chờ duyệt),
+hoặc tăng hạn mức; GitHub cần thời gian cập nhật usage sau khi xóa. Thay đổi này
+không tự purge artifact, dispatch workflow hay deploy. Lưu evidence quan trọng
+ngoài Actions trước ngày hết hạn; 0,5 GB vẫn có thể đầy nếu nhiều run lỗi hoặc
+nhiều release lớn cùng còn hạn.
 
 ## 3. Deploy production
 
