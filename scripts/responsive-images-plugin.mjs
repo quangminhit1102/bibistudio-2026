@@ -17,7 +17,8 @@ export function responsiveImagesPlugin({
     records = [],
     refs = new Map(),
     scopes = null,
-    widths = [];
+    widths = [],
+    aliases = {};
   return {
     name: "responsive-images",
     apply: "build",
@@ -43,6 +44,17 @@ export function responsiveImagesPlugin({
       const { default: config } = await import(pathToFileURL(configPath).href);
       scopes = config.scopes ?? null;
       widths = config.widths;
+      aliases = config.publicPaths ?? {};
+      for (const [path, source] of Object.entries(aliases)) {
+        if (!path.startsWith("/") || path.startsWith("//") || !config.images.includes(source))
+          throw new Error("Invalid public image alias");
+        const file = resolve(root, "public", path.slice(1));
+        if (
+          !isPathInside(resolve(root, "public"), file) ||
+          !(await readFile(file)).equals(await readFile(resolve(root, source)))
+        )
+          throw new Error("Public image alias must match its responsive original");
+      }
       if (config.images.length) {
         try {
           await sharpLoader();
@@ -136,7 +148,7 @@ export function responsiveImagesPlugin({
         };
         return [record.source, value];
       });
-      return `import {decodeResponsiveImages} from ${JSON.stringify(resolve(root, "src/lib/responsive-image-data.ts"))};export default decodeResponsiveImages(JSON.parse(${JSON.stringify(JSON.stringify(Object.fromEntries(entries)))}),${JSON.stringify(widths)},${JSON.stringify(base)},{${originals.join(",")}});`;
+      return `import {decodeResponsiveImages} from ${JSON.stringify(resolve(root, "src/lib/responsive-image-data.ts"))};export default decodeResponsiveImages(JSON.parse(${JSON.stringify(JSON.stringify(Object.fromEntries(entries)))}),${JSON.stringify(widths)},${JSON.stringify(base)},{${originals.join(",")}},${JSON.stringify(aliases)});`;
     },
     resolveFileUrl({ fileName }) {
       return JSON.stringify(base + fileName);

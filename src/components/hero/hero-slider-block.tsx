@@ -1,15 +1,24 @@
+import ClassicHeroPage from "@/platform/pages/classic-hero";
 import { useId, type ReactElement } from "react";
 import { Parallax } from "@/components/brand/motion";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { HeroPicture } from "./hero-picture";
 import { useHeroSlider } from "./use-hero-slider";
-import { SplitHero, FullwidthHero, CenterHero, ShowcaseHero, EditorialHero } from "./hero-layouts";
+import {
+  SplitHero,
+  FullwidthHero,
+  CenterHero,
+  ShowcaseHero,
+  EditorialHero,
+  ClassicHero,
+} from "./hero-layouts";
 import {
   localizeHeroSlide,
   type PublicHeroBlock,
   type HeroEvent,
   type LocalizedHeroSlide,
 } from "./hero-content";
+import { plainHeroTitle } from "./hero-title";
 import { heroHref } from "./hero-links";
 interface Props {
   block: PublicHeroBlock;
@@ -23,6 +32,7 @@ const heroLayouts = {
   center: CenterHero,
   showcase: ShowcaseHero,
   editorial: EditorialHero,
+  classic: ClassicHero,
 };
 const effects = {
   fade: "animate-in fade-in duration-[350ms]",
@@ -37,6 +47,36 @@ export function HeroSliderBlock({ block, locale, onHeroEvent = noop }: Props): R
         s.active && !s.archivedAt && s.desktop?.url && s.desktop.width > 0 && s.desktop.height > 0,
     )
     .map((s) => localizeHeroSlide(s, locale));
+  if (block.enabled && slides.length && block.settings.layout === "classic") {
+    const first = slides[0];
+    return (
+      <ClassicHeroPage
+        {...first}
+        locale={locale}
+        settings={block.settings}
+        slides={slides.map((slide) => ({
+          id: slide.id,
+          src: slide.desktop.url,
+          alt: slide.alt,
+          tablet: slide.tablet,
+          mobile: slide.mobile,
+          focalX: slide.focalX,
+          focalY: slide.focalY,
+          imageTitle: slide.imageTitle,
+          altLang: slide.languages.alt,
+        }))}
+        onClick={(cta) =>
+          onHeroEvent({
+            type: "click",
+            blockId: block.id,
+            slideId: first.id,
+            trackingKey: first.trackingKey,
+            cta,
+          })
+        }
+      />
+    );
+  }
   return block.enabled && slides.length ? (
     <ActiveHero block={block} locale={locale} onHeroEvent={onHeroEvent} slides={slides} />
   ) : null;
@@ -128,7 +168,7 @@ function ActiveHero({
               : `font-display max-w-full break-words text-4xl leading-tight md:text-6xl ${block.settings.layout === "center" ? "min-h-[2.5em] sm:min-h-0" : ""}`
           }
         >
-          {slide.title}
+          {plainHeroTitle(slide.title)}
         </h1>
         {slide.description && (
           <p

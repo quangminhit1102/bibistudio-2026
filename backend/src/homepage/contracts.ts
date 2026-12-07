@@ -1,6 +1,6 @@
 export const HERO_DESCRIPTION_MAX_LENGTH = 10000;
 
-export type HeroLayout = "split" | "fullwidth" | "center" | "showcase" | "editorial";
+export type HeroLayout = "split" | "fullwidth" | "center" | "showcase" | "editorial" | "classic";
 export type HeroEffect = "fade" | "slide" | "zoom" | "parallax";
 export type HeroStatus = "archived" | "inactive" | "expired" | "scheduled" | "active";
 

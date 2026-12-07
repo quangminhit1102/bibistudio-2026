@@ -87,3 +87,16 @@ export function EditorialHero(props: HeroLayoutProps) {
     </div>
   );
 }
+
+export function ClassicHero(props: HeroLayoutProps) {
+  return (
+    <section className="relative overflow-hidden">
+      <div className="grid min-h-[calc(100svh-77px)] lg:grid-cols-[5fr_7fr]">
+        <div className="flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12">
+          {props.copy}
+        </div>
+        {props.media}
+      </div>
+    </section>
+  );
+}

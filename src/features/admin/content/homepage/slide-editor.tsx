@@ -244,7 +244,10 @@ export function HeroEditorForm({
                 ))}
               </Tabs.List>
               <p className="a-compose-hint">
-                Tiếng Việt là nội dung gốc. EN để trống sẽ dùng bản VI.
+                Tiếng Việt là nội dung gốc. EN để trống sẽ dùng bản VI. Classic: tiêu đề xuống dòng
+                bằng Enter; bọc cả dòng trong *...* để in nghiêng, màu nhấn. Chỉ Classic diễn giải
+                dấu *; bố cục khác hiển thị tiêu đề thường và không hiện dấu *. Nội dung Classic
+                luôn lấy từ trang chiếu hiệu lực đầu tiên.
               </p>
               <Tabs.Content value={locale} className="a-compose-stack">
                 <section className="a-compose-stack">

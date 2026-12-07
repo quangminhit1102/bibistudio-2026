@@ -30,6 +30,7 @@ const homeProducts = [
 ];
 
 export default {
+  publicPaths: { "/share-home.jpg": "site/assets/hero-desk.jpg" },
   widths: [480, 768, 1280, 1920],
   quality: { avif: 60, webp: 82 },
   scopes: {

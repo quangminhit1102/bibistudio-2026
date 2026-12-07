@@ -8,14 +8,14 @@ import { PaperPlaceholder } from "@/components/brand/paper-placeholder";
 import { ContactBand } from "@/components/contact-cta";
 import { CatalogueCard } from "@/components/catalogue-card";
 import { useProductText } from "@/lib/catalogue-text";
-import { FilmStrip, Parallax, ScrollExpand, SplitWords } from "@/components/brand/motion";
-import { HeroSlides, type HeroSlide as Slide } from "@/components/brand/hero-slides";
+import { FilmStrip, Parallax, ScrollExpand } from "@/components/brand/motion";
+import { type HeroSlide as Slide } from "@/components/brand/hero-slides";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
 import imageManifest from "@/lib/responsive-manifest?scope=home";
 import { selectOptions, text } from "@/lib/catalogue-attributes";
 import { useTaxonomy, type CollectionView } from "@/lib/catalogue-taxonomy";
 import type { HomePageProps } from "@/platform/site-contract";
-import { BrandMark } from "../assets/brand-logo";
+import ClassicHero from "./classic-hero";
 import heroImg from "../assets/hero-desk.jpg";
 import { useHomepageRefresh } from "@/lib/homepage-api";
 import { renderBlock } from "@/platform/blocks/registry";
@@ -124,45 +124,22 @@ function HomeContent({ products, homepage }: HomePageProps) {
   return (
     <PageShell>
       {/* Hero */}
-      {/* prettier-ignore */}
       <HomepageHero homepage={homepage}>
-      <section className="relative overflow-hidden">
-        <div className="grid min-h-[calc(100svh-77px)] lg:grid-cols-[5fr_7fr]">
-          <div className="flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12">
-            <BrandMark className="h-12 w-auto self-start text-kraft animate-rise" />
-            <p className="eyebrow mt-8 animate-rise [animation-delay:150ms]">
-              {t("homePage.hero.eyebrow")}
-            </p>
-            <h1 className="mt-6 font-display text-[3.35rem] font-normal leading-[0.98] text-foreground sm:text-6xl md:text-7xl">
-              <SplitWords text={t("homePage.hero.firstLine")} delay={300} />
-              <br />
-              <em className="text-kraft">
-                <SplitWords text={t("homePage.hero.accentLine")} delay={460} />
-              </em>
-              <br />
-              <SplitWords text={t("homePage.hero.lastLine")} delay={680} />
-            </h1>
-            <p className="mt-8 max-w-sm text-[15px] leading-relaxed text-muted-foreground animate-rise [animation-delay:500ms]">
-              {t("homePage.hero.lead")}
-            </p>
-            <div className="mt-10 flex flex-col items-start gap-6 animate-rise [animation-delay:700ms] sm:flex-row sm:flex-wrap sm:items-center">
-              <Link
-                to="/collections"
-                className="bg-foreground px-7 py-3.5 text-[12px] font-medium uppercase tracking-[0.22em] text-background transition hover:bg-accent"
-              >
-                {t("homePage.hero.collections")}
-              </Link>
-              <Link
-                to="/products"
-                className="text-[12px] font-medium uppercase tracking-[0.22em] underline underline-offset-8 hover:text-accent"
-              >
-                {t("homePage.hero.products")}
-              </Link>
-            </div>
-          </div>
-          <HeroSlides slides={heroSlides} />
-        </div>
-      </section>
+        <ClassicHero
+          slides={heroSlides}
+          locale={language}
+          subtitle={t("homePage.hero.eyebrow")}
+          title={[
+            t("homePage.hero.firstLine"),
+            `*${t("homePage.hero.accentLine")}*`,
+            t("homePage.hero.lastLine"),
+          ].join("\n")}
+          description={t("homePage.hero.lead")}
+          primaryText={t("homePage.hero.collections")}
+          primaryUrl="/collections"
+          secondaryText={t("homePage.hero.products")}
+          secondaryUrl="/products"
+        />
       </HomepageHero>
 
       {/* Brand statement */}

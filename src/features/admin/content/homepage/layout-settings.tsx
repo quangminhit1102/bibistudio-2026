@@ -22,6 +22,12 @@ import { HeroLayoutThumbnail } from "./layout-thumbnails";
 import { HeroPreviewFrame } from "./preview-frame";
 import type { HeroDraft } from "./block-editors";
 const heroLayoutOptions = [
+  {
+    id: "classic",
+    label: "Classic",
+    description:
+      "Giao diện trang chủ nguyên bản: nội dung cố định từ trang chiếu đầu tiên, ảnh luân phiên.",
+  },
   { id: "split", label: "Chia đôi", description: "Ảnh và nội dung nằm cạnh nhau." },
   {
     id: "fullwidth",
@@ -59,7 +65,11 @@ export function HeroSettingsForm({
   const locked = !writable || busy || blocked;
   const save = async (layout = settings.layout) => {
     if (locked) return;
-    const parsed = heroSettingsSchema.safeParse({ ...settings, layout });
+    const parsed = heroSettingsSchema.safeParse({
+      ...settings,
+      layout,
+      ...(layout === "classic" && settings.layout !== "classic" ? { delayMs: 5500 } : {}),
+    });
     if (!parsed.success) {
       setError("Khoảng chuyển phải từ 2000 đến 15000 ms và các lựa chọn phải hợp lệ.");
       return;
@@ -94,7 +104,11 @@ export function HeroSettingsForm({
       ...publicBlock,
       blockType: "hero_slider",
       enabled: true,
-      settings: { ...settings, layout: preview ?? settings.layout },
+      settings: {
+        ...settings,
+        layout: preview ?? settings.layout,
+        ...(preview === "classic" && settings.layout !== "classic" ? { delayMs: 5500 } : {}),
+      },
       slides,
     },
   };
