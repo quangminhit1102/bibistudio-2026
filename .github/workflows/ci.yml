@@ -139,13 +139,13 @@ jobs:
         run: docker pull php:8.4-cli@sha256:d63e8b80cd4c6cfd01cfa7c910522e299cdc7ca1a2b6d6563db48df3c17e6c55
       - run: node scripts/check.mjs e2e ${{ matrix.suite }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
+        if: failure()
         with:
           name: browser-evidence-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_id }}
           path: .superpowers/e2e/*/*.png
           include-hidden-files: true
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -182,13 +182,13 @@ jobs:
       - run: npm run build
       - run: node scripts/visitor-context-bundle-check.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
+        if: failure()
         with:
           name: browser-evidence-bundle-${{ github.sha }}-${{ github.run_id }}
           path: .superpowers/e2e/*/*.png
           include-hidden-files: true
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
@@ -235,5 +235,5 @@ jobs:
             .releases/${{ github.event.pull_request.head.sha }}-${{ github.run_id }}.tgz.sha256
           if-no-files-found: error
           include-hidden-files: true
-          retention-days: 30
+          retention-days: 7
           compression-level: 0
