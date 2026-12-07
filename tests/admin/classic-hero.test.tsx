@@ -67,6 +67,13 @@ it("obeys settings delay/autoplay/dots/arrows, handles empty input and treats co
   });
   expect(screen.getByRole("heading")).toHaveTextContent("<img onerror=alert(1)>");
   expect(screen.getAllByRole("button")).toHaveLength(2);
+  expect(screen.getAllByRole("button")[0].parentElement).toHaveClass(
+    "[body:has(.floating-contact)_&]:sticky",
+    "[body:has(.floating-contact)_&]:bottom-20",
+    "xl:[body:has(.floating-contact)_&]:static",
+    "mx-auto",
+    "w-fit",
+  );
   act(() => vi.advanceTimersByTime(2000));
   expect(screen.getByRole("img", { name: "Two" })).toBeInTheDocument();
   fireEvent.click(screen.getAllByRole("button")[0]);

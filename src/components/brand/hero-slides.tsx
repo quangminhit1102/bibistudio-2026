@@ -71,9 +71,10 @@ export function HeroSlides({
         </Parallax>
       </div>
       {arrows && slides.length > 1 && (
-        <div className="absolute inset-x-0 top-1/2 z-10 flex justify-between px-4">
+        <div className="relative z-30 mx-auto flex w-fit justify-center gap-4 p-4 [body:has(.floating-contact)_&]:sticky [body:has(.floating-contact)_&]:bottom-20 xl:[body:has(.floating-contact)_&]:static">
           <button
             type="button"
+            className="grid size-11 place-items-center rounded-full bg-background/95"
             aria-label={t("hero.previous")}
             onClick={() => setIndex((selected + slides.length - 1) % slides.length)}
           >
@@ -81,6 +82,7 @@ export function HeroSlides({
           </button>
           <button
             type="button"
+            className="grid size-11 place-items-center rounded-full bg-background/95"
             aria-label={t("hero.next")}
             onClick={() => setIndex((selected + 1) % slides.length)}
           >
