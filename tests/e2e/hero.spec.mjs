@@ -296,7 +296,13 @@ test(
     await page.getByRole("status").filter({ hasText: "Đã lưu bố cục" }).waitFor();
     await page.getByLabel("Hiện dấu chấm", { exact: false }).uncheck();
     await page.getByLabel("Căn ngang").selectOption("center");
+    const savedSettings = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().includes("/homepage/blocks/" + blockId),
+    );
     await page.getByRole("button", { name: "Lưu giao diện", exact: true }).click();
+    assert.equal((await savedSettings).status(), 200);
     await page.getByRole("status").filter({ hasText: "Đã lưu bố cục" }).waitFor();
     const stored = await app.request("/homepage/blocks/" + blockId);
     assert.equal(stored.settings.layout, "split");

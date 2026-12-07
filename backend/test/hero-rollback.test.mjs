@@ -276,12 +276,15 @@ test(
     assert.match(await response.text(), /SERVICE_UNAVAILABLE/);
     const browser = await chromium.launch();
     t.after(() => browser.close());
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const page = await browser.newPage({ reducedMotion: "reduce", locale: "vi-VN" });
     for (const locale of ["", "/en"]) {
       assert.equal((await page.goto(app.baseUrl + locale + "/")).status(), 200);
       await page.getByRole("heading", { level: 1 }).filter({ hasText: "Little things," }).waitFor();
       await page.waitForTimeout(1800);
-      assert.match(await page.getByRole("heading", { level: 1 }).textContent(), /made to touch/);
+      assert.match(
+        await page.getByRole("heading", { level: 1 }).textContent(),
+        /made\s+to\s+touch/,
+      );
       assert.equal(await page.locator("[data-hero-block-id]").count(), 0);
       assert.equal(
         await page
