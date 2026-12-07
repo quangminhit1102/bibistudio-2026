@@ -67,7 +67,11 @@ test("English release asset validation rejects missing, malformed and unsafe pay
   }
   await cp("backend/content-translations.en.json", join(dir, "content-translations.en.json"));
   await validateEnglishBundleAsset(dir, content);
+  assert.equal(Object.keys(content.migrationChecksums).length, 7);
+  await rm(join(dir, "content-migrations/007_homepage_hero.sql"));
   await rm(join(dir, "content-migrations/006_blog_en.sql"));
   await rm(join(dir, "content-translations.en.json"));
-  await validateEnglishBundleAsset(dir, await metadata.createContentMetadata(dir));
+  const rollback = await metadata.createContentMetadata(dir);
+  assert.equal(Object.keys(rollback.migrationChecksums).length, 5);
+  await validateEnglishBundleAsset(dir, rollback);
 });

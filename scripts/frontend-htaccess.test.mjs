@@ -8,6 +8,23 @@ const template = await readFile(join(root, "ops/frontend.htaccess.template"), "u
 const header = (name) =>
   template.match(new RegExp(`^\\s*Header set ${name} "([^"]*)"\\s*$`, "m"))?.[1];
 
+test("admin frame policy permits only same-origin without changing public pages", async () => {
+  assert.doesNotMatch(template, /X-Frame-Options/);
+  for (const source of [await readFile(join(root, "public/.htaccess"), "utf8")]) {
+    const line = source.split("\n").find((line) => line.includes("X-Frame-Options"));
+    assert(line);
+    assert.match(line, /Header always set X-Frame-Options "SAMEORIGIN" "expr=/);
+    assert.match(line, /reqenv\('BIBI_ADMIN_SHELL'\) == '1'/);
+    assert.match(line, /reqenv\('REDIRECT_BIBI_ADMIN_SHELL'\) == '1'/);
+    const pattern = new RegExp(line.match(/m#([^#]+)#/)[1]);
+    for (const path of ["/admin", "/admin/", "/admin/homepage/preview", "/admin?x=1"])
+      assert(pattern.test("GET " + path + " HTTP/1.1"));
+    for (const path of ["/", "/en/", "/products/admin", "/administrator", "/catalogue/a.webp"])
+      assert(!pattern.test("GET " + path + " HTTP/1.1"));
+    assert.equal((source.match(/X-Frame-Options/g) ?? []).length, 1);
+  }
+});
+
 test("static responses carry the same baseline security headers as the API", () => {
   assert.equal(header("Strict-Transport-Security"), "max-age=31536000; includeSubDomains");
   assert.equal(header("X-Content-Type-Options"), "nosniff");

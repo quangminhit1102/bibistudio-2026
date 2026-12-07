@@ -321,7 +321,7 @@ function RootComponent() {
       <QueryClientProvider client={queryClient}>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
-        <VisitorTracking pathname={pathname} />
+        {!admin && <VisitorTracking pathname={pathname} />}
         {!admin && <FloatingContact />}
         {!admin && <ImageFade />}
       </QueryClientProvider>

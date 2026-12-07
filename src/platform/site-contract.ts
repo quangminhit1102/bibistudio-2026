@@ -1,5 +1,6 @@
 // The contract between the reusable core and one brand's `site/` directory.
 import type { Product } from "@/data/catalogue";
+import type { PublicHomepage } from "@/lib/homepage-api";
 import type { ShareImage, StaticPath } from "../../backend/src/seo/model";
 import type { DefaultLocaleResources } from "./site";
 import { customerImportHeaders, normalizeCustomerImportHeader } from "./customer-import-headers.ts";
@@ -405,6 +406,13 @@ export const foundationMessageKeys = [
 
 /** Every text the public interface asks its site for. `{name}` marks a value filled in by the caller. */
 export const messageKeys = [
+  "hero.previous",
+  "hero.next",
+  "hero.chooseSlide",
+  "hero.pause",
+  "hero.play",
+  "hero.carousel",
+  "hero.slideOf",
   ...foundationMessageKeys,
   "language.vietnamese",
   "language.english",
@@ -555,4 +563,4 @@ export function materializeSiteMessages<T extends Record<string, string>>(
 }
 
 /** What the home route hands to the site's home page. */
-export type HomePageProps = { products: Product[] };
+export type HomePageProps = { products: Product[]; homepage?: PublicHomepage };

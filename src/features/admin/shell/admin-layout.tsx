@@ -109,6 +109,7 @@ export function AdminLayout() {
     (pathname.endsWith("/settings/profile") || pathname.endsWith("/settings/appearance")) &&
     !!session;
   const forbidden = !ownPreferences && !canAccessAdminPath(runtime.session, pathname, role.data);
+  if (pathname.replace(/\/$/, "") === "/admin/homepage/preview") return <Outlet />;
   const nav = (
     <>
       <Link to={home as "/admin"} className="a-wordmark">

@@ -1,4 +1,11 @@
 {
+  "hero.previous": "Previous slide",
+  "hero.next": "Next slide",
+  "hero.chooseSlide": "Choose slide {number}",
+  "hero.pause": "Pause",
+  "hero.play": "Play",
+  "hero.carousel": "Hero highlights",
+  "hero.slideOf": "Slide {number} / {total}",
   "nav.home": "Home",
   "nav.products": "Products",
   "nav.collections": "Collections",

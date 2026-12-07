@@ -7,8 +7,114 @@ import { tmpdir } from "node:os";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { pngImage, jpegImage } from "./helpers/avatar-images.mjs";
+import sharp from "sharp";
+import { createProfileFixture } from "./helpers/profiles.mjs";
 
 const directory = resolve("backend/content-migrations");
+
+test("metadata lookup by bounded ids reaches older-than-200 images without exposing paths", async (t) => {
+  const f = await createMediaFixture(t),
+    id = "10000000-0000-4000-8000-000000000001";
+  await f.pool.execute(
+    "INSERT INTO media(id,mime,size,width,height,path,created_at,updated_at) VALUES (?,'image/webp',1,1920,900,'private-hidden','2000-01-01','2000-01-01')",
+    [id],
+  );
+  await f.pool.query(
+    "INSERT INTO media(id,mime,size,width,height,path,created_at,updated_at) SELECT UUID(),'image/png',1,10,10,'hidden',NOW(),NOW() FROM information_schema.columns LIMIT 201",
+  );
+  const headers = { Authorization: `Bearer ${f.master.accessToken}` };
+  const newest = await (await fetch(f.base + "/api/media", { headers })).json();
+  assert(!newest.items.some((x) => x.id === id));
+  const filtered = await (await fetch(f.base + "/api/media?ids=" + id, { headers })).json();
+  assert.deepEqual(
+    filtered.items.map((x) => x.id),
+    [id],
+  );
+  assert.equal(filtered.items[0].mime, "image/webp");
+  assert(!JSON.stringify(filtered).includes("private-hidden"));
+  assert.equal((await fetch(f.base + "/api/media?ids=invalid", { headers })).status, 400);
+  assert.equal((await fetch(f.base + "/api/media?ids=" + id)).status, 401);
+  const ids = Array.from(
+    { length: 151 },
+    (_, i) => "10000000-0000-4000-8000-" + String(i).padStart(12, "0"),
+  );
+  assert.equal(
+    (await fetch(f.base + "/api/media?ids=" + ids.slice(0, 150).join(","), { headers })).status,
+    200,
+  );
+  assert.equal((await fetch(f.base + "/api/media?ids=" + ids.join(","), { headers })).status, 400);
+  const forbidden = await fetch(f.base + "/api/media?ids=" + id, {
+    headers: { Authorization: `Bearer ${f.user.accessToken}` },
+  });
+  assert.equal(forbidden.status, 403);
+  assert(!JSON.stringify(await forbidden.json()).includes(id));
+});
+
+test("profile avatar HTTP policy still rejects WebP", async (t) => {
+  const f = await createProfileFixture(t),
+    bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+      .webp()
+      .toBuffer();
+  assert.equal((await f.upload(bytes, 1, { mime: "image/webp" })).status, 415);
+});
+
+test("metadata-bearing WebP is rejected with export guidance before storage", async (t) => {
+  const f = await createMediaFixture(t),
+    bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+      .withMetadata()
+      .webp()
+      .toBuffer(),
+    response = await f.upload(bytes, { mime: "image/webp" });
+  assert.equal(response.status, 422);
+  const body = await response.json();
+  assert.equal(body.error.code, "MEDIA_METADATA");
+  assert.match(body.error.message, /xuất.*không.*siêu dữ liệu/);
+  assert.equal((await readdir(f.mediaDirectory)).length, 0);
+});
+
+test("homepage-only viewers select media, creators/updaters upload static WebP and originals remain immutable", async (t) => {
+  const f = await createMediaFixture(t);
+  await f.pool.query("INSERT INTO roles(id,name) VALUES('hero-media','Hero media')");
+  await f.pool.execute("INSERT INTO user_roles(user_id,role_id) VALUES(?,'hero-media')", [
+    f.user.profile.id,
+  ]);
+  const list = () =>
+    fetch(f.base + "/api/media", { headers: { Authorization: "Bearer " + f.user.accessToken } });
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-media','homepage.view')",
+  );
+  assert.equal((await list()).status, 200);
+  const bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
+    .webp()
+    .toBuffer();
+  assert.equal(
+    (await f.upload(bytes, { mime: "image/webp", token: f.user.accessToken })).status,
+    403,
+  );
+  for (const permission of ["homepage.create", "homepage.update"]) {
+    await f.pool.query(
+      "DELETE FROM role_permissions WHERE role_id='hero-media' AND permission_id<>'homepage.view'",
+    );
+    await f.pool.execute(
+      "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-media',?)",
+      [permission],
+    );
+    const response = await f.upload(bytes, { mime: "image/webp", token: f.user.accessToken });
+    assert.equal(response.status, 201);
+    const data = await response.json();
+    assert.equal(data.width, 40);
+    assert.equal(data.height, 60);
+    const read = await fetch(f.base + "/api/media/" + data.id);
+    assert.equal(read.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    assert.match(read.headers.get("content-type"), /^image\/webp/);
+    assert.deepEqual(Buffer.from(await read.arrayBuffer()), bytes);
+  }
+  assert.equal((await f.upload(pngImage(), { mime: "image/webp" })).status, 415);
+  assert.equal(
+    (await f.upload(bytes.subarray(0, bytes.length - 1), { mime: "image/webp" })).status,
+    422,
+  );
+});
 
 async function createMediaFixture(t) {
   const f = await createAuthFixture(t);

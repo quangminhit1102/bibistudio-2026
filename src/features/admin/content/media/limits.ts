@@ -20,12 +20,12 @@ export async function validateImageFile(file: File) {
 }
 export async function validateMediaUpload(file: File) {
   if (
-    !["image/jpeg", "image/png"].includes(file.type) ||
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
     file.size > MAX_MEDIA_BYTES ||
     file.size === 0
   )
-    throw new ServiceError("validation", "Chỉ nhận JPEG, PNG tối đa2 MiB mỗi ảnh.");
+    throw new ServiceError("validation", "Chỉ nhận JPEG, PNG, WebP tối đa2 MiB mỗi ảnh.");
   const b = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  if (!(file.type === "image/png" ? isPng(b) : isJpeg(b)))
+  if (!(file.type === "image/png" ? isPng(b) : file.type === "image/webp" ? isWebp(b) : isJpeg(b)))
     throw new ServiceError("validation", "Nội dung file không khớp định dạng ảnh.");
 }

@@ -3,6 +3,7 @@ import { open, lstat, unlink, rename } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { isAbsolute, resolve, join } from "node:path";
 import { ApiError } from "../http/errors";
+import { mediaHeader } from "./media-header";
 
 export interface StoredMedia {
   id: string;
@@ -69,11 +70,13 @@ export function createMediaStore({ root }: { root: string }) {
         !Buffer.isBuffer(bytes) ||
         !bytes.length ||
         bytes.length > 2097152 ||
-        !["image/jpeg", "image/png"].includes(mime) ||
+        !["image/jpeg", "image/png", "image/webp"].includes(mime) ||
         width < 1 ||
         height < 1
       )
         throw unavailable();
+      const actual = mediaHeader(bytes, mime);
+      if (actual.width !== width || actual.height !== height) throw unavailable();
       const id = randomUUID(),
         destination = path(id),
         pending = join(directory, ".pending-" + id);

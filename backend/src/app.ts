@@ -29,7 +29,11 @@ import { visitorControlsSchemaStatus } from "./visitors/controls-schema";
 import { contentSchemaStatus } from "./content/schema";
 import { contentRoutes } from "./content/routes";
 import { createContentService } from "./content/service";
+import { createHomepageService } from "./homepage/service";
+import { homepageRoutes } from "./homepage/routes";
 import { contentPublicRoutes } from "./content/public-routes";
+import { resolve } from "node:path";
+import { createHomepagePublicService, createHeroImageResolver } from "./homepage/public-service";
 import { createMediaStore, type MediaStore } from "./content/media-store";
 import { mediaRoutes } from "./content/media-routes";
 import type { SeoSite } from "./seo/model";
@@ -53,6 +57,7 @@ export interface AppOptions {
     schemaDirectory: string;
     mediaDirectory?: string;
     media?: MediaStore;
+    publicImageRoot?: string;
   };
   profiles?: {
     schemaDirectory: string;
@@ -242,7 +247,22 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
     res.json({ ok: true });
   });
   if (options.db)
-    app.use("/api/public", contentPublicRoutes(options.db, options.clock ?? systemClock));
+    app.use(
+      "/api/public",
+      contentPublicRoutes(
+        options.db,
+        options.clock ?? systemClock,
+        createHomepagePublicService({
+          pool: options.db,
+          clock: options.clock ?? systemClock,
+          resolveImage: createHeroImageResolver({
+            pool: options.db,
+            publicImageRoot:
+              options.content?.publicImageRoot ?? resolve(__dirname, "../../frontend"),
+          }),
+        }),
+      ),
+    );
   if (auth && authConfig && options.db && options.profiles) {
     const service = createProfileService({
       pool: options.db,
@@ -315,6 +335,14 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
       throw new ApiError(503, "NOT_READY", "Dịch vụ chưa sẵn sàng");
     });
   if (auth && authConfig && options.db && options.content && options.config) {
+    app.use(
+      "/api",
+      homepageRoutes({
+        service: createHomepageService({ pool: options.db, clock: options.clock ?? systemClock }),
+        auth,
+        config: options.config,
+      }),
+    );
     app.use(
       "/api",
       contentRoutes(

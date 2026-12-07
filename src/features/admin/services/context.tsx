@@ -311,7 +311,12 @@ export function useAdmin() {
   if (!c) throw new Error("AdminProvider missing");
   return c;
 }
-export function useEntity<K extends EntityKey>(entity: K, input: ListInput, resource?: Resource) {
+export function useEntity<K extends EntityKey>(
+  entity: K,
+  input: ListInput,
+  resource?: Resource,
+  enabled = true,
+) {
   const runtime = useAdmin();
   return useQuery({
     queryKey: [
@@ -325,7 +330,7 @@ export function useEntity<K extends EntityKey>(entity: K, input: ListInput, reso
       await runtime.ensure(entity);
       return runtime.service(entity, resource).list({ ...input, signal });
     },
-    enabled: !!runtime.session,
+    enabled: enabled && !!runtime.session,
   });
 }
 export function useRecord<K extends EntityKey>(entity: K, id: string, resource?: Resource) {

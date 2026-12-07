@@ -44,3 +44,43 @@ it("rejects media over 2 MiB before sending", async () => {
   ).rejects.toMatchObject({ status: 413 });
   expect(sent).toBe(0);
 });
+
+it.each(["image/png", "image/jpeg", "image/webp"])(
+  "reads authenticated %s thumbnails",
+  async (mime) => {
+    const seen: RequestInit[] = [];
+    const blob = new Blob(["pixels"], { type: mime });
+    const client = createAdminHttp({
+      origin: "http://localhost",
+      refreshLock: immediateLock,
+      fetch: async (input, init) => {
+        if (String(input).endsWith("/login")) return json(grant("token"));
+        seen.push(init!);
+        return new Response(blob, { headers: { "content-type": mime } });
+      },
+    });
+    await client.login({ username: "user", password: "secret" });
+    const result = await client.requestBlob("/api/media/server-id");
+    expect(result.type).toBe(mime);
+    expect(result.size).toBe(blob.size);
+    expect((seen[0].headers as Record<string, string>).Authorization).toBe("Bearer token");
+  },
+);
+it.each(["image/svg+xml", "text/html", ""])(
+  "rejects unsafe or absent thumbnail MIME %j",
+  async (mime) => {
+    const client = createAdminHttp({
+      origin: "http://localhost",
+      refreshLock: immediateLock,
+      fetch: async (input) =>
+        String(input).endsWith("/login")
+          ? json(grant("token"))
+          : new Response(new Blob(["pixels"]), { headers: { "content-type": mime } }),
+    });
+    await client.login({ username: "user", password: "secret" });
+    await expect(client.requestBlob("/api/media/server-id")).rejects.toMatchObject({
+      status: 503,
+      code: "INVALID_RESPONSE",
+    });
+  },
+);

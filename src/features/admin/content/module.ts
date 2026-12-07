@@ -4,8 +4,23 @@ import type { AdminModule } from "../modules";
 export const contentModule: AdminModule = {
   id: "content",
   resource: "content",
-  paths: ["/admin/content"],
+  additionalResources: ["homepage"],
+  paths: ["/admin/content", "/admin/homepage"],
   items: [
+    {
+      group: "content",
+      label: "Hero Slider",
+      path: "/admin/homepage/hero",
+      resource: "homepage",
+      icon: Image,
+    },
+    {
+      group: "content",
+      label: "Bố cục Hero",
+      path: "/admin/homepage/hero/layout",
+      resource: "homepage",
+      icon: Image,
+    },
     {
       group: "content",
       label: "Bài viết",

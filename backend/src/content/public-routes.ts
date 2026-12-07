@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import type { Pool } from "mysql2/promise";
 import type { Clock } from "../config";
 import { createContentPublicService } from "./public-service";
+import type { createHomepagePublicService } from "../homepage/public-service";
 
 // Public content is the same for every visitor, so a browser may reuse it briefly.
 // Only successful reads opt in: errors and misses keep the API-wide `no-store`.
@@ -10,9 +11,14 @@ const cached = (res: Response, body: unknown) => {
   res.json(body);
 };
 
-export function contentPublicRoutes(pool: Pool, clock: Clock): Router {
+export function contentPublicRoutes(
+  pool: Pool,
+  clock: Clock,
+  homepage?: ReturnType<typeof createHomepagePublicService>,
+): Router {
   const r = Router();
   const svc = createContentPublicService(pool, clock);
+  if (homepage) r.get("/homepage", async (_req, res) => cached(res, await homepage.getHomepage()));
   r.get("/blog-readiness", async (_req, res) =>
     cached(res, { enContentAvailable: await svc.hasEnglishPosts() }),
   );

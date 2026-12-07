@@ -98,7 +98,7 @@ export function createAdminHttp(options: Options = {}) {
     });
     if (response.status === 204) return undefined as T;
     if (response.ok && input.readBlob) {
-      if (!/^image\/(png|jpeg)$/.test(response.headers.get("content-type") ?? ""))
+      if (!/^image\/(png|jpeg|webp)$/.test(response.headers.get("content-type") ?? ""))
         throw new AdminHttpError(503, "INVALID_RESPONSE", "Invalid image response");
       return (await response.blob()) as T;
     }

@@ -239,6 +239,23 @@ ProxyPassReverse /api http://127.0.0.1:${upstream.address().port}/api
       assert.equal(r.headers.location, undefined);
     }
     assert.equal((await request("/", { host: "example.test:443" })).status, 200);
+    for (const path of [
+      "/admin",
+      "/admin/",
+      "/admin?x=1",
+      "/admin/homepage/hero",
+      "/%61dmin",
+      "/./admin",
+      "//admin",
+      "/a/../admin",
+      "/%61dmin/homepage/hero",
+    ]) {
+      const response = await request(path);
+      assert.equal(response.status, 200, path + ":" + response.body);
+      assert.equal(response.headers["x-frame-options"], "SAMEORIGIN", path);
+    }
+    for (const path of ["/", "/products/admin", "/administrator", "/blog"])
+      assert.equal((await request(path)).headers["x-frame-options"], undefined, path);
     for (const path of ["/error_log", "/x.php", "/.user.ini"]) {
       const r = await request(path);
       assert.doesNotMatch(r.body, /docroot-secret/);

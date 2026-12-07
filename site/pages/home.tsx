@@ -17,6 +17,9 @@ import { useTaxonomy, type CollectionView } from "@/lib/catalogue-taxonomy";
 import type { HomePageProps } from "@/platform/site-contract";
 import { BrandMark } from "../assets/brand-logo";
 import heroImg from "../assets/hero-desk.jpg";
+import { useHomepageRefresh } from "@/lib/homepage-api";
+import { renderBlock } from "@/platform/blocks/registry";
+import type { ReactNode } from "react";
 
 function CollectionTile({
   c,
@@ -78,7 +81,19 @@ export default function HomePage(props: HomePageProps) {
   );
 }
 
-function HomeContent({ products }: HomePageProps) {
+function HomepageHero({
+  homepage: initial,
+  children,
+}: {
+  homepage: HomePageProps["homepage"];
+  children: ReactNode;
+}) {
+  const homepage = useHomepageRefresh(initial),
+    { language } = useSiteI18n(),
+    hero = homepage.blocks.find((block) => block.enabled && block.slides.length > 0);
+  return hero ? renderBlock(hero, { locale: language }) : children;
+}
+function HomeContent({ products, homepage }: HomePageProps) {
   const t = useSiteTranslation();
   const productText = useProductText();
   const tx = productText;
@@ -109,6 +124,8 @@ function HomeContent({ products }: HomePageProps) {
   return (
     <PageShell>
       {/* Hero */}
+      {/* prettier-ignore */}
+      <HomepageHero homepage={homepage}>
       <section className="relative overflow-hidden">
         <div className="grid min-h-[calc(100svh-77px)] lg:grid-cols-[5fr_7fr]">
           <div className="flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12">
@@ -146,6 +163,7 @@ function HomeContent({ products }: HomePageProps) {
           <HeroSlides slides={heroSlides} />
         </div>
       </section>
+      </HomepageHero>
 
       {/* Brand statement */}
       <section className="mx-auto max-w-[1280px] px-6 py-28 md:py-40 lg:px-12">

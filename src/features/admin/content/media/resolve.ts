@@ -9,10 +9,11 @@ export async function resolveMedia(
   store: AdminStore,
   id: string,
   http?: AdminHttpClient,
+  serverOnly = false,
 ): Promise<{ url: string; release: () => void }> {
   // A seeded product or post names a public file of the site instead of a media id.
   if (id.startsWith("/")) return { url: publicPath(id), release: () => {} };
-  const asset = await store.get("media", id);
+  const asset = serverOnly ? undefined : await store.get("media", id);
   if (asset) {
     if (asset.url) return { url: publicPath(asset.url), release: () => {} };
     const blob = await store.getBlob(asset.blobKey);

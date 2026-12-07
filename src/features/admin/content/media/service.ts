@@ -1,32 +1,37 @@
 import type { AdminStore, DemoSession, MediaAsset } from "../../services/contracts";
-import { requirePermission } from "../../accounts/permissions";
+import { requirePermission, can } from "../../accounts/permissions";
 import { ServiceError } from "../../services/errors";
-import { validateImageFile } from "./limits";
+import { validateImageFile, validateMediaUpload } from "./limits";
 export function createMediaService(
   store: AdminStore,
   session: () => DemoSession | null,
-  scope: "content" | "products" | "bookstore" = "content",
+  scope: "content" | "products" | "bookstore" | "homepage" = "content",
 ) {
   const generation = store.generation;
   return {
     async import(files: File[]) {
       const s = session();
+      const role = s && s.kind !== "http" ? await store.get("roles", s.roleId) : undefined;
       requirePermission(
         s,
         scope,
-        "create",
-        s && s.kind !== "http" ? await store.get("roles", s.roleId) : undefined,
+        scope === "homepage" && !can(s, scope, "create", role) ? "update" : "create",
+        role,
       );
       if (files.length > 10) throw new ServiceError("validation", "Tối đa10 ảnh mỗi lần nhập.");
       const prepared: { asset: MediaAsset; blob: Blob }[] = [];
       for (const file of files) {
-        await validateImageFile(file);
+        await (scope === "homepage" ? validateMediaUpload(file) : validateImageFile(file));
         const image = await createImageBitmap(file);
-        if (!image.width || image.width * image.height > 40000000) {
+        if (
+          !image.width ||
+          !image.height ||
+          image.width * image.height > (scope === "homepage" ? 16000000 : 40000000)
+        ) {
           image.close();
           throw new ServiceError(
             "validation",
-            "Ảnh quá lớn hoặc không hợp lệ (tối đa40 megapixel).",
+            `Ảnh quá lớn hoặc không hợp lệ (tối đa${scope === "homepage" ? 16 : 40} megapixel).`,
           );
         }
         const now = new Date().toISOString(),

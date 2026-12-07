@@ -103,3 +103,23 @@ it("shows an image stored as a public path without asking the media library", as
   await expect(resolveMedia(s, "//evil.test/a.webp")).rejects.toThrow();
   await expect(resolveMedia(s, "/a b.webp")).rejects.toThrow();
 });
+
+it("server-only images bypass colliding browser records and never fall back on server failure", async () => {
+  const s = await setup();
+  const get = vi.spyOn(s, "get");
+  const http = {
+    requestBlob: vi.fn().mockResolvedValue(new Blob(["server"])),
+  } as unknown as NonNullable<Parameters<typeof resolveMedia>[2]>;
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:server-only");
+  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const lease = await resolveMedia(s, "a", http, true);
+  expect(lease.url).toBe("blob:server-only");
+  expect(http.requestBlob).toHaveBeenCalledWith("/api/media/a");
+  expect(get).not.toHaveBeenCalled();
+  lease.release();
+  expect(revoke).toHaveBeenCalledWith("blob:server-only");
+  await expect(resolveMedia(s, "a", undefined, true)).rejects.toThrow("Không tìm thấy ảnh");
+  vi.mocked(http.requestBlob).mockRejectedValue(new Error("Offline"));
+  await expect(resolveMedia(s, "a", http, true)).rejects.toThrow("Offline");
+  expect(get).not.toHaveBeenCalled();
+});
