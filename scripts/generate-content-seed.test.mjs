@@ -269,3 +269,35 @@ test("a product image read from an imported asset file becomes that file's publi
   assert.deepEqual(result.products[0].imageIds, ["/catalogue/main.jpg", "/b.webp"]);
   assert.throws(() => buildContentSeed(source, blog), /Unsupported product image source/);
 });
+
+test("hero payload is site-owned, compiled into the seed CLI, and absent for blank sites", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "homepage-seed-"));
+  try {
+    for (const path of ["src/data", "backend", "site", "blank"])
+      await mkdir(join(dir, path), { recursive: true });
+    await cp(
+      new URL("../src/assets/catalogue", import.meta.url),
+      join(dir, "src/assets/catalogue"),
+      { recursive: true },
+    );
+    await writeFile(join(dir, "src/data/catalogue.ts"), catalogue);
+    await writeFile(join(dir, "src/data/blog.ts"), blog);
+    await cp(
+      new URL("../site/homepage-hero.seed.json", import.meta.url),
+      join(dir, "site/homepage-hero.seed.json"),
+    );
+    const seeded = await writeContentSeed(dir, "site");
+    assert.equal(seeded.homepageHero, undefined, "Legacy catalogue seed bytes remain stable");
+    assert.match(
+      await readFile(join(dir, "backend/src/content/homepage-hero.generated.ts"), "utf8"),
+      /layout: "classic"/,
+    );
+    await writeContentSeed(dir, "blank");
+    assert.match(
+      await readFile(join(dir, "backend/src/content/homepage-hero.generated.ts"), "utf8"),
+      /const homepageHero: SeedHomepageHero \| undefined = undefined;/,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

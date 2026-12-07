@@ -242,3 +242,64 @@ for (const [key, ref] of [
     },
   );
 }
+
+test(
+  "actual pre-classic binary fails unknown-layout API closed and renders legacy homepage",
+  {
+    timeout: 120000,
+    skip:
+      !process.env.BIBI_CLASSIC_ROLLBACK_ARTIFACT &&
+      "Set BIBI_CLASSIC_ROLLBACK_ARTIFACT to built origin/main 9ff7174",
+  },
+  async (t) => {
+    const artifactDir = resolve(process.env.BIBI_CLASSIC_ROLLBACK_ARTIFACT);
+    const manifest = JSON.parse(await readFile(join(artifactDir, "manifest.json"), "utf8"));
+    assert.equal(manifest.sourceSha, "9ff7174da93a63f200fde7da0ab35fb1c05a54d8");
+    const { startHeroArtifact } = await import("../../tests/e2e/helpers/hero-artifact.mjs");
+    const { chromium } = await import("playwright");
+    const app = await startHeroArtifact({
+      artifactDir,
+      scenario: "final",
+      seedInput: join(artifactDir, "backend/content-seed.json"),
+      dependencyRoot: join(root, "backend/node_modules"),
+    });
+    t.after(() => app.close());
+    await seed.seedContent(app.pool, {
+      ...JSON.parse(await readFile(join(root, "backend/content-seed.json"), "utf8")),
+      homepageHero: JSON.parse(await readFile(join(root, "site/homepage-hero.seed.json"), "utf8")),
+    });
+    const before = (await app.pool.query("SELECT * FROM page_blocks"))[0];
+    const slides = (await app.pool.query("SELECT * FROM hero_slides ORDER BY position,id"))[0];
+    assert.equal(slides.length, 5);
+    const response = await fetch(app.baseUrl + "/api/public/homepage");
+    assert.equal(response.status, 503);
+    assert.match(await response.text(), /SERVICE_UNAVAILABLE/);
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    for (const locale of ["", "/en"]) {
+      assert.equal((await page.goto(app.baseUrl + locale + "/")).status(), 200);
+      await page.getByRole("heading", { level: 1 }).filter({ hasText: "Little things," }).waitFor();
+      await page.waitForTimeout(1800);
+      assert.match(await page.getByRole("heading", { level: 1 }).textContent(), /made to touch/);
+      assert.equal(await page.locator("[data-hero-block-id]").count(), 0);
+      assert.equal(
+        await page
+          .getByRole("link", {
+            name: locale ? "Explore collections" : "Khám phá bộ sưu tập",
+            exact: true,
+          })
+          .getAttribute("href"),
+        locale + "/collections",
+      );
+    }
+    assert.deepEqual((await app.pool.query("SELECT * FROM page_blocks"))[0], before);
+    assert.deepEqual(
+      (await app.pool.query("SELECT * FROM hero_slides ORDER BY position,id"))[0],
+      slides,
+    );
+    console.log(
+      "CLASSIC_ROLLBACK_OK actual=9ff7174 API=503-safe-fallback home=200 VI+EN legacy; five slides and block unchanged",
+    );
+  },
+);

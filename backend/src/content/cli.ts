@@ -7,6 +7,7 @@ import { migrateContent, contentSchemaStatus } from "./schema";
 import { seedContentWithReport, type ContentSeedData } from "./seed";
 import { validateEnglishContent } from "./english-data";
 import { previewEnglishContent } from "./english-backfill";
+import homepageHero from "./homepage-hero.generated";
 import { previewRichContent } from "./complexity-report";
 
 async function main() {
@@ -43,7 +44,7 @@ async function main() {
       const data = JSON.parse(
         await readFile(resolve(__dirname, "../../content-seed.json"), "utf8"),
       ) as ContentSeedData;
-      const result = await seedContentWithReport(pool, data, english);
+      const result = await seedContentWithReport(pool, { ...data, homepageHero }, english);
       console.log(JSON.stringify({ ok: true, ...result }));
       return;
     }
