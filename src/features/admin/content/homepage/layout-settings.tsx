@@ -68,7 +68,6 @@ export function HeroSettingsForm({
     const parsed = heroSettingsSchema.safeParse({
       ...settings,
       layout,
-      ...(layout === "classic" && settings.layout !== "classic" ? { delayMs: 5500 } : {}),
     });
     if (!parsed.success) {
       setError("Khoảng chuyển phải từ 2000 đến 15000 ms và các lựa chọn phải hợp lệ.");
@@ -107,7 +106,7 @@ export function HeroSettingsForm({
       settings: {
         ...settings,
         layout: preview ?? settings.layout,
-        ...(preview === "classic" && settings.layout !== "classic" ? { delayMs: 5500 } : {}),
+        delayMs: settings.delayMs ?? ((preview ?? settings.layout) === "classic" ? 5500 : 5000),
       },
       slides,
     },

@@ -8,7 +8,9 @@ import { heroBlock, heroSlide } from "./helpers/hero-fixtures";
 import { AdminHttpError } from "@/lib/admin-http";
 import { site } from "@/platform/site";
 vi.mock("@/features/admin/content/homepage/preview-frame", () => ({
-  HeroPreviewFrame: () => <p>Xem trước khung thật</p>,
+  HeroPreviewFrame: ({ draft }: { draft: { block: { settings: { delayMs: number } } } }) => (
+    <p data-delay={draft.block.settings.delayMs}>Xem trước khung thật</p>
+  ),
 }));
 const runtime = vi.hoisted(() => ({ http: null as unknown }));
 vi.mock("@/features/admin/services/context", () => ({
@@ -152,4 +154,23 @@ it("disables Classic-only unsupported alignment and effect controls with an expl
     expect(screen.getByLabelText(label)).toBeDisabled();
   expect(screen.getByText(/Classic dùng kiểu dáng nguyên bản/)).toBeInTheDocument();
   expect(screen.getByLabelText("Khoảng chuyển (ms)")).not.toBeDisabled();
+});
+it("preserves an explicit interval in both Classic preview and Apply", async () => {
+  const block = heroBlock();
+  const save = vi.fn(async (input) => ({ ...block, ...input, revision: 8 }));
+  render(
+    <HeroSettingsForm
+      block={{ ...block, settings: { ...block.settings, delayMs: 7250 } }}
+      slides={[]}
+      writable
+      onSave={save}
+    />,
+  );
+  const classic = within(screen.getByRole("region", { name: "Classic" }));
+  fireEvent.click(classic.getByText("Xem trước"));
+  expect(screen.getByText("Xem trước khung thật")).toHaveAttribute("data-delay", "7250");
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(classic.getByText("Áp dụng"));
+  await screen.findByRole("status");
+  expect(save.mock.calls[0][0].settings).toMatchObject({ layout: "classic", delayMs: 7250 });
 });
