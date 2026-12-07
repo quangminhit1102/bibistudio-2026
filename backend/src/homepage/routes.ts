@@ -44,6 +44,13 @@ export function homepageRoutes({
   r.get("/homepage/blocks/:id", ...read, async (req, res) =>
     res.json(await service.getBlock(id(req.params.id), req.auth!)),
   );
+  r.get("/homepage/blocks/:id/default-import", ...read, async (req, res) =>
+    res.json(await service.getDefaultImport(id(req.params.id), req.auth!)),
+  );
+  r.post("/homepage/blocks/:id/default-import", ...write("create"), async (req, res) => {
+    validate(z.object({}).strict(), req.body ?? {});
+    res.status(201).json(await service.importDefaults(id(req.params.id), req.auth!));
+  });
   r.put("/homepage/blocks/:id", ...write("update"), async (req, res) => {
     const { revision, ...input } = validate(
       z.object({ revision: z.number().int().nonnegative() }).catchall(z.unknown()),

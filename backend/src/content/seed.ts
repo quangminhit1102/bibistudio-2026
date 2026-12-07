@@ -7,10 +7,11 @@ import {
   HOME_HERO_BLOCK_ID,
   HOME_PAGE_KEY,
   HERO_BLOCK_TYPE,
-  heroSettingsSchema,
   heroSlideInputSchema,
 } from "../homepage/definitions";
-import type { HeroSettings, HeroSlideInput } from "../homepage/contracts";
+import type { HeroSlideInput } from "../homepage/contracts";
+import { validateHomepageHero, type SeedHomepageHero } from "../homepage/default-hero";
+export type { SeedHomepageHero } from "../homepage/default-hero";
 export { previewEnglishContent } from "./english-backfill";
 
 /** `{ "<locale>": { name, plural?, tagline?, intro? } }` */
@@ -73,11 +74,6 @@ export interface SeedProduct {
   imageAltVi?: string | null;
   imageAltEn?: string | null;
 }
-export interface SeedHomepageHero {
-  enabled: boolean;
-  settings: HeroSettings;
-  slides: (Partial<HeroSlideInput> & Pick<HeroSlideInput, "title" | "imageDesktop">)[];
-}
 export interface ContentSeedData {
   homepageHero?: SeedHomepageHero;
   posts: SeedPost[];
@@ -99,10 +95,7 @@ async function seedHomepageHero(
     [HOME_HERO_BLOCK_ID],
   );
   if (existing.length) return 0;
-  const settings = heroSettingsSchema.parse(hero.settings);
-  const slides = hero.slides.map((slide, position) =>
-    heroSlideInputSchema.parse({ ...slide, blockId: HOME_HERO_BLOCK_ID, position }),
-  );
+  const { settings, slides } = validateHomepageHero(hero);
   try {
     await c.execute(
       "INSERT INTO page_blocks(id,page_key,block_type,position,enabled,settings,created_at,updated_at) VALUES(?,?,?,0,?,?,?,?)",

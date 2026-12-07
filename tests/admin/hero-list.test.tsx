@@ -34,6 +34,10 @@ const listResult = (items = [row()], total = items.length, page = 1) => ({
 });
 function mockClient() {
   return {
+    getDefaultImport: vi
+      .fn()
+      .mockResolvedValue({ available: true, eligible: false, slideCount: 5 }),
+    importDefaults: vi.fn().mockResolvedValue({ imported: 5 }),
     getBlock: vi.fn().mockResolvedValue({ revision: 7 }),
     listSlides: vi.fn().mockResolvedValue(listResult()),
     listAllSlideIds: vi
@@ -58,10 +62,90 @@ beforeEach(() => {
     },
   );
 });
+it("client uses the canonical import status and fixed POST endpoints", async () => {
+  const request = vi.fn().mockResolvedValue({});
+  const client = createHomepageClient({ request } as unknown as AdminHttpClient);
+  await client.getDefaultImport();
+  await client.importDefaults();
+  const path = `/api/homepage/blocks/${HOME_HERO_BLOCK_ID}/default-import`;
+  expect(request).toHaveBeenNthCalledWith(1, path, { signal: undefined });
+  expect(request).toHaveBeenNthCalledWith(2, path, { method: "POST", body: {} });
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+it("confirms default import, resets the list and hides the consumed action", async () => {
+  const client = mockClient();
+  vi.mocked(client.listSlides).mockResolvedValue(listResult([]));
+  vi.mocked(client.getDefaultImport).mockResolvedValue({
+    available: true,
+    eligible: true,
+    slideCount: 5,
+  });
+  vi.mocked(client.importDefaults).mockImplementation(async () => {
+    vi.mocked(client.listSlides).mockResolvedValue(
+      listResult([row(), row(1), row(2), row(3), row(4)]),
+    );
+    vi.mocked(client.getDefaultImport).mockResolvedValue({
+      available: true,
+      eligible: false,
+      slideCount: 5,
+    });
+    return { imported: 5 } as Awaited<ReturnType<HomepageClient["importDefaults"]>>;
+  });
+  render(<HeroList client={client} session={session()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Nhập hero mặc định" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    /Tạo 5 trang chiếu mặc định.*Classic.*bật khối Hero/,
+  );
+  expect(client.importDefaults).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
+  expect(client.importDefaults).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Nhập hero mặc định" }));
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+  await screen.findByText("Trang 5");
+  expect(client.importDefaults).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "Nhập hero mặc định" })).not.toBeInTheDocument();
+});
+it.each([
+  {
+    available: false,
+    eligible: false,
+    permissions: ["homepage.view", "homepage.create", "homepage.update"],
+  },
+  {
+    available: true,
+    eligible: false,
+    permissions: ["homepage.view", "homepage.create", "homepage.update"],
+  },
+  { available: true, eligible: true, permissions: ["homepage.view", "homepage.create"] },
+  { available: true, eligible: true, permissions: ["homepage.view", "homepage.update"] },
+])(
+  "hides import for unavailable, nonempty or unauthorized blocks: %j",
+  async ({ available, eligible, permissions }) => {
+    const client = mockClient();
+    vi.mocked(client.getDefaultImport).mockResolvedValue({ available, eligible, slideCount: 5 });
+    render(<HeroList client={client} session={session(permissions)} />);
+    await screen.findByText("Trang 1");
+    expect(screen.queryByRole("button", { name: "Nhập hero mặc định" })).not.toBeInTheDocument();
+  },
+);
+it("reports import conflicts without claiming success", async () => {
+  const client = mockClient();
+  vi.mocked(client.getDefaultImport).mockResolvedValue({
+    available: true,
+    eligible: true,
+    slideCount: 5,
+  });
+  vi.mocked(client.importDefaults).mockRejectedValue(
+    new AdminHttpError(409, "REVISION_CONFLICT", "Changed"),
+  );
+  render(<HeroList client={client} session={session()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Nhập hero mặc định" }));
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Dữ liệu đã thay đổi");
 });
 it("client encodes literal search, pagination and sort, and sends revision-checked CRUD/lifecycle/bulk bodies", async () => {
   const request = vi.fn().mockResolvedValue({}),

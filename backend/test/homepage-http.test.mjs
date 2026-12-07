@@ -5,6 +5,10 @@ import { resolve } from "node:path";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
 import { createApp } from "../dist/app.js";
+import express from "express";
+import { homepageRoutes } from "../dist/homepage/routes.js";
+import { createHomepageService } from "../dist/homepage/service.js";
+import generatedHero from "../dist/content/homepage-hero.generated.js";
 import { HOME_HERO_BLOCK_ID as blockId } from "../dist/homepage/definitions.js";
 
 export async function homepageFixture(t) {
@@ -53,6 +57,119 @@ export const heroInput = (extra = {}) => ({
   title: "Trang chủ",
   imageDesktop: "/catalogue/banner.webp",
   ...extra,
+});
+
+test("default import configures an existing empty block, audits, conflicts on any slides and permits explicit re-import", async (t) => {
+  const f = await homepageFixture(t),
+    path = `/homepage/blocks/${blockId}`;
+  const saved = await f.request(path, "PUT", {
+    revision: 0,
+    enabled: false,
+    position: 3,
+    settings: { layout: "split" },
+  });
+  const endpoint = path + "/default-import";
+  assert.deepEqual((await f.request(endpoint)).body, {
+    available: true,
+    eligible: true,
+    slideCount: 5,
+  });
+  const imported = await f.request(endpoint, "POST", {});
+  assert.equal(imported.status, 201);
+  assert.equal(imported.body.imported, 5);
+  assert.equal(imported.body.block.revision, saved.body.revision + 1);
+  assert.equal(imported.body.block.enabled, true);
+  assert.equal(imported.body.block.position, 3);
+  assert.deepEqual(imported.body.block.settings, generatedHero.default.settings);
+  const [rows] = await f.pool.query("SELECT * FROM hero_slides ORDER BY position");
+  assert.equal(rows.length, 5);
+  assert(rows.every((row) => row.active && row.created_by === f.user.profile.id));
+  assert.deepEqual(
+    rows.map((row) => row.image_desktop),
+    generatedHero.default.slides.map((slide) => slide.imageDesktop),
+  );
+  await f.pool.query("UPDATE hero_slides SET active=0,archived_at=NOW(3)");
+  assert.equal((await f.request(endpoint)).body.eligible, false);
+  assert.equal((await f.request(endpoint, "POST", {})).status, 409);
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM hero_slides"))[0][0].n, 5);
+  const [audit] = await f.pool.query(
+    "SELECT * FROM audit_logs WHERE action='homepage.block.import-defaults'",
+  );
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].actor_id, f.user.profile.id);
+  const listed = (await f.request(`/hero-slides?blockId=${blockId}`)).body.items;
+  for (const row of listed) {
+    const current = (await f.request(`/hero-slides/${row.id}`)).body;
+    assert.equal(
+      (await f.request(`/hero-slides/${row.id}`, "DELETE", { revision: current.revision })).status,
+      200,
+    );
+  }
+  assert.equal((await f.request(endpoint)).body.eligible, true);
+  assert.equal((await f.request(endpoint, "POST", {})).status, 201);
+});
+test("concurrent default imports create one canonical block and exactly five slides", async (t) => {
+  const f = await homepageFixture(t),
+    endpoint = `/homepage/blocks/${blockId}/default-import`;
+  const results = await Promise.all([
+    f.request(endpoint, "POST", {}),
+    f.request(endpoint, "POST", {}, f.admin.accessToken),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM page_blocks"))[0][0].n, 1);
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM hero_slides"))[0][0].n, 5);
+});
+test("default import enforces permissions, browser guards and a fixed payload", async (t) => {
+  const f = await homepageFixture(t),
+    endpoint = `/homepage/blocks/${blockId}/default-import`;
+  assert.equal((await f.request(endpoint, "POST", {}, "")).status, 401);
+  assert.equal(
+    (await f.request(endpoint, "POST", {}, f.user.accessToken, { Origin: "https://evil.test" }))
+      .status,
+    403,
+  );
+  assert.equal((await f.request(endpoint, "POST", { settings: { layout: "split" } })).status, 400);
+  for (const permission of ["homepage.create", "homepage.update", "homepage.view"]) {
+    await f.pool.execute(
+      "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id=?",
+      [permission],
+    );
+    assert.equal((await f.request(endpoint, "POST", {})).status, 403);
+    await f.pool.execute(
+      "INSERT INTO role_permissions(role_id,permission_id) VALUES ('hero-editor',?)",
+      [permission],
+    );
+  }
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM page_blocks"))[0][0].n, 0);
+});
+test("blank site hides import eligibility and the POST endpoint returns 404", async (t) => {
+  const f = await homepageFixture(t);
+  const service = createHomepageService({ pool: f.pool, clock: f.clock, homepageHero: null });
+  const app = express();
+  app.use("/api", homepageRoutes({ service, auth: f.auth, config: f.config }));
+  app.use((error, _req, res, _next) => res.status(error.status ?? 500).json({ code: error.code }));
+  const base = await serve(t, app),
+    endpoint = `/api/homepage/blocks/${blockId}/default-import`;
+  const headers = {
+    Authorization: `Bearer ${f.user.accessToken}`,
+    Origin: f.config.allowedOrigins[0],
+    "X-Bibi-Request": "1",
+    "Content-Type": "application/json",
+  };
+  const status = await fetch(base + endpoint, { headers });
+  assert.deepEqual(await status.json(), { available: false, eligible: false, slideCount: 0 });
+  assert.equal((await fetch(base + endpoint, { method: "POST", headers, body: "{}" })).status, 404);
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM page_blocks"))[0][0].n, 0);
+});
+test("invalid default payload rolls back creation of the canonical block", async (t) => {
+  const f = await homepageFixture(t);
+  const payload = structuredClone(generatedHero.default);
+  payload.slides[4].imageDesktop = "//unsafe.example/image.jpg";
+  const service = createHomepageService({ pool: f.pool, clock: f.clock, homepageHero: payload });
+  const actor = await f.auth.authenticate(f.admin.accessToken);
+  await assert.rejects(service.importDefaults(blockId, actor));
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM page_blocks"))[0][0].n, 0);
+  assert.equal((await f.pool.query("SELECT COUNT(*) n FROM hero_slides"))[0][0].n, 0);
 });
 
 test("homepage-only CRUD, virtual settings, revisions, audit and explicit EN clear", async (t) => {

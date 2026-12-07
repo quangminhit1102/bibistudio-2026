@@ -524,3 +524,69 @@ zero changed pixels and exact DOM/geometry; raw strict results retain the known
 transport differences and identical preexisting browser error pair.
 CI status is reported separately on the delivery HEAD; this is not deployment
 acceptance. Future producers still require explicit reapproval.
+
+## Admin default-hero import transport reapproval
+
+Minh explicitly authorized producer-bound reapproval for
+`d3a5a5953f8942e40c326f5d75c5a742f02a2f4c` under the same full delegated
+authority. This is the frozen implementation producer; the approval delivery
+commit does not rebuild or replace its artifact. The original baseline and its
+exact arrays remain unchanged.
+
+- Release manifest SHA-256: `e09ee6216e6f37b7e9a2e244faaf2e35b8d56282982c3b984fae0d73759f3053`.
+- Vite manifest SHA-256: `0f764351c3ba5f2ea99c733995cedee0aac6aa6d2d5ca200cb7a233ca5764622`.
+- Canonical declaration digest: `cd1812598183972c977f79b5a3fa389fc7a1a901e95cd02b551dab49e4a52461`.
+- All 75 candidate files and 62 exact ordered head arrays are pinned.
+- All 31 DOM snapshots, decoded screenshots and geometry arrays are identical
+  to the approved `5dc693f` capture; all 62 semantic heads match.
+- The candidate capture has zero hero slides, exercising the unchanged legacy
+  fallback. The separate hero E2E verifies importing into an empty saved block
+  produces five active Classic slides and captures the button, dialog and list.
+- All transport shapes, attributes, tag counts and logical orders are unchanged.
+  Only the 26 filename/byte bindings below change.
+- The 3,641 raw frozen-baseline pixel differences remain exclusively the
+  previously approved selector variant. No comparator logic, DOM exception,
+  pixel exception or frozen fixture changes accompany this approval.
+
+| 5dc693f filename | d3a5a59 filename |
+| --- | --- |
+| `_-_locale_-Ddse8Qa2.js` | `_-_locale_-D31tgd0-.js` |
+| `_-_locale_.about-DGzA-Ipj.js` | `_-_locale_.about-CJvAjhVx.js` |
+| `_-_locale_.blog._slug-BpwvCub7.js` | `_-_locale_.blog._slug-C-ppQVKe.js` |
+| `_-_locale_.blog.index-gsEtKTlX.js` | `_-_locale_.blog.index-De9zI8nc.js` |
+| `_-_locale_.collections._slug-DbAVeL3Y.js` | `_-_locale_.collections._slug-CRiAt9dM.js` |
+| `_-_locale_.collections.index-C97Xv-9h.js` | `_-_locale_.collections.index-GLhtVPJA.js` |
+| `_-_locale_.contact-wJJo4Go5.js` | `_-_locale_.contact-DyNmPPJu.js` |
+| `_-_locale_.index-cikTwllG.js` | `_-_locale_.index-BtlFHoRn.js` |
+| `_-_locale_.products._slug-TXuMLxxe.js` | `_-_locale_.products._slug-C_XMahrb.js` |
+| `_-_locale_.products.index-DyTH_rhd.js` | `_-_locale_.products.index-BGIuS9GN.js` |
+| `catalogue-card-DGtVi6Zg.js` | `catalogue-card-CBxcEjv_.js` |
+| `catalogue-taxonomy-Wj9whgGS.js` | `catalogue-taxonomy-CvDeorJn.js` |
+| `contact-cta-CQl_HMDL.js` | `contact-cta-CCKtrP4p.js` |
+| `cpanel-bN7hKUgc.js` | `cpanel-BxJD5oXj.js` |
+| `fileRoute-1H1W5k7E.js` | `fileRoute-Rb-lY-ag.js` |
+| `lazy-image-B3Pb7eW1.js` | `lazy-image-BdWfsEpu.js` |
+| `lazyRouteComponent-C1wIcvU7.js` | `lazyRouteComponent-DJQ6jwsA.js` |
+| `link-IyAPMSA5.js` | `link-B_Bau_jI.js` |
+| `page-shell-BgR_bEr4.js` | `page-shell-BoohdO8_.js` |
+| `router-B4-W1cWn.js` | `router-DB2F1Vwj.js` |
+| `seo-BFNDrQsi.js` | `seo-Ndpp9RFn.js` |
+| `site-footer-BDsTDHlU.js` | `site-footer-4P0tBHoC.js` |
+| `useMatch-DQUYdET9.js` | `useMatch-CYyY3zea.js` |
+| `useNavigate-DIXlyheC.js` | `useNavigate-BtU6Tmii.js` |
+| `useParams-CFfxdeqJ.js` | `useParams-ZDtEhTEY.js` |
+| `useSearch-DlmTNfxR.js` | `useSearch-CvdnqLat.js` |
+
+The official gate reuses the retained capture and artifact:
+
+```sh
+node scripts/hero-evidence.mjs compare-vi \
+  --candidate /home/ubuntu/repos/classic-hero-evidence/import \
+  --out /home/ubuntu/repos/classic-hero-evidence/import/official-vi-approved
+```
+
+Evidence is retained in `/home/ubuntu/repos/classic-hero-evidence/import/`,
+including `receipt.json`, `official-vi-approved.log`,
+`previous-producer-comparison.log` and `transport-approval/observations.json`.
+Only the exact transport bindings, approval-digest literal and this documentation
+change in the approval commit. Future producers still require explicit reapproval.

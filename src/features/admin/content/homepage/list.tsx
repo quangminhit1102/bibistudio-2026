@@ -95,7 +95,16 @@ export function HeroList({
     [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null),
     [selection, setSelection] = useState<Record<string, boolean>>({}),
     [drafts, setDrafts] = useState<Record<string, string>>({}),
-    [confirm, setConfirm] = useState<{ title: string; run: () => Promise<void> } | null>(null);
+    [importStatus, setImportStatus] = useState<{
+      available: boolean;
+      eligible: boolean;
+      slideCount: number;
+    } | null>(null),
+    [confirm, setConfirm] = useState<{
+      title: string;
+      description?: string;
+      run: () => Promise<void>;
+    } | null>(null);
   const saving = useRef(false),
     dragging = useRef(""),
     mounted = useRef(true),
@@ -116,6 +125,18 @@ export function HeroList({
       mounted.current = false;
     };
   }, []);
+  useEffect(() => {
+    setImportStatus(null);
+    if (!view || !create || !update || !client) return;
+    const controller = new AbortController();
+    client.getDefaultImport(controller.signal).then(
+      (value) => {
+        if (!controller.signal.aborted) setImportStatus(value);
+      },
+      () => {},
+    );
+    return () => controller.abort();
+  }, [client, view, create, update, session, reload]);
   useEffect(() => {
     if (!view || !client) return;
     const controller = new AbortController();
@@ -386,11 +407,36 @@ export function HeroList({
         title="Hero Slider"
         description="Quản lý các trang chiếu trên trang chủ."
         actions={
-          create && (
-            <a className="a-btn a-btn-primary a-btn-md" href="/admin/homepage/hero/create">
-              Thêm trang chiếu
-            </a>
-          )
+          <>
+            {create && update && importStatus?.available && importStatus.eligible && (
+              <Button
+                disabled={busy || loading}
+                onClick={() =>
+                  setConfirm({
+                    title: "Nhập hero mặc định?",
+                    description: `Tạo ${importStatus.slideCount} trang chiếu mặc định, đặt bố cục Classic cùng toàn bộ cài đặt mặc định và bật khối Hero trên trang chủ. Nếu đã xóa hết trang chiếu trước đó, thao tác này sẽ nhập lại các trang chiếu mặc định.`,
+                    run: () =>
+                      run(async () => {
+                        try {
+                          const imported = await client.importDefaults();
+                          setState(initial);
+                          return `Đã nhập ${imported.imported} trang chiếu mặc định và bật bố cục Classic.`;
+                        } finally {
+                          setImportStatus(null);
+                        }
+                      }),
+                  })
+                }
+              >
+                Nhập hero mặc định
+              </Button>
+            )}
+            {create && (
+              <a className="a-btn a-btn-primary a-btn-md" href="/admin/homepage/hero/create">
+                Thêm trang chiếu
+              </a>
+            )}
+          </>
         }
       />
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
@@ -498,7 +544,7 @@ export function HeroList({
       <ConfirmDialog
         open={!!confirm}
         title={confirm?.title ?? "Xác nhận"}
-        description="Không thể hoàn tác thao tác xóa."
+        description={confirm?.description ?? "Không thể hoàn tác thao tác xóa."}
         onCancel={() => setConfirm(null)}
         onConfirm={async () => {
           await confirm?.run();
