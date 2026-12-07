@@ -17,6 +17,79 @@ const artifact = () =>
     : buildRelease().then((release) => release.bundleDir));
 
 test(
+  "admin imports defaults after saving layout on an empty block",
+  { timeout: 180000 },
+  async (t) => {
+    const artifactDir = await artifact();
+    const app = await startHeroArtifact({
+      artifactDir,
+      scenario: "hero",
+      seedInput: join(artifactDir, "backend/content-seed.json"),
+    });
+    t.after(() => app.close());
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const context = await browser.newContext({
+      reducedMotion: "reduce",
+      locale: "vi-VN",
+      viewport: { width: 1440, height: 1050 },
+    });
+    const page = await context.newPage();
+    const out = resolve(process.env.HERO_EVIDENCE ?? "../classic-hero-evidence", "import");
+    await mkdir(out, { recursive: true });
+    await page.goto(app.baseUrl + "/admin/homepage/hero/layout");
+    await page.getByLabel("Tên tài khoản").fill("admin");
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(app.secrets.masterPassword);
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().includes("/homepage/blocks/" + blockId),
+    );
+    await page
+      .getByRole("region", { name: "Chia đôi", exact: true })
+      .getByRole("button", { name: "Áp dụng", exact: true })
+      .click();
+    assert.equal((await saved).status(), 200);
+    assert.equal((await app.request(`/hero-slides?blockId=${blockId}`)).total, 0);
+    assert.equal((await app.request(`/homepage/blocks/${blockId}`)).settings.layout, "split");
+    assert.deepEqual((await app.request("/public/homepage")).blocks, []);
+    await page.goto(app.baseUrl + "/admin/homepage/hero");
+    const button = page.getByRole("button", { name: "Nhập hero mặc định", exact: true });
+    await button.waitFor();
+    await page.screenshot({ path: join(out, "button.png"), fullPage: true });
+    await button.click();
+    await page.getByRole("dialog").waitFor();
+    assert.match(
+      await page.getByRole("dialog").innerText(),
+      /Tạo 5 trang chiếu mặc định.*Classic.*bật khối Hero/s,
+    );
+    await page.screenshot({ path: join(out, "confirmation.png"), fullPage: true });
+    const imported = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" && response.url().endsWith("/default-import"),
+    );
+    await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    assert.equal((await imported).status(), 201);
+    await page.getByRole("status").filter({ hasText: "Đã nhập 5 trang chiếu" }).waitFor();
+    await page.locator('a[href$="/edit"]').nth(4).waitFor();
+    assert.equal(await page.locator('a[href$="/edit"]').count(), 5);
+    assert.equal(await button.count(), 0);
+    await page.screenshot({ path: join(out, "five-slides.png"), fullPage: true });
+    const homepage = await app.request("/public/homepage");
+    assert.equal(homepage.blocks[0].settings.layout, "classic");
+    assert.equal(homepage.blocks[0].slides.length, 5);
+    const publicPage = await context.newPage();
+    await publicPage.goto(app.baseUrl + "/");
+    await publicPage.getByRole("button", { name: "Ảnh 5", exact: true }).waitFor();
+    await publicPage.locator("main h1").filter({ hasText: "Little things," }).waitFor();
+    console.log(
+      "DEFAULT_HERO_IMPORT_OK empty saved block→confirmed admin import→five active Classic slides on public homepage; evidence button/dialog/list",
+    );
+  },
+);
+
+test(
   "hero HTTP lifecycle, schedule, cold heads, all fifteen layout/viewport cases and real admin preview",
   { timeout: 240000 },
   async (t) => {

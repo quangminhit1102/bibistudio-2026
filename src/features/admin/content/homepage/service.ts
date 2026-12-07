@@ -88,6 +88,16 @@ export function createHomepageClient(http: AdminHttpClient) {
   const lifecycle = (id: string, action: string, revision: number) =>
     http.request<HeroSlideDto>(slide(id) + "/" + action, { method: "POST", body: { revision } });
   const client = {
+    getDefaultImport: (signal?: AbortSignal) =>
+      http.request<{ available: boolean; eligible: boolean; slideCount: number }>(
+        block(HOME_HERO_BLOCK_ID) + "/default-import",
+        { signal },
+      ),
+    importDefaults: () =>
+      http.request<{ block: PageBlockDto; imported: number }>(
+        block(HOME_HERO_BLOCK_ID) + "/default-import",
+        { method: "POST", body: {} },
+      ),
     getBlock: (id: string) => http.request<PageBlockDto>(block(id)),
     updateBlock: (
       id: string,

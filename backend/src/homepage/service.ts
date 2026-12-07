@@ -9,6 +9,8 @@ import { assertPermission } from "../authorization/permissions";
 import type { PrincipalDto } from "../http/contracts";
 import { writeAudit } from "../audit/repository";
 import { ApiError } from "../http/errors";
+import defaultHero from "../content/homepage-hero.generated";
+import { validateHomepageHero, type SeedHomepageHero } from "./default-hero";
 import { validate } from "../http/validation";
 import { assertContentReady } from "../content/schema";
 import type { HeroSlideDto, HeroSlideInput, PageBlockDto, ListSlidesQuery } from "./contracts";
@@ -120,10 +122,12 @@ export function createHomepageService({
   pool,
   clock,
   logger = console,
+  homepageHero = defaultHero ?? null,
 }: {
   pool: Pool;
   clock: Clock;
   logger?: Pick<Console, "error">;
+  homepageHero?: SeedHomepageHero | null;
 }) {
   async function authorized<T>(
     actor: AuthPrincipal,
@@ -207,6 +211,7 @@ export function createHomepageService({
     actor: AuthPrincipal,
     position?: number,
     action = "slide.create",
+    bumpBlock = true,
   ) {
     canonical(value.blockId);
     await block(c, value.blockId, true, actor);
@@ -236,7 +241,7 @@ export function createHomepageService({
       actor.principal.id,
       now,
     );
-    await bump(c, actor);
+    if (bumpBlock) await bump(c, actor);
     await audit(c, actor, action, id, keys);
     return readSlide(c, id);
   }
@@ -282,6 +287,41 @@ export function createHomepageService({
     });
   }
   const service = {
+    getDefaultImport: (id: string, actor: AuthPrincipal) =>
+      authorized(actor, "view", async (c) => {
+        canonical(id);
+        const [[{ total }]] = await c.query<RowDataPacket[]>(
+          "SELECT COUNT(*) total FROM hero_slides WHERE block_id=?",
+          [id],
+        );
+        return {
+          available: homepageHero !== null,
+          eligible: homepageHero !== null && Number(total) === 0,
+          slideCount: homepageHero?.slides.length ?? 0,
+        };
+      }),
+    importDefaults: (id: string, actor: AuthPrincipal) =>
+      authorized(actor, "create", async (c, principal) => {
+        assertPermission(principal, "homepage.view");
+        assertPermission(principal, "homepage.update");
+        canonical(id);
+        if (!homepageHero) throw missing();
+        await c.query("SELECT version FROM content_schema_migrations WHERE version=7 FOR UPDATE");
+        await block(c, id, true, actor);
+        const rows = await lockSlideOrder(c, id);
+        if (rows.length) throw conflict();
+        const hero = validateHomepageHero(homepageHero);
+        for (const slide of hero.slides)
+          await insertSlide(c, slide, actor, slide.position, "slide.import", false);
+        await c.execute("UPDATE page_blocks SET settings=?,enabled=? WHERE id=?", [
+          JSON.stringify(hero.settings),
+          hero.enabled,
+          id,
+        ]);
+        await bump(c, actor);
+        await audit(c, actor, "block.import-defaults", id, ["settings", "enabled"]);
+        return { block: blockDto((await block(c, id))!), imported: hero.slides.length };
+      }),
     getBlock: (id: string, actor: AuthPrincipal) =>
       authorized(actor, "view", async (c) => {
         const row = await block(c, id);
