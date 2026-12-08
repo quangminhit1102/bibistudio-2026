@@ -785,3 +785,46 @@ Official capture: `/home/ubuntu/repos/hero-redesign-evidence/halo-overflow-offic
 The public screenshots and contact sheets in
 `/home/ubuntu/repos/hero-redesign-evidence/halo/` were refreshed from this
 producer at all three requested widths.
+
+### 2026-12-08 — Owner-approved Halo v2 sizes and image alignment
+
+Minh requested larger controls and a lower mobile dot row. The approved v2
+defaults are 10/13px dots and 32px chevrons on desktop, 11/14px dots and 30px
+chevrons at ≤680px, with a proportionally enlarged detached halo. Dot targets
+remain 44px and arrow targets are 48px, with slightly thicker icon strokes.
+The dot-row bottom offset is 28px on desktop and exactly 14px on mobile.
+
+The previous mobile height discrepancy came from the unconditional
+`body:has(.floating-contact) .hero-dots { bottom: 80px }` safety rule, not an
+oversized image wrapper. The owner explicitly approved removing that override
+and rejected adaptive or scroll-dependent clearance. The dock is unchanged:
+content that scrolls beneath it can be covered like other page content.
+
+The five unrotated layouts already centred their arrows correctly. Showcase's
+2-degree card rotation displaced them in opposite vertical directions. CSS
+container-relative rotation compensation now centres each arrow on the visible
+image and positions the horizontal dot row relative to its visible bounds,
+without changing the card, image, copy or transitions.
+
+Producer `13363fdd3e88475f4fa39436cc7628ae563fee64` was captured after the
+final source edit. All nine homepage cases are rebound under Minh's explicit
+approval for this change. The original frozen baseline and baseline transport
+binding remain unchanged; all 22 non-homepage DOM/pixel/geometry cases and
+62 semantic heads match the preceding approved producer. Homepage DOM outside
+controls remains exact.
+
+At 1440×900, 390×844 and 320×700, geometry regressions assert the dot-row gap
+within 1px and each arrow centre within 2px of the visible image centre.
+All 126 control centres pass hit tests without CTA overlap. Mobile checks also
+cover visible control portions at initial scroll position zero, all dots with
+the image bottom just above the dock, and the dock's fixed bounds/tappability.
+The old artificial image-at-viewport-bottom unobscured-dot expectation is
+deliberately superseded by this owner-approved dock behavior.
+
+Homepage digest:
+`897ae0e4158b419398924d89b53f78b8adb6e4b96a4ec4115865c00ef380d51a`.
+Transport digest:
+`c62d95b12ada7f7452ece2596dbfd8cc6f0fed7ad11471834b37e3751686427c`.
+Official capture: `/home/ubuntu/repos/hero-redesign-evidence/halo-v2-official/`.
+Public captures and DejaVu Sans contact sheets:
+`/home/ubuntu/repos/hero-redesign-evidence/halo-v2/`.
