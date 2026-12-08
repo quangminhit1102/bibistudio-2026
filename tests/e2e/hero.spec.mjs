@@ -586,6 +586,7 @@ test(
           await image.evaluate((el) =>
             scrollTo(0, scrollY + el.getBoundingClientRect().bottom - innerHeight),
           );
+          await page.locator(".hero-pause").focus();
           const boundaryDots = await image.locator(".hero-dot").evaluateAll((nodes) =>
             nodes.map((el) => {
               const rect = el.getBoundingClientRect();

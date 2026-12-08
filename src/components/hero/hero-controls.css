@@ -143,6 +143,10 @@
     bottom: 80px;
   }
 
+  body:has(.floating-contact) .hero-pause:focus-visible {
+    bottom: 140px;
+  }
+
   body:has(.floating-contact) [data-hero-layout="fullwidth"] [data-hero-slot="copy"] {
     padding-bottom: 10rem;
   }
