@@ -8,6 +8,39 @@ import { createHash } from "node:crypto";
 import { validateEvidenceInputs, summarizeHomeRuns, homeRunEvidence } from "./hero-evidence.mjs";
 import * as evidence from "./hero-evidence.mjs";
 import { PNG } from "pngjs";
+import { pauseHeroForEvidence } from "./hero-final.mjs";
+
+test("release evidence focuses the hidden pause control before clicking", async () => {
+  const calls = [];
+  await pauseHeroForEvidence({
+    getByRole(role, options) {
+      assert.equal(role, "button");
+      assert.deepEqual(options, { name: "Tạm dừng", exact: true });
+      return {
+        async focus() {
+          calls.push("focus");
+        },
+        async click() {
+          assert.deepEqual(calls, ["focus"]);
+          calls.push("click");
+        },
+      };
+    },
+  });
+  assert.deepEqual(calls, ["focus", "click"]);
+  await assert.rejects(
+    pauseHeroForEvidence({
+      getByRole() {
+        return {
+          async focus() {
+            throw new Error("missing pause control");
+          },
+        };
+      },
+    }),
+    /missing pause control/,
+  );
+});
 
 test("supplementary font bytes are scoped to the direct footer Maps frame and cannot override frozen fonts", () => {
   assert.equal(typeof evidence.frameFontResources, "function");
