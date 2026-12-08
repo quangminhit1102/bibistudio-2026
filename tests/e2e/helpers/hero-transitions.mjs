@@ -33,16 +33,17 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
             reducedMotion: "no-preference",
           });
           try {
-            let beginCold;
-            const coldStart = new Promise((resolve) => {
-              beginCold = resolve;
+            await page.addInitScript(() => {
+              window.requestIdleCallback = () => 0;
+              window.cancelIdleCallback = () => {};
             });
             await page.route("**/catalogue/**", async (route) => {
-              if (layout !== "classic" && !route.request().url().includes("greeting-cards-main"))
-                await coldStart;
               const response = await route.fetch();
               await new Promise((resolve) => setTimeout(resolve, 800));
-              await route.fulfill({ response });
+              await route.fulfill({
+                response,
+                headers: { ...response.headers(), "cache-control": "no-store" },
+              });
             });
             await page.goto(app.baseUrl + "/");
             await page.locator(".hero-next").waitFor();
@@ -80,7 +81,6 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
               };
               requestAnimationFrame(sample);
             });
-            beginCold();
             for (const selector of [".hero-next", ".hero-dot:last-child", ".hero-previous"]) {
               await page.locator(selector).click();
               await page.waitForTimeout(layout === "classic" ? 1900 : 850);
