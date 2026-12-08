@@ -318,7 +318,7 @@ export async function compareCaptures(
     assert(approvedPr3, "Transport declaration requires PR3 mode");
     assert.equal(
       hash(JSON.stringify(transportDeclaration)),
-      "49d5b70b8a963cd23c818698943eb0600bfb0a51eee1cc0a84ea24175b17e7bf",
+      "1996ed61b261c9a2dd5fdb44affba8a5ffe2b5118864a21ce8baf81ef229536f",
       "Unapproved transport declaration",
     );
     assert.equal(transportDeclaration.schema, 1);
@@ -361,7 +361,7 @@ export async function compareCaptures(
     assert(approvedPr3, "Homepage contract requires frozen PR3 comparison");
     assert.equal(
       hash(JSON.stringify(homepageContract)),
-      "5e065263b69e4a2af2dac04c2c66de7ec63c7dd62e9d027e15ea06ba7c553233",
+      "af0e0a2487512c252cd435fcc5ed806bea440a367335780c3252ccb9aa4a651a",
       "Unapproved homepage contract",
     );
     homePins = validateHomeContract(homepageContract, before, after);

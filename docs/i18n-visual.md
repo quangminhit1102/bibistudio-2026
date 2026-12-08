@@ -658,3 +658,25 @@ triples and the pre-existing selector variant. The 132 comparator/evidence
 regressions passed with zero failures. The six-layout screenshots and DejaVu
 contact sheets are in `/home/ubuntu/repos/hero-redesign-evidence/after/` and identify
 the same frozen implementation producer in `producer.json`.
+
+### 2026-12-08 — PR #36 review remediation
+
+The owner-approved controls contract above is rebound to final producer
+`f20b2127dfbf4d08fe596a920ece276ef655d449` after mobile contact-dock clearance,
+focused-pause clearance, direct comparator CLI wiring, and release-capture pause
+focus fixes. The nine homepage cases were recaptured from that exact artifact.
+All 22 non-homepage DOM/pixel/geometry cases and 62 semantic heads still match
+the prior approved producer, and homepage DOM outside the controls remains exact.
+The original frozen baseline and all nine original homepage pins are unchanged.
+
+Homepage declaration digest:
+`af0e0a2487512c252cd435fcc5ed806bea440a367335780c3252ccb9aa4a651a`.
+Transport declaration digest:
+`1996ed61b261c9a2dd5fdb44affba8a5ffe2b5118864a21ce8baf81ef229536f`.
+Evidence is in `/home/ubuntu/repos/hero-redesign-evidence/review-official/`.
+
+The direct `scripts/i18n-visual.mjs compare` CLI now accepts
+`--homepage-contract docs/i18n-homepage-controls-a.json`, with the same frozen
+PR3 and producer checks as the programmatic comparator. The official
+`hero-evidence.mjs compare-vi` command calls the comparator programmatically and
+already passed this declaration; it did not use the previously incomplete CLI.
