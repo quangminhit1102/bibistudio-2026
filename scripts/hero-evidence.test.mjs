@@ -10,7 +10,7 @@ import * as evidence from "./hero-evidence.mjs";
 import { PNG } from "pngjs";
 import { pauseHeroForEvidence } from "./hero-final.mjs";
 
-test("release evidence focuses the hidden pause control before clicking", async () => {
+test("release evidence focuses and keyboard-activates the hidden pause control", async () => {
   const calls = [];
   await pauseHeroForEvidence({
     getByRole(role, options) {
@@ -20,14 +20,15 @@ test("release evidence focuses the hidden pause control before clicking", async 
         async focus() {
           calls.push("focus");
         },
-        async click() {
+        async press(key) {
           assert.deepEqual(calls, ["focus"]);
-          calls.push("click");
+          assert.equal(key, "Space");
+          calls.push(key);
         },
       };
     },
   });
-  assert.deepEqual(calls, ["focus", "click"]);
+  assert.deepEqual(calls, ["focus", "Space"]);
   await assert.rejects(
     pauseHeroForEvidence({
       getByRole() {

@@ -179,7 +179,7 @@ export function compareHomePerformance(baseline, scenarios) {
 export async function pauseHeroForEvidence(root) {
   const pause = root.getByRole("button", { name: "Tạm dừng", exact: true });
   await pause.focus();
-  await pause.click();
+  await pause.press("Space");
 }
 
 export async function captureFinalEvidence({
