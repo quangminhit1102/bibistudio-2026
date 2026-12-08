@@ -7,6 +7,7 @@ import {
 import { heroBlock, heroSlide } from "./helpers/hero-fixtures";
 import { AdminHttpError } from "@/lib/admin-http";
 import { site } from "@/platform/site";
+import { heroDefaults } from "@/components/hero/hero-content";
 vi.mock("@/features/admin/content/homepage/preview-frame", () => ({
   HeroPreviewFrame: ({ draft }: { draft: { block: { settings: { delayMs: number } } } }) => (
     <p data-delay={draft.block.settings.delayMs}>Xem trước khung thật</p>
@@ -26,6 +27,27 @@ vi.mock("@/features/admin/services/context", () => ({
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+it("preserves arrows and dots independently through the existing appearance form", async () => {
+  const onSave = vi.fn(async () => heroBlock());
+  render(
+    <HeroSettingsForm
+      block={{ ...heroBlock(), settings: { ...heroDefaults, layout: "classic" } }}
+      slides={heroBlock().slides}
+      writable
+      onSave={onSave}
+    />,
+  );
+  expect(screen.getByRole("switch", { name: "Hiện mũi tên" })).toBeChecked();
+  fireEvent.click(screen.getByRole("switch", { name: "Hiện mũi tên" }));
+  expect(screen.getByRole("switch", { name: "Hiện dấu chấm" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Lưu giao diện" }));
+  await waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(onSave.mock.calls[0][0].settings).toMatchObject({
+    arrows: false,
+    dots: true,
+    layout: "classic",
+  });
 });
 it("offers English preview only if the active site configures English", () => {
   render(

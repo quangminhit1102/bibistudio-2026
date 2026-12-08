@@ -176,6 +176,12 @@ export function compareHomePerformance(baseline, scenarios) {
   );
 }
 
+export async function pauseHeroForEvidence(root) {
+  const pause = root.getByRole("button", { name: "Tạm dừng", exact: true });
+  await pause.focus();
+  await pause.press("Space");
+}
+
 export async function captureFinalEvidence({
   receipt,
   outDir,
@@ -362,7 +368,7 @@ export async function captureFinalEvidence({
         if (layout === "split" && width === 390) {
           const active = () =>
             root.locator("[data-hero-slide-id]").getAttribute("data-hero-slide-id");
-          await root.hover();
+          await root.locator("[data-hero-image]").hover();
           const before = await active();
           await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 5100)));
           assert.equal(await active(), before, "Hover must pause autoplay");
@@ -385,7 +391,7 @@ export async function captureFinalEvidence({
             delayMs: heroDefaults.delayMs,
           };
         }
-        await root.getByRole("button", { name: "Tạm dừng", exact: true }).click();
+        await pauseHeroForEvidence(root);
         await root.getByRole("button", { name: "Trang chiếu tiếp theo", exact: true }).click();
         await root.getByRole("button", { name: "Trang chiếu trước", exact: true }).click();
         await root.getByRole("button", { name: "Chọn trang chiếu 1", exact: true }).click();

@@ -20,6 +20,7 @@ import {
 } from "./hero-content";
 import { plainHeroTitle } from "./hero-title";
 import { heroHref } from "./hero-links";
+import { HeroControls } from "./hero-controls";
 interface Props {
   block: PublicHeroBlock;
   locale: string;
@@ -139,7 +140,7 @@ function ActiveHero({
       </div>
     </div>
   );
-  const media =
+  const photograph =
     block.settings.effect === "parallax" && engine.motion ? (
       <Parallax strength={12} className={fill ? "h-full" : undefined}>
         {image}
@@ -147,6 +148,24 @@ function ActiveHero({
     ) : (
       image
     );
+  const media = (
+    <div {...engine.imageProps} data-hero-image className={fill ? "relative h-full" : "relative"}>
+      {photograph}
+      {fill && <div className="pointer-events-none absolute inset-0 bg-black/40" />}
+      <HeroControls
+        count={slides.length}
+        index={engine.index}
+        arrows={block.settings.arrows}
+        dots={block.settings.dots}
+        autoplay={block.settings.autoplay && engine.motion}
+        userPaused={engine.userPaused}
+        previous={engine.previous}
+        next={engine.next}
+        activate={engine.activate}
+        togglePause={engine.togglePause}
+      />
+    </div>
+  );
   const copy = (
     <>
       <div
@@ -190,8 +209,8 @@ function ActiveHero({
                 onClick={() => emit("click", slide.id, cta)}
                 className={
                   cta === "primary"
-                    ? "border border-current bg-foreground px-6 py-3 text-background"
-                    : "border border-current px-6 py-3 underline underline-offset-4"
+                    ? "pointer-events-auto border border-current bg-foreground px-6 py-3 text-background"
+                    : "pointer-events-auto border border-current px-6 py-3 underline underline-offset-4"
                 }
               >
                 {slide[field]}
@@ -222,51 +241,6 @@ function ActiveHero({
       >
         <Layout settings={block.settings} copy={copy} media={media} />
       </div>
-      {slides.length > 1 && (
-        <div className="z-30 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-3 bg-background/95 p-4 [body:has(.floating-contact)_&]:sticky [body:has(.floating-contact)_&]:bottom-20 xl:[body:has(.floating-contact)_&]:static">
-          {block.settings.autoplay && engine.motion && (
-            <button type="button" onClick={engine.togglePause} className="rounded border px-4 py-2">
-              {t(engine.userPaused ? "hero.play" : "hero.pause")}
-            </button>
-          )}
-          {block.settings.arrows && (
-            <button
-              type="button"
-              aria-label={t("hero.previous")}
-              onClick={engine.previous}
-              className="rounded border px-4 py-2"
-            >
-              ←
-            </button>
-          )}
-          {block.settings.dots &&
-            slides.map((s, index) => (
-              <button
-                type="button"
-                key={s.id}
-                onClick={() => engine.activate(index)}
-                aria-label={t("hero.chooseSlide", { number: index + 1 })}
-                aria-current={engine.index === index ? "true" : undefined}
-                className="grid h-11 w-11 place-items-center rounded"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`h-3 w-3 rounded-full border border-current ${engine.index === index ? "bg-foreground" : ""}`}
-                />
-              </button>
-            ))}
-          {block.settings.arrows && (
-            <button
-              type="button"
-              aria-label={t("hero.next")}
-              onClick={engine.next}
-              className="rounded border px-4 py-2"
-            >
-              →
-            </button>
-          )}
-        </div>
-      )}
     </section>
   );
 }

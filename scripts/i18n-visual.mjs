@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { SEO_ROUTES, classifyBaselineErrors } from "./seo-evidence.mjs";
 import { isMain } from "./runtime.mjs";
 import { JSDOM } from "jsdom";
+import { homeVariant, validateHomeContract } from "./i18n-hero-controls.mjs";
 import { approvedViHead } from "../tests/fixtures/i18n-seo/head-delta.mjs";
 import {
   baselineSha as pr3BaselineSha,
@@ -305,6 +306,7 @@ export async function compareCaptures(
     pr3Published = false,
     pr3Baseline,
     transportDeclaration,
+    homepageContract,
   } = {},
 ) {
   const [before, after] = await Promise.all(
@@ -316,7 +318,7 @@ export async function compareCaptures(
     assert(approvedPr3, "Transport declaration requires PR3 mode");
     assert.equal(
       hash(JSON.stringify(transportDeclaration)),
-      "cd1812598183972c977f79b5a3fa389fc7a1a901e95cd02b551dab49e4a52461",
+      "c62d95b12ada7f7452ece2596dbfd8cc6f0fed7ad11471834b37e3751686427c",
       "Unapproved transport declaration",
     );
     assert.equal(transportDeclaration.schema, 1);
@@ -353,6 +355,27 @@ export async function compareCaptures(
       pr3.cases.map(({ key }) => key),
       "Frozen PR3 states changed",
     );
+  }
+  let homePins;
+  if (homepageContract) {
+    assert(approvedPr3, "Homepage contract requires frozen PR3 comparison");
+    assert.equal(
+      hash(JSON.stringify(homepageContract)),
+      "897ae0e4158b419398924d89b53f78b8adb6e4b96a4ec4115865c00ef380d51a",
+      "Unapproved homepage contract",
+    );
+    homePins = validateHomeContract(homepageContract, before, after);
+    await verifyTransportProducer(
+      homepageContract.producer,
+      after.fixture.artifact,
+      after.sourceSha,
+    );
+    for (const entry of homepageContract.cases)
+      assert.deepEqual(
+        entry.original,
+        pr3.cases.find(({ key }) => key === entry.key).original,
+        "Frozen homepage pins differ",
+      );
   }
   if (allowViHead) {
     const frozen = await json(
@@ -432,6 +455,9 @@ export async function compareCaptures(
     approvedViHead: allowViHead,
     approvedPr3,
     pr3Published,
+    homepageContract: homepageContract
+      ? { approval: homepageContract.approval, sourceSha: homepageContract.producer.sourceSha }
+      : null,
     pauseMarginMs: before.pauseMarginMs ?? 100,
     cases: [],
   };
@@ -443,6 +469,7 @@ export async function compareCaptures(
     const identities = { baseline: {}, candidate: {} };
     let classEquality;
     const pin = pr3?.cases.find(({ key }) => key === entry.key);
+    const homePin = homePins?.get(entry.key);
     if (pin) assert.deepEqual(entry.viewport, pin.viewport, "Frozen PR3 viewport changed");
     for (const field of [
       "response",
@@ -524,6 +551,7 @@ export async function compareCaptures(
                 responseWithoutBundleAssets(b, candidateReplacements))
           : a !== b &&
             !(pin?.enabled && hash(b) === pin.enabled.dom) &&
+            !(homePin && hash(b) === homePin.approved.dom) &&
             (!allowViHead || approvedInlineRouteHead(a) !== b)
       )
         differences.push(field);
@@ -545,8 +573,8 @@ export async function compareCaptures(
     }
     let selectorVariant;
     if (pin) {
-      selectorVariant = caseVariant(
-        pin,
+      selectorVariant = (homePin ? homeVariant : caseVariant)(
+        homePin ?? pin,
         {
           dom: await readFile(inside(baselineDir, entry.files.dom)),
           geometry: JSON.stringify(entry.geometry),
@@ -559,7 +587,8 @@ export async function compareCaptures(
         },
       );
     }
-    if (changedPixels && selectorVariant !== "enabled") differences.push("pixels");
+    if (changedPixels && !["enabled", "controls-a"].includes(selectorVariant))
+      differences.push("pixels");
     const geometryEquality = selectorVariant
       ? true
       : entry.geometry && other.geometry
@@ -1109,6 +1138,7 @@ if (isMain(import.meta.url)) {
         "pr3-publication",
         "locale",
         "transport-declaration",
+        "homepage-contract",
       ].map((key) => [key, { type: "string" }]),
     ),
   });
@@ -1154,6 +1184,9 @@ if (isMain(import.meta.url)) {
         transportDeclaration: values["transport-declaration"]
           ? await json(values["transport-declaration"])
           : undefined,
+        homepageContract: values["homepage-contract"]
+          ? await json(values["homepage-contract"])
+          : undefined,
         approvedViHead: values["approved-vi-head"] === "true",
         approvedPr3: values["approved-pr3"] === "true",
         pr3Published: values["pr3-publication"] === "published",
@@ -1170,6 +1203,6 @@ if (isMain(import.meta.url)) {
     if (result.status !== "MATCH") process.exitCode = 1;
   } else
     throw new Error(
-      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE --font-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--candidate-replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] (see docs/i18n-visual.md)",
+      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE --font-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--candidate-replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] [--homepage-contract FILE] (see docs/i18n-visual.md)",
     );
 }

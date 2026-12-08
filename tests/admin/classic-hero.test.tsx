@@ -54,6 +54,31 @@ it("keeps first-slide copy fixed through legacy 5500ms rotation and formats only
   expect(screen.getByRole("link", { name: "Primary" })).toHaveAttribute("href", "/collections");
   expect(plainHeroTitle(props.title)).toBe("Little things,\nmade to touch\nyour heart.");
 });
+it("reacts to reduced-motion changes without changing the legacy delay", () => {
+  let notify = () => {};
+  const query = {
+    matches: false,
+    addEventListener(_event: string, listener: () => void) {
+      notify = listener;
+    },
+    removeEventListener() {},
+  };
+  vi.stubGlobal("matchMedia", () => query);
+  view();
+  act(() => {
+    query.matches = true;
+    notify();
+  });
+  act(() => vi.advanceTimersByTime(11000));
+  expect(screen.getByRole("img", { name: "One" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: i18n.t("hero.pause") })).not.toBeInTheDocument();
+  act(() => {
+    query.matches = false;
+    notify();
+  });
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "Two" })).toBeInTheDocument();
+});
 it("obeys settings delay/autoplay/dots/arrows, handles empty input and treats copy as text", () => {
   const { unmount } = view({
     ...props,
@@ -66,15 +91,9 @@ it("obeys settings delay/autoplay/dots/arrows, handles empty input and treats co
     }),
   });
   expect(screen.getByRole("heading")).toHaveTextContent("<img onerror=alert(1)>");
-  expect(screen.getAllByRole("button")).toHaveLength(2);
-  expect(screen.getAllByRole("button")[0].parentElement).toHaveClass(
-    "[body:has(.floating-contact)_&]:sticky",
-    "[body:has(.floating-contact)_&]:bottom-20",
-    "xl:[body:has(.floating-contact)_&]:relative",
-    "xl:[body:has(.floating-contact)_&]:bottom-auto",
-    "mx-auto",
-    "w-fit",
-  );
+  expect(screen.getAllByRole("button")).toHaveLength(3);
+  expect(screen.getAllByRole("button")[0].parentElement).toHaveClass("hero-controls");
+  expect(screen.getAllByRole("button")[0].closest("[data-hero-image]")).toBeTruthy();
   act(() => vi.advanceTimersByTime(2000));
   expect(screen.getByRole("img", { name: "Two" })).toBeInTheDocument();
   fireEvent.click(screen.getAllByRole("button")[0]);
@@ -155,14 +174,18 @@ it("pauses independently for hover and focus-within, resuming only when both cle
   const { container } = view();
   const carousel = container.querySelector(".min-h-\\[50vh\\]")!;
   const dot = screen.getAllByRole("button")[0];
-  fireEvent.mouseEnter(carousel);
+  fireEvent.pointerEnter(carousel);
   act(() => vi.advanceTimersByTime(11000));
   expect(screen.getByRole("img", { name: "One" })).toBeInTheDocument();
   fireEvent.focus(dot);
-  fireEvent.mouseLeave(carousel);
+  fireEvent.pointerLeave(carousel);
   act(() => vi.advanceTimersByTime(5500));
   expect(screen.getByRole("img", { name: "One" })).toBeInTheDocument();
   fireEvent.blur(dot, { relatedTarget: screen.getByRole("link", { name: "Primary" }) });
+  fireEvent.focus(screen.getByRole("link", { name: "Primary" }));
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "One" })).toBeInTheDocument();
+  fireEvent.blur(screen.getByRole("link", { name: "Primary" }), { relatedTarget: document.body });
   act(() => vi.advanceTimersByTime(5500));
   expect(screen.getByRole("img", { name: "Two" })).toBeInTheDocument();
 });
@@ -171,8 +194,6 @@ it("offers a keyboard-revealed pause/play control even without dots or arrows", 
     ...props,
     settings: heroSettingsSchema.parse({ layout: "classic", dots: false, arrows: false }),
   });
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  fireEvent.keyDown(document, { key: "Tab" });
   const pause = screen.getByRole("button", { name: i18n.t("hero.pause") });
   expect(pause).toHaveClass("sr-only", "focus:not-sr-only");
   fireEvent.click(pause);

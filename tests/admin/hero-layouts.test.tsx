@@ -94,20 +94,17 @@ const view = (b = block(), event?: Parameters<typeof HeroSliderBlock>[0]["onHero
       <HeroSliderBlock block={b} locale="en" onHeroEvent={event} />
     </I18nextProvider>,
   );
-it("keeps every layout's controls above the fixed mobile contact dock", () => {
+it("contains one shared overlay control set inside every layout's image, with no separate strip", () => {
   for (const layout of ["split", "fullwidth", "center", "showcase", "editorial"] as const) {
     const rendered = view(block({ layout }));
-    expect(screen.getByRole("button", { name: "Previous slide" }).parentElement).toHaveClass(
-      "[body:has(.floating-contact)_&]:sticky",
-      "[body:has(.floating-contact)_&]:bottom-20",
-      "z-30",
-      "max-w-full",
-      "flex-wrap",
-      "xl:[body:has(.floating-contact)_&]:static",
+    const arrow = screen.getByRole("button", { name: "Previous slide" });
+    expect(arrow).toHaveClass("hero-arrow");
+    expect(arrow.closest("[data-hero-image]")).toContainElement(
+      rendered.container.querySelector("[data-hero-controls]"),
     );
-    expect(screen.getByRole("button", { name: "Previous slide" }).parentElement).not.toHaveClass(
-      "sticky",
-    );
+    expect(rendered.container.querySelectorAll("[data-hero-controls]")).toHaveLength(1);
+    expect(rendered.container.querySelector(".flex-wrap[data-hero-controls]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Choose slide 1" })).toHaveClass("hero-dot");
     rendered.unmount();
   }
 });
@@ -143,13 +140,16 @@ it("has a stable carousel name and localized live slide-group announcements with
   view(block());
   const region = screen.getByRole("region");
   expect(region).toHaveAccessibleName("Hero highlights");
-  const group = screen.getByRole("group");
+  const group = screen.getByRole("group", { name: "1 / 2" });
   expect(group).toHaveAttribute("aria-roledescription", "slide");
   expect(group).toHaveAccessibleName("1 / 2");
   expect(group).toHaveAttribute("aria-live", "polite");
   fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
   expect(region).toHaveAccessibleName("Hero highlights");
-  expect(screen.getByRole("group")).toHaveAccessibleName("2 / 2");
+  expect(screen.getByRole("group", { name: "2 / 2" })).toHaveAttribute(
+    "aria-roledescription",
+    "slide",
+  );
 });
 it("provides a localized explicit pause/play toggle only for multi-slide autoplay and keeps controls after copy", () => {
   vi.useFakeTimers();
@@ -157,13 +157,14 @@ it("provides a localized explicit pause/play toggle only for multi-slide autopla
     const active = view(block({ autoplay: true, delayMs: 2000 }));
     expect(screen.getByRole("region")).toHaveAttribute("aria-roledescription", "carousel");
     const pause = screen.getByRole("button", { name: "Pause" });
-    expect(screen.getByRole("group")).toHaveAttribute("aria-live", "off");
+    expect(pause).toHaveClass("sr-only", "focus:not-sr-only", "hero-pause");
+    expect(screen.getByRole("group", { name: "1 / 2" })).toHaveAttribute("aria-live", "off");
     expect(
       active.container.querySelector('[data-hero-slot="copy"]')!.compareDocumentPosition(pause) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
     fireEvent.click(pause);
-    expect(screen.getByRole("group")).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByRole("group", { name: "1 / 2" })).toHaveAttribute("aria-live", "polite");
     act(() => vi.advanceTimersByTime(8000));
     expect(active.container.querySelector("[data-hero-slide-id]")).toHaveAttribute(
       "data-hero-slide-id",
@@ -192,7 +193,7 @@ it("does not offer pause when reduced motion prevents rotation", () => {
   reduced = true;
   view(block({ autoplay: true }));
   expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
-  expect(screen.getByRole("group")).toHaveAttribute("aria-live", "polite");
+  expect(screen.getByRole("group", { name: "1 / 2" })).toHaveAttribute("aria-live", "polite");
 });
 it.each(["split", "fullwidth", "center", "showcase", "editorial"] as const)(
   "renders the distinct %s structure, one safe heading and only active text",

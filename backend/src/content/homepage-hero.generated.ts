@@ -5,7 +5,7 @@ const homepageHero: SeedHomepageHero | undefined = {
   settings: {
     layout: "classic",
     dots: true,
-    arrows: false,
+    arrows: true,
     autoplay: true,
     delayMs: 5500,
     effect: "fade",

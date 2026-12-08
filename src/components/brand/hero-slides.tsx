@@ -1,7 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { Parallax, prefersReducedMotion } from "./motion";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { HeroControls } from "@/components/hero/hero-controls";
+import { useHeroImage } from "@/components/hero/use-hero-image";
+function subscribeMotion(notify: () => void) {
+  const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  query?.addEventListener?.("change", notify);
+  return () => query?.removeEventListener?.("change", notify);
+}
 export type HeroSlide = {
   id?: string;
   src: string;
@@ -20,41 +27,37 @@ export function HeroSlides({
   delayMs = 5500,
   autoplay = true,
   dots = true,
-  arrows = false,
+  arrows = true,
+  focusWithin = false,
 }: {
   slides: HeroSlide[];
   delayMs?: number;
   autoplay?: boolean;
   dots?: boolean;
   arrows?: boolean;
+  focusWithin?: boolean;
 }) {
   const t = useSiteTranslation();
+  const reduced = useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => false);
   const [index, setIndex] = useState(0);
-  const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
-  const [keyboardNavigation, setKeyboardNavigation] = useState(false);
-  const paused = hovered || focused || userPaused;
-  useEffect(() => {
-    if (!autoplay || slides.length < 2) return;
-    const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Tab") setKeyboardNavigation(true);
-    };
-    document.addEventListener("keydown", keyboard);
-    return () => document.removeEventListener("keydown", keyboard);
-  }, [autoplay, slides.length]);
+  const previous = () => setIndex((value) => (value + slides.length - 1) % slides.length);
+  const next = () => setIndex((value) => (value + 1) % slides.length);
+  const { imageProps, imagePaused } = useHeroImage(previous, next);
+  const paused = imagePaused || focused || focusWithin || userPaused;
   useEffect(() => {
     if (!autoplay || paused || prefersReducedMotion() || slides.length < 2) return;
     const timer = setInterval(() => setIndex((value) => (value + 1) % slides.length), delayMs);
     return () => clearInterval(timer);
-  }, [slides.length, delayMs, autoplay, paused]);
+  }, [slides.length, delayMs, autoplay, paused, reduced]);
   if (!slides.length) return null;
   const selected = index % slides.length;
   return (
     <div
+      {...imageProps}
+      data-hero-image
       className="relative min-h-[50vh]"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -91,57 +94,20 @@ export function HeroSlides({
           </div>
         </Parallax>
       </div>
-      {arrows && slides.length > 1 && (
-        <div className="relative z-30 mx-auto flex w-fit justify-center gap-4 p-4 [body:has(.floating-contact)_&]:sticky [body:has(.floating-contact)_&]:bottom-20 xl:[body:has(.floating-contact)_&]:relative xl:[body:has(.floating-contact)_&]:bottom-auto">
-          <button
-            type="button"
-            className="grid size-11 place-items-center rounded-full bg-background/95"
-            aria-label={t("hero.previous")}
-            onClick={() => setIndex((selected + slides.length - 1) % slides.length)}
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            className="grid size-11 place-items-center rounded-full bg-background/95"
-            aria-label={t("hero.next")}
-            onClick={() => setIndex((selected + 1) % slides.length)}
-          >
-            →
-          </button>
-        </div>
-      )}
-      {dots && (
-        <div
-          role="group"
-          aria-label={t("heroSlides.choose")}
-          className="absolute inset-x-0 bottom-5 z-10 flex justify-center gap-1 sm:bottom-6"
-        >
-          {slides.map((slide, k) => (
-            <button
-              key={slide.id ?? slide.src}
-              type="button"
-              aria-label={t("gallery.image", { number: k + 1 })}
-              aria-current={selected === k ? "true" : undefined}
-              onClick={() => setIndex(k)}
-              className="group grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <span
-                className={`block size-2.5 rounded-full border border-white shadow-[0_0_0_1px_rgba(0,0,0,0.3)] transition-[background-color,transform] duration-200 group-hover:scale-110 motion-reduce:transition-none ${selected === k ? "bg-white" : "bg-black/20"}`}
-              />
-            </button>
-          ))}
-        </div>
-      )}
-      {autoplay && slides.length > 1 && (keyboardNavigation || focused || userPaused) && (
-        <button
-          type="button"
-          className="sr-only focus:not-sr-only focus:absolute focus:bottom-20 focus:left-1/2 focus:z-30 focus:-translate-x-1/2 focus:rounded focus:bg-background focus:p-3"
-          onClick={() => setUserPaused((value) => !value)}
-        >
-          {t(userPaused ? "hero.play" : "hero.pause")}
-        </button>
-      )}
+      <HeroControls
+        count={slides.length}
+        index={selected}
+        arrows={arrows}
+        dots={dots}
+        autoplay={autoplay && !reduced}
+        userPaused={userPaused}
+        previous={previous}
+        next={next}
+        activate={setIndex}
+        togglePause={() => setUserPaused((value) => !value)}
+        dotLabel={(position) => t("gallery.image", { number: position + 1 })}
+        dotGroupLabel={t("heroSlides.choose")}
+      />
     </div>
   );
 }

@@ -590,3 +590,241 @@ including `receipt.json`, `official-vi-approved.log`,
 `previous-producer-comparison.log` and `transport-approval/observations.json`.
 Only the exact transport bindings, approval-digest literal and this documentation
 change in the approval commit. Future producers still require explicit reapproval.
+
+## 2026-12-08 — homepage controls A visual contract
+
+The owner explicitly approved at **2026-12-08 08:39 +07** applying controls style A
+to all six hero layouts, including Classic, with intentional VI homepage visual
+re-baselining. This is a new, homepage-only visual contract, not a replacement of
+the original frozen baseline or an extension of transport-only authority.
+
+`scripts/i18n-hero-controls.mjs` validates an exact approved DOM / screenshot /
+geometry triple for **every frozen VI `/` case**, including all widths and states.
+The contract pins the original triple as well as the approved triple. Its producer
+must match the captured source SHA, packaged release manifest, Vite manifest and
+all declared bundled file hashes. `scripts/i18n-visual.mjs` additionally pins the
+complete declaration digest. Missing cases, extra cases, other routes, viewport
+or state changes and another producer fail closed.
+
+Only those exact homepage triples may bypass the older selector-only variant.
+Whole-document hashes also reject homepage mutations outside the approved controls;
+this is not a rectangular pixel mask or a general homepage exemption. All semantic
+heads, response bodies, publication rules, readiness checks, known-error rules and
+non-homepage DOM/pixel/geometry comparisons retain their existing strict behavior.
+The original frozen fixture, selector expectations and baseline transport binding
+remain unchanged. Exact candidate transport bindings are reviewed separately.
+
+Implementation and tests are committed before building the frozen producer. Capture
+from that producer with the original seed, font archive, fixed clock and independent
+error control; retain raw files and receipt outside git. Review the homepage changes
+and verify all non-homepage triples against the previously approved producer before
+recording the new declaration. Supply its path as `homepageContract` in the evidence
+receipt, then run the existing official command:
+
+```sh
+node scripts/hero-evidence.mjs compare-vi --candidate /persistent/controls-capture --out /persistent/controls-approved
+```
+
+Approval delivery changes only the declaration, transport ledger, digest literals
+and this dated receipt documentation. Do not rebuild the frozen producer from that
+delivery commit. Any later implementation change requires a new build, re-capture
+and exact producer-bound approval. Regression tests cover producer/state/viewport
+scope, frozen and approved triple mutations, and non-homepage single-pixel changes.
+
+The separate static-render copy tests retain `site/tests/fixtures/vn-output.json`
+unchanged. `site/tests/fixtures/hero-controls-a.json` declares only the new exact
+homepage markup hash and the pause-control text node inserted after the existing
+hero CTA. Headings, links, images, all old message values and both other pages
+continue to use the original copy fixture literally.
+
+Approved producer: `88676a27e0535995141bfd532fdaea7cf4fedaa9`.
+The declaration is `docs/i18n-homepage-controls-a.json`, containing all nine
+frozen VI homepage states at 412×823 and 1440×1000. Its digest is
+`5e065263b69e4a2af2dac04c2c66de7ec63c7dd62e9d027e15ea06ba7c553233`.
+The corresponding transport declaration digest is
+`49d5b70b8a963cd23c818698943eb0600bfb0a51eee1cc0a84ea24175b17e7bf`.
+
+Evidence is retained in `/home/ubuntu/repos/hero-redesign-evidence/official/`.
+Comparison with the prior approved producer confirms exact DOM, decoded pixels
+and geometry for all 22 non-homepage cases, exact semantic heads in all 62 head
+fields, and identical homepage DOM outside the removed controls and the image
+wrapper's touch-policy attributes. All nine original homepage pins remain literal.
+The new screenshot hashes pin complete PNG bytes, matching the original fixture's
+convention; comparison still reports decoded-pixel differences.
+
+The official command above completed with `VI_PIXEL_DOM_GATE MATCH`; raw frozen
+comparison reports 42,897 changed pixels, covered only by the exact homepage
+triples and the pre-existing selector variant. The 132 comparator/evidence
+regressions passed with zero failures. The six-layout screenshots and DejaVu
+contact sheets are in `/home/ubuntu/repos/hero-redesign-evidence/after/` and identify
+the same frozen implementation producer in `producer.json`.
+
+### 2026-12-08 — PR #36 review remediation
+
+The owner-approved controls contract above is rebound to final producer
+`f20b2127dfbf4d08fe596a920ece276ef655d449` after mobile contact-dock clearance,
+focused-pause clearance, direct comparator CLI wiring, and release-capture pause
+focus fixes. The nine homepage cases were recaptured from that exact artifact.
+All 22 non-homepage DOM/pixel/geometry cases and 62 semantic heads still match
+the prior approved producer, and homepage DOM outside the controls remains exact.
+The original frozen baseline and all nine original homepage pins are unchanged.
+
+Homepage declaration digest:
+`af0e0a2487512c252cd435fcc5ed806bea440a367335780c3252ccb9aa4a651a`.
+Transport declaration digest:
+`1996ed61b261c9a2dd5fdb44affba8a5ffe2b5118864a21ce8baf81ef229536f`.
+Evidence is in `/home/ubuntu/repos/hero-redesign-evidence/review-official/`.
+
+The direct `scripts/i18n-visual.mjs compare` CLI now accepts
+`--homepage-contract docs/i18n-homepage-controls-a.json`, with the same frozen
+PR3 and producer checks as the programmatic comparator. The official
+`hero-evidence.mjs compare-vi` command calls the comparator programmatically and
+already passed this declaration; it did not use the previously incomplete CLI.
+
+The release-capture execution also required hovering the image rather than the
+whole slider, and using keyboard Space after focusing the keyboard-only pause
+control. Final producer, including those harness follow-ups:
+`2eb8879bc17d533c61bc1ddbfe0de819f91a222f`. It was rebuilt and recaptured after
+the final source edit; its nine homepage pins and all producer bindings supersede
+the intermediate declaration above. The 22 non-homepage cases and 62 semantic
+heads remain exact, as does homepage DOM outside controls.
+
+Final homepage digest:
+`44f978a4ec177b9eea9a111be026d049007b7ca83531b02b9dea56b137ad1a17`.
+Final transport digest:
+`bfe3722a834865c1625524ea1603283854b328964cd9aa0718bbe320b86b6bc4`.
+Final gate evidence:
+`/home/ubuntu/repos/hero-redesign-evidence/review-final-official-2eb8879/`.
+The exact-boundary 390×844 reproduction checks every dot center in all six
+layouts: all 30 imported-default dots are now unobscured, including with pause
+focused. The real `captureFinalEvidence` browser path completed 23 screenshots
+and 15 layout/viewport interactions with no new browser errors or preview writes;
+that diagnostic deliberately stops before Lighthouse, not a performance rerun.
+
+### 2026-12-08 — PR #36 focused pause stacking follow-up
+
+The short, horizontally and vertically centered Fullwidth slide at 390×844
+placed the keyboard-focused pause label below the primary CTA. Center-point
+`elementFromPoint` reproduced CTA interception only in Fullwidth; the other
+five layouts passed. Fullwidth media no longer creates a negative stacking
+context, and its copy has its own foreground layer. Controls can therefore paint
+above the copy while the photograph remains below it. This changes stacking,
+not placement, and leaves the contact dock unchanged.
+
+Producer `5c902127106f0a922cd1aa59df35f4e5f4bd2184` was rebuilt and recaptured
+after the final source change. All six mobile focused-pause hit tests pass,
+keyboard Space toggles persistent pause, and CTAs remain unobscured after blur.
+The original frozen baseline and its transport binding remain unchanged.
+All 22 non-homepage cases and 62 semantic heads match the prior approved
+producer, and homepage DOM outside controls remains exact.
+
+Homepage digest:
+`5eb47c1be79d6dd78b5650f9c214d287aa3ac9c42f32ffd04e75fde97b76575a`.
+Transport digest:
+`2998ab99532e9daaa0aa7b39879061f90c5851a77f062e0dd3c480f31d67ab87`.
+Evidence: `/home/ubuntu/repos/hero-redesign-evidence/review4-official-final/`.
+
+### 2026-12-08 — Owner-approved Halo navigation supersedes style A
+
+After the PR #36 review fixes, Minh approved the Halo mockup (option H) and
+its supplied CSS specification for all six layouts, under the same narrowly
+scoped homepage authorization. This replaces the glass arrows and pill dots:
+ivory ringed dots with a detached active halo, and always-visible thin chevrons
+without backgrounds. Desktop dots are 8/10px with a 28px bottom offset;
+at ≤680px they are 9/11px with at least 12px bottom clearance. Icons are
+26px/23px and hit targets remain 44px. The existing contact-dock clearance
+raises mobile dots to 80px; the desktop right arrow remains inset to avoid the
+dock. Showcase's existing 0.95 image scale is compensated on the controls only,
+without changing the photograph, layout or the specified CSS control sizes.
+
+All colors are overridable `--hero-*` custom properties in
+`src/components/hero/hero-controls.css`. Dot-group arrow keys use the existing
+previous/next API; the older stage-wide handler was removed. No state, timer or
+slider library was added. Existing hover/focus/touch-hold pause, swipe,
+reduced-motion handling and the focus-revealed pause control are preserved.
+
+The final producer is `bcd51100b4a91f41735302cd8fb1be2815f86197`.
+All nine frozen homepage states were recaptured after the final source edit.
+The original baseline and baseline transport binding remain unchanged;
+22 non-homepage DOM/pixel/geometry cases and 62 semantic heads match the
+preceding approved producer. Homepage DOM outside navigation remains exact.
+Existing `controls-a` declaration/fixture filenames and the original approval
+identifier are retained for compatibility; their approved expectations now
+describe this Halo producer, not the superseded style A visuals.
+
+Homepage digest:
+`fe00890eb5dbd717b4b13a5c2b6ecf5ab28166baf507dff95c3b27347c4a1333`.
+Transport digest:
+`ef3dbc65c1c2b784190e8826fcd7ba223b9f870a92ce619e148a165a927893c1`.
+Official capture: `/home/ubuntu/repos/hero-redesign-evidence/halo-official/`.
+Public evidence: `/home/ubuntu/repos/hero-redesign-evidence/halo/` contains
+all six layouts at 1440×900, 390×844 and 320×700, plus contact sheets and
+the exact producer/scroll metadata. Tall frames are scrolled to retain their
+controls in the viewport. All 126 dot/arrow center hit tests pass at those
+sizes; mobile viewport-bottom dot tests and CTA tap tests also pass.
+
+### 2026-12-08 — Halo keyboard overflow follow-up
+
+Producer `f3c7f4102e17c9bd497c7a884e23df3fafb072eb` fixes PR #36's
+keyboard-wrap finding: when the dot row overflows, arrow keys now focus the
+newly selected dot, allowing native focus scrolling to reveal it. A browser
+regression with 12 real slides at 320px verifies both wrap directions across
+all six layouts. No new active state or timer was introduced.
+
+Under the same owner-approved Halo authorization, the homepage and transport
+declarations are rebound to this producer. All nine homepage DOM/pixel/geometry
+pins remain exactly equal to the preceding Halo capture; the original frozen
+baseline is untouched. All 22 non-homepage cases and 62 semantic heads remain
+exact, and homepage DOM outside controls remains unchanged.
+
+Homepage digest:
+`0bfec9b21865f53b0109319a5b90f96b10f1fa1e762f408802c80c08c8cf8d1d`.
+Transport digest:
+`2cf0777bb2b66e956a72004fc6dd95453e560560c6efe02bedab2f8b1f1919cc`.
+Official capture: `/home/ubuntu/repos/hero-redesign-evidence/halo-overflow-official/`.
+The public screenshots and contact sheets in
+`/home/ubuntu/repos/hero-redesign-evidence/halo/` were refreshed from this
+producer at all three requested widths.
+
+### 2026-12-08 — Owner-approved Halo v2 sizes and image alignment
+
+Minh requested larger controls and a lower mobile dot row. The approved v2
+defaults are 10/13px dots and 32px chevrons on desktop, 11/14px dots and 30px
+chevrons at ≤680px, with a proportionally enlarged detached halo. Dot targets
+remain 44px and arrow targets are 48px, with slightly thicker icon strokes.
+The dot-row bottom offset is 28px on desktop and exactly 14px on mobile.
+
+The previous mobile height discrepancy came from the unconditional
+`body:has(.floating-contact) .hero-dots { bottom: 80px }` safety rule, not an
+oversized image wrapper. The owner explicitly approved removing that override
+and rejected adaptive or scroll-dependent clearance. The dock is unchanged:
+content that scrolls beneath it can be covered like other page content.
+
+The five unrotated layouts already centred their arrows correctly. Showcase's
+2-degree card rotation displaced them in opposite vertical directions. CSS
+container-relative rotation compensation now centres each arrow on the visible
+image and positions the horizontal dot row relative to its visible bounds,
+without changing the card, image, copy or transitions.
+
+Producer `13363fdd3e88475f4fa39436cc7628ae563fee64` was captured after the
+final source edit. All nine homepage cases are rebound under Minh's explicit
+approval for this change. The original frozen baseline and baseline transport
+binding remain unchanged; all 22 non-homepage DOM/pixel/geometry cases and
+62 semantic heads match the preceding approved producer. Homepage DOM outside
+controls remains exact.
+
+At 1440×900, 390×844 and 320×700, geometry regressions assert the dot-row gap
+within 1px and each arrow centre within 2px of the visible image centre.
+All 126 control centres pass hit tests without CTA overlap. Mobile checks also
+cover visible control portions at initial scroll position zero, all dots with
+the image bottom just above the dock, and the dock's fixed bounds/tappability.
+The old artificial image-at-viewport-bottom unobscured-dot expectation is
+deliberately superseded by this owner-approved dock behavior.
+
+Homepage digest:
+`897ae0e4158b419398924d89b53f78b8adb6e4b96a4ec4115865c00ef380d51a`.
+Transport digest:
+`c62d95b12ada7f7452ece2596dbfd8cc6f0fed7ad11471834b37e3751686427c`.
+Official capture: `/home/ubuntu/repos/hero-redesign-evidence/halo-v2-official/`.
+Public captures and DejaVu Sans contact sheets:
+`/home/ubuntu/repos/hero-redesign-evidence/halo-v2/`.

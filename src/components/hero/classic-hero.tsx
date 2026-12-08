@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { SplitWords } from "@/components/brand/motion";
 import { HeroSlides, type HeroSlide } from "@/components/brand/hero-slides";
 import { ClassicHero } from "./hero-layouts";
@@ -35,12 +35,14 @@ export function ClassicHeroContent({
   secondaryUrl,
   locale,
   languages = {},
-  settings = { ...heroDefaults, layout: "classic", delayMs: 5500, arrows: false },
+  settings = { ...heroDefaults, layout: "classic", delayMs: 5500 },
   onClick,
 }: ClassicHeroProps & { brand?: ReactNode }) {
+  const [focusWithin, setFocusWithin] = useState(false);
   if (!slides.length) return null;
   return (
     <ClassicHero
+      onFocusChange={setFocusWithin}
       settings={settings}
       copy={
         <>
@@ -104,6 +106,7 @@ export function ClassicHeroContent({
           autoplay={settings.autoplay}
           dots={settings.dots}
           arrows={settings.arrows}
+          focusWithin={focusWithin}
         />
       }
     />

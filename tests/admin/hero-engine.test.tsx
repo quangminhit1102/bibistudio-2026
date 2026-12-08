@@ -51,6 +51,7 @@ function View({
   });
   return (
     <section data-testid="stage" {...engine.stageProps}>
+      <div data-testid="image" {...engine.imageProps} />
       <output data-testid="index">{engine.index}</output>
       <span data-testid="paused">{String(engine.paused)}</span>
       <span data-testid="motion">{String(engine.motion)}</span>
@@ -81,7 +82,7 @@ it("emits once per activation under the application StrictMode wrapper", () => {
   expect(onImpression.mock.calls.map(([id]) => id)).toEqual(["a", "b", "a"]);
 });
 it.each([2000, 5000, 15000])(
-  "uses the configured %i ms interval and supports arrows, dots and keyboard",
+  "uses the configured %i ms interval and supports arrows and dots without stage-wide keys",
   (delayMs) => {
     render(<View settings={{ delayMs }} />);
     tick(delayMs - 1);
@@ -91,7 +92,7 @@ it.each([2000, 5000, 15000])(
     fireEvent.click(screen.getByText("dot 2"));
     expect(index()).toHaveTextContent("2");
     fireEvent.keyDown(screen.getByTestId("stage"), { key: "ArrowRight" });
-    expect(index()).toHaveTextContent("0");
+    expect(index()).toHaveTextContent("2");
     fireEvent.keyDown(screen.getByTestId("stage"), { key: "ArrowLeft" });
     expect(index()).toHaveTextContent("2");
     fireEvent.click(screen.getByText("previous"));
@@ -108,11 +109,11 @@ it("pauses while any hover/focus reason remains and restarts a full interval onl
     next = screen.getByText("next"),
     previous = screen.getByText("previous");
   tick(2000);
-  fireEvent.mouseEnter(stage);
+  fireEvent.pointerEnter(screen.getByTestId("image"));
   tick(8000);
   expect(index()).toHaveTextContent("0");
   fireEvent.focus(next);
-  fireEvent.mouseLeave(stage);
+  fireEvent.pointerLeave(screen.getByTestId("image"));
   tick(8000);
   expect(index()).toHaveTextContent("0");
   fireEvent.blur(next, { relatedTarget: previous });
@@ -125,6 +126,28 @@ it("pauses while any hover/focus reason remains and restarts a full interval onl
   expect(index()).toHaveTextContent("0");
   tick(1);
   expect(index()).toHaveTextContent("1");
+});
+it("does not pause over copy, pauses on touch hold, ignores short/vertical/control gestures and releases cancelled holds", () => {
+  render(<View />);
+  const image = screen.getByTestId("image");
+  fireEvent.pointerEnter(screen.getByTestId("stage"));
+  tick(5000);
+  expect(index()).toHaveTextContent("1");
+  fireEvent.touchStart(image, { touches: [{ clientX: 150, clientY: 80 }] });
+  tick(10000);
+  expect(index()).toHaveTextContent("1");
+  expect(fireEvent.touchEnd(image, { changedTouches: [{ clientX: 100, clientY: 85 }] })).toBe(true);
+  expect(index()).toHaveTextContent("2");
+  fireEvent.touchStart(image, { touches: [{ clientX: 100, clientY: 80 }] });
+  fireEvent.touchEnd(image, { changedTouches: [{ clientX: 150, clientY: 85 }] });
+  expect(index()).toHaveTextContent("1");
+  fireEvent.touchStart(image, { touches: [{ clientX: 100, clientY: 80 }] });
+  fireEvent.touchEnd(image, { changedTouches: [{ clientX: 120, clientY: 180 }] });
+  expect(index()).toHaveTextContent("1");
+  fireEvent.touchStart(image, { touches: [{ clientX: 100, clientY: 80 }] });
+  fireEvent.touchCancel(image);
+  tick(5000);
+  expect(index()).toHaveTextContent("2");
 });
 it.each([{ ids: [] }, { ids: ["a"] }])(
   "does not autoplay or invent an impression for scope %j",
@@ -196,7 +219,7 @@ it("cleans up replaced intervals and retains only the latest visited outgoing ID
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it("retains focus on the stage without scrolling and remains paused when ArrowRight removes the focused CTA", () => {
+it("retains focus on the stage without scrolling and remains paused when navigation removes the focused CTA", () => {
   function WithCta() {
     const engine = useHeroSlider({ slideIds: ["a", "b"], settings: defaults });
     return (
@@ -204,6 +227,7 @@ it("retains focus on the stage without scrolling and remains paused when ArrowRi
         <output>{engine.index}</output>
         <span data-testid="paused">{String(engine.paused)}</span>
         {engine.index === 0 && <a href="#cta">CTA</a>}
+        <button onClick={engine.next}>next</button>
       </section>
     );
   }
@@ -214,7 +238,7 @@ it("retains focus on the stage without scrolling and remains paused when ArrowRi
   expect(screen.getByTestId("paused")).toHaveTextContent("true");
   const stage = cta.closest("section")!,
     focus = vi.spyOn(stage, "focus");
-  fireEvent.keyDown(cta, { key: "ArrowRight" });
+  fireEvent.click(screen.getByRole("button", { name: "next" }));
   expect(screen.getByRole("status")).toHaveTextContent("1");
   expect(document.activeElement).toBe(stage);
   expect(focus).toHaveBeenCalledWith({ preventScroll: true });

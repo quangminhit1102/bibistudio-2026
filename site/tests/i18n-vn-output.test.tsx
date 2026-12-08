@@ -12,6 +12,7 @@ import AboutPage from "@/platform/pages/about";
 import ContactPage from "@/platform/pages/contact";
 import { I18nextProvider } from "react-i18next";
 import { createLocaleCache } from "@/lib/i18n";
+import { approvedHomeOutput } from "./hero-controls-output";
 
 const instance = await createLocaleCache().get("vi");
 
@@ -86,15 +87,19 @@ function outputRecord(dictionary: Messages) {
 describe("frozen Vietnamese public output (main f629bf6)", () => {
   it("retains all 149 messages and page text-node/heading/link/image boundaries", async () => {
     const messages = await loadLocaleResources("vi");
-    expect(outputRecord(messages)).toEqual(
-      JSON.parse(readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8")),
+    const expected = JSON.parse(
+      readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8"),
     );
+    expected.pages.home = approvedHomeOutput(expected.pages.home);
+    expect(outputRecord(messages)).toEqual(expected);
   });
   it("permits newly extracted keys without rewriting the frozen old-key baseline", async () => {
     const messages = await loadLocaleResources("vi");
     const expanded = { ...messages, "future.pageKey": "Newly extracted copy" };
-    expect(outputRecord(expanded)).toEqual(
-      JSON.parse(readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8")),
+    const expected = JSON.parse(
+      readFileSync(resolve("site/tests/fixtures/vn-output.json"), "utf8"),
     );
+    expected.pages.home = approvedHomeOutput(expected.pages.home);
+    expect(outputRecord(expanded)).toEqual(expected);
   });
 });

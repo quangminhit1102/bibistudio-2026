@@ -239,6 +239,7 @@ async function compareVi(receipt, outDir) {
     approvedPr3: true,
     pr3Published: true,
     baselineErrorsDir: receipt.errorControl,
+    ...(receipt.homepageContract ? { homepageContract: await json(receipt.homepageContract) } : {}),
   };
   const result = await compareCaptures(
     receipt.frozen,
