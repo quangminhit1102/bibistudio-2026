@@ -229,7 +229,7 @@ function ImageFade() {
     const mark = (img: HTMLImageElement) => {
       if (img.dataset.fade) return;
       img.dataset.fade = "1";
-      if (img.complete && img.naturalWidth) return;
+      if (img.closest("[data-hero-image]") || (img.complete && img.naturalWidth)) return;
       img.classList.add("img-loading");
       const done = () => img.classList.remove("img-loading");
       img.addEventListener("load", done, { once: true });

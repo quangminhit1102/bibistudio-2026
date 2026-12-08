@@ -828,3 +828,25 @@ Transport digest:
 Official capture: `/home/ubuntu/repos/hero-redesign-evidence/halo-v2-official/`.
 Public captures and DejaVu Sans contact sheets:
 `/home/ubuntu/repos/hero-redesign-evidence/halo-v2/`.
+
+## 2026-12-08 — hero transition flicker; unchanged visual expectations
+
+Producer `6d51c47194c3d21f41275bd1777795e82083c570` fixes the outgoing
+animation wrapper reused during rapid selections and excludes hero images from
+the independent global image-load fade. The four CMS effects retain their
+350ms classes; Classic retains its existing transitions and timing.
+
+All 31 captured DOM/pixel/geometry cases and 62 semantic heads match the
+preceding Halo v2 producer. All nine approved homepage triples are unchanged:
+there is no pixel re-baseline or widened exception. Only the exact producer and
+transport bindings are refreshed, as required for the changed JavaScript bundle.
+The original frozen baseline remains untouched.
+
+Homepage declaration digest:
+`87dc293fe25d4da3c12b335544278a6ffdc36fb162bb2481b09fc317c8d7ae59`.
+Transport digest:
+`d00f6f5bb5a5ab66ea974b94e03d14611ed402458436a725a07a8d825928f4b0`.
+Official capture and receipt:
+`/home/ubuntu/repos/hero-redesign-evidence/flicker/official/`.
+Read-only production recordings, before/after frame samples and videos:
+`/home/ubuntu/repos/hero-redesign-evidence/flicker/`.
