@@ -138,6 +138,16 @@
   }
 }
 
+@media (max-width: 1279px) {
+  body:has(.floating-contact) .hero-dots {
+    bottom: 80px;
+  }
+
+  body:has(.floating-contact) [data-hero-layout="fullwidth"] [data-hero-slot="copy"] {
+    padding-bottom: 10rem;
+  }
+}
+
 @media (min-width: 1280px) {
   body:has(.floating-contact) .hero-next {
     right: 76px;

@@ -580,6 +580,35 @@ test(
         }
         records.push({ layout, width, height, ...dimensions });
         if (width === 390) {
+          await page.locator("main").evaluate((el) => {
+            el.style.paddingTop = "600px";
+          });
+          await image.evaluate((el) =>
+            scrollTo(0, scrollY + el.getBoundingClientRect().bottom - innerHeight),
+          );
+          const boundaryDots = await image.locator(".hero-dot").evaluateAll((nodes) =>
+            nodes.map((el) => {
+              const rect = el.getBoundingClientRect();
+              return el.contains(
+                document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+              );
+            }),
+          );
+          assert(
+            boundaryDots.every(Boolean),
+            `${layout}: every dot clears the bottom contact dock`,
+          );
+          for (let i = 0; i < boundaryDots.length; i++) {
+            await image.locator(".hero-dot").nth(i).tap();
+            assert.equal(
+              await image.locator(".hero-dot").nth(i).getAttribute("aria-current"),
+              "true",
+            );
+          }
+          await image.locator(".hero-dot").first().tap();
+          await page.locator("main").evaluate((el) => {
+            el.style.paddingTop = "";
+          });
           const cta = page.getByRole("link", { name: "Khám phá bộ sưu tập", exact: true }).first();
           await cta.evaluate((el) =>
             el.addEventListener(
