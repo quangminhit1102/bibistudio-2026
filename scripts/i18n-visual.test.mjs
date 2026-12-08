@@ -8,10 +8,33 @@ import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { SEO_ROUTES } from "./seo-evidence.mjs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const visual = await import("./i18n-visual.mjs").catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
   return {};
+});
+
+test("compare CLI forwards homepage declarations and preserves approval guards", async (t) => {
+  const f = await fixture(t);
+  const args = [
+    fileURLToPath(new URL("./i18n-visual.mjs", import.meta.url)),
+    "compare", "--baseline", f.baseline, "--candidate", f.candidate,
+    "--out", join(f.baseline, "../cli-result"),
+  ];
+  const run = (...extra) => spawnSync(process.execPath, [...args, ...extra], { encoding: "utf8" });
+  const plain = run();
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.match(plain.stdout, /I18N_COMPARISON MATCH/);
+  const contract = join(f.baseline, "../home.json");
+  await writeFile(contract, "{}");
+  const guarded = run("--homepage-contract", contract);
+  assert.notEqual(guarded.status, 0);
+  assert.match(guarded.stderr, /Homepage contract requires frozen PR3 comparison/);
+  const missing = run("--homepage-contract", contract + ".missing");
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /ENOENT/);
 });
 
 test("transport declarations require exact ordered tags and declared producer files", () => {

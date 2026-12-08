@@ -1138,6 +1138,7 @@ if (isMain(import.meta.url)) {
         "pr3-publication",
         "locale",
         "transport-declaration",
+        "homepage-contract",
       ].map((key) => [key, { type: "string" }]),
     ),
   });
@@ -1183,6 +1184,9 @@ if (isMain(import.meta.url)) {
         transportDeclaration: values["transport-declaration"]
           ? await json(values["transport-declaration"])
           : undefined,
+        homepageContract: values["homepage-contract"]
+          ? await json(values["homepage-contract"])
+          : undefined,
         approvedViHead: values["approved-vi-head"] === "true",
         approvedPr3: values["approved-pr3"] === "true",
         pr3Published: values["pr3-publication"] === "published",
@@ -1199,6 +1203,6 @@ if (isMain(import.meta.url)) {
     if (result.status !== "MATCH") process.exitCode = 1;
   } else
     throw new Error(
-      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE --font-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--candidate-replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] (see docs/i18n-visual.md)",
+      "Usage: i18n-visual.mjs fixture --artifact DIR --out FILE [--source-root DIR] | capture --base-url URL --out DIR [--source-root DIR] --fixture-manifest FILE --font-manifest FILE | compare --baseline DIR --candidate DIR --out DIR [--replacements FILE] [--candidate-replacements FILE] [--baseline-errors DIR] [--asset-removals FILE] [--homepage-contract FILE] (see docs/i18n-visual.md)",
     );
 }
