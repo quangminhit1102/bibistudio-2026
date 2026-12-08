@@ -723,3 +723,42 @@ Homepage digest:
 Transport digest:
 `2998ab99532e9daaa0aa7b39879061f90c5851a77f062e0dd3c480f31d67ab87`.
 Evidence: `/home/ubuntu/repos/hero-redesign-evidence/review4-official-final/`.
+
+### 2026-12-08 — Owner-approved Halo navigation supersedes style A
+
+After the PR #36 review fixes, Minh approved the Halo mockup (option H) and
+its supplied CSS specification for all six layouts, under the same narrowly
+scoped homepage authorization. This replaces the glass arrows and pill dots:
+ivory ringed dots with a detached active halo, and always-visible thin chevrons
+without backgrounds. Desktop dots are 8/10px with a 28px bottom offset;
+at ≤680px they are 9/11px with at least 12px bottom clearance. Icons are
+26px/23px and hit targets remain 44px. The existing contact-dock clearance
+raises mobile dots to 80px; the desktop right arrow remains inset to avoid the
+dock. Showcase's existing 0.95 image scale is compensated on the controls only,
+without changing the photograph, layout or the specified CSS control sizes.
+
+All colors are overridable `--hero-*` custom properties in
+`src/components/hero/hero-controls.css`. Dot-group arrow keys use the existing
+previous/next API; the older stage-wide handler was removed. No state, timer or
+slider library was added. Existing hover/focus/touch-hold pause, swipe,
+reduced-motion handling and the focus-revealed pause control are preserved.
+
+The final producer is `bcd51100b4a91f41735302cd8fb1be2815f86197`.
+All nine frozen homepage states were recaptured after the final source edit.
+The original baseline and baseline transport binding remain unchanged;
+22 non-homepage DOM/pixel/geometry cases and 62 semantic heads match the
+preceding approved producer. Homepage DOM outside navigation remains exact.
+Existing `controls-a` declaration/fixture filenames and the original approval
+identifier are retained for compatibility; their approved expectations now
+describe this Halo producer, not the superseded style A visuals.
+
+Homepage digest:
+`fe00890eb5dbd717b4b13a5c2b6ecf5ab28166baf507dff95c3b27347c4a1333`.
+Transport digest:
+`ef3dbc65c1c2b784190e8826fcd7ba223b9f870a92ce619e148a165a927893c1`.
+Official capture: `/home/ubuntu/repos/hero-redesign-evidence/halo-official/`.
+Public evidence: `/home/ubuntu/repos/hero-redesign-evidence/halo/` contains
+all six layouts at 1440×900, 390×844 and 320×700, plus contact sheets and
+the exact producer/scroll metadata. Tall frames are scrolled to retain their
+controls in the viewport. All 126 dot/arrow center hit tests pass at those
+sizes; mobile viewport-bottom dot tests and CTA tap tests also pass.
