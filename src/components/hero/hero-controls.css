@@ -1,9 +1,16 @@
 .hero-controls {
+  --hero-ivory: #fffaf0;
+  --hero-dot-ring: rgb(43 32 24 / 56%);
+  --hero-dot-shadow: rgb(33 23 13 / 20%);
+  --hero-halo-ring: rgb(47 34 25 / 66%);
+  --hero-focus-dark: #30241b;
+  --hero-arrow-dark: #20160e;
+  --hero-arrow-shadow: rgb(32 22 14 / 75%);
   position: absolute;
   inset: 0;
   z-index: 30;
   pointer-events: none;
-  color: var(--foreground);
+  color: var(--hero-ivory);
 }
 
 .hero-controls button {
@@ -12,9 +19,9 @@
 }
 
 .hero-controls button:focus-visible {
-  outline: 2px solid var(--foreground);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 5px var(--background);
+  outline: 2px solid var(--hero-ivory);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px var(--hero-focus-dark);
 }
 
 .hero-arrow {
@@ -23,42 +30,41 @@
   display: grid;
   width: 44px;
   height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   place-items: center;
   transform: translateY(-50%);
   border-radius: 50%;
-  transition: opacity 200ms;
 }
 
-.hero-arrow::before {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  z-index: -1;
-  border: 1px solid color-mix(in oklch, var(--background) 70%, transparent);
-  border-radius: inherit;
-  background: color-mix(in oklch, var(--background) 78%, transparent);
-  backdrop-filter: blur(12px);
+.hero-arrow svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.55;
+  filter: drop-shadow(0 0 1px var(--hero-arrow-dark))
+    drop-shadow(0 1px 2px var(--hero-arrow-shadow));
+  transition: transform 180ms ease;
 }
 
 .hero-previous {
-  left: 8px;
+  left: clamp(8px, 2.1vw, 28px);
 }
 .hero-next {
-  right: 8px;
+  right: clamp(8px, 2.1vw, 28px);
 }
 
 .hero-dots {
+  --dot-size: 8px;
+  --active-size: 10px;
   position: absolute;
-  bottom: 16px;
+  bottom: 28px;
   left: 50%;
   display: flex;
+  justify-content: safe center;
   max-width: calc(100% - 24px);
   overflow-x: auto;
   transform: translateX(-50%);
-  border: 1px solid color-mix(in oklch, var(--background) 50%, transparent);
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--background) 65%, transparent);
-  backdrop-filter: blur(12px);
   pointer-events: auto;
 }
 
@@ -67,23 +73,38 @@
   width: 44px;
   height: 44px;
   flex: 0 0 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   place-items: center;
   border-radius: 999px;
 }
 
 .hero-dot span {
-  width: 7px;
-  height: 7px;
+  position: relative;
+  width: var(--dot-size);
+  height: var(--dot-size);
   border-radius: inherit;
-  background: color-mix(in oklch, var(--foreground) 40%, transparent);
-  transition:
-    width 200ms,
-    background-color 200ms;
+  background: var(--hero-ivory);
+  box-shadow:
+    0 0 0 1px var(--hero-dot-ring),
+    0 1px 2px var(--hero-dot-shadow);
+  transition: transform 180ms ease;
 }
 
 .hero-dot[aria-current="true"] span {
-  width: 24px;
-  background: var(--foreground);
+  width: var(--active-size);
+  height: var(--active-size);
+}
+
+.hero-dot[aria-current="true"] span::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1px solid var(--hero-ivory);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.65px var(--hero-halo-ring);
+  pointer-events: none;
 }
 
 .hero-pause:focus-visible {
@@ -94,17 +115,13 @@
   border-radius: 8px;
   padding: 12px;
   background: var(--background);
+  color: var(--foreground);
   white-space: nowrap;
 }
 
-[data-hero-layout="showcase"] .hero-arrow,
-[data-hero-layout="showcase"] .hero-dot {
-  width: 48px;
-  height: 48px;
-}
-
-[data-hero-layout="showcase"] .hero-dot {
-  flex-basis: 48px;
+[data-hero-layout="showcase"] .hero-controls {
+  inset: 2.5%;
+  transform: scale(calc(1 / 0.95));
 }
 
 [data-hero-layout="fullwidth"] [data-hero-slot="media"] {
@@ -118,27 +135,36 @@
   padding-bottom: 6rem;
 }
 
-@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
-  .hero-arrow {
-    opacity: 0;
+@media (hover: hover) {
+  .hero-arrow:hover svg {
+    transform: scale(1.13);
   }
-  .hero-arrow::before {
-    inset: 0;
+  .hero-dot:not([aria-current="true"]):hover span {
+    transform: scale(1.15);
+  }
+}
+
+@media (max-width: 680px) {
+  .hero-dots {
+    --dot-size: 9px;
+    --active-size: 11px;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
   .hero-previous {
-    left: 20px;
+    left: 5px;
   }
   .hero-next {
-    right: 20px;
+    right: 5px;
   }
-  [data-hero-image]:hover .hero-arrow,
-  [data-hero-image]:focus-within .hero-arrow {
-    opacity: 1;
+  .hero-arrow svg {
+    width: 23px;
+    height: 23px;
+    stroke-width: 1.7;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-arrow,
+  .hero-arrow svg,
   .hero-dot span {
     transition: none;
   }

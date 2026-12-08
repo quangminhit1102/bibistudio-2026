@@ -140,13 +140,16 @@ it("has a stable carousel name and localized live slide-group announcements with
   view(block());
   const region = screen.getByRole("region");
   expect(region).toHaveAccessibleName("Hero highlights");
-  const group = screen.getByRole("group");
+  const group = screen.getByRole("group", { name: "1 / 2" });
   expect(group).toHaveAttribute("aria-roledescription", "slide");
   expect(group).toHaveAccessibleName("1 / 2");
   expect(group).toHaveAttribute("aria-live", "polite");
   fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
   expect(region).toHaveAccessibleName("Hero highlights");
-  expect(screen.getByRole("group")).toHaveAccessibleName("2 / 2");
+  expect(screen.getByRole("group", { name: "2 / 2" })).toHaveAttribute(
+    "aria-roledescription",
+    "slide",
+  );
 });
 it("provides a localized explicit pause/play toggle only for multi-slide autoplay and keeps controls after copy", () => {
   vi.useFakeTimers();
@@ -155,13 +158,13 @@ it("provides a localized explicit pause/play toggle only for multi-slide autopla
     expect(screen.getByRole("region")).toHaveAttribute("aria-roledescription", "carousel");
     const pause = screen.getByRole("button", { name: "Pause" });
     expect(pause).toHaveClass("sr-only", "focus:not-sr-only", "hero-pause");
-    expect(screen.getByRole("group")).toHaveAttribute("aria-live", "off");
+    expect(screen.getByRole("group", { name: "1 / 2" })).toHaveAttribute("aria-live", "off");
     expect(
       active.container.querySelector('[data-hero-slot="copy"]')!.compareDocumentPosition(pause) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
     fireEvent.click(pause);
-    expect(screen.getByRole("group")).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByRole("group", { name: "1 / 2" })).toHaveAttribute("aria-live", "polite");
     act(() => vi.advanceTimersByTime(8000));
     expect(active.container.querySelector("[data-hero-slide-id]")).toHaveAttribute(
       "data-hero-slide-id",
@@ -190,7 +193,7 @@ it("does not offer pause when reduced motion prevents rotation", () => {
   reduced = true;
   view(block({ autoplay: true }));
   expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
-  expect(screen.getByRole("group")).toHaveAttribute("aria-live", "polite");
+  expect(screen.getByRole("group", { name: "1 / 2" })).toHaveAttribute("aria-live", "polite");
 });
 it.each(["split", "fullwidth", "center", "showcase", "editorial"] as const)(
   "renders the distinct %s structure, one safe heading and only active text",

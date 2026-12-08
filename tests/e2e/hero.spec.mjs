@@ -499,7 +499,7 @@ test(
 );
 
 test(
-  "shared A controls across all six layouts: image overlays, pause, focus, touch, swipe and VI screenshots",
+  "shared Halo controls across all six layouts: image overlays, pause, focus, touch, swipe and VI screenshots",
   { timeout: 240000 },
   async (t) => {
     const artifactDir = await artifact();
@@ -511,7 +511,7 @@ test(
     t.after(() => app.close());
     const browser = await chromium.launch();
     t.after(() => browser.close());
-    const out = resolve(process.env.HERO_CONTROLS_EVIDENCE ?? "../hero-redesign-evidence/after");
+    const out = resolve(process.env.HERO_CONTROLS_EVIDENCE ?? "../hero-redesign-evidence/halo");
     await mkdir(out, { recursive: true });
     const examples = [
       {
@@ -536,6 +536,20 @@ test(
         imageDesktop: "/catalogue/pressed-flower-cards-main.jpg",
         alt: "Thiệp hoa ép thủ công",
       },
+      {
+        title: "Khám phá Việt Nam",
+        subtitle: "KÝ ỨC TRÊN TỪNG TRANG GIẤY",
+        description: "Mang theo những chuyến đi và những câu chuyện bạn yêu thích.",
+        imageDesktop: "/catalogue/collection-explore-vietnam.webp",
+        alt: "Bộ sưu tập khám phá Việt Nam",
+      },
+      {
+        title: "Một lời nhắn chân thành",
+        subtitle: "DÀNH TẶNG NGƯỜI THƯƠNG",
+        description: "Những tấm thiệp nhỏ lưu giữ lời chúc và tình cảm của bạn.",
+        imageDesktop: "/catalogue/greeting-cards-main.jpg",
+        alt: "Những tấm thiệp đầy yêu thương",
+      },
     ];
     for (const example of examples)
       await app.request("/hero-slides", "POST", {
@@ -559,11 +573,12 @@ test(
       for (const [width, height] of [
         [1440, 900],
         [390, 844],
+        [320, 700],
       ]) {
         const context = await browser.newContext({
           viewport: { width, height },
           locale: "vi-VN",
-          hasTouch: width === 390,
+          hasTouch: width <= 390,
         });
         const page = await context.newPage();
         await page.goto(app.baseUrl + "/");
@@ -578,12 +593,58 @@ test(
         await image.evaluate((el) => {
           const r = el.getBoundingClientRect();
           if (r.bottom > innerHeight - 100 || r.top < 80)
-            scrollTo(0, scrollY + r.top - Math.max(90, (innerHeight - r.height - 100) / 2));
+            scrollTo(
+              0,
+              scrollY +
+                r.top -
+                Math.min(
+                  Math.max(90, (innerHeight - r.height - 100) / 2),
+                  innerHeight - 100 - r.height,
+                ),
+            );
         });
         if (width === 1440) await image.hover();
         await page.waitForFunction(
           () => getComputedStyle(document.querySelector(".hero-arrow")).opacity === "1",
         );
+        const halo = await image.locator(".hero-dots").evaluate((el) => {
+          const current = el.querySelector('[aria-current="true"] span');
+          const idle = el.querySelector('button:not([aria-current="true"]) span');
+          const css = getComputedStyle(el),
+            active = getComputedStyle(current);
+          return {
+            background: css.backgroundColor,
+            blur: css.backdropFilter,
+            active: active.width,
+            idle: getComputedStyle(idle).width,
+            halo: getComputedStyle(current, "::after").borderTopWidth,
+            arrow: getComputedStyle(el.parentElement.querySelector(".hero-arrow svg")).width,
+          };
+        });
+        assert.equal(halo.background, "rgba(0, 0, 0, 0)");
+        assert.equal(halo.blur, "none");
+        assert.equal(halo.active, width <= 680 ? "11px" : "10px");
+        assert.equal(halo.idle, width <= 680 ? "9px" : "8px");
+        assert.equal(halo.halo, "1px");
+        assert.equal(halo.arrow, width <= 680 ? "23px" : "26px");
+        const dots = image.locator(".hero-dot");
+        await dots.first().focus();
+        await page.keyboard.press("ArrowLeft");
+        assert.equal(await dots.last().getAttribute("aria-current"), "true");
+        await page.keyboard.press("ArrowRight");
+        assert.equal(await dots.first().getAttribute("aria-current"), "true");
+        await page.locator(".hero-previous").click();
+        assert.equal(await dots.last().getAttribute("aria-current"), "true");
+        await page.locator(".hero-previous").focus();
+        await page.keyboard.press("ArrowRight");
+        assert.equal(
+          await dots.last().getAttribute("aria-current"),
+          "true",
+          "arrows outside dot group ignore keys",
+        );
+        await page.locator(".hero-next").click();
+        assert.equal(await dots.first().getAttribute("aria-current"), "true");
+        await page.locator(".hero-next").evaluate((el) => el.blur());
         const dimensions = await image.evaluate((el) => {
           const frame = el.getBoundingClientRect();
           return {
@@ -613,7 +674,10 @@ test(
         assert(dimensions.scrollWidth <= width, `${layout}/${width}: no overflow`);
         for (const { rect, unobscured } of dimensions.controls) {
           assert(rect.width >= 44 && rect.height >= 44, `${layout}/${width}: hit target`);
-          assert(unobscured, `${layout}/${width}: control unobscured by contact dock or copy`);
+          assert(
+            unobscured,
+            `${layout}/${width}: control unobscured by contact dock or copy ${JSON.stringify({ rect, frame: dimensions.frame })}`,
+          );
           assert(
             rect.x >= dimensions.frame.x - 1 && rect.right <= dimensions.frame.right + 1,
             `${layout}/${width}: image-contained controls`,
@@ -634,7 +698,7 @@ test(
         if (layout === "split" && width === 1440) {
           await page.mouse.move(0, 0);
           await page.waitForFunction(
-            () => getComputedStyle(document.querySelector(".hero-arrow")).opacity === "0",
+            () => getComputedStyle(document.querySelector(".hero-arrow")).opacity === "1",
           );
           await page.screenshot({
             path: join(out, "split-1440-non-hover.png"),
@@ -654,7 +718,7 @@ test(
           });
         }
         records.push({ layout, width, height, ...dimensions });
-        if (width === 390) {
+        if (width <= 390) {
           await page.locator("main").evaluate((el) => {
             el.style.paddingTop = "600px";
           });
@@ -724,7 +788,11 @@ test(
       assert.equal(await selected(), initial, `${layout}: hover pauses`);
       await page.mouse.move(0, 0);
       await page.clock.fastForward(delay);
-      assert.equal(await selected(), (initial + 1) % 3, `${layout}: hover exit resumes`);
+      assert.equal(
+        await selected(),
+        (initial + 1) % examples.length,
+        `${layout}: hover exit resumes`,
+      );
       await page.locator(".hero-dot").last().focus();
       const focused = await selected();
       await page.clock.fastForward(delay * 2);
@@ -736,7 +804,7 @@ test(
       assert.equal(await selected(), focused, `${layout}: persistent pause`);
       await page.locator(".hero-pause").evaluate((el) => el.click());
       await page.clock.fastForward(delay);
-      const resumed = (focused + 1) % 3;
+      const resumed = (focused + 1) % examples.length;
       assert.equal(await selected(), resumed, `${layout}: persistent resume`);
       const touch = (type, x, y) =>
         image.evaluate(
@@ -757,7 +825,7 @@ test(
       await page.clock.fastForward(delay * 2);
       assert.equal(await selected(), resumed, `${layout}: touch hold pauses`);
       assert.equal(await touch("touchend", 100, 105), true);
-      assert.equal(await selected(), (resumed + 1) % 3, `${layout}: swipe left`);
+      assert.equal(await selected(), (resumed + 1) % examples.length, `${layout}: swipe left`);
       await touch("touchstart", 100, 100);
       await touch("touchend", 180, 105);
       assert.equal(await selected(), resumed, `${layout}: swipe right`);
@@ -765,12 +833,12 @@ test(
       assert.equal(await touch("touchend", 110, 200), true, "vertical scrolling is not cancelled");
       assert.equal(await selected(), resumed);
       await page.clock.fastForward(delay);
-      assert.equal(await selected(), (resumed + 1) % 3, `${layout}: release resumes`);
+      assert.equal(await selected(), (resumed + 1) % examples.length, `${layout}: release resumes`);
       await page.close();
     }
     await writeFile(join(out, "capture-metadata.json"), JSON.stringify(records, null, 2) + "\n");
     console.log(
-      "HERO_A_CONTROLS_OK six layouts; image-contained 44px targets; desktop hover/non-hover; touch-visible arrows; hover/focus/persistent/hold/swipe pause behavior; 12 VI captures + non-hover + keyboard pause",
+      "HERO_HALO_CONTROLS_OK six layouts; image-contained 44px targets; always-visible arrows; 1440/390/320 control hit tests; hover/focus/persistent/hold/swipe pause behavior; 18 VI captures + non-hover + keyboard pause",
     );
   },
 );

@@ -41,7 +41,7 @@ export function HeroControls({
             aria-label={t("hero.previous")}
             onClick={previous}
           >
-            <ChevronLeft size={20} aria-hidden="true" />
+            <ChevronLeft size={26} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -49,15 +49,23 @@ export function HeroControls({
             aria-label={t("hero.next")}
             onClick={next}
           >
-            <ChevronRight size={20} aria-hidden="true" />
+            <ChevronRight size={26} aria-hidden="true" />
           </button>
         </>
       )}
       {dots && (
         <div
           className="hero-dots"
-          role={dotGroupLabel ? "group" : undefined}
-          aria-label={dotGroupLabel}
+          role="group"
+          aria-label={dotGroupLabel ?? t("hero.carousel")}
+          onKeyDown={(event) => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.key === "ArrowLeft") previous();
+            else next();
+          }}
         >
           {Array.from({ length: count }, (_, position) => (
             <button

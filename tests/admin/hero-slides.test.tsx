@@ -50,6 +50,23 @@ it("respects reduced motion while retaining manual slide selection", () => {
   expect(screen.getByRole("img", { name: "Ảnh ba" })).toBeInTheDocument();
   expect(vi.getTimerCount()).toBe(0);
 });
+it("handles arrow keys only in the dot group and wraps using the existing slide state", () => {
+  const { container } = render(<HeroSlides slides={slides} arrows />, { wrapper });
+  const first = screen.getByRole("button", { name: "Ảnh 1" });
+  const last = screen.getByRole("button", { name: "Ảnh 3" });
+  fireEvent.keyDown(container.firstChild!, { key: "ArrowLeft" });
+  expect(first).toHaveAttribute("aria-current", "true");
+  fireEvent.keyDown(first, { key: "ArrowLeft" });
+  expect(last).toHaveAttribute("aria-current", "true");
+  fireEvent.keyDown(first, { key: "ArrowRight" });
+  expect(first).toHaveAttribute("aria-current", "true");
+  fireEvent.keyDown(first, { key: "Home" });
+  expect(first).toHaveAttribute("aria-current", "true");
+  fireEvent.click(screen.getByRole("button", { name: instance.t("hero.previous") }));
+  expect(last).toHaveAttribute("aria-current", "true");
+  fireEvent.click(screen.getByRole("button", { name: instance.t("hero.next") }));
+  expect(first).toHaveAttribute("aria-current", "true");
+});
 it("keeps shared controls inside the image with a focus-revealed persistent pause", () => {
   const { container } = render(<HeroSlides slides={slides} arrows />, { wrapper });
   const controls = container.querySelector("[data-hero-controls]");

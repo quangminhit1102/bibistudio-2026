@@ -82,7 +82,7 @@ it("emits once per activation under the application StrictMode wrapper", () => {
   expect(onImpression.mock.calls.map(([id]) => id)).toEqual(["a", "b", "a"]);
 });
 it.each([2000, 5000, 15000])(
-  "uses the configured %i ms interval and supports arrows, dots and keyboard",
+  "uses the configured %i ms interval and supports arrows and dots without stage-wide keys",
   (delayMs) => {
     render(<View settings={{ delayMs }} />);
     tick(delayMs - 1);
@@ -92,7 +92,7 @@ it.each([2000, 5000, 15000])(
     fireEvent.click(screen.getByText("dot 2"));
     expect(index()).toHaveTextContent("2");
     fireEvent.keyDown(screen.getByTestId("stage"), { key: "ArrowRight" });
-    expect(index()).toHaveTextContent("0");
+    expect(index()).toHaveTextContent("2");
     fireEvent.keyDown(screen.getByTestId("stage"), { key: "ArrowLeft" });
     expect(index()).toHaveTextContent("2");
     fireEvent.click(screen.getByText("previous"));
@@ -219,7 +219,7 @@ it("cleans up replaced intervals and retains only the latest visited outgoing ID
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it("retains focus on the stage without scrolling and remains paused when ArrowRight removes the focused CTA", () => {
+it("retains focus on the stage without scrolling and remains paused when navigation removes the focused CTA", () => {
   function WithCta() {
     const engine = useHeroSlider({ slideIds: ["a", "b"], settings: defaults });
     return (
@@ -227,6 +227,7 @@ it("retains focus on the stage without scrolling and remains paused when ArrowRi
         <output>{engine.index}</output>
         <span data-testid="paused">{String(engine.paused)}</span>
         {engine.index === 0 && <a href="#cta">CTA</a>}
+        <button onClick={engine.next}>next</button>
       </section>
     );
   }
@@ -237,7 +238,7 @@ it("retains focus on the stage without scrolling and remains paused when ArrowRi
   expect(screen.getByTestId("paused")).toHaveTextContent("true");
   const stage = cta.closest("section")!,
     focus = vi.spyOn(stage, "focus");
-  fireEvent.keyDown(cta, { key: "ArrowRight" });
+  fireEvent.click(screen.getByRole("button", { name: "next" }));
   expect(screen.getByRole("status")).toHaveTextContent("1");
   expect(document.activeElement).toBe(stage);
   expect(focus).toHaveBeenCalledWith({ preventScroll: true });

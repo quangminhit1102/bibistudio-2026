@@ -133,25 +133,6 @@ export function useHeroSlider({
     onBlurCapture: (event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) clearFocusPause();
     },
-    onKeyDown: (event) => {
-      const target = event.target as HTMLElement;
-      if (
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        target.isContentEditable ||
-        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
-      )
-        return;
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        previous();
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        next();
-      }
-    },
     onTransitionEnd: (event) => {
       if (event.target === event.currentTarget) finishTransition();
     },
