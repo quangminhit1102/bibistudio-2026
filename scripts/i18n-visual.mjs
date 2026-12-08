@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { SEO_ROUTES, classifyBaselineErrors } from "./seo-evidence.mjs";
 import { isMain } from "./runtime.mjs";
 import { JSDOM } from "jsdom";
+import { homeVariant, validateHomeContract } from "./i18n-hero-controls.mjs";
 import { approvedViHead } from "../tests/fixtures/i18n-seo/head-delta.mjs";
 import {
   baselineSha as pr3BaselineSha,
@@ -305,6 +306,7 @@ export async function compareCaptures(
     pr3Published = false,
     pr3Baseline,
     transportDeclaration,
+    homepageContract,
   } = {},
 ) {
   const [before, after] = await Promise.all(
@@ -353,6 +355,27 @@ export async function compareCaptures(
       pr3.cases.map(({ key }) => key),
       "Frozen PR3 states changed",
     );
+  }
+  let homePins;
+  if (homepageContract) {
+    assert(approvedPr3, "Homepage contract requires frozen PR3 comparison");
+    assert.equal(
+      hash(JSON.stringify(homepageContract)),
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "Unapproved homepage contract",
+    );
+    homePins = validateHomeContract(homepageContract, before, after);
+    await verifyTransportProducer(
+      homepageContract.producer,
+      after.fixture.artifact,
+      after.sourceSha,
+    );
+    for (const entry of homepageContract.cases)
+      assert.deepEqual(
+        entry.original,
+        pr3.cases.find(({ key }) => key === entry.key).original,
+        "Frozen homepage pins differ",
+      );
   }
   if (allowViHead) {
     const frozen = await json(
@@ -432,6 +455,9 @@ export async function compareCaptures(
     approvedViHead: allowViHead,
     approvedPr3,
     pr3Published,
+    homepageContract: homepageContract
+      ? { approval: homepageContract.approval, sourceSha: homepageContract.producer.sourceSha }
+      : null,
     pauseMarginMs: before.pauseMarginMs ?? 100,
     cases: [],
   };
@@ -443,6 +469,7 @@ export async function compareCaptures(
     const identities = { baseline: {}, candidate: {} };
     let classEquality;
     const pin = pr3?.cases.find(({ key }) => key === entry.key);
+    const homePin = homePins?.get(entry.key);
     if (pin) assert.deepEqual(entry.viewport, pin.viewport, "Frozen PR3 viewport changed");
     for (const field of [
       "response",
@@ -524,6 +551,7 @@ export async function compareCaptures(
                 responseWithoutBundleAssets(b, candidateReplacements))
           : a !== b &&
             !(pin?.enabled && hash(b) === pin.enabled.dom) &&
+            !(homePin && hash(b) === homePin.approved.dom) &&
             (!allowViHead || approvedInlineRouteHead(a) !== b)
       )
         differences.push(field);
@@ -545,8 +573,8 @@ export async function compareCaptures(
     }
     let selectorVariant;
     if (pin) {
-      selectorVariant = caseVariant(
-        pin,
+      selectorVariant = (homePin ? homeVariant : caseVariant)(
+        homePin ?? pin,
         {
           dom: await readFile(inside(baselineDir, entry.files.dom)),
           geometry: JSON.stringify(entry.geometry),
@@ -559,7 +587,8 @@ export async function compareCaptures(
         },
       );
     }
-    if (changedPixels && selectorVariant !== "enabled") differences.push("pixels");
+    if (changedPixels && !["enabled", "controls-a"].includes(selectorVariant))
+      differences.push("pixels");
     const geometryEquality = selectorVariant
       ? true
       : entry.geometry && other.geometry

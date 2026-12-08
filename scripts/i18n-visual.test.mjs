@@ -1209,6 +1209,18 @@ test("one changed pixel fails even when DOM matches", async (t) => {
   assert.equal(result.cases[0].changedPixels, 1);
   assert.deepEqual(result.cases[0].differences, ["pixels"]);
 });
+test("non-homepage pixels remain exact outside the homepage controls contract", async (t) => {
+  const f = await fixture(t);
+  f.manifest.cases[0].path = "/about";
+  f.manifest.cases[0].key = "/about:mobile:initial";
+  for (const dir of [f.baseline, f.candidate])
+    await writeFile(join(dir, "manifest.json"), JSON.stringify(f.manifest));
+  f.pixel.data[0] = 0;
+  await writeFile(join(f.candidate, "view.png"), PNG.sync.write(f.pixel));
+  const result = await f.compare();
+  assert.equal(result.status, "DIFFERENT");
+  assert.deepEqual(result.cases[0].differences, ["pixels"]);
+});
 
 test("hashed bundle assets are recorded; non-asset head nodes and response bodies stay exact", async (t) => {
   assert.equal(typeof visual.compareCaptures, "function");

@@ -22,6 +22,7 @@ import { ProductContactBar } from "@/components/product-contact-bar";
 import HomePage from "@/platform/pages/home";
 import AboutPage from "@/platform/pages/about";
 import ContactPage from "@/platform/pages/contact";
+import { approvedHomeOutput } from "./hero-controls-output";
 
 const splitCalls = vi.hoisted(() => [] as { text: string; delay?: number }[]);
 const heroCalls = vi.hoisted(() => [] as { alt: string; label?: string }[][]);
@@ -550,18 +551,17 @@ describe("page copy extraction", () => {
     splitCalls.length = 0;
     heroCalls.length = 0;
     for (const [name, element] of Object.entries(pages)) {
+      const expected = name === "home" ? approvedHomeOutput(frozen.pages.home) : frozen.pages[name];
       const markup = renderToStaticMarkup(
         <I18nextProvider i18n={instance}>{element}</I18nextProvider>,
       );
-      expect(createHash("sha256").update(markup).digest("hex")).toBe(
-        frozen.pages[name].markupSha256,
-      );
+      expect(createHash("sha256").update(markup).digest("hex")).toBe(expected.markupSha256);
       const template = document.createElement("template");
       template.innerHTML = markup;
       const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
       const textNodes = [];
       while (walker.nextNode()) textNodes.push(walker.currentNode.textContent);
-      expect(textNodes).toEqual(frozen.pages[name].textNodes);
+      expect(textNodes).toEqual(expected.textNodes);
       if (name === "home")
         expect(template.content.querySelector("h1")?.querySelectorAll("br")).toHaveLength(2);
       if (name === "contact") {

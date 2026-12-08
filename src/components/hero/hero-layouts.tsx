@@ -54,7 +54,7 @@ export function FullwidthHero(props: HeroLayoutProps) {
       className="relative isolate grid min-h-[clamp(18rem,45vw,42rem)] bg-foreground text-background"
     >
       <Media overlay>{props.media}</Media>
-      <Copy {...props} className="bg-black/40" />
+      <Copy {...props} className="pointer-events-none" />
     </div>
   );
 }
@@ -88,9 +88,17 @@ export function EditorialHero(props: HeroLayoutProps) {
   );
 }
 
-export function ClassicHero(props: HeroLayoutProps) {
+export function ClassicHero(
+  props: HeroLayoutProps & { onFocusChange?: (focused: boolean) => void },
+) {
   return (
-    <section className="relative overflow-hidden">
+    <section
+      className="relative overflow-hidden"
+      onFocusCapture={() => props.onFocusChange?.(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) props.onFocusChange?.(false);
+      }}
+    >
       <div className="grid min-h-[calc(100svh-77px)] lg:grid-cols-[5fr_7fr]">
         <div className="flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12">
           {props.copy}

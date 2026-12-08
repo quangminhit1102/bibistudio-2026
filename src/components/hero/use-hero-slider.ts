@@ -10,6 +10,7 @@ import {
 } from "react";
 import { prefersReducedMotion } from "@/components/brand/motion";
 import type { HeroSettings } from "./types";
+import { useHeroImage } from "./use-hero-image";
 
 interface Selection {
   id: string | null;
@@ -44,10 +45,8 @@ export function useHeroSlider({
     index: 0,
     outgoing: null,
   }));
-  const [hovered, setHovered] = useState(false),
-    [focused, setFocused] = useState(false),
-    [userPaused, setUserPaused] = useState(false),
-    paused = hovered || focused || reduced || userPaused;
+  const [focused, setFocused] = useState(false),
+    [userPaused, setUserPaused] = useState(false);
   const stage = useRef<HTMLElement | null>(null);
   const clearFocusPause = useCallback(() => setFocused(false), []);
   const index = selectedIndex(selection, ids),
@@ -95,6 +94,8 @@ export function useHeroSlider({
   const activate = useCallback((index: number) => select(index, false), [select]),
     next = useCallback(() => select(1, true), [select]),
     previous = useCallback(() => select(-1, true), [select]);
+  const { imageProps, imagePaused } = useHeroImage(previous, next);
+  const paused = imagePaused || focused || reduced || userPaused;
   useEffect(() => {
     if (paused || !settings.autoplay || ids.length < 2) return;
     const timer = window.setInterval(next, settings.delayMs);
@@ -125,8 +126,6 @@ export function useHeroSlider({
     tabIndex: 0,
     "data-hero-motion": motion ? settings.effect : "none",
     style: { "--hero-transition-ms": `${transitionMs}ms` } as CSSProperties,
-    onMouseEnter: () => setHovered(true),
-    onMouseLeave: () => setHovered(false),
     onFocusCapture: (event) => {
       stage.current = event.currentTarget;
       setFocused(true);
@@ -166,6 +165,7 @@ export function useHeroSlider({
     userPaused,
     togglePause,
     stageProps,
+    imageProps,
     outgoingId,
     motion,
     transitionMs,

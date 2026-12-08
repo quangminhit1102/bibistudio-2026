@@ -51,6 +51,7 @@ function View({
   });
   return (
     <section data-testid="stage" {...engine.stageProps}>
+      <div data-testid="image" {...engine.imageProps} />
       <output data-testid="index">{engine.index}</output>
       <span data-testid="paused">{String(engine.paused)}</span>
       <span data-testid="motion">{String(engine.motion)}</span>
@@ -108,11 +109,11 @@ it("pauses while any hover/focus reason remains and restarts a full interval onl
     next = screen.getByText("next"),
     previous = screen.getByText("previous");
   tick(2000);
-  fireEvent.mouseEnter(stage);
+  fireEvent.pointerEnter(screen.getByTestId("image"));
   tick(8000);
   expect(index()).toHaveTextContent("0");
   fireEvent.focus(next);
-  fireEvent.mouseLeave(stage);
+  fireEvent.pointerLeave(screen.getByTestId("image"));
   tick(8000);
   expect(index()).toHaveTextContent("0");
   fireEvent.blur(next, { relatedTarget: previous });
@@ -125,6 +126,28 @@ it("pauses while any hover/focus reason remains and restarts a full interval onl
   expect(index()).toHaveTextContent("0");
   tick(1);
   expect(index()).toHaveTextContent("1");
+});
+it("does not pause over copy, pauses on touch hold, ignores short/vertical/control gestures and releases cancelled holds", () => {
+  render(<View />);
+  const image = screen.getByTestId("image");
+  fireEvent.pointerEnter(screen.getByTestId("stage"));
+  tick(5000);
+  expect(index()).toHaveTextContent("1");
+  fireEvent.touchStart(image, { touches: [{ clientX: 150, clientY: 80 }] });
+  tick(10000);
+  expect(index()).toHaveTextContent("1");
+  expect(fireEvent.touchEnd(image, { changedTouches: [{ clientX: 100, clientY: 85 }] })).toBe(true);
+  expect(index()).toHaveTextContent("2");
+  fireEvent.touchStart(image, { touches: [{ clientX: 100, clientY: 80 }] });
+  fireEvent.touchEnd(image, { changedTouches: [{ clientX: 150, clientY: 85 }] });
+  expect(index()).toHaveTextContent("1");
+  fireEvent.touchStart(image, { touches: [{ clientX: 100, clientY: 80 }] });
+  fireEvent.touchEnd(image, { changedTouches: [{ clientX: 120, clientY: 180 }] });
+  expect(index()).toHaveTextContent("1");
+  fireEvent.touchStart(image, { touches: [{ clientX: 100, clientY: 80 }] });
+  fireEvent.touchCancel(image);
+  tick(5000);
+  expect(index()).toHaveTextContent("2");
 });
 it.each([{ ids: [] }, { ids: ["a"] }])(
   "does not autoplay or invent an impression for scope %j",

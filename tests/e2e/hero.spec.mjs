@@ -78,6 +78,7 @@ test(
     await page.screenshot({ path: join(out, "five-slides.png"), fullPage: true });
     const homepage = await app.request("/public/homepage");
     assert.equal(homepage.blocks[0].settings.layout, "classic");
+    assert.equal(homepage.blocks[0].settings.arrows, true);
     assert.equal(homepage.blocks[0].slides.length, 5);
     const publicPage = await context.newPage();
     await publicPage.goto(app.baseUrl + "/");
@@ -259,6 +260,9 @@ test(
     }
     const latestSecond = await req(`/hero-slides/${second.id}`);
     await req(`/hero-slides/${second.id}`, "DELETE", { revision: latestSecond.revision });
+    await page.goto(app.baseUrl + "/en/");
+    await page.getByRole("heading", { name: "Hero Việt", exact: true }).waitFor();
+    assert.equal(await page.locator("[data-hero-controls]").count(), 0);
     await page.setViewportSize({ width: 1440, height: 1050 });
     await page.goto(app.baseUrl + "/admin/homepage/hero");
     await page.getByLabel("Tên tài khoản").fill("admin");
@@ -369,6 +373,7 @@ test(
       .click();
     await page.getByRole("status").filter({ hasText: "Đã lưu bố cục" }).waitFor();
     await page.getByLabel("Hiện dấu chấm", { exact: false }).uncheck();
+    await page.getByLabel("Hiện mũi tên", { exact: false }).uncheck();
     await page.getByLabel("Căn ngang").selectOption("center");
     const savedSettings = page.waitForResponse(
       (response) =>
@@ -381,6 +386,7 @@ test(
     const stored = await app.request("/homepage/blocks/" + blockId);
     assert.equal(stored.settings.layout, "split");
     assert.equal(stored.settings.dots, false);
+    assert.equal(stored.settings.arrows, false);
     assert.equal(stored.settings.alignH, "center");
     await publicPage.goto(app.baseUrl + "/");
     await publicPage.locator('[data-hero-layout="split"]').waitFor();
@@ -391,6 +397,7 @@ test(
       true,
     );
     assert.equal(await publicPage.locator("[data-hero-block-id] button[aria-current]").count(), 0);
+    assert.equal(await publicPage.locator("[data-hero-block-id] .hero-arrow").count(), 0);
     for (const slide of original.blocks[0].slides) {
       await page.goto(app.baseUrl + "/admin/homepage/hero/" + slide.id + "/edit");
       await page.getByRole("switch", { name: "Đang hoạt động", exact: true }).uncheck();
@@ -412,6 +419,253 @@ test(
     assert.equal((await app.request("/homepage/blocks/" + blockId)).settings.layout, "split");
     console.log(
       "CLASSIC_ADMIN_PROPAGATION_OK seeded=5 Classic→Split dots=false alignH=center; existing no-cache homepage fetch; all five disabled in admin→legacy fallback; canonical block retained",
+    );
+  },
+);
+
+test(
+  "shared A controls across all six layouts: image overlays, pause, focus, touch, swipe and VI screenshots",
+  { timeout: 240000 },
+  async (t) => {
+    const artifactDir = await artifact();
+    const app = await startHeroArtifact({
+      artifactDir,
+      scenario: "hero",
+      seedInput: join(artifactDir, "backend/content-seed.json"),
+    });
+    t.after(() => app.close());
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const out = resolve(process.env.HERO_CONTROLS_EVIDENCE ?? "../hero-redesign-evidence/after");
+    await mkdir(out, { recursive: true });
+    const examples = [
+      {
+        title: "Gửi chút yêu thương\n*qua từng tấm thiệp*",
+        subtitle: "THIỆP GIẤY & QUÀ TẶNG THỦ CÔNG",
+        description:
+          "Một lời nhắn viết tay, một món quà nhỏ — để những khoảnh khắc bình dị trở nên đáng nhớ.",
+        imageDesktop: "/catalogue/greeting-cards-main.jpg",
+        alt: "Thiệp giấy thủ công với những lời nhắn yêu thương",
+      },
+      {
+        title: "Góc nhỏ sáng tạo",
+        subtitle: "GIẤY ĐẸP CHO Ý TƯỞNG MỚI",
+        description: "Những thiết kế mộc mạc dành cho góc làm việc và những ý tưởng mới.",
+        imageDesktop: "/catalogue/motivation-notebooks-main.jpeg",
+        alt: "Sổ tay đầy cảm hứng",
+      },
+      {
+        title: "Mang thiên nhiên về nhà",
+        subtitle: "CẢM HỨNG TỪ NHỮNG ĐIỀU GIẢN DỊ",
+        description: "Sắc giấy ấm và những chi tiết được chăm chút dành cho người bạn yêu quý.",
+        imageDesktop: "/catalogue/pressed-flower-cards-main.jpg",
+        alt: "Thiệp hoa ép thủ công",
+      },
+    ];
+    for (const example of examples)
+      await app.request("/hero-slides", "POST", {
+        blockId,
+        active: true,
+        primaryText: "Khám phá bộ sưu tập",
+        primaryUrl: "/collections",
+        secondaryText: "Xem sản phẩm",
+        secondaryUrl: "/products",
+        ...example,
+      });
+    const records = [];
+    for (const layout of ["classic", "split", "fullwidth", "center", "showcase", "editorial"]) {
+      const block = await app.request(`/homepage/blocks/${blockId}`);
+      await app.request(`/homepage/blocks/${blockId}`, "PUT", {
+        revision: block.revision,
+        enabled: true,
+        position: 0,
+        settings: { ...heroDefaults, layout, delayMs: layout === "classic" ? 5500 : 5000 },
+      });
+      for (const [width, height] of [
+        [1440, 900],
+        [390, 844],
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width, height },
+          locale: "vi-VN",
+          hasTouch: width === 390,
+        });
+        const page = await context.newPage();
+        await page.goto(app.baseUrl + "/");
+        const image = page.locator("[data-hero-image]").first();
+        await image.waitFor();
+        await page.locator(".hero-pause").evaluate((el) => el.click());
+        await page.evaluate(() => document.fonts.ready);
+        await image
+          .locator("img")
+          .first()
+          .evaluate((img) => img.decode());
+        await image.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > innerHeight - 100 || r.top < 80)
+            scrollTo(0, scrollY + r.top - Math.max(90, (innerHeight - r.height - 100) / 2));
+        });
+        if (width === 1440) await image.hover();
+        await page.waitForFunction(
+          () => getComputedStyle(document.querySelector(".hero-arrow")).opacity === "1",
+        );
+        const dimensions = await image.evaluate((el) => {
+          const frame = el.getBoundingClientRect();
+          return {
+            scrollY,
+            viewport: innerWidth,
+            scrollWidth: document.documentElement.scrollWidth,
+            frame: frame.toJSON(),
+            controls: [...el.querySelectorAll(".hero-arrow, .hero-dot")].map((node) => ({
+              className: node.className,
+              rect: node.getBoundingClientRect().toJSON(),
+              unobscured: node.contains(
+                document.elementFromPoint(
+                  node.getBoundingClientRect().x + node.getBoundingClientRect().width / 2,
+                  node.getBoundingClientRect().y + node.getBoundingClientRect().height / 2,
+                ),
+              ),
+            })),
+            copy: [
+              ...(el
+                .closest("[data-hero-layout]")
+                ?.querySelectorAll(
+                  '[data-hero-slot="copy"] h1, [data-hero-slot="copy"] p, [data-hero-slot="copy"] a',
+                ) ?? []),
+            ].map((node) => node.getBoundingClientRect().toJSON()),
+          };
+        });
+        assert(dimensions.scrollWidth <= width, `${layout}/${width}: no overflow`);
+        for (const { rect, unobscured } of dimensions.controls) {
+          assert(rect.width >= 44 && rect.height >= 44, `${layout}/${width}: hit target`);
+          assert(unobscured, `${layout}/${width}: control unobscured by contact dock or copy`);
+          assert(
+            rect.x >= dimensions.frame.x - 1 && rect.right <= dimensions.frame.right + 1,
+            `${layout}/${width}: image-contained controls`,
+          );
+          for (const copy of dimensions.copy)
+            assert(
+              rect.right <= copy.left ||
+                rect.left >= copy.right ||
+                rect.bottom <= copy.top ||
+                rect.top >= copy.bottom,
+              `${layout}/${width}: no control overlaps copy or CTA`,
+            );
+        }
+        await page.screenshot({
+          path: join(out, `${layout}-${width}.png`),
+          animations: "disabled",
+        });
+        if (layout === "split" && width === 1440) {
+          await page.mouse.move(0, 0);
+          await page.waitForFunction(
+            () => getComputedStyle(document.querySelector(".hero-arrow")).opacity === "0",
+          );
+          await page.screenshot({
+            path: join(out, "split-1440-non-hover.png"),
+            animations: "disabled",
+          });
+          await page.locator(".hero-dot").last().focus();
+          await page.keyboard.press("Tab");
+          assert.equal(
+            await page.locator(".hero-pause").evaluate((el) => el.matches(":focus-visible")),
+            true,
+          );
+          const box = await page.locator(".hero-pause").boundingBox();
+          assert(box.height >= 44 && box.width > 44, "keyboard pause is visibly revealed");
+          await page.screenshot({
+            path: join(out, "split-1440-keyboard-pause.png"),
+            animations: "disabled",
+          });
+        }
+        records.push({ layout, width, height, ...dimensions });
+        if (width === 390) {
+          const cta = page.getByRole("link", { name: "Khám phá bộ sưu tập", exact: true }).first();
+          await cta.evaluate((el) =>
+            el.addEventListener(
+              "click",
+              (event) => {
+                event.preventDefault();
+                el.setAttribute("data-tap-verified", "true");
+              },
+              { once: true },
+            ),
+          );
+          await cta.tap();
+          assert.equal(
+            await cta.getAttribute("data-tap-verified"),
+            "true",
+            `${layout}: touch CTA remains tappable`,
+          );
+        }
+        await context.close();
+      }
+      const page = await browser.newPage({
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: "no-preference",
+      });
+      await page.clock.install();
+      await page.goto(app.baseUrl + "/");
+      const image = page.locator("[data-hero-image]").first();
+      await image.waitFor();
+      const selected = () =>
+        page
+          .locator(".hero-dot[aria-current=true]")
+          .evaluate((el) => [...el.parentNode.children].indexOf(el));
+      const initial = await selected();
+      const delay = layout === "classic" ? 5500 : 5000;
+      await image.hover();
+      await page.clock.fastForward(delay * 2);
+      assert.equal(await selected(), initial, `${layout}: hover pauses`);
+      await page.mouse.move(0, 0);
+      await page.clock.fastForward(delay);
+      assert.equal(await selected(), (initial + 1) % 3, `${layout}: hover exit resumes`);
+      await page.locator(".hero-dot").last().focus();
+      const focused = await selected();
+      await page.clock.fastForward(delay * 2);
+      assert.equal(await selected(), focused, `${layout}: focus pauses`);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      await page.locator(".hero-pause").evaluate((el) => el.blur());
+      await page.clock.fastForward(delay * 2);
+      assert.equal(await selected(), focused, `${layout}: persistent pause`);
+      await page.locator(".hero-pause").evaluate((el) => el.click());
+      await page.clock.fastForward(delay);
+      const resumed = (focused + 1) % 3;
+      assert.equal(await selected(), resumed, `${layout}: persistent resume`);
+      const touch = (type, x, y) =>
+        image.evaluate(
+          (el, { type, x, y }) => {
+            const point = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+            return el.dispatchEvent(
+              new TouchEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                touches: type === "touchstart" ? [point] : [],
+                changedTouches: [point],
+              }),
+            );
+          },
+          { type, x, y },
+        );
+      await touch("touchstart", 180, 100);
+      await page.clock.fastForward(delay * 2);
+      assert.equal(await selected(), resumed, `${layout}: touch hold pauses`);
+      assert.equal(await touch("touchend", 100, 105), true);
+      assert.equal(await selected(), (resumed + 1) % 3, `${layout}: swipe left`);
+      await touch("touchstart", 100, 100);
+      await touch("touchend", 180, 105);
+      assert.equal(await selected(), resumed, `${layout}: swipe right`);
+      await touch("touchstart", 100, 100);
+      assert.equal(await touch("touchend", 110, 200), true, "vertical scrolling is not cancelled");
+      assert.equal(await selected(), resumed);
+      await page.clock.fastForward(delay);
+      assert.equal(await selected(), (resumed + 1) % 3, `${layout}: release resumes`);
+      await page.close();
+    }
+    await writeFile(join(out, "capture-metadata.json"), JSON.stringify(records, null, 2) + "\n");
+    console.log(
+      "HERO_A_CONTROLS_OK six layouts; image-contained 44px targets; desktop hover/non-hover; touch-visible arrows; hover/focus/persistent/hold/swipe pause behavior; 12 VI captures + non-hover + keyboard pause",
     );
   },
 );

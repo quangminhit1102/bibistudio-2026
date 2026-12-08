@@ -29,7 +29,7 @@ afterEach(() => {
 });
 it("advances at 5500ms, keeps image and selected dot synchronized, and cleans its timer", () => {
   const view = render(<HeroSlides slides={slides} />, { wrapper });
-  expect(screen.getAllByRole("button")).toHaveLength(3);
+  expect(screen.getAllByRole("button")).toHaveLength(6);
   expect(screen.getByRole("img", { name: "Ảnh một" })).toBeInTheDocument();
   act(() => vi.advanceTimersByTime(5499));
   expect(screen.getByRole("button", { name: "Ảnh 1" })).toHaveAttribute("aria-current", "true");
@@ -49,4 +49,65 @@ it("respects reduced motion while retaining manual slide selection", () => {
   fireEvent.click(screen.getByRole("button", { name: "Ảnh 3" }));
   expect(screen.getByRole("img", { name: "Ảnh ba" })).toBeInTheDocument();
   expect(vi.getTimerCount()).toBe(0);
+});
+it("keeps shared controls inside the image with a focus-revealed persistent pause", () => {
+  const { container } = render(<HeroSlides slides={slides} arrows />, { wrapper });
+  const controls = container.querySelector("[data-hero-controls]");
+  expect(controls).toBeTruthy();
+  const pause = screen.getByRole("button", { name: instance.t("hero.pause") });
+  expect(pause).toHaveClass("hero-pause");
+  fireEvent.click(pause);
+  act(() => vi.advanceTimersByTime(11000));
+  expect(screen.getByRole("img", { name: "Ảnh một" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: instance.t("hero.play") }));
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "Ảnh hai" })).toBeInTheDocument();
+});
+it("pauses on image hover and touch hold, then supports horizontal swipes without cancelling scroll", () => {
+  const { container } = render(<HeroSlides slides={slides} />, { wrapper });
+  const image = container.querySelector("[data-hero-image]")!;
+  expect(image).toBeTruthy();
+  fireEvent.pointerEnter(image, { pointerType: "mouse" });
+  act(() => vi.advanceTimersByTime(11000));
+  expect(screen.getByRole("img", { name: "Ảnh một" })).toBeInTheDocument();
+  fireEvent.pointerLeave(image, { pointerType: "mouse" });
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "Ảnh hai" })).toBeInTheDocument();
+  fireEvent.touchStart(image, { touches: [{ clientX: 180, clientY: 100 }] });
+  act(() => vi.advanceTimersByTime(11000));
+  expect(screen.getByRole("img", { name: "Ảnh hai" })).toBeInTheDocument();
+  expect(fireEvent.touchEnd(image, { changedTouches: [{ clientX: 100, clientY: 105 }] })).toBe(
+    true,
+  );
+  expect(screen.getByRole("img", { name: "Ảnh ba" })).toBeInTheDocument();
+  fireEvent.touchStart(image, { touches: [{ clientX: 100, clientY: 100 }] });
+  fireEvent.touchEnd(image, { changedTouches: [{ clientX: 180, clientY: 105 }] });
+  expect(screen.getByRole("img", { name: "Ảnh hai" })).toBeInTheDocument();
+  fireEvent.touchStart(image, { touches: [{ clientX: 100, clientY: 100 }] });
+  expect(fireEvent.touchEnd(image, { changedTouches: [{ clientX: 110, clientY: 200 }] })).toBe(
+    true,
+  );
+  expect(screen.getByRole("img", { name: "Ảnh hai" })).toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "Ảnh ba" })).toBeInTheDocument();
+});
+it("never renders controls for a single slide", () => {
+  render(<HeroSlides slides={slides.slice(0, 1)} arrows dots autoplay />, { wrapper });
+  expect(screen.queryByRole("button")).toBeNull();
+});
+it("honors arrows and dots independently and cancels holds without selecting on a tap or vertical scroll", () => {
+  const view = render(<HeroSlides slides={slides} arrows={false} dots={false} />, { wrapper });
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+  const image = view.container.querySelector("[data-hero-image]")!;
+  fireEvent.touchStart(image, { touches: [{ clientX: 120, clientY: 50 }] });
+  fireEvent.touchCancel(image);
+  act(() => vi.advanceTimersByTime(5500));
+  expect(screen.getByRole("img", { name: "Ảnh hai" })).toBeInTheDocument();
+  fireEvent.touchStart(image, { touches: [{ clientX: 120, clientY: 50 }] });
+  fireEvent.touchEnd(image, { changedTouches: [{ clientX: 100, clientY: 50 }] });
+  expect(screen.getByRole("img", { name: "Ảnh hai" })).toBeInTheDocument();
+  view.rerender(<HeroSlides slides={slides} arrows dots={false} autoplay={false} />);
+  expect(screen.getAllByRole("button")).toHaveLength(2);
+  view.rerender(<HeroSlides slides={slides} arrows={false} dots autoplay={false} />);
+  expect(screen.getAllByRole("button")).toHaveLength(3);
 });

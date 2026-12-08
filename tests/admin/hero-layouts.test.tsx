@@ -94,20 +94,17 @@ const view = (b = block(), event?: Parameters<typeof HeroSliderBlock>[0]["onHero
       <HeroSliderBlock block={b} locale="en" onHeroEvent={event} />
     </I18nextProvider>,
   );
-it("keeps every layout's controls above the fixed mobile contact dock", () => {
+it("contains one shared overlay control set inside every layout's image, with no separate strip", () => {
   for (const layout of ["split", "fullwidth", "center", "showcase", "editorial"] as const) {
     const rendered = view(block({ layout }));
-    expect(screen.getByRole("button", { name: "Previous slide" }).parentElement).toHaveClass(
-      "[body:has(.floating-contact)_&]:sticky",
-      "[body:has(.floating-contact)_&]:bottom-20",
-      "z-30",
-      "max-w-full",
-      "flex-wrap",
-      "xl:[body:has(.floating-contact)_&]:static",
+    const arrow = screen.getByRole("button", { name: "Previous slide" });
+    expect(arrow).toHaveClass("hero-arrow");
+    expect(arrow.closest("[data-hero-image]")).toContainElement(
+      rendered.container.querySelector("[data-hero-controls]"),
     );
-    expect(screen.getByRole("button", { name: "Previous slide" }).parentElement).not.toHaveClass(
-      "sticky",
-    );
+    expect(rendered.container.querySelectorAll("[data-hero-controls]")).toHaveLength(1);
+    expect(rendered.container.querySelector(".flex-wrap[data-hero-controls]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Choose slide 1" })).toHaveClass("hero-dot");
     rendered.unmount();
   }
 });
@@ -157,6 +154,7 @@ it("provides a localized explicit pause/play toggle only for multi-slide autopla
     const active = view(block({ autoplay: true, delayMs: 2000 }));
     expect(screen.getByRole("region")).toHaveAttribute("aria-roledescription", "carousel");
     const pause = screen.getByRole("button", { name: "Pause" });
+    expect(pause).toHaveClass("sr-only", "focus:not-sr-only", "hero-pause");
     expect(screen.getByRole("group")).toHaveAttribute("aria-live", "off");
     expect(
       active.container.querySelector('[data-hero-slot="copy"]')!.compareDocumentPosition(pause) &

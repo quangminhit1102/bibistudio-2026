@@ -590,3 +590,49 @@ including `receipt.json`, `official-vi-approved.log`,
 `previous-producer-comparison.log` and `transport-approval/observations.json`.
 Only the exact transport bindings, approval-digest literal and this documentation
 change in the approval commit. Future producers still require explicit reapproval.
+
+## 2026-12-08 — homepage controls A visual contract
+
+The owner explicitly approved at **2026-12-08 08:39 +07** applying controls style A
+to all six hero layouts, including Classic, with intentional VI homepage visual
+re-baselining. This is a new, homepage-only visual contract, not a replacement of
+the original frozen baseline or an extension of transport-only authority.
+
+`scripts/i18n-hero-controls.mjs` validates an exact approved DOM / screenshot /
+geometry triple for **every frozen VI `/` case**, including all widths and states.
+The contract pins the original triple as well as the approved triple. Its producer
+must match the captured source SHA, packaged release manifest, Vite manifest and
+all declared bundled file hashes. `scripts/i18n-visual.mjs` additionally pins the
+complete declaration digest. Missing cases, extra cases, other routes, viewport
+or state changes and another producer fail closed.
+
+Only those exact homepage triples may bypass the older selector-only variant.
+Whole-document hashes also reject homepage mutations outside the approved controls;
+this is not a rectangular pixel mask or a general homepage exemption. All semantic
+heads, response bodies, publication rules, readiness checks, known-error rules and
+non-homepage DOM/pixel/geometry comparisons retain their existing strict behavior.
+The original frozen fixture, selector expectations and baseline transport binding
+remain unchanged. Exact candidate transport bindings are reviewed separately.
+
+Implementation and tests are committed before building the frozen producer. Capture
+from that producer with the original seed, font archive, fixed clock and independent
+error control; retain raw files and receipt outside git. Review the homepage changes
+and verify all non-homepage triples against the previously approved producer before
+recording the new declaration. Supply its path as `homepageContract` in the evidence
+receipt, then run the existing official command:
+
+```sh
+node scripts/hero-evidence.mjs compare-vi --candidate /persistent/controls-capture --out /persistent/controls-approved
+```
+
+Approval delivery changes only the declaration, transport ledger, digest literals
+and this dated receipt documentation. Do not rebuild the frozen producer from that
+delivery commit. Any later implementation change requires a new build, re-capture
+and exact producer-bound approval. Regression tests cover producer/state/viewport
+scope, frozen and approved triple mutations, and non-homepage single-pixel changes.
+
+The separate static-render copy tests retain `site/tests/fixtures/vn-output.json`
+unchanged. `site/tests/fixtures/hero-controls-a.json` declares only the new exact
+homepage markup hash and the pause-control text node inserted after the existing
+hero CTA. Headings, links, images, all old message values and both other pages
+continue to use the original copy fixture literally.

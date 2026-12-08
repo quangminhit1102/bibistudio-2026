@@ -33,6 +33,7 @@ test("site hero first run, replay, edits, deleted slides and concurrent seeds ar
       ? JSON.parse(first.blocks[0].settings)
       : first.blocks[0].settings;
   assert.deepEqual(settings, data.homepageHero.settings);
+  assert.equal(settings.arrows, true);
   assert.equal(first.slides.length, 5);
   assert.deepEqual(
     first.slides.map((slide) => slide.image_desktop),
