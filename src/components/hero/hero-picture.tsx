@@ -14,11 +14,13 @@ export function HeroPicture({
   first,
   fill = false,
   altLang,
+  eager = false,
 }: {
   slide: HeroSlideView;
   first: boolean;
   fill?: boolean;
   altLang?: string;
+  eager?: boolean;
 }): ReactElement {
   const key = JSON.stringify([slide.id, slide.desktop.url, slide.tablet?.url, slide.mobile?.url]);
   const [failure, setFailure] = useState({ key: "", level: 0 }),
@@ -78,7 +80,7 @@ export function HeroPicture({
         alt={slide.alt}
         lang={altLang}
         title={slide.imageTitle || undefined}
-        loading={first ? "eager" : "lazy"}
+        loading={first || eager ? "eager" : "lazy"}
         fetchPriority={first ? "high" : "auto"}
         decoding="async"
         onError={fail}

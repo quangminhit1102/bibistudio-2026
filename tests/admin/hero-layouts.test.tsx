@@ -87,6 +87,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 const view = (b = block(), event?: Parameters<typeof HeroSliderBlock>[0]["onHeroEvent"]) =>
   render(
@@ -195,14 +196,128 @@ it("does not offer pause when reduced motion prevents rotation", () => {
   expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   expect(screen.getByRole("group", { name: "1 / 2" })).toHaveAttribute("aria-live", "polite");
 });
-it("starts a fresh outgoing animation for each rapid slide selection", () => {
+it("keeps the displayed image until the latest selection has decoded", async () => {
   const value = block();
   value.slides.push(slide("c"));
   const { container } = view(value);
   fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+  expect(screen.getByRole("button", { name: "Choose slide 2" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(container.querySelector(".animate-out")).toBeNull();
+  const pendingB = container.querySelector<HTMLImageElement>('img[src="/b.webp"]')!;
+  let decoded!: () => void;
+  pendingB.decode = () =>
+    new Promise<void>((resolve) => {
+      decoded = resolve;
+    });
+  fireEvent.load(pendingB);
+  fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+  await act(async () => decoded());
+  expect(container.querySelector(".animate-out")).toBeNull();
+  const pendingC = container.querySelector<HTMLImageElement>('img[src="/c.webp"]')!;
+  pendingC.decode = () => Promise.resolve();
+  await act(async () => fireEvent.load(pendingC));
+  expect(container.querySelector(".animate-out img")).toHaveAttribute("src", "/a.webp");
+  expect(container.querySelector("[data-hero-effect] img")).toBe(pendingC);
+});
+it("falls back after 1500ms if the incoming image never finishes", () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = view();
+    fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+    act(() => vi.advanceTimersByTime(1499));
+    expect(container.querySelector(".animate-out")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(container.querySelector(".animate-out img")).toHaveAttribute("src", "/a.webp");
+    act(() => vi.advanceTimersByTime(350));
+    expect(container.querySelector(".animate-out")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("keeps the current image when a pending selection is cancelled", async () => {
+  const { container } = view();
+  fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+  const pending = container.querySelector<HTMLImageElement>('img[src="/b.webp"]')!;
+  let decoded!: () => void;
+  pending.decode = () =>
+    new Promise<void>((resolve) => {
+      decoded = resolve;
+    });
+  fireEvent.load(pending);
+  fireEvent.click(screen.getByRole("button", { name: "Previous slide" }));
+  await act(async () => decoded());
+  expect(container.querySelectorAll("img")).toHaveLength(1);
+  expect(container.querySelector("img")).toHaveAttribute("src", "/a.webp");
+  expect(container.querySelector(".animate-out")).toBeNull();
+});
+it("waits for the timeout when decoding rejects", async () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = view();
+    fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+    const pending = container.querySelector<HTMLImageElement>('img[src="/b.webp"]')!;
+    pending.decode = () => Promise.reject(new Error("decode failed"));
+    await act(async () => fireEvent.load(pending));
+    expect(container.querySelector(".animate-out")).toBeNull();
+    act(() => vi.advanceTimersByTime(1500));
+    expect(container.querySelector(".animate-out img")).toHaveAttribute("src", "/a.webp");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it.each(["desktop", "tablet", "mobile"] as const)(
+  "warms only the %s candidate after load and idle, without changing LCP priority",
+  (candidate) => {
+    const warmed: string[] = [];
+    vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(value: string) {
+          warmed.push(value);
+        }
+      },
+    );
+    const idle = vi.fn();
+    vi.stubGlobal("requestIdleCallback", idle);
+    vi.stubGlobal("cancelIdleCallback", vi.fn());
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches:
+        query ===
+        (candidate === "desktop"
+          ? "(min-width: 1024px)"
+          : candidate === "tablet"
+            ? "(min-width: 640px)"
+            : ""),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const value = block();
+    value.slides[1].tablet = { ...value.slides[1].desktop!, url: "/tablet.webp" };
+    value.slides[1].mobile = { ...value.slides[1].desktop!, url: "/mobile.webp" };
+    const { container } = view(value);
+    expect(idle).not.toHaveBeenCalled();
+    fireEvent.load(window);
+    expect(warmed).toEqual([]);
+    idle.mock.calls[0][0]();
+    expect(warmed).toEqual([candidate === "desktop" ? "/b.webp" : `/${candidate}.webp`]);
+    expect(container.querySelector("img")).toHaveAttribute("loading", "eager");
+    expect(container.querySelector("img")).toHaveAttribute("fetchpriority", "high");
+  },
+);
+it("starts a fresh outgoing animation for each ready rapid slide selection", async () => {
+  const value = block();
+  value.slides.push(slide("c"));
+  const { container } = view(value);
+  fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+  await act(async () => fireEvent.load(container.querySelector('img[src="/b.webp"]')!));
   const firstOutgoing = container.querySelector(".animate-out");
   expect(firstOutgoing?.querySelector("img")).toHaveAttribute("src", "/a.webp");
   fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+  await act(async () => fireEvent.load(container.querySelector('img[src="/c.webp"]')!));
   const secondOutgoing = container.querySelector(".animate-out");
   expect(secondOutgoing?.querySelector("img")).toHaveAttribute("src", "/b.webp");
   expect(secondOutgoing).not.toBe(firstOutgoing);

@@ -4,6 +4,7 @@ import { Parallax } from "@/components/brand/motion";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import { HeroPicture } from "./hero-picture";
 import { useHeroSlider } from "./use-hero-slider";
+import { useHeroImageReady } from "./use-hero-image-ready";
 import {
   SplitHero,
   FullwidthHero,
@@ -108,37 +109,62 @@ function ActiveHero({
     }),
     slide = slides[engine.index],
     Layout = heroLayouts[block.settings.layout];
-  const outgoing = slides.find((s) => s.id === engine.outgoingId);
+  const visual = useHeroImageReady(slides, slide.id, engine.motion);
+  const displayed = slides.find((s) => s.id === visual.activeId) ?? slide;
+  const outgoing = slides.find((s) => s.id === visual.outgoingId);
   const fill = block.settings.layout === "fullwidth";
   const image = (
     <div className={fill ? "relative h-full" : "relative"}>
-      {outgoing && (
-        <div
-          key={`outgoing-${outgoing.id}`}
-          aria-hidden="true"
-          inert
-          className="absolute inset-0 animate-out fade-out duration-[350ms] fill-mode-forwards"
-        >
-          <HeroPicture
-            slide={outgoing}
-            first={outgoing.id === slides[0].id}
-            fill={fill}
-            altLang={outgoing.languages.alt}
-          />
-        </div>
-      )}
-      <div
-        key={slide.id}
-        data-hero-effect={engine.motion ? block.settings.effect : "none"}
-        className={`${fill ? "h-full " : ""}${engine.motion ? effects[block.settings.effect] : ""}`}
-      >
-        <HeroPicture
-          slide={slide}
-          first={slide.id === slides[0].id}
-          fill={fill}
-          altLang={slide.languages.alt}
-        />
-      </div>
+      {[outgoing, displayed, slide.id !== displayed.id ? slide : null]
+        .filter((s): s is LocalizedHeroSlide => s !== null && s !== undefined)
+        .filter((s, index, all) => all.findIndex((other) => other.id === s.id) === index)
+        .map((imageSlide) =>
+          imageSlide.id === outgoing?.id ? (
+            <div
+              key={imageSlide.id}
+              ref={imageSlide.id === slide.id ? visual.pending : undefined}
+              aria-hidden="true"
+              inert
+              className="absolute inset-0 animate-out fade-out duration-[350ms] fill-mode-forwards"
+            >
+              <HeroPicture
+                slide={imageSlide}
+                first={imageSlide.id === slides[0].id}
+                fill={fill}
+                altLang={imageSlide.languages.alt}
+              />
+            </div>
+          ) : imageSlide.id !== displayed.id ? (
+            <div
+              key={imageSlide.id}
+              ref={visual.pending}
+              aria-hidden="true"
+              inert
+              className="absolute inset-0 opacity-0"
+            >
+              <HeroPicture
+                slide={imageSlide}
+                first={imageSlide.id === slides[0].id}
+                eager
+                fill={fill}
+                altLang={imageSlide.languages.alt}
+              />
+            </div>
+          ) : (
+            <div
+              key={imageSlide.id}
+              data-hero-effect={engine.motion ? block.settings.effect : "none"}
+              className={`${fill ? "h-full " : ""}${engine.motion ? effects[block.settings.effect] : ""}`}
+            >
+              <HeroPicture
+                slide={imageSlide}
+                first={imageSlide.id === slides[0].id}
+                fill={fill}
+                altLang={imageSlide.languages.alt}
+              />
+            </div>
+          ),
+        )}
     </div>
   );
   const photograph =
