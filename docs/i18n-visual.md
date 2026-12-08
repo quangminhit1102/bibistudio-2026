@@ -636,3 +636,25 @@ unchanged. `site/tests/fixtures/hero-controls-a.json` declares only the new exac
 homepage markup hash and the pause-control text node inserted after the existing
 hero CTA. Headings, links, images, all old message values and both other pages
 continue to use the original copy fixture literally.
+
+Approved producer: `88676a27e0535995141bfd532fdaea7cf4fedaa9`.
+The declaration is `docs/i18n-homepage-controls-a.json`, containing all nine
+frozen VI homepage states at 412×823 and 1440×1000. Its digest is
+`5e065263b69e4a2af2dac04c2c66de7ec63c7dd62e9d027e15ea06ba7c553233`.
+The corresponding transport declaration digest is
+`49d5b70b8a963cd23c818698943eb0600bfb0a51eee1cc0a84ea24175b17e7bf`.
+
+Evidence is retained in `/home/ubuntu/repos/hero-redesign-evidence/official/`.
+Comparison with the prior approved producer confirms exact DOM, decoded pixels
+and geometry for all 22 non-homepage cases, exact semantic heads in all 62 head
+fields, and identical homepage DOM outside the removed controls and the image
+wrapper's touch-policy attributes. All nine original homepage pins remain literal.
+The new screenshot hashes pin complete PNG bytes, matching the original fixture's
+convention; comparison still reports decoded-pixel differences.
+
+The official command above completed with `VI_PIXEL_DOM_GATE MATCH`; raw frozen
+comparison reports 42,897 changed pixels, covered only by the exact homepage
+triples and the pre-existing selector variant. The 132 comparator/evidence
+regressions passed with zero failures. The six-layout screenshots and DejaVu
+contact sheets are in `/home/ubuntu/repos/hero-redesign-evidence/after/` and identify
+the same frozen implementation producer in `producer.json`.
