@@ -17,6 +17,81 @@ const artifact = () =>
     : buildRelease().then((release) => release.bundleDir));
 
 test(
+  "focused pause clears centered CTAs in all six mobile layouts",
+  { timeout: 180000 },
+  async (t) => {
+    const artifactDir = await artifact();
+    const app = await startHeroArtifact({
+      artifactDir,
+      scenario: "hero",
+      seedInput: join(artifactDir, "backend/content-seed.json"),
+    });
+    t.after(() => app.close());
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    for (let i = 0; i < 2; i++)
+      await app.request("/hero-slides", "POST", {
+        blockId,
+        active: true,
+        title: "Quà tặng",
+        description: "Một món quà nhỏ.",
+        imageDesktop: "/catalogue/greeting-cards-main.jpg",
+        alt: "Thiệp giấy",
+        primaryText: "Khám phá bộ sưu tập",
+        primaryUrl: "/products",
+      });
+    for (const layout of ["classic", "split", "fullwidth", "center", "showcase", "editorial"]) {
+      const block = await app.request(`/homepage/blocks/${blockId}`);
+      await app.request(`/homepage/blocks/${blockId}`, "PUT", {
+        revision: block.revision,
+        position: 0,
+        enabled: true,
+        settings: { ...heroDefaults, layout, alignH: "center", alignV: "center" },
+      });
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        locale: "vi-VN",
+      });
+      await page.goto(app.baseUrl + "/");
+      await page.locator(".hero-dot").last().focus();
+      await page.keyboard.press("Tab");
+      const pause = page.locator(".hero-pause");
+      const hit = await pause.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          focused: el === document.activeElement && el.matches(":focus-visible"),
+          unobscured: el.contains(
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+          ),
+          width: rect.width,
+          height: rect.height,
+        };
+      });
+      assert(
+        hit.focused && hit.unobscured && hit.width >= 44 && hit.height >= 44,
+        `${layout}: focused pause is visible above copy`,
+      );
+      await page.keyboard.press("Space");
+      assert.equal(await pause.innerText(), "Phát");
+      await pause.evaluate((el) => el.blur());
+      const cta = page.getByRole("link", { name: "Khám phá bộ sưu tập", exact: true }).first();
+      await cta.scrollIntoViewIfNeeded();
+      assert(
+        await cta.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }),
+        `${layout}: copy CTA remains above the photograph`,
+      );
+      await page.close();
+    }
+    console.log(
+      "HERO_FOCUSED_PAUSE_OK six layouts; 390x844 short centered copy; keyboard focus label hit-test; persistent pause; CTA unobscured",
+    );
+  },
+);
+
+test(
   "admin imports defaults after saving layout on an empty block",
   { timeout: 180000 },
   async (t) => {

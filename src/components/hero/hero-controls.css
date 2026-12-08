@@ -107,7 +107,13 @@
   flex-basis: 48px;
 }
 
+[data-hero-layout="fullwidth"] [data-hero-slot="media"] {
+  z-index: auto;
+}
+
 [data-hero-layout="fullwidth"] [data-hero-slot="copy"] {
+  position: relative;
+  z-index: 1;
   padding-inline: clamp(4rem, 7vw, 6rem);
   padding-bottom: 6rem;
 }
