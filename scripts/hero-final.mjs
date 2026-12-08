@@ -368,7 +368,7 @@ export async function captureFinalEvidence({
         if (layout === "split" && width === 390) {
           const active = () =>
             root.locator("[data-hero-slide-id]").getAttribute("data-hero-slide-id");
-          await root.hover();
+          await root.locator("[data-hero-image]").hover();
           const before = await active();
           await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 5100)));
           assert.equal(await active(), before, "Hover must pause autoplay");
