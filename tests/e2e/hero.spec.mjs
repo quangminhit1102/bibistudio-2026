@@ -416,7 +416,10 @@ test(
         await page.getByRole("heading", { name: "Second hero", exact: true }).waitFor();
         await page.getByRole("button", { name: "Previous slide", exact: true }).click();
         await page.getByRole("heading", { name: "Hero Việt", exact: true }).waitFor();
-        const stable = await page.locator("[data-hero-block-id] img").boundingBox();
+        await page.waitForFunction(
+          () => document.querySelectorAll("[data-hero-block-id] img").length === 1,
+        );
+        const stable = await page.locator("[data-hero-effect] img").boundingBox();
         assert(Math.abs(stable.width - size.rect.width) < 0.01);
         assert(Math.abs(stable.height - size.rect.height) < 0.01);
         await page.screenshot({

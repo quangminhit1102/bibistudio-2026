@@ -850,3 +850,26 @@ Official capture and receipt:
 `/home/ubuntu/repos/hero-redesign-evidence/flicker/official/`.
 Read-only production recordings, before/after frame samples and videos:
 `/home/ubuntu/repos/hero-redesign-evidence/flicker/`.
+
+## 2026-12-08 — cold hero image readiness; unchanged visual expectations
+
+Minh authorized the cold-image fix after live sampling on `873b2b9` still
+found zero ready-image coverage. Producer
+`38cb363718c81b461ff6614f4f4c6a7120a753f0` warms the other CMS slides'
+responsive candidates after load at idle, without changing the first image's
+priority. CMS selections update immediately, but their visual transition waits
+for the incoming image to decode, with a 1500ms fallback. Rapid selections
+cancel stale readiness callbacks. Classic is unchanged; the four CMS effects
+retain their 350ms duration.
+
+All 31 DOM/pixel/geometry captures, nine approved homepage triples and 62
+semantic heads match the preceding flicker producer. No pixel expectation,
+comparator exception or original frozen baseline changes. Only exact producer
+and transport bindings are refreshed for the new bundle.
+
+Homepage declaration digest:
+`607fc97c0034cd17d9b19bf5b1c79b292a1f97b8418222c633e8069bd51a758c`.
+Transport digest:
+`ea1b64cbec682df51b4480cd91d07b8ca4eb9c799759409cc8ac837480608db2`.
+Official capture, receipt and cold-cache frame evidence:
+`/home/ubuntu/repos/hero-redesign-evidence/flicker/cold/`.
