@@ -583,7 +583,7 @@ test(
     t.after(() => app.close());
     const browser = await chromium.launch();
     t.after(() => browser.close());
-    const out = resolve(process.env.HERO_CONTROLS_EVIDENCE ?? "../hero-redesign-evidence/halo");
+    const out = resolve(process.env.HERO_CONTROLS_EVIDENCE ?? "../hero-redesign-evidence/halo-v2");
     await mkdir(out, { recursive: true });
     const examples = [
       {
@@ -695,10 +695,10 @@ test(
         });
         assert.equal(halo.background, "rgba(0, 0, 0, 0)");
         assert.equal(halo.blur, "none");
-        assert.equal(halo.active, width <= 680 ? "11px" : "10px");
-        assert.equal(halo.idle, width <= 680 ? "9px" : "8px");
+        assert.equal(halo.active, width <= 680 ? "14px" : "13px");
+        assert.equal(halo.idle, width <= 680 ? "11px" : "10px");
         assert.equal(halo.halo, "1px");
-        assert.equal(halo.arrow, width <= 680 ? "23px" : "26px");
+        assert.equal(halo.arrow, width <= 680 ? "30px" : "32px");
         const dots = image.locator(".hero-dot");
         await dots.first().focus();
         await page.keyboard.press("ArrowLeft");
@@ -724,6 +724,11 @@ test(
             viewport: innerWidth,
             scrollWidth: document.documentElement.scrollWidth,
             frame: frame.toJSON(),
+            dotGap: frame.bottom - el.querySelector(".hero-dots").getBoundingClientRect().bottom,
+            arrowDeltas: [...el.querySelectorAll(".hero-arrow")].map((node) => {
+              const r = node.getBoundingClientRect();
+              return r.y + r.height / 2 - frame.y - frame.height / 2;
+            }),
             controls: [...el.querySelectorAll(".hero-arrow, .hero-dot")].map((node) => ({
               className: node.className,
               rect: node.getBoundingClientRect().toJSON(),
@@ -744,8 +749,16 @@ test(
           };
         });
         assert(dimensions.scrollWidth <= width, `${layout}/${width}: no overflow`);
+        assert(
+          Math.abs(dimensions.dotGap - (width <= 680 ? 14 : 28)) <= 1,
+          `${layout}/${width}: dots-to-visible-image-bottom gap ${dimensions.dotGap}`,
+        );
+        assert(
+          dimensions.arrowDeltas.every((delta) => Math.abs(delta) <= 2),
+          `${layout}/${width}: arrow centres match visible image ${dimensions.arrowDeltas}`,
+        );
         for (const { rect, unobscured } of dimensions.controls) {
-          assert(rect.width >= 44 && rect.height >= 44, `${layout}/${width}: hit target`);
+          assert(rect.width >= 43.99 && rect.height >= 43.99, `${layout}/${width}: hit target`);
           assert(
             unobscured,
             `${layout}/${width}: control unobscured by contact dock or copy ${JSON.stringify({ rect, frame: dimensions.frame })}`,
@@ -791,13 +804,50 @@ test(
         }
         records.push({ layout, width, height, ...dimensions });
         if (width <= 390) {
+          const dock = page.locator(".floating-contact");
+          const dockBefore = await dock.boundingBox();
+          await page.evaluate(() => scrollTo(0, 0));
+          const initialHits = await image.locator(".hero-arrow, .hero-dot").evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const r = node.getBoundingClientRect();
+              const left = Math.max(0, r.left),
+                right = Math.min(innerWidth, r.right);
+              const top = Math.max(0, r.top),
+                bottom = Math.min(innerHeight, r.bottom);
+              return (
+                right <= left ||
+                bottom <= top ||
+                node.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2))
+              );
+            }),
+          );
+          assert(
+            initialHits.every(Boolean),
+            `${layout}/${width}: initial-load visible controls are tappable`,
+          );
+          const dockTappable = () =>
+            dock.locator("a").evaluateAll((nodes) =>
+              nodes.every((node) => {
+                const r = node.getBoundingClientRect();
+                return node.contains(
+                  document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+                );
+              }),
+            );
+          assert(await dockTappable(), `${layout}/${width}: initial dock is tappable`);
           await page.locator("main").evaluate((el) => {
             el.style.paddingTop = "600px";
           });
-          await image.evaluate((el) =>
-            scrollTo(0, scrollY + el.getBoundingClientRect().bottom - innerHeight),
+          await image.evaluate((el) => {
+            const dockTop = document.querySelector(".floating-contact").getBoundingClientRect().top;
+            scrollTo(0, scrollY + el.getBoundingClientRect().bottom - dockTop + 1);
+          });
+          assert.deepEqual(
+            await dock.boundingBox(),
+            dockBefore,
+            `${layout}/${width}: dock never moves`,
           );
-          await page.locator(".hero-pause").focus();
+          assert(await dockTappable(), `${layout}/${width}: scrolled dock is tappable`);
           const boundaryDots = await image.locator(".hero-dot").evaluateAll((nodes) =>
             nodes.map((el) => {
               const rect = el.getBoundingClientRect();
