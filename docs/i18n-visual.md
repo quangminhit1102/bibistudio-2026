@@ -680,3 +680,23 @@ The direct `scripts/i18n-visual.mjs compare` CLI now accepts
 PR3 and producer checks as the programmatic comparator. The official
 `hero-evidence.mjs compare-vi` command calls the comparator programmatically and
 already passed this declaration; it did not use the previously incomplete CLI.
+
+The release-capture execution also required hovering the image rather than the
+whole slider, and using keyboard Space after focusing the keyboard-only pause
+control. Final producer, including those harness follow-ups:
+`2eb8879bc17d533c61bc1ddbfe0de819f91a222f`. It was rebuilt and recaptured after
+the final source edit; its nine homepage pins and all producer bindings supersede
+the intermediate declaration above. The 22 non-homepage cases and 62 semantic
+heads remain exact, as does homepage DOM outside controls.
+
+Final homepage digest:
+`44f978a4ec177b9eea9a111be026d049007b7ca83531b02b9dea56b137ad1a17`.
+Final transport digest:
+`bfe3722a834865c1625524ea1603283854b328964cd9aa0718bbe320b86b6bc4`.
+Final gate evidence:
+`/home/ubuntu/repos/hero-redesign-evidence/review-final-official-2eb8879/`.
+The exact-boundary 390×844 reproduction checks every dot center in all six
+layouts: all 30 imported-default dots are now unobscured, including with pause
+focused. The real `captureFinalEvidence` browser path completed 23 screenshots
+and 15 layout/viewport interactions with no new browser errors or preview writes;
+that diagnostic deliberately stops before Lighthouse, not a performance rerun.
