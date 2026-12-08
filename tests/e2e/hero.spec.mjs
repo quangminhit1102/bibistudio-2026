@@ -5,6 +5,7 @@ import { resolve, join } from "node:path";
 import { chromium } from "playwright";
 import { buildRelease } from "../../scripts/build.mjs";
 import { startHeroArtifact } from "./helpers/hero-artifact.mjs";
+import { assertHeroTransitions } from "./helpers/hero-transitions.mjs";
 import {
   HOME_HERO_BLOCK_ID as blockId,
   heroDefaults,
@@ -15,6 +16,27 @@ const artifact = () =>
   (builtArtifact ??= process.env.BIBI_HERO_TEST_ARTIFACT
     ? Promise.resolve(process.env.BIBI_HERO_TEST_ARTIFACT)
     : buildRelease().then((release) => release.bundleDir));
+
+test(
+  "hero transitions have no blank or restarted image-opacity frames",
+  { timeout: 900000 },
+  async (t) => {
+    const artifactDir = await artifact();
+    const app = await startHeroArtifact({
+      artifactDir,
+      scenario: "hero",
+      seedInput: join(artifactDir, "backend/content-seed.json"),
+    });
+    t.after(() => app.close());
+    await assertHeroTransitions({
+      app,
+      blockId,
+      heroDefaults,
+      artifactDir,
+      out: process.env.HERO_TRANSITION_EVIDENCE,
+    });
+  },
+);
 
 test(
   "overflowing Halo dots follow keyboard wrap with visible focused selection",

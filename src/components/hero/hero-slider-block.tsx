@@ -114,6 +114,7 @@ function ActiveHero({
     <div className={fill ? "relative h-full" : "relative"}>
       {outgoing && (
         <div
+          key={`outgoing-${outgoing.id}`}
           aria-hidden="true"
           inert
           className="absolute inset-0 animate-out fade-out duration-[350ms] fill-mode-forwards"

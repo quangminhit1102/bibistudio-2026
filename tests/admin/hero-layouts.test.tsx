@@ -195,6 +195,19 @@ it("does not offer pause when reduced motion prevents rotation", () => {
   expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   expect(screen.getByRole("group", { name: "1 / 2" })).toHaveAttribute("aria-live", "polite");
 });
+it("starts a fresh outgoing animation for each rapid slide selection", () => {
+  const value = block();
+  value.slides.push(slide("c"));
+  const { container } = view(value);
+  fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+  const firstOutgoing = container.querySelector(".animate-out");
+  expect(firstOutgoing?.querySelector("img")).toHaveAttribute("src", "/a.webp");
+  fireEvent.click(screen.getByRole("button", { name: "Next slide" }));
+  const secondOutgoing = container.querySelector(".animate-out");
+  expect(secondOutgoing?.querySelector("img")).toHaveAttribute("src", "/b.webp");
+  expect(secondOutgoing).not.toBe(firstOutgoing);
+  expect(container.querySelector("[data-hero-effect]")).toHaveClass("duration-[350ms]");
+});
 it.each(["split", "fullwidth", "center", "showcase", "editorial"] as const)(
   "renders the distinct %s structure, one safe heading and only active text",
   (layout) => {
