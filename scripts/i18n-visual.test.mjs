@@ -20,8 +20,13 @@ test("compare CLI forwards homepage declarations and preserves approval guards",
   const f = await fixture(t);
   const args = [
     fileURLToPath(new URL("./i18n-visual.mjs", import.meta.url)),
-    "compare", "--baseline", f.baseline, "--candidate", f.candidate,
-    "--out", join(f.baseline, "../cli-result"),
+    "compare",
+    "--baseline",
+    f.baseline,
+    "--candidate",
+    f.candidate,
+    "--out",
+    join(f.baseline, "../cli-result"),
   ];
   const run = (...extra) => spawnSync(process.execPath, [...args, ...extra], { encoding: "utf8" });
   const plain = run();
