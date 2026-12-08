@@ -762,3 +762,26 @@ all six layouts at 1440×900, 390×844 and 320×700, plus contact sheets and
 the exact producer/scroll metadata. Tall frames are scrolled to retain their
 controls in the viewport. All 126 dot/arrow center hit tests pass at those
 sizes; mobile viewport-bottom dot tests and CTA tap tests also pass.
+
+### 2026-12-08 — Halo keyboard overflow follow-up
+
+Producer `f3c7f4102e17c9bd497c7a884e23df3fafb072eb` fixes PR #36's
+keyboard-wrap finding: when the dot row overflows, arrow keys now focus the
+newly selected dot, allowing native focus scrolling to reveal it. A browser
+regression with 12 real slides at 320px verifies both wrap directions across
+all six layouts. No new active state or timer was introduced.
+
+Under the same owner-approved Halo authorization, the homepage and transport
+declarations are rebound to this producer. All nine homepage DOM/pixel/geometry
+pins remain exactly equal to the preceding Halo capture; the original frozen
+baseline is untouched. All 22 non-homepage cases and 62 semantic heads remain
+exact, and homepage DOM outside controls remains unchanged.
+
+Homepage digest:
+`0bfec9b21865f53b0109319a5b90f96b10f1fa1e762f408802c80c08c8cf8d1d`.
+Transport digest:
+`2cf0777bb2b66e956a72004fc6dd95453e560560c6efe02bedab2f8b1f1919cc`.
+Official capture: `/home/ubuntu/repos/hero-redesign-evidence/halo-overflow-official/`.
+The public screenshots and contact sheets in
+`/home/ubuntu/repos/hero-redesign-evidence/halo/` were refreshed from this
+producer at all three requested widths.
