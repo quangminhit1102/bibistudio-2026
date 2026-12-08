@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useSiteTranslation } from "@/lib/use-site-translation";
 import "./hero-controls.css";
@@ -30,6 +31,7 @@ export function HeroControls({
   dotGroupLabel?: string;
 }) {
   const t = useSiteTranslation();
+  const dotRefs = useRef<Array<HTMLButtonElement | null>>([]);
   if (count < 2) return null;
   return (
     <div data-hero-controls className="hero-controls">
@@ -63,13 +65,18 @@ export function HeroControls({
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
             event.preventDefault();
             event.stopPropagation();
+            const step = event.key === "ArrowLeft" ? -1 : 1;
             if (event.key === "ArrowLeft") previous();
             else next();
+            dotRefs.current[(index + step + count) % count]?.focus();
           }}
         >
           {Array.from({ length: count }, (_, position) => (
             <button
               key={position}
+              ref={(node) => {
+                dotRefs.current[position] = node;
+              }}
               type="button"
               className="hero-dot"
               aria-label={dotLabel?.(position) ?? t("hero.chooseSlide", { number: position + 1 })}

@@ -58,8 +58,10 @@ it("handles arrow keys only in the dot group and wraps using the existing slide 
   expect(first).toHaveAttribute("aria-current", "true");
   fireEvent.keyDown(first, { key: "ArrowLeft" });
   expect(last).toHaveAttribute("aria-current", "true");
+  expect(document.activeElement).toBe(last);
   fireEvent.keyDown(first, { key: "ArrowRight" });
   expect(first).toHaveAttribute("aria-current", "true");
+  expect(document.activeElement).toBe(first);
   fireEvent.keyDown(first, { key: "Home" });
   expect(first).toHaveAttribute("aria-current", "true");
   fireEvent.click(screen.getByRole("button", { name: instance.t("hero.previous") }));

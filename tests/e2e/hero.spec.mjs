@@ -17,6 +17,78 @@ const artifact = () =>
     : buildRelease().then((release) => release.bundleDir));
 
 test(
+  "overflowing Halo dots follow keyboard wrap with visible focused selection",
+  { timeout: 180000 },
+  async (t) => {
+    const artifactDir = await artifact();
+    const app = await startHeroArtifact({
+      artifactDir,
+      scenario: "hero",
+      seedInput: join(artifactDir, "backend/content-seed.json"),
+    });
+    t.after(() => app.close());
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    for (let i = 0; i < 12; i++)
+      await app.request("/hero-slides", "POST", {
+        blockId,
+        active: true,
+        title: `Thiệp ${i + 1}`,
+        imageDesktop: "/catalogue/greeting-cards-main.jpg",
+        alt: "Thiệp giấy",
+      });
+    for (const layout of ["classic", "split", "fullwidth", "center", "showcase", "editorial"]) {
+      const block = await app.request(`/homepage/blocks/${blockId}`);
+      await app.request(`/homepage/blocks/${blockId}`, "PUT", {
+        revision: block.revision,
+        enabled: true,
+        position: 0,
+        settings: { ...heroDefaults, layout },
+      });
+      const page = await browser.newPage({
+        viewport: { width: 320, height: 700 },
+        locale: "vi-VN",
+      });
+      await page.goto(app.baseUrl + "/");
+      const dots = page.locator(".hero-dot");
+      await dots.first().click();
+      await dots.first().focus();
+      assert(await page.locator(".hero-dots").evaluate((el) => el.scrollWidth > el.clientWidth));
+      for (const [key, target] of [
+        ["ArrowLeft", dots.last()],
+        ["ArrowRight", dots.first()],
+      ]) {
+        await page.keyboard.press(key);
+        const state = await target.evaluate((el) => {
+          const r = el.getBoundingClientRect(),
+            group = el.parentElement.getBoundingClientRect();
+          return {
+            selected: el.getAttribute("aria-current"),
+            focused: document.activeElement === el,
+            visible: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+            left: r.left,
+            right: r.right,
+            groupLeft: group.left,
+            groupRight: group.right,
+            scrollLeft: el.parentElement.scrollLeft,
+          };
+        });
+        console.log("HALO_OVERFLOW_WRAP", layout, key, JSON.stringify(state));
+        assert.equal(state.selected, "true");
+        assert(
+          state.focused && state.visible,
+          `${layout}: keyboard wrap focuses and reveals the active dot`,
+        );
+      }
+      await page.close();
+    }
+    console.log(
+      "HALO_OVERFLOW_WRAP_OK 12 real slides; six layouts; 320px; first/last wrap focus and hit tests",
+    );
+  },
+);
+
+test(
   "focused pause clears centered CTAs in all six mobile layouts",
   { timeout: 180000 },
   async (t) => {
