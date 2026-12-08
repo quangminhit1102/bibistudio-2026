@@ -33,10 +33,17 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
             reducedMotion: "no-preference",
           });
           try {
+            await page.addInitScript(() => {
+              window.requestIdleCallback = () => 0;
+              window.cancelIdleCallback = () => {};
+            });
             await page.route("**/catalogue/**", async (route) => {
               const response = await route.fetch();
-              await new Promise((resolve) => setTimeout(resolve, 100));
-              await route.fulfill({ response });
+              await new Promise((resolve) => setTimeout(resolve, 800));
+              await route.fulfill({
+                response,
+                headers: { ...response.headers(), "cache-control": "no-store" },
+              });
             });
             await page.goto(app.baseUrl + "/");
             await page.locator(".hero-next").waitFor();
@@ -83,6 +90,18 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
               await page.waitForTimeout(60);
             }
             await page.waitForTimeout(1900);
+            assert.equal(
+              await page.locator(".hero-dot").first().getAttribute("aria-current"),
+              "true",
+              "rapid clicks keep the last selected index",
+            );
+            if (layout !== "classic")
+              assert(
+                (await page.locator("[data-hero-effect] img").getAttribute("src")).includes(
+                  "greeting-cards-main",
+                ),
+                "the last selected image becomes visible",
+              );
             const frames = await page.evaluate(() => {
               window.heroSampling = false;
               return window.heroFrames;
@@ -93,10 +112,22 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
               await writeFile(join(out, key + ".json"), JSON.stringify({ artifactDir, frames }));
             }
             assert(frames.length > 30, `${key}: real animation frames sampled`);
-            assert(
-              frames.every((frame) => frame.images.some((img) => img.ready && img.opacity > 0.05)),
-              `${key}: no blank image frame`,
+            const minimumCoverage = Math.min(
+              ...frames.map(
+                (frame) =>
+                  1 -
+                  frame.images.reduce(
+                    (uncovered, img) => uncovered * (1 - (img.ready ? img.opacity : 0)),
+                    1,
+                  ),
+              ),
             );
+            assert(minimumCoverage >= 0.05, `${key}: no blank image frame`);
+            if (layout !== "classic")
+              assert(
+                frames.some((frame) => frame.images.some((img) => !img.ready && img.opacity === 0)),
+                `${key}: cold incoming image was sampled while held invisible`,
+              );
             if (layout !== "classic")
               assert(
                 frames.every((frame) =>
@@ -104,7 +135,13 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
                 ),
                 `${key}: image opacity never restarts beneath the slide animation`,
               );
-            console.log("HERO_TRANSITION_FRAMES_OK", key, frames.length);
+            console.log(
+              "HERO_TRANSITION_FRAMES_OK",
+              key,
+              frames.length,
+              "minimumCoverage",
+              minimumCoverage,
+            );
           } finally {
             await page.close();
           }
