@@ -700,3 +700,26 @@ layouts: all 30 imported-default dots are now unobscured, including with pause
 focused. The real `captureFinalEvidence` browser path completed 23 screenshots
 and 15 layout/viewport interactions with no new browser errors or preview writes;
 that diagnostic deliberately stops before Lighthouse, not a performance rerun.
+
+### 2026-12-08 — PR #36 focused pause stacking follow-up
+
+The short, horizontally and vertically centered Fullwidth slide at 390×844
+placed the keyboard-focused pause label below the primary CTA. Center-point
+`elementFromPoint` reproduced CTA interception only in Fullwidth; the other
+five layouts passed. Fullwidth media no longer creates a negative stacking
+context, and its copy has its own foreground layer. Controls can therefore paint
+above the copy while the photograph remains below it. This changes stacking,
+not placement, and leaves the contact dock unchanged.
+
+Producer `5c902127106f0a922cd1aa59df35f4e5f4bd2184` was rebuilt and recaptured
+after the final source change. All six mobile focused-pause hit tests pass,
+keyboard Space toggles persistent pause, and CTAs remain unobscured after blur.
+The original frozen baseline and its transport binding remain unchanged.
+All 22 non-homepage cases and 62 semantic heads match the prior approved
+producer, and homepage DOM outside controls remains exact.
+
+Homepage digest:
+`5eb47c1be79d6dd78b5650f9c214d287aa3ac9c42f32ffd04e75fde97b76575a`.
+Transport digest:
+`2998ab99532e9daaa0aa7b39879061f90c5851a77f062e0dd3c480f31d67ab87`.
+Evidence: `/home/ubuntu/repos/hero-redesign-evidence/review4-official-final/`.
