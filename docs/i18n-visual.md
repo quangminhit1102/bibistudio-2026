@@ -941,3 +941,15 @@ are refreshed. Homepage digest:
 Transport digest:
 `fe5a1aa35f333e0c91ba37a52a1201e335578e3689ae72faba9d4085aa7d0152`.
 Receipt: `builder/pr2/official-deployability/` in the same evidence root.
+
+### Slide designer / Custom layout
+
+Producer `bc5c3f08abe8a6deefb24bd145503173f927d18e` adds the opt-in
+Custom layout and admin slide designer. The existing 31 DOM/pixel/geometry cases,
+nine homepage pins and 62 semantic heads are unchanged. Only producer/transport
+bindings are refreshed; no pixel expectations or frozen baselines are changed.
+Homepage digest:
+`823ac9871ecd9830ea78a15f857596c72f857d71ce02181f6b0b19072dae6a60`.
+Transport digest:
+`567c7f62534df37192c2fe733fd3d1dbfb59a4846d39ae6c5fa33b1355176e07`.
+Receipt: `builder/pr3/official/` in the same evidence root.
