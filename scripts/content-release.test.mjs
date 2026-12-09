@@ -37,6 +37,7 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
     "005_product_seo_en.sql",
     "006_blog_en.sql",
     "007_homepage_hero.sql",
+    "008_hero_design.sql",
   ]);
   assert.equal(manifest.content.requiredMin, 8);
   assert.equal(manifest.content.compatibleMax, 8);
@@ -53,7 +54,7 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
 
 test("007 inventory rejects a stale six-file host and retains capability eight", async () => {
   const content = await metadata.createContentMetadata(resolve("backend"));
-  assert.equal(Object.keys(content.migrationChecksums).length, 7);
+  assert.equal(Object.keys(content.migrationChecksums).length, 8);
   assert.equal(content.requiredMin, 8);
   const { execFileSync } = await import("node:child_process");
   const { createRequire } = await import("node:module");
@@ -94,10 +95,34 @@ async function fixture(t) {
 }
 const backupReceipt = { verified: true, profiles: true, sha256: "a".repeat(64), bytes: 100 };
 
-test("seventh metadata pins all ordered checksums and remains capability eight", async (t) => {
+test("008 inventory uses existing capability eight and requires updated host tools while retaining old manifests", async (t) => {
+  const actual = await metadata.createContentMetadata(resolve("backend"));
+  const { execFileSync } = await import("node:child_process");
+  const { createRequire } = await import("node:module");
+  const dir = await mkdtemp(join(tmpdir(), "designer-metadata-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, "old.cjs");
+  await writeFile(
+    file,
+    execFileSync("git", ["show", "3c3b822:ops/content-metadata.cjs"], { encoding: "utf8" }),
+  );
+  const old = createRequire(import.meta.url)(file);
+  assert.throws(() => old.validateContentMetadata(actual), /Invalid content metadata/);
+  const previous = {
+    ...actual,
+    migrationChecksums: Object.fromEntries(Object.entries(actual.migrationChecksums).slice(0, 7)),
+  };
+  metadata.validateContentMetadata(previous);
+  old.validateContentMetadata(previous);
+  const status = { version: 8, state: "complete", migrationChecksums: previous.migrationChecksums };
+  metadata.checkContentCompatibility(previous, status);
+  old.checkContentCompatibility(previous, status);
+});
+
+test("eighth metadata pins all ordered checksums and remains capability eight", async (t) => {
   const actual = await metadata.createContentMetadata(resolve("backend"));
   const entries = Object.entries(actual.migrationChecksums);
-  assert.equal(entries.length, 7);
+  assert.equal(entries.length, 8);
   assert.equal(entries[6][0], "007_homepage_hero.sql");
   assert.equal(actual.requiredMin, 8);
   assert.equal(actual.compatibleMax, 8);
@@ -108,7 +133,7 @@ test("seventh metadata pins all ordered checksums and remains capability eight",
         .update(await readFile(resolve("backend/content-migrations", name)))
         .digest("hex"),
     );
-  for (let count = 1; count <= 7; count++)
+  for (let count = 1; count <= 8; count++)
     assert.doesNotThrow(() =>
       metadata.validateContentMetadata({
         ...actual,
@@ -452,6 +477,7 @@ async function fiveFileFixture(t) {
   });
   await rm(join(dir, "backend/content-migrations/006_blog_en.sql"), { force: true });
   await rm(join(dir, "backend/content-migrations/007_homepage_hero.sql"), { force: true });
+  await rm(join(dir, "backend/content-migrations/008_hero_design.sql"), { force: true });
   const content = await metadata.createContentMetadata(join(dir, "backend"));
   assert.equal(Object.keys(content.migrationChecksums).length, 5);
   return { dir, manifest: { content } };
@@ -558,6 +584,7 @@ async function sixFileFixture(t) {
     recursive: true,
   });
   await rm(join(dir, "backend/content-migrations/007_homepage_hero.sql"), { force: true });
+  await rm(join(dir, "backend/content-migrations/008_hero_design.sql"), { force: true });
   const content = await metadata.createContentMetadata(join(dir, "backend"));
   assert.equal(Object.keys(content.migrationChecksums).length, 6);
   await writeFile(

@@ -72,18 +72,19 @@ const bulkInputSchema = z
   .strict();
 
 function blockDto(row: RowDataPacket): PageBlockDto {
+  const settings = heroSettingsSchema.parse(
+    typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings,
+  );
   return {
     id: row.id,
     pageKey: row.page_key,
     blockType: row.block_type,
     position: Number(row.position),
     enabled: Boolean(row.enabled),
-    settings: {
-      ...heroSettingsSchema.parse(
-        typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings,
-      ),
-      ...(row.custom_layout ? { layout: "custom" as const } : {}),
-    },
+    settings:
+      row.custom_layout && settings.layout === "fullwidth"
+        ? { ...settings, layout: "custom" }
+        : settings,
     revision: Number(row.revision),
     createdAt: iso(row.created_at)!,
     updatedAt: iso(row.updated_at)!,
@@ -323,7 +324,7 @@ export function createHomepageService({
         const hero = validateHomepageHero(homepageHero);
         for (const slide of hero.slides)
           await insertSlide(c, slide, actor, slide.position, "slide.import", false);
-        await c.execute("UPDATE page_blocks SET settings=?,enabled=? WHERE id=?", [
+        await c.execute("UPDATE page_blocks SET settings=?,enabled=?,custom_layout=0 WHERE id=?", [
           JSON.stringify(hero.settings),
           hero.enabled,
           id,

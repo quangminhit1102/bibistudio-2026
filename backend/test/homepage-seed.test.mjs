@@ -14,6 +14,31 @@ const snapshot = async (pool) => {
   const [slides] = await pool.query("SELECT * FROM hero_slides ORDER BY position,id");
   return { blocks, slides };
 };
+test("custom seed designs use rollback-compatible layout storage and serialized JSON", async (t) => {
+  const f = await createAuthFixture(t, { content: true, visitorHistory: false });
+  const value = structuredClone(data);
+  value.homepageHero.settings.layout = "custom";
+  value.homepageHero.slides[0].design = {
+    v: 1,
+    overlay: { color: "#000", opacity: 0.4 },
+    contentWidth: "md",
+    padding: "md",
+    elements: [],
+  };
+  await seed.seedContent(f.pool, value);
+  const rows = await snapshot(f.pool);
+  const settings =
+    typeof rows.blocks[0].settings === "string"
+      ? JSON.parse(rows.blocks[0].settings)
+      : rows.blocks[0].settings;
+  assert.equal(settings.layout, "fullwidth");
+  assert.equal(rows.blocks[0].custom_layout, 1);
+  const design =
+    typeof rows.slides[0].design === "string"
+      ? JSON.parse(rows.slides[0].design)
+      : rows.slides[0].design;
+  assert.deepEqual(design, value.homepageHero.slides[0].design);
+});
 test("site hero first run, replay, edits, deleted slides and concurrent seeds are one-shot", async (t) => {
   const f = await createAuthFixture(t, { content: true, visitorHistory: false });
   assert.deepEqual(await snapshot(f.pool), { blocks: [], slides: [] });

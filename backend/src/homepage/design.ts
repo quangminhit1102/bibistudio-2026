@@ -10,13 +10,7 @@ export const designStyleSchema = z
   .object({
     font: z.enum(heroFontKeys),
     size,
-    weight: z.union([
-      z.literal(400),
-      z.literal(500),
-      z.literal(600),
-      z.literal(700),
-      z.literal(800),
-    ]),
+    weight: z.number().int().min(400).max(800),
     color,
     uppercase: z.boolean(),
     tracking: z.enum(["tight", "normal", "wide"]),

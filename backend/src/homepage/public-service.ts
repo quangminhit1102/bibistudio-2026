@@ -145,6 +145,9 @@ export function createHomepagePublicService({
         });
       }
       if (!slides.length) return { blocks: [], generatedAt };
+      const settings = heroSettingsSchema.parse(
+        typeof block.settings === "string" ? JSON.parse(block.settings) : block.settings,
+      );
       return {
         generatedAt,
         blocks: [
@@ -154,12 +157,10 @@ export function createHomepagePublicService({
             blockType: HERO_BLOCK_TYPE,
             position: Number(block.position),
             enabled: true,
-            settings: {
-              ...heroSettingsSchema.parse(
-                typeof block.settings === "string" ? JSON.parse(block.settings) : block.settings,
-              ),
-              ...(block.custom_layout ? { layout: "custom" as const } : {}),
-            },
+            settings:
+              block.custom_layout && settings.layout === "fullwidth"
+                ? { ...settings, layout: "custom" as const }
+                : settings,
             revision: Number(block.revision),
             createdAt: iso(block.created_at)!,
             updatedAt: iso(block.updated_at)!,

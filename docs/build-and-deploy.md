@@ -774,3 +774,12 @@ Pre-classic `9ff7174` rejects the unknown layout in its public homepage API
 legacy homepage (HTTP 200) in both locales. Rollback preserves the Classic block
 and slides; roll-forward does not reseed them. The dedicated regression accepts
 `BIBI_CLASSIC_ROLLBACK_ARTIFACT` pointing at the actual built pre-classic release.
+
+### Hero designer 008
+
+See [Hero designer v1](hero-designer.md) for the additive design/legacy-layout
+storage contract and tested prior-binary rollback. Content capability stays 8;
+ordered migration inventory becomes 001–008. Bootstrap reviewed merge-SHA host
+tools (notably the metadata allowlist) before deploying: the seven-file receiver
+correctly rejects the new archive. Identity remains 5. Existing backup, dirty-DDL
+recovery, approval and guarded activation/rollback procedures are unchanged.
