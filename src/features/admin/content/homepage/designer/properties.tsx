@@ -2,6 +2,26 @@ import { designSizes, type DesignElement } from "../../../../../../backend/src/h
 import { heroFonts } from "@/platform/site";
 import { GridPicker } from "./grid-picker";
 import { Button } from "../../../shared/ui/primitives";
+export function HexColor({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (color: string) => void;
+}) {
+  return (
+    <label className="a-field">
+      {label}
+      <input
+        type="color"
+        value={value.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3")}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
 export function TokenSelect<T extends string>({
   label,
   value,
@@ -83,7 +103,16 @@ export function DesignProperties({
       />
       <TokenSelect
         label="Căn chữ"
-        value={mobile ? (element.mobile?.align ?? element.style.align) : element.style.align}
+        value={
+          mobile
+            ? (element.mobile?.align ??
+              (element.mobile?.place
+                ? ({ l: "left", c: "center", r: "right" } as const)[
+                    element.mobile.place[1] as "l" | "c" | "r"
+                  ]
+                : element.style.align))
+            : element.style.align
+        }
         options={["left", "center", "right"]}
         onChange={(align) => (mobile ? override({ align }) : style({ align }))}
       />
@@ -106,25 +135,22 @@ export function DesignProperties({
           />
           <label className="a-field">
             Độ đậm
-            <select
+            <input
+              type="range"
+              min={400}
+              max={800}
+              step={1}
               value={element.style.weight}
               onChange={(e) =>
                 style({ weight: Number(e.target.value) as DesignElement["style"]["weight"] })
               }
-            >
-              {[400, 500, 600, 700, 800].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </label>
-          <label className="a-field">
-            Màu chữ
-            <input
-              type="color"
-              value={element.style.color}
-              onChange={(e) => style({ color: e.target.value })}
             />
           </label>
+          <HexColor
+            label="Màu chữ"
+            value={element.style.color}
+            onChange={(color) => style({ color })}
+          />
           <label>
             <input
               type="checkbox"
@@ -149,22 +175,16 @@ export function DesignProperties({
                 options={["solid", "outline", "ghost", "link"]}
                 onChange={(variant) => style({ variant })}
               />
-              <label className="a-field">
-                Màu nền
-                <input
-                  type="color"
-                  value={element.style.bg ?? "#ffffff"}
-                  onChange={(e) => style({ bg: e.target.value })}
-                />
-              </label>
-              <label className="a-field">
-                Màu nhãn nút
-                <input
-                  type="color"
-                  value={element.style.fg ?? "#111111"}
-                  onChange={(e) => style({ fg: e.target.value })}
-                />
-              </label>
+              <HexColor
+                label="Màu nền"
+                value={element.style.bg ?? "#ffffff"}
+                onChange={(bg) => style({ bg })}
+              />
+              <HexColor
+                label="Màu nhãn nút"
+                value={element.style.fg ?? "#111111"}
+                onChange={(fg) => style({ fg })}
+              />
               <TokenSelect
                 label="Bo góc"
                 value={element.style.radius ?? "sm"}

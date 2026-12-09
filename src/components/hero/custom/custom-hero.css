@@ -12,6 +12,8 @@
   height: 100%;
 }
 .hd-overlay {
+  background: var(--hd-overlay);
+  opacity: var(--hd-opacity);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -28,6 +30,9 @@
   pointer-events: none;
   box-sizing: border-box;
 }
+.hd-stage .hd-grid {
+  padding-bottom: max(6rem, var(--hd-padding, 0px));
+}
 .hd-width-sm {
   width: 40rem;
 }
@@ -41,12 +46,15 @@
   width: 100%;
 }
 .hd-padding-sm {
+  --hd-padding: 1rem;
   padding: 1rem;
 }
 .hd-padding-md {
+  --hd-padding: clamp(1rem, 3vw, 3rem);
   padding: clamp(1rem, 3vw, 3rem);
 }
 .hd-padding-lg {
+  --hd-padding: clamp(1.5rem, 5vw, 5rem);
   padding: clamp(1.5rem, 5vw, 5rem);
 }
 .hd-cell {
@@ -90,6 +98,10 @@
   grid-column: 3;
 }
 .hd-element {
+  font-family: var(--hd-font);
+  font-weight: var(--hd-weight);
+  color: var(--hd-color);
+  text-align: var(--hd-align);
   margin: 0;
   min-width: 0;
   max-width: 100%;
@@ -100,6 +112,9 @@
 }
 .hd-size-xs {
   font-size: 0.75rem;
+}
+.hd-uppercase {
+  text-transform: uppercase;
 }
 .hd-size-sm {
   font-size: 0.875rem;
@@ -155,7 +170,7 @@
   text-decoration: underline;
 }
 .hd-badge {
-  align-self: flex-start;
+  align-self: var(--hd-self);
   padding: 0.35em 0.8em;
   border-radius: var(--hd-radius);
   background: var(--hd-bg);
@@ -185,5 +200,10 @@
   }
   .hd-cell > .hd-badge {
     width: auto;
+  }
+}
+@media (max-width: 1279px) {
+  body:has(.floating-contact) .hd-stage .hd-grid {
+    padding-bottom: 10rem;
   }
 }

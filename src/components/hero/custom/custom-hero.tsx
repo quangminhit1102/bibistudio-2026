@@ -41,13 +41,13 @@ export function CustomHero({
     const english = custom && locale === "en" && element.textEn.trim();
     const text = custom ? english || element.text : field ? slide[field] : "";
     if (!text) return null;
-    const className = `hd-element hd-size-${style.size} hd-tracking-${style.tracking} ${cta ? `hd-button hd-${style.variant ?? "solid"}` : type === "badge" ? "hd-badge" : ""}`;
+    const className = `hd-element hd-size-${style.size} hd-tracking-${style.tracking} ${style.uppercase ? "hd-uppercase" : ""} ${cta ? `hd-button hd-${style.variant ?? "solid"}` : type === "badge" ? "hd-badge" : ""}`;
     const properties = {
-      fontFamily: heroFonts[style.font],
-      fontWeight: style.weight,
-      color: style.color,
-      textAlign: style.align,
-      textTransform: style.uppercase ? "uppercase" : "none",
+      "--hd-font": heroFonts[style.font],
+      "--hd-weight": style.weight,
+      "--hd-color": style.color,
+      "--hd-align": style.align,
+      "--hd-self": { left: "flex-start", center: "center", right: "flex-end" }[style.align],
       "--hd-bg": style.bg ?? "#000000",
       "--hd-fg": style.fg ?? style.color,
       "--hd-radius": { none: "0", sm: ".35rem", full: "9999px" }[style.radius ?? "sm"],
@@ -85,7 +85,12 @@ export function CustomHero({
       <div className="hd-media">{media}</div>
       <div
         className="hd-overlay"
-        style={{ backgroundColor: design.overlay.color, opacity: design.overlay.opacity }}
+        style={
+          {
+            "--hd-overlay": design.overlay.color,
+            "--hd-opacity": design.overlay.opacity,
+          } as CSSProperties
+        }
       />
       <div className={`hd-grid hd-width-${design.contentWidth} hd-padding-${design.padding}`}>
         {[...designCells(design, mobile)].map(([place, elements]) => (

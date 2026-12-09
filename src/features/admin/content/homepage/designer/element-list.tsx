@@ -14,11 +14,13 @@ export function ElementList({
   selected,
   onSelect,
   onChange,
+  mobile,
 }: {
   elements: DesignElement[];
   selected: string;
   onSelect: (id: string) => void;
   onChange: (elements: DesignElement[]) => void;
+  mobile: boolean;
 }) {
   const move = (index: number, direction: number) => {
     const next = [...elements];
@@ -52,14 +54,27 @@ export function ElementList({
               </Button>
               <Button
                 aria-label={`Ẩn hiện ${index + 1}`}
-                aria-pressed={element.visible}
+                aria-pressed={
+                  mobile ? (element.mobile?.visible ?? element.visible) : element.visible
+                }
                 onClick={() =>
                   onChange(
-                    elements.map((e) => (e.id === element.id ? { ...e, visible: !e.visible } : e)),
+                    elements.map((e) =>
+                      e.id !== element.id
+                        ? e
+                        : mobile
+                          ? {
+                              ...e,
+                              mobile: { ...e.mobile, visible: !(e.mobile?.visible ?? e.visible) },
+                            }
+                          : { ...e, visible: !e.visible },
+                    ),
                   )
                 }
               >
-                {element.visible ? "Ẩn" : "Hiện"}
+                {(mobile ? (element.mobile?.visible ?? element.visible) : element.visible)
+                  ? "Ẩn"
+                  : "Hiện"}
               </Button>
               <Button
                 aria-label={`Xóa phần tử ${index + 1}`}

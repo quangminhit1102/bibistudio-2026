@@ -6,7 +6,7 @@ import {
 } from "../../../../../../backend/src/homepage/design";
 import { Button, Card } from "../../../shared/ui/primitives";
 import { ElementList } from "./element-list";
-import { DesignProperties, TokenSelect } from "./properties";
+import { DesignProperties, TokenSelect, HexColor } from "./properties";
 import "./hero-designer.css";
 export function HeroDesigner({
   value,
@@ -66,14 +66,11 @@ export function HeroDesigner({
           </Button>
         </div>
         <div className="a-hero-grid">
-          <label className="a-field">
-            Màu lớp phủ
-            <input
-              type="color"
-              value={design.overlay.color}
-              onChange={(e) => update({ overlay: { ...design.overlay, color: e.target.value } })}
-            />
-          </label>
+          <HexColor
+            label="Màu lớp phủ"
+            value={design.overlay.color}
+            onChange={(color) => update({ overlay: { ...design.overlay, color } })}
+          />
           <label className="a-field">
             Độ đậm lớp phủ
             <input
@@ -110,6 +107,7 @@ export function HeroDesigner({
         </div>
         <div className="a-design-columns">
           <ElementList
+            mobile={mobile}
             elements={design.elements}
             selected={element?.id ?? ""}
             onSelect={select}
