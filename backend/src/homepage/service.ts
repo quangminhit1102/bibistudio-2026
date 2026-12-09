@@ -5,7 +5,7 @@ import type { Clock } from "../config";
 import type { AuthPrincipal } from "../auth/service";
 import { sqlDate } from "../auth/repository";
 import { withRbacWrite, lockAuthorizedUsers } from "../authorization/transaction";
-import { assertPermission } from "../authorization/permissions";
+import { assertPermission, hasPermission } from "../authorization/permissions";
 import type { PrincipalDto } from "../http/contracts";
 import { writeAudit } from "../audit/repository";
 import { ApiError } from "../http/errors";
@@ -457,12 +457,10 @@ export function createHomepageService({
           return value[key] !== old[key];
         });
         const publishChanged = publishing.some((key) => changed.includes(key));
-        const contentChanged =
-          changed.some((key) => !publishing.some((field) => field === key)) ||
-          (!publishChanged &&
-            Object.keys(patch).some((key) => !publishing.some((field) => field === key)));
+        const contentChanged = changed.some((key) => !publishing.some((field) => field === key));
         if (contentChanged) assertPermission(principal, "hero.update");
-        if (publishChanged || !contentChanged) assertPermission(principal, "hero.publish");
+        if (publishChanged || (!contentChanged && !hasPermission(principal, "hero.update")))
+          assertPermission(principal, "hero.publish");
         canonical(value.blockId);
         value.position = Math.min(value.position, rows.length - 1);
         if (value.position !== old.position) {

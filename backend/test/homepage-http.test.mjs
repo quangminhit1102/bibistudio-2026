@@ -9,7 +9,10 @@ import express from "express";
 import { homepageRoutes } from "../dist/homepage/routes.js";
 import { createHomepageService } from "../dist/homepage/service.js";
 import generatedHero from "../dist/content/homepage-hero.generated.js";
-import { HOME_HERO_BLOCK_ID as blockId } from "../dist/homepage/definitions.js";
+import {
+  HOME_HERO_BLOCK_ID as blockId,
+  heroSlideInputSchema,
+} from "../dist/homepage/definitions.js";
 
 export async function homepageFixture(t) {
   const f = await createAuthFixture(t, { visitorHistory: false });
@@ -57,6 +60,50 @@ export const heroInput = (extra = {}) => ({
   title: "Trang chủ",
   imageDesktop: "/catalogue/banner.webp",
   ...extra,
+});
+
+test("full editor payloads authorize actual differences, including no-op saves in both permission directions", async (t) => {
+  const f = await homepageFixture(t);
+  let row = (
+    await f.request(
+      "/hero-slides",
+      "POST",
+      heroInput({ publishAt: "2030-01-01T00:00:00Z" }),
+      f.admin.accessToken,
+    )
+  ).body;
+  const grant = async (action) => {
+    await f.pool.query("DELETE FROM role_permissions WHERE role_id='hero-editor'");
+    for (const code of ["hero.view", ...(action ? ["hero." + action] : [])])
+      await f.pool.execute(
+        "INSERT INTO role_permissions(role_id,permission_id) VALUES ('hero-editor',?)",
+        [code],
+      );
+  };
+  const payload = () => ({
+    ...Object.fromEntries(Object.keys(heroSlideInputSchema.shape).map((key) => [key, row[key]])),
+    publishAt: "2030-01-01T07:00:00+07:00",
+    revision: row.revision,
+  });
+  for (const action of ["publish", "update"]) {
+    await grant(action);
+    const noop = await f.request(`/hero-slides/${row.id}`, "PUT", payload());
+    assert.equal(noop.status, 200, JSON.stringify(noop.body));
+    row = noop.body;
+    const denied = await f.request(`/hero-slides/${row.id}`, "PUT", {
+      ...payload(),
+      ...(action === "publish" ? { title: "Unauthorized content" } : { active: !row.active }),
+    });
+    assert.equal(denied.status, 403);
+    const own = await f.request(`/hero-slides/${row.id}`, "PUT", {
+      ...payload(),
+      ...(action === "publish" ? { active: !row.active } : { title: "Changed content" }),
+    });
+    assert.equal(own.status, 200, JSON.stringify(own.body));
+    row = own.body;
+  }
+  await grant(null);
+  assert.equal((await f.request(`/hero-slides/${row.id}`, "PUT", payload())).status, 403);
 });
 
 test("hero route/action matrix separates content, design and publication and rechecks stale principals", async (t) => {
