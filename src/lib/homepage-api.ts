@@ -43,7 +43,7 @@ const ctaUrl = z
   .refine((value) => value === "" || heroHref(value, "vi") !== "");
 const imageReference = z.union([imagePath, z.string().uuid()]);
 const slide = z.object({
-  design: heroDesignSchema.nullable().default(null),
+  design: heroDesignSchema.nullable().optional(),
   id: z.string().uuid(),
   blockId: z.string().uuid(),
   position: z.number().int().nonnegative(),
