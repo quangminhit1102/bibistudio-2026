@@ -12,9 +12,40 @@ import { readSchemaStatus } from "../dist/db/status.js";
 import metadata from "../../ops/database-metadata.cjs";
 import lifecycle from "../../ops/database-lifecycle.cjs";
 import { createRoleService } from "../dist/roles/service.js";
+import { prepareLocalContent } from "../../scripts/local-database.mjs";
 
 const empty = { posts: [], products: [], productCategories: [], contentCategories: [] };
 const directory = resolve("backend/content-migrations");
+test("local setup migrates and seeds content, translating legacy grants once without undoing revocation", async (t) => {
+  const f = await createAuthFixture(t, { visitorHistory: false });
+  await f.pool.query("INSERT INTO roles(id,name) VALUES ('local-editor','Local editor')");
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES ('local-editor','homepage.update')",
+  );
+  await prepareLocalContent(f.pool);
+  const grants = async () =>
+    (
+      await f.pool.query(
+        "SELECT permission_id FROM role_permissions WHERE role_id='local-editor' ORDER BY permission_id",
+      )
+    )[0].map((row) => row.permission_id);
+  assert.deepEqual(await grants(), [
+    "hero.design",
+    "hero.publish",
+    "hero.update",
+    "homepage.update",
+  ]);
+  assert.equal((await contentSchemaStatus(f.pool, directory)).state, "complete");
+  assert.ok((await f.pool.query("SELECT id FROM products LIMIT 1"))[0].length);
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='local-editor' AND permission_id='hero.publish'",
+  );
+  await prepareLocalContent(f.pool);
+  assert.deepEqual(await grants(), ["hero.design", "hero.update", "homepage.update"]);
+  const [[role]] = await f.pool.query("SELECT revision FROM roles WHERE id='local-editor'");
+  assert.equal(role.revision, 2);
+});
+
 async function fixture(t) {
   const f = await createAuthFixture(t, { visitorHistory: false });
   await migrateContent(f.pool, directory);
