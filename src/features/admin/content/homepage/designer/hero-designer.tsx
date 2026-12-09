@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   defaultHeroDesign,
   type HeroDesign,
@@ -18,6 +18,7 @@ export function HeroDesigner({
   disabled: boolean;
 }) {
   const design = value ?? defaultHeroDesign();
+  const id = useId();
   const [selected, select] = useState(design.elements[0]?.id ?? ""),
     [mobile, setMobile] = useState(false);
   const element = design.elements.find((e) => e.id === selected) ?? design.elements[0];
@@ -71,10 +72,17 @@ export function HeroDesigner({
             value={design.overlay.color}
             onChange={(color) => update({ overlay: { ...design.overlay, color } })}
           />
-          <label className="a-field">
-            Độ đậm lớp phủ
+          <label className="a-field" htmlFor={`${id}-overlay`}>
+            <span>
+              Độ đậm lớp phủ{" "}
+              <span className="a-design-value" aria-hidden="true">
+                {Math.round(design.overlay.opacity * 100)}%
+              </span>
+            </span>
             <input
+              id={`${id}-overlay`}
               type="range"
+              aria-valuetext={`${Math.round(design.overlay.opacity * 100)}%`}
               min={0}
               max={0.8}
               step={0.05}
@@ -88,12 +96,14 @@ export function HeroDesigner({
             label="Chiều rộng nội dung"
             value={design.contentWidth}
             options={["sm", "md", "lg", "full"]}
+            labels={{ sm: "Hẹp", md: "Vừa", lg: "Rộng", full: "Toàn màn hình" }}
             onChange={(contentWidth) => update({ contentWidth })}
           />
           <TokenSelect
             label="Khoảng đệm"
             value={design.padding}
             options={["sm", "md", "lg"]}
+            labels={{ sm: "Nhỏ", md: "Vừa", lg: "Lớn" }}
             onChange={(padding) => update({ padding })}
           />
         </div>
@@ -115,6 +125,7 @@ export function HeroDesigner({
           />
           {element && (
             <DesignProperties
+              key={element.id}
               element={element}
               mobile={mobile}
               onChange={(next) =>

@@ -23,7 +23,7 @@ export async function assertHeroDesigner({ app, blockId, heroDefaults, out }) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({
-      viewport: { width: 1440, height: 1000 },
+      viewport: { width: 1440, height: 900 },
       reducedMotion: "reduce",
     });
     await page.goto(app.baseUrl + `/admin/homepage/hero/${row.id}/edit`);
@@ -34,11 +34,26 @@ export async function assertHeroDesigner({ app, blockId, heroDefaults, out }) {
     await page.getByRole("button", { name: "Thêm nhãn", exact: true }).click();
     await page.getByLabel("Văn bản VI").fill("Phiên bản mới");
     await page.getByRole("button", { name: "Vị trí tr", exact: true }).click();
-    if (out) await page.screenshot({ path: join(out, "designer-desktop.png"), fullPage: true });
+    await page.evaluate(() => scrollTo(0, 0));
+    const shell = await page.locator(".a-main").boundingBox();
+    const title = await page
+      .getByRole("heading", { name: "Sửa trang chiếu", exact: true })
+      .boundingBox();
+    const topbar = await page.locator(".a-topbar").boundingBox();
+    assert.ok(
+      title.x >= shell.x && title.y >= topbar.y + topbar.height,
+      "editor header remains inside the admin workspace below the top bar",
+    );
+    if (out) await page.screenshot({ path: join(out, "designer-desktop.png") });
+    await page.getByRole("group", { name: "Chữ", exact: true }).scrollIntoViewIfNeeded();
+    if (out) await page.screenshot({ path: join(out, "designer-desktop-properties.png") });
     await page.getByRole("button", { name: "Mobile", exact: true }).click();
     await page.getByRole("button", { name: "Vị trí bc", exact: true }).click();
     await page.getByLabel("Cỡ chữ").selectOption("sm");
-    if (out) await page.screenshot({ path: join(out, "designer-mobile.png"), fullPage: true });
+    await page.evaluate(() => scrollTo(0, 0));
+    if (out) await page.screenshot({ path: join(out, "designer-mobile.png") });
+    await page.getByRole("group", { name: "Chữ", exact: true }).scrollIntoViewIfNeeded();
+    if (out) await page.screenshot({ path: join(out, "designer-mobile-properties.png") });
     await page.getByRole("button", { name: "Lưu trang chiếu", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Đã lưu trang chiếu." }).waitFor();
     const saved = await app.request(`/hero-slides/${row.id}`);
