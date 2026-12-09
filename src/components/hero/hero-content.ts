@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import type { PublicHeroSlide } from "../../../backend/src/homepage/contracts";
 import type { HeroSettings, HeroSlideView } from "./types";
 export type {
@@ -19,7 +19,7 @@ export const heroDefaults: Readonly<HeroSettings> = Object.freeze({
 export const heroSettingsSchema = z
   .object({
     layout: z
-      .enum(["split", "fullwidth", "center", "showcase", "editorial", "classic"])
+      .enum(["split", "fullwidth", "center", "showcase", "editorial", "classic", "custom"])
       .default("split"),
     arrows: z.boolean().default(true),
     dots: z.boolean().default(true),
@@ -48,6 +48,7 @@ export function localizeHeroSlide(slide: PublicHeroSlide, locale: string): Local
   };
   return {
     id: slide.id,
+    design: slide.design ?? null,
     title: copy("title"),
     subtitle: copy("subtitle"),
     description: copy("description"),

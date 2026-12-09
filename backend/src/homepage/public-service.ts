@@ -14,6 +14,7 @@ import {
   heroSlideInputSchema,
 } from "./definitions";
 import type { HeroImage, PublicHomepage, PublicHeroSlide, HeroSlideInput } from "./contracts";
+import { heroDesignSchema } from "./design";
 
 const iso = (value: string | null) => (value === null ? null : sqlDate(value).toISOString());
 const keys = Object.keys(heroSlideInputSchema.shape) as (keyof HeroSlideInput)[];
@@ -127,6 +128,9 @@ export function createHomepagePublicService({
         ) as unknown as HeroSlideInput;
         slides.push({
           ...values,
+          design: heroDesignSchema
+            .nullable()
+            .parse(typeof row.design === "string" ? JSON.parse(row.design) : (row.design ?? null)),
           ...lifecycle,
           id: row.id,
           position: Number(row.position),
@@ -141,6 +145,9 @@ export function createHomepagePublicService({
         });
       }
       if (!slides.length) return { blocks: [], generatedAt };
+      const settings = heroSettingsSchema.parse(
+        typeof block.settings === "string" ? JSON.parse(block.settings) : block.settings,
+      );
       return {
         generatedAt,
         blocks: [
@@ -150,9 +157,12 @@ export function createHomepagePublicService({
             blockType: HERO_BLOCK_TYPE,
             position: Number(block.position),
             enabled: true,
-            settings: heroSettingsSchema.parse(
-              typeof block.settings === "string" ? JSON.parse(block.settings) : block.settings,
-            ),
+            settings:
+              block.custom_layout_revision !== null &&
+              Number(block.custom_layout_revision) === Number(block.revision) &&
+              settings.layout === "fullwidth"
+                ? { ...settings, layout: "custom" as const }
+                : settings,
             revision: Number(block.revision),
             createdAt: iso(block.created_at)!,
             updatedAt: iso(block.updated_at)!,

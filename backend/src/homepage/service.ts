@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod/v4";
+import { heroDesignSchema } from "./design";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
 import type { AuthPrincipal } from "../auth/service";
@@ -71,15 +72,21 @@ const bulkInputSchema = z
   .strict();
 
 function blockDto(row: RowDataPacket): PageBlockDto {
+  const settings = heroSettingsSchema.parse(
+    typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings,
+  );
   return {
     id: row.id,
     pageKey: row.page_key,
     blockType: row.block_type,
     position: Number(row.position),
     enabled: Boolean(row.enabled),
-    settings: heroSettingsSchema.parse(
-      typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings,
-    ),
+    settings:
+      row.custom_layout_revision !== null &&
+      Number(row.custom_layout_revision) === Number(row.revision) &&
+      settings.layout === "fullwidth"
+        ? { ...settings, layout: "custom" }
+        : settings,
     revision: Number(row.revision),
     createdAt: iso(row.created_at)!,
     updatedAt: iso(row.updated_at)!,
@@ -99,6 +106,9 @@ function slideDto(row: RowDataPacket): HeroSlideDto {
       Object.assign(values, { [key]: "" });
   return {
     ...values,
+    design: heroDesignSchema
+      .nullable()
+      .parse(typeof row.design === "string" ? JSON.parse(row.design) : (row.design ?? null)),
     position: Number(row.position),
     active: Boolean(row.active),
     focalX: Number(row.focal_x),
@@ -182,7 +192,7 @@ export function createHomepageService({
   }
   async function bump(c: PoolConnection, actor: AuthPrincipal) {
     await c.execute(
-      "UPDATE page_blocks SET revision=revision+1,updated_at=?,updated_by=? WHERE id=?",
+      "UPDATE page_blocks SET custom_layout_revision=IF(custom_layout_revision=revision,revision+1,NULL),revision=revision+1,updated_at=?,updated_by=? WHERE id=?",
       [clock.now(), actor.principal.id, HOME_HERO_BLOCK_ID],
     );
   }
@@ -222,9 +232,13 @@ export function createHomepageService({
     value.position = position === undefined ? rows.length : Math.min(position, rows.length);
     ids.splice(value.position, 0, id);
     const values = keys.map((key) =>
-      ["publishAt", "expireAt"].includes(key) && value[key] !== null
-        ? new Date(value[key] as string)
-        : value[key],
+      key === "design"
+        ? value.design == null
+          ? null
+          : JSON.stringify(value.design)
+        : ["publishAt", "expireAt"].includes(key) && value[key] !== null
+          ? new Date(value[key] as string)
+          : value[key],
     );
     await c.execute(
       `INSERT INTO hero_slides(id,${keys.map(column).join(",")},created_at,updated_at,created_by,updated_by) VALUES(${Array(
@@ -312,11 +326,18 @@ export function createHomepageService({
         const hero = validateHomepageHero(homepageHero);
         for (const slide of hero.slides)
           await insertSlide(c, slide, actor, slide.position, "slide.import", false);
-        await c.execute("UPDATE page_blocks SET settings=?,enabled=? WHERE id=?", [
-          JSON.stringify(hero.settings),
-          hero.enabled,
-          id,
-        ]);
+        await c.execute(
+          "UPDATE page_blocks SET settings=?,enabled=?,custom_layout_revision=IF(?=1,revision,NULL) WHERE id=?",
+          [
+            JSON.stringify({
+              ...hero.settings,
+              layout: hero.settings.layout === "custom" ? "fullwidth" : hero.settings.layout,
+            }),
+            hero.enabled,
+            hero.settings.layout === "custom" ? 1 : 0,
+            id,
+          ],
+        );
         await bump(c, actor);
         await audit(c, actor, "block.import-defaults", id, ["settings", "enabled"]);
         return { block: blockDto((await block(c, id))!), imported: hero.slides.length };
@@ -358,14 +379,18 @@ export function createHomepageService({
         if (publishChanged) assertPermission(principal, "hero.publish");
         if (!row) await block(c, id, true, actor);
         await c.execute(
-          "UPDATE page_blocks SET settings=?,enabled=?,position=?,revision=?,updated_by=?,updated_at=? WHERE id=?",
+          "UPDATE page_blocks SET settings=?,enabled=?,position=?,revision=?,updated_by=?,updated_at=?,custom_layout_revision=? WHERE id=?",
           [
-            JSON.stringify(value.settings),
+            JSON.stringify({
+              ...value.settings,
+              layout: value.settings.layout === "custom" ? "fullwidth" : value.settings.layout,
+            }),
             value.enabled,
             value.position,
             revision + 1,
             actor.principal.id,
             clock.now(),
+            value.settings.layout === "custom" ? revision + 1 : null,
             id,
           ],
         );
@@ -419,6 +444,7 @@ export function createHomepageService({
     createSlide: (input: unknown, actor: AuthPrincipal) =>
       authorized(actor, "create", async (c, principal) => {
         const value = validate(heroSlideInputSchema, input);
+        if (value.design) assertPermission(principal, "hero.design");
         if (value.active || value.publishAt !== null || value.expireAt !== null)
           assertPermission(principal, "hero.publish");
         return insertSlide(
@@ -449,6 +475,8 @@ export function createHomepageService({
         });
         const publishing = ["active", "publishAt", "expireAt"] as const;
         const changed = keys.filter((key) => {
+          if (key === "design")
+            return JSON.stringify(value.design ?? null) !== JSON.stringify(old.design ?? null);
           if (key === "publishAt" || key === "expireAt")
             return (
               (value[key] ? new Date(value[key]!).getTime() : null) !==
@@ -457,9 +485,18 @@ export function createHomepageService({
           return value[key] !== old[key];
         });
         const publishChanged = publishing.some((key) => changed.includes(key));
-        const contentChanged = changed.some((key) => !publishing.some((field) => field === key));
+        const designChanged = changed.includes("design");
+        const contentChanged = changed.some(
+          (key) => key !== "design" && !publishing.some((field) => field === key),
+        );
+        if (designChanged) assertPermission(principal, "hero.design");
         if (contentChanged) assertPermission(principal, "hero.update");
-        if (publishChanged || (!contentChanged && !hasPermission(principal, "hero.update")))
+        if (
+          publishChanged ||
+          (!changed.length &&
+            !hasPermission(principal, "hero.update") &&
+            !hasPermission(principal, "hero.design"))
+        )
           assertPermission(principal, "hero.publish");
         canonical(value.blockId);
         value.position = Math.min(value.position, rows.length - 1);
@@ -472,9 +509,13 @@ export function createHomepageService({
           `UPDATE hero_slides SET ${keys.map((key) => column(key) + "=?").join(",")},revision=revision+1,updated_at=?,updated_by=? WHERE id=? AND revision=?`,
           [
             ...keys.map((key) =>
-              ["publishAt", "expireAt"].includes(key) && value[key] !== null
-                ? new Date(value[key] as string)
-                : value[key],
+              key === "design"
+                ? value.design == null
+                  ? null
+                  : JSON.stringify(value.design)
+                : ["publishAt", "expireAt"].includes(key) && value[key] !== null
+                  ? new Date(value[key] as string)
+                  : value[key],
             ),
             clock.now(),
             actor.principal.id,
@@ -497,6 +538,7 @@ export function createHomepageService({
         await lockSlideOrder(c, HOME_HERO_BLOCK_ID);
         const old = await readSlide(c, id);
         assertRevision(old, revision);
+        if (old.design) assertPermission(principal, "hero.design");
         const value = validate(heroSlideInputSchema, {
           ...Object.fromEntries(keys.map((key) => [key, old[key]])),
           active: false,

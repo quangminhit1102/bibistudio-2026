@@ -99,15 +99,19 @@ async function seedHomepageHero(
   const { settings, slides } = validateHomepageHero(hero);
   try {
     await c.execute(
-      "INSERT INTO page_blocks(id,page_key,block_type,position,enabled,settings,created_at,updated_at) VALUES(?,?,?,0,?,?,?,?)",
+      "INSERT INTO page_blocks(id,page_key,block_type,position,enabled,settings,created_at,updated_at,custom_layout_revision) VALUES(?,?,?,0,?,?,?,?,?)",
       [
         HOME_HERO_BLOCK_ID,
         HOME_PAGE_KEY,
         HERO_BLOCK_TYPE,
         hero.enabled,
-        JSON.stringify(settings),
+        JSON.stringify({
+          ...settings,
+          layout: settings.layout === "custom" ? "fullwidth" : settings.layout,
+        }),
         now,
         now,
+        settings.layout === "custom" ? 1 : null,
       ],
     );
   } catch (error) {
@@ -118,9 +122,13 @@ async function seedHomepageHero(
   const columns = keys.map((key) => key.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase()));
   for (const slide of slides) {
     const values = keys.map((key) =>
-      (key === "publishAt" || key === "expireAt") && slide[key]
-        ? new Date(slide[key] as string)
-        : slide[key],
+      key === "design"
+        ? slide.design == null
+          ? null
+          : JSON.stringify(slide.design)
+        : (key === "publishAt" || key === "expireAt") && slide[key]
+          ? new Date(slide[key] as string)
+          : slide[key],
     );
     await c.execute(
       `INSERT INTO hero_slides(id,${columns.join(",")},created_at,updated_at) VALUES(${Array(

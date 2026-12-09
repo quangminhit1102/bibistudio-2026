@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import { heroSlideInputSchema } from "../../../../../backend/src/homepage/definitions";
 import { heroSettingsSchema } from "@/components/hero/hero-content";
 import type { PublicHeroSlide } from "../../../../../backend/src/homepage/contracts";

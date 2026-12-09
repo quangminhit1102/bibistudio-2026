@@ -56,6 +56,16 @@ export const block = (settings: Partial<PublicHeroBlock["settings"]> = {}): Publ
   updatedAt: "2026-12-01T00:00:00.000Z",
   slides: [slide(), slide("b")],
 });
+it("custom layout renders the bound title without losing the image pipeline", () => {
+  expect(() =>
+    render(
+      <I18nextProvider i18n={i18n}>
+        <HeroSliderBlock block={block({ layout: "custom" })} locale="vi" />
+      </I18nextProvider>,
+    ),
+  ).not.toThrow();
+  expect(screen.getByRole("heading", { name: "Tiêu đề" })).toBeInTheDocument();
+});
 const i18n = createInstance();
 await i18n.init({
   lng: "en",

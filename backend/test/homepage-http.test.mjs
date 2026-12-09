@@ -62,6 +62,58 @@ export const heroInput = (extra = {}) => ({
   ...extra,
 });
 
+test("duplication requires design permission to copy a stored design", async (t) => {
+  const f = await homepageFixture(t);
+  const design = {
+    v: 1,
+    overlay: { color: "#000", opacity: 0.4 },
+    contentWidth: "md",
+    padding: "md",
+    elements: [],
+  };
+  const original = (await f.request("/hero-slides", "POST", heroInput({ design }))).body;
+  const duplicate = () =>
+    f.request(`/hero-slides/${original.id}/duplicate`, "POST", { revision: original.revision });
+  assert.deepEqual((await duplicate()).body.design, design);
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id='hero.design'",
+  );
+  assert.equal((await duplicate()).status, 403);
+  assert.equal((await f.request("/hero-slides", "POST", heroInput({ design }))).status, 403);
+});
+
+test("design-only writers can change design but not copy; update-only writers preserve design", async (t) => {
+  const f = await homepageFixture(t);
+  const created = await f.request("/hero-slides", "POST", heroInput());
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = created.body.id;
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id NOT IN ('hero.view','hero.design')",
+  );
+  const design = {
+    v: 1,
+    overlay: { color: "#000000", opacity: 0.4 },
+    contentWidth: "md",
+    padding: "md",
+    elements: [],
+  };
+  const save = (body, revision) => f.request(`/hero-slides/${id}`, "PUT", { ...body, revision });
+  const designed = await save({ design }, created.body.revision);
+  assert.equal(designed.status, 200, JSON.stringify(designed.body));
+  assert.deepEqual(designed.body.design, design);
+  assert.equal((await save({ title: "Forbidden" }, designed.body.revision)).status, 403);
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id='hero.design'",
+  );
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES ('hero-editor','hero.update')",
+  );
+  assert.equal((await save({ design: null }, designed.body.revision)).status, 403);
+  const edited = await save({ title: "Allowed" }, designed.body.revision);
+  assert.equal(edited.status, 200);
+  assert.deepEqual(edited.body.design, design);
+});
+
 test("full editor payloads authorize actual differences, including no-op saves in both permission directions", async (t) => {
   const f = await homepageFixture(t);
   let row = (
@@ -403,6 +455,26 @@ test("blank site hides import eligibility and the POST endpoint returns 404", as
   assert.equal((await fetch(base + endpoint, { method: "POST", headers, body: "{}" })).status, 404);
   assert.equal((await f.pool.query("SELECT COUNT(*) n FROM page_blocks"))[0][0].n, 0);
 });
+test("Custom default import stores a legacy-valid fallback", async (t) => {
+  const f = await homepageFixture(t);
+  const payload = structuredClone(generatedHero.default);
+  payload.settings.layout = "custom";
+  const service = createHomepageService({ pool: f.pool, clock: f.clock, homepageHero: payload });
+  const actor = await f.auth.authenticate(f.admin.accessToken);
+  const result = await service.importDefaults(blockId, actor);
+  assert.equal(result.block.settings.layout, "custom");
+  const [[row]] = await f.pool.query("SELECT settings FROM page_blocks WHERE id=?", [blockId]);
+  const settings = typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings;
+  assert.equal(settings.layout, "fullwidth");
+  const slide = (await f.request("/hero-slides", "POST", heroInput())).body;
+  assert.ok(slide.id);
+  assert.equal(
+    (await service.getBlock(blockId, actor)).settings.layout,
+    "custom",
+    "slide-order revision bumps preserve Custom",
+  );
+});
+
 test("invalid default payload rolls back creation of the canonical block", async (t) => {
   const f = await homepageFixture(t);
   const payload = structuredClone(generatedHero.default);

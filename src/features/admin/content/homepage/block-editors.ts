@@ -4,6 +4,7 @@ import { HOME_HERO_BLOCK_ID } from "./service";
 export function emptyHeroInput(): HeroSlideInput {
   return {
     blockId: HOME_HERO_BLOCK_ID,
+    design: null,
     position: 0,
     active: false,
     title: "",

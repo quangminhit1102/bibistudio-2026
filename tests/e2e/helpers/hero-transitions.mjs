@@ -19,7 +19,7 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
         alt: "Thiệp giấy",
       });
     for (const width of [1440, 390])
-      for (const layout of ["classic", "split", "fullwidth", "center", "showcase", "editorial"])
+      for (const layout of ["classic", "split", "fullwidth", "center", "showcase", "editorial", "custom"])
         for (const effect of ["fade", "slide", "zoom", "parallax"]) {
           const block = await app.request(`/homepage/blocks/${blockId}`);
           await app.request(`/homepage/blocks/${blockId}`, "PUT", {

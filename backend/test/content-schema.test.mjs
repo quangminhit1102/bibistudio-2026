@@ -203,7 +203,7 @@ async function migratedWithNewerRow(t, state) {
   const schema = await import("../dist/content/schema.js");
   await schema.migrateContent(f.pool, directory);
   await f.pool.query(
-    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(8,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
+    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(9,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
     [state],
   );
   await f.pool.query("ALTER TABLE products ADD COLUMN later_column VARCHAR(10) NULL");
@@ -224,6 +224,7 @@ test("a newer complete schema version keeps the packaged release ready", async (
     "005_product_seo_en.sql",
     "006_blog_en.sql",
     "007_homepage_hero.sql",
+    "008_hero_design.sql",
   ]);
   await assert.rejects(f.migrateContent(f.pool, directory), /newer/i);
 });
@@ -392,7 +393,7 @@ test("version 4 products gain empty EN SEO without changing VI, inventory, custo
   assert.deepEqual((await f.pool.query("SELECT * FROM customers"))[0], customers);
   assert.deepEqual((await f.pool.query("SELECT * FROM stock_movements"))[0], stock);
   const [complete] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
-  assert.equal(complete.length, 7);
+  assert.equal(complete.length, 8);
   assert.deepEqual(complete.slice(0, 4), history);
   assert.equal(complete[4].completed_steps, 1);
   assert.equal(complete[4].state, "complete");
@@ -526,7 +527,7 @@ test("sixth migration adds blank optional fields without changing existing rows,
   assert.equal(posts.length, 1);
   await schema.migrateContent(f.pool, directory);
   const [complete] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
-  assert.equal(complete.length, 7);
+  assert.equal(complete.length, 8);
   assert.deepEqual(complete.slice(0, 5), history);
   assert.equal(complete[5].completed_steps, 2);
   const [[post]] = await f.pool.query("SELECT * FROM posts");
@@ -654,7 +655,7 @@ test("seventh migration is additive, preserves all old DDL/ledger/markers and se
   assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
   await schema.migrateContent(f.pool, directory);
   const [rows] = await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version");
-  assert.equal(rows.length, 7);
+  assert.equal(rows.length, 8);
   assert.deepEqual(rows.slice(0, 6), oldRows);
   assert.equal(rows[6].completed_steps, 2);
   assert.equal(rows[6].state, "complete");
@@ -668,7 +669,7 @@ test("seventh migration is additive, preserves all old DDL/ledger/markers and se
   const status = await schema.contentSchemaStatus(f.pool, directory);
   assert.equal(status.version, 8);
   assert.equal(status.state, "complete");
-  assert.equal(Object.keys(status.migrationChecksums).length, 7);
+  assert.equal(Object.keys(status.migrationChecksums).length, 8);
   await schema.assertContentReady(f.pool);
   await schema.migrateContent(f.pool, directory);
   assert.deepEqual(
