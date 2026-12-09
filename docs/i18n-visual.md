@@ -893,3 +893,16 @@ Transport digest:
 `13fa736580af45e8c364bbbc79d9d4e165c2f8881296d8fa6b83ad04bfa116e2`.
 Capture, receipt, comparisons, alignment grids and check logs:
 `/home/ubuntu/repos/hero-redesign-evidence/builder/pr1/`.
+
+Classic preview follow-up producer
+`8608bc47a76aed7dd9c04c34f88155aaf0c81212` replaces the nondefault copy
+column's viewport-dependent minimum with 48rem. This prevents the auto-height
+admin iframe feeding its own height back into the copy minimum. Default Classic
+markup, all nine homepage pins, all 31 DOM/pixel/geometry cases and 62 semantic
+heads remain identical. Producer/transport bindings only are refreshed again.
+Homepage digest:
+`15c7093a555d80c6bfca56fdf85749585a01e8929c23441a05542d02e107203d`.
+Transport digest:
+`67932a7a82a9874d2ae09328e4fe6f30126656d367c4f27c1a34fced1b278026`.
+Follow-up receipt: `builder/pr1/official-preview/` in the same evidence root;
+stable 390/768 preview captures and 27 public alignment checks: `preview-fix/`.
