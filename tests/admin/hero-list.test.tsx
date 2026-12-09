@@ -121,6 +121,24 @@ it("content-only users cannot publish the Hero block", async () => {
   expect(screen.queryByRole("switch", { name: "Hero trang chủ" })).toBeNull();
   expect(client.getBlock).not.toHaveBeenCalled();
 });
+it("publish-only users can enable an empty site's virtual Hero block", async () => {
+  const client = mockClient(),
+    block = heroBlock({ enabled: false, revision: 0 });
+  vi.mocked(client.listSlides).mockResolvedValue(listResult([]));
+  vi.mocked(client.getBlock).mockResolvedValue(block);
+  vi.mocked(client.updateBlock).mockResolvedValue({ ...block, enabled: true, revision: 1 });
+  render(<HeroList client={client} session={session(["hero.view", "hero.publish"])} />);
+  const toggle = screen.getByRole("switch", { name: "Hero trang chủ" });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(client.updateBlock).toHaveBeenCalledWith(
+      block.id,
+      { enabled: true, settings: block.settings, position: block.position },
+      0,
+    ),
+  );
+});
 it("failed Hero status loads keep publication disabled and can be retried", async () => {
   const client = mockClient();
   vi.mocked(client.getBlock).mockRejectedValueOnce(new Error("offline"));
