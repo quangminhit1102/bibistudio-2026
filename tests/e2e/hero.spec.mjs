@@ -6,12 +6,32 @@ import { chromium } from "playwright";
 import { buildRelease } from "../../scripts/build.mjs";
 import { startHeroArtifact } from "./helpers/hero-artifact.mjs";
 import { assertHeroTransitions } from "./helpers/hero-transitions.mjs";
+import { assertHeroDesigner } from "./helpers/hero-designer.mjs";
 import {
   HOME_HERO_BLOCK_ID as blockId,
   heroDefaults,
 } from "../../backend/dist/homepage/definitions.js";
 
 let builtArtifact;
+test(
+  "slide designer saves draft design and renders custom at desktop and narrow widths",
+  { timeout: 180000 },
+  async (t) => {
+    const artifactDir = await artifact();
+    const app = await startHeroArtifact({
+      artifactDir,
+      scenario: "hero",
+      seedInput: join(artifactDir, "backend/content-seed.json"),
+    });
+    t.after(() => app.close());
+    await assertHeroDesigner({
+      app,
+      blockId,
+      heroDefaults,
+      out: process.env.HERO_DESIGNER_EVIDENCE,
+    });
+  },
+);
 const artifact = () =>
   (builtArtifact ??= process.env.BIBI_HERO_TEST_ARTIFACT
     ? Promise.resolve(process.env.BIBI_HERO_TEST_ARTIFACT)

@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium } from "playwright";
+export async function assertHeroDesigner({ app, blockId, heroDefaults, out }) {
+  if (out) await mkdir(out, { recursive: true });
+  const row = await app.request("/hero-slides", "POST", {
+    blockId,
+    title: "Thiết kế của tôi",
+    active: true,
+    imageDesktop: "/catalogue/greeting-cards-main.jpg",
+    alt: "Thiệp giấy",
+    primaryText: "Khám phá",
+    primaryUrl: "/products",
+  });
+  const block = await app.request(`/homepage/blocks/${blockId}`);
+  await app.request(`/homepage/blocks/${blockId}`, "PUT", {
+    revision: block.revision,
+    position: 0,
+    enabled: true,
+    settings: { ...heroDefaults, layout: "custom", autoplay: false },
+  });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 1000 },
+      reducedMotion: "reduce",
+    });
+    await page.goto(app.baseUrl + `/admin/homepage/hero/${row.id}/edit`);
+    await page.getByLabel("Tên tài khoản").fill("admin");
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(app.secrets.masterPassword);
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await page.getByRole("tab", { name: "Thiết kế", exact: true }).click();
+    await page.getByRole("button", { name: "Thêm nhãn", exact: true }).click();
+    await page.getByLabel("Văn bản VI").fill("Phiên bản mới");
+    await page.getByRole("button", { name: "Vị trí tr", exact: true }).click();
+    if (out) await page.screenshot({ path: join(out, "designer-desktop.png"), fullPage: true });
+    await page.getByRole("button", { name: "Mobile", exact: true }).click();
+    await page.getByRole("button", { name: "Vị trí bc", exact: true }).click();
+    await page.getByLabel("Cỡ chữ").selectOption("sm");
+    if (out) await page.screenshot({ path: join(out, "designer-mobile.png"), fullPage: true });
+    await page.getByRole("button", { name: "Lưu trang chiếu", exact: true }).click();
+    await page.getByRole("status").filter({ hasText: "Đã lưu trang chiếu." }).waitFor();
+    const saved = await app.request(`/hero-slides/${row.id}`);
+    assert.equal(saved.design.elements.at(-1).text, "Phiên bản mới");
+    assert.equal(saved.design.elements.at(-1).mobile.place, "bc");
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
+      await page.goto(app.baseUrl + "/");
+      await page.locator("[data-hero-custom]").waitFor();
+      await page.getByText("Phiên bản mới", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("heading", { name: "Thiết kế của tôi" }).count(), 1);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const badge = page.locator(`[data-design-element="${saved.design.elements.at(-1).id}"]`);
+      assert.equal(await badge.evaluate((el) => getComputedStyle(el).fontSize), "14px");
+      if (out)
+        await page.screenshot({ path: join(out, `designer-public-${width}.png`), fullPage: true });
+    }
+    console.log(
+      "HERO_DESIGNER_OK admin save; desktop/mobile overrides; public1440/390/320; overflow=0",
+    );
+  } finally {
+    await browser.close();
+  }
+}
