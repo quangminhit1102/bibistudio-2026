@@ -920,3 +920,14 @@ Homepage digest:
 Transport digest:
 `7aff5ca83e78d203ef93f9714d3803d515e031662715ea9d1654cec99ebd68fc`.
 Evidence: `/home/ubuntu/repos/hero-redesign-evidence/builder/pr2/official/`.
+
+Hero preview follow-up producer `4bef08b83ff06cddd97449ce0e3030f53bfcf80a`
+fixes responsive image candidate reselection while an admin iframe auto-resizes.
+Only preview uses the stable logical viewport height; public rendering keeps its
+existing sizes. All 31 DOM/pixel/geometry cases, nine homepage pins and 62 semantic
+heads remain identical. Producer/transport declarations only are refreshed again.
+Homepage digest:
+`c991c5000c78f6e57d463f6cedc0e4257ecc2da54ac67090aa6faf2044d84417`.
+Transport digest:
+`ac8c85af43297753d6f08d40b92e04bfa7a17d47be01c56086db9b9d2a3dcb07`.
+Receipt: `builder/pr2/official-decode/` in the same evidence root.
