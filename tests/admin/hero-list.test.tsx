@@ -8,7 +8,7 @@ import {
 } from "@/features/admin/content/homepage/service";
 import { HeroList } from "@/features/admin/content/homepage/list";
 import type { DemoSession } from "@/features/admin/services/contracts";
-import { heroSlide } from "./helpers/hero-fixtures";
+import { heroSlide, heroBlock } from "./helpers/hero-fixtures";
 const row = (n = 0) => ({
   ...heroSlide({
     id: `10000000-0000-4000-8000-${String(n + 1).padStart(12, "0")}`,
@@ -38,7 +38,8 @@ function mockClient() {
       .fn()
       .mockResolvedValue({ available: true, eligible: false, slideCount: 5 }),
     importDefaults: vi.fn().mockResolvedValue({ imported: 5 }),
-    getBlock: vi.fn().mockResolvedValue({ revision: 7 }),
+    getBlock: vi.fn().mockResolvedValue(heroBlock({ revision: 7 })),
+    updateBlock: vi.fn(),
     listSlides: vi.fn().mockResolvedValue(listResult()),
     listAllSlideIds: vi
       .fn()
@@ -75,6 +76,70 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+it("publish-only users can enable and disable the Hero block without changing its design", async () => {
+  const client = mockClient(),
+    block = heroBlock({ revision: 7 });
+  vi.mocked(client.updateBlock).mockImplementation(async (_id, input, revision) => ({
+    ...block,
+    ...input,
+    revision: revision + 1,
+  }));
+  vi.mocked(client.getBlock).mockImplementation(async () =>
+    vi.mocked(client.updateBlock).mock.results.length
+      ? { ...block, enabled: false, revision: 8 }
+      : block,
+  );
+  render(<HeroList client={client} session={session(["hero.view", "hero.publish"])} />);
+  const toggle = screen.getByRole("switch", { name: "Hero trang chủ" });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle).toHaveAttribute("aria-checked", "true");
+  expect(screen.queryByRole("link", { name: "Thêm trang chiếu" })).toBeNull();
+  expect(screen.queryByText("Bố cục Hero")).toBeNull();
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(client.updateBlock).toHaveBeenCalledWith(
+      block.id,
+      { enabled: false, settings: block.settings, position: block.position },
+      7,
+    ),
+  );
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(client.updateBlock).toHaveBeenLastCalledWith(
+      block.id,
+      { enabled: true, settings: block.settings, position: block.position },
+      8,
+    ),
+  );
+});
+it("content-only users cannot publish the Hero block", async () => {
+  const client = mockClient();
+  render(<HeroList client={client} session={session(["hero.view", "hero.update"])} />);
+  expect(screen.queryByRole("switch", { name: "Hero trang chủ" })).toBeNull();
+  expect(client.getBlock).not.toHaveBeenCalled();
+});
+it("failed Hero status loads keep publication disabled and can be retried", async () => {
+  const client = mockClient();
+  vi.mocked(client.getBlock).mockRejectedValueOnce(new Error("offline"));
+  render(<HeroList client={client} session={session(["hero.view", "hero.publish"])} />);
+  expect(screen.getByRole("switch", { name: "Hero trang chủ" })).toBeDisabled();
+  fireEvent.click(await screen.findByRole("button", { name: "Thử lại trạng thái Hero" }));
+  await waitFor(() => expect(screen.getByRole("switch", { name: "Hero trang chủ" })).toBeEnabled());
+});
+it("publication conflicts are reported without changing the loaded block", async () => {
+  const client = mockClient();
+  vi.mocked(client.updateBlock).mockRejectedValue(
+    new AdminHttpError(409, "REVISION_CONFLICT", "stale"),
+  );
+  render(<HeroList client={client} session={session(["hero.view", "hero.publish"])} />);
+  const toggle = screen.getByRole("switch", { name: "Hero trang chủ" });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  fireEvent.click(toggle);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Dữ liệu đã thay đổi");
+  expect(toggle).toHaveAttribute("aria-checked", "true");
 });
 it("confirms default import, resets the list and hides the consumed action", async () => {
   const client = mockClient();

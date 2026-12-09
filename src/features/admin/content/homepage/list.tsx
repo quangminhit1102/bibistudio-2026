@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useId } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import type { HeroSlideDto, HeroStatus } from "../../../../../backend/src/homepage/contracts";
+import type {
+  HeroSlideDto,
+  HeroStatus,
+  PageBlockDto,
+} from "../../../../../backend/src/homepage/contracts";
 import { AdminHttpError } from "@/lib/admin-http";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
@@ -91,6 +95,8 @@ export function HeroList({
     [loading, setLoading] = useState(true),
     [error, setError] = useState<unknown>(),
     [reload, setReload] = useState(0),
+    [block, setBlock] = useState<PageBlockDto>(),
+    [blockError, setBlockError] = useState(false),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null),
     [selection, setSelection] = useState<Record<string, boolean>>({}),
@@ -138,6 +144,23 @@ export function HeroList({
     );
     return () => controller.abort();
   }, [client, view, create, update, session, reload]);
+  useEffect(() => {
+    setBlock(undefined);
+    setBlockError(false);
+    if (!view || !publish || !client) return;
+    let cancelled = false;
+    client.getBlock(HOME_HERO_BLOCK_ID).then(
+      (value) => {
+        if (!cancelled) setBlock(value);
+      },
+      () => {
+        if (!cancelled) setBlockError(true);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [client, view, publish, reload]);
   useEffect(() => {
     if (!view || !client) return;
     const controller = new AbortController();
@@ -410,6 +433,36 @@ export function HeroList({
         description="Quản lý các trang chiếu trên trang chủ."
         actions={
           <>
+            {publish && (
+              <Button
+                role="switch"
+                aria-label="Hero trang chủ"
+                aria-checked={block?.enabled ?? false}
+                disabled={busy || !block}
+                onClick={() =>
+                  void run(async () => {
+                    if (!block) return;
+                    const saved = await client.updateBlock(
+                      block.id,
+                      {
+                        settings: block.settings,
+                        position: block.position,
+                        enabled: !block.enabled,
+                      },
+                      block.revision,
+                    );
+                    setBlock(saved);
+                    return saved.enabled ? "Đã bật Hero trang chủ." : "Đã tắt Hero trang chủ.";
+                  })
+                }
+              >
+                {!block
+                  ? "Đang tải trạng thái Hero…"
+                  : block.enabled
+                    ? "Tắt Hero trang chủ"
+                    : "Bật Hero trang chủ"}
+              </Button>
+            )}
             {importStatus?.available && importStatus.eligible && (
               <Button
                 disabled={busy || loading || !create || !publish}
@@ -443,6 +496,11 @@ export function HeroList({
         }
       />
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      {blockError && (
+        <p role="alert">
+          Không thể tải trạng thái Hero. <Button onClick={refresh}>Thử lại trạng thái Hero</Button>
+        </p>
+      )}
       <div className="a-toolbar">
         <label>
           Trạng thái{" "}
