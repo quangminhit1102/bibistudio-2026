@@ -173,8 +173,9 @@
   align-self: var(--hd-self);
   padding: 0.35em 0.8em;
   border-radius: var(--hd-radius);
-  background: var(--hd-bg);
-  color: var(--hd-fg) !important;
+}
+.hd-badge.hd-outline {
+  border: 1px solid var(--hd-fg);
 }
 @media (max-width: 767px) {
   .hd-grid {

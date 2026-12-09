@@ -41,7 +41,7 @@ export function CustomHero({
     const english = custom && locale === "en" && element.textEn.trim();
     const text = custom ? english || element.text : field ? slide[field] : "";
     if (!text) return null;
-    const className = `hd-element hd-size-${style.size} hd-tracking-${style.tracking} ${style.uppercase ? "hd-uppercase" : ""} ${cta ? `hd-button hd-${style.variant ?? "solid"}` : type === "badge" ? "hd-badge" : ""}`;
+    const className = `hd-element hd-size-${style.size} hd-tracking-${style.tracking} ${style.uppercase ? "hd-uppercase" : ""} ${cta ? `hd-button hd-${style.variant ?? "solid"}` : type === "badge" ? `hd-badge hd-${style.variant ?? "solid"}` : ""}`;
     const properties = {
       "--hd-font": heroFonts[style.font],
       "--hd-weight": style.weight,

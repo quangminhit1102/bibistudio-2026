@@ -51,3 +51,23 @@ it("empty designs retain the picture without manufacturing text or links", () =>
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
+it("applies the selected variant to badges as well as buttons", () => {
+  const model = slide(),
+    design = defaultHeroDesign();
+  model.design = {
+    ...design,
+    elements: [
+      {
+        ...design.elements[0],
+        id: "badge",
+        type: "badge",
+        text: "Nhãn",
+        textEn: "Badge",
+        style: { ...design.elements[0].style, variant: "outline" },
+      },
+    ],
+  };
+  render(<CustomHero slide={model} media={null} locale="en" onClick={() => {}} />);
+  expect(screen.getByText("Badge")).toHaveClass("hd-badge", "hd-outline");
+  expect(getComputedStyle(screen.getByText("Badge")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+});
