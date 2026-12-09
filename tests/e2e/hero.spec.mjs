@@ -556,6 +556,45 @@ test(
     assert.equal(classicSettings.effect, "zoom");
     assert.equal(classicSettings.alignH, "right");
     assert.equal(classicSettings.alignV, "bottom");
+    await classic.getByRole("button", { name: "Xem trước", exact: true }).click();
+    for (const [width, label] of [
+      [390, "Điện thoại 390"],
+      [768, "Máy tính bảng 768"],
+    ]) {
+      await page.getByRole("button", { name: label, exact: true }).click();
+      const preview = page.frameLocator("iframe");
+      await preview.locator("h1").waitFor();
+      await preview
+        .locator("[data-hero-image] img")
+        .first()
+        .evaluate((image) => image.decode());
+      await preview.locator("main").evaluate(() => document.fonts.ready);
+      const heights = [];
+      for (let sample = 0; sample < 8; sample++) {
+        await page.waitForTimeout(200);
+        heights.push(Number(await page.locator("iframe").getAttribute("height")));
+      }
+      assert(
+        Math.max(...heights.slice(-4)) - Math.min(...heights.slice(-4)) <= 2,
+        `${width}: preview height converges`,
+      );
+      const height = heights.at(-1);
+      assert(height > 500 && height < 2500, `${width}: preview remains bounded, not at size cap`);
+      const content = await preview.locator("main").evaluate((element) => ({
+        height: element.getBoundingClientRect().height,
+        imageBottom: element.querySelector("[data-hero-image]").getBoundingClientRect().bottom,
+        viewport: innerHeight,
+      }));
+      assert(
+        Math.abs(content.height - height) <= 2,
+        `${width}: reported height includes all content`,
+      );
+      assert(content.imageBottom <= content.viewport + 2, `${width}: image stays in preview frame`);
+      await page
+        .locator("iframe")
+        .screenshot({ path: join(out, `classic-preview-stable-${width}.png`) });
+    }
+    await page.getByRole("button", { name: "Đóng xem trước", exact: true }).click();
     await publicPage.emulateMedia({ reducedMotion: "no-preference" });
     await publicPage.goto(app.baseUrl + "/");
     await publicPage.locator('[data-hero-motion="zoom"]').waitFor();

@@ -133,6 +133,15 @@ it.each(["left", "center", "right"] as const)("aligns Classic copy horizontally:
   else
     expect(copy).toHaveClass(`text-${alignH}`, alignH === "center" ? "items-center" : "items-end");
 });
+it("bounds nondefault Classic copy independently of an auto-sized preview viewport", () => {
+  view({
+    ...props,
+    settings: heroSettingsSchema.parse({ layout: "classic", alignH: "right", alignV: "bottom" }),
+  });
+  const copy = screen.getByRole("heading").parentElement;
+  expect(copy).toHaveClass("min-h-[48rem]", "lg:min-h-0");
+  expect(copy?.className).not.toMatch(/(?:svh|dvh|vh)/);
+});
 it.each(["top", "center", "bottom"] as const)("aligns Classic copy vertically: %s", (alignV) => {
   view({ ...props, settings: heroSettingsSchema.parse({ layout: "classic", alignV }) });
   expect(screen.getByRole("heading").parentElement).toHaveClass(
