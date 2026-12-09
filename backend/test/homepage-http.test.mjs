@@ -82,7 +82,7 @@ test("full editor payloads authorize actual differences, including no-op saves i
   };
   const payload = () => ({
     ...Object.fromEntries(Object.keys(heroSlideInputSchema.shape).map((key) => [key, row[key]])),
-    publishAt: "2030-01-01T07:00:00+07:00",
+    publishAt: "2030-01-01T00:00:00Z",
     revision: row.revision,
   });
   for (const action of ["publish", "update"]) {

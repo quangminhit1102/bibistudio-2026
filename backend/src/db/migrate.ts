@@ -77,7 +77,7 @@ export async function migrate(
           "INSERT INTO schema_migrations(version,checksum,state) VALUES (?,?,'dirty')",
           [version, checksum],
         );
-      // DDL commits implicitly. Record each verified table before advancing the ledger.
+      // Assets deliberately contain narrow CREATE TABLE statements, no procedures or dynamic SQL.
       const steps = sql
         .split(";")
         .map((step) => step.trim())
