@@ -539,10 +539,10 @@ test(
     const classic = page.getByRole("region", { name: "Classic", exact: true });
     await classic.waitFor();
     for (const label of ["Hiệu ứng", "Căn ngang", "Căn dọc"])
-      assert(await page.getByLabel(label, { exact: true }).isEnabled());
-    await page.getByLabel("Hiệu ứng", { exact: true }).selectOption("zoom");
-    await page.getByLabel("Căn ngang", { exact: true }).selectOption("right");
-    await page.getByLabel("Căn dọc", { exact: true }).selectOption("bottom");
+      assert(await page.getByLabel(label).isEnabled());
+    await page.getByLabel("Hiệu ứng").selectOption("zoom");
+    await page.getByLabel("Căn ngang").selectOption("right");
+    await page.getByLabel("Căn dọc").selectOption("bottom");
     const classicSaved = page.waitForResponse(
       (response) =>
         response.request().method() === "PUT" &&
@@ -556,8 +556,10 @@ test(
     assert.equal(classicSettings.effect, "zoom");
     assert.equal(classicSettings.alignH, "right");
     assert.equal(classicSettings.alignV, "bottom");
+    await publicPage.emulateMedia({ reducedMotion: "no-preference" });
     await publicPage.goto(app.baseUrl + "/");
     await publicPage.locator('[data-hero-motion="zoom"]').waitFor();
+    await publicPage.locator('[data-hero-effect="zoom"]').waitFor();
     const copy = publicPage.locator("main h1").locator("..");
     assert.equal(await copy.evaluate((element) => getComputedStyle(element).textAlign), "right");
     assert.equal(
@@ -567,10 +569,18 @@ test(
     const fixedCopy = await publicPage.locator("main h1").textContent();
     await publicPage.locator(".hero-next").click({ force: true });
     assert.equal(await publicPage.locator("main h1").textContent(), fixedCopy);
-    if (process.env.CLASSIC_SETTINGS_EVIDENCE) {
-      const evidence = resolve(process.env.CLASSIC_SETTINGS_EVIDENCE);
-      await mkdir(evidence, { recursive: true });
-      await page.screenshot({ path: join(evidence, "admin-classic-enabled.png"), fullPage: true });
+    await publicPage.emulateMedia({ reducedMotion: "reduce" });
+    {
+      const evidence = process.env.CLASSIC_SETTINGS_EVIDENCE
+        ? resolve(process.env.CLASSIC_SETTINGS_EVIDENCE)
+        : null;
+      if (evidence) {
+        await mkdir(evidence, { recursive: true });
+        await page.screenshot({
+          path: join(evidence, "admin-classic-enabled.png"),
+          fullPage: true,
+        });
+      }
       const geometry = [];
       for (const width of [1440, 390, 320]) {
         await publicPage.setViewportSize({
@@ -605,7 +615,7 @@ test(
             );
             if (alignH !== "left") assert.equal(position.align, alignH);
             geometry.push({ width, alignH, alignV, ...position });
-            if (width !== 320)
+            if (evidence && width !== 320)
               await publicPage
                 .locator("main section")
                 .first()
@@ -614,8 +624,14 @@ test(
                 });
           }
       }
-      await writeFile(join(evidence, "alignment-geometry.json"), JSON.stringify(geometry, null, 2));
+      if (evidence)
+        await writeFile(
+          join(evidence, "alignment-geometry.json"),
+          JSON.stringify(geometry, null, 2),
+        );
     }
+    await page.reload();
+    await classic.waitFor();
     await page.screenshot({ path: join(out, "admin-classic-layout.png"), fullPage: true });
     await page
       .getByRole("region", { name: "Chia đôi", exact: true })
