@@ -944,12 +944,12 @@ Receipt: `builder/pr2/official-deployability/` in the same evidence root.
 
 ### Slide designer / Custom layout
 
-Producer `bc5c3f08abe8a6deefb24bd145503173f927d18e` adds the opt-in
+Producer `d5d9118731e426c69742667f4a58b7c2449ca4b5` adds the opt-in
 Custom layout and admin slide designer. The existing 31 DOM/pixel/geometry cases,
 nine homepage pins and 62 semantic heads are unchanged. Only producer/transport
 bindings are refreshed; no pixel expectations or frozen baselines are changed.
 Homepage digest:
-`823ac9871ecd9830ea78a15f857596c72f857d71ce02181f6b0b19072dae6a60`.
+`10b8137025bf2e3bf49b9b63cb6f1644df50b897da7c678d57fbd21c3bdf7e67`.
 Transport digest:
-`567c7f62534df37192c2fe733fd3d1dbfb59a4846d39ae6c5fa33b1355176e07`.
-Receipt: `builder/pr3/official/` in the same evidence root.
+`a285a4b04efc21b4f8c8e1aeabe0198ea666df24ebda899ae529280732b8146f`.
+Receipt: `builder/pr3/official-final/` in the same evidence root.
