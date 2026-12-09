@@ -120,7 +120,8 @@ export interface Publisher extends NamedRecord {
   country?: string;
   email?: string;
 }
-export type Action = "view" | "create" | "update" | "delete" | "export" | "settings";
+export type Action =
+  "view" | "create" | "update" | "design" | "publish" | "delete" | "export" | "settings";
 export type Resource =
   | "dashboard"
   | "analytics"
@@ -129,6 +130,7 @@ export type Resource =
   | "sales"
   | "content"
   | "homepage"
+  | "hero"
   | "accounts"
   | "audit"
   | "notifications"

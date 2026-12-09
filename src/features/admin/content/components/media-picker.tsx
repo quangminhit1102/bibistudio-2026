@@ -18,7 +18,7 @@ export default function MediaPicker({
   value: string[];
   onChange: (ids: string[]) => void;
   max?: number;
-  scope?: "content" | "products" | "bookstore" | "homepage";
+  scope?: "content" | "products" | "bookstore" | "hero";
   showSelection?: boolean;
   serverOnly?: boolean;
 }) {
@@ -59,7 +59,7 @@ export default function MediaPicker({
     (!serverOnly || isHttp) &&
     (!isHttp ||
       can(runtime.session, scope, "create") ||
-      (scope === "homepage" && can(runtime.session, scope, "update")));
+      (scope === "hero" && can(runtime.session, scope, "update")));
   const upload = async (files: File[]) => {
     if (!canUpload) return;
     setBusy(true);
@@ -125,7 +125,7 @@ export default function MediaPicker({
       <small>
         {isHttp
           ? "JPEG, PNG, WebP · tối đa2MiB/ảnh · upload lên máy chủ."
-          : scope === "homepage"
+          : scope === "hero"
             ? "JPEG, PNG, WebP · tối đa2MiB/ảnh · lưu trong trình duyệt, không upload server."
             : "JPEG, PNG, WebP · tối đa5MiB/ảnh · lưu trong trình duyệt, không upload server."}
       </small>

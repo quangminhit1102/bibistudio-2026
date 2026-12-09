@@ -5,7 +5,7 @@ import { validateImageFile, validateMediaUpload } from "./limits";
 export function createMediaService(
   store: AdminStore,
   session: () => DemoSession | null,
-  scope: "content" | "products" | "bookstore" | "homepage" = "content",
+  scope: "content" | "products" | "bookstore" | "hero" = "content",
 ) {
   const generation = store.generation;
   return {
@@ -15,23 +15,23 @@ export function createMediaService(
       requirePermission(
         s,
         scope,
-        scope === "homepage" && !can(s, scope, "create", role) ? "update" : "create",
+        scope === "hero" && !can(s, scope, "create", role) ? "update" : "create",
         role,
       );
       if (files.length > 10) throw new ServiceError("validation", "Tối đa10 ảnh mỗi lần nhập.");
       const prepared: { asset: MediaAsset; blob: Blob }[] = [];
       for (const file of files) {
-        await (scope === "homepage" ? validateMediaUpload(file) : validateImageFile(file));
+        await (scope === "hero" ? validateMediaUpload(file) : validateImageFile(file));
         const image = await createImageBitmap(file);
         if (
           !image.width ||
           !image.height ||
-          image.width * image.height > (scope === "homepage" ? 16000000 : 40000000)
+          image.width * image.height > (scope === "hero" ? 16000000 : 40000000)
         ) {
           image.close();
           throw new ServiceError(
             "validation",
-            `Ảnh quá lớn hoặc không hợp lệ (tối đa${scope === "homepage" ? 16 : 40} megapixel).`,
+            `Ảnh quá lớn hoặc không hợp lệ (tối đa${scope === "hero" ? 16 : 40} megapixel).`,
           );
         }
         const now = new Date().toISOString(),

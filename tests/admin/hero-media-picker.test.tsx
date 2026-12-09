@@ -10,7 +10,7 @@ vi.mock("@/features/admin/services/context", () => ({
       userId: "u",
       principal: {
         revision: 1,
-        permissions: ["homepage.view", "homepage.update"],
+        permissions: ["hero.view", "hero.update"],
         fullAccess: false,
       },
     },
@@ -33,7 +33,7 @@ function view(onChange = vi.fn()) {
   const rendered = render(
     <QueryClientProvider client={query}>
       <MediaPicker
-        scope="homepage"
+        scope="hero"
         serverOnly
         value={[]}
         onChange={onChange}
@@ -57,7 +57,7 @@ it("lists only authenticated server media and selects an id that resolves on the
     "/api/media",
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
-  expect(state.local).toHaveBeenCalledWith("media", { page: 1, pageSize: 200 }, "homepage", false);
+  expect(state.local).toHaveBeenCalledWith("media", { page: 1, pageSize: 200 }, "hero", false);
   expect(screen.queryByText("Browser-only image")).not.toBeInTheDocument();
 });
 it("does not substitute browser records for an empty server library", async () => {

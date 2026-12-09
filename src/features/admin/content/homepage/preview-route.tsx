@@ -10,7 +10,7 @@ import { acceptPreview, acceptPing } from "./preview-protocol";
 import type { HeroDraft } from "./block-editors";
 export function HeroPreviewRoute() {
   const { session, sessionLoading } = useAdmin(),
-    allowed = session?.kind === "http" && can(session, "homepage", "view"),
+    allowed = session?.kind === "http" && can(session, "hero", "view"),
     [draft, setDraft] = useState<HeroDraft>(),
     [translation, setTranslation] = useState<{ locale: string; instance: i18n }>(),
     [translationError, setTranslationError] = useState(false),

@@ -81,7 +81,7 @@ test("homepage-only viewers select media, creators/updaters upload static WebP a
   const list = () =>
     fetch(f.base + "/api/media", { headers: { Authorization: "Bearer " + f.user.accessToken } });
   await f.pool.query(
-    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-media','homepage.view')",
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-media','hero.view')",
   );
   assert.equal((await list()).status, 200);
   const bytes = await sharp({ create: { width: 40, height: 60, channels: 3, background: "red" } })
@@ -91,9 +91,9 @@ test("homepage-only viewers select media, creators/updaters upload static WebP a
     (await f.upload(bytes, { mime: "image/webp", token: f.user.accessToken })).status,
     403,
   );
-  for (const permission of ["homepage.create", "homepage.update"]) {
+  for (const permission of ["hero.create", "hero.update"]) {
     await f.pool.query(
-      "DELETE FROM role_permissions WHERE role_id='hero-media' AND permission_id<>'homepage.view'",
+      "DELETE FROM role_permissions WHERE role_id='hero-media' AND permission_id<>'hero.view'",
     );
     await f.pool.execute(
       "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-media',?)",

@@ -7,7 +7,11 @@ import {
   moduleForAdminPath,
   resourceEnabled,
 } from "../../src/features/admin/modules";
-import { buildNavigation } from "../../src/features/admin/shell/navigation";
+import {
+  buildNavigation,
+  filterNavigation,
+  canAccessAdminPath,
+} from "../../src/features/admin/shell/navigation";
 import blankSite from "../fixtures/site-blank/site.config";
 
 const paths = (enabled: string[]) =>
@@ -18,6 +22,19 @@ const paths = (enabled: string[]) =>
 const every = adminModules.flatMap((module) => (module.id === "core" ? [] : [module.id]));
 
 describe("admin modules", () => {
+  it("keeps view/update staff out of design menus and direct layout URLs", () => {
+    const staff = {
+      kind: "http",
+      principal: { fullAccess: false, permissions: ["hero.view", "hero.update"] },
+    } as import("../../src/features/admin/services/contracts").DemoSession;
+    expect(
+      filterNavigation(staff)
+        .flatMap((group) => group.items)
+        .map((item) => item.label),
+    ).toEqual(["Hero Slider"]);
+    expect(canAccessAdminPath(staff, "/admin/homepage/hero/layout")).toBe(false);
+    expect(canAccessAdminPath(staff, "/admin/homepage/hero")).toBe(true);
+  });
   it("homepage-only principals see both homepage items while content-only principals do not", async () => {
     const { canAccessAdminPath, filterNavigation } =
       await import("../../src/features/admin/shell/navigation");
@@ -27,7 +44,7 @@ describe("admin modules", () => {
         userId: "u",
         principal: { id: "u", permissions, fullAccess: false },
       }) as import("../../src/features/admin/services/contracts").DemoSession;
-    const home = principal(["homepage.view"]),
+    const home = principal(["hero.view", "hero.design"]),
       content = principal(["post.view"]);
     expect(
       filterNavigation(home)
@@ -42,11 +59,11 @@ describe("admin modules", () => {
   it("associates homepage permissions and both menu paths with the content module without a new site module", () => {
     expect(moduleForAdminPath("/admin/homepage/hero")).toBe("content");
     expect(moduleForAdminPath("/admin/homepage/hero/layout")).toBe("content");
-    expect(resourceEnabled("homepage", new Set())).toBe(false);
-    expect(resourceEnabled("homepage", new Set(["content"]))).toBe(true);
+    expect(resourceEnabled("hero", new Set())).toBe(false);
+    expect(resourceEnabled("hero", new Set(["content"]))).toBe(true);
     const entries = buildNavigation(new Set(["content"]))
       .flatMap((group) => group.items)
-      .filter((item) => item.resource === "homepage");
+      .filter((item) => item.resource === "hero");
     expect(entries.map((item) => [item.label, item.path])).toEqual([
       ["Hero Slider", "/admin/homepage/hero"],
       ["Bố cục Hero", "/admin/homepage/hero/layout"],
@@ -173,7 +190,7 @@ describe("a module that is off", () => {
       const { can } = await import("../../src/features/admin/accounts/permissions");
       const { canAccessAdminPath } = await import("../../src/features/admin/shell/navigation");
       const session = { userId: "u", roleId: "super-admin" };
-      expect(can(session, "homepage", "view")).toBe(false);
+      expect(can(session, "hero", "view")).toBe(false);
       expect(canAccessAdminPath(session, "/admin/homepage/hero")).toBe(false);
     } finally {
       vi.doUnmock("@/platform/site");

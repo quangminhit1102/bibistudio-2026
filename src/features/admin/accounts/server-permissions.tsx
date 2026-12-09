@@ -26,6 +26,8 @@ const resourceNames: Record<string, string> = {
   customer: "Khách mua hàng",
   sales_slip: "Kinh doanh",
   post: "Nội dung",
+  hero: "Hero Slider",
+  homepage: "Trang chủ (quyền cũ)",
   notification: "Thông báo",
   settings: "Cài đặt",
   components: "Thành phần giao diện",

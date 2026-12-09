@@ -77,12 +77,46 @@ export async function migrate(
           "INSERT INTO schema_migrations(version,checksum,state) VALUES (?,?,'dirty')",
           [version, checksum],
         );
-      // Assets deliberately contain narrow CREATE TABLE statements, no procedures or dynamic SQL.
+      // DDL is verified on recovery; idempotent inserts and their ledger commit atomically.
       const steps = sql
         .split(";")
         .map((step) => step.trim())
         .filter(Boolean);
       for (let index = 0; index < steps.length; index++) {
+        const dataTable = /^INSERT IGNORE INTO ([a-z_]+)\s*\(/.exec(steps[index])?.[1];
+        if (dataTable) {
+          const hash = createHash("sha256").update(steps[index]).digest("hex");
+          if (index < (previous?.completed_steps ?? 0)) {
+            const [recorded] = await connection.execute<RowDataPacket[]>(
+              "SELECT ddl_hash,table_name FROM schema_migration_steps WHERE version=? AND step_index=?",
+              [version, index],
+            );
+            if (
+              recorded.length !== 1 ||
+              recorded[0].table_name !== dataTable ||
+              recorded[0].ddl_hash !== hash
+            )
+              throw new Error("Data migration verification failed");
+            continue;
+          }
+          await connection.beginTransaction();
+          try {
+            await connection.query(steps[index]);
+            await connection.execute(
+              "INSERT INTO schema_migration_steps(version,step_index,table_name,ddl_hash) VALUES (?,?,?,?)",
+              [version, index, dataTable, hash],
+            );
+            await connection.execute(
+              "UPDATE schema_migrations SET completed_steps=? WHERE version=?",
+              [index + 1, version],
+            );
+            await connection.commit();
+          } catch (error) {
+            await connection.rollback();
+            throw error;
+          }
+          continue;
+        }
         const table = /^CREATE TABLE ([a-z_]+)\s*\(/.exec(steps[index])?.[1];
         if (!table) throw new Error("Unsupported migration step");
         if (index < (previous?.completed_steps ?? 0)) {

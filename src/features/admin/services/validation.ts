@@ -136,7 +136,9 @@ export const schemas = {
       name,
       permissions: z.record(
         z.enum(resources as [(typeof resources)[number], ...(typeof resources)[number][]]),
-        z.array(z.enum(["view", "create", "update", "delete", "export", "settings"])),
+        z.array(
+          z.enum(["view", "create", "update", "design", "publish", "delete", "export", "settings"]),
+        ),
       ),
     })
     .passthrough(),

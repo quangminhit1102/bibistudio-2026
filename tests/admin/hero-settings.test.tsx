@@ -20,13 +20,27 @@ vi.mock("@/features/admin/services/context", () => ({
     session: {
       kind: "http",
       userId: "u",
-      principal: { permissions: ["homepage.view", "homepage.update"], fullAccess: false },
+      principal: { permissions: ["hero.view", "hero.design", "hero.publish"], fullAccess: false },
     },
   }),
 }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+it("allows designers to save settings but not publication without publish", () => {
+  render(
+    <HeroSettingsForm
+      block={heroBlock()}
+      slides={[]}
+      writable
+      publishable={false}
+      onSave={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("switch", { name: "Bật Hero Slider" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Lưu giao diện" })).toBeEnabled();
+  expect(screen.getByLabelText("Hiệu ứng")).toBeEnabled();
 });
 it("preserves arrows and dots independently through the existing appearance form", async () => {
   const onSave = vi.fn(async () => heroBlock());

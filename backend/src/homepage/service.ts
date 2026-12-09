@@ -135,8 +135,8 @@ export function createHomepageService({
     work: (c: PoolConnection, principal: PrincipalDto) => Promise<T>,
   ) {
     return withRbacWrite(pool, async (c) => {
-      const { principal } = await lockAuthorizedUsers(c, actor, `homepage.${action}`, clock);
-      if (action === "update") assertPermission(principal, "homepage.view");
+      const { principal } = await lockAuthorizedUsers(c, actor, `hero.${action}`, clock);
+      if (action !== "view") assertPermission(principal, "hero.view");
       await assertContentReady(c);
       return work(c, principal);
     });
@@ -302,8 +302,7 @@ export function createHomepageService({
       }),
     importDefaults: (id: string, actor: AuthPrincipal) =>
       authorized(actor, "create", async (c, principal) => {
-        assertPermission(principal, "homepage.view");
-        assertPermission(principal, "homepage.update");
+        assertPermission(principal, "hero.publish");
         canonical(id);
         if (!homepageHero) throw missing();
         await c.query("SELECT version FROM content_schema_migrations WHERE version=7 FOR UPDATE");
@@ -343,11 +342,20 @@ export function createHomepageService({
             };
       }),
     updateBlock: (id: string, input: unknown, revision: number, actor: AuthPrincipal) =>
-      authorized(actor, "update", async (c) => {
+      authorized(actor, "view", async (c, principal) => {
         const value = validate(blockInput, input);
         validate(z.number().int().nonnegative(), revision);
         const row = await block(c, id);
         if ((row ? Number(row.revision) : 0) !== revision) throw conflict();
+        const previous = row
+          ? blockDto(row)
+          : { settings: heroDefaults, enabled: false, position: 0 };
+        const designChanged =
+          JSON.stringify(value.settings) !== JSON.stringify(previous.settings) ||
+          value.position !== previous.position;
+        const publishChanged = value.enabled !== previous.enabled;
+        if (designChanged || !publishChanged) assertPermission(principal, "hero.design");
+        if (publishChanged) assertPermission(principal, "hero.publish");
         if (!row) await block(c, id, true, actor);
         await c.execute(
           "UPDATE page_blocks SET settings=?,enabled=?,position=?,revision=?,updated_by=?,updated_at=? WHERE id=?",
@@ -409,8 +417,10 @@ export function createHomepageService({
         return readSlide(c, id);
       }),
     createSlide: (input: unknown, actor: AuthPrincipal) =>
-      authorized(actor, "create", async (c) => {
+      authorized(actor, "create", async (c, principal) => {
         const value = validate(heroSlideInputSchema, input);
+        if (value.active || value.publishAt !== null || value.expireAt !== null)
+          assertPermission(principal, "hero.publish");
         return insertSlide(
           c,
           value,
@@ -424,7 +434,7 @@ export function createHomepageService({
       revision: number,
       actor: AuthPrincipal,
     ) =>
-      authorized(actor, "update", async (c) => {
+      authorized(actor, "view", async (c, principal) => {
         await block(c, HOME_HERO_BLOCK_ID);
         const rows = await lockSlideOrder(c, HOME_HERO_BLOCK_ID);
         const old = await readSlide(c, id);
@@ -437,6 +447,22 @@ export function createHomepageService({
           ...Object.fromEntries(keys.map((key) => [key, old[key]])),
           ...patch,
         });
+        const publishing = ["active", "publishAt", "expireAt"] as const;
+        const changed = keys.filter((key) => {
+          if (key === "publishAt" || key === "expireAt")
+            return (
+              (value[key] ? new Date(value[key]!).getTime() : null) !==
+              (old[key] ? new Date(old[key]!).getTime() : null)
+            );
+          return value[key] !== old[key];
+        });
+        const publishChanged = publishing.some((key) => changed.includes(key));
+        const contentChanged =
+          changed.some((key) => !publishing.some((field) => field === key)) ||
+          (!publishChanged &&
+            Object.keys(patch).some((key) => !publishing.some((field) => field === key)));
+        if (contentChanged) assertPermission(principal, "hero.update");
+        if (publishChanged || !contentChanged) assertPermission(principal, "hero.publish");
         canonical(value.blockId);
         value.position = Math.min(value.position, rows.length - 1);
         if (value.position !== old.position) {
@@ -468,7 +494,7 @@ export function createHomepageService({
     },
     duplicateSlide: (id: string, revision: number, actor: AuthPrincipal) =>
       authorized(actor, "create", async (c, principal) => {
-        assertPermission(principal, "homepage.view");
+        assertPermission(principal, "hero.view");
         await block(c, HOME_HERO_BLOCK_ID);
         await lockSlideOrder(c, HOME_HERO_BLOCK_ID);
         const old = await readSlide(c, id);

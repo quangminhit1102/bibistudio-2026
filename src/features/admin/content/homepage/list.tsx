@@ -108,10 +108,11 @@ export function HeroList({
   const saving = useRef(false),
     dragging = useRef(""),
     mounted = useRef(true),
-    view = can(session, "homepage", "view"),
-    update = can(session, "homepage", "update"),
-    create = can(session, "homepage", "create"),
-    remove = can(session, "homepage", "delete");
+    view = can(session, "hero", "view"),
+    update = can(session, "hero", "update"),
+    create = can(session, "hero", "create"),
+    publish = can(session, "hero", "publish"),
+    remove = can(session, "hero", "delete");
   const orderHint = useId(),
     ordering =
       !state.search.trim() &&
@@ -127,7 +128,7 @@ export function HeroList({
   }, []);
   useEffect(() => {
     setImportStatus(null);
-    if (!view || !create || !update || !client) return;
+    if (!view || !client) return;
     const controller = new AbortController();
     client.getDefaultImport(controller.signal).then(
       (value) => {
@@ -380,7 +381,8 @@ export function HeroList({
             {row.archivedAt ? "Khôi phục" : "Lưu trữ"}
           </Button>
           <Button
-            disabled={!remove || busy}
+            hidden={!remove}
+            disabled={busy}
             aria-label={"Xóa " + row.title}
             onClick={() =>
               setConfirm({
@@ -408,9 +410,10 @@ export function HeroList({
         description="Quản lý các trang chiếu trên trang chủ."
         actions={
           <>
-            {create && update && importStatus?.available && importStatus.eligible && (
+            {importStatus?.available && importStatus.eligible && (
               <Button
-                disabled={busy || loading}
+                disabled={busy || loading || !create || !publish}
+                title={!create || !publish ? "Cần quyền Tạo và Xuất bản." : undefined}
                 onClick={() =>
                   setConfirm({
                     title: "Nhập hero mặc định?",
@@ -459,30 +462,35 @@ export function HeroList({
         <Button disabled={busy} onClick={refresh}>
           Tải lại
         </Button>
-        {(["enable", "disable", "delete"] as const).map((action) => (
-          <Button
-            key={action}
-            disabled={
-              busy ||
-              !Object.values(selection).some(Boolean) ||
-              !(action === "delete" ? remove : update)
-            }
-            onClick={() =>
-              action === "delete"
-                ? setConfirm({
-                    title: "Xóa vĩnh viễn các trang chiếu đã chọn?",
-                    run: () => bulk(action),
-                  })
-                : void bulk(action)
-            }
-          >
-            {action === "enable"
-              ? "Bật đã chọn"
-              : action === "disable"
-                ? "Tắt đã chọn"
-                : "Xóa đã chọn"}
-          </Button>
-        ))}
+        {!publish && (
+          <p className="a-compose-hint">Cần quyền Xuất bản để bật, tắt hoặc nhập hero mặc định.</p>
+        )}
+        {(["enable", "disable", "delete"] as const)
+          .filter((action) => action !== "delete" || remove)
+          .map((action) => (
+            <Button
+              key={action}
+              disabled={
+                busy ||
+                !Object.values(selection).some(Boolean) ||
+                !(action === "delete" ? remove : publish)
+              }
+              onClick={() =>
+                action === "delete"
+                  ? setConfirm({
+                      title: "Xóa vĩnh viễn các trang chiếu đã chọn?",
+                      run: () => bulk(action),
+                    })
+                  : void bulk(action)
+              }
+            >
+              {action === "enable"
+                ? "Bật đã chọn"
+                : action === "disable"
+                  ? "Tắt đã chọn"
+                  : "Xóa đã chọn"}
+            </Button>
+          ))}
       </div>
       {update && (
         <p id={orderHint}>
