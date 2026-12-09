@@ -49,7 +49,7 @@ test(
     };
     const id = "00000000-0000-4000-8000-000000000001";
     await f.pool.execute(
-      "INSERT INTO page_blocks(id,page_key,block_type,settings,enabled,custom_layout,created_at,updated_at) VALUES (?,'/','hero_slider',?,1,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+      "INSERT INTO page_blocks(id,page_key,block_type,settings,enabled,custom_layout_revision,created_at,updated_at) VALUES (?,'/','hero_slider',?,1,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
       [id, JSON.stringify(settings)],
     );
     await f.pool.execute(
@@ -105,13 +105,15 @@ test(
       }),
     });
     assert.equal((await current.getHomepage()).blocks[0].settings.layout, "custom");
-    await f.pool.execute("UPDATE page_blocks SET settings=? WHERE id=?", [
-      JSON.stringify({ ...settings, layout: "split" }),
-      id,
-    ]);
+    const oldService = await import(pathToFileURL(resolve(previous, "dist/homepage/service.js")));
+    const admin = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+    const actor = await f.auth.authenticate(admin.accessToken);
+    await oldService
+      .createHomepageService({ pool: f.pool, clock: f.clock })
+      .updateBlock(id, { settings, enabled: true, position: 0 }, 1, actor);
     assert.equal(
       (await current.getHomepage()).blocks[0].settings.layout,
-      "split",
+      "fullwidth",
       "a legacy writer's explicit layout choice survives roll-forward",
     );
   },

@@ -64,11 +64,20 @@ export const heroInput = (extra = {}) => ({
 
 test("duplication requires design permission to copy a stored design", async (t) => {
   const f = await homepageFixture(t);
-  const design = { v: 1, overlay: { color: "#000", opacity: 0.4 }, contentWidth: "md", padding: "md", elements: [] };
+  const design = {
+    v: 1,
+    overlay: { color: "#000", opacity: 0.4 },
+    contentWidth: "md",
+    padding: "md",
+    elements: [],
+  };
   const original = (await f.request("/hero-slides", "POST", heroInput({ design }))).body;
-  const duplicate = () => f.request(`/hero-slides/${original.id}/duplicate`, "POST", { revision: original.revision });
+  const duplicate = () =>
+    f.request(`/hero-slides/${original.id}/duplicate`, "POST", { revision: original.revision });
   assert.deepEqual((await duplicate()).body.design, design);
-  await f.pool.query("DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id='hero.design'");
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id='hero.design'",
+  );
   assert.equal((await duplicate()).status, 403);
   assert.equal((await f.request("/hero-slides", "POST", heroInput({ design }))).status, 403);
 });
@@ -457,6 +466,13 @@ test("Custom default import stores a legacy-valid fallback", async (t) => {
   const [[row]] = await f.pool.query("SELECT settings FROM page_blocks WHERE id=?", [blockId]);
   const settings = typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings;
   assert.equal(settings.layout, "fullwidth");
+  const slide = (await f.request("/hero-slides", "POST", heroInput())).body;
+  assert.ok(slide.id);
+  assert.equal(
+    (await service.getBlock(blockId, actor)).settings.layout,
+    "custom",
+    "slide-order revision bumps preserve Custom",
+  );
 });
 
 test("invalid default payload rolls back creation of the canonical block", async (t) => {

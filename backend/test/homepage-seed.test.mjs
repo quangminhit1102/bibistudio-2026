@@ -32,7 +32,7 @@ test("custom seed designs use rollback-compatible layout storage and serialized 
       ? JSON.parse(rows.blocks[0].settings)
       : rows.blocks[0].settings;
   assert.equal(settings.layout, "fullwidth");
-  assert.equal(rows.blocks[0].custom_layout, 1);
+  assert.equal(rows.blocks[0].custom_layout_revision, rows.blocks[0].revision);
   const design =
     typeof rows.slides[0].design === "string"
       ? JSON.parse(rows.slides[0].design)

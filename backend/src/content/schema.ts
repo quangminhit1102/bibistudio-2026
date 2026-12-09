@@ -151,7 +151,7 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
     eighthStatements.length !== 2 ||
     eighthStatements[0] !== "ALTER TABLE hero_slides ADD COLUMN design JSON NULL" ||
     eighthStatements[1] !==
-      "ALTER TABLE page_blocks ADD COLUMN custom_layout TINYINT(1) NOT NULL DEFAULT 0"
+      "ALTER TABLE page_blocks ADD COLUMN custom_layout_revision INT UNSIGNED NULL"
   )
     throw new Error("Invalid designer DDL assets");
   return [

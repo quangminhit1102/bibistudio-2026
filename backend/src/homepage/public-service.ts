@@ -158,7 +158,9 @@ export function createHomepagePublicService({
             position: Number(block.position),
             enabled: true,
             settings:
-              block.custom_layout && settings.layout === "fullwidth"
+              block.custom_layout_revision !== null &&
+              Number(block.custom_layout_revision) === Number(block.revision) &&
+              settings.layout === "fullwidth"
                 ? { ...settings, layout: "custom" as const }
                 : settings,
             revision: Number(block.revision),

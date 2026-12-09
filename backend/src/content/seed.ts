@@ -99,7 +99,7 @@ async function seedHomepageHero(
   const { settings, slides } = validateHomepageHero(hero);
   try {
     await c.execute(
-      "INSERT INTO page_blocks(id,page_key,block_type,position,enabled,settings,created_at,updated_at,custom_layout) VALUES(?,?,?,0,?,?,?,?,?)",
+      "INSERT INTO page_blocks(id,page_key,block_type,position,enabled,settings,created_at,updated_at,custom_layout_revision) VALUES(?,?,?,0,?,?,?,?,?)",
       [
         HOME_HERO_BLOCK_ID,
         HOME_PAGE_KEY,
@@ -111,7 +111,7 @@ async function seedHomepageHero(
         }),
         now,
         now,
-        settings.layout === "custom" ? 1 : 0,
+        settings.layout === "custom" ? 1 : null,
       ],
     );
   } catch (error) {

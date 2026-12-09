@@ -82,7 +82,9 @@ function blockDto(row: RowDataPacket): PageBlockDto {
     position: Number(row.position),
     enabled: Boolean(row.enabled),
     settings:
-      row.custom_layout && settings.layout === "fullwidth"
+      row.custom_layout_revision !== null &&
+      Number(row.custom_layout_revision) === Number(row.revision) &&
+      settings.layout === "fullwidth"
         ? { ...settings, layout: "custom" }
         : settings,
     revision: Number(row.revision),
@@ -190,7 +192,7 @@ export function createHomepageService({
   }
   async function bump(c: PoolConnection, actor: AuthPrincipal) {
     await c.execute(
-      "UPDATE page_blocks SET revision=revision+1,updated_at=?,updated_by=? WHERE id=?",
+      "UPDATE page_blocks SET custom_layout_revision=IF(custom_layout_revision=revision,revision+1,NULL),revision=revision+1,updated_at=?,updated_by=? WHERE id=?",
       [clock.now(), actor.principal.id, HOME_HERO_BLOCK_ID],
     );
   }
@@ -324,12 +326,18 @@ export function createHomepageService({
         const hero = validateHomepageHero(homepageHero);
         for (const slide of hero.slides)
           await insertSlide(c, slide, actor, slide.position, "slide.import", false);
-        await c.execute("UPDATE page_blocks SET settings=?,enabled=?,custom_layout=? WHERE id=?", [
-          JSON.stringify({ ...hero.settings, layout: hero.settings.layout === "custom" ? "fullwidth" : hero.settings.layout }),
-          hero.enabled,
-          hero.settings.layout === "custom" ? 1 : 0,
-          id,
-        ]);
+        await c.execute(
+          "UPDATE page_blocks SET settings=?,enabled=?,custom_layout_revision=IF(?=1,revision,NULL) WHERE id=?",
+          [
+            JSON.stringify({
+              ...hero.settings,
+              layout: hero.settings.layout === "custom" ? "fullwidth" : hero.settings.layout,
+            }),
+            hero.enabled,
+            hero.settings.layout === "custom" ? 1 : 0,
+            id,
+          ],
+        );
         await bump(c, actor);
         await audit(c, actor, "block.import-defaults", id, ["settings", "enabled"]);
         return { block: blockDto((await block(c, id))!), imported: hero.slides.length };
@@ -371,7 +379,7 @@ export function createHomepageService({
         if (publishChanged) assertPermission(principal, "hero.publish");
         if (!row) await block(c, id, true, actor);
         await c.execute(
-          "UPDATE page_blocks SET settings=?,enabled=?,position=?,revision=?,updated_by=?,updated_at=?,custom_layout=? WHERE id=?",
+          "UPDATE page_blocks SET settings=?,enabled=?,position=?,revision=?,updated_by=?,updated_at=?,custom_layout_revision=? WHERE id=?",
           [
             JSON.stringify({
               ...value.settings,
@@ -382,7 +390,7 @@ export function createHomepageService({
             revision + 1,
             actor.principal.id,
             clock.now(),
-            value.settings.layout === "custom" ? 1 : 0,
+            value.settings.layout === "custom" ? revision + 1 : null,
             id,
           ],
         );

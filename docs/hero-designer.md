@@ -32,12 +32,15 @@ layout. Admin remains Vietnamese-only; no public translation keys were added.
 ## Migration and guarded rollback
 
 008 adds nullable `hero_slides.design` plus additive
-`page_blocks.custom_layout DEFAULT 0`. The latter is intentional compatibility
-storage: new Custom blocks store the **old valid `fullwidth` setting** and a flag.
+`page_blocks.custom_layout_revision INT UNSIGNED NULL`. New Custom blocks store
+the **old valid `fullwidth` setting** and the current block revision as a marker.
+Custom is effective only while marker and revision match. The previous backend
+increments revision on settings saves, invalidating Custom even when saving
+Fullwidth. New slide-order writes carry a valid marker forward atomically.
 The new DTO exposes `custom`; the preceding binary ignores both new columns and
 keeps rendering Fullwidth with the same bound VI/EN copy. New/old content writers
-do not erase design. An explicit different legacy layout survives roll-forward.
-Import defaults resets the flag. Fresh site seeds use the same compatible storage.
+do not erase design. Legacy settings saves survive roll-forward.
+Import defaults and fresh seeds use the same compatible storage.
 
 The migration ledger advances 007→008, but content **capability remains 8**,
 not 9: the repository already separates API capability from ordered DDL prefixes
@@ -45,7 +48,7 @@ and trusts a newer completed additive migration on older releases. Identity stay
 5. No compatibility ceiling override, schema bridge or identity migration is used.
 Tests exercise the prior backend's readiness, status, public DTO projection and
 seed against the migrated database, plus old/new host metadata compatibility.
-Rollback leaves design/flag intact and does not down-migrate or reseed.
+Rollback leaves design/marker intact and does not down-migrate or reseed.
 
 **Deploy order:** after merge, use the existing reviewed-merge-SHA/checksum bootstrap
 procedure in `build-and-deploy.md` to install the updated host tool inventory
