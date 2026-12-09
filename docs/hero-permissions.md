@@ -40,6 +40,9 @@ transaction. Subsequent seeds skip it, including after an administrator revokes
 Hero grants. Malformed markers fail closed; failed seeds roll back both grants
 and marker. DDL fingerprints and migration checksums are preserved. This follows
 the existing `_englishBackfill` seed precedent, not a new schema migration.
+Each role receiving new grants is locked and its revision incremented once in
+that transaction, so a pre-upgrade role editor gets a revision conflict rather
+than overwriting the migrated grants. Replays do not bump role revisions.
 
 Deploy directly through the existing production workflow: verified paired backup
 → identity migrate/seed/status (still 5) → content status/migrate if needed/seed

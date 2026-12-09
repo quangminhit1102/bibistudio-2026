@@ -11,6 +11,7 @@ import { seedIdentity } from "../dist/db/seed.js";
 import { readSchemaStatus } from "../dist/db/status.js";
 import metadata from "../../ops/database-metadata.cjs";
 import lifecycle from "../../ops/database-lifecycle.cjs";
+import { createRoleService } from "../dist/roles/service.js";
 
 const empty = { posts: [], products: [], productCategories: [], contentCategories: [] };
 const directory = resolve("backend/content-migrations");
@@ -86,6 +87,49 @@ test("one-shot content seed maps legacy grants without moving identity 5 or chan
   await seedIdentity(f.pool, f.secrets);
   await Promise.all([seedContent(f.pool, empty), seedContent(f.pool, empty)]);
   assert.deepEqual(await f.grants(), revoked);
+});
+
+test("backfill invalidates pre-upgrade role editors and only bumps roles receiving grants once", async (t) => {
+  const f = await fixture(t);
+  const grant = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+  const actor = await f.auth.authenticate(grant.accessToken);
+  const revisions = async () =>
+    (await f.pool.query("SELECT id,revision FROM roles ORDER BY id"))[0];
+  const before = await revisions();
+  await Promise.all([seedContent(f.pool, empty), seedContent(f.pool, empty)]);
+  const after = await revisions();
+  for (const row of before)
+    assert.equal(
+      after.find((r) => r.id === row.id).revision,
+      row.revision + (["view", "create", "update", "delete"].includes(row.id) ? 1 : 0),
+    );
+  const roles = createRoleService({ pool: f.pool, clock: f.clock });
+  await assert.rejects(
+    roles.setPermissions(
+      "update",
+      ["homepage.update"],
+      before.find((r) => r.id === "update").revision,
+      actor,
+    ),
+    (error) => error.code === "REVISION_CONFLICT" && error.status === 409,
+  );
+  assert(
+    (await f.grants()).some((r) => r.role_id === "update" && r.permission_id === "hero.publish"),
+  );
+  await roles.setPermissions(
+    "update",
+    ["homepage.update"],
+    after.find((r) => r.id === "update").revision,
+    actor,
+  );
+  const revokedRevision = await revisions();
+  await seedContent(f.pool, empty);
+  assert.deepEqual(await revisions(), revokedRevision);
+  assert.equal(
+    (await f.grants()).filter((r) => r.role_id === "update" && r.permission_id.startsWith("hero."))
+      .length,
+    0,
+  );
 });
 
 test("grant inserts and marker roll back with a failed content seed and retry once", async (t) => {

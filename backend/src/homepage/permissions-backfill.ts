@@ -1,4 +1,4 @@
-import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { permissionDefinitions } from "../authorization/registry";
 
 export async function backfillHeroPermissions(connection: PoolConnection): Promise<void> {
@@ -25,13 +25,21 @@ export async function backfillHeroPermissions(connection: PoolConnection): Promi
       throw new Error("Invalid Hero permissions backfill marker");
     return;
   }
+  const [roles] = await connection.query<RowDataPacket[]>(`SELECT DISTINCT r.id FROM roles r
+    JOIN role_permissions rp ON rp.role_id=r.id
+    JOIN permissions p ON p.id=rp.permission_id
+    WHERE r.full_access=0 AND p.code IN
+      ('homepage.view','homepage.create','homepage.update','homepage.delete')
+    ORDER BY r.id FOR UPDATE`);
   for (const permission of permissionDefinitions.filter((p) => p.code.startsWith("hero.")))
     await connection.execute("INSERT IGNORE INTO permissions(id,code,description) VALUES (?,?,?)", [
       permission.code,
       permission.code,
       permission.description,
     ]);
-  await connection.query(`INSERT IGNORE INTO role_permissions(role_id,permission_id)
+  for (const role of roles) {
+    const [result] = await connection.execute<ResultSetHeader>(
+      `INSERT IGNORE INTO role_permissions(role_id,permission_id)
     SELECT rp.role_id,p.id FROM role_permissions rp
     JOIN permissions legacy ON legacy.id=rp.permission_id
     JOIN roles r ON r.id=rp.role_id AND r.full_access=0
@@ -39,7 +47,13 @@ export async function backfillHeroPermissions(connection: PoolConnection): Promi
      (legacy.code='homepage.view' AND p.code='hero.view') OR
      (legacy.code='homepage.create' AND p.code='hero.create') OR
      (legacy.code='homepage.update' AND p.code IN ('hero.update','hero.design','hero.publish')) OR
-     (legacy.code='homepage.delete' AND p.code='hero.delete')`);
+     (legacy.code='homepage.delete' AND p.code='hero.delete')
+    WHERE r.id=?`,
+      [role.id],
+    );
+    if (result.affectedRows > 0)
+      await connection.execute("UPDATE roles SET revision=revision+1 WHERE id=?", [role.id]);
+  }
   hashes._heroPermissionsBackfill = { schema: 1 };
   await connection.execute("UPDATE content_schema_migrations SET ddl_hashes=? WHERE version=7", [
     JSON.stringify(hashes),
