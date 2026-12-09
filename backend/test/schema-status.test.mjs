@@ -15,13 +15,13 @@ test("a clean applied prefix with a pending packaged migration is not dirty and 
   await cp(directory, next, { recursive: true });
   await migrate(pool, directory);
   await writeFile(
-    join(next, "007_next.sql"),
+    join(next, "006_next.sql"),
     "CREATE TABLE next_example (id INT PRIMARY KEY) ENGINE=InnoDB;",
   );
   const pending = await readSchemaStatus(pool, next);
   assert.equal(pending.state, "complete");
   assert.equal(pending.ready, false);
-  assert.equal((await migrate(pool, next)).version, 7);
+  assert.equal((await migrate(pool, next)).version, 6);
   assert.equal((await readSchemaStatus(pool, next)).ready, true);
 });
 test("schema status reports empty/complete/dirty history with exact packaged names and hashes", async (t) => {
@@ -39,8 +39,8 @@ test("schema status reports empty/complete/dirty history with exact packaged nam
   const status = await readSchemaStatus(pool, directory);
   assert.equal(status.ready, true);
   assert.equal(status.state, "complete");
-  assert.equal(status.version, 6);
-  assert.equal(Object.keys(status.migrationChecksums).length, 6);
+  assert.equal(status.version, 5);
+  assert.equal(Object.keys(status.migrationChecksums).length, 5);
   assert.match(status.migrationChecksums["001_identity.sql"], /^[a-f0-9]{64}$/);
   await pool.query("UPDATE schema_migrations SET state='dirty' WHERE version=4");
   assert.equal((await readSchemaStatus(pool, directory)).state, "dirty");

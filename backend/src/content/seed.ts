@@ -11,6 +11,7 @@ import {
 } from "../homepage/definitions";
 import type { HeroSlideInput } from "../homepage/contracts";
 import { validateHomepageHero, type SeedHomepageHero } from "../homepage/default-hero";
+import { backfillHeroPermissions } from "../homepage/permissions-backfill";
 export type { SeedHomepageHero } from "../homepage/default-hero";
 export { previewEnglishContent } from "./english-backfill";
 
@@ -259,6 +260,7 @@ export async function seedContentWithReport(
   const c = await pool.getConnection();
   try {
     await c.beginTransaction();
+    await backfillHeroPermissions(c);
     const now = new Date();
     let inserted = await seedHomepageHero(c, data.homepageHero, now);
     inserted += await seedProductTypes(c, data.productTypes ?? [], now);

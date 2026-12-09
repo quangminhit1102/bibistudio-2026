@@ -65,7 +65,7 @@ test("compiled server runtime serves real login with bounded pools and closes al
     assert.equal((await response.json()).profile.username, "user01");
     assert.equal((await fetch(base + "/api/ready")).status, 200);
     const [[tables]] = await f.pool.query("SELECT COUNT(*) n FROM schema_migrations");
-    assert.equal(tables.n, 6);
+    assert.equal(tables.n, 5);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await runtime.close();

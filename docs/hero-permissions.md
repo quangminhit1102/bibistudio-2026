@@ -28,18 +28,25 @@ consumers retain their existing permissions.
 
 ## Migration and deployment
 
-Identity migration **006_hero_permissions.sql** adds the six permission rows and
-copies legacy role grants: view → view, create → create, update → update + design
-+ publish, delete → delete. It uses additive, idempotent inserts. Full-access
-roles and existing grants are not modified. The identity migration runner now
-supports reusable transactional `INSERT IGNORE` data steps: the step and its
-ledger entry commit together, and dirty recovery verifies the recorded SQL hash.
+Identity schema remains **5**, with its five SQL files and checksums unchanged.
+Hero grants are module data, not a new identity DDL/security boundary. The normal
+content-seed lifecycle performs a one-shot transactional backfill after content
+migration 007 is complete: view → view, create → create, update → update + design
++ publish, delete → delete. Full-access roles and existing grants are preserved.
 
-This release requires identity schema **6**. Run the normal documented database
-migration/bootstrap procedure before activation; this is not a migration-free
-deploy. Release metadata automatically derives the minimum from packaged assets.
-Older releases declaring maximum schema 5 cannot be activated against schema 6
-through the guarded rollback path. No host configuration changes are included.
+The backfill locks the content-007 ledger row, copies grants, and records
+`_heroPermissionsBackfill: { schema: 1 }` in its existing JSON metadata in the same
+transaction. Subsequent seeds skip it, including after an administrator revokes
+Hero grants. Malformed markers fail closed; failed seeds roll back both grants
+and marker. DDL fingerprints and migration checksums are preserved. This follows
+the existing `_englishBackfill` seed precedent, not a new schema migration.
+
+Deploy directly through the existing production workflow: verified paired backup
+→ identity migrate/seed/status (still 5) → content status/migrate if needed/seed
+→ activate and probe. The current main release remains the schema-5 rollback
+target throughout. No bridge, schema-range override, host bootstrap, or manual SQL
+is needed on the already-content-007-capable host. Rollback keeps additive Hero
+rows and the marker; rolling forward does not restore intentionally revoked grants.
 
 `homepage.*` remains registered and stored for compatibility; no current Hero or
 media permission checks use it. Existing `homepage.*` **audit event names** and

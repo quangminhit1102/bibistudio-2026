@@ -14,7 +14,7 @@ test("schema 5 cannot be declared compatible with a release that requires legacy
     validateDatabaseMetadata,
   } = require("../ops/database-metadata.cjs");
   const v5 = await createDatabaseMetadata(join(process.cwd(), "backend"));
-  assert.equal(v5.requiredMin, 6);
+  assert.equal(v5.requiredMin, 5);
   assert.throws(
     () => validateDatabaseMetadata({ ...v5, requiredMin: 4 }),
     /database release metadata/i,

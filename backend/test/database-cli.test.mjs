@@ -25,7 +25,7 @@ test("explicit migrate/status/seed CLI operates only the supplied DB and prints 
       assert.ok(!(stdout + stderr).includes(secret));
     return JSON.parse(stdout);
   };
-  assert.equal((await run("migrate")).version, 6);
+  assert.equal((await run("migrate")).version, 5);
   assert.equal((await run("status")).ready, true);
   assert.equal((await run("seed")).ok, true);
   assert.deepEqual(await run("auth:cleanup"), { sessions: 0, tokens: 0 });

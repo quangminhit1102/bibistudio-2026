@@ -660,6 +660,20 @@ biên nhận match counts không thay thế xác nhận deploy của Minh hoặc
 
 ### Homepage Hero Slider — migration 007
 
+Hero RBAC follow-up keeps identity schema **5** (no migration 006). Its one-time
+legacy `homepage.*` → `hero.*` grant copy runs in the existing `content-seed`
+transaction under the content-007 ledger lock and records
+`_heroPermissionsBackfill: { schema: 1 }` alongside existing DDL fingerprints.
+Later seeds, including rollback/roll-forward, never re-grant revoked Hero access.
+This uses the one-shot `_englishBackfill` precedent from `7ea3b66`, not the
+identity-005 security boundary from `d7e3ce6`. Identity migration 004 shipped with
+the guarded auth tooling (`1c66458`); neither precedent justifies increasing the
+identity ceiling for module permission data. All original SQL checksums and
+schema compatibility guards remain unchanged. On the existing 007-capable host,
+normal production deploy performs backup → identity migrate/seed/status at 5 →
+content status/seed → activation; previous main stays a valid rollback target.
+No bridge release or new host-tool bootstrap is required for this RBAC follow-up.
+
 `007_homepage_hero.sql` chỉ thêm `page_blocks`, `hero_slides`, FK/index và check constraints; không seed hero, không sửa VI/EN hay checksum 001–006. Capability/manifest vẫn là **8**, ledger hiện tại có **bảy checksum**. Không có DDL trong request; trang chủ không có dữ liệu hiệu lực giữ hero cũ. Lịch xuất bản/hết hạn được API tính theo UTC, cache thành công tối đa 60 giây; lỗi không cache. Client giữ dữ liệu tốt gần nhất khi refresh lỗi, không dùng lỗi refresh làm lệnh tắt hero.
 
 Trước Approve, chủ vận hành phải lấy **merge SHA thật đã review** (không dùng PR head), tạo bootstrap bundle pin SHA và SHA256SUMS theo quy trình ở trên, xác minh cả `SOURCE_SHA`, hash manifest checksums và từng file trước khi cài tools. Host metadata/lifecycle phải nhận prefix đủ 001–007; receiver sáu file từ chối `Invalid content metadata`. Upload ứng dụng không cập nhật tools. Trình tự bắt buộc: paired backup DB **và private media** có biên nhận xác minh → status → migrate nếu cần → status `complete`, capability 8, bảy checksum khớp candidate → seed idempotent → activation. Không đoán SHA, không tạo/chạy bootstrap hay deploy production trong phát triển; backup/approval vẫn do chủ vận hành xác nhận.
