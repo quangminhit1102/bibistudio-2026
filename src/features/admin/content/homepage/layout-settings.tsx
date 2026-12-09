@@ -23,6 +23,11 @@ import { HeroPreviewFrame } from "./preview-frame";
 import type { HeroDraft } from "./block-editors";
 const heroLayoutOptions = [
   {
+    id: "custom",
+    label: "Tự thiết kế",
+    description: "Thiết kế riêng từng trang chiếu bằng lưới và kiểu chữ an toàn.",
+  },
+  {
     id: "classic",
     label: "Classic",
     description:

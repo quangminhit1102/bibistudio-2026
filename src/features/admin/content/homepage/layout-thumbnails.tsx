@@ -1,7 +1,7 @@
 import type { HeroLayout } from "../../../../../backend/src/homepage/contracts";
 export function HeroLayoutThumbnail({ layout }: { layout: HeroLayout }) {
   const centered = layout === "center",
-    overlay = layout === "fullwidth",
+    overlay = layout === "fullwidth" || layout === "custom",
     editorial = layout === "editorial",
     classic = layout === "classic";
   return (
@@ -20,6 +20,21 @@ export function HeroLayoutThumbnail({ layout }: { layout: HeroLayout }) {
         fill="currentColor"
         opacity=".18"
       />
+      {layout === "custom" &&
+        [0, 1, 2].flatMap((r) =>
+          [0, 1, 2].map((c) => (
+            <rect
+              key={`${r}-${c}`}
+              x={12 + c * 75}
+              y={12 + r * 33}
+              width={66}
+              height={27}
+              fill="none"
+              stroke="currentColor"
+              opacity=".35"
+            />
+          )),
+        )}
       {classic && <circle cx="25" cy="17" r="6" fill="currentColor" />}
       {classic &&
         [150, 163, 176].map((x) => <circle key={x} cx={x} cy="104" r="3" fill="currentColor" />)}

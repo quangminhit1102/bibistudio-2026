@@ -130,7 +130,7 @@ it("rejects an out-of-bounds interval without submitting or losing edits", () =>
   expect(save).not.toHaveBeenCalled();
   expect(screen.getByLabelText("Khoảng chuyển (ms)")).toHaveValue(100);
 });
-it("shows six neutral SVG cards; Preview never saves and Apply saves revision-checked settings", async () => {
+it("shows seven neutral SVG cards; Preview never saves and Apply saves revision-checked settings", async () => {
   const save = vi.fn(async (input) => ({ ...heroBlock(), ...input, revision: 8 }));
   const { container } = render(
     <HeroSettingsForm
@@ -140,7 +140,7 @@ it("shows six neutral SVG cards; Preview never saves and Apply saves revision-ch
       onSave={save}
     />,
   );
-  expect(container.querySelectorAll("svg[data-hero-thumbnail]")).toHaveLength(6);
+  expect(container.querySelectorAll("svg[data-hero-thumbnail]")).toHaveLength(7);
   expect(screen.getByText("Đang dùng")).toBeInTheDocument();
   const card = screen.getByRole("region", { name: "Toàn chiều rộng" });
   fireEvent.click(within(card).getByText("Xem trước"));

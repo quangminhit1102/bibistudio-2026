@@ -35,6 +35,35 @@ const resolve = vi.fn(async (url: string) => ({
 }));
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+it("design-only staff can add a badge and save it without editing bound copy", async () => {
+  const save = vi.fn(async (input) => ({ ...initial(), ...input }));
+  render(
+    <HeroEditorForm
+      initial={initial()}
+      onSave={save}
+      resolveImage={resolve}
+      writable={false}
+      publishable={false}
+      designable
+    />,
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Thiết kế" }));
+  fireEvent.click(screen.getByRole("button", { name: "Thêm nhãn" }));
+  change("Văn bản VI", "Mới");
+  fireEvent.click(screen.getByRole("button", { name: "Mobile", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Vị trí br" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Lưu trang chiếu" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Lưu trang chiếu" }));
+  await waitFor(() => expect(save).toHaveBeenCalled());
+  expect(save.mock.calls[0][0].title).toBe(initial().title);
+  expect(save.mock.calls[0][0].design.elements.at(-1)).toMatchObject({
+    type: "badge",
+    text: "Mới",
+    mobile: { place: "br" },
+  });
+});
 it("allows a publisher to edit publication without granting content editing", async () => {
   const save = vi.fn(async () => initial());
   render(
