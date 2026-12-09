@@ -906,3 +906,17 @@ Transport digest:
 `67932a7a82a9874d2ae09328e4fe6f30126656d367c4f27c1a34fced1b278026`.
 Follow-up receipt: `builder/pr1/official-preview/` in the same evidence root;
 stable 390/768 preview captures and 27 public alignment checks: `preview-fix/`.
+
+### 2026-12-09 — Hero permissions: producer/transport refresh only
+
+Producer `e29060537e0b1843a3ab61e64fcfbdb188eddb17` adds Hero RBAC without
+changing public rendering. All 31 DOM/pixel/geometry cases, nine homepage pins
+and 62 semantic heads remain identical to the preceding approved producer.
+Only producer/transport identities and their declaration digests are refreshed;
+frozen baselines and pixel expectations are unchanged.
+
+Homepage digest:
+`27c009947affb8487649b40262c7bdab931a15cf8a3279485b602657c84be7c0`.
+Transport digest:
+`7aff5ca83e78d203ef93f9714d3803d515e031662715ea9d1654cec99ebd68fc`.
+Evidence: `/home/ubuntu/repos/hero-redesign-evidence/builder/pr2/official/`.
