@@ -31,7 +31,7 @@
   box-sizing: border-box;
 }
 .hd-stage .hd-grid {
-  padding-bottom: max(6rem, var(--hd-padding, 0px));
+  padding-bottom: max(9rem, var(--hd-padding, 0px));
 }
 .hd-width-sm {
   width: 40rem;
@@ -205,6 +205,6 @@
 }
 @media (max-width: 1279px) {
   body:has(.floating-contact) .hd-stage .hd-grid {
-    padding-bottom: 10rem;
+    padding-bottom: max(13rem, var(--hd-padding, 0px));
   }
 }

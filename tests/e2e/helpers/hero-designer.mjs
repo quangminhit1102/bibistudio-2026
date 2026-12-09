@@ -71,6 +71,54 @@ export async function assertHeroDesigner({ app, blockId, heroDefaults, out }) {
       if (out)
         await page.screenshot({ path: join(out, `designer-public-${width}.png`), fullPage: true });
     }
+    const currentBlock = await app.request(`/homepage/blocks/${blockId}`);
+    await app.request(`/homepage/blocks/${blockId}`, "PUT", {
+      revision: currentBlock.revision,
+      enabled: true,
+      position: 0,
+      settings: { ...currentBlock.settings, autoplay: true, delayMs: 15000 },
+    });
+    const designed = await app.request(`/hero-slides/${row.id}`);
+    const bottomDesign = {
+      ...designed.design,
+      elements: designed.design.elements
+        .filter((element) => element.type === "primary")
+        .map((element) => ({
+          ...element,
+          place: "bc",
+          mobile: { ...element.mobile, place: "bc" },
+        })),
+    };
+    await app.request(`/hero-slides/${row.id}`, "PUT", {
+      revision: designed.revision,
+      design: bottomDesign,
+    });
+    await app.request("/hero-slides", "POST", {
+      blockId,
+      title: "Trang chiếu thứ hai",
+      active: true,
+      imageDesktop: "/catalogue/greeting-cards-main.jpg",
+      design: bottomDesign,
+      primaryText: "Khám phá",
+      primaryUrl: "/products",
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(app.baseUrl + "/");
+    await page.locator(".floating-contact").waitFor();
+    const pause = page.locator(".hero-pause");
+    await pause.focus();
+    assert.ok(await pause.evaluate((el) => el.matches(":focus-visible")));
+    const pauseBox = await pause.boundingBox();
+    const ctaBox = await page
+      .locator(`[data-hero-custom][data-hero-slide-id="${row.id}"] .hd-button`)
+      .first()
+      .boundingBox();
+    assert.ok(
+      ctaBox.y + ctaBox.height <= pauseBox.y,
+      "bottom CTA clears keyboard-focused pause with floating contact",
+    );
+    if (out) await page.screenshot({ path: join(out, "designer-controls-clearance-390.png") });
     console.log(
       "HERO_DESIGNER_OK admin save; desktop/mobile overrides; public1440/390/320; overflow=0",
     );
