@@ -1,6 +1,7 @@
 export const HERO_DESCRIPTION_MAX_LENGTH = 10000;
 
-export type HeroLayout = "split" | "fullwidth" | "center" | "showcase" | "editorial" | "classic";
+export type HeroLayout =
+  "split" | "fullwidth" | "center" | "showcase" | "editorial" | "classic" | "custom";
 export type HeroEffect = "fade" | "slide" | "zoom" | "parallax";
 export type HeroStatus = "archived" | "inactive" | "expired" | "scheduled" | "active";
 
@@ -16,6 +17,7 @@ export interface HeroSettings {
 }
 
 export interface HeroSlideInput {
+  design?: import("./design").HeroDesign | null;
   blockId: string;
   position: number;
   active: boolean;

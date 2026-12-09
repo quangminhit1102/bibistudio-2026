@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { heroDesignSchema } from "./design";
 import { HERO_DESCRIPTION_MAX_LENGTH } from "./contracts";
 import type { HeroSettings, HeroSlideDto, HeroSlideInput, HeroStatus } from "./contracts";
 
@@ -20,7 +21,7 @@ export const heroDefaults: Readonly<HeroSettings> = Object.freeze({
 export const heroSettingsSchema = z
   .object({
     layout: z
-      .enum(["split", "fullwidth", "center", "showcase", "editorial", "classic"])
+      .enum(["split", "fullwidth", "center", "showcase", "editorial", "classic", "custom"])
       .default(heroDefaults.layout),
     arrows: z.boolean().default(heroDefaults.arrows),
     dots: z.boolean().default(heroDefaults.dots),
@@ -94,6 +95,7 @@ const focal = z.number().finite().min(0).max(100).default(50);
 export const heroSlideInputSchema = z
   .object({
     blockId: uuid,
+    design: heroDesignSchema.nullable().default(null),
     position: z.number().int().nonnegative().default(0),
     active: z.boolean().default(false),
     title: z.string().trim().min(1).max(255),

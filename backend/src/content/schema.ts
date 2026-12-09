@@ -29,6 +29,7 @@ const versionStepCounts = new Map<number, number>([
   [5, 1],
   [6, 2],
   [7, 2],
+  [8, 2],
 ]);
 
 export interface ContentSchemaStatus {
@@ -57,13 +58,13 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   const names = (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort();
   if (
     names.join() !==
-    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql,006_blog_en.sql,007_homepage_hero.sql"
+    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql,006_blog_en.sql,007_homepage_hero.sql,008_hero_design.sql"
   )
     throw new Error("Unknown content migration assets");
   const files = await Promise.all(
     names.map(async (name) => ({ name, sql: await readFile(join(directory, name), "utf8") })),
   );
-  const [first, second, third, fourth, fifth, sixth, seventh] = files;
+  const [first, second, third, fourth, fifth, sixth, seventh, eighth] = files;
 
   const firstStatements = first.sql
     .split(";")
@@ -142,6 +143,17 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   )
     throw new Error("Invalid content DDL assets");
 
+  const eighthStatements = eighth.sql
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (
+    eighthStatements.length !== 2 ||
+    eighthStatements[0] !== "ALTER TABLE hero_slides ADD COLUMN design JSON NULL" ||
+    eighthStatements[1] !==
+      "ALTER TABLE page_blocks ADD COLUMN custom_layout TINYINT(1) NOT NULL DEFAULT 0"
+  )
+    throw new Error("Invalid designer DDL assets");
   return [
     {
       version: 1,
@@ -211,6 +223,16 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
       steps: [
         { sql: seventhStatements[0], target: "page_blocks", create: true },
         { sql: seventhStatements[1], target: "hero_slides", create: true },
+      ],
+      verifyTargets: [],
+    },
+    {
+      version: 8,
+      name: eighth.name,
+      checksum: digest(eighth.sql),
+      steps: [
+        { sql: eighthStatements[0], target: "hero_slides", create: false, verifyFromVersion: 7 },
+        { sql: eighthStatements[1], target: "page_blocks", create: false, verifyFromVersion: 7 },
       ],
       verifyTargets: ["page_blocks", "hero_slides"],
     },

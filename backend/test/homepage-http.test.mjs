@@ -62,6 +62,38 @@ export const heroInput = (extra = {}) => ({
   ...extra,
 });
 
+test("design-only writers can change design but not copy; update-only writers preserve design", async (t) => {
+  const f = await homepageFixture(t);
+  const created = await f.request("/hero-slides", "POST", heroInput());
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = created.body.id;
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id NOT IN ('hero.view','hero.design')",
+  );
+  const design = {
+    v: 1,
+    overlay: { color: "#000000", opacity: 0.4 },
+    contentWidth: "md",
+    padding: "md",
+    elements: [],
+  };
+  const save = (body, revision) => f.request(`/hero-slides/${id}`, "PUT", { ...body, revision });
+  const designed = await save({ design }, created.body.revision);
+  assert.equal(designed.status, 200, JSON.stringify(designed.body));
+  assert.deepEqual(designed.body.design, design);
+  assert.equal((await save({ title: "Forbidden" }, designed.body.revision)).status, 403);
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id='hero.design'",
+  );
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES ('hero-editor','hero.update')",
+  );
+  assert.equal((await save({ design: null }, designed.body.revision)).status, 403);
+  const edited = await save({ title: "Allowed" }, designed.body.revision);
+  assert.equal(edited.status, 200);
+  assert.deepEqual(edited.body.design, design);
+});
+
 test("full editor payloads authorize actual differences, including no-op saves in both permission directions", async (t) => {
   const f = await homepageFixture(t);
   let row = (
