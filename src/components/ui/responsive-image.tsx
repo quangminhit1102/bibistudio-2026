@@ -11,6 +11,7 @@ type ResponsiveImageProps = Omit<ComponentProps<"img">, "sizes"> & {
 };
 
 export const ResponsiveImages = createContext<Record<string, ResponsiveImageRecord>>({});
+export const ResponsiveImageViewportHeight = createContext<number | undefined>(undefined);
 
 export function ResponsiveImage({
   sizes,
@@ -19,6 +20,14 @@ export function ResponsiveImage({
   ...props
 }: ResponsiveImageProps) {
   const manifest = useContext(ResponsiveImages);
+  const viewportHeight = useContext(ResponsiveImageViewportHeight);
+  const stableSizes = (value: string) =>
+    viewportHeight === undefined
+      ? value
+      : value.replace(
+          /(\d*\.?\d+)(?:[sld]?vh)\b/g,
+          (_, amount: string) => `${(Number(amount) * viewportHeight) / 100}px`,
+        );
   const image = props.src ? manifest[props.src] : undefined;
   if ((!image || !sizes) && !artDirection) return <img {...props} />;
   let slots = typeof sizes === "function" ? (image ? sizes(image) : "100vw") : (sizes ?? "100vw");
@@ -60,7 +69,7 @@ export function ResponsiveImage({
                     .filter((variant) => variant.format === format)
                     .map((variant) => `${variant.url} ${variant.width}w`)
                     .join(", ")}
-                  sizes={sourceSizes}
+                  sizes={stableSizes(sourceSizes)}
                 />
               ))}
             <source media={media} srcSet={source.url} type={source.mime} />
@@ -76,7 +85,7 @@ export function ResponsiveImage({
               .filter((v) => v.format === format)
               .map((v) => `${v.url} ${v.width}w`)
               .join(", ")}
-            sizes={slots}
+            sizes={stableSizes(slots)}
           />
         ))}
       <img {...props} src={image?.original ?? props.src} />

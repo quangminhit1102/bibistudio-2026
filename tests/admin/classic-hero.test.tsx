@@ -6,7 +6,11 @@ import { site } from "@/platform/site";
 import { ClassicHeroContent, type ClassicHeroProps } from "@/components/hero/classic-hero";
 import { heroSettingsSchema } from "@/components/hero/hero-content";
 import { plainHeroTitle } from "@/components/hero/hero-title";
-import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import {
+  ResponsiveImage,
+  ResponsiveImages,
+  ResponsiveImageViewportHeight,
+} from "@/components/ui/responsive-image";
 import { decodeResponsiveImages } from "@/lib/responsive-image-data";
 
 const i18n = await createLocaleCache().get(site.defaultLocale);
@@ -243,6 +247,39 @@ it("maps public aliases to the original image and emits AVIF/WebP art-direction 
 it("unmapped public references safely retain the original source", () => {
   render(<ResponsiveImage src="/unknown.jpg" alt="Unknown" sizes="100vw" />);
   expect(screen.getByRole("img")).toHaveAttribute("src", "/unknown.jpg");
+});
+it("keeps preview image candidates independent of the auto-height iframe viewport", () => {
+  const manifest = decodeResponsiveImages(
+    {
+      "public/desktop.jpg": { w: 1920, h: 1152, a: ["desktop"], v: ["desktop"] },
+      "public/mobile.jpg": { w: 480, h: 600, a: ["mobile"], v: ["mobile"] },
+    },
+    [480],
+    "/",
+  );
+  const view = (height?: number) => (
+    <ResponsiveImageViewportHeight.Provider value={height}>
+      <ResponsiveImages.Provider value={manifest}>
+        <ResponsiveImage
+          src="/desktop.jpg"
+          alt="Preview"
+          sizes="max(112vw, 100svh)"
+          artDirection={{
+            mobile: { url: "/mobile.jpg", width: 480, height: 600, mime: "image/jpeg" },
+          }}
+        />
+      </ResponsiveImages.Provider>
+    </ResponsiveImageViewportHeight.Provider>
+  );
+  const { container, rerender } = render(view(480));
+  const sources = () =>
+    [...container.querySelectorAll("source[sizes]")].map((s) => s.getAttribute("sizes"));
+  expect(sources()).toEqual(Array(4).fill("max(112vw, 480px)"));
+  vi.stubGlobal("innerHeight", 1404);
+  rerender(view(480));
+  expect(sources()).toEqual(Array(4).fill("max(112vw, 480px)"));
+  rerender(view());
+  expect(sources()).toEqual(Array(4).fill("max(112vw, 100svh)"));
 });
 it("uses desktop rather than tablet on phones when no mobile image is supplied", () => {
   const { container } = render(
