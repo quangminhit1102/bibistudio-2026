@@ -162,7 +162,7 @@ it("enforces read-only permission and interval bounds", () => {
   expect(screen.getByText("Lưu giao diện")).toBeDisabled();
   expect(screen.getByLabelText("Khoảng chuyển (ms)")).toBeDisabled();
 });
-it("disables Classic-only unsupported alignment and effect controls with an explanation", () => {
+it("enables Classic alignment and effect controls", () => {
   const block = heroBlock();
   render(
     <HeroSettingsForm
@@ -173,8 +173,8 @@ it("disables Classic-only unsupported alignment and effect controls with an expl
     />,
   );
   for (const label of ["Hiệu ứng", "Căn ngang", "Căn dọc"])
-    expect(screen.getByLabelText(label)).toBeDisabled();
-  expect(screen.getByText(/Classic dùng kiểu dáng nguyên bản/)).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toBeEnabled();
+  expect(screen.queryByText(/Classic dùng kiểu dáng nguyên bản/)).not.toBeInTheDocument();
   expect(screen.getByLabelText("Khoảng chuyển (ms)")).not.toBeDisabled();
 });
 it("preserves an explicit interval in both Classic preview and Apply", async () => {

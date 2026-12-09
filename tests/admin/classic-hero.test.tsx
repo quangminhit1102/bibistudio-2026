@@ -115,6 +115,89 @@ it("obeys settings delay/autoplay/dots/arrows, handles empty input and treats co
   expect(heroSettingsSchema.parse({ layout: "classic" }).delayMs).toBe(5500);
   expect(heroSettingsSchema.parse({ layout: "split" }).delayMs).toBe(5000);
 });
+it("keeps the default Classic markup, 1800ms crossfade and legacy parallax", () => {
+  const { container } = view();
+  expect(screen.getByRole("heading").parentElement).toHaveAttribute(
+    "class",
+    "flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12",
+  );
+  expect(container.querySelectorAll("[data-hero-image] img")).toHaveLength(2);
+  expect(screen.getByRole("img", { name: "One" })).toHaveClass("duration-[1800ms]");
+  expect(container.querySelector(".animate-unveil")).toBeInTheDocument();
+  expect(container.querySelector("[data-hero-effect]")).toBeNull();
+});
+it.each(["left", "center", "right"] as const)("aligns Classic copy horizontally: %s", (alignH) => {
+  view({ ...props, settings: heroSettingsSchema.parse({ layout: "classic", alignH }) });
+  const copy = screen.getByRole("heading").parentElement;
+  if (alignH === "left") expect(copy).toHaveClass("justify-center");
+  else
+    expect(copy).toHaveClass(`text-${alignH}`, alignH === "center" ? "items-center" : "items-end");
+});
+it.each(["top", "center", "bottom"] as const)("aligns Classic copy vertically: %s", (alignV) => {
+  view({ ...props, settings: heroSettingsSchema.parse({ layout: "classic", alignV }) });
+  expect(screen.getByRole("heading").parentElement).toHaveClass(
+    { top: "justify-start", center: "justify-center", bottom: "justify-end" }[alignV],
+  );
+});
+it.each(["slide", "zoom", "parallax"] as const)(
+  "uses shared readiness and 350ms %s transitions",
+  (effect) => {
+    const { container } = view({
+      ...props,
+      settings: heroSettingsSchema.parse({ layout: "classic", effect, autoplay: false }),
+    });
+    const before = container.querySelector("[data-hero-effect] img");
+    expect(container.querySelector("[data-hero-effect]")).toHaveAttribute(
+      "data-hero-effect",
+      effect,
+    );
+    expect(container.querySelector("[data-hero-effect]")).toHaveClass("duration-[350ms]");
+    fireEvent.click(container.querySelector(".hero-next")!);
+    expect(container.querySelectorAll(".hero-dot")[1]).toHaveAttribute("aria-current", "true");
+    expect(container.querySelector("[data-hero-effect] img")).toBe(before);
+    const pending = container.querySelector(".opacity-0 img")!;
+    expect(pending).toHaveAttribute("loading", "eager");
+    fireEvent.load(pending);
+    expect(container.querySelector("[data-hero-effect] img")).toBe(pending);
+    expect(screen.getByText("Fixed lead")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(350));
+    expect(container.querySelectorAll("[data-hero-image] img")).toHaveLength(1);
+  },
+);
+it("keeps the last Classic selection and falls back after a failed image", () => {
+  const { container } = view({
+    ...props,
+    settings: heroSettingsSchema.parse({ layout: "classic", effect: "slide", autoplay: false }),
+  });
+  const first = container.querySelector("[data-hero-effect] img");
+  fireEvent.click(container.querySelector(".hero-next")!);
+  const cancelled = container.querySelector(".opacity-0 img")!;
+  fireEvent.click(container.querySelector(".hero-previous")!);
+  fireEvent.load(cancelled);
+  expect(container.querySelector("[data-hero-effect] img")).toBe(first);
+  fireEvent.click(container.querySelector(".hero-next")!);
+  fireEvent.error(container.querySelector(".opacity-0 img")!);
+  act(() => vi.advanceTimersByTime(1499));
+  expect(container.querySelector("[data-hero-effect] img")).toBe(first);
+  act(() => vi.advanceTimersByTime(1));
+  expect(container.querySelector("[data-hero-effect] img")).toHaveAttribute("alt", "Two");
+});
+it("handles an empty Classic effect slider and reduced motion", () => {
+  const settings = heroSettingsSchema.parse({ layout: "classic", effect: "zoom" });
+  const empty = view({ ...props, settings, slides: [] });
+  expect(empty.container).toBeEmptyDOMElement();
+  empty.unmount();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  const { container } = view({ ...props, settings });
+  expect(container.querySelector("[data-hero-effect]")).toHaveAttribute("data-hero-effect", "none");
+  act(() => vi.advanceTimersByTime(20000));
+  expect(screen.getByRole("img", { name: "One" })).toBeInTheDocument();
+  expect(container.querySelector(".hero-pause")).toBeNull();
+});
 it("maps public aliases to the original image and emits AVIF/WebP art-direction variants", () => {
   const manifest = decodeResponsiveImages(
     {

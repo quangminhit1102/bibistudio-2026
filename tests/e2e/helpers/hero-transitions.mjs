@@ -95,7 +95,7 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
               "true",
               "rapid clicks keep the last selected index",
             );
-            if (layout !== "classic")
+            if (layout !== "classic" || effect !== "fade")
               assert(
                 (await page.locator("[data-hero-effect] img").getAttribute("src")).includes(
                   "greeting-cards-main",
@@ -123,12 +123,12 @@ export async function assertHeroTransitions({ app, blockId, heroDefaults, artifa
               ),
             );
             assert(minimumCoverage >= 0.05, `${key}: no blank image frame`);
-            if (layout !== "classic")
+            if (layout !== "classic" || effect !== "fade")
               assert(
                 frames.some((frame) => frame.images.some((img) => !img.ready && img.opacity === 0)),
                 `${key}: cold incoming image was sampled while held invisible`,
               );
-            if (layout !== "classic")
+            if (layout !== "classic" || effect !== "fade")
               assert(
                 frames.every((frame) =>
                   frame.images.every((img) => img.ownOpacity === 1 && !img.loading),

@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { SplitWords } from "@/components/brand/motion";
 import { HeroSlides, type HeroSlide } from "@/components/brand/hero-slides";
+import { ClassicEffectSlides } from "./classic-effect-slides";
 import { ClassicHero } from "./hero-layouts";
 import { heroDefaults } from "./hero-content";
 import { heroTitleLines } from "./hero-title";
@@ -100,14 +101,18 @@ export function ClassicHeroContent({
         </>
       }
       media={
-        <HeroSlides
-          slides={slides}
-          delayMs={settings.delayMs}
-          autoplay={settings.autoplay}
-          dots={settings.dots}
-          arrows={settings.arrows}
-          focusWithin={focusWithin}
-        />
+        settings.effect === "fade" ? (
+          <HeroSlides
+            slides={slides}
+            delayMs={settings.delayMs}
+            autoplay={settings.autoplay}
+            dots={settings.dots}
+            arrows={settings.arrows}
+            focusWithin={focusWithin}
+          />
+        ) : (
+          <ClassicEffectSlides slides={slides} settings={settings} focusWithin={focusWithin} />
+        )
       }
     />
   );

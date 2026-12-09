@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { HeroSlideView } from "./types";
+export interface HeroImageSource {
+  id: string;
+  desktop: { url: string };
+  tablet?: { url: string } | null;
+  mobile?: { url: string } | null;
+}
 
-export function useHeroImageReady(slides: HeroSlideView[], selectedId: string, motion: boolean) {
+export function useHeroImageReady(slides: HeroImageSource[], selectedId: string, motion: boolean) {
   const [visual, setVisual] = useState({ activeId: selectedId, outgoingId: null as string | null });
   const pending = useRef<HTMLDivElement>(null);
   const activeId = slides.some((slide) => slide.id === visual.activeId)

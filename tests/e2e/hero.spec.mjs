@@ -477,8 +477,8 @@ test(
 );
 
 test(
-  "admin Classic-to-Split settings reach the public homepage and all-disabled slides restore legacy",
-  { timeout: 180000 },
+  "admin Classic effects/alignment and Classic-to-Split settings reach public homepage; disabled slides restore legacy",
+  { timeout: 300000 },
   async (t) => {
     const artifactDir = await artifact();
     const app = await startHeroArtifact({
@@ -538,6 +538,84 @@ test(
     await page.goto(app.baseUrl + "/admin/homepage/hero/layout");
     const classic = page.getByRole("region", { name: "Classic", exact: true });
     await classic.waitFor();
+    for (const label of ["Hiệu ứng", "Căn ngang", "Căn dọc"])
+      assert(await page.getByLabel(label, { exact: true }).isEnabled());
+    await page.getByLabel("Hiệu ứng", { exact: true }).selectOption("zoom");
+    await page.getByLabel("Căn ngang", { exact: true }).selectOption("right");
+    await page.getByLabel("Căn dọc", { exact: true }).selectOption("bottom");
+    const classicSaved = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().includes("/homepage/blocks/" + blockId),
+    );
+    await page.getByRole("button", { name: "Lưu giao diện", exact: true }).click();
+    assert.equal((await classicSaved).status(), 200);
+    await page.getByRole("status").filter({ hasText: "Đã lưu bố cục" }).waitFor();
+    const classicSettings = (await app.request("/homepage/blocks/" + blockId)).settings;
+    assert.equal(classicSettings.layout, "classic");
+    assert.equal(classicSettings.effect, "zoom");
+    assert.equal(classicSettings.alignH, "right");
+    assert.equal(classicSettings.alignV, "bottom");
+    await publicPage.goto(app.baseUrl + "/");
+    await publicPage.locator('[data-hero-motion="zoom"]').waitFor();
+    const copy = publicPage.locator("main h1").locator("..");
+    assert.equal(await copy.evaluate((element) => getComputedStyle(element).textAlign), "right");
+    assert.equal(
+      await copy.evaluate((element) => getComputedStyle(element).justifyContent),
+      "flex-end",
+    );
+    const fixedCopy = await publicPage.locator("main h1").textContent();
+    await publicPage.locator(".hero-next").click({ force: true });
+    assert.equal(await publicPage.locator("main h1").textContent(), fixedCopy);
+    if (process.env.CLASSIC_SETTINGS_EVIDENCE) {
+      const evidence = resolve(process.env.CLASSIC_SETTINGS_EVIDENCE);
+      await mkdir(evidence, { recursive: true });
+      await page.screenshot({ path: join(evidence, "admin-classic-enabled.png"), fullPage: true });
+      const geometry = [];
+      for (const width of [1440, 390, 320]) {
+        await publicPage.setViewportSize({
+          width,
+          height: width === 1440 ? 900 : width === 390 ? 844 : 700,
+        });
+        for (const alignV of ["top", "center", "bottom"])
+          for (const alignH of ["left", "center", "right"]) {
+            const current = await app.request("/homepage/blocks/" + blockId);
+            await app.request("/homepage/blocks/" + blockId, "PUT", {
+              revision: current.revision,
+              enabled: true,
+              position: 0,
+              settings: { ...classicSettings, autoplay: false, effect: "fade", alignH, alignV },
+            });
+            await publicPage.goto(app.baseUrl + "/");
+            await publicPage.locator("main h1").filter({ hasText: "Little things," }).waitFor();
+            await publicPage
+              .locator("[data-hero-image] img")
+              .first()
+              .evaluate((image) => image.decode());
+            await publicPage.evaluate(() => document.fonts.ready);
+            const position = await copy.evaluate((element) => ({
+              align: getComputedStyle(element).textAlign,
+              justify: getComputedStyle(element).justifyContent,
+              overflow: document.documentElement.scrollWidth > window.innerWidth,
+            }));
+            assert.equal(position.overflow, false, `${width}/${alignH}/${alignV}: no overflow`);
+            assert.equal(
+              position.justify,
+              { top: "flex-start", center: "center", bottom: "flex-end" }[alignV],
+            );
+            if (alignH !== "left") assert.equal(position.align, alignH);
+            geometry.push({ width, alignH, alignV, ...position });
+            if (width !== 320)
+              await publicPage
+                .locator("main section")
+                .first()
+                .screenshot({
+                  path: join(evidence, `classic-${width}-${alignH}-${alignV}.png`),
+                });
+          }
+      }
+      await writeFile(join(evidence, "alignment-geometry.json"), JSON.stringify(geometry, null, 2));
+    }
     await page.screenshot({ path: join(out, "admin-classic-layout.png"), fullPage: true });
     await page
       .getByRole("region", { name: "Chia đôi", exact: true })
