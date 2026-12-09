@@ -446,6 +446,19 @@ test("blank site hides import eligibility and the POST endpoint returns 404", as
   assert.equal((await fetch(base + endpoint, { method: "POST", headers, body: "{}" })).status, 404);
   assert.equal((await f.pool.query("SELECT COUNT(*) n FROM page_blocks"))[0][0].n, 0);
 });
+test("Custom default import stores a legacy-valid fallback", async (t) => {
+  const f = await homepageFixture(t);
+  const payload = structuredClone(generatedHero.default);
+  payload.settings.layout = "custom";
+  const service = createHomepageService({ pool: f.pool, clock: f.clock, homepageHero: payload });
+  const actor = await f.auth.authenticate(f.admin.accessToken);
+  const result = await service.importDefaults(blockId, actor);
+  assert.equal(result.block.settings.layout, "custom");
+  const [[row]] = await f.pool.query("SELECT settings FROM page_blocks WHERE id=?", [blockId]);
+  const settings = typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings;
+  assert.equal(settings.layout, "fullwidth");
+});
+
 test("invalid default payload rolls back creation of the canonical block", async (t) => {
   const f = await homepageFixture(t);
   const payload = structuredClone(generatedHero.default);

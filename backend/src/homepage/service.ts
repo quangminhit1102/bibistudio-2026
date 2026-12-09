@@ -324,9 +324,10 @@ export function createHomepageService({
         const hero = validateHomepageHero(homepageHero);
         for (const slide of hero.slides)
           await insertSlide(c, slide, actor, slide.position, "slide.import", false);
-        await c.execute("UPDATE page_blocks SET settings=?,enabled=?,custom_layout=0 WHERE id=?", [
-          JSON.stringify(hero.settings),
+        await c.execute("UPDATE page_blocks SET settings=?,enabled=?,custom_layout=? WHERE id=?", [
+          JSON.stringify({ ...hero.settings, layout: hero.settings.layout === "custom" ? "fullwidth" : hero.settings.layout }),
           hero.enabled,
+          hero.settings.layout === "custom" ? 1 : 0,
           id,
         ]);
         await bump(c, actor);
