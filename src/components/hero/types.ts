@@ -1,4 +1,5 @@
-export type HeroLayout = "split" | "fullwidth" | "center" | "showcase" | "editorial" | "classic";
+export type HeroLayout =
+  "split" | "fullwidth" | "center" | "showcase" | "editorial" | "classic" | "custom";
 export type HeroEffect = "fade" | "slide" | "zoom" | "parallax";
 export interface HeroSettings {
   layout: HeroLayout;
@@ -17,6 +18,7 @@ export interface HeroImage {
   mime: string;
 }
 export interface HeroSlideView {
+  design?: import("../../../backend/src/homepage/design").HeroDesign | null;
   id: string;
   title: string;
   subtitle: string;

@@ -22,6 +22,7 @@ import {
 import { plainHeroTitle } from "./hero-title";
 import { heroHref } from "./hero-links";
 import { HeroControls } from "./hero-controls";
+import { CustomHero } from "./custom/custom-hero";
 interface Props {
   block: PublicHeroBlock;
   locale: string;
@@ -35,6 +36,7 @@ const heroLayouts = {
   showcase: ShowcaseHero,
   editorial: EditorialHero,
   classic: ClassicHero,
+  custom: FullwidthHero,
 };
 export function HeroSliderBlock({ block, locale, onHeroEvent = noop }: Props): ReactElement | null {
   const slides = block.slides
@@ -103,7 +105,7 @@ function ActiveHero({
     }),
     slide = slides[engine.index],
     Layout = heroLayouts[block.settings.layout];
-  const fill = block.settings.layout === "fullwidth";
+  const fill = block.settings.layout === "fullwidth" || block.settings.layout === "custom";
   const image = (
     <HeroTransition
       slides={slides}
@@ -133,7 +135,9 @@ function ActiveHero({
   const media = (
     <div {...engine.imageProps} data-hero-image className={fill ? "relative h-full" : "relative"}>
       {photograph}
-      {fill && <div className="pointer-events-none absolute inset-0 bg-black/40" />}
+      {block.settings.layout === "fullwidth" && (
+        <div className="pointer-events-none absolute inset-0 bg-black/40" />
+      )}
       <HeroControls
         count={slides.length}
         index={engine.index}
@@ -221,7 +225,16 @@ function ActiveHero({
         }
         aria-atomic="true"
       >
-        <Layout settings={block.settings} copy={copy} media={media} />
+        {block.settings.layout === "custom" ? (
+          <CustomHero
+            slide={slide}
+            media={media}
+            locale={locale}
+            onClick={(cta) => emit("click", slide.id, cta)}
+          />
+        ) : (
+          <Layout settings={block.settings} copy={copy} media={media} />
+        )}
       </div>
     </section>
   );

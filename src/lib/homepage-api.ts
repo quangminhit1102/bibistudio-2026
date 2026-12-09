@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { z } from "zod";
+import { z } from "zod/v4";
 import { heroSettingsSchema } from "@/components/hero/hero-content";
+import { heroDesignSchema } from "../../backend/src/homepage/design";
 import { heroHref } from "@/components/hero/hero-links";
 import {
   HERO_DESCRIPTION_MAX_LENGTH,
@@ -42,6 +43,7 @@ const ctaUrl = z
   .refine((value) => value === "" || heroHref(value, "vi") !== "");
 const imageReference = z.union([imagePath, z.string().uuid()]);
 const slide = z.object({
+  design: heroDesignSchema.nullable().default(null),
   id: z.string().uuid(),
   blockId: z.string().uuid(),
   position: z.number().int().nonnegative(),
