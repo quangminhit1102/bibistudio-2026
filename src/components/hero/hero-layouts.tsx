@@ -11,6 +11,11 @@ const horizontal = {
     right: "text-right items-end",
   },
   vertical = { top: "justify-start", center: "justify-center", bottom: "justify-end" };
+const classicHorizontal = {
+  left: "text-left items-start [&>div]:items-start",
+  center: "text-center items-center [&>div]:items-center",
+  right: "text-right items-end [&>div]:items-end",
+};
 function Copy({ copy, settings, className = "" }: HeroLayoutProps & { className?: string }) {
   return (
     <div
@@ -100,7 +105,13 @@ export function ClassicHero(
       }}
     >
       <div className="grid min-h-[calc(100svh-77px)] lg:grid-cols-[5fr_7fr]">
-        <div className="flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12">
+        <div
+          className={
+            props.settings.alignH === "left" && props.settings.alignV === "center"
+              ? "flex flex-col justify-center px-5 py-14 sm:px-6 sm:py-16 lg:px-12"
+              : `flex min-h-[48rem] min-w-0 flex-col px-5 py-14 sm:px-6 sm:py-16 lg:min-h-0 lg:px-12 ${classicHorizontal[props.settings.alignH]} ${vertical[props.settings.alignV]} [&>*]:max-w-full [&_h1]:break-words [&_a]:break-words [&_a]:max-w-full [&_svg]:self-auto`
+          }
+        >
           {props.copy}
         </div>
         {props.media}

@@ -873,3 +873,36 @@ Transport digest:
 `ea1b64cbec682df51b4480cd91d07b8ca4eb9c799759409cc8ac837480608db2`.
 Official capture, receipt and cold-cache frame evidence:
 `/home/ubuntu/repos/hero-redesign-evidence/flicker/cold/`.
+
+### 2026-12-09 — Classic settings parity: producer-only approval refresh
+
+Minh authorized refreshing the producer/transport bindings for Classic settings
+parity after the unchanged gate rejected the new source SHA. Frontend producer
+`4ec94441ece982f5b12a818d9d62428fac09f206` retains the exact legacy
+Classic/Fade/left/center path. Non-default Classic settings use shared CMS effects
+and readiness, and reposition the fixed first-slide copy.
+
+The retained capture matches all 31 preceding DOM/pixel/geometry cases, all nine
+existing approved homepage triples and all 62 semantic heads. Pixel expectations,
+comparator behavior and frozen baselines are unchanged. Only producer/transport
+bindings and their approved digest literals are refreshed.
+
+Homepage declaration digest:
+`6c087d7d1b4013144478a267e1b2b69dfecde68ffd570aa3dfaf93edb128d34f`.
+Transport digest:
+`13fa736580af45e8c364bbbc79d9d4e165c2f8881296d8fa6b83ad04bfa116e2`.
+Capture, receipt, comparisons, alignment grids and check logs:
+`/home/ubuntu/repos/hero-redesign-evidence/builder/pr1/`.
+
+Classic preview follow-up producer
+`8608bc47a76aed7dd9c04c34f88155aaf0c81212` replaces the nondefault copy
+column's viewport-dependent minimum with 48rem. This prevents the auto-height
+admin iframe feeding its own height back into the copy minimum. Default Classic
+markup, all nine homepage pins, all 31 DOM/pixel/geometry cases and 62 semantic
+heads remain identical. Producer/transport bindings only are refreshed again.
+Homepage digest:
+`15c7093a555d80c6bfca56fdf85749585a01e8929c23441a05542d02e107203d`.
+Transport digest:
+`67932a7a82a9874d2ae09328e4fe6f30126656d367c4f27c1a34fced1b278026`.
+Follow-up receipt: `builder/pr1/official-preview/` in the same evidence root;
+stable 390/768 preview captures and 27 public alignment checks: `preview-fix/`.
