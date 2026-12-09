@@ -529,6 +529,7 @@ export function createHomepageService({
         await lockSlideOrder(c, HOME_HERO_BLOCK_ID);
         const old = await readSlide(c, id);
         assertRevision(old, revision);
+        if (old.design) assertPermission(principal, "hero.design");
         const value = validate(heroSlideInputSchema, {
           ...Object.fromEntries(keys.map((key) => [key, old[key]])),
           active: false,
