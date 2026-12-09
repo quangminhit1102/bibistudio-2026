@@ -931,3 +931,13 @@ Homepage digest:
 Transport digest:
 `ac8c85af43297753d6f08d40b92e04bfa7a17d47be01c56086db9b9d2a3dcb07`.
 Receipt: `builder/pr2/official-decode/` in the same evidence root.
+
+Deployability/review follow-up producer `00b34f94538aa7b3f29fccb1e031b28b28a0bef2`
+retains identity schema 5 through a one-shot content seed backfill and adds the
+publish-only admin block control. All 31 DOM/pixel/geometry cases, nine homepage
+pins and 62 semantic heads remain unchanged; only producer/transport bindings
+are refreshed. Homepage digest:
+`7a3c089bb5962c0c252051dc960109a493358d18d55867f220d71e2f93370c39`.
+Transport digest:
+`fe5a1aa35f333e0c91ba37a52a1201e335578e3689ae72faba9d4085aa7d0152`.
+Receipt: `builder/pr2/official-deployability/` in the same evidence root.
