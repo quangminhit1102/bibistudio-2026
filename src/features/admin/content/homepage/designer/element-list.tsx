@@ -1,6 +1,6 @@
 import type { DesignElement } from "../../../../../../backend/src/homepage/design";
 import { Button } from "../../../shared/ui/primitives";
-export const elementLabels = {
+const elementLabels = {
   title: "Tiêu đề",
   subtitle: "Phụ đề",
   description: "Mô tả",
