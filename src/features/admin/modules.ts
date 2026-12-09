@@ -2,7 +2,7 @@ import { trimTrailingSlashes } from "./shared/lib/text";
 import type { LucideIcon } from "lucide-react";
 import type { AdminModuleId } from "@/platform/site-contract";
 import { site } from "@/platform/site";
-import type { Resource } from "./services/contracts";
+import type { Action, Resource } from "./services/contracts";
 import { accountsModule } from "./accounts/module";
 import { analyticsModule } from "./analytics/module";
 import { auditModule } from "./audit/module";
@@ -20,7 +20,7 @@ export type NavigationItem = {
   label: string;
   path: string;
   resource: Resource;
-  action?: "view" | "create";
+  action?: Action;
   icon: LucideIcon;
   permissionCodes?: string[];
 };

@@ -906,3 +906,38 @@ Transport digest:
 `67932a7a82a9874d2ae09328e4fe6f30126656d367c4f27c1a34fced1b278026`.
 Follow-up receipt: `builder/pr1/official-preview/` in the same evidence root;
 stable 390/768 preview captures and 27 public alignment checks: `preview-fix/`.
+
+### 2026-12-09 — Hero permissions: producer/transport refresh only
+
+Producer `e29060537e0b1843a3ab61e64fcfbdb188eddb17` adds Hero RBAC without
+changing public rendering. All 31 DOM/pixel/geometry cases, nine homepage pins
+and 62 semantic heads remain identical to the preceding approved producer.
+Only producer/transport identities and their declaration digests are refreshed;
+frozen baselines and pixel expectations are unchanged.
+
+Homepage digest:
+`27c009947affb8487649b40262c7bdab931a15cf8a3279485b602657c84be7c0`.
+Transport digest:
+`7aff5ca83e78d203ef93f9714d3803d515e031662715ea9d1654cec99ebd68fc`.
+Evidence: `/home/ubuntu/repos/hero-redesign-evidence/builder/pr2/official/`.
+
+Hero preview follow-up producer `4bef08b83ff06cddd97449ce0e3030f53bfcf80a`
+fixes responsive image candidate reselection while an admin iframe auto-resizes.
+Only preview uses the stable logical viewport height; public rendering keeps its
+existing sizes. All 31 DOM/pixel/geometry cases, nine homepage pins and 62 semantic
+heads remain identical. Producer/transport declarations only are refreshed again.
+Homepage digest:
+`c991c5000c78f6e57d463f6cedc0e4257ecc2da54ac67090aa6faf2044d84417`.
+Transport digest:
+`ac8c85af43297753d6f08d40b92e04bfa7a17d47be01c56086db9b9d2a3dcb07`.
+Receipt: `builder/pr2/official-decode/` in the same evidence root.
+
+Deployability/review follow-up producer `00b34f94538aa7b3f29fccb1e031b28b28a0bef2`
+retains identity schema 5 through a one-shot content seed backfill and adds the
+publish-only admin block control. All 31 DOM/pixel/geometry cases, nine homepage
+pins and 62 semantic heads remain unchanged; only producer/transport bindings
+are refreshed. Homepage digest:
+`7a3c089bb5962c0c252051dc960109a493358d18d55867f220d71e2f93370c39`.
+Transport digest:
+`fe5a1aa35f333e0c91ba37a52a1201e335578e3689ae72faba9d4085aa7d0152`.
+Receipt: `builder/pr2/official-deployability/` in the same evidence root.

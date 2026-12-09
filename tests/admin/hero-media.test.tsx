@@ -6,7 +6,7 @@ import { validateMediaUpload } from "../../src/features/admin/content/media/limi
 import { createMediaService } from "../../src/features/admin/content/media/service";
 import type { AdminStore, DemoSession } from "../../src/features/admin/services/contracts";
 const state = vi.hoisted(() => ({
-  permissions: ["homepage.view", "homepage.update"],
+  permissions: ["hero.view", "hero.update"],
   upload: vi.fn(),
   scope: "",
 }));
@@ -25,7 +25,7 @@ vi.mock("../../src/features/admin/content/components/media-image", () => ({
 }));
 afterEach(() => {
   vi.clearAllMocks();
-  state.permissions = ["homepage.view", "homepage.update"];
+  state.permissions = ["hero.view", "hero.update"];
 });
 const webp = () => {
   const bytes = new Uint8Array(24);
@@ -48,10 +48,10 @@ it("homepage picker selects existing IDs and an updater uploads a replacement wi
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
-      <MediaPicker value={[]} max={1} scope="homepage" onChange={onChange} />
+      <MediaPicker value={[]} max={1} scope="hero" onChange={onChange} />
     </QueryClientProvider>,
   );
-  expect(state.scope).toBe("homepage");
+  expect(state.scope).toBe("hero");
   fireEvent.click(screen.getByText("Chọn từ thư viện"));
   fireEvent.click(screen.getByText("Old image"));
   expect(onChange).toHaveBeenCalledWith(["old"]);
@@ -61,11 +61,11 @@ it("homepage picker selects existing IDs and an updater uploads a replacement wi
   await waitFor(() => expect(onChange).toHaveBeenCalledWith(["new"]));
 });
 it("homepage viewers cannot upload and local homepage update grants can import", async () => {
-  state.permissions = ["homepage.view"];
+  state.permissions = ["hero.view"];
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
-      <MediaPicker value={[]} scope="homepage" onChange={vi.fn()} />
+      <MediaPicker value={[]} scope="hero" onChange={vi.fn()} />
     </QueryClientProvider>,
   );
   expect(screen.getByText("Nhập ảnh cục bộ")).toBeDisabled();
@@ -79,12 +79,12 @@ it("homepage viewers cannot upload and local homepage update grants can import",
   const session = {
     kind: "http",
     userId: "u",
-    principal: { fullAccess: false, permissions: ["homepage.update"] },
+    principal: { fullAccess: false, permissions: ["hero.update"] },
   } as DemoSession;
   const close = vi.fn();
   vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ width: 40, height: 60, close }));
   await expect(
-    createMediaService(store, () => session, "homepage").import([webp()]),
+    createMediaService(store, () => session, "hero").import([webp()]),
   ).resolves.toHaveLength(1);
   expect(close).toHaveBeenCalled();
   vi.unstubAllGlobals();

@@ -34,10 +34,11 @@ export function homepageRoutes({
   config: SecurityConfig;
 }) {
   const r = Router(),
-    read = [authenticate(auth), requirePermission("homepage.view")];
+    read = [authenticate(auth), requirePermission("hero.view")];
   const write = (action: string) => [
     authenticate(auth),
-    requirePermission(`homepage.${action}`),
+    requirePermission("hero.view"),
+    requirePermission(`hero.${action}`),
     requireBrowserOrigin(config),
     json({ limit: "128kb" }),
   ];
@@ -51,7 +52,7 @@ export function homepageRoutes({
     validate(z.object({}).strict(), req.body ?? {});
     res.status(201).json(await service.importDefaults(id(req.params.id), req.auth!));
   });
-  r.put("/homepage/blocks/:id", ...write("update"), async (req, res) => {
+  r.put("/homepage/blocks/:id", ...write("view"), async (req, res) => {
     const { revision, ...input } = validate(
       z.object({ revision: z.number().int().nonnegative() }).catchall(z.unknown()),
       req.body,
@@ -73,6 +74,7 @@ export function homepageRoutes({
   r.post(
     "/hero-slides/bulk",
     authenticate(auth),
+    requirePermission("hero.view"),
     requireBrowserOrigin(config),
     json({ limit: "128kb" }),
     async (req, res) => {
@@ -80,10 +82,7 @@ export function homepageRoutes({
         z.object({ action: z.enum(["enable", "disable", "delete"]) }).passthrough(),
         req.body,
       );
-      assertPermission(
-        req.auth!.principal,
-        action === "delete" ? "homepage.delete" : "homepage.update",
-      );
+      assertPermission(req.auth!.principal, action === "delete" ? "hero.delete" : "hero.publish");
       res.json(await service.bulkSlides(req.body, req.auth!));
     },
   );
@@ -122,7 +121,7 @@ export function homepageRoutes({
   r.get("/hero-slides/:id", ...read, async (req, res) =>
     res.json(await service.getSlide(id(req.params.id), req.auth!)),
   );
-  r.put("/hero-slides/:id", ...write("update"), async (req, res) => {
+  r.put("/hero-slides/:id", ...write("view"), async (req, res) => {
     const { revision, ...input } = validate(update, req.body);
     res.json(await service.updateSlide(id(req.params.id), input, revision, req.auth!));
   });

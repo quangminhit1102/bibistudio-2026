@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useId } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import type { HeroSlideDto, HeroStatus } from "../../../../../backend/src/homepage/contracts";
+import type {
+  HeroSlideDto,
+  HeroStatus,
+  PageBlockDto,
+} from "../../../../../backend/src/homepage/contracts";
 import { AdminHttpError } from "@/lib/admin-http";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
@@ -91,6 +95,8 @@ export function HeroList({
     [loading, setLoading] = useState(true),
     [error, setError] = useState<unknown>(),
     [reload, setReload] = useState(0),
+    [block, setBlock] = useState<PageBlockDto>(),
+    [blockError, setBlockError] = useState(false),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null),
     [selection, setSelection] = useState<Record<string, boolean>>({}),
@@ -108,10 +114,11 @@ export function HeroList({
   const saving = useRef(false),
     dragging = useRef(""),
     mounted = useRef(true),
-    view = can(session, "homepage", "view"),
-    update = can(session, "homepage", "update"),
-    create = can(session, "homepage", "create"),
-    remove = can(session, "homepage", "delete");
+    view = can(session, "hero", "view"),
+    update = can(session, "hero", "update"),
+    create = can(session, "hero", "create"),
+    publish = can(session, "hero", "publish"),
+    remove = can(session, "hero", "delete");
   const orderHint = useId(),
     ordering =
       !state.search.trim() &&
@@ -127,7 +134,7 @@ export function HeroList({
   }, []);
   useEffect(() => {
     setImportStatus(null);
-    if (!view || !create || !update || !client) return;
+    if (!view || !client) return;
     const controller = new AbortController();
     client.getDefaultImport(controller.signal).then(
       (value) => {
@@ -137,6 +144,23 @@ export function HeroList({
     );
     return () => controller.abort();
   }, [client, view, create, update, session, reload]);
+  useEffect(() => {
+    setBlock(undefined);
+    setBlockError(false);
+    if (!view || !publish || !client) return;
+    let cancelled = false;
+    client.getBlock(HOME_HERO_BLOCK_ID).then(
+      (value) => {
+        if (!cancelled) setBlock(value);
+      },
+      () => {
+        if (!cancelled) setBlockError(true);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [client, view, publish, reload]);
   useEffect(() => {
     if (!view || !client) return;
     const controller = new AbortController();
@@ -380,7 +404,8 @@ export function HeroList({
             {row.archivedAt ? "Khôi phục" : "Lưu trữ"}
           </Button>
           <Button
-            disabled={!remove || busy}
+            hidden={!remove}
+            disabled={busy}
             aria-label={"Xóa " + row.title}
             onClick={() =>
               setConfirm({
@@ -408,9 +433,40 @@ export function HeroList({
         description="Quản lý các trang chiếu trên trang chủ."
         actions={
           <>
-            {create && update && importStatus?.available && importStatus.eligible && (
+            {publish && (
               <Button
-                disabled={busy || loading}
+                role="switch"
+                aria-label="Hero trang chủ"
+                aria-checked={block?.enabled ?? false}
+                disabled={busy || !block}
+                onClick={() =>
+                  void run(async () => {
+                    if (!block) return;
+                    const saved = await client.updateBlock(
+                      block.id,
+                      {
+                        settings: block.settings,
+                        position: block.position,
+                        enabled: !block.enabled,
+                      },
+                      block.revision,
+                    );
+                    setBlock(saved);
+                    return saved.enabled ? "Đã bật Hero trang chủ." : "Đã tắt Hero trang chủ.";
+                  })
+                }
+              >
+                {!block
+                  ? "Đang tải trạng thái Hero…"
+                  : block.enabled
+                    ? "Tắt Hero trang chủ"
+                    : "Bật Hero trang chủ"}
+              </Button>
+            )}
+            {importStatus?.available && importStatus.eligible && (
+              <Button
+                disabled={busy || loading || !create || !publish}
+                title={!create || !publish ? "Cần quyền Tạo và Xuất bản." : undefined}
                 onClick={() =>
                   setConfirm({
                     title: "Nhập hero mặc định?",
@@ -440,6 +496,11 @@ export function HeroList({
         }
       />
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      {blockError && (
+        <p role="alert">
+          Không thể tải trạng thái Hero. <Button onClick={refresh}>Thử lại trạng thái Hero</Button>
+        </p>
+      )}
       <div className="a-toolbar">
         <label>
           Trạng thái{" "}
@@ -459,30 +520,35 @@ export function HeroList({
         <Button disabled={busy} onClick={refresh}>
           Tải lại
         </Button>
-        {(["enable", "disable", "delete"] as const).map((action) => (
-          <Button
-            key={action}
-            disabled={
-              busy ||
-              !Object.values(selection).some(Boolean) ||
-              !(action === "delete" ? remove : update)
-            }
-            onClick={() =>
-              action === "delete"
-                ? setConfirm({
-                    title: "Xóa vĩnh viễn các trang chiếu đã chọn?",
-                    run: () => bulk(action),
-                  })
-                : void bulk(action)
-            }
-          >
-            {action === "enable"
-              ? "Bật đã chọn"
-              : action === "disable"
-                ? "Tắt đã chọn"
-                : "Xóa đã chọn"}
-          </Button>
-        ))}
+        {!publish && (
+          <p className="a-compose-hint">Cần quyền Xuất bản để bật, tắt hoặc nhập hero mặc định.</p>
+        )}
+        {(["enable", "disable", "delete"] as const)
+          .filter((action) => action !== "delete" || remove)
+          .map((action) => (
+            <Button
+              key={action}
+              disabled={
+                busy ||
+                !Object.values(selection).some(Boolean) ||
+                !(action === "delete" ? remove : publish)
+              }
+              onClick={() =>
+                action === "delete"
+                  ? setConfirm({
+                      title: "Xóa vĩnh viễn các trang chiếu đã chọn?",
+                      run: () => bulk(action),
+                    })
+                  : void bulk(action)
+              }
+            >
+              {action === "enable"
+                ? "Bật đã chọn"
+                : action === "disable"
+                  ? "Tắt đã chọn"
+                  : "Xóa đã chọn"}
+            </Button>
+          ))}
       </div>
       {update && (
         <p id={orderHint}>

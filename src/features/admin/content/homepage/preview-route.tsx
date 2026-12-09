@@ -4,19 +4,21 @@ import type { i18n } from "i18next";
 import { createLocaleCache } from "@/lib/i18n";
 import { site } from "@/platform/site";
 import { renderBlock } from "@/platform/blocks/registry";
+import { ResponsiveImageViewportHeight } from "@/components/ui/responsive-image";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
 import { acceptPreview, acceptPing } from "./preview-protocol";
 import type { HeroDraft } from "./block-editors";
 export function HeroPreviewRoute() {
   const { session, sessionLoading } = useAdmin(),
-    allowed = session?.kind === "http" && can(session, "homepage", "view"),
+    allowed = session?.kind === "http" && can(session, "hero", "view"),
     [draft, setDraft] = useState<HeroDraft>(),
     [translation, setTranslation] = useState<{ locale: string; instance: i18n }>(),
     [translationError, setTranslationError] = useState(false),
     cache = useRef(createLocaleCache()),
     content = useRef<HTMLElement>(null),
     currentSequence = useRef(0);
+  const viewportHeight = useRef(window.innerHeight);
   const locale = draft && site.locales.includes(draft.locale) ? draft.locale : site.defaultLocale;
   useEffect(() => {
     if (!allowed || window.parent === window) return;
@@ -85,26 +87,28 @@ export function HeroPreviewRoute() {
   if (!draft || translation?.locale !== locale) return <p>Đang chờ bản nháp từ trình quản trị…</p>;
   return (
     <I18nextProvider i18n={translation.instance}>
-      <main
-        ref={content}
-        lang={locale}
-        onClickCapture={(event) => {
-          if ((event.target as Element).closest("a")) event.preventDefault();
-        }}
-      >
-        {renderBlock(
-          {
-            ...draft.block,
-            enabled: true,
-            slides: draft.block.slides.map((slide) => ({
-              ...slide,
-              active: true,
-              archivedAt: null,
-            })),
-          },
-          { locale },
-        ) ?? <p>Chưa có trang chiếu để xem trước.</p>}
-      </main>
+      <ResponsiveImageViewportHeight.Provider value={viewportHeight.current}>
+        <main
+          ref={content}
+          lang={locale}
+          onClickCapture={(event) => {
+            if ((event.target as Element).closest("a")) event.preventDefault();
+          }}
+        >
+          {renderBlock(
+            {
+              ...draft.block,
+              enabled: true,
+              slides: draft.block.slides.map((slide) => ({
+                ...slide,
+                active: true,
+                archivedAt: null,
+              })),
+            },
+            { locale },
+          ) ?? <p>Chưa có trang chiếu để xem trước.</p>}
+        </main>
+      </ResponsiveImageViewportHeight.Provider>
     </I18nextProvider>
   );
 }

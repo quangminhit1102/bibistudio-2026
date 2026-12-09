@@ -35,6 +35,52 @@ const resolve = vi.fn(async (url: string) => ({
 }));
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+it("allows a publisher to edit publication without granting content editing", async () => {
+  const save = vi.fn(async () => initial());
+  render(
+    <HeroEditorForm
+      initial={initial()}
+      onSave={save}
+      resolveImage={resolve}
+      writable={false}
+      publishable
+    />,
+  );
+  await screen.findByText(/1600 × 800/);
+  expect(screen.getByLabelText("Tiêu đề (VI)")).toBeDisabled();
+  expect(screen.getByRole("switch")).toBeEnabled();
+  fireEvent.click(screen.getByRole("switch"));
+  fireEvent.click(screen.getByText("Lưu trang chiếu"));
+  await waitFor(() => expect(save).toHaveBeenCalled());
+  expect(save.mock.calls[0][0]).toMatchObject({
+    title: initial().title,
+    active: !initial().active,
+  });
+});
+it("keeps publication read-only while a content editor saves an active slide", async () => {
+  const save = vi.fn(async () => initial());
+  render(
+    <HeroEditorForm
+      initial={initial()}
+      onSave={save}
+      resolveImage={resolve}
+      writable
+      publishable={false}
+    />,
+  );
+  await screen.findByText(/1600 × 800/);
+  expect(screen.getByRole("switch")).toBeDisabled();
+  expect(screen.getByLabelText("Bắt đầu xuất bản")).toBeDisabled();
+  expect(screen.getByLabelText("Hết hạn")).toBeDisabled();
+  change("Tiêu đề (VI)", "Nội dung được sửa");
+  fireEvent.click(screen.getByText("Lưu trang chiếu"));
+  await waitFor(() => expect(save).toHaveBeenCalled());
+  expect(save.mock.calls[0][0]).toMatchObject({
+    active: initial().active,
+    publishAt: initial().publishAt,
+    expireAt: initial().expireAt,
+  });
+});
 it("groups content and formats metadata without raw identifiers or list-managed position", async () => {
   const row = { ...initial(), createdBy: "10000000-0000-4000-8000-000000000099", updatedBy: null };
   const view = render(
@@ -47,7 +93,7 @@ it("groups content and formats metadata without raw identifiers or list-managed 
   expect(view.container.textContent).not.toContain(row.createdBy);
   expect(view.container.textContent).not.toContain(row.createdAt);
   expect(screen.getByRole("tabpanel")).toBeInTheDocument();
-  for (const picker of screen.getAllByText("Chọn homepage"))
+  for (const picker of screen.getAllByText("Chọn hero"))
     expect(picker).toHaveAttribute("data-server-only", "true");
 });
 it("requires VI title and desktop, switches tabs without submit/reset and submits explicit EN clears without actors", async () => {
@@ -89,7 +135,7 @@ it("converts dates to UTC and saves lifecycle, CTA, order, tracking and optional
   change("Hết hạn", "2027-02-01T10:30");
   change("Mã theo dõi", "campaign.1");
   change("Tiêu điểm X", "20");
-  fireEvent.click(screen.getAllByText("Chọn homepage")[1]);
+  fireEvent.click(screen.getAllByText("Chọn hero")[1]);
   await waitFor(() => expect(resolve).toHaveBeenCalledWith("/new.webp"));
   fireEvent.click(screen.getByText("Lưu trang chiếu"));
   await waitFor(() => expect(save).toHaveBeenCalled());

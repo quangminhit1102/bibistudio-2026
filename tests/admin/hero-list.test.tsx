@@ -8,7 +8,7 @@ import {
 } from "@/features/admin/content/homepage/service";
 import { HeroList } from "@/features/admin/content/homepage/list";
 import type { DemoSession } from "@/features/admin/services/contracts";
-import { heroSlide } from "./helpers/hero-fixtures";
+import { heroSlide, heroBlock } from "./helpers/hero-fixtures";
 const row = (n = 0) => ({
   ...heroSlide({
     id: `10000000-0000-4000-8000-${String(n + 1).padStart(12, "0")}`,
@@ -19,7 +19,7 @@ const row = (n = 0) => ({
   updatedBy: null,
 });
 const session = (
-  permissions = ["homepage.view", "homepage.create", "homepage.update", "homepage.delete"],
+  permissions = ["hero.view", "hero.create", "hero.update", "hero.publish", "hero.delete"],
 ) =>
   ({
     kind: "http",
@@ -38,7 +38,8 @@ function mockClient() {
       .fn()
       .mockResolvedValue({ available: true, eligible: false, slideCount: 5 }),
     importDefaults: vi.fn().mockResolvedValue({ imported: 5 }),
-    getBlock: vi.fn().mockResolvedValue({ revision: 7 }),
+    getBlock: vi.fn().mockResolvedValue(heroBlock({ revision: 7 })),
+    updateBlock: vi.fn(),
     listSlides: vi.fn().mockResolvedValue(listResult()),
     listAllSlideIds: vi
       .fn()
@@ -75,6 +76,88 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+it("publish-only users can enable and disable the Hero block without changing its design", async () => {
+  const client = mockClient(),
+    block = heroBlock({ revision: 7 });
+  vi.mocked(client.updateBlock).mockImplementation(async (_id, input, revision) => ({
+    ...block,
+    ...input,
+    revision: revision + 1,
+  }));
+  vi.mocked(client.getBlock).mockImplementation(async () =>
+    vi.mocked(client.updateBlock).mock.results.length
+      ? { ...block, enabled: false, revision: 8 }
+      : block,
+  );
+  render(<HeroList client={client} session={session(["hero.view", "hero.publish"])} />);
+  const toggle = screen.getByRole("switch", { name: "Hero trang chủ" });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle).toHaveAttribute("aria-checked", "true");
+  expect(screen.queryByRole("link", { name: "Thêm trang chiếu" })).toBeNull();
+  expect(screen.queryByText("Bố cục Hero")).toBeNull();
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(client.updateBlock).toHaveBeenCalledWith(
+      block.id,
+      { enabled: false, settings: block.settings, position: block.position },
+      7,
+    ),
+  );
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(client.updateBlock).toHaveBeenLastCalledWith(
+      block.id,
+      { enabled: true, settings: block.settings, position: block.position },
+      8,
+    ),
+  );
+});
+it("content-only users cannot publish the Hero block", async () => {
+  const client = mockClient();
+  render(<HeroList client={client} session={session(["hero.view", "hero.update"])} />);
+  expect(screen.queryByRole("switch", { name: "Hero trang chủ" })).toBeNull();
+  expect(client.getBlock).not.toHaveBeenCalled();
+});
+it("publish-only users can enable an empty site's virtual Hero block", async () => {
+  const client = mockClient(),
+    block = heroBlock({ enabled: false, revision: 0 });
+  vi.mocked(client.listSlides).mockResolvedValue(listResult([]));
+  vi.mocked(client.getBlock).mockResolvedValue(block);
+  vi.mocked(client.updateBlock).mockResolvedValue({ ...block, enabled: true, revision: 1 });
+  render(<HeroList client={client} session={session(["hero.view", "hero.publish"])} />);
+  const toggle = screen.getByRole("switch", { name: "Hero trang chủ" });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(client.updateBlock).toHaveBeenCalledWith(
+      block.id,
+      { enabled: true, settings: block.settings, position: block.position },
+      0,
+    ),
+  );
+});
+it("failed Hero status loads keep publication disabled and can be retried", async () => {
+  const client = mockClient();
+  vi.mocked(client.getBlock).mockRejectedValueOnce(new Error("offline"));
+  render(<HeroList client={client} session={session(["hero.view", "hero.publish"])} />);
+  expect(screen.getByRole("switch", { name: "Hero trang chủ" })).toBeDisabled();
+  fireEvent.click(await screen.findByRole("button", { name: "Thử lại trạng thái Hero" }));
+  await waitFor(() => expect(screen.getByRole("switch", { name: "Hero trang chủ" })).toBeEnabled());
+});
+it("publication conflicts are reported without changing the loaded block", async () => {
+  const client = mockClient();
+  vi.mocked(client.updateBlock).mockRejectedValue(
+    new AdminHttpError(409, "REVISION_CONFLICT", "stale"),
+  );
+  render(<HeroList client={client} session={session(["hero.view", "hero.publish"])} />);
+  const toggle = screen.getByRole("switch", { name: "Hero trang chủ" });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  fireEvent.click(toggle);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Dữ liệu đã thay đổi");
+  expect(toggle).toHaveAttribute("aria-checked", "true");
 });
 it("confirms default import, resets the list and hides the consumed action", async () => {
   const client = mockClient();
@@ -113,15 +196,13 @@ it.each([
   {
     available: false,
     eligible: false,
-    permissions: ["homepage.view", "homepage.create", "homepage.update"],
+    permissions: ["hero.view", "hero.create", "hero.update"],
   },
   {
     available: true,
     eligible: false,
-    permissions: ["homepage.view", "homepage.create", "homepage.update"],
+    permissions: ["hero.view", "hero.create", "hero.update"],
   },
-  { available: true, eligible: true, permissions: ["homepage.view", "homepage.create"] },
-  { available: true, eligible: true, permissions: ["homepage.view", "homepage.update"] },
 ])(
   "hides import for unavailable, nonempty or unauthorized blocks: %j",
   async ({ available, eligible, permissions }) => {
@@ -132,6 +213,22 @@ it.each([
     expect(screen.queryByRole("button", { name: "Nhập hero mặc định" })).not.toBeInTheDocument();
   },
 );
+it("shows import disabled with a reason without publish or create, and hides destructive actions", async () => {
+  const client = mockClient();
+  vi.mocked(client.getDefaultImport).mockResolvedValue({
+    available: true,
+    eligible: true,
+    slideCount: 5,
+  });
+  render(<HeroList client={client} session={session(["hero.view", "hero.update"])} />);
+  await screen.findByText("Trang 1");
+  const button = await screen.findByRole("button", { name: "Nhập hero mặc định" });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("title", "Cần quyền Tạo và Xuất bản.");
+  expect(screen.getByRole("button", { name: "Bật đã chọn" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /Xóa/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Lưu trữ Trang 1" })).toBeEnabled();
+});
 it("reports import conflicts without claiming success", async () => {
   const client = mockClient();
   vi.mocked(client.getDefaultImport).mockResolvedValue({
@@ -243,7 +340,7 @@ it("renders thumbnails, title, status, schedules, order and actions, with six se
 it("sorts and paginates on the server, with explicit empty/error and permission-denied states", async () => {
   const client = mockClient();
   vi.mocked(client.listSlides).mockResolvedValue(listResult([row()], 205));
-  const view = render(<HeroList client={client} session={session(["homepage.view"])} />);
+  const view = render(<HeroList client={client} session={session(["hero.view"])} />);
   await screen.findByText("Trang 1");
   fireEvent.click(screen.getByRole("button", { name: /Tiêu đề/ }));
   await waitFor(() =>
@@ -358,13 +455,12 @@ it("restores archived slides and gates every modifying control for a view-only p
   vi.mocked(client.listSlides).mockResolvedValue(
     listResult([{ ...row(), archivedAt: "2026-12-01T00:00:00.000Z" }]),
   );
-  const view = render(<HeroList client={client} session={session(["homepage.view"])} />);
+  const view = render(<HeroList client={client} session={session(["hero.view"])} />);
   await screen.findByText("Trang 1");
-  for (const label of ["Khôi phục Trang 1", "Nhân bản Trang 1", "Xóa Trang 1", "Xuống Trang 1"])
+  for (const label of ["Khôi phục Trang 1", "Nhân bản Trang 1", "Xuống Trang 1"])
     expect(screen.getByRole("button", { name: label })).toBeDisabled();
-  view.rerender(
-    <HeroList client={client} session={session(["homepage.view", "homepage.update"])} />,
-  );
+  expect(screen.queryByRole("button", { name: "Xóa Trang 1" })).not.toBeInTheDocument();
+  view.rerender(<HeroList client={client} session={session(["hero.view", "hero.update"])} />);
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Khôi phục Trang 1" })).not.toBeDisabled(),
   );

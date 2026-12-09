@@ -22,6 +22,19 @@ import { prepareCountryDataset } from "./prepare-geoip.mjs";
 const execute = promisify(execFile);
 const require = createRequire(import.meta.url);
 
+export async function prepareLocalContent(pool) {
+  const { migrateContent } = require("../backend/dist/content/schema.js");
+  const { seedContentWithReport } = require("../backend/dist/content/seed.js");
+  const { validateEnglishContent } = require("../backend/dist/content/english-data.js");
+  const { default: homepageHero } = require("../backend/dist/content/homepage-hero.generated.js");
+  await migrateContent(pool, join(root, "backend/content-migrations"));
+  const data = JSON.parse(await readFile(join(root, "backend/content-seed.json"), "utf8"));
+  const english = validateEnglishContent(
+    JSON.parse(await readFile(join(root, "backend/content-translations.en.json"), "utf8")),
+  );
+  return seedContentWithReport(pool, { ...data, homepageHero }, english);
+}
+
 export function generateLocalSeedPassword() {
   return randomBytes(18).toString("hex") + "Aa7!";
 }
@@ -281,8 +294,7 @@ export async function setupLocalDatabase() {
     await migrateVisitorContext(pool, join(root, "backend/visitor-context-migrations"));
     const { migrateVisitorControls } = require("../backend/dist/visitors/controls-schema.js");
     await migrateVisitorControls(pool, join(root, "backend/visitor-controls-migrations"));
-    const { migrateContent } = require("../backend/dist/content/schema.js");
-    await migrateContent(pool, join(root, "backend/content-migrations"));
+    await prepareLocalContent(pool);
     const { migrateAccessLogs } = require("../backend/dist/access-logs/schema.js");
     await migrateAccessLogs(pool, join(root, "backend/access-log-migrations"));
   } finally {

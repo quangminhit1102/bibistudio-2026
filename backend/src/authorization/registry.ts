@@ -1,5 +1,8 @@
 /** Register implemented capabilities; new resources need rows, never new RBAC tables. */
-const resources: Record<string, { label: string; actions: string[] }> = {
+const resources: Record<
+  string,
+  { label: string; actions: string[]; actionLabels?: Record<string, string> }
+> = {
   customer_access: {
     label: "khách truy cập",
     actions: ["view", "delete", "manage_exclusions"],
@@ -42,6 +45,11 @@ const resources: Record<string, { label: string; actions: string[] }> = {
     actions: ["view", "create", "update", "delete", "export"],
   },
   homepage: { label: "trang chủ", actions: ["view", "create", "update", "delete"] },
+  hero: {
+    label: "Hero Slider",
+    actions: ["view", "create", "update", "design", "publish", "delete"],
+    actionLabels: { update: "Sửa nội dung" },
+  },
   notification: { label: "thông báo", actions: ["view", "update"] },
   settings: { label: "cài đặt", actions: ["view", "update", "settings"] },
   components: { label: "thành phần giao diện", actions: ["view"] },
@@ -51,6 +59,8 @@ const actions: Record<string, string> = {
   view: "Xem",
   create: "Tạo",
   update: "Chỉnh sửa",
+  design: "Thiết kế",
+  publish: "Xuất bản",
   delete: "Xóa",
   export: "Xuất dữ liệu",
   activate: "Kích hoạt",
@@ -64,6 +74,6 @@ const actions: Record<string, string> = {
 export const permissionDefinitions = Object.entries(resources).flatMap(([resource, config]) =>
   config.actions.map((action) => ({
     code: `${resource}.${action}`,
-    description: `${actions[action]} ${config.label}`,
+    description: `${config.actionLabels?.[action] ?? actions[action]} ${config.label}`,
   })),
 );

@@ -48,6 +48,7 @@ export function HeroEditorForm({
   onSave,
   resolveImage,
   writable,
+  publishable = writable,
   preview,
   actorNames = {},
 }: {
@@ -55,6 +56,7 @@ export function HeroEditorForm({
   onSave: (input: HeroSlideInput) => Promise<HeroSlideDto>;
   resolveImage: (reference: string) => Promise<HeroImage>;
   writable: boolean;
+  publishable?: boolean;
   preview?: (draft: HeroDraft) => ReactNode;
   actorNames?: Record<string, string>;
 }) {
@@ -98,7 +100,8 @@ export function HeroEditorForm({
   }, [signature, resolveImage]);
   const pending = refs.some((ref) => !media[ref]),
     desktop = media[values.imageDesktop],
-    locked = !writable || blocked || busy;
+    locked = !writable || blocked || busy,
+    saveLocked = blocked || busy || (!writable && !publishable);
   const utcDate = (value: string, key: "publishAt" | "expireAt") =>
     !value
       ? null
@@ -140,12 +143,21 @@ export function HeroEditorForm({
     };
   }
   const submit = handleSubmit(async (current) => {
-    if (saving.current || locked || pending) return;
+    if (saving.current || saveLocked || pending) return;
     setSaved(false);
     const result = heroSlideInputSchema.safeParse({
       ...current,
-      publishAt: utcDate(current.publishAt, "publishAt"),
-      expireAt: utcDate(current.expireAt, "expireAt"),
+      ...(!writable
+        ? Object.fromEntries(
+            Object.keys(heroSlideInputSchema.shape).map((key) => [
+              key,
+              initial[key as keyof HeroSlideInput],
+            ]),
+          )
+        : {}),
+      active: publishable ? current.active : initial.active,
+      publishAt: publishable ? utcDate(current.publishAt, "publishAt") : initial.publishAt,
+      expireAt: publishable ? utcDate(current.expireAt, "expireAt") : initial.expireAt,
     });
     if (!result.success || !desktop) {
       setError("Kiểm tra tiêu đề VI, ảnh desktop, CTA, ngày xuất bản và các giá trị hợp lệ.");
@@ -212,7 +224,7 @@ export function HeroEditorForm({
               <Button
                 type="submit"
                 variant="primary"
-                disabled={locked || pending || Boolean(mediaError)}
+                disabled={saveLocked || pending || Boolean(mediaError)}
                 loading={busy}
               >
                 Lưu trang chiếu
@@ -229,168 +241,179 @@ export function HeroEditorForm({
         {blocked && <Button onClick={() => location.reload()}>Tải lại bản mới</Button>}
         <fieldset
           className="a-compose-stack"
-          disabled={locked}
+          disabled={saveLocked}
           style={{ border: 0, padding: 0, minWidth: 0 }}
         >
-          <Card>
-            <Tabs.Root value={locale} onValueChange={(value) => setLocale(value as "vi" | "en")}>
-              <Tabs.List className="a-actions" aria-label="Ngôn ngữ nội dung">
-                {(["vi", "en"] as const).map((language) => (
-                  <Tabs.Trigger key={language} value={language} asChild>
-                    <Button key={language} variant={locale === language ? "secondary" : "ghost"}>
-                      {language === "vi" ? "Tiếng Việt" : "English"}
-                    </Button>
-                  </Tabs.Trigger>
-                ))}
-              </Tabs.List>
-              <p className="a-compose-hint">
-                Tiếng Việt là nội dung gốc. EN để trống sẽ dùng bản VI. Classic: tiêu đề xuống dòng
-                bằng Enter; bọc cả dòng trong *...* để in nghiêng, màu nhấn. Chỉ Classic diễn giải
-                dấu *; bố cục khác hiển thị tiêu đề thường và không hiện dấu *. Nội dung Classic
-                luôn lấy từ trang chiếu hiệu lực đầu tiên.
-              </p>
-              <Tabs.Content value={locale} className="a-compose-stack">
-                <section className="a-compose-stack">
-                  <h2>Nội dung</h2>
-                  <div className="a-hero-grid">
-                    {textFields.slice(0, 3).map(([base, label]) => contentField(base, label))}
-                  </div>
-                </section>
-                <section className="a-compose-stack">
-                  <h2>Nút CTA</h2>
-                  <div className="a-hero-grid">
-                    {contentField("primaryText", "Nhãn nút chính")}
-                    <label className="a-field">
-                      URL nút chính
-                      <input {...register("primaryUrl")} />
-                    </label>
-                    {contentField("secondaryText", "Nhãn nút phụ")}
-                    <label className="a-field">
-                      URL nút phụ
-                      <input {...register("secondaryUrl")} />
-                    </label>
-                  </div>
-                  <p className="a-compose-hint">
-                    URL dùng chung cho VI/EN. Dùng đường dẫn nội bộ hoặc HTTPS.
-                  </p>
-                </section>
-                <section className="a-compose-stack">
-                  <h2>SEO ảnh</h2>
-                  <div className="a-hero-grid">
-                    {contentField("alt", "Văn bản thay thế")}
-                    {contentField("imageTitle", "Tiêu đề ảnh")}
-                  </div>
-                </section>
-              </Tabs.Content>
-            </Tabs.Root>
-          </Card>
-          <Card>
-            <h2>Ảnh và tiêu điểm</h2>
-            <div className="a-hero-grid a-hero-media-grid">
-              {images.map(([key, label, recommendation]) => (
-                <section key={key} aria-label={"Ảnh " + label} className="a-hero-media-card">
-                  <h3>
-                    Ảnh {label}
-                    {key === "imageDesktop" ? " (bắt buộc)" : ""}
-                  </h3>
-                  <p className="a-compose-hint">
-                    Khuyến nghị {recommendation} · không cắt ảnh tự động.
-                  </p>
-                  <div className="a-hero-thumbnail">
-                    {values[key] && media[values[key]!] ? (
-                      <>
-                        <img
-                          src={media[values[key]!].url}
-                          alt={"Xem ảnh " + label}
-                          style={{ objectPosition: `${values.focalX}% ${values.focalY}%` }}
-                        />
-                        <span
-                          aria-hidden
-                          className="a-hero-focal-marker"
-                          style={{ left: `${values.focalX}%`, top: `${values.focalY}%` }}
-                        />
-                      </>
-                    ) : (
-                      <span>Chưa có ảnh xem trước</span>
-                    )}
-                  </div>
-                  {values[key] && media[values[key]!] && (
-                    <>
-                      <a
-                        href={media[values[key]!].url}
-                        download={
-                          values[key]!.startsWith("/")
-                            ? values[key]!.split("/").pop()
-                            : `hero-${label}.${media[values[key]!].mime.split("/")[1].replace("jpeg", "jpg")}`
-                        }
-                      >
-                        {values[key]!.startsWith("/")
-                          ? values[key]!.split("/").pop()
-                          : `hero-${label}.${media[values[key]!].mime.split("/")[1].replace("jpeg", "jpg")}`}
-                      </a>
-                      <p className="a-compose-hint">
-                        {media[values[key]!].width} × {media[values[key]!].height} ·{" "}
-                        {media[values[key]!].mime}
-                      </p>
-                      {!values[key]!.startsWith("/") && (
-                        <p className="a-compose-hint">Tên tải về; CMS không lưu tên tệp gốc.</p>
-                      )}
-                    </>
-                  )}
-                  {key === "imageDesktop" &&
-                    desktop &&
-                    (desktop.width < 1920 || desktop.height < 900) && (
-                      <p role="status" className="a-hero-warning">
-                        Ảnh desktop nhỏ hơn khuyến nghị 1920×900; vẫn có thể lưu.
-                      </p>
-                    )}
-                  <div className="a-hero-media-actions">
-                    {values[key] && (
-                      <Button
-                        onClick={() =>
-                          setValue(key, key === "imageDesktop" ? "" : null, { shouldDirty: true })
-                        }
-                      >
-                        Bỏ ảnh {label}
+          <fieldset
+            className="a-compose-stack"
+            disabled={locked}
+            style={{ border: 0, padding: 0, minWidth: 0 }}
+          >
+            <Card>
+              <Tabs.Root value={locale} onValueChange={(value) => setLocale(value as "vi" | "en")}>
+                <Tabs.List className="a-actions" aria-label="Ngôn ngữ nội dung">
+                  {(["vi", "en"] as const).map((language) => (
+                    <Tabs.Trigger key={language} value={language} asChild>
+                      <Button key={language} variant={locale === language ? "secondary" : "ghost"}>
+                        {language === "vi" ? "Tiếng Việt" : "English"}
                       </Button>
+                    </Tabs.Trigger>
+                  ))}
+                </Tabs.List>
+                <p className="a-compose-hint">
+                  Tiếng Việt là nội dung gốc. EN để trống sẽ dùng bản VI. Classic: tiêu đề xuống
+                  dòng bằng Enter; bọc cả dòng trong *...* để in nghiêng, màu nhấn. Chỉ Classic diễn
+                  giải dấu *; bố cục khác hiển thị tiêu đề thường và không hiện dấu *. Nội dung
+                  Classic luôn lấy từ trang chiếu hiệu lực đầu tiên.
+                </p>
+                <Tabs.Content value={locale} className="a-compose-stack">
+                  <section className="a-compose-stack">
+                    <h2>Nội dung</h2>
+                    <div className="a-hero-grid">
+                      {textFields.slice(0, 3).map(([base, label]) => contentField(base, label))}
+                    </div>
+                  </section>
+                  <section className="a-compose-stack">
+                    <h2>Nút CTA</h2>
+                    <div className="a-hero-grid">
+                      {contentField("primaryText", "Nhãn nút chính")}
+                      <label className="a-field">
+                        URL nút chính
+                        <input {...register("primaryUrl")} />
+                      </label>
+                      {contentField("secondaryText", "Nhãn nút phụ")}
+                      <label className="a-field">
+                        URL nút phụ
+                        <input {...register("secondaryUrl")} />
+                      </label>
+                    </div>
+                    <p className="a-compose-hint">
+                      URL dùng chung cho VI/EN. Dùng đường dẫn nội bộ hoặc HTTPS.
+                    </p>
+                  </section>
+                  <section className="a-compose-stack">
+                    <h2>SEO ảnh</h2>
+                    <div className="a-hero-grid">
+                      {contentField("alt", "Văn bản thay thế")}
+                      {contentField("imageTitle", "Tiêu đề ảnh")}
+                    </div>
+                  </section>
+                </Tabs.Content>
+              </Tabs.Root>
+            </Card>
+            <Card>
+              <h2>Ảnh và tiêu điểm</h2>
+              <div className="a-hero-grid a-hero-media-grid">
+                {images.map(([key, label, recommendation]) => (
+                  <section key={key} aria-label={"Ảnh " + label} className="a-hero-media-card">
+                    <h3>
+                      Ảnh {label}
+                      {key === "imageDesktop" ? " (bắt buộc)" : ""}
+                    </h3>
+                    <p className="a-compose-hint">
+                      Khuyến nghị {recommendation} · không cắt ảnh tự động.
+                    </p>
+                    <div className="a-hero-thumbnail">
+                      {values[key] && media[values[key]!] ? (
+                        <>
+                          <img
+                            src={media[values[key]!].url}
+                            alt={"Xem ảnh " + label}
+                            style={{ objectPosition: `${values.focalX}% ${values.focalY}%` }}
+                          />
+                          <span
+                            aria-hidden
+                            className="a-hero-focal-marker"
+                            style={{ left: `${values.focalX}%`, top: `${values.focalY}%` }}
+                          />
+                        </>
+                      ) : (
+                        <span>Chưa có ảnh xem trước</span>
+                      )}
+                    </div>
+                    {values[key] && media[values[key]!] && (
+                      <>
+                        <a
+                          href={media[values[key]!].url}
+                          download={
+                            values[key]!.startsWith("/")
+                              ? values[key]!.split("/").pop()
+                              : `hero-${label}.${media[values[key]!].mime.split("/")[1].replace("jpeg", "jpg")}`
+                          }
+                        >
+                          {values[key]!.startsWith("/")
+                            ? values[key]!.split("/").pop()
+                            : `hero-${label}.${media[values[key]!].mime.split("/")[1].replace("jpeg", "jpg")}`}
+                        </a>
+                        <p className="a-compose-hint">
+                          {media[values[key]!].width} × {media[values[key]!].height} ·{" "}
+                          {media[values[key]!].mime}
+                        </p>
+                        {!values[key]!.startsWith("/") && (
+                          <p className="a-compose-hint">Tên tải về; CMS không lưu tên tệp gốc.</p>
+                        )}
+                      </>
                     )}
-                    <MediaPicker
-                      serverOnly
-                      scope="homepage"
-                      max={1}
-                      showSelection={false}
-                      value={values[key] ? [values[key]!] : []}
-                      onChange={(ids) =>
-                        setValue(key, ids[0] ?? (key === "imageDesktop" ? "" : null), {
-                          shouldDirty: true,
-                        })
-                      }
+                    {key === "imageDesktop" &&
+                      desktop &&
+                      (desktop.width < 1920 || desktop.height < 900) && (
+                        <p role="status" className="a-hero-warning">
+                          Ảnh desktop nhỏ hơn khuyến nghị 1920×900; vẫn có thể lưu.
+                        </p>
+                      )}
+                    <div className="a-hero-media-actions">
+                      {values[key] && (
+                        <Button
+                          onClick={() =>
+                            setValue(key, key === "imageDesktop" ? "" : null, { shouldDirty: true })
+                          }
+                        >
+                          Bỏ ảnh {label}
+                        </Button>
+                      )}
+                      <MediaPicker
+                        serverOnly
+                        scope="hero"
+                        max={1}
+                        showSelection={false}
+                        value={values[key] ? [values[key]!] : []}
+                        onChange={(ids) =>
+                          setValue(key, ids[0] ?? (key === "imageDesktop" ? "" : null), {
+                            shouldDirty: true,
+                          })
+                        }
+                      />
+                    </div>
+                  </section>
+                ))}
+              </div>
+              {mediaError && <p role="alert">{mediaError}</p>}
+              {pending && !mediaError && <p>Đang đọc kích thước ảnh…</p>}
+              <p className="a-compose-hint">
+                Điểm xanh là tiêu điểm của ảnh. 0–100% theo chiều ngang / dọc.
+              </p>
+              <div className="a-hero-grid">
+                {(["X", "Y"] as const).map((axis) => (
+                  <label key={axis} className="a-field">
+                    Tiêu điểm {axis}
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      {...register(`focal${axis}`, { valueAsNumber: true })}
                     />
-                  </div>
-                </section>
-              ))}
-            </div>
-            {mediaError && <p role="alert">{mediaError}</p>}
-            {pending && !mediaError && <p>Đang đọc kích thước ảnh…</p>}
-            <p className="a-compose-hint">
-              Điểm xanh là tiêu điểm của ảnh. 0–100% theo chiều ngang / dọc.
-            </p>
-            <div className="a-hero-grid">
-              {(["X", "Y"] as const).map((axis) => (
-                <label key={axis} className="a-field">
-                  Tiêu điểm {axis}
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    {...register(`focal${axis}`, { valueAsNumber: true })}
-                  />
-                </label>
-              ))}
-            </div>
-          </Card>
+                  </label>
+                ))}
+              </div>
+            </Card>
+          </fieldset>
           <Card>
             <h2>Xuất bản</h2>
+            {!publishable && (
+              <p className="a-compose-hint">
+                Cần quyền Xuất bản để đổi trạng thái hoặc lịch xuất bản.
+              </p>
+            )}
             <label className="a-hero-switch-row">
               <span>Đang hoạt động</span>
               <input
@@ -398,21 +421,32 @@ export function HeroEditorForm({
                 role="switch"
                 className="a-hero-switch"
                 {...register("active")}
+                disabled={!publishable || saveLocked}
               />
             </label>
             <p className="a-compose-hint">Thứ tự trang chiếu được quản lý tại danh sách Hero.</p>
             <label className="a-field">
               Mã theo dõi
-              <input {...register("trackingKey")} />
+              <input {...register("trackingKey")} disabled={locked} />
             </label>
             <div className="a-hero-grid">
               <label className="a-field">
                 Bắt đầu xuất bản
-                <input type="datetime-local" lang="vi" {...register("publishAt")} />
+                <input
+                  type="datetime-local"
+                  lang="vi"
+                  {...register("publishAt")}
+                  disabled={!publishable || saveLocked}
+                />
               </label>
               <label className="a-field">
                 Hết hạn
-                <input type="datetime-local" lang="vi" {...register("expireAt")} />
+                <input
+                  type="datetime-local"
+                  lang="vi"
+                  {...register("expireAt")}
+                  disabled={!publishable || saveLocked}
+                />
               </label>
             </div>
             <p className="a-compose-hint">
@@ -471,8 +505,8 @@ export function HeroSlideEditor({ id }: { id?: string }) {
     [row, setRow] = useState<HeroSlideDto>(),
     [error, setError] = useState(""),
     [ready, setReady] = useState(!id);
-  const readable = can(session, "homepage", "view"),
-    writable = can(session, "homepage", id || row ? "update" : "create");
+  const readable = can(session, "hero", "view"),
+    writable = can(session, "hero", id || row ? "update" : "create");
   useEffect(() => {
     let live = true;
     if (!client || !readable || !id) return;
@@ -511,6 +545,7 @@ export function HeroSlideEditor({ id }: { id?: string }) {
         session?.kind === "http" ? { [session.userId]: session.principal.displayName } : undefined
       }
       writable={writable}
+      publishable={can(session, "hero", "publish")}
       resolveImage={resolve}
       preview={(draft) => (
         <>

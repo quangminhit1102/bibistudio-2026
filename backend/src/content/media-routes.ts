@@ -27,11 +27,11 @@ const requireAnyPermission =
 const requireMediaCreate = requireAnyPermission(
   "product.create",
   "post.create",
-  "homepage.create",
-  "homepage.update",
+  "hero.create",
+  "hero.update",
 );
 // The list reveals ids of images attached to drafts, so it is never public.
-const requireMediaList = requireAnyPermission("product.view", "post.view", "homepage.view");
+const requireMediaList = requireAnyPermission("product.view", "post.view", "hero.view");
 
 export function mediaRoutes(
   store: MediaStore,

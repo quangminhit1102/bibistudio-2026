@@ -42,11 +42,13 @@ export function HeroSettingsForm({
   block,
   slides,
   writable,
+  publishable = true,
   onSave,
 }: {
   block: PageBlockDto;
   slides: PublicHeroSlide[];
   writable: boolean;
+  publishable?: boolean;
   onSave: (
     input: { enabled: boolean; settings: HeroSettings; position: number },
     revision: number,
@@ -193,10 +195,14 @@ export function HeroSettingsForm({
               role="switch"
               className="a-hero-switch"
               aria-label="Bật Hero Slider"
+              disabled={!publishable}
               checked={enabled}
               onChange={(event) => setEnabled(event.target.checked)}
             />
           </label>
+          {!publishable && (
+            <p className="a-compose-hint">Cần quyền Xuất bản để bật hoặc tắt Hero Slider.</p>
+          )}
           <label className="a-field">
             Khoảng chuyển (ms)
             <input
@@ -306,7 +312,7 @@ export function HeroLayoutSettings() {
     [data, setData] = useState<{ block: PageBlockDto; slides: PublicHeroSlide[] }>(),
     [error, setError] = useState(""),
     [warning, setWarning] = useState("");
-  const readable = can(session, "homepage", "view");
+  const readable = can(session, "hero", "view") && can(session, "hero", "design");
   useEffect(() => {
     let live = true;
     if (client && http && readable)
@@ -379,7 +385,8 @@ export function HeroLayoutSettings() {
       <HeroSettingsForm
         key={session?.userId}
         {...data}
-        writable={can(session, "homepage", "update")}
+        writable={can(session, "hero", "design")}
+        publishable={can(session, "hero", "publish")}
         onSave={save}
       />
     </>

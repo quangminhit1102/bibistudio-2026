@@ -33,13 +33,23 @@ export const resources: Resource[] = [
   "sales",
   "content",
   "homepage",
+  "hero",
   "accounts",
   "audit",
   "notifications",
   "settings",
   "components",
 ];
-export const actions: Action[] = ["view", "create", "update", "delete", "export", "settings"];
+export const actions: Action[] = [
+  "view",
+  "create",
+  "update",
+  "design",
+  "publish",
+  "delete",
+  "export",
+  "settings",
+];
 const serverResource: Record<Resource, string> = {
   dashboard: "dashboard",
   analytics: "customer_access",
@@ -48,6 +58,7 @@ const serverResource: Record<Resource, string> = {
   sales: "sales_slip",
   content: "post",
   homepage: "homepage",
+  hero: "hero",
   accounts: "account",
   audit: "audit",
   notifications: "notification",

@@ -178,7 +178,7 @@ function receiveDraft(locale: "vi" | "en") {
   state.session = {
     kind: "http",
     userId: "u",
-    principal: { fullAccess: false, permissions: ["homepage.view"] },
+    principal: { fullAccess: false, permissions: ["hero.view"] },
   };
   render(<HeroPreviewRoute />);
   fireEvent(

@@ -9,7 +9,10 @@ import express from "express";
 import { homepageRoutes } from "../dist/homepage/routes.js";
 import { createHomepageService } from "../dist/homepage/service.js";
 import generatedHero from "../dist/content/homepage-hero.generated.js";
-import { HOME_HERO_BLOCK_ID as blockId } from "../dist/homepage/definitions.js";
+import {
+  HOME_HERO_BLOCK_ID as blockId,
+  heroSlideInputSchema,
+} from "../dist/homepage/definitions.js";
 
 export async function homepageFixture(t) {
   const f = await createAuthFixture(t, { visitorHistory: false });
@@ -31,7 +34,7 @@ export async function homepageFixture(t) {
   const user = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
   await f.pool.query("INSERT INTO roles(id,name) VALUES ('hero-editor','Hero only')");
   await f.pool.query(
-    "INSERT INTO role_permissions(role_id,permission_id) SELECT 'hero-editor',code FROM permissions WHERE code LIKE 'homepage.%'",
+    "INSERT INTO role_permissions(role_id,permission_id) SELECT 'hero-editor',code FROM permissions WHERE code LIKE 'hero.%'",
   );
   await f.pool.execute("INSERT INTO user_roles(user_id,role_id) VALUES (?,'hero-editor')", [
     user.profile.id,
@@ -57,6 +60,245 @@ export const heroInput = (extra = {}) => ({
   title: "Trang chủ",
   imageDesktop: "/catalogue/banner.webp",
   ...extra,
+});
+
+test("full editor payloads authorize actual differences, including no-op saves in both permission directions", async (t) => {
+  const f = await homepageFixture(t);
+  let row = (
+    await f.request(
+      "/hero-slides",
+      "POST",
+      heroInput({ publishAt: "2030-01-01T00:00:00Z" }),
+      f.admin.accessToken,
+    )
+  ).body;
+  const grant = async (action) => {
+    await f.pool.query("DELETE FROM role_permissions WHERE role_id='hero-editor'");
+    for (const code of ["hero.view", ...(action ? ["hero." + action] : [])])
+      await f.pool.execute(
+        "INSERT INTO role_permissions(role_id,permission_id) VALUES ('hero-editor',?)",
+        [code],
+      );
+  };
+  const payload = () => ({
+    ...Object.fromEntries(Object.keys(heroSlideInputSchema.shape).map((key) => [key, row[key]])),
+    publishAt: "2030-01-01T00:00:00Z",
+    revision: row.revision,
+  });
+  for (const action of ["publish", "update"]) {
+    await grant(action);
+    const noop = await f.request(`/hero-slides/${row.id}`, "PUT", payload());
+    assert.equal(noop.status, 200, JSON.stringify(noop.body));
+    row = noop.body;
+    const denied = await f.request(`/hero-slides/${row.id}`, "PUT", {
+      ...payload(),
+      ...(action === "publish" ? { title: "Unauthorized content" } : { active: !row.active }),
+    });
+    assert.equal(denied.status, 403);
+    const own = await f.request(`/hero-slides/${row.id}`, "PUT", {
+      ...payload(),
+      ...(action === "publish" ? { active: !row.active } : { title: "Changed content" }),
+    });
+    assert.equal(own.status, 200, JSON.stringify(own.body));
+    row = own.body;
+  }
+  await grant(null);
+  assert.equal((await f.request(`/hero-slides/${row.id}`, "PUT", payload())).status, 403);
+});
+
+test("hero route/action matrix separates content, design and publication and rechecks stale principals", async (t) => {
+  const f = await homepageFixture(t);
+  const grant = async (actions) => {
+    await f.pool.query("DELETE FROM role_permissions WHERE role_id='hero-editor'");
+    for (const action of actions)
+      await f.pool.execute(
+        "INSERT INTO role_permissions(role_id,permission_id) VALUES ('hero-editor',?)",
+        ["hero." + action],
+      );
+  };
+  const definitions = [
+    ["list", ["view"], "GET", () => `/hero-slides?blockId=${blockId}`],
+    ["get", ["view"], "GET", (row) => `/hero-slides/${row.id}`],
+    ["block", ["view"], "GET", () => `/homepage/blocks/${blockId}`],
+    ["import status", ["view"], "GET", () => `/homepage/blocks/${blockId}/default-import`],
+    ["create draft", ["view", "create"], "POST", () => "/hero-slides", () => heroInput()],
+    [
+      "create active",
+      ["view", "create", "publish"],
+      "POST",
+      () => "/hero-slides",
+      () => heroInput({ active: true }),
+    ],
+    [
+      "duplicate",
+      ["view", "create"],
+      "POST",
+      (row) => `/hero-slides/${row.id}/duplicate`,
+      (row) => ({ revision: row.revision }),
+    ],
+    [
+      "content",
+      ["view", "update"],
+      "PUT",
+      (row) => `/hero-slides/${row.id}`,
+      (row) => ({
+        revision: row.revision,
+        title: "New content",
+        active: row.active,
+        publishAt: row.publishAt,
+        expireAt: row.expireAt,
+      }),
+    ],
+    [
+      "active",
+      ["view", "publish"],
+      "PUT",
+      (row) => `/hero-slides/${row.id}`,
+      (row) => ({ revision: row.revision, active: true }),
+    ],
+    [
+      "schedule",
+      ["view", "publish"],
+      "PUT",
+      (row) => `/hero-slides/${row.id}`,
+      (row) => ({ revision: row.revision, publishAt: "2030-01-01T00:00:00Z" }),
+    ],
+    [
+      "expiry",
+      ["view", "publish"],
+      "PUT",
+      (row) => `/hero-slides/${row.id}`,
+      (row) => ({ revision: row.revision, expireAt: "2031-01-01T00:00:00Z" }),
+    ],
+    [
+      "mixed content/publication",
+      ["view", "update", "publish"],
+      "PUT",
+      (row) => `/hero-slides/${row.id}`,
+      (row) => ({ revision: row.revision, title: "Changed", active: true }),
+    ],
+    [
+      "archive",
+      ["view", "update"],
+      "POST",
+      (row) => `/hero-slides/${row.id}/archive`,
+      (row) => ({ revision: row.revision }),
+    ],
+    [
+      "restore",
+      ["view", "update"],
+      "POST",
+      (row) => `/hero-slides/${row.id}/restore`,
+      (row) => ({ revision: row.revision }),
+    ],
+    [
+      "design",
+      ["view", "design"],
+      "PUT",
+      () => `/homepage/blocks/${blockId}`,
+      (_row, block) => ({
+        revision: block.revision,
+        enabled: block.enabled,
+        position: block.position,
+        settings: {
+          ...block.settings,
+          effect: block.settings.effect === "zoom" ? "slide" : "zoom",
+        },
+      }),
+    ],
+    [
+      "block publication",
+      ["view", "publish"],
+      "PUT",
+      () => `/homepage/blocks/${blockId}`,
+      (_row, block) => ({
+        revision: block.revision,
+        enabled: !block.enabled,
+        position: block.position,
+        settings: block.settings,
+      }),
+    ],
+    [
+      "reorder",
+      ["view", "update"],
+      "PUT",
+      () => "/hero-slides/reorder",
+      (_row, block, rows) => ({
+        blockId,
+        revision: block.revision,
+        ids: rows.map((row) => row.id).reverse(),
+      }),
+    ],
+    [
+      "bulk publish",
+      ["view", "publish"],
+      "POST",
+      () => "/hero-slides/bulk",
+      (row) => ({ action: "enable", records: [{ id: row.id, revision: row.revision }] }),
+    ],
+    [
+      "delete",
+      ["view", "delete"],
+      "DELETE",
+      (row) => `/hero-slides/${row.id}`,
+      (row) => ({ revision: row.revision }),
+    ],
+  ];
+  for (const [name, required, method, path, body] of definitions) {
+    let row = (await f.request("/hero-slides", "POST", heroInput(), f.admin.accessToken)).body;
+    if (name === "restore")
+      row = (
+        await f.request(
+          `/hero-slides/${row.id}/archive`,
+          "POST",
+          { revision: row.revision },
+          f.admin.accessToken,
+        )
+      ).body;
+    const block = (
+      await f.request(`/homepage/blocks/${blockId}`, "GET", undefined, f.admin.accessToken)
+    ).body;
+    const rows = (
+      await f.request(
+        `/hero-slides?blockId=${blockId}&pageSize=200`,
+        "GET",
+        undefined,
+        f.admin.accessToken,
+      )
+    ).body.items;
+    for (const missing of required) {
+      await grant(required.filter((action) => action !== missing));
+      const response = await f.request(path(row), method, body?.(row, block, rows));
+      assert.equal(
+        response.status,
+        403,
+        `${name} without ${missing}: ${JSON.stringify(response.body)}`,
+      );
+    }
+    await grant(required);
+    const response = await f.request(path(row), method, body?.(row, block, rows));
+    assert.equal(
+      response.status,
+      method === "POST" && ["create draft", "create active", "duplicate"].includes(name)
+        ? 201
+        : 200,
+      `${name}: ${JSON.stringify(response.body)}`,
+    );
+  }
+  await grant(["view", "create", "publish"]);
+  const row = (await f.request("/hero-slides", "POST", heroInput())).body;
+  const actor = await f.auth.authenticate(f.user.accessToken);
+  const service = createHomepageService({ pool: f.pool, clock: f.clock });
+  await grant(["view", "update"]);
+  await assert.rejects(service.updateSlide(row.id, { active: true }, row.revision, actor), {
+    status: 403,
+  });
+  await service.updateSlide(row.id, { title: "Content only" }, row.revision, actor);
+  await grant(["view", "create"]);
+  assert.equal(
+    (await f.request(`/homepage/blocks/${blockId}/default-import`, "POST", {})).status,
+    403,
+  );
 });
 
 test("default import configures an existing empty block, audits, conflicts on any slides and permits explicit re-import", async (t) => {
@@ -129,7 +371,7 @@ test("default import enforces permissions, browser guards and a fixed payload", 
     403,
   );
   assert.equal((await f.request(endpoint, "POST", { settings: { layout: "split" } })).status, 400);
-  for (const permission of ["homepage.create", "homepage.update", "homepage.view"]) {
+  for (const permission of ["hero.create", "hero.publish", "hero.view"]) {
     await f.pool.execute(
       "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id=?",
       [permission],
@@ -423,14 +665,14 @@ test("all homepage routes authenticate and gate permissions, including action-sp
   for (const [path, method, body] of routes)
     assert.equal((await f.request(path, method, body)).status, 403, path + method);
   await f.pool.query(
-    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-editor','homepage.create')",
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-editor','hero.create')",
   );
   assert.equal(
     (await f.request("/hero-slides/" + row.id + "/duplicate", "POST", { revision: 1 })).status,
     403,
   );
   await f.pool.query(
-    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-editor','homepage.update')",
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES('hero-editor','hero.update')",
   );
   assert.equal(
     (
@@ -448,7 +690,7 @@ test("all homepage routes authenticate and gate permissions, including action-sp
         records: [{ id: row.id, revision: 1 }],
       })
     ).status,
-    200,
+    403,
   );
 });
 
@@ -498,7 +740,7 @@ test("write-only actors cannot obtain draft DTOs or mutate through read-returnin
     "SELECT id,title,position,revision,archived_at FROM hero_slides ORDER BY id",
   );
   await f.pool.query(
-    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id='homepage.view'",
+    "DELETE FROM role_permissions WHERE role_id='hero-editor' AND permission_id='hero.view'",
   );
   for (const [path, method, body] of [
     [`/hero-slides/${row.id}`, "PUT", { revision: row.revision, active: true }],
@@ -520,8 +762,7 @@ test("write-only actors cannot obtain draft DTOs or mutate through read-returnin
     action: "enable",
     records: [{ id: row.id, revision: row.revision }],
   });
-  assert.equal(bulk.body.updated, 0);
-  assert.equal(bulk.body.failures[0].status, 403);
+  assert.equal(bulk.status, 403);
   const [after] = await f.pool.query(
     "SELECT id,title,position,revision,archived_at FROM hero_slides ORDER BY id",
   );
