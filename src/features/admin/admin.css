@@ -2867,6 +2867,63 @@
 }
 
 /* Account and permission forms share the admin spacing and touch targets. */
+.admin-root .a-password-rules {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  background: var(--a-surface);
+  color: var(--a-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.admin-root .a-password-rules-status {
+  margin-bottom: 10px;
+  color: var(--a-text);
+  font-weight: 500;
+}
+.admin-root .a-password-rules ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-root .a-password-rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.admin-root .a-password-rules li > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.admin-root .a-password-rules li[data-state="met"] {
+  color: var(--a-green);
+}
+.admin-root .a-password-rules li[data-state="unmet"] {
+  color: var(--a-red);
+}
+.admin-root .a-password-rule-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.admin-root .a-password-hint {
+  margin-top: 12px;
+  color: var(--a-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 640px) {
+  .admin-root .a-password-rules ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .admin-root .a-account-form .a-form-section {
   border: 0;
   padding: 0;

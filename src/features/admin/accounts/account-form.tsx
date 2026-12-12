@@ -1,9 +1,10 @@
 import { passwordRequirements } from "./password-requirements";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { AccountDto, RoleOptionDto } from "../../../../backend/src/http/contracts";
 import type { AccountDraft } from "./http-api";
 import { Button, Field } from "../shared/ui/primitives";
 import { LockKeyhole } from "lucide-react";
+import { PasswordRules } from "./password-rules";
 
 export function AccountForm({
   initial,
@@ -36,6 +37,8 @@ export function AccountForm({
   const [baseline, setBaseline] = useState(() => JSON.stringify({ values, roleIds }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const rulesId = useId();
+  const [submitted, setSubmitted] = useState(false);
   const dirty = !readOnly && JSON.stringify({ values, roleIds }) !== baseline;
   useEffect(() => {
     if (!initial || initial.revision <= revision || dirty || busy) return;
@@ -51,6 +54,7 @@ export function AccountForm({
     setRevision(initial.revision);
     setBaseline(JSON.stringify({ values: next, roleIds: initial.roleIds }));
     setError("");
+    setSubmitted(false);
   }, [initial, revision, dirty, busy]);
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -59,9 +63,11 @@ export function AccountForm({
     <form
       className="a-account-form"
       data-readonly={readOnly}
+      onInvalid={() => setSubmitted(true)}
       onSubmit={async (event) => {
         event.preventDefault();
         if (readOnly || busy || (initial && !dirty)) return;
+        setSubmitted(true);
         if (
           (!initial && !values.password) ||
           (values.password &&
@@ -103,6 +109,7 @@ export function AccountForm({
           setRevision(saved.revision);
           setRoleIds(saved.roleIds);
           setBaseline(JSON.stringify({ values: next, roleIds: saved.roleIds }));
+          setSubmitted(false);
         } catch (cause) {
           setError(cause instanceof Error ? cause.message : "Không thể lưu tài khoản");
         } finally {
@@ -163,6 +170,7 @@ export function AccountForm({
               <input
                 type="password"
                 autoComplete="new-password"
+                aria-describedby={rulesId}
                 value={values.password}
                 required={!initial}
                 onChange={(event) => setValues({ ...values, password: event.target.value })}
@@ -170,6 +178,14 @@ export function AccountForm({
             </Field>
           )}
         </div>
+        {!readOnly && (
+          <PasswordRules
+            id={rulesId}
+            value={values.password}
+            username={values.username}
+            submitted={submitted && (!initial || !!values.password)}
+          />
+        )}
         {!initial && roles.length > 0 && (
           <fieldset className="a-form-section">
             <legend>Vai trò</legend>
@@ -225,7 +241,9 @@ export function AccountForm({
               {initial ? "Lưu thông tin" : "Tạo tài khoản"}
             </Button>
           )}
-          {!readOnly && initial && !dirty && <span className="a-muted">Chưa có thay đổi</span>}
+          {!readOnly && initial && !dirty && (
+            <span className="a-password-hint">Chưa có thay đổi</span>
+          )}
           {onCancel && (
             <Button type="button" disabled={busy} onClick={onCancel}>
               {readOnly ? "Quay lại" : "Hủy"}
