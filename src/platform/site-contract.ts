@@ -260,6 +260,7 @@ export const foundationMessageKeys = [
   "nav.contact",
   "header.productTypes",
   "header.viewAll",
+  "header.comingSoon",
   "header.openMenu",
   "header.closeMenu",
   "header.home",

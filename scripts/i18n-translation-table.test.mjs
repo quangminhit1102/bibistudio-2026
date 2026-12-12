@@ -144,7 +144,13 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
     dictionary.filter((row) => row.key.startsWith("hero.")).map((row) => row.key),
     heroKeys,
   );
-  assert.equal(rows.length, 1029 + heroKeys.length);
+  assert.equal(rows.length, 1030 + heroKeys.length);
+  assert.ok(
+    dictionary.some(
+      (row) =>
+        row.key === "header.comingSoon" && row.vi === "Sắp ra mắt" && row.en === "Coming soon",
+    ),
+  );
   assert.ok(
     rows.some(
       (row) =>

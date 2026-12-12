@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, FormProvider, useForm } from "react-hook-form";
 import { ArrowLeft, Eye, Save } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { Button, Card, PageTitle, Skeleton } from "../ui/primitives";
+import { Button, Card, Field, PageTitle, Skeleton } from "../ui/primitives";
 import { EditorFields } from "./editor-fields";
 import { normalizeSearch } from "../lib/text";
 import { postConfig } from "../../content/config";
@@ -196,7 +196,10 @@ export default function ComposeForm({
                   onClick={() =>
                     setPreview({
                       kind,
-                      record: structuredClone(methods.getValues()),
+                      record: structuredClone({
+                        ...methods.getValues(),
+                        ...(post ? { authorLabel: initial.authorLabel } : {}),
+                      }),
                       ...(post ? { contentLocale } : {}),
                     })
                   }
@@ -273,6 +276,11 @@ export default function ComposeForm({
                 <Card>
                   <h2>{post ? "Thông tin bài viết" : "Phân loại & hiển thị"}</h2>
                   <div className="a-compose-fields">
+                    {post && (
+                      <Field label="Tác giả">
+                        <input readOnly value={String(initial.authorLabel || "Tài khoản đã xóa")} />
+                      </Field>
+                    )}
                     {fields(
                       post
                         ? ["status", "categoryId", "publishAt", "readTime"]

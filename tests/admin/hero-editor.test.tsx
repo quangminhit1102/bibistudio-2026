@@ -35,6 +35,22 @@ const resolve = vi.fn(async (url: string) => ({
 }));
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+it("shows server-resolved names for other editors and deleted accounts", async () => {
+  render(
+    <HeroEditorForm
+      initial={{
+        ...initial(),
+        createdByLabel: "Người tạo khác",
+        updatedByLabel: "Tài khoản đã xóa",
+      }}
+      onSave={vi.fn()}
+      resolveImage={resolve}
+      writable
+    />,
+  );
+  expect(await screen.findByText("Người tạo khác")).toBeInTheDocument();
+  expect(screen.getByText("Tài khoản đã xóa")).toBeInTheDocument();
+});
 it("design-only staff can add a badge and save it without editing bound copy", async () => {
   const save = vi.fn(async (input) => ({ ...initial(), ...input }));
   render(

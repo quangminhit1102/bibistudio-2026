@@ -319,6 +319,10 @@ it("renders thumbnails, title, status, schedules, order and actions, with six se
   expect(screen.getAllByText("Chưa đặt").length).toBe(2);
   expect(screen.getByRole("spinbutton", { name: "Vị trí Trang 1" })).toHaveValue(1);
   const filter = screen.getByRole("combobox", { name: "Trạng thái" });
+  expect(filter.closest(".a-toolbar")).toHaveClass("a-filter-toolbar");
+  expect(screen.getByRole("button", { name: "Tải lại", exact: true }).parentElement).toBe(
+    filter.closest(".a-toolbar"),
+  );
   expect(within(filter).getAllByRole("option")).toHaveLength(6);
   for (const status of ["active", "inactive", "scheduled", "expired", "archived", "all"]) {
     fireEvent.change(filter, { target: { value: status } });

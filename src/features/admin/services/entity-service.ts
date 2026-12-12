@@ -21,6 +21,37 @@ export function createEntityService<K extends EntityKey>(
   resource: Resource = resourceForEntity(entity),
 ): EntityService<K> {
   const generation = store.generation;
+  const writableInput = (input: Partial<CreateInput<K>>) => {
+    const values = { ...input } as Record<string, unknown>;
+    if (entity === "posts") delete values.authorLabel;
+    return values;
+  };
+  const labelAccounts = async (
+    rows: AdminModels[K][],
+    source: Pick<AdminStore, "list"> = store,
+  ): Promise<AdminModels[K][]> => {
+    if (!rows.length || (entity !== "posts" && entity !== "audit")) return rows;
+    const names = new Map(
+      (await source.list("users")).map((user) => [
+        user.id,
+        user.name.trim() || user.username?.trim() || "Tài khoản đã xóa",
+      ]),
+    );
+    return rows.map((row) =>
+      entity === "posts"
+        ? {
+            ...row,
+            authorLabel:
+              names.get((row as AdminModels["posts"]).authorId ?? "") ?? "Tài khoản đã xóa",
+          }
+        : {
+            ...row,
+            actorLabel: (row as AdminModels["audit"]).actor
+              ? (names.get((row as AdminModels["audit"]).actor) ?? "Tài khoản đã xóa")
+              : "—",
+          },
+    );
+  };
   const authorize = async (action: Action) => {
     if (store.generation !== generation)
       throw new ServiceError("aborted", "Phiên thao tác đã thay đổi. Tải lại trước khi tiếp tục.");
@@ -89,6 +120,7 @@ export function createEntityService<K extends EntityKey>(
       await authorize("view");
       assertNotAborted(input.signal);
       let rows = await store.list(entity);
+      if (entity === "audit") rows = await labelAccounts(rows);
       if (entity === "notificationReads")
         rows = rows.filter(
           (row) => (row as AdminModels["notificationReads"]).userId === session()?.userId,
@@ -145,7 +177,13 @@ export function createEntityService<K extends EntityKey>(
         total = rows.length,
         page = Math.max(1, Math.min(Math.ceil(total / pageSize) || 1, input.page));
       assertNotAborted(input.signal);
-      return { items: rows.slice((page - 1) * pageSize, page * pageSize), total, page, pageSize };
+      const items = rows.slice((page - 1) * pageSize, page * pageSize);
+      return {
+        items: entity === "audit" ? items : await labelAccounts(items),
+        total,
+        page,
+        pageSize,
+      };
     },
     async get(id, signal) {
       await authorize("view");
@@ -157,7 +195,7 @@ export function createEntityService<K extends EntityKey>(
         (row as AdminModels["notificationReads"]).userId !== session()?.userId
       )
         throw new ServiceError("forbidden", "Không được xem trạng thái đọc của tài khoản khác.");
-      return row;
+      return (await labelAccounts([row]))[0];
     },
     async create(input) {
       if (entity === "users" && "avatar" in input)
@@ -185,7 +223,7 @@ export function createEntityService<K extends EntityKey>(
       return store.transaction(entityKeys, async (tx) => {
         const now = new Date().toISOString();
         const row = {
-          ...input,
+          ...writableInput(input),
           id: crypto.randomUUID(),
           createdAt: now,
           updatedAt: now,
@@ -199,7 +237,7 @@ export function createEntityService<K extends EntityKey>(
           throw new ServiceError("validation", "Sản phẩm mới không được kế thừa lượng giữ hàng.");
         await tx.put(entity, row);
         await audit(tx, "create", row.id, null, row);
-        return row;
+        return (await labelAccounts([row], tx))[0];
       });
     },
     async update(id, input, revision) {
@@ -240,7 +278,7 @@ export function createEntityService<K extends EntityKey>(
           );
         const row = {
           ...before,
-          ...input,
+          ...writableInput(input),
           id,
           createdAt: before.createdAt,
           updatedAt: new Date().toISOString(),
@@ -267,7 +305,7 @@ export function createEntityService<K extends EntityKey>(
           });
         }
         await audit(tx, "update", id, before, row);
-        return row;
+        return (await labelAccounts([row], tx))[0];
       });
     },
     async remove(id, revision) {

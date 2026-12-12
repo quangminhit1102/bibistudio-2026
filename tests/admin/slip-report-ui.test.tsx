@@ -103,6 +103,9 @@ it("shares year/customer filters across full totals charts tables and CSV", asyn
       </QueryClientProvider>,
     );
     expect(await screen.findByRole("combobox", { name: "Năm" })).toHaveValue("2027");
+    expect(screen.getByRole("combobox", { name: "Năm" }).closest(".a-toolbar")).toHaveClass(
+      "a-filter-toolbar",
+    );
     await waitFor(() =>
       expect(screen.getByRole("status", { name: "Tổng doanh thu ghi nhận" })).toHaveTextContent(
         /35\.000\s*₫/,
@@ -120,6 +123,12 @@ it("shares year/customer filters across full totals charts tables and CSV", asyn
     );
     expect(screen.getByRole("heading", { name: "Tổng kết sản phẩm" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Chỉ tiêu sản phẩm" })).toHaveValue("quantity");
+    expect(
+      screen.getByRole("combobox", { name: "Chỉ tiêu sản phẩm" }).closest(".a-toolbar"),
+    ).toHaveClass("a-filter-toolbar");
+    expect(
+      screen.getAllByRole("button", { name: "Cột", exact: true })[0].closest(".a-toolbar"),
+    ).not.toHaveClass("a-filter-toolbar");
     await u.selectOptions(screen.getByRole("combobox", { name: "Chỉ tiêu sản phẩm" }), "value");
     expect(screen.getByRole("combobox", { name: "Chỉ tiêu sản phẩm" })).toHaveValue("value");
   } finally {

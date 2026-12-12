@@ -953,3 +953,20 @@ Homepage digest:
 Transport digest:
 `a285a4b04efc21b4f8c8e1aeabe0198ea666df24ebda899ae529280732b8146f`.
 Receipt: `builder/pr3/official-final/` in the same evidence root.
+
+### 2026-12-12 — real-life photo row navigation
+
+The UI-fixes handoff explicitly approves navigation controls on the dark
+“NGOÀI ĐỜI THẬT” photo row only; the separate featured FilmStrip is unchanged.
+`site/tests/fixtures/photo-row-controls.json` deliberately advances the exact
+static homepage markup hash from the Hero-controls approval. The original
+`vn-output.json` and `hero-controls-a.json` remain unchanged. Text nodes, headings,
+links, images and the other two pages still match their existing expectations.
+
+Before/after section captures at 1440 and 390, boundary/reduced-motion receipts,
+and check logs are in `/home/ubuntu/repos/ui-fixes-evidence/`; see its `README.md`.
+These section captures are not a producer-bound whole-home VI pixel approval.
+The whole-document DOM/geometry gate also covers this below-fold row and needs a
+new frozen-producer capture and separate declaration delivery using the process
+above. No historical pixel fixture or comparator exception is changed here, and
+no `VI_PIXEL_DOM_GATE MATCH` is claimed for this implementation.

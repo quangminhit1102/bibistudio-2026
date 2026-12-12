@@ -9,6 +9,7 @@ import { withRbacWrite, lockAuthorizedUsers } from "../authorization/transaction
 import { assertPermission, hasPermission } from "../authorization/permissions";
 import type { PrincipalDto } from "../http/contracts";
 import { writeAudit } from "../audit/repository";
+import { resolveAccountLabels } from "../accounts/repository";
 import { ApiError } from "../http/errors";
 import defaultHero from "../content/homepage-hero.generated";
 import { validateHomepageHero, type SeedHomepageHero } from "./default-hero";
@@ -188,7 +189,18 @@ export function createHomepageService({
     );
     if (!row) throw missing();
     canonical(row.block_id);
-    return slideDto(row);
+    return (await labelSlides(c, [row]))[0];
+  }
+  async function labelSlides(c: PoolConnection, rows: RowDataPacket[]): Promise<HeroSlideDto[]> {
+    const labels = await resolveAccountLabels(
+      c,
+      rows.flatMap((row) => [row.created_by, row.updated_by]),
+    );
+    return rows.map((row) => ({
+      ...slideDto(row),
+      createdByLabel: row.created_by ? labels.get(row.created_by) : "—",
+      updatedByLabel: row.updated_by ? labels.get(row.updated_by) : "—",
+    }));
   }
   async function bump(c: PoolConnection, actor: AuthPrincipal) {
     await c.execute(
@@ -430,7 +442,7 @@ export function createHomepageService({
           ],
         );
         return {
-          items: rows.map(slideDto),
+          items: await labelSlides(c, rows),
           total: Number(count.total),
           page: q.page,
           pageSize: q.pageSize,

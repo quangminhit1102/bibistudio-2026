@@ -501,7 +501,7 @@ export function HeroList({
           Không thể tải trạng thái Hero. <Button onClick={refresh}>Thử lại trạng thái Hero</Button>
         </p>
       )}
-      <div className="a-toolbar">
+      <div className="a-toolbar a-filter-toolbar">
         <label>
           Trạng thái{" "}
           <select

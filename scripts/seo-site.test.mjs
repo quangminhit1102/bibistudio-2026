@@ -82,8 +82,13 @@ test("only foundation and locale descriptors extend the unchanged main f629bf6 s
   });
   assert.deepEqual(localeVariants.vi.staticPages, snapshot.staticPages);
   assert.deepEqual(localePublication.indexableLocales, ["vi", "en"]);
-  const { "blog.inVietnamese": fallbackLabel, ...originalMessages } = snapshot.messages;
+  const {
+    "blog.inVietnamese": fallbackLabel,
+    "header.comingSoon": comingSoon,
+    ...originalMessages
+  } = snapshot.messages;
   assert.equal(fallbackLabel, "Bằng tiếng Việt");
+  assert.equal(comingSoon, "Sắp ra mắt");
   assert.equal(
     JSON.stringify({ ...snapshot, messages: originalMessages }, null, 2) + "\n",
     await readFile("site/tests/fixtures/seo-main.json", "utf8"),

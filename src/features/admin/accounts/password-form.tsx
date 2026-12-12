@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button, Field } from "../shared/ui/primitives";
 import { passwordRequirements } from "./password-requirements";
 import { AdminHttpError } from "@/lib/admin-http";
+import { PasswordRules } from "./password-rules";
 
 const empty = { current: "", next: "", again: "" };
 function refusal({ current, next, again }: typeof empty, username: string): string {
@@ -22,6 +23,8 @@ export function PasswordForm({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const sending = useRef(false);
+  const rulesId = useId();
+  const [submitted, setSubmitted] = useState(false);
   const [visible, setVisible] = useState(false);
   const filled = (requiredChange || !!draft.current) && !!draft.next && !!draft.again;
   const input = (key: keyof typeof empty, autoComplete: string) => (
@@ -29,6 +32,7 @@ export function PasswordForm({
       type={visible ? "text" : "password"}
       value={draft[key]}
       autoComplete={autoComplete}
+      aria-describedby={key === "next" ? rulesId : undefined}
       disabled={busy}
       onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
     />
@@ -38,6 +42,7 @@ export function PasswordForm({
       className="a-account-form"
       onSubmit={async (e) => {
         e.preventDefault();
+        setSubmitted(true);
         if (!filled || sending.current) return;
         const problem = refusal(draft, username);
         setError(problem);
@@ -47,6 +52,7 @@ export function PasswordForm({
         try {
           await onChange(draft.current, draft.next);
           setDraft(empty);
+          setSubmitted(false);
         } catch (cause) {
           const details =
             cause instanceof AdminHttpError && Array.isArray(cause.details) ? cause.details : [];
@@ -75,15 +81,8 @@ export function PasswordForm({
         />{" "}
         Hiện mật khẩu
       </label>
-      <ul aria-label="Yêu cầu mật khẩu" className="a-muted">
-        {passwordRequirements(draft.next, username).map((rule) => (
-          <li key={rule.text}>
-            {draft.next && rule.met ? "✓ " : ""}
-            {rule.text}
-          </li>
-        ))}
-      </ul>
-      <p className="a-muted">
+      <PasswordRules id={rulesId} value={draft.next} username={username} submitted={submitted} />
+      <p className="a-password-hint">
         Tránh mật khẩu phổ biến. Sau khi đổi, bạn cần đăng nhập lại trên mọi thiết bị.
       </p>
       <div className="a-form-footer">

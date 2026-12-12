@@ -27,7 +27,12 @@ function FixtureAuditLogs() {
           header: "Thời gian",
           cell: ({ getValue }) => date(String(getValue())),
         },
-        { accessorKey: "actor", header: "Tài khoản" },
+        {
+          accessorKey: "actorLabel",
+          header: "Tài khoản",
+          enableSorting: false,
+          cell: ({ getValue }) => String(getValue() || "—"),
+        },
         { accessorKey: "resource", header: "Tài nguyên" },
         { accessorKey: "action", header: "Thao tác" },
         { accessorKey: "recordId", header: "Bản ghi", size: 250 },

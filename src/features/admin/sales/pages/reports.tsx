@@ -119,7 +119,7 @@ export default function Reports() {
       ) : choices.error ? (
         <ErrorState error={choices.error} onRetry={() => void choices.refetch()} />
       ) : (
-        <div className="a-toolbar">
+        <div className="a-toolbar a-filter-toolbar">
           <label className="a-field">
             Năm
             <select
@@ -204,7 +204,7 @@ export default function Reports() {
             </section>
             <section className="a-report-section" aria-label="Tổng kết sản phẩm">
               <h2>Tổng kết sản phẩm</h2>
-              <div className="a-toolbar">
+              <div className="a-toolbar a-filter-toolbar">
                 <label className="a-field">
                   Chỉ tiêu biểu đồ
                   <select

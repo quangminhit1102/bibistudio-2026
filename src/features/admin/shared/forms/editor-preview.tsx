@@ -119,7 +119,7 @@ export default function EditorPreview({
                 </div>
                 <h1>{String(title || "Tiêu đề bài viết")}</h1>
                 <p className="a-preview-meta">
-                  {metadata.data?.author?.name ?? site.name}
+                  {String(record.authorLabel || metadata.data?.author?.name || site.name)}
                   {record.publishAt ? ` · ${date(String(record.publishAt))}` : ""}
                 </p>
                 <p className="a-preview-excerpt">{String(excerpt ?? "")}</p>

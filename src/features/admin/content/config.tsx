@@ -115,7 +115,12 @@ export const postConfig: EntityConfig<"posts"> = {
         </Badge>
       ),
     },
-    { accessorKey: "authorId", header: "Tác giả" },
+    {
+      accessorKey: "authorLabel",
+      header: "Tác giả",
+      enableSorting: false,
+      cell: ({ getValue }) => String(getValue() || "Tài khoản đã xóa"),
+    },
     {
       accessorKey: "publishAt",
       header: "Ngày xuất bản",

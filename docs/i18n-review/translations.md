@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `22abd2c78b35181a71bed4994ab85f89e76dd912`. 1036 rows. **Informational — not a merge gate.**
+Source base SHA: `ab5b44d4f272fe15475136e115ee7f55ce88cf7d`. 1037 rows. **Informational — not a merge gate.**
 
 Minh delegated merge authority on 2026-12-03 21:32: “tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”. This table is informational and does not gate merge. Delegation is not a claim of copy review or production approval; ask Minh before deploying.
 
@@ -871,6 +871,7 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | goHome | Go home | Go home | same-as-vi (verify shared name/text) |
 | site/locales/en.json | header.call | Gọi {siteName} | Call {siteName} | translated (unreviewed) |
 | site/locales/en.json | header.closeMenu | Đóng menu | Close menu | translated (unreviewed) |
+| site/locales/en.json | header.comingSoon | Sắp ra mắt | Coming soon | translated (unreviewed) |
 | site/locales/en.json | header.home | {siteName} — Trang chủ | {siteName} — Home | translated (unreviewed) |
 | site/locales/en.json | header.mainNav | Điều hướng chính | Main navigation | translated (unreviewed) |
 | site/locales/en.json | header.mobileNav | Menu di động | Mobile menu | translated (unreviewed) |

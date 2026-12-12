@@ -46,6 +46,7 @@ export interface PermissionDto {
 export interface AuditDto {
   id: string;
   actorId: string | null;
+  actorLabel?: string;
   action: string;
   targetType: string | null;
   targetId: string | null;
