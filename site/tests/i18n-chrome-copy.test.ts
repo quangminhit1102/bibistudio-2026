@@ -17,6 +17,7 @@ const ownedKeys = [
   "header.viewAll",
   "header.openMenu",
   "header.closeMenu",
+  "header.comingSoon",
   "header.home",
   "header.mainNav",
   "header.mobileNav",
@@ -88,9 +89,9 @@ const placeholders = (text: string) =>
   [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 
 describe("shared English chrome copy", () => {
-  it("owns exactly the planned 60 keys without changing the dictionary or plural key structure", () => {
-    expect(ownedKeys).toHaveLength(60);
-    expect(new Set(ownedKeys).size).toBe(60);
+  it("owns exactly the planned 61 keys without changing the dictionary or plural key structure", () => {
+    expect(ownedKeys).toHaveLength(61);
+    expect(new Set(ownedKeys).size).toBe(61);
     expect(Object.keys(en).sort()).toEqual(Object.keys(vi).sort());
     expect(
       Object.keys(en)

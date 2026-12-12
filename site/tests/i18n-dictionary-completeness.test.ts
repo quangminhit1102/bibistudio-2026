@@ -5,7 +5,7 @@ import { site } from "@/platform/site";
 const vi: Record<string, string> = JSON.parse(readFileSync("site/locales/vi.json", "utf8"));
 const groups = [
   {
-    count: 60,
+    count: 61,
     prefixes: [
       "nav",
       "header",
@@ -51,7 +51,7 @@ const placeholders = (value: string) =>
   [...new Set([...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
 
 describe("completed site dictionaries", () => {
-  it("assigns every one of the 253 original keys to exactly one reviewed batch", () => {
+  it("assigns every one of the 254 reviewed keys to exactly one reviewed batch", () => {
     const {
       "blog.inVietnamese": fallbackLabel,
       "hero.previous": previous,
@@ -61,7 +61,7 @@ describe("completed site dictionaries", () => {
       "hero.play": play,
       "hero.carousel": carousel,
       "hero.slideOf": slideOf,
-      ...original
+      ...reviewed
     } = vi;
     expect(fallbackLabel).toBe("Bằng tiếng Việt");
     expect([pause, play]).toEqual(["Tạm dừng", "Phát"]);
@@ -71,8 +71,8 @@ describe("completed site dictionaries", () => {
       "Trang chiếu tiếp theo",
       "Chọn trang chiếu {number}",
     ]);
-    const keys = Object.keys(original);
-    expect(keys).toHaveLength(253);
+    const keys = Object.keys(reviewed);
+    expect(keys).toHaveLength(254);
     const owned = groups.map((group) =>
       keys.filter((key) =>
         group.prefixes.some((prefix) => key === prefix || key.startsWith(prefix + ".")),
