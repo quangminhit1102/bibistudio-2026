@@ -5,6 +5,7 @@ import type { AccountDraft } from "./http-api";
 import { Button, Field } from "../shared/ui/primitives";
 import { LockKeyhole } from "lucide-react";
 import { PasswordRules } from "./password-rules";
+import { isReleaseProbe, protectedAccountMessage } from "./protection";
 
 export function AccountForm({
   initial,
@@ -21,7 +22,7 @@ export function AccountForm({
   onCancel?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const readOnly = requestedReadOnly || Boolean(initial?.isMaster);
+  const readOnly = requestedReadOnly || Boolean(initial?.isMaster) || isReleaseProbe(initial);
   const [values, setValues] = useState(() => ({
     username: initial?.username ?? "",
     displayName: initial?.displayName ?? "",
@@ -214,9 +215,11 @@ export function AccountForm({
           <LockKeyhole size={17} aria-hidden />
           <div>
             <strong>
-              {initial?.isMaster
-                ? "Tài khoản quản trị gốc được bảo vệ"
-                : "Bạn chỉ có quyền xem thông tin tài khoản."}
+              {isReleaseProbe(initial)
+                ? protectedAccountMessage
+                : initial?.isMaster
+                  ? "Tài khoản quản trị gốc được bảo vệ"
+                  : "Bạn chỉ có quyền xem thông tin tài khoản."}
             </strong>
             {initial?.isMaster && (
               <p>Thông tin và phân quyền của tài khoản này không thể thay đổi.</p>

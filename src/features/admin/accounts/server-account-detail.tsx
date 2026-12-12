@@ -18,6 +18,7 @@ import {
   useNotice,
 } from "../shared/ui/primitives";
 import { UnsavedDialog } from "../shared/forms/preference-form";
+import { isReleaseProbe } from "./protection";
 
 function AccountRoles({
   account,
@@ -102,7 +103,8 @@ export function ServerAccountDetail({ id }: { id: string }) {
   if (!account.data)
     return <ErrorState error={account.error} onRetry={() => void account.refetch()} />;
   const user = account.data;
-  const readonly = user.isMaster || !canCode(runtime.session, "account.update");
+  const protectedAccount = user.isMaster || isReleaseProbe(user);
+  const readonly = protectedAccount || !canCode(runtime.session, "account.update");
   const saved = (value: AccountDto) => {
     cache.setQueryData(queryKey, value);
     void cache.invalidateQueries({ queryKey: ["bibi-admin", "http-accounts"] });
@@ -154,7 +156,7 @@ export function ServerAccountDetail({ id }: { id: string }) {
         />
       </Card>
       <UnsavedDialog dirty={dirty || avatarDirty} />
-      {!user.isMaster &&
+      {!protectedAccount &&
         canAssign &&
         user.id !== runtime.session?.userId &&
         (roles.data ? (
@@ -174,7 +176,7 @@ export function ServerAccountDetail({ id }: { id: string }) {
         ) : (
           <Skeleton />
         ))}
-      {(user.isMaster || !canAssign || user.id === runtime.session?.userId) && (
+      {(protectedAccount || !canAssign || user.id === runtime.session?.userId) && (
         <Card>
           <h2>Vai trò</h2>
           <p>{user.roles.map((role) => role.name).join(", ") || "Chưa cấp vai trò"}</p>

@@ -22,6 +22,7 @@ import {
   useNotice,
 } from "../shared/ui/primitives";
 import { UnsavedDialog } from "../shared/forms/preference-form";
+import { isReleaseProbe } from "./protection";
 
 export function ServerAccounts() {
   const runtime = useAdmin();
@@ -112,22 +113,32 @@ export function ServerAccounts() {
         enableSorting: false,
         cell: ({ row }) => {
           const account = row.original;
-          if (account.isMaster)
-            return (
-              <Badge tone="privilege">
-                <LockKeyhole size={12} aria-hidden />
-                Quản trị chính
-              </Badge>
-            );
-          const items = [
-            ...(account.loginLock?.adminUnlockRequired && canCode(runtime.session, "account.unlock")
+          const unlockItems =
+            account.loginLock?.adminUnlockRequired && canCode(runtime.session, "account.unlock")
               ? [
                   {
                     label: "Mở khóa đăng nhập",
                     onSelect: () => setAction({ kind: "unlock", account }),
                   },
                 ]
-              : []),
+              : [];
+          if (account.isMaster || isReleaseProbe(account))
+            return (
+              <>
+                <Badge tone="privilege">
+                  <LockKeyhole size={12} aria-hidden />
+                  {isReleaseProbe(account) ? "Tài khoản hệ thống · Chỉ đọc" : "Quản trị chính"}
+                </Badge>
+                {isReleaseProbe(account) && unlockItems.length > 0 && (
+                  <ActionMenu
+                    label={`Thao tác tài khoản ${account.username}`}
+                    items={unlockItems}
+                  />
+                )}
+              </>
+            );
+          const items = [
+            ...unlockItems,
             ...(canCode(runtime.session, account.active ? "account.deactivate" : "account.activate")
               ? [
                   {

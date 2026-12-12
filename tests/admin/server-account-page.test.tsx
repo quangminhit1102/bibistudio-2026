@@ -32,6 +32,17 @@ test("server account page lists API data and creates a multi-role account throug
       createdAt: "2026-11-04T00:00:00Z",
       updatedAt: "2026-11-04T00:00:00Z",
     },
+    {
+      ...principal,
+      id: "release-probe",
+      username: "bibi_release_probe",
+      displayName: "Kiểm tra phát hành",
+      isMaster: false,
+      fullAccess: false,
+      active: true,
+      createdAt: "2026-11-04T00:00:00Z",
+      updatedAt: "2026-11-04T00:00:00Z",
+    },
   ];
   let created: Record<string, unknown> | undefined;
   const client = createAdminHttp({
@@ -72,6 +83,10 @@ test("server account page lists API data and creates a multi-role account throug
     </QueryClientProvider>,
   );
   expect(await screen.findByText("admin")).toBeInTheDocument();
+  expect(screen.getByText("Tài khoản hệ thống · Chỉ đọc")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Thao tác tài khoản bibi_release_probe" }),
+  ).not.toBeInTheDocument();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Tạo tài khoản", exact: true }));
   const dialog = await screen.findByRole("dialog", { name: "Tạo tài khoản" });

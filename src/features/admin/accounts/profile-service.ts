@@ -3,6 +3,7 @@ import type { AdminStore, DemoSession, AvatarChange, AdminUser } from "../servic
 import { prepareAvatar, ownedAvatarKey } from "./profile-avatar";
 import { ServiceError } from "../services/errors";
 import { validateRecord } from "../services/validation";
+import { isReleaseProbe, protectedAccountMessage } from "./protection";
 const profile = z.object({ name: z.string().trim().min(1).max(200), email: z.string().email() });
 export async function getProfile(store: AdminStore, session: DemoSession | null) {
   if (session?.kind === "http")
@@ -22,11 +23,13 @@ export async function saveProfile(
   const parsed = profile.safeParse(values);
   if (!parsed.success) throw new ServiceError("validation", "Nhập họ tên và email hợp lệ.");
   const generation = store.generation;
-  await getProfile(store, session);
+  const user = await getProfile(store, session);
+  if (isReleaseProbe(user)) throw new ServiceError("forbidden", protectedAccountMessage);
   const prepared = avatarChange.kind === "replace" ? await prepareAvatar(avatarChange.file) : null;
   if (generation !== store.generation) throw new ServiceError("aborted", "Phiên đã thay đổi.");
   return store.transactionWithBlobs(["users", "roles", "audit"], async (tx) => {
     const before = await tx.get("users", session!.userId);
+    if (isReleaseProbe(before)) throw new ServiceError("forbidden", protectedAccountMessage);
     if (
       !before?.active ||
       before.roleId !== session?.roleId ||

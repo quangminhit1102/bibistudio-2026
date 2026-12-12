@@ -11,8 +11,10 @@ import { profileDto } from "./repository";
 import { normalizeAvatar } from "./avatar-codec";
 import type { AvatarStore, StoredAvatar } from "./avatar-store";
 import type { ProfileDto } from "./types";
+import { assertAccountEditable } from "../accounts/protection";
 /** The master account changes its own avatar; the accounts path never changes it. */
 function mutable(user: UserRow, revision: number, self: boolean) {
+  assertAccountEditable(user.username);
   if (user.is_master && !self)
     throw new ApiError(403, "PROTECTED_ACCOUNT", "Không thể thay đổi tài khoản quản trị chính");
   if (user.revision !== revision)
