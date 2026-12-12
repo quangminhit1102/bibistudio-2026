@@ -55,11 +55,16 @@ describe("typed demo services", () => {
       "Người viết demo",
     );
     expect((await audit.get("event")).actorLabel).toBe("Người viết demo");
+    const searched = await audit.list({ page: 1, pageSize: 1, search: "nguoi viet demo" });
+    expect(searched.total).toBe(1);
+    expect(searched.items.map((row) => row.id)).toEqual(["event"]);
+    expect((await audit.list({ page: 1, pageSize: 1, search: "absent actor" })).total).toBe(0);
     await store.transaction(["users"], async (tx) => {
       const user = (await tx.get("users", "writer"))!;
       await tx.put("users", { ...user, name: "" });
     });
     expect((await posts.get("post")).authorLabel).toBe("writer-demo");
+    expect((await audit.list({ page: 1, pageSize: 1, search: "writer-demo" })).total).toBe(1);
     await store.transaction(["users"], (tx) => tx.remove("users", "writer"));
     expect((await posts.get("post")).authorLabel).toBe("Tài khoản đã xóa");
     expect((await audit.list({ page: 1, pageSize: 20 })).items[0].actorLabel).toBe(

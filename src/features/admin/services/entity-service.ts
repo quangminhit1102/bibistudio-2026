@@ -120,6 +120,7 @@ export function createEntityService<K extends EntityKey>(
       await authorize("view");
       assertNotAborted(input.signal);
       let rows = await store.list(entity);
+      if (entity === "audit") rows = await labelAccounts(rows);
       if (entity === "notificationReads")
         rows = rows.filter(
           (row) => (row as AdminModels["notificationReads"]).userId === session()?.userId,
@@ -176,8 +177,9 @@ export function createEntityService<K extends EntityKey>(
         total = rows.length,
         page = Math.max(1, Math.min(Math.ceil(total / pageSize) || 1, input.page));
       assertNotAborted(input.signal);
+      const items = rows.slice((page - 1) * pageSize, page * pageSize);
       return {
-        items: await labelAccounts(rows.slice((page - 1) * pageSize, page * pageSize)),
+        items: entity === "audit" ? items : await labelAccounts(items),
         total,
         page,
         pageSize,

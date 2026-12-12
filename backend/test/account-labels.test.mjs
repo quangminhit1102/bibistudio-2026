@@ -90,6 +90,35 @@ test("audit actors and Hero metadata resolve other users without account permiss
   );
 });
 
+test("audit search matches account names and usernames before counting and paging", async (t) => {
+  const { pool, clock, actor, reader } = await setup(t);
+  const name = "Người duyệt %_=";
+  await pool.execute("UPDATE users SET display_name=? WHERE id=?", [name, actor.principal.id]);
+  for (let i = 0; i < 3; i++)
+    await pool.execute(
+      "INSERT INTO audit_logs(actor_id,action,created_at) VALUES (?, 'label.search', ?)",
+      [actor.principal.id, clock.now()],
+    );
+  const [[{ total }]] = await pool.execute(
+    "SELECT COUNT(*) total FROM audit_logs WHERE actor_id=?",
+    [actor.principal.id],
+  );
+  const search = (term, page = 1) =>
+    listAudit(pool, clock, { page, pageSize: 1, search: term }, reader);
+  const found = await search("Người duyệt");
+  assert.equal(found.total, Number(total));
+  assert.equal(found.items.length, 1);
+  assert.equal(found.items[0].actorLabel, name);
+  assert.equal((await search("%_=")).total, Number(total));
+  assert.equal((await search("admin")).total, Number(total));
+  const second = await search("Người duyệt", 2);
+  assert.equal(second.total, found.total);
+  assert.notEqual(second.items[0].id, found.items[0].id);
+  assert.equal((await search("absent actor")).total, 0);
+  await pool.execute("UPDATE users SET display_name='' WHERE id=?", [actor.principal.id]);
+  assert.equal((await search("admin")).items[0].actorLabel, "admin");
+});
+
 test("identity label lookup batches unique IDs once and skips empty input", async (t) => {
   const { pool, actor } = await setup(t);
   const { resolveAccountLabels } = await import("../dist/accounts/repository.js");

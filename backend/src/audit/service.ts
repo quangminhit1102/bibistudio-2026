@@ -16,8 +16,8 @@ export function listAudit(
     await lockAuthorizedUsers(connection, actor, "audit.view", clock);
     const term = `%${query.search.replace(/[=%_]/g, (value) => "=" + value)}%`;
     const where =
-      "action LIKE ? ESCAPE '=' OR target_id LIKE ? ESCAPE '=' OR actor_id LIKE ? ESCAPE '='";
-    const params = [term, term, term];
+      "action LIKE ? ESCAPE '=' OR target_id LIKE ? ESCAPE '=' OR actor_id LIKE ? ESCAPE '=' OR actor_id IN (SELECT id FROM users WHERE display_name LIKE ? ESCAPE '=' OR username LIKE ? ESCAPE '=')";
+    const params = [term, term, term, term, term];
     const [[count]] = await connection.execute<RowDataPacket[]>(
       `SELECT COUNT(*) n FROM audit_logs WHERE ${where}`,
       params,
