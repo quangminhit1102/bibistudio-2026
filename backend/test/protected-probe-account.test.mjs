@@ -43,7 +43,6 @@ test("even the master cannot mutate the probe via accounts, roles or avatar APIs
     ["PUT", "", { password: "Only-test-New!888" }],
     ["PATCH", "/deactivate", {}],
     ["PATCH", "/activate", {}],
-    ["PATCH", "/unlock", {}],
     ["PATCH", "/roles", { roleIds: ["system-admin"] }],
     ["PATCH", "/roles", { roleIds: [] }],
     ["DELETE", "", {}],
@@ -110,5 +109,26 @@ test("probe login works but normal profile edits and password changes are forbid
   const [[after]] = await f.pool.query("SELECT * FROM users WHERE id=?", [id]);
   assert.deepEqual(after, before);
   await f.auth.authenticate(grant.accessToken);
+  assert.equal(await assertProbeIdentity(f.pool), id);
+});
+
+test("an admin can still clear a probe login lock so release checks recover", async (t) => {
+  const f = await createProfileFixture(t);
+  await seedProbeIdentity(f.pool, password);
+  const id = await assertProbeIdentity(f.pool);
+  await f.pool.execute(
+    "INSERT INTO user_login_security(user_id,failed_attempts,admin_unlock_required) VALUES (?,5,1) ON DUPLICATE KEY UPDATE failed_attempts=5, admin_unlock_required=1",
+    [id],
+  );
+  const [[before]] = await f.pool.query("SELECT * FROM users WHERE id=?", [id]);
+  const response = await f.request(`/api/accounts/${id}/unlock`, "PATCH", {
+    revision: before.revision,
+  });
+  assert.equal(response.status, 200);
+  const [[state]] = await f.pool.query(
+    "SELECT failed_attempts,admin_unlock_required FROM user_login_security WHERE user_id=?",
+    [id],
+  );
+  assert.deepEqual([state.failed_attempts, state.admin_unlock_required], [0, 0]);
   assert.equal(await assertProbeIdentity(f.pool), id);
 });

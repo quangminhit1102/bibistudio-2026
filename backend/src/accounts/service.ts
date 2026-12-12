@@ -92,8 +92,8 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
       }
     }
   }
-  function mutable(target: UserRow, revision: number): void {
-    assertAccountEditable(target.username);
+  function mutable(target: UserRow, revision: number, allowProtected = false): void {
+    if (!allowProtected) assertAccountEditable(target.username);
     if (target.is_master) throw denied();
     if (target.revision !== revision)
       throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
@@ -258,7 +258,7 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
       ),
     unlock: (id: string, revision: number, actor: AuthPrincipal): Promise<AccountDto> =>
       authorized(actor, "account.unlock", id, async (connection, principal, target) => {
-        mutable(target!, revision);
+        mutable(target!, revision, true);
         const [result] = await connection.execute<import("mysql2/promise").ResultSetHeader>(
           "UPDATE user_login_security SET failed_attempts=0,lock_level=0,locked_until=NULL,admin_unlock_required=0 WHERE user_id=? AND admin_unlock_required=1",
           [id],
