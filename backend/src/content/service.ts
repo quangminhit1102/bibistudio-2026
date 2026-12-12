@@ -6,6 +6,7 @@ import { sqlDate } from "../auth/repository";
 import { withRbacWrite, lockAuthorizedUsers } from "../authorization/transaction";
 import { assertPermission } from "../authorization/permissions";
 import { writeAudit } from "../audit/repository";
+import { resolveAccountLabels } from "../accounts/repository";
 import { ApiError } from "../http/errors";
 import { assertContentReady } from "./schema";
 import {
@@ -148,6 +149,7 @@ export interface PostDto {
   seoDescriptionEn: string;
   categoryId: string | null;
   authorId: string;
+  authorLabel: string;
   status: string;
   publishAt: string | null;
   imageId: string | null;
@@ -433,7 +435,7 @@ const customerDto = (row: RowDataPacket): CustomerDto => ({
   updatedAt: iso(row.updated_at)!,
   revision: Number(row.revision),
 });
-const postDto = (row: RowDataPacket): PostDto => ({
+const postDto = (row: RowDataPacket): Omit<PostDto, "authorLabel"> => ({
   id: String(row.id),
   slug: String(row.slug),
   title: String(row.title),
@@ -1030,8 +1032,8 @@ export function createContentService(pool: Pool, clock: Clock) {
   }
 
   async function listPosts(input: ListInput, actor: AuthPrincipal): Promise<Page<PostDto>> {
-    return authorized(actor, "post.view", (c) =>
-      queryList(
+    return authorized(actor, "post.view", async (c) => {
+      const page = await queryList(
         c,
         "posts",
         {
@@ -1046,14 +1048,28 @@ export function createContentService(pool: Pool, clock: Clock) {
         },
         input,
         postDto,
-      ),
+      );
+      return { ...page, items: await labelPosts(c, page.items) };
+    });
+  }
+  async function labelPosts(
+    c: PoolConnection,
+    rows: Omit<PostDto, "authorLabel">[],
+  ): Promise<PostDto[]> {
+    const labels = await resolveAccountLabels(
+      c,
+      rows.map((row) => row.authorId),
     );
+    return rows.map((row) => ({
+      ...row,
+      authorLabel: labels.get(row.authorId) ?? "Tài khoản đã xóa",
+    }));
   }
   async function getPost(id: string, actor: AuthPrincipal): Promise<PostDto> {
     return authorized(actor, "post.view", async (c) => {
       const row = await readRow(c, "posts", id);
       if (!row) throw notFound();
-      return postDto(row);
+      return (await labelPosts(c, [postDto(row)]))[0];
     });
   }
   async function createPost(input: PostInput, actor: AuthPrincipal): Promise<PostDto> {
@@ -1093,7 +1109,7 @@ export function createContentService(pool: Pool, clock: Clock) {
         targetType: "post",
         targetId: id,
       });
-      return postDto((await readRow(c, "posts", id))!);
+      return (await labelPosts(c, [postDto((await readRow(c, "posts", id))!)]))[0];
     });
   }
   async function updatePost(
@@ -1147,7 +1163,7 @@ export function createContentService(pool: Pool, clock: Clock) {
         targetId: id,
         metadata: { changedFields: Object.keys(input) },
       });
-      return postDto((await readRow(c, "posts", id))!);
+      return (await labelPosts(c, [postDto((await readRow(c, "posts", id))!)]))[0];
     });
   }
   async function deletePost(

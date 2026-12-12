@@ -512,9 +512,9 @@ export function HeroEditorForm({
               <dt>Cập nhật</dt>
               <dd>{localDate(initial.updatedAt)}</dd>
               <dt>Người tạo</dt>
-              <dd>{actorNames[initial.createdBy ?? ""] || "—"}</dd>
+              <dd>{initial.createdByLabel || actorNames[initial.createdBy ?? ""] || "—"}</dd>
               <dt>Người cập nhật</dt>
-              <dd>{actorNames[initial.updatedBy ?? ""] || "—"}</dd>
+              <dd>{initial.updatedByLabel || actorNames[initial.updatedBy ?? ""] || "—"}</dd>
             </dl>
             {initial.archivedAt && (
               <p>

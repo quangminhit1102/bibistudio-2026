@@ -69,6 +69,8 @@ export interface HeroSlideDto extends HeroSlideInput {
   updatedAt: string;
   createdBy: string | null;
   updatedBy: string | null;
+  createdByLabel?: string;
+  updatedByLabel?: string;
 }
 
 export interface HeroImage {
@@ -78,7 +80,10 @@ export interface HeroImage {
   mime: string;
 }
 
-export type PublicHeroSlide = Omit<HeroSlideDto, "createdBy" | "updatedBy"> & {
+export type PublicHeroSlide = Omit<
+  HeroSlideDto,
+  "createdBy" | "updatedBy" | "createdByLabel" | "updatedByLabel"
+> & {
   desktop: HeroImage;
   tablet: HeroImage | null;
   mobile: HeroImage | null;

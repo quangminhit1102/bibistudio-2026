@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAdmin, useRecord, useRole } from "../../services/context";
 import { can } from "../../accounts/permissions";
 import { postConfig } from "../../content/config";
@@ -14,6 +14,15 @@ export function useEditorSession(entity: "posts" | "products", id?: string) {
     role = useRole();
   const config = entity === "posts" ? postConfig : productConfig;
   const record = useRecord(entity, id ?? "");
+  const demoAuthor = useQuery({
+    queryKey: ["bibi-admin", "post-author", runtime.session?.userId],
+    enabled: entity === "posts" && !id && !!runtime.session && runtime.session.kind !== "http",
+    queryFn: () => runtime.store.get("users", runtime.session!.userId),
+  });
+  const currentAuthor =
+    runtime.session?.kind === "http"
+      ? runtime.session.principal.displayName.trim() || runtime.session.principal.username
+      : demoAuthor.data?.name.trim() || demoAuthor.data?.username || "—";
   const [snapshot, setSnapshot] = useState<AdminModels[typeof entity] | null>(record.data ?? null);
   const [dirty, dirtyChanged] = useState(false);
   useEffect(() => {
@@ -24,7 +33,15 @@ export function useEditorSession(entity: "posts" | "products", id?: string) {
   const canEdit = can(runtime.session, resource, id ? "update" : "create", role.data);
   return {
     hasDraft: !id || snapshot?.id === id,
-    initial: (id ? snapshot : config.defaults) as unknown as FormValues,
+    initial: (entity === "posts" && !id
+      ? {
+          ...config.defaults,
+          authorId: runtime.session?.userId ?? null,
+          authorLabel: currentAuthor,
+        }
+      : id
+        ? snapshot
+        : config.defaults) as unknown as FormValues,
     loading: Boolean(id && (record.isPending || !snapshot || snapshot.id !== id)),
     error: record.error,
     retry: () => void record.refetch(),

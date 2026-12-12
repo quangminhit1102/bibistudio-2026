@@ -140,6 +140,7 @@ export interface Role extends NamedRecord {
   permissions: Partial<Record<Resource, Action[]>>;
 }
 export interface AdminUser extends NamedRecord {
+  username?: string;
   email: string;
   roleId: string;
   active: boolean;
@@ -166,6 +167,7 @@ export interface Post extends BaseRecord {
   seoDescriptionEn?: string;
   categoryId: string | null;
   authorId: string | null;
+  authorLabel?: string;
   status: "draft" | "published";
   publishAt: string | null;
   imageId: string | null;
@@ -244,6 +246,7 @@ export interface MediaAsset extends BaseRecord {
 }
 export interface AuditEvent extends BaseRecord {
   actor: string;
+  actorLabel?: string;
   resource: string;
   action: string;
   recordId: string;

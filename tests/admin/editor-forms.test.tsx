@@ -14,6 +14,41 @@ const editorState = vi.hoisted(() => ({ englishReady: true }));
 beforeEach(() => {
   editorState.englishReady = true;
 });
+it("displays a read-only author label rather than its identifier", () => {
+  mount(
+    <PostForm
+      initial={{
+        ...postConfig.defaults,
+        authorId: "private-user-id",
+        authorLabel: "Người viết bài",
+      }}
+      onSave={vi.fn()}
+      onCancel={() => {}}
+    />,
+  );
+  expect(screen.getByLabelText("Tác giả")).toHaveValue("Người viết bài");
+  expect(screen.getByLabelText("Tác giả")).toHaveAttribute("readonly");
+  expect(screen.queryByDisplayValue("private-user-id")).not.toBeInTheDocument();
+});
+it("uses the current author label in preview when the demo account loads after the draft", async () => {
+  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const form = (authorLabel: string) => (
+    <QueryClientProvider client={query}>
+      <PostForm
+        initial={{ ...postConfig.defaults, authorLabel }}
+        onSave={vi.fn()}
+        onCancel={() => {}}
+      />
+    </QueryClientProvider>
+  );
+  const view = render(form("—"));
+  view.rerender(form("Người viết hiện tại"));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Xem trước", exact: true }));
+  expect(
+    await screen.findByText(/^Người viết hiện tại(?: ·|$)/, { selector: ".a-preview-meta" }),
+  ).toBeInTheDocument();
+  query.clear();
+});
 vi.mock("../../src/features/admin/services/context", () => {
   const rows = [
     { id: "user-1", name: "BiBi", kind: "content" },

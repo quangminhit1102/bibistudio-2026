@@ -144,10 +144,18 @@ export function RecordDetail<K extends EntityKey>({
       <Card>
         <dl className="a-key-values">
           {Object.entries(data)
-            .filter(([k]) => !["content", "revision", "id"].includes(k))
+            .filter(
+              ([k]) =>
+                !["content", "revision", "id"].includes(k) &&
+                !(config.entity === "posts" && k === "authorId"),
+            )
             .map(([key, value]) => (
               <div key={key}>
-                <dt>{config.fields.find((f) => f.key === key)?.label ?? key}</dt>
+                <dt>
+                  {config.entity === "posts" && key === "authorLabel"
+                    ? "Tác giả"
+                    : (config.fields.find((f) => f.key === key)?.label ?? key)}
+                </dt>
                 <dd>
                   {key === "description" &&
                   config.entity === "products" &&

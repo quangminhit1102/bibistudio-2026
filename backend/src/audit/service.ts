@@ -5,6 +5,7 @@ import type { AuditDto, Page } from "../http/contracts";
 import { sqlDate } from "../auth/repository";
 import { withTransaction } from "../db/transaction";
 import { lockAuthorizedUsers } from "../authorization/transaction";
+import { resolveAccountLabels } from "../accounts/repository";
 export function listAudit(
   pool: Pool,
   clock: Clock,
@@ -25,9 +26,14 @@ export function listAudit(
       `SELECT id,actor_id,action,target_type,target_id,metadata,created_at FROM audit_logs WHERE ${where} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`,
       [...params, query.pageSize, (query.page - 1) * query.pageSize],
     );
+    const labels = await resolveAccountLabels(
+      connection,
+      rows.map((row) => row.actor_id),
+    );
     const items: AuditDto[] = rows.map((row) => ({
       id: String(row.id),
       actorId: row.actor_id,
+      actorLabel: row.actor_id ? labels.get(row.actor_id) : "—",
       action: row.action,
       targetType: row.target_type,
       targetId: row.target_id,

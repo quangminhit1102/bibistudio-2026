@@ -7,6 +7,67 @@ afterEach(() => store.reset());
 const session = () => ({ userId: "u", roleId: "super-admin" });
 const service = () => createEntityService(store, "authors", session);
 describe("typed demo services", () => {
+  it("resolves demo authors and actors without account-list permission, preserving stored IDs", async () => {
+    await store.transaction(["roles", "users", "posts", "audit"], async (tx) => {
+      await tx.put("roles", {
+        ...seedBase("reader"),
+        name: "Reader",
+        permissions: { content: ["view"], audit: ["view"] },
+      });
+      await tx.put("users", {
+        ...seedBase("writer"),
+        name: "Người viết demo",
+        username: "writer-demo",
+        email: "",
+        roleId: "reader",
+        active: true,
+        lastLogin: null,
+      });
+      await tx.put("posts", {
+        ...seedBase("post"),
+        title: "Bài",
+        slug: "bai",
+        excerpt: "",
+        content: "",
+        categoryId: null,
+        authorId: "writer",
+        status: "draft",
+        publishAt: null,
+        imageId: null,
+        seoTitle: "",
+        seoDescription: "",
+      });
+      await tx.put("audit", {
+        ...seedBase("event"),
+        actor: "writer",
+        resource: "posts",
+        action: "create",
+        recordId: "post",
+        before: "",
+        after: "",
+      });
+    });
+    const reader = () => ({ userId: "writer", roleId: "reader" });
+    const posts = createEntityService(store, "posts", reader);
+    const audit = createEntityService(store, "audit", reader);
+    expect((await posts.get("post")).authorLabel).toBe("Người viết demo");
+    expect((await posts.list({ page: 1, pageSize: 20 })).items[0].authorLabel).toBe(
+      "Người viết demo",
+    );
+    expect((await audit.get("event")).actorLabel).toBe("Người viết demo");
+    await store.transaction(["users"], async (tx) => {
+      const user = (await tx.get("users", "writer"))!;
+      await tx.put("users", { ...user, name: "" });
+    });
+    expect((await posts.get("post")).authorLabel).toBe("writer-demo");
+    await store.transaction(["users"], (tx) => tx.remove("users", "writer"));
+    expect((await posts.get("post")).authorLabel).toBe("Tài khoản đã xóa");
+    expect((await audit.list({ page: 1, pageSize: 20 })).items[0].actorLabel).toBe(
+      "Tài khoản đã xóa",
+    );
+    expect((await store.get("posts", "post"))?.authorId).toBe("writer");
+    expect(await store.get("posts", "post")).not.toHaveProperty("authorLabel");
+  });
   it("validates before create, persists mutations with revision and audit", async () => {
     const s = service();
     await expect(s.create({ name: "" })).rejects.toMatchObject({ code: "validation" });

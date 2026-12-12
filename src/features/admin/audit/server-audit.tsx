@@ -59,12 +59,12 @@ export function ServerAudit() {
         cell: ({ row }) => date(row.original.createdAt),
       },
       {
-        accessorKey: "actorId",
+        accessorKey: "actorLabel",
         header: "Tài khoản",
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="a-audit-id" title={row.original.actorId ?? "Hệ thống"}>
-            {row.original.actorId ?? "Hệ thống"}
+          <span title={row.original.actorId ?? undefined}>
+            {row.original.actorLabel ?? (row.original.actorId ? "Tài khoản đã xóa" : "—")}
           </span>
         ),
       },

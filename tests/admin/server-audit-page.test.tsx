@@ -17,6 +17,7 @@ test("audit page displays server events instead of fixture actors and mutation c
   const event = {
     id: "123",
     actorId: "server-actor",
+    actorLabel: "Người quản trị",
     action: "auth.login",
     targetType: "session",
     targetId: "server-session",
@@ -45,7 +46,8 @@ test("audit page displays server events instead of fixture actors and mutation c
       </AdminProvider>
     </QueryClientProvider>,
   );
-  expect(await screen.findByText("server-actor")).toBeInTheDocument();
+  expect(await screen.findByText("Người quản trị")).toBeInTheDocument();
+  expect(screen.queryByText("server-actor")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Xóa|Thêm mới/ })).not.toBeInTheDocument();
   view.unmount();
   query.clear();

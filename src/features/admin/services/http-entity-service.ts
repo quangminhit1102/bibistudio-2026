@@ -58,6 +58,10 @@ function flatten<T>(row: T, texts?: Texts): T {
 
 /** The request body for a form's values; `stored` is the record's current `translations`. */
 function unflatten(input: Row, entity: EntityKey, texts: Texts | undefined, stored?: Translations) {
+  if (entity === "posts") {
+    const { authorLabel: _authorLabel, ...post } = input;
+    return post;
+  }
   const { kind: _kind, translations: _sent, ...body } = input;
   if (!texts) return entity === "categories" ? body : input;
   const edited = Object.keys(texts).filter((field) => field in body);
