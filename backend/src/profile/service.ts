@@ -14,6 +14,7 @@ import type { ProfileDto } from "./types";
 import type { AvatarStore } from "./avatar-store";
 import { createAvatarService } from "./avatar-service";
 import { profileDto } from "./repository";
+import { assertAccountEditable } from "../accounts/protection";
 export interface ProfileInput {
   displayName?: string;
   email?: string | null;
@@ -48,6 +49,7 @@ export function createProfileService({
         pool,
         async (connection) => {
           const user = await current(connection, actor);
+          assertAccountEditable(user.username);
           if (user.revision !== revision)
             throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
           const fields = (
@@ -83,6 +85,7 @@ export function createProfileService({
     ) {
       // bcrypt runs before the write lock is taken; the hash is compared again under it.
       const before = await withTransaction(pool, (connection) => current(connection, actor));
+      assertAccountEditable(before.username);
       if (!(await verifyPassword(input.currentPassword, before.password_hash)))
         throw new ApiError(400, "INVALID_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng");
       assertPasswordPolicy(input.newPassword, before.username, "newPassword");

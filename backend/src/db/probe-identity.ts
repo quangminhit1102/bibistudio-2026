@@ -4,7 +4,8 @@ import { hashPassword } from "../auth/password";
 import { setPolicyVersion } from "../auth/password-change";
 import { assertPasswordPolicy } from "../auth/password-policy";
 import { withTransaction } from "./transaction";
-export const PROBE_USERNAME = "bibi_release_probe";
+import { PROBE_USERNAME } from "./probe-username";
+export { PROBE_USERNAME } from "./probe-username";
 
 export async function assertProbeIdentity(pool: Pool): Promise<string> {
   const [rows] = await pool.execute<RowDataPacket[]>(

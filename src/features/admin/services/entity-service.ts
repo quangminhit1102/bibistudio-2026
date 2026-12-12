@@ -14,6 +14,7 @@ import { validateRecord, assertDeletable } from "./validation";
 import { requirePermission, resourceForEntity } from "../accounts/permissions";
 import { normalizeSearch } from "../shared/lib/text";
 import { ensureDataset } from "../demo/registry";
+import { isReleaseProbe, protectedAccountMessage } from "../accounts/protection";
 export function createEntityService<K extends EntityKey>(
   store: AdminStore,
   entity: K,
@@ -201,6 +202,8 @@ export function createEntityService<K extends EntityKey>(
       if (entity === "users" && "avatar" in input)
         throw new ServiceError("validation", "Đổi ảnh qua Hồ sơ cá nhân.");
       await authorize("create");
+      if (entity === "users" && isReleaseProbe(input as CreateInput<"users">))
+        throw new ServiceError("forbidden", protectedAccountMessage);
       if (
         entity === "users" &&
         (input as CreateInput<"users">).roleId === "super-admin" &&
@@ -253,6 +256,12 @@ export function createEntityService<K extends EntityKey>(
       return store.transaction(entityKeys, async (tx) => {
         const before = await tx.get(entity, id);
         if (!before) throw new ServiceError("not-found", "Không tìm thấy dữ liệu.");
+        if (
+          entity === "users" &&
+          (isReleaseProbe(before as AdminModels["users"]) ||
+            isReleaseProbe(input as Partial<CreateInput<"users">>))
+        )
+          throw new ServiceError("forbidden", protectedAccountMessage);
         if (
           session()?.roleId !== "super-admin" &&
           ((entity === "users" &&
@@ -344,6 +353,8 @@ export function createEntityService<K extends EntityKey>(
       return store.transaction(entityKeys, async (tx) => {
         const row = await tx.get(entity, id);
         if (!row) throw new ServiceError("not-found", "Không tìm thấy dữ liệu.");
+        if (entity === "users" && isReleaseProbe(row as AdminModels["users"]))
+          throw new ServiceError("forbidden", protectedAccountMessage);
         if (
           entity === "users" &&
           (row as AdminModels["users"]).roleId === "super-admin" &&

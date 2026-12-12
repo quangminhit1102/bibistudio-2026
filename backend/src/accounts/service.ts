@@ -14,6 +14,7 @@ import { assertPermission } from "../authorization/permissions";
 import { writeAudit } from "../audit/repository";
 import { accountDto } from "./repository";
 import { assertProfileSchemaReady } from "../profile/schema";
+import { assertAccountEditable } from "./protection";
 
 interface AccountInput {
   username: string;
@@ -92,6 +93,7 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
     }
   }
   function mutable(target: UserRow, revision: number): void {
+    assertAccountEditable(target.username);
     if (target.is_master) throw denied();
     if (target.revision !== revision)
       throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
@@ -160,6 +162,7 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
         authorized(actor, "account.create", undefined, async (connection, principal) => {
           if (input.roleIds.length) await checkRoles(connection, principal, input.roleIds);
           const username = input.username.trim().toLowerCase();
+          assertAccountEditable(username);
           assertPasswordPolicy(input.password, username);
           const id = randomUUID();
           const hash = await hashPassword(input.password);
@@ -201,6 +204,7 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
       duplicateSafe(() =>
         authorized(actor, "account.update", id, async (connection, principal, target) => {
           mutable(target!, revision);
+          if (input.username !== undefined) assertAccountEditable(input.username);
           if (input.phone !== undefined) await assertProfileSchemaReady(connection);
           const columns: string[] = [];
           const values: (string | null)[] = [];

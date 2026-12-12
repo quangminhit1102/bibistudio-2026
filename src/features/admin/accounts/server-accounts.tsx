@@ -22,6 +22,7 @@ import {
   useNotice,
 } from "../shared/ui/primitives";
 import { UnsavedDialog } from "../shared/forms/preference-form";
+import { isReleaseProbe } from "./protection";
 
 export function ServerAccounts() {
   const runtime = useAdmin();
@@ -112,11 +113,11 @@ export function ServerAccounts() {
         enableSorting: false,
         cell: ({ row }) => {
           const account = row.original;
-          if (account.isMaster)
+          if (account.isMaster || isReleaseProbe(account))
             return (
               <Badge tone="privilege">
                 <LockKeyhole size={12} aria-hidden />
-                Quản trị chính
+                {isReleaseProbe(account) ? "Tài khoản hệ thống · Chỉ đọc" : "Quản trị chính"}
               </Badge>
             );
           const items = [
