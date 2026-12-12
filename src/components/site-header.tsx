@@ -38,9 +38,14 @@ function MegaPanel({ kind, onDone }: { kind: Mega; onDone: () => void }) {
                   {it.image ? (
                     <img src={it.image} alt="" loading="lazy" className="aspect-[3/2] w-full object-cover transition duration-700 group-hover:scale-[1.05]" />
                   ) : (
-                    <div className="paper-texture flex aspect-[3/2] flex-col items-center justify-center gap-2 px-4 text-center">
-                      <span className="font-display text-lg leading-tight">{it.name}</span>
-                      <span className="text-[12px] text-muted-foreground">{t("header.comingSoon")}</span>
+                    <div className="paper-texture flex aspect-[3/2] flex-col items-center justify-center gap-2.5 px-4 text-center">
+                      <span className="font-display text-base font-normal italic leading-tight tracking-wide text-foreground/80">
+                        {it.name}
+                      </span>
+                      <span aria-hidden="true" className="h-px w-6 bg-border" />
+                      <span className="text-[9px] font-medium uppercase leading-relaxed tracking-[0.2em] text-muted-foreground">
+                        {t("header.comingSoon")}
+                      </span>
                     </div>
                   )}
                 </div>

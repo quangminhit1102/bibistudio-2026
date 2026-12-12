@@ -62,7 +62,15 @@ it.each(availableLocales)(
     });
     const placeholder = missing.querySelector(".paper-texture")!;
     expect(placeholder).toHaveTextContent(tx(taxonomy.productTypes[0].plural, locale));
-    expect(within(placeholder as HTMLElement).getByText(i18n.t("header.comingSoon"))).toBeVisible();
+    const name = within(placeholder as HTMLElement).getByText(
+      tx(taxonomy.productTypes[0].plural, locale),
+    );
+    expect(name).toHaveClass("font-display", "text-base", "font-normal", "italic");
+    const label = within(placeholder as HTMLElement).getByText(i18n.t("header.comingSoon"));
+    expect(label).toBeVisible();
+    expect(label).toHaveClass("uppercase", "tracking-[0.2em]");
+    expect(placeholder.querySelector('[aria-hidden="true"]')).toHaveClass("h-px", "bg-border");
+    expect(placeholder).toHaveClass("aspect-[3/2]");
     expect(missing.querySelector("img")).toBeNull();
     const pictured = screen.getByRole("link", {
       name: new RegExp(tx(taxonomy.productTypes[1].plural, locale)),
