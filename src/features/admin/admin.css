@@ -1364,6 +1364,9 @@
   max-width: 280px;
   font-size: 12px;
 }
+.a-toolbar.a-filter-toolbar {
+  align-items: flex-end;
+}
 .a-toolbar > select {
   width: auto;
   font-size: 12px;
