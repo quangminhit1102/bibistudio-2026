@@ -88,18 +88,23 @@ before(async (t) => {
     "Provider chunk must contain i18next",
   );
   const { localeVariants, localePublication, ...legacy } = site;
+  const expectedMessages = {
+    ...baseline.site.messages,
+    "blog.inVietnamese": "Bằng tiếng Việt",
+    "header.comingSoon": "Sắp ra mắt",
+  };
   assert.deepEqual(
     legacy,
     {
       ...baseline.site,
-      messages: { ...baseline.site.messages, "blog.inVietnamese": "Bằng tiếng Việt" },
+      messages: expectedMessages,
     },
-    "Current built VI SEO snapshot changed beyond the blog fallback label",
+    "Current built VI SEO snapshot changed beyond the blog and header fallback labels",
   );
   assert.deepEqual(localeVariants.vi.staticPages, baseline.site.staticPages);
   assert.deepEqual(localeVariants.vi.notFound, baseline.site.notFound);
   for (const [key, value] of Object.entries(localeVariants.vi.messages))
-    assert.equal(value, baseline.site.messages[key], key);
+    assert.equal(value, expectedMessages[key], key);
   assert.deepEqual(localePublication.indexableLocales, ["vi", "en"]);
   assertViIdentity(baseline.shell, shell, {
     assetNames: headerControl.assetNames,
