@@ -95,6 +95,14 @@ it("renders localized Home product photos through the EN provider", async () => 
   expect(
     within(container).getByAltText("Illustrated travel notebook — real-life photo"),
   ).toBeTruthy();
+  const track = within(container).getByRole("group", { name: "Photographed on BiBi's desk." });
+  expect(track).toHaveAttribute("tabindex", "0");
+  for (const name of ["Previous image", "Next image"]) {
+    expect(within(container).getByRole("button", { name })).toHaveAttribute(
+      "aria-controls",
+      track.id,
+    );
+  }
 });
 
 it("renders localized search results through the EN provider", async () => {

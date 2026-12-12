@@ -11,6 +11,7 @@ import { useProductText } from "@/lib/catalogue-text";
 import { FilmStrip, Parallax, ScrollExpand } from "@/components/brand/motion";
 import { type HeroSlide as Slide } from "@/components/brand/hero-slides";
 import { ResponsiveImage, ResponsiveImages } from "@/components/ui/responsive-image";
+import { HorizontalScrollControls } from "@/components/ui/horizontal-scroll-controls";
 import imageManifest from "@/lib/responsive-manifest?scope=home";
 import { selectOptions, text } from "@/lib/catalogue-attributes";
 import { useTaxonomy, type CollectionView } from "@/lib/catalogue-taxonomy";
@@ -19,7 +20,7 @@ import ClassicHero from "./classic-hero";
 import heroImg from "../assets/hero-desk.jpg";
 import { useHomepageRefresh } from "@/lib/homepage-api";
 import { renderBlock } from "@/platform/blocks/registry";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 function CollectionTile({
   c,
@@ -95,6 +96,8 @@ function HomepageHero({
 }
 function HomeContent({ products, homepage }: HomePageProps) {
   const t = useSiteTranslation();
+  const photosRef = useRef<HTMLDivElement>(null);
+  const photosId = "home-real-life-photos";
   const productText = useProductText();
   const tx = productText;
   const { language } = useSiteI18n();
@@ -394,15 +397,25 @@ function HomeContent({ products, homepage }: HomePageProps) {
       {/* Real life photos */}
       {realLife.length > 0 && (
         <section className="bg-foreground py-24 text-background">
-          <Reveal className="mx-auto mb-10 max-w-[1280px] px-5 sm:px-6 lg:px-12">
-            <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-background/60">
-              {t("homePage.photos.eyebrow")}
-            </p>
-            <h2 className="mt-3 font-display text-4xl leading-none md:text-6xl">
-              {t("homePage.photos.heading")}
-            </h2>
+          <Reveal className="mx-auto mb-10 flex max-w-[1280px] items-end justify-between gap-4 px-5 sm:px-6 lg:px-12">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-background/60">
+                {t("homePage.photos.eyebrow")}
+              </p>
+              <h2 className="mt-3 font-display text-4xl leading-none md:text-6xl">
+                {t("homePage.photos.heading")}
+              </h2>
+            </div>
+            <HorizontalScrollControls scrollRef={photosRef} scrollId={photosId} />
           </Reveal>
-          <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 sm:px-6 lg:px-12">
+          <div
+            ref={photosRef}
+            id={photosId}
+            role="group"
+            aria-label={t("homePage.photos.heading")}
+            tabIndex={0}
+            className="no-scrollbar flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto scroll-smooth px-5 motion-reduce:scroll-auto sm:scroll-px-6 sm:px-6 lg:scroll-px-12 lg:px-12"
+          >
             {realLife.map((p, i) => (
               <Reveal
                 key={p.slug}
