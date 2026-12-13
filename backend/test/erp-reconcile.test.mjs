@@ -80,6 +80,7 @@ function sourceFixture({
   unmatchedAlias = false,
   spacedAlias = false,
   collidingAliases = false,
+  unusedPaddedAlias = false,
   invalidStockBarcode = false,
 } = {}) {
   const cells = [],
@@ -276,6 +277,7 @@ function sourceFixture({
     });
   }
   for (const key of aliases) cache.push({ key, name: "SKU1", qty: "1", amount: "0" });
+  if (unusedPaddedAlias) cache.push({ key: "AliasA ", name: "SKU1", qty: "0", amount: "0" });
   cache.push(
     { key: "a11", name: "a11", qty: "300", amount: "660000" },
     { key: "8938565196437", name: "8938565196437", qty: "200", amount: "2400000" },
@@ -906,6 +908,13 @@ test("reconciliation rejects raw product aliases that collide under the report-k
     r = await run();
   assert.equal(r.ok, false);
   assert.ok(r.pending.some((item) => item.startsWith("REPORT_KEY_COLLISION:")));
+});
+test("a zero-total cache-only alias does not reserve a report key", async (t) => {
+  const { run } = await staged(t, { unusedPaddedAlias: true }),
+    r = await run();
+  assert.deepEqual(r.pending, []);
+  assert.equal(r.ok, true);
+  assert.ok(r.comparisons.products.some((c) => c.key === "AliasA :qty" && c.actual === "0"));
 });
 test("reconciliation rejects a staged report key colliding with an existing padded identity", async (t) => {
   const { f, run } = await staged(t);

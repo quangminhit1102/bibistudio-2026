@@ -894,7 +894,6 @@ function compute(l: Loaded) {
   return {
     result,
     exceptions,
-    productKeys,
     expectedCustomer: fm(expectedCustomer),
     expectedProduct: fm(expectedProduct),
     customerIdentityMonths: {
@@ -924,21 +923,13 @@ function compute(l: Loaded) {
 // The utf8mb4_bin report-key index pads trailing ASCII spaces on both engines.
 const reportKeyIndexIdentity = (key: string) => key.replace(/ +$/u, "");
 
-async function assessReportKeys(
-  c: PoolConnection,
-  stagedKeys: Set<string>,
-  cachedKeys: Set<string>,
-  pending: Set<string>,
-) {
-  const indexed = new Map<string, string>();
-  for (const keys of [stagedKeys, cachedKeys])
-    for (const key of keys) {
-      const identity = reportKeyIndexIdentity(key),
-        previous = indexed.get(identity);
-      if (previous !== undefined && previous !== key)
-        pending.add(`REPORT_KEY_COLLISION:${identity}`);
-      indexed.set(identity, key);
-    }
+async function assessReportKeys(c: PoolConnection, stagedKeys: Set<string>, pending: Set<string>) {
+  const indexed = new Set<string>();
+  for (const key of stagedKeys) {
+    const identity = reportKeyIndexIdentity(key);
+    if (indexed.has(identity)) pending.add(`REPORT_KEY_COLLISION:${identity}`);
+    indexed.add(identity);
+  }
   const keys = [...stagedKeys],
     existing: RowDataPacket[] = [];
   for (let start = 0; start < keys.length; start += 200) {
@@ -957,12 +948,12 @@ async function assessReportKeys(
 }
 
 async function assess(c: PoolConnection, l: Loaded) {
-  const { productKeys, ...computed } = compute(l),
+  const computed = compute(l),
     pending = new Set(computed.result.pending),
     proof: unknown[] = [];
   const stagedReportKeys = new Set<string>();
   for (const row of l.records) if (row.kind === 5) stagedReportKeys.add(row.payload.rawKey);
-  const existingReportKeys = await assessReportKeys(c, stagedReportKeys, productKeys, pending);
+  const existingReportKeys = await assessReportKeys(c, stagedReportKeys, pending);
   const compare = (code: string, key: string, expected: string[], actual: string[]) => {
     proof.push([code, key, expected, actual]);
     if (canonical(expected) !== canonical(actual)) pending.add(`${code}:${key}`);
