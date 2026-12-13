@@ -21,6 +21,23 @@ const S = {
   receipts: "Nhập Kho",
   stock: "Tồn Kho",
 };
+test("reconciliation rejects mapped Website customers without overwriting their fields", async (t) => {
+  const f = await createErpFixture(t),
+    i = sourceFixture();
+  const customer = i.mapped.customers[0];
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,address,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,?,'Website name','Website address','individual','legacy_internal',0,NOW(3),NOW(3))",
+    [customer.businessId, "website"],
+  );
+  const b = await stageWorkbook(f, f.actor, i);
+  await assert.rejects(reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest }), {
+    status: 409,
+  });
+  assert.equal(
+    await f.scalar("SELECT name FROM customers WHERE id=?", [customer.businessId]),
+    "Website name",
+  );
+});
 function sourceFixture({
   reportYear = 2026,
   future = false,
@@ -538,7 +555,7 @@ test("fixture-only published master projection recertifies after rebuild and rej
     sku = input.mapped.skus[0],
     customer = input.mapped.customers[0];
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,?,?,'individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at,code_provenance) VALUES(?,?,?,'individual',0,NOW(3),NOW(3),'excel_import')",
     [customer.businessId, customer.code, customer.name],
   );
   await f.pool.execute(

@@ -274,6 +274,20 @@ async function load(
   if (sourceDigest !== approval.payloadHash || String(count) !== String(batch.checkpoint))
     throw fail();
   if (preflight.skuCount !== records.filter((r) => r.kind === 1).length) throw fail();
+  const customerIds = records.filter((r) => r.kind === 0).map((r) => r.identity);
+  for (let start = 0; start < customerIds.length; start += 200) {
+    const part = customerIds.slice(start, start + 200),
+      [customers] = await c.execute<RowDataPacket[]>(
+        `SELECT id,code_provenance,deleted_at FROM customers WHERE id IN (${part.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
+        part,
+      );
+    if (
+      customers.some(
+        (customer) => customer.code_provenance !== "excel_import" || customer.deleted_at !== null,
+      )
+    )
+      throw fail();
+  }
   const lineageHash = createHash("sha256");
   const checkedManifests = new Set<string>();
   for (let start = 0; start < records.length; start += 200) {

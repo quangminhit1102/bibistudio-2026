@@ -31,7 +31,7 @@ test("publication query growth batches operation reads projections and line allo
       assert.equal(r.ok, true);
       if (extraCustomers) {
         await f.pool.query(
-          "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at)VALUES ?",
+          "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at,code_provenance)VALUES ?",
           [
             i.mapped.customers.map((customer, n) => [
               customer.businessId,
@@ -41,6 +41,7 @@ test("publication query growth batches operation reads projections and line allo
               0,
               f.clock.now(),
               f.clock.now(),
+              "excel_import",
             ]),
           ],
         );
@@ -169,7 +170,14 @@ async function observePublication(f, observe, work) {
   }
 }
 
-for (const scenario of [false, true, "reordered", "reserved-a11", "reserved-8938565196437"])
+for (const scenario of [
+  false,
+  true,
+  "reordered",
+  "reserved-a11",
+  "reserved-8938565196437",
+  "website-takeover",
+])
   test(`publish rollback exposes zero canonical rows and retry commits once using real verified native backup; negative chronology=${scenario}`, async (t) => {
     const negative = scenario === true,
       reservedCode =
@@ -239,10 +247,10 @@ for (const scenario of [false, true, "reordered", "reserved-a11", "reserved-8938
     };
     await authenticate();
     await reorder();
-    if (!negative) {
+    if (!negative && scenario !== "website-takeover") {
       const customer = i.mapped.customers[0].businessId;
       await f.pool.execute(
-        "INSERT INTO customers(id,code,name,kind,vat_rate,vat_enabled,revision,created_at,updated_at)VALUES(?,?,'Existing Website customer','individual',10,0,2,NOW(3),NOW(3))",
+        "INSERT INTO customers(id,code,name,kind,vat_rate,vat_enabled,revision,created_at,updated_at,code_provenance)VALUES(?,?,'Existing ERP customer','individual',10,0,2,NOW(3),NOW(3),'excel_import')",
         [customer, `LEGACY-${customer}`],
       );
     }
@@ -252,6 +260,11 @@ for (const scenario of [false, true, "reordered", "reserved-a11", "reserved-8938
         manifest: i.manifest,
       });
     assert.equal(reconciliation.ok, true);
+    if (scenario === "website-takeover")
+      await f.pool.execute(
+        "INSERT INTO customers(id,code,name,address,kind,vat_enabled,created_at,updated_at)VALUES(?,'website','Website name','Website address','individual',0,NOW(3),NOW(3))",
+        [i.mapped.customers[0].businessId],
+      );
     const backupRoot = resolve(
       process.env.BIBI_TEST_PUBLICATION_BACKUP_ROOT ?? ".superpowers/sdd/2026-12-13-erp-p1",
     );
@@ -281,6 +294,22 @@ for (const scenario of [false, true, "reordered", "reserved-a11", "reserved-8938
       backupReceiptHash: backup.receiptHash,
       reconcileReceiptHash: reconciliation.receiptHash,
     };
+    if (scenario === "website-takeover") {
+      await assert.rejects(publishBatch(f, f.actor, input), { status: 409 });
+      assert.deepEqual(
+        await f.rows("SELECT name,address,code_provenance,revision FROM customers"),
+        [
+          {
+            name: "Website name",
+            address: "Website address",
+            code_provenance: "legacy_internal",
+            revision: 1,
+          },
+        ],
+      );
+      assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_orders"), "0");
+      return;
+    }
     if (reservedCode) {
       await observePublication(
         f,
