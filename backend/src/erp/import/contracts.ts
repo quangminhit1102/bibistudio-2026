@@ -1,4 +1,132 @@
 import { ApiError } from "../../http/errors";
+import type { Decimal, Id } from "../contracts";
+
+declare const legacyCustomerIdentity: unique symbol;
+export type LegacyCustomerId = string & { readonly [legacyCustomerIdentity]: true };
+export type SourceRef = {
+  sheet: string;
+  row: number;
+  column: number | null;
+  tokenOrdinal: number | null;
+};
+export type InferredField = { value: string | null; inferred: boolean; source: SourceRef | null };
+export type InferredBoolean = {
+  value: boolean | null;
+  inferred: boolean;
+  source: SourceRef | null;
+};
+export type ImportIssue = {
+  sheet: string;
+  cell: string;
+  code: string;
+  barcode: string | null;
+  name: string;
+  message: string;
+  tokenOrdinal?: number;
+};
+export type Preflight = {
+  ok: boolean;
+  issues: ImportIssue[];
+  sourceSha256: string;
+  skuCount: number;
+};
+export type MappingApproval = {
+  mappingVersion: string;
+  customerRows: Record<string, string>;
+  reportOnlyCodes: string[];
+  approvedBy: string;
+  businessRows?: Record<string, Id>;
+  customerCodes?: Record<string, string>;
+  skuAliases?: Record<string, Id>;
+  exceptions?: Record<string, { fingerprint: string; reference: string }>;
+};
+export type MappedCustomer = {
+  source: SourceRef;
+  businessId: LegacyCustomerId;
+  code: string;
+  name: string;
+  address: InferredField;
+  vatEnabled: boolean;
+  raw: Record<string, string | null>;
+};
+export type MappedSku = {
+  source: SourceRef;
+  businessId: Id;
+  barcode: string | null;
+  name: string;
+  unit: string | null;
+  defaultPrice: Decimal;
+  active: boolean;
+  raw: Record<string, string | null>;
+};
+export type MappedPrice = {
+  source: SourceRef;
+  customerId: LegacyCustomerId;
+  salesItemId: Id;
+  price: Decimal | null;
+  rawValue: string | null;
+};
+export type MappedLine = {
+  source: SourceRef;
+  businessId: Id;
+  rawKey: string;
+  salesItemId: Id | null;
+  qty: Decimal;
+  unitPrice: Decimal;
+  stockPolicy: "mapped" | "approved_report_only" | "non_posting";
+  name: InferredField;
+  unit: InferredField;
+};
+export type MappedReceiptLine = Omit<MappedLine, "unitPrice"> & { unitPrice: null };
+export type HistoricalSnapshot = {
+  customerName: InferredField;
+  address: InferredField;
+  vatEnabled: InferredBoolean;
+  companyHeader: InferredField;
+  template: InferredField;
+  notes: InferredField;
+  calculationVersion: InferredField;
+  wordsRuleVersion: InferredField;
+  amountInWords: InferredField;
+};
+export type MappedOrder = {
+  source: SourceRef;
+  businessId: Id;
+  customerId: LegacyCustomerId | null;
+  occurredAt: string;
+  visible: boolean;
+  customerSubtotal: Decimal;
+  lineSubtotal: Decimal;
+  lines: MappedLine[];
+  exceptionRefs: string[];
+  legacyResolution: "accepted_excel_origin" | null;
+  calculationMode: "legacy_dual";
+  snapshot: HistoricalSnapshot;
+  raw: Record<string, string | null>;
+};
+export type MappedReceipt = {
+  source: SourceRef;
+  businessId: Id;
+  occurredAt: string;
+  lines: MappedReceiptLine[];
+  exceptionRefs: string[];
+  raw: Record<string, string | null>;
+};
+export type MappedWorkbook = {
+  customers: MappedCustomer[];
+  skus: MappedSku[];
+  prices: MappedPrice[];
+  orders: MappedOrder[];
+  receipts: MappedReceipt[];
+  issues: ImportIssue[];
+  provenance: {
+    sourceSha256: string;
+    mappingVersion: string;
+    approvedBy: string;
+    date1904: boolean;
+    timeZone: "Asia/Ho_Chi_Minh";
+  };
+};
 
 export type Cell = {
   sheet: string;

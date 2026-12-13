@@ -1,4 +1,168 @@
 import { zipSync, Zip, ZipDeflate, strToU8 } from "fflate";
+import { createHash } from "node:crypto";
+
+export const domainSheets = {
+  customers: "Khách Hàng",
+  skus: "SP",
+  orders: "Lịch Sử Đơn Hàng",
+  receipts: "Nhập Kho",
+};
+export function domainFixture(corrected = true) {
+  const cells = [];
+  const ids = {};
+  const approval = {
+    mappingVersion: "approved-v1",
+    approvedBy: "Minh/Q7",
+    customerRows: {},
+    customerCodes: {},
+    businessRows: {},
+    skuAliases: {},
+    reportOnlyCodes: ["a11", "8938565196437"],
+    exceptions: {},
+  };
+  let sequence = 1;
+  const id = (key) =>
+    (ids[key] ??= `10000000-0000-4000-8000-${String(sequence++).padStart(12, "0")}`);
+  const put = (sheet, row, column, value, type = "inlineStr") => {
+    let c = column,
+      letters = "";
+    while (c) {
+      c--;
+      letters = String.fromCharCode(65 + (c % 26)) + letters;
+      c = Math.floor(c / 26);
+    }
+    cells.push({
+      sheet,
+      address: `${letters}${row}`,
+      type,
+      value,
+      formula: null,
+      rawPartHash: "a".repeat(64),
+    });
+  };
+  const s = domainSheets;
+  for (const sheet of Object.values(s)) put(sheet, 1, 1, "header");
+  for (const [row, code, name, address, vat] of [
+    [2, "KH2", "Khách trùng", "Địa chỉ đầu", "Có"],
+    [3, "KH3", " Khách trùng ", "Địa chỉ cuối", "Không"],
+    [4, "", "Khách khác", "Địa chỉ khác", "không"],
+  ]) {
+    for (const [i, v] of ["1", code, name, address, vat].entries()) put(s.customers, row, i + 1, v);
+    approval.customerRows[`${s.customers}!${row}`] = id(`customer${row}`);
+  }
+  approval.customerCodes[`${s.customers}!4`] = "KH4";
+  const missing = new Set([
+    24,
+    ...Array.from({ length: 23 }, (_, i) => 30 + i),
+    ...Array.from({ length: 10 }, (_, i) => 59 + i),
+  ]);
+  for (let row = 2; row <= 68; row++) {
+    const name =
+      row === 3
+        ? "Postcard – Việt Nam 😀 "
+        : [43, 44].includes(row)
+          ? "Combo trùng"
+          : `Mặt hàng ${row}`;
+    for (const [i, v] of [
+      "1",
+      name,
+      [44, 55, 56].includes(row) ? "" : row === 2 ? "001234" : `K${row}`,
+      [49, 50, 51, 52].includes(row) ? "" : "cái",
+      !corrected && missing.has(row) ? "" : "1000",
+    ].entries())
+      put(s.skus, row, i + 1, v, i === 4 ? "n" : "inlineStr");
+    approval.businessRows[`SP!${row}`] = id(`sku${row}`);
+  }
+  for (const [col, name, customer] of [
+    [6, "Khách trùng", 2],
+    [7, "Khách khác", 4],
+    [24, " Khách trùng ", 2],
+  ]) {
+    put(s.skus, 1, col, name);
+    approval.customerRows[`SP!1:${col}`] = id(`customer${customer}`);
+  }
+  put(s.skus, 2, 6, "999", "n");
+  put(s.skus, 3, 6, "900", "n");
+  put(s.skus, 2, 24, "0", "n");
+  put(s.skus, 2, 7, "17.25", "n");
+  const orders = [
+    [2, "Khách khác", "57", "001234,3,19.0000|"],
+    [12, "Khách khác", "1500000", "001234,100,17000|"],
+    [16, "Khách khác", "6700000", "001234,400,0|001234,20,0|001234,30,0|K3,1,2700000|"],
+    [25, "Khách khác", "660000", "a11,300,2200|"],
+    [43, "Khách trùng", "1", "001234,1,1|"],
+    [47, "Ngoài danh mục", "1", "001234,1,1|"],
+    [78, "Khách khác", "2400000", "8938565196437,200,12000|"],
+    [84, "Khách trùng", "1", "001234,1,1|"],
+    [88, "Khách khác", "32", "001234,1,1|".repeat(32)],
+    [101, "Khách khác", "1", "Postcard – Việt Nam 😀 ,1,1|"],
+  ];
+  for (const [row, name, amount, tokens] of orders) {
+    for (const [i, v] of ["2026-07-04T20:36:26", name, amount, tokens, "1"].entries())
+      put(s.orders, row, i + 1, v, i === 0 ? "d" : i === 2 ? "n" : i === 4 ? "b" : "inlineStr");
+    approval.businessRows[`${s.orders}!${row}`] = id(`order${row}`);
+    for (let token = 1; token <= tokens.split("|").length - 1; token++)
+      approval.businessRows[`${s.orders}!${row}:4:${token}`] = id(`order${row}line${token}`);
+  }
+  for (const row of [43, 84]) approval.customerRows[`${s.orders}!${row}`] = id("customer3");
+  approval.customerRows[`${s.orders}!47`] = id("customer4");
+  approval.skuAliases[`${s.orders}!101:4:1`] = id("sku3");
+  for (let row = 4; row <= 70; row++) {
+    const skuRow = row - 2,
+      name = cells.find((c) => c.sheet === s.skus && c.address === `B${skuRow}`).value;
+    for (const [i, v] of [
+      "1",
+      "2026-08-24T08:00:00",
+      `receipt-code-${row}`,
+      name,
+      "cái",
+      [28, 45, 46].includes(row) ? "0" : "1",
+    ].entries())
+      put(s.receipts, row, i + 1, v, i === 1 ? "d" : i === 5 ? "n" : "inlineStr");
+    approval.businessRows[`${s.receipts}!${row}`] = id(`receipt${row}`);
+    approval.businessRows[`${s.receipts}!${row}:6`] = id(`receipt${row}line`);
+    approval.skuAliases[`${s.receipts}!${row}:6`] = id(`sku${skuRow}`);
+  }
+  const workbook = {
+    sha256: "b".repeat(64),
+    cells,
+    rawParts: new Map(),
+    date1904: false,
+    externalRelationships: [],
+  };
+  for (const [sheet, rows, width] of [
+    [s.orders, [12, 16, 25, 78], 5],
+    [s.receipts, [28, 45, 46], 6],
+  ])
+    for (const row of rows) {
+      const values = Array.from(
+        { length: width },
+        (_, i) =>
+          cells.find(
+            (c) => c.sheet === sheet && c.address === `${String.fromCharCode(65 + i)}${row}`,
+          )?.value ?? null,
+      );
+      approval.exceptions[`${sheet}!${row}`] = {
+        fingerprint: createHash("sha256")
+          .update(JSON.stringify([sheet, row, values]))
+          .digest("hex"),
+        reference: `Minh/Q7/${sheet}/${row}`,
+      };
+    }
+  const set = (sheet, address, value, type) => {
+    const cell = cells.find((c) => c.sheet === sheet && c.address === address);
+    if (cell) {
+      cell.value = value;
+      if (type) cell.type = type;
+    } else {
+      const letters = address.match(/^[A-Z]+/)[0];
+      let column = 0;
+      for (const letter of letters) column = column * 26 + letter.charCodeAt(0) - 64;
+      put(sheet, Number(address.slice(letters.length)), column, value, type);
+    }
+  };
+  return { workbook, approval, ids, set };
+}
 
 export const spreadsheetNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
