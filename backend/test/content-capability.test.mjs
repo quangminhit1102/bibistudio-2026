@@ -12,6 +12,20 @@ const r0 = { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: fals
 const erp9 = { requiredMin: 9, compatibleMax: 9, migrateTarget: 9, erpWrites: true };
 const digest = (text) => createHash("sha256").update(text).digest("hex");
 
+test("capability-bearing R0 requires009 even after warming legacy eight-asset reads", async t => {
+  const f = await createAuthFixture(t, { content: true });
+  const schema = await import("../dist/content/schema.js");
+  const dir = await mkdtemp(join(tmpdir(), "r0-missing009-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const migrations = join(dir, "content-migrations");
+  await fs.cp("backend/content-migrations", migrations, { recursive: true });
+  await rm(join(migrations, "009_erp_foundation.sql"));
+  assert.equal((await schema.readContentMigrationAssets(migrations)).length, 8);
+  await writeFile(join(dir, "content-capability.json"), JSON.stringify(r0));
+  await assert.rejects(schema.readContentMigrationAssets(migrations));
+  await assert.rejects(schema.contentSchemaStatus(f.pool, migrations));
+});
+
 test("capability reader accepts only exact artifact profiles and rejects missing or tampered files", async (t) => {
   const { readContentCapability } = await import("../dist/content/capability.js");
   const dir = await mkdtemp(join(tmpdir(), "content-capability-"));

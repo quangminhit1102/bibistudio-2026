@@ -2,7 +2,7 @@
 const { createHash } = require("node:crypto");
 const { lstat, readFile, readdir } = require("node:fs/promises");
 const { join } = require("node:path");
-const ERP_009_SHA256 = "787aab81123d88d76c55cfc18c707e90e92945b5b4ab27c9771404e1b13f2c1d";
+const ERP_009_SHA256 = "2803eb9d00557ed1d6900c0f8c0128968c83661d76f0567ee38ef8d2f1d56061";
 const MIGRATION_FILES = [
   "001_content.sql",
   "002_content_v9.sql",
@@ -105,7 +105,7 @@ async function createContentMetadata(backend, capability) {
     ).every(Boolean)
   )
     throw new Error("Invalid content migration assets");
-  if ((capability?.erpWrites && names.length !== 9) || (names.length === 9 && !capability))
+  if ((capability && names.length !== 9) || (names.length === 9 && !capability))
     throw new Error("Frozen schema009 and content capability required");
   return validateContentMetadata({
     requiredMin: names.length === 9 ? capability.requiredMin : 8,
@@ -150,7 +150,7 @@ function checkContentCompatibility(metadata, status) {
     !Number.isInteger(installed) ||
     installed < expected.requiredMin ||
     installed > expected.compatibleMax ||
-    JSON.stringify(status.migrationChecksums) !== JSON.stringify(checksums)
+    Object.entries(checksums).some(([name, hash]) => status.migrationChecksums?.[name] !== hash)
   )
     throw new Error("Incompatible content schema/checksum");
 }

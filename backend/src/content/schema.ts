@@ -12,7 +12,7 @@ import {
 type Connection = Pool | PoolConnection;
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
-export const ERP_009_SHA256 = "787aab81123d88d76c55cfc18c707e90e92945b5b4ab27c9771404e1b13f2c1d";
+export const ERP_009_SHA256 = "2803eb9d00557ed1d6900c0f8c0128968c83661d76f0567ee38ef8d2f1d56061";
 export const ERP_009_STEPS: { target: string; create: boolean; verifyFromVersion?: number }[] = [
   ...[
     "sales_items",
@@ -64,6 +64,7 @@ export const ERP_009_STEPS: { target: string; create: boolean; verifyFromVersion
   { target: "stock_movements", create: false, verifyFromVersion: 4 },
   { target: "sale_movement_allocations", create: true },
   { target: "receipt_movement_allocations", create: true },
+  { target: "adjustment_movement_allocations", create: true },
   { target: "erp_aggregate_generations", create: false },
   { target: "erp_aggregate_control", create: false },
   { target: "erp_job_control", create: false },
@@ -111,6 +112,13 @@ const packagedDirectory = resolve(__dirname, "../../content-migrations");
 let packagedAssets: { key: string; value: Promise<MigrationAsset[]> } | undefined;
 
 async function assets(directory: string): Promise<MigrationAsset[]> {
+  let capability: ContentCapability | undefined;
+  try {
+    capability = await readContentCapability(join(directory, ".."));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  if (capability) await lstat(join(directory, "009_erp_foundation.sql"));
   if (resolve(directory) !== packagedDirectory) return readAssets(directory);
   const info = await lstat(directory, { bigint: true });
   if (!info.isDirectory() || info.isSymbolicLink())
@@ -598,11 +606,6 @@ export async function assertErp009Preflight(c: Pool | PoolConnection) {
   );
   if (String(invalid.n) !== "0")
     throw new Error("ERP009 orphan or invalid legacy movement; reconcile explicitly");
-  const [[vat]] = await c.query<RowDataPacket[]>(
-    "SELECT COUNT(*) n FROM customers WHERE vat_rate NOT IN (0,8)",
-  );
-  if (String(vat.n) !== "0")
-    throw new Error("ERP009 unsupported customer VAT; reconcile explicitly");
   const [columns] = await c.query<RowDataPacket[]>(
     "SELECT COLLATION_NAME collation_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('users','customers','products') AND column_name='id'",
   );

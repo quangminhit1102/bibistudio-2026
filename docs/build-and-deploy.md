@@ -799,7 +799,7 @@ nine-file artifact, and do not migrate9 before installing/rehearsing R0.
 Both artifacts contain `backend/content-capability.json`, **all nine** ordered
 SQL assets and their checksums in `manifest.content`. Files001–008 are unchanged.
 The frozen009 SHA-256 is
-`787aab81123d88d76c55cfc18c707e90e92945b5b4ab27c9771404e1b13f2c1d`.
+`2803eb9d00557ed1d6900c0f8c0128968c83661d76f0567ee38ef8d2f1d56061`.
 Backend and host tools pin this hash independently: editing009 and regenerating
 a manifest does not make it deployable. Any approved009 change before release
 requires recomputing both pins; after release it requires a new migration.
@@ -807,7 +807,12 @@ Bundles/receiver also require compiled `dist/content/cli.js` and
 `dist/content/backup-proof.js`. Changing the build profile never edits the
 source capability file.
 
-**Owner-run tools bootstrap before approving the first R0 release:** use the
+**Pause auto-deploy before merging:** set `AUTO_DEPLOY=false` or use
+`[skip deploy]` for the merge, and keep automatic promotion paused until the
+tools bootstrap is verified. Bootstrap from the **reviewed merge SHA**, then
+promote the R0 application release manually; merging alone must not deploy it.
+
+**Owner-run tools bootstrap before approving the first R0 release:** use that
 exact reviewed merge SHA and the complete generator/checksum/install procedure
 above. `/home/vhplasti/bibi-deploy/tools` is a separate installed copy, not
 updated by an application upload. Required inventory is **every tracked `ops/`
