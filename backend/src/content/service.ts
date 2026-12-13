@@ -918,6 +918,7 @@ export function createContentService(pool: Pool, clock: Clock) {
       const prepared: Partial<CustomerInput>[] = [];
       const updateTargets = new Set<string>();
       let stale = false;
+      const erp = await hasErpCustomerColumns(c);
       for (const row of input.rows) {
         const parsed = validateImportFields(row.fields, row.action === "update");
         const fields = parsed.success ? parsed.data : row.fields;
@@ -929,6 +930,15 @@ export function createContentService(pool: Pool, clock: Clock) {
                 field: issue.path.join("."),
                 message: issue.message,
               }));
+        if (
+          erp &&
+          row.action !== "skip" &&
+          parsed.success &&
+          fields.vatRate !== undefined &&
+          fields.vatRate !== 0 &&
+          fields.vatRate !== 8
+        )
+          errors.push({ field: "vatRate", message: "Thuế suất khách hàng phải là 0 hoặc 8" });
         const matches = customers.flatMap((customer) => {
           const by = duplicateKeys(fields, customer);
           return by.length

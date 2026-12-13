@@ -25,13 +25,15 @@ export async function withRbacWrite<T>(
       const [[profileLock]] = await connection.query<RowDataPacket[]>(
         "SELECT GET_LOCK(CONCAT('bibi-profile-assets:',LEFT(SHA2(DATABASE(),256),32)),5) acquired",
       );
-      if (profileLock.acquired !== 1) throw new ApiError(503, "WRITE_BUSY", "Vui lòng thử lại sau");
+      if (profileLock.acquired !== 1 && profileLock.acquired !== "1")
+        throw new ApiError(503, "WRITE_BUSY", "Vui lòng thử lại sau");
       profileLocked = true;
     }
     const [[lock]] = await connection.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-rbac:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
     );
-    if (lock.acquired !== 1) throw new ApiError(503, "WRITE_BUSY", "Vui lòng thử lại sau");
+    if (lock.acquired !== 1 && lock.acquired !== "1")
+      throw new ApiError(503, "WRITE_BUSY", "Vui lòng thử lại sau");
     locked = true;
     await connection.beginTransaction();
     const result = await work(connection);

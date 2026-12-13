@@ -5,6 +5,40 @@ import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createErpFixture, erpCapability } from "./helpers/erp.mjs";
 
+test("named RBAC locks accept only exact numeric or string success and always release", async () => {
+  const { withRbacWrite } = await import("../dist/authorization/transaction.js");
+  for (const acquired of [1, "1", 0, "0", null, "01", true])
+    for (const fail of [false, true]) {
+      let releases = 0,
+        returned = 0;
+      const c = {
+        query: async (sql) => {
+          if (sql.includes("RELEASE_LOCK")) {
+            releases++;
+            return [[{ released: acquired }]];
+          }
+          return [[{ acquired }]];
+        },
+        beginTransaction: async () => {},
+        commit: async () => {},
+        rollback: async () => {},
+        release: () => returned++,
+      };
+      const call = withRbacWrite(
+        { getConnection: async () => c },
+        async () => {
+          if (fail) throw new Error("work failed");
+          return "done";
+        },
+        { profileAssets: true },
+      );
+      if ((acquired === 1 || acquired === "1") && !fail) assert.equal(await call, "done");
+      else await assert.rejects(call);
+      assert.equal(releases, acquired === 1 || acquired === "1" ? 2 : 0);
+      assert.equal(returned, 1);
+    }
+});
+
 test("009 upgrades a fresh identity database using the same frozen asset", async (t) => {
   const f = await createErpFixture(t, { erp: false, content: false });
   await f.migrate();
@@ -12,6 +46,133 @@ test("009 upgrades a fresh identity database using the same frozen asset", async
     await f.scalar("SELECT MAX(version) FROM content_schema_migrations WHERE state='complete'"),
     "9",
   );
+});
+
+test("009 cannot adopt skipped singleton seeds and readiness rejects missing controls", async (t) => {
+  const f = await createErpFixture(t, { erp: false });
+  const seed = f.assets[8].steps.findIndex((step) =>
+    step.sql.startsWith("INSERT INTO erp_aggregate_generations"),
+  );
+  const crashing = {
+    getConnection: async () => {
+      const c = await f.pool.getConnection();
+      return {
+        query: c.query.bind(c),
+        release: () => c.release(),
+        execute: async (sql, params) => {
+          const value = await c.execute(sql, params);
+          if (
+            sql.startsWith("UPDATE content_schema_migrations SET completed_steps") &&
+            params[2] === 9 &&
+            params[0] === seed
+          )
+            throw new Error("stop before seeds");
+          return value;
+        },
+      };
+    },
+  };
+  await assert.rejects(
+    f.schema.migrateContentAssets(crashing, f.assets, erpCapability),
+    /stop before seeds/,
+  );
+  await f.pool.execute("UPDATE content_schema_migrations SET completed_steps=? WHERE version=9", [
+    f.assets[8].steps.length,
+  ]);
+  await assert.rejects(f.migrate({ resumeDirty: true }), /seed|control|generation/i);
+  await f.pool.execute("UPDATE content_schema_migrations SET completed_steps=? WHERE version=9", [
+    seed,
+  ]);
+  await f.migrate({ resumeDirty: true });
+  await f.pool.query("DELETE FROM erp_job_control");
+  assert.equal(
+    (await f.schema.contentSchemaStatus(f.pool, resolve("backend/content-migrations"))).state,
+    "dirty",
+  );
+  await f.pool.query("INSERT INTO erp_job_control(id,revision) VALUES(1,0)");
+  await f.pool.query("UPDATE erp_aggregate_generations SET state=0 WHERE id=1");
+  assert.equal(
+    (await f.schema.contentSchemaStatus(f.pool, resolve("backend/content-migrations"))).state,
+    "dirty",
+  );
+  await f.pool.query("UPDATE erp_aggregate_generations SET state=1 WHERE id=1");
+  await f.pool.query("DELETE FROM erp_aggregate_control");
+  assert.equal(
+    (await f.schema.contentSchemaStatus(f.pool, resolve("backend/content-migrations"))).state,
+    "dirty",
+  );
+});
+
+test("native pooled schema and RBAC locks are free after success and failed work", async (t) => {
+  const f = await createErpFixture(t);
+  const { withRbacWrite } = await import("../dist/authorization/transaction.js");
+  await withRbacWrite(f.pool, async () => {}, { profileAssets: true });
+  await assert.rejects(
+    withRbacWrite(
+      f.pool,
+      async () => {
+        throw new Error("test failure");
+      },
+      { profileAssets: true },
+    ),
+    /test failure/,
+  );
+  for (const prefix of ["bibi-content-migrate:", "bibi-rbac:", "bibi-profile-assets:"]) {
+    assert.equal(
+      await f.scalar("SELECT IS_FREE_LOCK(CONCAT(?,LEFT(SHA2(DATABASE(),256),32)))", [prefix]),
+      "1",
+    );
+  }
+});
+
+test("receipt allocations bind both roles to the operation actual version pair", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  await f.pool.execute(
+    "INSERT INTO stock_receipts(public_id,code,source) VALUES(?,'receipt-pair',0)",
+    [randomUUID()],
+  );
+  for (let revision = 1; revision <= 3; revision++) {
+    await f.pool.execute(
+      "INSERT INTO receipt_versions(public_id,receipt_id,revision,status,occurred_at,field_provenance,reason) VALUES(?,1,?,0,NOW(3),'{}','fixture')",
+      [randomUUID(), revision],
+    );
+    await f.pool.execute(
+      "INSERT INTO receipt_line_versions(public_id,version_id,receipt_id,line_no,sales_item_id,qty,name_snapshot,field_provenance) VALUES(?,?,1,1,1,1,'SKU','{}')",
+      [randomUUID(), revision],
+    );
+  }
+  await f.pool.execute(
+    "INSERT INTO erp_operations(public_id,actor_identity,client_key,action,target_type,receipt_id,from_receipt_version_id,to_receipt_version_id,payload_hash,reason) VALUES(?,?,'receipt-pair','receipt_confirm',1,1,2,3,REPEAT('a',64),'fixture')",
+    [randomUUID(), f.actor.principal.id],
+  );
+  const movement = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO stock_movements(id,product_name,delta,stock_before,stock_after,reason,source,created_at,sales_item_id,receipt_id,operation_id,event_key,occurred_at,posted_at) VALUES(?,'SKU',1,10,11,'receipt','receipt',NOW(3),1,1,1,'receipt-pair',NOW(3),NOW(3))",
+    [movement],
+  );
+  const sql =
+    "INSERT INTO receipt_movement_allocations(movement_id,receipt_line_version_id,version_id,receipt_id,sales_item_id,operation_id,version_role,allocated_delta) VALUES(?,?,?,1,1,1,?,1)";
+  for (const role of [0, 1]) await assert.rejects(f.pool.execute(sql, [movement, 1, 1, role]));
+  await assert.rejects(f.pool.execute(sql, [movement, 2, 2, 1]));
+  await f.pool.execute(sql, [movement, 3, 3, 1]);
+});
+
+test("schema9 customer import preview and commit agree on unsupported VAT", async (t) => {
+  const f = await createErpFixture(t);
+  const { createContentService } = await import("../dist/content/service.js");
+  const service = createContentService(f.pool, f.clock);
+  const rows = [
+    { row: 2, action: "create", fields: { name: "VAT five", kind: "individual", vatRate: 5 } },
+    { row: 3, action: "skip", fields: { name: "Skipped five", kind: "individual", vatRate: 5 } },
+  ];
+  const preview = await service.importCustomers({ dryRun: true, rows }, f.actor);
+  assert.equal(preview.rows[0].status, "error");
+  assert.equal(preview.rows[0].errors[0].field, "vatRate");
+  assert.equal(preview.rows[1].errors.length, 0);
+  await assert.rejects(service.importCustomers({ dryRun: false, rows }, f.actor), {
+    code: "INVALID_INPUT",
+  });
 });
 
 test("009 preserves website data and enforces ERP ownership numeric and price constraints", async (t) => {
@@ -173,6 +334,7 @@ test("009 freezes every statement and all generation and import/export foundatio
   const c = await f.pool.getConnection();
   try {
     await c.beginTransaction();
+    await c.execute("UPDATE erp_aggregate_generations SET state=1 WHERE id=?", [generation]);
     await c.execute("UPDATE erp_aggregate_control SET active_generation_id=? WHERE id=1", [
       generation,
     ]);
@@ -318,6 +480,17 @@ test("009 typed sale allocations reject wrong SKU document and receipt type atom
     [randomUUID(), f.actor.principal.id, order],
   );
   const operation = await f.scalar("SELECT MAX(id) FROM erp_operations");
+  await assert.rejects(f.pool.query("UPDATE erp_operations SET from_receipt_version_id=999"));
+  await f.pool.execute(
+    "INSERT INTO stock_adjustments(public_id,code,source) VALUES(?,'wrong-operation',0)",
+    [randomUUID()],
+  );
+  await assert.rejects(
+    f.pool.execute(
+      "INSERT INTO stock_movements(id,product_name,delta,stock_before,stock_after,reason,source,created_at,sales_item_id,adjustment_id,operation_id,event_key,occurred_at,posted_at) VALUES(?,'SKU',1,0,1,'adjust','adjust',NOW(3),1,1,?,'wrong-adjust',NOW(3),NOW(3))",
+      [randomUUID(), operation],
+    ),
+  );
   await f.pool.execute(
     "INSERT INTO sales_order_versions(public_id,order_id,revision,status,visible,customer_id,occurred_at,customer_snapshot,vat_enabled,line_subtotal,customer_subtotal,discrepancy,vat_amount,grand_total,calc_mode,field_provenance,calculation_version,reason) VALUES(?,?,1,0,1,?,NOW(3),'{}',1,19,19,0,1.52,20.52,0,'{}','exact_v1','fixture')",
     [randomUUID(), order, f.ids.customer],
@@ -328,6 +501,27 @@ test("009 typed sale allocations reject wrong SKU document and receipt type atom
     [randomUUID(), version, order],
   );
   const line = await f.scalar("SELECT MAX(id) FROM sales_line_versions");
+  const [original] = await f.rows("SELECT * FROM sales_order_versions WHERE id=?", [version]);
+  const { id: _id, public_id: _public, revision: _revision, ...snapshot } = original;
+  for (const key of ["customer_snapshot", "field_provenance", "company_header"])
+    if (snapshot[key] && typeof snapshot[key] === "object")
+      snapshot[key] = JSON.stringify(snapshot[key]);
+  await f.pool.query("INSERT INTO sales_order_versions SET ?", {
+    ...snapshot,
+    public_id: randomUUID(),
+    revision: 2,
+  });
+  const v2 = await f.scalar("SELECT MAX(id) FROM sales_order_versions");
+  await f.pool.query("INSERT INTO sales_order_versions SET ?", {
+    ...snapshot,
+    public_id: randomUUID(),
+    revision: 3,
+  });
+  const v3 = await f.scalar("SELECT MAX(id) FROM sales_order_versions");
+  await f.pool.execute(
+    "UPDATE erp_operations SET from_order_version_id=?,to_order_version_id=? WHERE id=?",
+    [v2, v3, operation],
+  );
   const c = await f.pool.getConnection();
   try {
     await c.beginTransaction();
@@ -359,6 +553,11 @@ test("009 typed sale allocations reject wrong SKU document and receipt type atom
         [movement, operation],
       ),
     );
+    await assert.rejects(c.execute(allocate, [movement, line, version, order, "1", operation]));
+    await c.execute("UPDATE erp_operations SET to_order_version_id=? WHERE id=?", [
+      version,
+      operation,
+    ]);
     await c.execute(allocate, [movement, line, version, order, "1", operation]);
     const [[sum]] = await c.query(
       "SELECT SUM(allocated_delta) n FROM sale_movement_allocations WHERE movement_id=?",

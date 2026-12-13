@@ -72,10 +72,19 @@ CREATE TABLE erp_operations (
   UNIQUE KEY uq_op_identity_key (actor_identity,client_key),
   UNIQUE KEY uq_op_order (id,order_id),
   UNIQUE KEY uq_op_receipt (id,receipt_id),
+  UNIQUE KEY uq_op_adjustment (id,adjustment_id),
+  UNIQUE KEY uq_op_order_from (id,order_id,from_order_version_id),
+  UNIQUE KEY uq_op_order_to (id,order_id,to_order_version_id),
+  UNIQUE KEY uq_op_receipt_from (id,receipt_id,from_receipt_version_id),
+  UNIQUE KEY uq_op_receipt_to (id,receipt_id,to_receipt_version_id),
   KEY ix_op_revision (data_revision,id),
   KEY ix_op_retention (tombstone,result_expires_at,id),
   FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL,
-  CHECK ((order_id IS NOT NULL) + (receipt_id IS NOT NULL) + (adjustment_id IS NOT NULL) <= 1)
+  CHECK ((order_id IS NOT NULL) + (receipt_id IS NOT NULL) + (adjustment_id IS NOT NULL) <= 1),
+  CHECK ((order_id IS NULL OR target_type=0) AND (receipt_id IS NULL OR target_type=1) AND (adjustment_id IS NULL OR target_type=2)),
+  CHECK ((from_order_version_id IS NULL AND to_order_version_id IS NULL) OR order_id IS NOT NULL),
+  CHECK ((from_receipt_version_id IS NULL AND to_receipt_version_id IS NULL) OR receipt_id IS NOT NULL),
+  CHECK ((from_adjustment_version_id IS NULL AND to_adjustment_version_id IS NULL) OR adjustment_id IS NOT NULL)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE erp_sequences (
@@ -760,6 +769,7 @@ ALTER TABLE stock_movements
   ADD CONSTRAINT fk_sm_operation FOREIGN KEY (operation_id) REFERENCES erp_operations(id) ON DELETE RESTRICT,
   ADD CONSTRAINT fk_sm_op_order FOREIGN KEY (operation_id,order_id) REFERENCES erp_operations(id,order_id) ON DELETE RESTRICT,
   ADD CONSTRAINT fk_sm_op_receipt FOREIGN KEY (operation_id,receipt_id) REFERENCES erp_operations(id,receipt_id) ON DELETE RESTRICT,
+  ADD CONSTRAINT fk_sm_op_adjustment FOREIGN KEY (operation_id,adjustment_id) REFERENCES erp_operations(id,adjustment_id) ON DELETE RESTRICT,
   ADD CONSTRAINT fk_sm_actor FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL,
   ADD CONSTRAINT fk_sm_reversal FOREIGN KEY (reverses_movement_id) REFERENCES stock_movements(id) ON DELETE RESTRICT,
   ADD CONSTRAINT ck_sm_owner CHECK ((product_id IS NOT NULL)+(sales_item_id IS NOT NULL)=1),
@@ -782,11 +792,15 @@ CREATE TABLE sale_movement_allocations (
   sales_item_id BIGINT UNSIGNED NOT NULL,
   operation_id BIGINT UNSIGNED NOT NULL,
   version_role TINYINT UNSIGNED NOT NULL CHECK (version_role IN (0,1)),
+  from_version_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(version_role=0,version_id,NULL)) STORED,
+  to_version_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(version_role=1,version_id,NULL)) STORED,
   allocated_delta DECIMAL(38,4) NOT NULL CHECK (allocated_delta<>0),
   PRIMARY KEY (movement_id,sales_line_version_id),
   FOREIGN KEY (movement_id,sales_item_id,order_id,operation_id) REFERENCES stock_movements(id,sales_item_id,order_id,operation_id) ON DELETE RESTRICT,
   FOREIGN KEY (sales_line_version_id,version_id,sales_item_id,order_id) REFERENCES sales_line_versions(id,order_version_id,sales_item_id,order_id) ON DELETE RESTRICT,
-  FOREIGN KEY (operation_id) REFERENCES erp_operations(id) ON DELETE RESTRICT
+  FOREIGN KEY (operation_id) REFERENCES erp_operations(id) ON DELETE RESTRICT,
+  FOREIGN KEY (operation_id,order_id,from_version_id) REFERENCES erp_operations(id,order_id,from_order_version_id) ON DELETE RESTRICT,
+  FOREIGN KEY (operation_id,order_id,to_version_id) REFERENCES erp_operations(id,order_id,to_order_version_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE receipt_movement_allocations (
@@ -797,11 +811,15 @@ CREATE TABLE receipt_movement_allocations (
   sales_item_id BIGINT UNSIGNED NOT NULL,
   operation_id BIGINT UNSIGNED NOT NULL,
   version_role TINYINT UNSIGNED NOT NULL CHECK (version_role IN (0,1)),
+  from_version_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(version_role=0,version_id,NULL)) STORED,
+  to_version_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(version_role=1,version_id,NULL)) STORED,
   allocated_delta DECIMAL(38,4) NOT NULL CHECK (allocated_delta<>0),
   PRIMARY KEY (movement_id,receipt_line_version_id),
   FOREIGN KEY (movement_id,sales_item_id,receipt_id,operation_id) REFERENCES stock_movements(id,sales_item_id,receipt_id,operation_id) ON DELETE RESTRICT,
   FOREIGN KEY (receipt_line_version_id,version_id,sales_item_id,receipt_id) REFERENCES receipt_line_versions(id,version_id,sales_item_id,receipt_id) ON DELETE RESTRICT,
-  FOREIGN KEY (operation_id) REFERENCES erp_operations(id) ON DELETE RESTRICT
+  FOREIGN KEY (operation_id) REFERENCES erp_operations(id) ON DELETE RESTRICT,
+  FOREIGN KEY (operation_id,receipt_id,from_version_id) REFERENCES erp_operations(id,receipt_id,from_receipt_version_id) ON DELETE RESTRICT,
+  FOREIGN KEY (operation_id,receipt_id,to_version_id) REFERENCES erp_operations(id,receipt_id,to_receipt_version_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO erp_aggregate_generations(id,public_id,state,base_data_revision,certified_data_revision,activated_at) VALUES(1,'00000000-0000-4000-8000-000000000001',1,0,0,CURRENT_TIMESTAMP(3));

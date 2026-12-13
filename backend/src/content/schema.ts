@@ -12,7 +12,7 @@ import {
 type Connection = Pool | PoolConnection;
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
-export const ERP_009_SHA256 = "71e6ff88744b49ecc526dee9059f7e035e6cfe9b221db265f9e90dca458b343c";
+export const ERP_009_SHA256 = "787aab81123d88d76c55cfc18c707e90e92945b5b4ab27c9771404e1b13f2c1d";
 export const ERP_009_STEPS: { target: string; create: boolean; verifyFromVersion?: number }[] = [
   ...[
     "sales_items",
@@ -469,6 +469,29 @@ async function validatePrefix(
       .filter(([, owner]) => owner.asset === asset)
       .map(([target]) => target);
     await verify(c, row, { ...asset, verifyTargets: targets }, tables);
+    if (asset.version === 9 && asset.checksum === ERP_009_SHA256) {
+      const recorded = (target: string) =>
+        row.completed_steps >
+        asset.steps.findIndex((step) => step.sql.startsWith(`INSERT INTO ${target}(`));
+      if (recorded("erp_aggregate_generations")) {
+        const [[generation]] = await c.query<RowDataPacket[]>(
+          "SELECT COUNT(*) n FROM erp_aggregate_generations",
+        );
+        if (String(generation.n) === "0") throw new Error("Missing ERP seed generation");
+      }
+      if (recorded("erp_aggregate_control")) {
+        const [control] = await c.query<RowDataPacket[]>(
+          "SELECT c.id FROM erp_aggregate_control c JOIN erp_aggregate_generations g ON g.id=c.active_generation_id WHERE c.id=1 AND g.state=1",
+        );
+        if (control.length !== 1) throw new Error("Missing ERP control or valid active generation");
+      }
+      if (recorded("erp_job_control")) {
+        const [control] = await c.query<RowDataPacket[]>(
+          "SELECT id FROM erp_job_control WHERE id=1",
+        );
+        if (control.length !== 1) throw new Error("Missing ERP job control seed");
+      }
+    }
   }
 }
 
@@ -575,7 +598,8 @@ export async function migrateContentAssets(
     const [[lock]] = await c.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-content-migrate:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
     );
-    if (lock.acquired !== 1) throw new Error("Content migration lock unavailable");
+    if (lock.acquired !== 1 && lock.acquired !== "1")
+      throw new Error("Content migration lock unavailable");
     locked = true;
     const tables = await existingTables(c);
     const rows = await history(c, tables);
