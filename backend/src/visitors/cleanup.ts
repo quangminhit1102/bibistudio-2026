@@ -31,7 +31,7 @@ export async function cleanupAnalytics(
         "SELECT COUNT(*) n FROM release_probes WHERE visitor_id=? AND expires_at<?",
         [id, now],
       );
-      if (!probe.n) return { sessions: 0, visitors: 0, pages: 0, products: 0 };
+      if (String(probe.n) === "0") return { sessions: 0, visitors: 0, pages: 0, products: 0 };
       const result = { sessions: 0, visitors: 0, pages: 0, products: 0 };
       for (const [key, table] of [
         ["pages", "visitor_session_pages"],

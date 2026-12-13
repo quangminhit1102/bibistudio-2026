@@ -2,7 +2,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { writeAudit } from "../audit/repository";
 import { ApiError } from "../http/errors";
 import type { Id } from "./contracts";
-import { requireErpTransaction } from "./transaction";
+import { beginErpAudit, requireErpTransaction } from "./transaction";
 
 export async function writeErpAudit(
   c: PoolConnection,
@@ -22,6 +22,7 @@ export async function writeErpAudit(
     )
   )
     throw new ApiError(400, "INVALID_OPERATION", "Phiên bản thao tác không hợp lệ");
+  const complete = beginErpAudit(c, input);
   const [rows] = await c.execute<RowDataPacket[]>(
     "SELECT actor_identity,target_identity,action,CAST(from_revision AS CHAR) from_revision,CAST(to_revision AS CHAR) to_revision FROM erp_operations WHERE public_id=? AND state=1",
     [input.operationId],
@@ -32,8 +33,8 @@ export async function writeErpAudit(
     row.actor_identity !== input.actorId ||
     row.target_identity !== input.targetId ||
     row.action !== input.action ||
-    (row.from_revision !== null && row.from_revision !== String(input.fromRevision)) ||
-    (row.to_revision !== null && row.to_revision !== String(input.toRevision))
+    row.from_revision !== String(input.fromRevision) ||
+    row.to_revision !== String(input.toRevision)
   )
     throw new ApiError(409, "OPERATION_AUDIT_CONFLICT", "Nhật ký không khớp thao tác");
   await writeAudit(c, {
@@ -47,4 +48,5 @@ export async function writeErpAudit(
       toRevision: input.toRevision,
     },
   });
+  complete();
 }

@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../auth/service";
 import { ApiError } from "../http/errors";
 import type { EngineContext, Id } from "./contracts";
-import { requireErpTransaction, withErpWrite, type AuthorizedErpTransaction } from "./transaction";
+import {
+  registerErpOperation,
+  requireErpTransaction,
+  withErpWrite,
+  type AuthorizedErpTransaction,
+} from "./transaction";
 import { writeErpAudit } from "./audit";
 
 type Identity = { action: string; targetId: Id; targetType?: 0 | 1 | 2 | 3 | 4 };
@@ -31,16 +37,27 @@ function validateRevision(value: number) {
   if (!Number.isSafeInteger(value) || value < 0) throw invalid();
 }
 
+function serializeResult(value: unknown): string {
+  try {
+    const result = JSON.stringify(value);
+    if (result !== undefined && isDeepStrictEqual(value, JSON.parse(result))) return result;
+  } catch {
+    throw invalid();
+  }
+  throw invalid();
+}
+
 export async function findOperation(
   c: PoolConnection,
   actorId: Id,
   key: string,
   payloadHash: string,
-  expected?: Identity,
+  expected: Identity,
 ): Promise<{ result: unknown; tombstone: boolean } | null> {
   const { now } = await requireErpTransaction(c, actorId);
   validateKey(key, payloadHash);
-  if (expected) validateOperationIdentity(expected);
+  if (!expected) throw invalid();
+  validateOperationIdentity(expected);
   const [rows] = await c.execute<RowDataPacket[]>(
     "SELECT action,target_identity,target_type,payload_hash,state,tombstone,CAST(result AS CHAR) result_json,result IS NULL missing_result,result_expires_at<=? expired FROM erp_operations WHERE actor_identity=? AND client_key=? FOR UPDATE",
     [now, actorId, key],
@@ -49,10 +66,9 @@ export async function findOperation(
   if (!row) return null;
   if (
     row.payload_hash !== payloadHash ||
-    (expected &&
-      (row.action !== expected.action ||
-        row.target_identity !== expected.targetId ||
-        row.target_type !== (expected.targetType ?? 0)))
+    row.action !== expected.action ||
+    row.target_identity !== expected.targetId ||
+    row.target_type !== (expected.targetType ?? 0)
   )
     throw conflict();
   if (
@@ -77,23 +93,17 @@ export async function commitOperation(
     key: string;
     payloadHash: string;
     result: unknown;
-    fromRevision?: number;
-    toRevision?: number;
+    fromRevision: number;
+    toRevision: number;
     targetType?: 0 | 1 | 2 | 3 | 4;
   },
 ): Promise<Id> {
   const { now } = await requireErpTransaction(c, input.actorId);
   validateKey(input.key, input.payloadHash);
   validateOperationIdentity(input);
-  if (input.fromRevision !== undefined) validateRevision(input.fromRevision);
-  if (input.toRevision !== undefined) validateRevision(input.toRevision);
-  let result: string | undefined;
-  try {
-    result = JSON.stringify(input.result);
-  } catch {
-    throw invalid();
-  }
-  if (result === undefined) throw invalid();
+  validateRevision(input.fromRevision);
+  validateRevision(input.toRevision);
+  const result = serializeResult(input.result);
   const id = randomUUID() as Id;
   try {
     await c.execute(
@@ -107,8 +117,8 @@ export async function commitOperation(
         input.targetType ?? 0,
         input.targetId,
         input.payloadHash,
-        input.fromRevision ?? null,
-        input.toRevision ?? null,
+        input.fromRevision,
+        input.toRevision,
         input.action,
         result,
         new Date(+now + 90 * 86400000),
@@ -118,6 +128,7 @@ export async function commitOperation(
     if ((error as { code?: string }).code === "ER_DUP_ENTRY") throw conflict();
     throw error;
   }
+  registerErpOperation(c, { ...input, operationId: id });
   return id;
 }
 
@@ -136,7 +147,7 @@ export async function withErpOperation<T>(
     const { actorId } = await requireErpTransaction(c);
     const previous = await findOperation(c, actorId, input.key, input.payloadHash, input);
     if (previous) return { replayed: true, result: previous.result as T };
-    const result = await work(c);
+    const result = JSON.parse(serializeResult(await work(c))) as T;
     const operationId = await commitOperation(c, { ...input, actorId, result });
     await writeErpAudit(c, { ...input, actorId, operationId });
     return { replayed: false, result };
