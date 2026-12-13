@@ -246,15 +246,16 @@ export async function readWorkbook(
         }
       },
     });
-    const cells: Workbook["cells"] = [];
+    const cells: Workbook["cells"] = [],
+      worksheets: typeof sheets = [];
     let gridCells = 0,
       sourceRows = 0;
     for (const sheet of sheets) {
       checkCancelled(options.signal);
-      const rs = relations.filter(
-        (r) => r.id === sheet.id && !r.external && r.type === `${OFFICE_NS}/worksheet`,
-      );
-      if (rs.length !== 1) throw invalidFile();
+      const rs = relations.filter((r) => r.id === sheet.id);
+      if (rs.length !== 1 || rs[0].external) throw invalidFile();
+      if (rs[0].type !== `${OFFICE_NS}/worksheet`) continue;
+      worksheets.push(sheet);
       const part = targetPart(workbookPart, rs[0].target),
         raw = rawParts.get(part);
       if (!raw) throw invalidFile();
@@ -278,7 +279,7 @@ export async function readWorkbook(
       await yieldTurn();
     }
     checkCancelled(options.signal);
-    if (sheets.length) {
+    if (worksheets.length) {
       const projection: Record<string, Uint8Array> = Object.create(null);
       let changed = false;
       for (const [part, raw] of rawParts) {
@@ -293,14 +294,19 @@ export async function readWorkbook(
         }
       }
       const publicInput = changed ? Buffer.from(zipSync(projection, { level: 6 })) : bytes;
-      const display = await readXlsxFile(publicInput, {
+      const displayOptions = {
+        sheets: worksheets.map((s) => s.name),
         trim: false,
-        parseNumber: (value) => value,
-      });
-      if (display.length !== sheets.length || display.some((s, i) => s.sheet !== sheets[i].name))
+        parseNumber: (value: string) => value,
+      };
+      const display = await readXlsxFile(publicInput, displayOptions);
+      if (
+        display.length !== worksheets.length ||
+        display.some((s, i) => s.sheet !== worksheets[i].name)
+      )
         throw invalidFile();
       for (const cell of cells) {
-        const index = sheets.findIndex((s) => s.name === cell.sheet),
+        const index = worksheets.findIndex((s) => s.name === cell.sheet),
           { row, column } = cellCoordinates(cell.address),
           value = display[index].data[row - 1]?.[column - 1];
         cell.displayValue =

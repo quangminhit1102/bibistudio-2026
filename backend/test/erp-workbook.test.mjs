@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
 import { spawnSync } from "node:child_process";
+import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
 import { makeWorkbook, spreadsheetNamespace } from "./fixtures/erp-workbooks.mjs";
 import { readWorkbook } from "../dist/erp/import/workbook.js";
 import { inspectArchive } from "../dist/erp/import/archive.js";
@@ -19,6 +20,28 @@ async function* stream(bytes) {
 const read = (name, extra = {}) =>
   readWorkbook(stream(makeWorkbook(name)), { ...options, ...extra });
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+test("standalone chart tabs are retained but not treated as worksheets", async () => {
+  const p = unzipSync(makeWorkbook());
+  p["xl/workbook.xml"] = strToU8(
+    strFromU8(p["xl/workbook.xml"]).replace(
+      "</sheets>",
+      '<sheet name="Chart" sheetId="2" r:id="chart"/></sheets>',
+    ),
+  );
+  p["xl/_rels/workbook.xml.rels"] = strToU8(
+    strFromU8(p["xl/_rels/workbook.xml.rels"]).replace(
+      "</Relationships>",
+      '<Relationship Id="chart" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet" Target="chartsheets/sheet1.xml"/></Relationships>',
+    ),
+  );
+  p["xl/chartsheets/sheet1.xml"] = strToU8(
+    '<chartsheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+  );
+  const w = await readWorkbook(stream(zipSync(p)), options);
+  assert.ok(w.cells.length);
+  assert.ok(w.cells.every((c) => c.sheet !== "Chart"));
+  assert.ok(w.rawParts.has("xl/chartsheets/sheet1.xml"));
+});
 
 test("XLSM preserves raw cells formula caches and leading zero barcode without executing macros", async (t) => {
   let networkCalls = 0;
