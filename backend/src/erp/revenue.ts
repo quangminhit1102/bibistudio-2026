@@ -169,30 +169,60 @@ export async function applyRevenueChange(
       "SELECT active_generation_id FROM erp_aggregate_control WHERE id=1",
     );
     if (!control) throw conflict();
-    for (const b of changes) {
-      const customer = b.kind === 1;
+    for (const customer of [true, false]) {
       const target = customer ? "erp_customer_month" : "erp_product_month";
       const identity = customer ? "customer_id" : "report_key_id";
       const amount = customer ? "customer_subtotal" : "line_subtotal";
-      const key = [control.active_generation_id, b.identity, b.month];
-      await c.execute(
-        `INSERT IGNORE INTO ${target}(generation_id,${identity},month_start,${amount},order_count,data_revision${customer ? "" : ",qty"}) VALUES(?,?,?,0,0,0${customer ? "" : ",0"})`,
-        key,
-      );
-      const [[row]] = await c.execute<RowDataPacket[]>(
-        `SELECT * FROM ${target} WHERE generation_id=? AND ${identity}=? AND month_start=? FOR UPDATE`,
-        key,
-      );
-      const count = BigInt(row.order_count) + b.count;
-      if (count < 0n || count > 18446744073709551615n) throw conflict();
-      const total = formatDecimal(parseDecimal(row[amount], SUBTOTAL) + b.amount, 8);
-      parseDecimal(total, SUBTOTAL);
-      const qty = customer ? null : formatDecimal(parseDecimal(row.qty, stockQuantity) + b.qty, 4);
-      if (qty !== null) parseDecimal(qty, stockQuantity);
-      await c.execute(
-        `UPDATE ${target} SET ${amount}=?,order_count=?,data_revision=?${customer ? "" : ",qty=?"} WHERE generation_id=? AND ${identity}=? AND month_start=?`,
-        [total, String(count), op.data_revision, ...(customer ? [] : [qty]), ...key],
-      );
+      const buckets = changes.filter((b) => (b.kind === 1) === customer);
+      for (let start = 0; start < buckets.length; start += 200) {
+        const part = buckets.slice(start, start + 200),
+          keys = part.flatMap((b) => [control.active_generation_id, b.identity, b.month]);
+        await c.execute(
+          `INSERT IGNORE INTO ${target}(generation_id,${identity},month_start,${amount},order_count,data_revision${customer ? "" : ",qty"}) VALUES ${part.map(() => `(?,?,?,0,0,0${customer ? "" : ",0"})`).join(",")}`,
+          keys,
+        );
+        const [rows] = await c.execute<RowDataPacket[]>(
+          `SELECT * FROM ${target} WHERE generation_id=? AND (${identity},month_start) IN (${part.map(() => `(${customer ? "?" : "CAST(? AS UNSIGNED)"},?)`).join(",")}) ORDER BY ${identity},month_start FOR UPDATE`,
+          [control.active_generation_id, ...part.flatMap((b) => [b.identity, b.month])],
+        );
+        const byKey = new Map(
+          rows.map((row) => [`${row[identity]}|${String(row.month_start).slice(0, 10)}`, row]),
+        );
+        const values = part.flatMap((b) => {
+          const row = byKey.get(`${b.identity}|${b.month}`);
+          if (!row) throw conflict();
+          const count = BigInt(row.order_count) + b.count;
+          if (count < 0n || count > 18446744073709551615n) throw conflict();
+          const total = formatDecimal(parseDecimal(row[amount], SUBTOTAL) + b.amount, 8);
+          parseDecimal(total, SUBTOTAL);
+          const qty = customer
+            ? null
+            : formatDecimal(parseDecimal(row.qty, stockQuantity) + b.qty, 4);
+          if (qty !== null) parseDecimal(qty, stockQuantity);
+          return [
+            control.active_generation_id,
+            b.identity,
+            b.month,
+            total,
+            String(count),
+            op.data_revision,
+            ...(customer ? [] : [qty]),
+          ];
+        });
+        const columns = [
+          "generation_id",
+          identity,
+          "month_start",
+          amount,
+          "order_count",
+          "data_revision",
+          ...(customer ? [] : ["qty"]),
+        ];
+        await c.execute(
+          `INSERT INTO ${target}(${columns.join(",")}) VALUES ${part.map(() => `(${columns.map(() => "?").join(",")})`).join(",")} ON DUPLICATE KEY UPDATE ${[amount, "order_count", "data_revision", ...(customer ? [] : ["qty"])].map((key) => `${key}=VALUES(${key})`).join(",")}`,
+          values,
+        );
+      }
     }
   }
   const keys = sale

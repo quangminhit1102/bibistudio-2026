@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
 import { sqlDate } from "../../auth/repository";
 import { verifyContentBackupReceipt } from "../../content/backup-proof";
@@ -27,7 +27,7 @@ import type {
   MappedReceipt,
   SourceRef,
 } from "./contracts";
-import { digest, identityKey } from "./identity";
+import { digest } from "./identity";
 import { verifyReconcileReceiptInTransaction } from "./reconcile";
 
 type Input = {
@@ -70,12 +70,48 @@ async function insert(
   row: Record<string, Cell>,
 ): Promise<InternalId> {
   const keys = Object.keys(row);
-  await c.execute(
+  const [result] = await c.execute<ResultSetHeader>(
     `INSERT INTO ${table}(${keys.join(",")})VALUES(${keys.map(() => "?").join(",")})`,
     Object.values(row),
   );
-  const [[r]] = await c.query<RowDataPacket[]>("SELECT CAST(LAST_INSERT_ID() AS CHAR) id");
-  return r.id as InternalId;
+  if (typeof result.insertId === "number" && !Number.isSafeInteger(result.insertId))
+    throw conflict();
+  return BigInt.asUintN(64, BigInt(result.insertId)).toString() as InternalId;
+}
+async function insertRows(c: PoolConnection, table: string, rows: Record<string, Cell>[]) {
+  if (!rows.length) return;
+  const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+  let values: Cell[][] = [],
+    bytes = 0;
+  const flush = async () => {
+    if (!values.length) return;
+    await c.execute(
+      `INSERT INTO ${table}(${keys.join(",")}) VALUES ${values.map(() => `(${keys.map(() => "?").join(",")})`).join(",")}`,
+      values.flat(),
+    );
+    values = [];
+    bytes = 0;
+  };
+  for (const row of rows) {
+    const value = keys.map((key) => row[key] ?? null),
+      size = Buffer.byteLength(JSON.stringify(value));
+    if (values.length && (values.length >= 200 || bytes + size > 1048576)) await flush();
+    values.push(value);
+    bytes += size;
+  }
+  await flush();
+}
+async function readMany(c: PoolConnection, table: string, column: string, ids: string[]) {
+  const rows: RowDataPacket[] = [];
+  for (let start = 0; start < ids.length; start += 200) {
+    const part = ids.slice(start, start + 200);
+    const [found] = await c.execute<RowDataPacket[]>(
+      `SELECT * FROM ${table} WHERE ${column} IN (${part.map(() => "?").join(",")}) ORDER BY id FOR UPDATE`,
+      part,
+    );
+    rows.push(...found);
+  }
+  return rows;
 }
 
 export async function publishBatch(
@@ -252,14 +288,6 @@ export async function publishBatch(
       ),
       members = new Set(businessIds[0].map((r) => r.business_identity));
     const selected = mappings.filter((m) => members.has(m.business_id));
-    const priceMappings = new Map(
-      stored
-        .filter((r) => r.kind === 2)
-        .map((r) => [
-          identityKey({ kind: "price", source: (r.payload as unknown as MappedPrice).source }),
-          byBusiness.get(r.identity)!,
-        ]),
-    );
     if (
       selected.length !== members.size ||
       selected.some(
@@ -274,12 +302,22 @@ export async function publishBatch(
     const reason = `excel-origin:${batch.file_version_id}; Q7 ending-only; reconcile:${frozen.reconcileReceiptHash}`;
     const customerIds = new Map<string, string>(),
       skuIds = new Map<string, InternalId>();
+    const customerBefore = new Map(
+        (
+          await readMany(
+            c,
+            "customers",
+            "id",
+            data.customers.map((customer) => customer.businessId),
+          )
+        ).map((row) => [String(row.id), row]),
+      ),
+      customerRevisions = new Map<string, number>(),
+      newCustomers: Record<string, Cell>[] = [],
+      masterVersions: Record<string, Cell>[] = [];
     for (const customer of data.customers) {
       const id = customer.businessId.toLowerCase(),
-        [[existing]] = await c.execute<RowDataPacket[]>(
-          "SELECT * FROM customers WHERE id=? FOR UPDATE",
-          [id],
-        );
+        existing = customerBefore.get(id);
       let revision = 1;
       if (existing) {
         const [[linked]] = await c.execute<RowDataPacket[]>(
@@ -307,7 +345,7 @@ export async function publishBatch(
           ],
         );
       } else
-        await insert(c, "customers", {
+        newCustomers.push({
           id,
           code: customer.code,
           code_provenance: "excel_import",
@@ -319,10 +357,21 @@ export async function publishBatch(
           updated_at: now,
           revision,
         });
-      const [[after]] = await c.execute<RowDataPacket[]>("SELECT * FROM customers WHERE id=?", [
-        id,
-      ]);
-      await insert(c, "erp_master_versions", {
+      customerRevisions.set(id, revision);
+      customerIds.set(id, id);
+    }
+    await insertRows(c, "customers", newCustomers);
+    const customerAfter = new Map(
+      (await readMany(c, "customers", "id", [...customerIds.keys()])).map((row) => [
+        String(row.id),
+        row,
+      ]),
+    );
+    for (const [id, revision] of customerRevisions) {
+      const existing = customerBefore.get(id),
+        after = customerAfter.get(id);
+      if (!after) throw conflict();
+      masterVersions.push({
         public_id: randomUUID(),
         entity_type: 0,
         entity_identity: id,
@@ -333,14 +382,11 @@ export async function publishBatch(
         actor_id: actorId,
         reason,
       });
-      customerIds.set(id, id);
-      await c.execute("UPDATE legacy_mappings SET customer_id=? WHERE id=?", [
-        id,
-        byBusiness.get(id)!.id,
-      ]);
     }
-    for (const sku of data.skus) {
-      const id = await insert(c, "sales_items", {
+    await insertRows(
+      c,
+      "sales_items",
+      data.skus.map((sku) => ({
         public_id: sku.businessId,
         legacy_identity: `${batch.dataset_id}:${sku.businessId}`,
         name: sku.name,
@@ -349,9 +395,19 @@ export async function publishBatch(
         unit: sku.unit,
         default_price: sku.defaultPrice,
         active: sku.active,
-      });
-      skuIds.set(sku.businessId.toLowerCase(), id);
-      await insert(c, "erp_master_versions", {
+      })),
+    );
+    for (const row of await readMany(
+      c,
+      "sales_items",
+      "public_id",
+      data.skus.map((sku) => sku.businessId),
+    ))
+      skuIds.set(row.public_id.toLowerCase(), String(row.id) as InternalId);
+    for (const sku of data.skus) {
+      const id = skuIds.get(sku.businessId.toLowerCase());
+      if (!id) throw conflict();
+      masterVersions.push({
         public_id: randomUUID(),
         entity_type: 1,
         entity_identity: sku.businessId,
@@ -361,10 +417,30 @@ export async function publishBatch(
         actor_id: actorId,
         reason,
       });
-      await c.execute("UPDATE legacy_mappings SET sales_item_id=? WHERE id=?", [
-        id,
-        byBusiness.get(sku.businessId)!.id,
-      ]);
+    }
+    await insertRows(c, "erp_master_versions", masterVersions);
+    for (const target of [
+      {
+        kind: 0,
+        field: "customer_id",
+        table: "customers",
+        column: "id",
+        count: data.customers.length,
+      },
+      {
+        kind: 1,
+        field: "sales_item_id",
+        table: "sales_items",
+        column: "public_id",
+        count: data.skus.length,
+      },
+    ]) {
+      if (!target.count) continue;
+      const [linked] = await c.execute<ResultSetHeader>(
+        `UPDATE legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind=? JOIN ${target.table} n ON n.${target.column}=m.business_id SET m.${target.field}=n.id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=?`,
+        [batch.id, target.kind, batch.dataset_id, batch.source_version, batch.mapping_version],
+      );
+      if (Number(linked.affectedRows) !== target.count) throw conflict();
     }
     const requireSku = (id: string | null) => {
       const key = id ? skuIds.get(id.toLowerCase()) : null;
@@ -509,7 +585,8 @@ export async function publishBatch(
           }),
         });
       }
-      const effects = new Map<InternalId, bigint>();
+      const effects = new Map<InternalId, bigint>(),
+        lineRows: Record<string, Cell>[] = [];
       for (const [index, line] of source.lines.entries()) {
         const sku = sale
             ? line.stockPolicy === "mapped"
@@ -534,7 +611,7 @@ export async function publishBatch(
         };
         if (sale) {
           const price = (source as MappedOrder).lines[index].unitPrice;
-          await insert(c, "sales_line_versions", {
+          lineRows.push({
             ...common,
             report_key_id: reportKeys.get(line.rawKey)!.id,
             raw_key: line.rawKey,
@@ -551,7 +628,7 @@ export async function publishBatch(
             price_source: 2,
           });
         } else
-          await insert(c, "receipt_line_versions", {
+          lineRows.push({
             ...common,
             non_posting: line.stockPolicy === "non_posting",
             approval_ref: reference,
@@ -559,6 +636,7 @@ export async function publishBatch(
         if (sku && line.stockPolicy === "mapped" && (!sale || (source as MappedOrder).visible))
           effects.set(sku, (effects.get(sku) ?? 0n) + (sale ? -quantity : quantity));
       }
+      await insertRows(c, sale ? "sales_line_versions" : "receipt_line_versions", lineRows);
       await c.execute(
         `UPDATE erp_operations SET ${sale ? "order_id" : "receipt_id"}=?,${sale ? "to_order_version_id" : "to_receipt_version_id"}=?,data_revision=?,reason=? WHERE id=?`,
         [header, version, dataRevision, reason, op.id],
@@ -612,26 +690,24 @@ export async function publishBatch(
       reason,
       operation.id,
     ]);
+    const priceCells: Record<string, Cell>[] = [],
+      customerPrices: Record<string, Cell>[] = [],
+      priceVersions: Record<string, Cell>[] = [];
     for (const price of data.prices) {
       const customer = requireCustomer(price.customerId),
         sku = requireSku(price.salesItemId);
-      await c.execute("UPDATE legacy_mappings SET customer_id=?,sales_item_id=? WHERE id=?", [
-        customer,
-        sku,
-        priceMappings.get(identityKey({ kind: "price", source: price.source }))!.id,
-      ]);
-      await insert(c, "price_cells", {
+      priceCells.push({
         customer_id: customer,
         sales_item_id: sku,
         generation: 1,
       });
       if (price.price !== null)
-        await insert(c, "customer_prices", {
+        customerPrices.push({
           customer_id: customer,
           sales_item_id: sku,
           price: price.price,
         });
-      await insert(c, "customer_price_versions", {
+      priceVersions.push({
         customer_id: customer,
         sales_item_id: sku,
         generation: 1,
@@ -644,6 +720,16 @@ export async function publishBatch(
         reason,
       });
     }
+    if (data.prices.length) {
+      const [linked] = await c.execute<ResultSetHeader>(
+        "UPDATE legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind=2 JOIN customers c ON c.id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.customerId'))) JOIN sales_items s ON s.public_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.salesItemId'))) SET m.customer_id=c.id,m.sales_item_id=s.id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=?",
+        [batch.id, batch.dataset_id, batch.source_version, batch.mapping_version],
+      );
+      if (Number(linked.affectedRows) !== data.prices.length) throw conflict();
+    }
+    await insertRows(c, "price_cells", priceCells);
+    await insertRows(c, "customer_prices", customerPrices);
+    await insertRows(c, "customer_price_versions", priceVersions);
     const publication = await insert(c, "erp_publications", {
       public_id: randomUUID(),
       batch_id: String(batch.id),
@@ -665,7 +751,12 @@ export async function publishBatch(
       "INSERT INTO erp_publication_entities(publication_id,dataset_id,business_id,source_version,mapping_version,mapping_id) SELECT ?,m.dataset_id,m.business_id,m.source_version,m.mapping_version,m.id FROM legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind<7 WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=?",
       [publication, batch.id, batch.dataset_id, batch.source_version, batch.mapping_version],
     );
-    await c.execute("UPDATE import_batches SET state=2 WHERE id=?", [batch.id]);
+    const publishedAt = ctx.clock.now();
+    await c.execute("UPDATE import_batches SET state=2,published_at=?,updated_at=? WHERE id=?", [
+      publishedAt,
+      publishedAt,
+      batch.id,
+    ]);
     await c.execute(
       "UPDATE erp_aggregate_control SET data_revision=?,publication_id=? WHERE id=1",
       [dataRevision, publication],
@@ -674,6 +765,7 @@ export async function publishBatch(
     return { batchId: frozen.batchId, dataRevision, replayed: false };
   };
   return withErpWrite(ctx, actor, "imports.commit", work, {
+    permissions: [...permissions, "imports.reconcile"],
     beforeCommit: () => {
       if (backupWindow) {
         const current = +ctx.clock.now();

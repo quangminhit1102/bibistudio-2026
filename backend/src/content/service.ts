@@ -958,12 +958,7 @@ export function createContentService(pool: Pool, clock: Clock) {
               ]
             : [];
         });
-        if (
-          erp &&
-          row.action === "update" &&
-          row.targetId &&
-          managed?.has(row.targetId)
-        )
+        if (erp && row.action === "update" && row.targetId && managed?.has(row.targetId))
           errors.push({ field: "targetId", message: "Khách hàng đã liên kết hoặc lưu trữ ERP" });
         const earlier = input.rows
           .slice(0, result.rows.length)

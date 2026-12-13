@@ -24,7 +24,7 @@ export async function applyStockDelta(
   operationId: BusinessId,
   deltas: Effect[],
 ): Promise<void> {
-  const { actorId, now } = await requireErpTransaction(c);
+  const { actorId, now, principal: authorizedPrincipal } = await requireErpTransaction(c);
   const [[op]] = await c.execute<RowDataPacket[]>(
     "SELECT * FROM erp_operations WHERE public_id=? AND actor_identity=? FOR UPDATE",
     [operationId, actorId],
@@ -142,8 +142,11 @@ export async function applyStockDelta(
     "SELECT active_generation_id FROM erp_aggregate_control WHERE id=1",
   );
   if (!control) throw fail();
-  const [users] = await c.execute<UserRow[]>("SELECT * FROM users WHERE id=?", [actorId]);
-  const principal = await resolvePrincipal(c, users[0]);
+  let principal = authorizedPrincipal;
+  if (!principal) {
+    const [users] = await c.execute<UserRow[]>("SELECT * FROM users WHERE id=?", [actorId]);
+    principal = await resolvePrincipal(c, users[0]);
+  }
   for (const sku of [...expected.keys()].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))) {
     let [[balance]] = await c.execute<RowDataPacket[]>(
       "SELECT on_hand FROM erp_stock_balances WHERE generation_id=? AND sales_item_id=? FOR UPDATE",

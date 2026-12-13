@@ -544,7 +544,80 @@ for (const scenario of [false, true, "reordered", "reserved-a11", "reserved-8938
       await f.pool.query("DROP TRIGGER fail_publish");
       assert.deepEqual(await f.counts(), before);
     });
-    const result = await publishBatch(f, f.actor, input);
+    await t.test(
+      "a session revoked at the publication boundary rolls all writes back",
+      async () => {
+        let revoked = false;
+        await observePublication(
+          f,
+          async (sql, c) => {
+            if (!revoked && sql.startsWith("INSERT INTO erp_publications")) {
+              revoked = true;
+              await c.execute("UPDATE refresh_token_sessions SET revoked_at=? WHERE id=?", [
+                f.clock.now(),
+                f.actor.sid,
+              ]);
+            }
+          },
+          () => assert.rejects(publishBatch(f, f.actor, input), { status: 401 }),
+        );
+        assert.equal(revoked, true);
+        assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "0");
+        assert.equal(
+          await f.scalar(
+            "SELECT COUNT(*) FROM refresh_token_sessions WHERE id=? AND revoked_at IS NOT NULL",
+            [f.actor.sid],
+          ),
+          "0",
+        );
+      },
+    );
+    if (scenario === "reordered")
+      for (const table of [
+        "sales_items",
+        "sales_orders",
+        "sales_order_versions",
+        "stock_receipts",
+        "receipt_versions",
+        "erp_report_keys",
+        "erp_publications",
+      ])
+        await f.pool.query(`ALTER TABLE ${table} AUTO_INCREMENT=9223372036854775809`);
+    const sqlCount = { total: 0, userReads: 0, lastInsertId: 0 };
+    const result = await observePublication(
+      f,
+      async (sql) => {
+        sqlCount.total++;
+        if (sql.startsWith("SELECT * FROM users")) sqlCount.userReads++;
+        if (sql.includes("LAST_INSERT_ID()")) sqlCount.lastInsertId++;
+      },
+      () => publishBatch(f, f.actor, input),
+    );
+    console.log("publication SQL", scenario, JSON.stringify(sqlCount));
+    if (scenario === "reordered")
+      assert.ok(
+        BigInt(await f.scalar("SELECT MIN(id) FROM sales_order_versions")) >
+          BigInt(Number.MAX_SAFE_INTEGER),
+      );
+    await t.test("publication timestamps are set together with committed batch state", async () => {
+      const row = (
+        await f.rows(
+          "SELECT state,published_at,updated_at FROM import_batches WHERE file_version_id=?",
+          [batch.batchId],
+        )
+      )[0];
+      assert.equal(String(row.state), "2");
+      assert.notEqual(row.published_at, null);
+      assert.equal(String(row.published_at), String(row.updated_at));
+    });
+    await t.test(
+      "publication batches SQL and authorizes all grants at transaction boundaries",
+      () => {
+        assert.ok(sqlCount.total <= 300, JSON.stringify(sqlCount));
+        assert.equal(sqlCount.userReads, 2);
+        assert.equal(sqlCount.lastInsertId, 0);
+      },
+    );
     assert.equal(result.replayed, false);
     assert.equal(result.dataRevision, "4");
     assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_publications"), "1");
