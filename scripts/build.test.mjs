@@ -35,7 +35,10 @@ test("English release asset validation rejects missing, malformed and unsafe pay
   const { default: metadata } = await import("../ops/content-metadata.cjs");
   const dir = await mkdtemp(join(tmpdir(), "english-bundle-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  await cp("backend/content-migrations", join(dir, "content-migrations"), { recursive: true });
+  await cp("backend/content-migrations", join(dir, "content-migrations"), {
+    recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
+  });
   const content = await metadata.createContentMetadata(dir);
   await assert.rejects(() => validateEnglishBundleAsset(dir, content));
   for (const value of [

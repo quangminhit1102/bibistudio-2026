@@ -134,6 +134,7 @@ async function capabilityFixture(t) {
   const f = await fixture(t);
   await cp("backend/content-migrations", join(f.dir, "backend/content-migrations"), {
     recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
   });
   await cp(
     "backend/content-translations.en.json",
@@ -141,6 +142,35 @@ async function capabilityFixture(t) {
   );
   return f;
 }
+
+test("frozen009 metadata carries both profiles without enabling R0 ERP writes", async () => {
+  const backend = resolve("backend");
+  const r0 = await metadata.createContentMetadata(backend);
+  assert.equal(r0.requiredMin, 8);
+  assert.equal(r0.compatibleMax, 9);
+  assert.equal(Object.keys(r0.migrationChecksums).length, 9);
+  assert.equal(
+    r0.migrationChecksums["009_erp_foundation.sql"],
+    createHash("sha256")
+      .update(await readFile(join(backend, "content-migrations/009_erp_foundation.sql")))
+      .digest("hex"),
+  );
+  await metadata.verifyContentAssets(backend, r0);
+  const erp = await metadata.createContentMetadata(backend, {
+    requiredMin: 9,
+    compatibleMax: 9,
+    migrateTarget: 9,
+    erpWrites: true,
+  });
+  assert.equal(erp.requiredMin, 9);
+  assert.deepEqual(erp.migrationChecksums, r0.migrationChecksums);
+  assert.deepEqual(JSON.parse(await readFile(join(backend, "content-capability.json"), "utf8")), {
+    requiredMin: 8,
+    compatibleMax: 9,
+    migrateTarget: 8,
+    erpWrites: false,
+  });
+});
 
 test("manifest8 requires content and keeps prior manifest compatibility", async () => {
   const backend = resolve("backend");
@@ -164,9 +194,10 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
     "006_blog_en.sql",
     "007_homepage_hero.sql",
     "008_hero_design.sql",
+    "009_erp_foundation.sql",
   ]);
   assert.equal(manifest.content.requiredMin, 8);
-  assert.equal(manifest.content.compatibleMax, 8);
+  assert.equal(manifest.content.compatibleMax, 9);
   assert.equal(
     manifest.content.migrationChecksums["005_product_seo_en.sql"],
     createHash("sha256")
@@ -178,8 +209,9 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
   assert.throws(() => release.validateManifest({ ...manifest, schemaVersion: 7 }));
 });
 
-test("007 inventory rejects a stale six-file host and retains capability eight", async () => {
-  const content = await metadata.createContentMetadata(resolve("backend"));
+test("007 inventory rejects a stale six-file host and retains capability eight", async (t) => {
+  const f = await capabilityFixture(t);
+  const content = await metadata.createContentMetadata(join(f.dir, "backend"));
   assert.equal(Object.keys(content.migrationChecksums).length, 8);
   assert.equal(content.requiredMin, 8);
   const { execFileSync } = await import("node:child_process");
@@ -222,7 +254,8 @@ async function fixture(t) {
 const backupReceipt = { verified: true, profiles: true, sha256: "a".repeat(64), bytes: 100 };
 
 test("008 inventory uses existing capability eight and requires updated host tools while retaining old manifests", async (t) => {
-  const actual = await metadata.createContentMetadata(resolve("backend"));
+  const f = await capabilityFixture(t);
+  const actual = await metadata.createContentMetadata(join(f.dir, "backend"));
   const { execFileSync } = await import("node:child_process");
   const { createRequire } = await import("node:module");
   const dir = await mkdtemp(join(tmpdir(), "designer-metadata-"));
@@ -246,7 +279,8 @@ test("008 inventory uses existing capability eight and requires updated host too
 });
 
 test("eighth metadata pins all ordered checksums and remains capability eight", async (t) => {
-  const actual = await metadata.createContentMetadata(resolve("backend"));
+  const f = await capabilityFixture(t);
+  const actual = await metadata.createContentMetadata(join(f.dir, "backend"));
   const entries = Object.entries(actual.migrationChecksums);
   assert.equal(entries.length, 8);
   assert.equal(entries[6][0], "007_homepage_hero.sql");
@@ -278,6 +312,7 @@ test("eighth metadata pins all ordered checksums and remains capability eight", 
   t.after(() => rm(dir, { recursive: true, force: true }));
   await cp(resolve("backend/content-migrations"), join(dir, "content-migrations"), {
     recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
   });
   await cp(
     resolve("backend/content-translations.en.json"),
@@ -600,6 +635,7 @@ async function fiveFileFixture(t) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   await cp(resolve("backend/content-migrations"), join(dir, "backend/content-migrations"), {
     recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
   });
   await rm(join(dir, "backend/content-migrations/006_blog_en.sql"), { force: true });
   await rm(join(dir, "backend/content-migrations/007_homepage_hero.sql"), { force: true });
@@ -708,6 +744,7 @@ async function sixFileFixture(t) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   await cp(resolve("backend/content-migrations"), join(dir, "backend/content-migrations"), {
     recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
   });
   await rm(join(dir, "backend/content-migrations/007_homepage_hero.sql"), { force: true });
   await rm(join(dir, "backend/content-migrations/008_hero_design.sql"), { force: true });

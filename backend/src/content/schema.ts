@@ -12,6 +12,63 @@ import {
 type Connection = Pool | PoolConnection;
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
+export const ERP_009_SHA256 = "71e6ff88744b49ecc526dee9059f7e035e6cfe9b221db265f9e90dca458b343c";
+export const ERP_009_STEPS: { target: string; create: boolean; verifyFromVersion?: number }[] = [
+  ...[
+    "sales_items",
+    "erp_jobs",
+    "erp_operations",
+    "erp_sequences",
+    "erp_master_versions",
+    "price_cells",
+    "customer_prices",
+    "customer_price_versions",
+    "sales_orders",
+    "sales_order_versions",
+    "erp_report_keys",
+    "sales_line_versions",
+    "stock_receipts",
+    "receipt_versions",
+    "receipt_line_versions",
+    "stock_adjustments",
+    "adjustment_versions",
+    "adjustment_line_versions",
+    "import_batches",
+    "import_rows",
+    "legacy_mappings",
+    "reconciliation_runs",
+    "reconciliation_exceptions",
+    "erp_backup_receipts",
+    "erp_publications",
+    "erp_publication_entities",
+    "erp_order_current",
+    "erp_receipt_current",
+    "erp_aggregate_generations",
+    "erp_aggregate_control",
+    "erp_stock_balances",
+    "erp_customer_month",
+    "erp_product_month",
+    "erp_rebuild_runs",
+    "erp_rebuild_rows",
+    "export_order_refs",
+    "erp_job_control",
+  ].map((target) => ({ target, create: true })),
+  { target: "customers", create: false, verifyFromVersion: 4 },
+  { target: "customers", create: false },
+  { target: "customers", create: false },
+  { target: "products", create: false, verifyFromVersion: 5 },
+  { target: "sales_orders", create: false },
+  { target: "stock_receipts", create: false },
+  { target: "stock_adjustments", create: false },
+  { target: "erp_operations", create: false },
+  { target: "stock_movements", create: false, verifyFromVersion: 4 },
+  { target: "sale_movement_allocations", create: true },
+  { target: "receipt_movement_allocations", create: true },
+  { target: "erp_aggregate_generations", create: false },
+  { target: "erp_aggregate_control", create: false },
+  { target: "erp_job_control", create: false },
+];
+
 const allTables = [
   "product_categories",
   "content_categories",
@@ -23,6 +80,7 @@ const allTables = [
   "stock_movements",
   "page_blocks",
   "hero_slides",
+  ...ERP_009_STEPS.filter((step) => step.create).map((step) => step.target),
 ] as const;
 
 export interface ContentSchemaStatus {
@@ -80,15 +138,16 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   }
 }
 
+export { assets as readContentMigrationAssets };
+
 async function readAssets(directory: string): Promise<MigrationAsset[]> {
   const info = await lstat(directory);
   if (!info.isDirectory() || info.isSymbolicLink())
     throw new Error("Invalid content migration directory");
   const names = (await readdir(directory)).sort();
-  if (
-    names.join() !==
-    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql,006_blog_en.sql,007_homepage_hero.sql,008_hero_design.sql"
-  )
+  const legacyNames =
+    "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql,006_blog_en.sql,007_homepage_hero.sql,008_hero_design.sql";
+  if (names.join() !== legacyNames && names.join() !== `${legacyNames},009_erp_foundation.sql`)
     throw new Error("Unknown content migration assets");
   const files = await Promise.all(
     names.map(async (name) => {
@@ -98,7 +157,7 @@ async function readAssets(directory: string): Promise<MigrationAsset[]> {
       return { name, sql: await readFile(file, "utf8") };
     }),
   );
-  const [first, second, third, fourth, fifth, sixth, seventh, eighth] = files;
+  const [first, second, third, fourth, fifth, sixth, seventh, eighth, ninth] = files;
 
   const firstStatements = first.sql
     .split(";")
@@ -188,7 +247,7 @@ async function readAssets(directory: string): Promise<MigrationAsset[]> {
       "ALTER TABLE page_blocks ADD COLUMN custom_layout_revision INT UNSIGNED NULL"
   )
     throw new Error("Invalid designer DDL assets");
-  return [
+  const registered: MigrationAsset[] = [
     {
       version: 1,
       name: first.name,
@@ -271,6 +330,29 @@ async function readAssets(directory: string): Promise<MigrationAsset[]> {
       verifyTargets: ["page_blocks", "hero_slides"],
     },
   ];
+  if (ninth) {
+    if (digest(ninth.sql) !== ERP_009_SHA256) throw new Error("Frozen ERP009 checksum mismatch");
+    const statements = ninth.sql
+      .split(";")
+      .map((sql) => sql.trim())
+      .filter(Boolean);
+    if (statements.length !== ERP_009_STEPS.length) throw new Error("Invalid ERP009 step count");
+    const steps = statements.map((sql, index) => {
+      const step = ERP_009_STEPS[index];
+      const match = /^(CREATE TABLE|ALTER TABLE|UPDATE|INSERT INTO)\s+([a-z_]+)(?=\s|\()/.exec(sql);
+      if (!match || match[2] !== step.target || (match[1] === "CREATE TABLE") !== step.create)
+        throw new Error("Invalid ERP009 step descriptor");
+      return { ...step, sql };
+    });
+    registered.push({
+      version: 9,
+      name: ninth.name,
+      checksum: ERP_009_SHA256,
+      steps,
+      verifyTargets: [...new Set(steps.map((step) => step.target))],
+    });
+  }
+  return registered;
 }
 
 async function existingTables(c: Connection): Promise<Set<string>> {
@@ -505,6 +587,26 @@ export async function migrateContentAssets(
     for (const asset of list) {
       const previous = rows.find((r) => r.version === asset.version);
       if (previous?.state === "complete") continue;
+      if (asset.version === 9 && asset.checksum === ERP_009_SHA256) {
+        const [[invalid]] = await c.query<RowDataPacket[]>(
+          "SELECT COUNT(*) n FROM stock_movements sm LEFT JOIN products p ON p.id=sm.product_id LEFT JOIN users u ON u.id=sm.actor_id WHERE sm.product_id IS NOT NULL AND (p.id IS NULL OR (sm.actor_id IS NOT NULL AND u.id IS NULL) OR sm.source NOT IN ('manual','product_edit') OR sm.delta=0 OR sm.stock_after<>sm.stock_before+sm.delta)",
+        );
+        if (String(invalid.n) !== "0")
+          throw new Error("ERP009 orphan or invalid legacy movement; reconcile explicitly");
+        const [[vat]] = await c.query<RowDataPacket[]>(
+          "SELECT COUNT(*) n FROM customers WHERE vat_rate NOT IN (0,8)",
+        );
+        if (String(vat.n) !== "0")
+          throw new Error("ERP009 unsupported customer VAT; reconcile explicitly");
+        const [columns] = await c.query<RowDataPacket[]>(
+          "SELECT COLLATION_NAME collation_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('users','customers','products') AND column_name='id'",
+        );
+        if (
+          columns.length !== 3 ||
+          columns.some((column) => column.collation_name !== "utf8mb4_unicode_ci")
+        )
+          throw new Error("ERP009 legacy FK collation requires explicit reconciliation");
+      }
       if (!previous)
         await c.execute(
           "INSERT INTO content_schema_migrations(version,checksum,state,ddl_hashes) VALUES(?,?,'dirty','{}')",

@@ -203,7 +203,7 @@ async function migratedWithNewerRow(t, state) {
   const schema = await import("../dist/content/schema.js");
   await schema.migrateContent(f.pool, directory);
   await f.pool.query(
-    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(9,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
+    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(10,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
     [state],
   );
   await f.pool.query("ALTER TABLE products ADD COLUMN later_column VARCHAR(10) NULL");
@@ -215,7 +215,7 @@ test("an unpinned newer complete schema version is incompatible", async (t) => {
   await assert.rejects(f.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
   const status = await f.contentSchemaStatus(f.pool, directory);
   assert.equal(status.state, "incompatible");
-  assert.equal(status.installedVersion, 9);
+  assert.equal(status.installedVersion, 10);
   assert.deepEqual(Object.keys(status.migrationChecksums).sort(), [
     "001_content.sql",
     "002_content_v9.sql",
