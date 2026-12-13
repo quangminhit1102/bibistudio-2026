@@ -18,6 +18,7 @@ type Scope = {
   actor: AuthPrincipal;
   context: EngineContext;
   permission: string;
+  permissions: Set<string>;
   operations: Map<BusinessId, ErpAuditIdentity & { state: "pending" | "writing" | "complete" }>;
 };
 type ErpAuditIdentity = {
@@ -78,8 +79,23 @@ export async function requireErpTransaction(c: PoolConnection, actorId?: string)
   const value = scope(c);
   if (actorId !== undefined && actorId !== value.actor.principal.id)
     throw new ApiError(403, "FORBIDDEN", "Danh tính thao tác không hợp lệ");
-  await lockAuthorizedUsers(c, value.actor, value.permission, value.context.clock);
-  return { actorId: value.actor.principal.id as BusinessId, now: value.context.clock.now() };
+  for (const permission of value.permissions)
+    await lockAuthorizedUsers(c, value.actor, permission, value.context.clock);
+  return {
+    actorId: value.actor.principal.id as BusinessId,
+    now: value.context.clock.now(),
+    permissions: [...value.permissions],
+  };
+}
+
+export async function requireErpPermission(c: PoolConnection, permission: string): Promise<void> {
+  if (
+    permission !== "sales.price_override" &&
+    !permissionDefinitions.some((p) => p.code === permission)
+  )
+    throw new ApiError(403, "FORBIDDEN", "Quyền kinh doanh không hợp lệ");
+  scope(c).permissions.add(permission);
+  await requireErpTransaction(c);
 }
 
 /** Database work only; parsing, rendering and file I/O belong outside this callback. */
@@ -101,7 +117,13 @@ export async function withErpWrite<T>(
         ctx.pool,
         async (c) => {
           await lockAuthorizedUsers(c, currentActor, permission, ctx.clock);
-          scopes.set(c, { actor: currentActor, context: ctx, permission, operations: new Map() });
+          scopes.set(c, {
+            actor: currentActor,
+            context: ctx,
+            permission,
+            permissions: new Set([permission]),
+            operations: new Map(),
+          });
           try {
             const result = await work(c as AuthorizedErpTransaction);
             await requireErpTransaction(c);
