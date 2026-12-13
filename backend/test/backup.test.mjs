@@ -197,15 +197,27 @@ test("ERP backup proof is restore-verified persisted database-bound expiring and
     [vatCustomer],
   );
   const orphanMovement = "00000000-0000-4000-8000-000000000098";
-  await f.pool.execute("INSERT INTO stock_movements(id,product_id,product_name,delta,stock_before,stock_after,reason,source,created_at) VALUES(?,'missing','orphan',1,0,1,'test','manual',NOW(3))", [orphanMovement]);
+  await f.pool.execute(
+    "INSERT INTO stock_movements(id,product_id,product_name,delta,stock_before,stock_after,reason,source,created_at) VALUES(?,'missing','orphan',1,0,1,'test','manual',NOW(3))",
+    [orphanMovement],
+  );
   await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /orphan/);
-  assert.equal((await readdir(directory)).some((name) => name.startsWith("erp-upgrade-")), false);
-  assert.equal(await f.scalar("SELECT COUNT(*) FROM content_schema_migrations WHERE version=9"), "0");
+  assert.equal(
+    (await readdir(directory)).some((name) => name.startsWith("erp-upgrade-")),
+    false,
+  );
+  assert.equal(
+    await f.scalar("SELECT COUNT(*) FROM content_schema_migrations WHERE version=9"),
+    "0",
+  );
   await f.pool.execute("DELETE FROM stock_movements WHERE id=?", [orphanMovement]);
   const staleProof = await createContentBackup(options);
   await staleProof.prepareUpgrade();
   await f.pool.execute("UPDATE customers SET name='VAT corrected' WHERE id=?", [vatCustomer]);
-  await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /existing|evidence/i);
+  await assert.rejects(
+    migrateContentForDeployment(f.pool, migrations, options),
+    /existing|evidence/i,
+  );
   let discarded = 0;
   const uncertainPool = {
     query: f.pool.query.bind(f.pool),
@@ -214,8 +226,12 @@ test("ERP backup proof is restore-verified persisted database-bound expiring and
       const c = await f.pool.getConnection();
       const query = c.query.bind(c);
       const destroy = c.destroy.bind(c);
-      c.query = (sql, ...args) => sql.includes("RELEASE_LOCK") ? Promise.resolve([[{ released: 0 }]]) : query(sql, ...args);
-      c.destroy = () => { discarded++; destroy(); };
+      c.query = (sql, ...args) =>
+        sql.includes("RELEASE_LOCK") ? Promise.resolve([[{ released: 0 }]]) : query(sql, ...args);
+      c.destroy = () => {
+        discarded++;
+        destroy();
+      };
       return c;
     },
   };
@@ -247,7 +263,10 @@ test("ERP backup proof is restore-verified persisted database-bound expiring and
     (await readdir(directory)).find((name) => name.startsWith("erp-upgrade-")),
   );
   const savedEvidence = await readFile(marker, "utf8");
-  await writeFile(marker, JSON.stringify({ ...JSON.parse(savedEvidence), inventoryHash: "a".repeat(64) }));
+  await writeFile(
+    marker,
+    JSON.stringify({ ...JSON.parse(savedEvidence), inventoryHash: "a".repeat(64) }),
+  );
   await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /evidence/i);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "0");
   await writeFile(marker, savedEvidence);
@@ -356,9 +375,15 @@ test("first deployment backs up and restore-verifies a completely empty applicat
   const directory = await mkdtemp(join(tmpdir(), "bibi-empty-backup-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { createVerifiedBackup, runNativeTool } = await import("../dist/db/backup.js");
-  const receipt = await createVerifiedBackup({ pool: source.pool, database: source.config,
-    verifyDatabase: verifier.config.database, directory, releaseId: "c".repeat(40) + "-123",
-    flavor: "mariadb", runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool) });
+  const receipt = await createVerifiedBackup({
+    pool: source.pool,
+    database: source.config,
+    verifyDatabase: verifier.config.database,
+    directory,
+    releaseId: "c".repeat(40) + "-123",
+    flavor: "mariadb",
+    runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
+  });
   assert.equal(receipt.verified, true);
   assert.equal(receipt.tableCount, 0);
   assert.equal((await source.pool.query("SHOW TABLES"))[0].length, 0);

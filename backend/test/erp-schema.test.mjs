@@ -105,7 +105,7 @@ test("009 cannot adopt skipped singleton seeds and readiness rejects missing con
 
 test("dirty009 validates exact seeds at every seed checkpoint before resume and completion", async (t) => {
   const { ERP_009_STEPS } = await import("../dist/content/schema.js");
-  for (const checkpoint of [-2, -1, 0].map(offset => ERP_009_STEPS.length + offset)) {
+  for (const checkpoint of [-2, -1, 0].map((offset) => ERP_009_STEPS.length + offset)) {
     const drifts = [
       "UPDATE erp_aggregate_generations SET base_data_revision=42 WHERE id=1",
       "UPDATE erp_aggregate_generations SET certified_data_revision=NULL WHERE id=1",
@@ -114,7 +114,8 @@ test("dirty009 validates exact seeds at every seed checkpoint before resume and 
     ];
     if (checkpoint >= ERP_009_STEPS.length - 1)
       drifts.push("UPDATE erp_aggregate_control SET data_revision=42 WHERE id=1");
-    if (checkpoint === ERP_009_STEPS.length) drifts.push("UPDATE erp_job_control SET revision=42 WHERE id=1");
+    if (checkpoint === ERP_009_STEPS.length)
+      drifts.push("UPDATE erp_job_control SET revision=42 WHERE id=1");
     for (const [index, drift] of drifts.entries())
       await t.test(`${checkpoint} drift${index}`, async (t) => {
         const f = await createErpFixture(t, { erp: false });
@@ -266,25 +267,63 @@ test("receipt allocations bind both roles to the operation actual version pair",
   await f.pool.execute(sql, [movement, 3, 3, 1]);
 });
 
-test("adjustment allocations bind SKU document line operation and actual version roles", async t => {
+test("adjustment allocations bind SKU document line operation and actual version roles", async (t) => {
   const f = await createErpFixture(t);
   await f.seed("masters");
-  await f.pool.execute("INSERT INTO sales_items(public_id,name,name_search,default_price) VALUES(?,'Other','other',1)", [randomUUID()]);
+  await f.pool.execute(
+    "INSERT INTO sales_items(public_id,name,name_search,default_price) VALUES(?,'Other','other',1)",
+    [randomUUID()],
+  );
   for (let id = 1; id <= 2; id++)
-    await f.pool.execute("INSERT INTO stock_adjustments(public_id,code,source) VALUES(?,?,0)", [randomUUID(), `adj-${id}`]);
+    await f.pool.execute("INSERT INTO stock_adjustments(public_id,code,source) VALUES(?,?,0)", [
+      randomUUID(),
+      `adj-${id}`,
+    ]);
   for (let id = 1; id <= 4; id++) {
     const document = id === 4 ? 2 : 1;
-    await f.pool.execute("INSERT INTO adjustment_versions(public_id,adjustment_id,revision,status,direction,occurred_at,field_provenance,reason) VALUES(?,?,?,0,0,NOW(3),'{}','fixture')", [randomUUID(), document, id === 4 ? 1 : id]);
-    await f.pool.execute("INSERT INTO adjustment_line_versions(public_id,version_id,adjustment_id,line_no,sales_item_id,qty,name_snapshot,field_provenance) VALUES(?,?,?,1,1,1,'SKU','{}')", [randomUUID(), id, document]);
+    await f.pool.execute(
+      "INSERT INTO adjustment_versions(public_id,adjustment_id,revision,status,direction,occurred_at,field_provenance,reason) VALUES(?,?,?,0,0,NOW(3),'{}','fixture')",
+      [randomUUID(), document, id === 4 ? 1 : id],
+    );
+    await f.pool.execute(
+      "INSERT INTO adjustment_line_versions(public_id,version_id,adjustment_id,line_no,sales_item_id,qty,name_snapshot,field_provenance) VALUES(?,?,?,1,1,1,'SKU','{}')",
+      [randomUUID(), id, document],
+    );
   }
-  await f.pool.execute("INSERT INTO adjustment_line_versions(public_id,version_id,adjustment_id,line_no,sales_item_id,qty,name_snapshot,field_provenance) VALUES(?,3,1,2,2,1,'Other','{}')", [randomUUID()]);
-  for (const [document, from, to] of [[1,2,3], [2,4,4]])
-    await f.pool.execute("INSERT INTO erp_operations(public_id,actor_identity,client_key,action,target_type,adjustment_id,from_adjustment_version_id,to_adjustment_version_id,payload_hash,reason) VALUES(?,?,?,'adjustment_confirm',2,?,?,?,REPEAT('a',64),'fixture')", [randomUUID(), f.actor.principal.id, `adj-${document}`, document, from, to]);
+  await f.pool.execute(
+    "INSERT INTO adjustment_line_versions(public_id,version_id,adjustment_id,line_no,sales_item_id,qty,name_snapshot,field_provenance) VALUES(?,3,1,2,2,1,'Other','{}')",
+    [randomUUID()],
+  );
+  for (const [document, from, to] of [
+    [1, 2, 3],
+    [2, 4, 4],
+  ])
+    await f.pool.execute(
+      "INSERT INTO erp_operations(public_id,actor_identity,client_key,action,target_type,adjustment_id,from_adjustment_version_id,to_adjustment_version_id,payload_hash,reason) VALUES(?,?,?,'adjustment_confirm',2,?,?,?,REPEAT('a',64),'fixture')",
+      [randomUUID(), f.actor.principal.id, `adj-${document}`, document, from, to],
+    );
   const movement = randomUUID();
-  await f.pool.execute("INSERT INTO stock_movements(id,product_name,delta,stock_before,stock_after,reason,source,created_at,sales_item_id,adjustment_id,operation_id,event_key,occurred_at,posted_at) VALUES(?,'SKU',-1,10,9,'adjustment','adjust',NOW(3),1,1,1,'adj-event',NOW(3),NOW(3))", [movement]);
+  await f.pool.execute(
+    "INSERT INTO stock_movements(id,product_name,delta,stock_before,stock_after,reason,source,created_at,sales_item_id,adjustment_id,operation_id,event_key,occurred_at,posted_at) VALUES(?,'SKU',-1,10,9,'adjustment','adjust',NOW(3),1,1,1,'adj-event',NOW(3),NOW(3))",
+    [movement],
+  );
   const insert = (line, version, document = 1, sku = 1, operation = 1, role = 1, delta = -1) =>
-    f.pool.execute("INSERT INTO adjustment_movement_allocations(movement_id,adjustment_line_version_id,version_id,adjustment_id,sales_item_id,operation_id,version_role,allocated_delta) VALUES(?,?,?,?,?,?,?,?)", [movement, line, version, document, sku, operation, role, delta]);
-  for (const args of [[1,1], [3,3,1,1,1,0], [4,4,2], [4,4,1], [3,3,2], [5,3,1,2], [5,3], [3,3,1,1,2], [1,3], [3,3,1,1,1,1,0]])
+    f.pool.execute(
+      "INSERT INTO adjustment_movement_allocations(movement_id,adjustment_line_version_id,version_id,adjustment_id,sales_item_id,operation_id,version_role,allocated_delta) VALUES(?,?,?,?,?,?,?,?)",
+      [movement, line, version, document, sku, operation, role, delta],
+    );
+  for (const args of [
+    [1, 1],
+    [3, 3, 1, 1, 1, 0],
+    [4, 4, 2],
+    [4, 4, 1],
+    [3, 3, 2],
+    [5, 3, 1, 2],
+    [5, 3],
+    [3, 3, 1, 1, 2],
+    [1, 3],
+    [3, 3, 1, 1, 1, 1, 0],
+  ])
     await assert.rejects(insert(...args));
   await insert(2, 2, 1, 1, 1, 0, 1);
   await insert(3, 3);
@@ -305,19 +344,31 @@ test("schema9 customer import preview and commit preserve legacy Website VAT", a
   assert.equal((await service.importCustomers({ dryRun: false, rows }, f.actor)).created, 2);
 });
 
-test("legacy Website VAT5 and10 survive009 migration and remain independent of ERP VAT", async t => {
+test("legacy Website VAT5 and10 survive009 migration and remain independent of ERP VAT", async (t) => {
   const f = await createErpFixture(t, { erp: false });
   const { createContentService } = await import("../dist/content/service.js");
   const service = createContentService(f.pool, f.clock);
   for (const erp of [false, true]) {
     if (erp) await f.migrate();
     for (const vatRate of [5, 10]) {
-      const created = await service.createCustomer({ name: `VAT ${erp} ${vatRate}`, kind: "individual", vatRate }, f.actor);
+      const created = await service.createCustomer(
+        { name: `VAT ${erp} ${vatRate}`, kind: "individual", vatRate },
+        f.actor,
+      );
       assert.equal(created.vatRate, vatRate);
       if (erp) await f.pool.execute("UPDATE customers SET vat_enabled=1 WHERE id=?", [created.id]);
-      const updated = await service.updateCustomer(created.id, { vatRate: vatRate === 5 ? 10 : 5 }, created.revision, f.actor);
+      const updated = await service.updateCustomer(
+        created.id,
+        { vatRate: vatRate === 5 ? 10 : 5 },
+        created.revision,
+        f.actor,
+      );
       assert.equal(updated.vatRate, vatRate === 5 ? 10 : 5);
-      if (erp) assert.equal(await f.scalar("SELECT vat_enabled FROM customers WHERE id=?", [created.id]), "1");
+      if (erp)
+        assert.equal(
+          await f.scalar("SELECT vat_enabled FROM customers WHERE id=?", [created.id]),
+          "1",
+        );
     }
   }
 });
@@ -558,12 +609,14 @@ test("R0 customer create update and import remain compatible with schema009", as
   );
   assert.equal(imported.created, 1);
   assert.equal(
-    await f.scalar(
-      "SELECT COUNT(*) FROM customers WHERE code IS NULL OR vat_enabled NOT IN (0,1)",
-    ),
+    await f.scalar("SELECT COUNT(*) FROM customers WHERE code IS NULL OR vat_enabled NOT IN (0,1)"),
     "0",
   );
-  assert.equal((await service.createCustomer({ name: "Legacy VAT", kind: "individual", vatRate: 5 }, f.actor)).vatRate, 5);
+  assert.equal(
+    (await service.createCustomer({ name: "Legacy VAT", kind: "individual", vatRate: 5 }, f.actor))
+      .vatRate,
+    5,
+  );
   await service.deleteCustomer(customer.id, customer.revision + 1, f.actor);
 });
 

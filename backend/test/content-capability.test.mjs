@@ -12,7 +12,7 @@ const r0 = { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: fals
 const erp9 = { requiredMin: 9, compatibleMax: 9, migrateTarget: 9, erpWrites: true };
 const digest = (text) => createHash("sha256").update(text).digest("hex");
 
-test("capability-bearing R0 requires009 even after warming legacy eight-asset reads", async t => {
+test("capability-bearing R0 requires009 even after warming legacy eight-asset reads", async (t) => {
   const f = await createAuthFixture(t, { content: true });
   const schema = await import("../dist/content/schema.js");
   const dir = await mkdtemp(join(tmpdir(), "r0-missing009-"));
