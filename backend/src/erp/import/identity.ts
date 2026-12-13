@@ -219,7 +219,12 @@ export function diffManifests(before: IdentityManifest, after: IdentityManifest)
   }
   for (const row of before.rows)
     if (row.businessId && !counts.has(row.businessId.toLowerCase()))
-      result[(priorSources.get(identityKey(row)) ?? 0) > 1 ? "ambiguous" : "missing"].push({
+      result[
+        (priorSources.get(identityKey(row)) ?? 0) > 1 ||
+        (byId.get(row.businessId.toLowerCase())?.length ?? 0) > 1
+          ? "ambiguous"
+          : "missing"
+      ].push({
         ...row.source,
       });
   return result;

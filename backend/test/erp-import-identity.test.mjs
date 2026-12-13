@@ -22,6 +22,13 @@ test("prior physical source collisions cannot become unchanged UUIDs", () => {
   assert.equal(d.ambiguous.length, 2);
   assert.equal(d.unchanged.length, 0);
 });
+test("missing prior duplicate UUIDs remain ambiguous rather than missing", () => {
+  const id = randomUUID(),
+    before = manifest([entry(2, id), entry(3, id)]),
+    d = diffManifests(before, manifest([]));
+  assert.equal(d.ambiguous.length, 2);
+  assert.equal(d.missing.length, 0);
+});
 test("real mapper visibility-only changes do not become financial edits", () => {
   const f = domainFixture(),
     mapped = mapWorkbook(f.workbook, f.approval),
