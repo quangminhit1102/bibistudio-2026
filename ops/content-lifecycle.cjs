@@ -1,7 +1,11 @@
 "use strict";
 const { join } = require("node:path");
 const { readFile } = require("node:fs/promises");
-const { verifyContentAssets, checkContentCompatibility } = require("./content-metadata.cjs");
+const {
+  verifyContentAssets,
+  checkContentCompatibility,
+  readCapability,
+} = require("./content-metadata.cjs");
 function validEnglishReport(report, payload) {
   return (
     report &&
@@ -61,13 +65,42 @@ async function prepareContent(
     throw new Error("Verified paired backup required before content migration");
   await verifyContentAssets(join(capable.dir, "backend"), capable.manifest.content);
   const execute = run ?? require("./database-lifecycle.cjs").runDatabaseTool;
-  let status = await execute(config, capable.dir, "content-status", capable.manifest);
+  const observer =
+    [candidate, current].find((release) => release?.manifest?.content?.compatibleMax === 9) ??
+    capable;
+  if (observer !== capable)
+    await verifyContentAssets(join(observer.dir, "backend"), observer.manifest.content);
+  let status = await execute(config, observer.dir, "content-status", observer.manifest);
   if (!["empty", "dirty", "complete"].includes(status?.state))
     throw new Error("Unknown content schema");
-  if (status.state === "complete") checkContentCompatibility(capable.manifest.content, status);
+  const capability = await readCapability(join(capable.dir, "backend"));
+  const installed = status.installedVersion ?? status.version;
+  const upgrade =
+    candidate && capability?.erpWrites === true && installed < capability.migrateTarget;
+  if (upgrade) {
+    if (
+      current?.manifest?.content?.requiredMin !== 8 ||
+      current.manifest.content.compatibleMax !== 9 ||
+      (await readCapability(join(current.dir, "backend")))?.erpWrites !== false
+    )
+      throw new Error("Install and verify the R0 rollback floor before ERP migration");
+    await verifyContentAssets(join(current.dir, "backend"), current.manifest.content);
+    checkContentCompatibility(current.manifest.content, status);
+    checkContentCompatibility({ ...capable.manifest.content, requiredMin: 8 }, status);
+  } else if (status.state === "complete")
+    checkContentCompatibility(capable.manifest.content, status);
   if (candidate?.manifest?.content) {
-    if (status.state !== "complete")
-      await execute(config, capable.dir, "content-migrate", capable.manifest);
+    if (status.state !== "complete" || upgrade) {
+      const migrated = await execute(config, capable.dir, "content-migrate", capable.manifest);
+      if (
+        upgrade &&
+        (migrated?.contentBackup?.verified !== true ||
+          migrated.contentBackup.profiles !== true ||
+          migrated.contentBackup.schemaVersion !== installed ||
+          !/^[a-f0-9]{64}$/.test(migrated.contentBackup.receiptHash ?? ""))
+      )
+        throw new Error("Persisted restore-verified ERP backup proof required");
+    }
     status = await execute(config, capable.dir, "content-status", capable.manifest);
     checkContentCompatibility(capable.manifest.content, status);
     const seeded = await execute(config, capable.dir, "content-seed", capable.manifest);

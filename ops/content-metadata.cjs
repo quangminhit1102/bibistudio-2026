@@ -2,6 +2,7 @@
 const { createHash } = require("node:crypto");
 const { lstat, readFile, readdir } = require("node:fs/promises");
 const { join } = require("node:path");
+const ERP_009_SHA256 = "787aab81123d88d76c55cfc18c707e90e92945b5b4ab27c9771404e1b13f2c1d";
 const MIGRATION_FILES = [
   "001_content.sql",
   "002_content_v9.sql",
@@ -69,6 +70,11 @@ function validateContentMetadata(data) {
         " checksumKeys=" +
         JSON.stringify(Object.keys(data?.migrationChecksums ?? {})),
     );
+  if (
+    Object.keys(data.migrationChecksums).length === 9 &&
+    data.migrationChecksums[MIGRATION_FILES[8]] !== ERP_009_SHA256
+  )
+    throw new Error("Frozen schema009 checksum mismatch");
   return {
     requiredMin: data.requiredMin,
     compatibleMax: data.compatibleMax,
@@ -150,6 +156,8 @@ function checkContentCompatibility(metadata, status) {
 }
 module.exports = {
   contentCapability,
+  readCapability,
+  ERP_009_SHA256,
   readEnglishAsset,
   validateContentMetadata,
   createContentMetadata,

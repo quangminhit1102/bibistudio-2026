@@ -22,7 +22,8 @@ export async function withProfileAssetLock<T>(
     const [[row]] = await c.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-profile-assets:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
     );
-    if (row.acquired !== 1) throw new Error("Profile asset lock unavailable");
+    if (row.acquired !== 1 && row.acquired !== "1")
+      throw new Error("Profile asset lock unavailable");
     locked = true;
     return await work(c);
   } finally {

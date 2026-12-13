@@ -1,14 +1,280 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, stat, writeFile, unlink } from "node:fs/promises";
+import {
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+  unlink,
+  mkdir,
+  cp,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { createDatabaseFixture } from "./helpers/database.mjs";
 import { bridge } from "./helpers/native-backup.mjs";
+import { createErpFixture } from "./helpers/erp.mjs";
+
+test("paired profile backup accepts exact string lock success and releases on failed work", async () => {
+  const { withProfileAssetLock } = await import("../dist/profile/backup.js");
+  for (const acquired of [1, "1", 0, "0", null, "01", true]) {
+    let released = 0,
+      returned = 0;
+    const c = {
+      query: async (sql) => {
+        if (sql.includes("RELEASE_LOCK")) {
+          released++;
+          return [[{ released: "1" }]];
+        }
+        return [[{ acquired }]];
+      },
+      release: () => returned++,
+    };
+    await assert.rejects(
+      withProfileAssetLock({ getConnection: async () => c }, async () => {
+        throw new Error("failed work");
+      }),
+      acquired === 1 || acquired === "1" ? /failed work/ : /unavailable/,
+    );
+    assert.equal(released, acquired === 1 || acquired === "1" ? 1 : 0);
+    assert.equal(returned, 1);
+  }
+});
+
+test("verified database backup accepts string lock success and releases on failed dump", async (t) => {
+  const { createVerifiedBackup } = await import("../dist/db/backup.js");
+  const directory = await mkdtemp(join(tmpdir(), "string-backup-lock-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  let released = 0,
+    returned = 0;
+  const c = {
+    execute: async (sql) => {
+      if (sql.includes("GET_LOCK")) return [[{ acquired: "1" }]];
+      if (sql.includes("RELEASE_LOCK")) {
+        released++;
+        return [[{ released: "1" }]];
+      }
+      if (sql.includes("COUNT(*)")) return [[{ n: 0 }]];
+      if (sql.includes("schemata")) return [[{ schema_name: "bibi_test_0123456789abcdef" }]];
+      return [[]];
+    },
+    release: () => returned++,
+  };
+  await assert.rejects(
+    createVerifiedBackup({
+      pool: { getConnection: async () => c },
+      database: {
+        host: "127.0.0.1",
+        port: 3306,
+        user: "fixture",
+        password: "local-fixture",
+        database: "bibi_test_123456789abcdef0",
+      },
+      verifyDatabase: "bibi_test_0123456789abcdef",
+      directory,
+      releaseId: "a".repeat(40) + "-1",
+      flavor: "mariadb",
+      runTool: async () => {
+        throw new Error("failed dump");
+      },
+    }),
+    /failed dump/,
+  );
+  assert.equal(released, 1);
+  assert.equal(returned, 1);
+});
+
+test("ERP backup proof is restore-verified persisted database-bound expiring and connection-aware", async (t) => {
+  const f = await createErpFixture(t, { erp: false, content: false });
+  const verifier = await createDatabaseFixture(t);
+  const directory = await mkdtemp(join(tmpdir(), "bibi-erp-backup-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const assets = join(directory, "profile-assets");
+  await mkdir(assets, { mode: 0o700 });
+  const { createDbPool } = await import("../dist/db/pool.js");
+  const { migrateProfiles } = await import("../dist/profile/schema.js");
+  const legacy = createDbPool(f.dbConfig);
+  try {
+    await migrateProfiles(legacy, resolve("backend/profile-migrations"));
+  } finally {
+    await legacy.end();
+  }
+  await mkdir(join(directory, "private"), { mode: 0o700 });
+  const file = join(directory, "private/maintenance.env");
+  await writeFile(
+    file,
+    Object.entries({
+      DB_HOST: f.dbConfig.host,
+      DB_PORT: String(f.dbConfig.port),
+      DB_USER: f.dbConfig.user,
+      DB_PASSWORD: f.dbConfig.password,
+      DB_NAME: f.dbConfig.database,
+    })
+      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+      .join("\n"),
+    { mode: 0o600 },
+  );
+  const cli = async (command) =>
+    JSON.parse(
+      (
+        await promisify(execFile)(
+          process.execPath,
+          [resolve("backend/dist/content/cli.js"), command],
+          { env: { ...process.env, NODE_ENV: "production", BIBI_PRIVATE_ENV_FILE: file } },
+        )
+      ).stdout,
+    );
+  const builtR0 = await cli("migrate");
+  assert.equal(builtR0.installedVersion, 8);
+  assert.equal(builtR0.erpWrites, false);
+  const backend = join(directory, "artifact");
+  const migrations = join(backend, "content-migrations");
+  await cp("backend/content-migrations", migrations, { recursive: true });
+  const { writeContentProfile } = await import("../../scripts/build.mjs");
+  await writeContentProfile(backend, "r0");
+  const { createContentBackup, verifyContentBackupReceipt, migrateContentForDeployment } =
+    await import("../dist/content/backup-proof.js");
+  const afterR0 = await migrateContentForDeployment(f.pool, migrations);
+  assert.equal(afterR0.installedVersion, 8);
+  assert.equal(afterR0.erpWrites, false);
+  const sql009 = await readFile(join(migrations, "009_erp_foundation.sql"));
+  await writeFile(
+    join(migrations, "009_erp_foundation.sql"),
+    Buffer.concat([sql009, Buffer.from("\n")]),
+  );
+  await assert.rejects(migrateContentForDeployment(f.pool, migrations));
+  await writeFile(join(migrations, "009_erp_foundation.sql"), sql009);
+  await writeContentProfile(backend, "erp9");
+  await assert.rejects(migrateContentForDeployment(f.pool, migrations), /backup/);
+  const { runNativeTool } = await import("../dist/db/backup.js");
+  const options = {
+    pool: f.pool,
+    database: f.dbConfig,
+    verifyDatabase: verifier.config.database,
+    directory,
+    assetDirectory: assets,
+    releaseId: "d".repeat(40) + "-4",
+    flavor: "mariadb",
+    runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
+  };
+  await assert.rejects(
+    migrateContentForDeployment(f.pool, migrations, {
+      ...options,
+      runTool: async () => {
+        throw new Error("failed dump");
+      },
+    }),
+    /failed dump/,
+  );
+  assert.equal(
+    await f.scalar("SELECT COUNT(*) FROM content_schema_migrations WHERE version=9"),
+    "0",
+  );
+  const afterExplicitUpgrade = await migrateContentForDeployment(f.pool, migrations, options);
+  const beforeUpgrade = afterExplicitUpgrade.contentBackup;
+  assert.equal(beforeUpgrade.schemaVersion, 8);
+  assert.equal(afterExplicitUpgrade.installedVersion, 9);
+  await assert.rejects(verifyContentBackupReceipt(f.pool, beforeUpgrade.receiptHash));
+  await f.seed("masters");
+  await f.pool.query("UPDATE sales_items SET default_price='12345678901234.1234'");
+  await f.pool.execute(
+    "INSERT INTO stock_receipts(public_id,code,source) VALUES(?,'backup-cycle',0)",
+    ["00000000-0000-4000-8000-000000000004"],
+  );
+  await f.pool.query(
+    'INSERT INTO receipt_versions(public_id,receipt_id,revision,status,occurred_at,field_provenance,reason) VALUES(\'00000000-0000-4000-8000-000000000005\',1,1,0,NOW(3),\'{"barcode":"00123","vat":"0.08"}\',\'backup\')',
+  );
+  await f.pool.query("UPDATE stock_receipts SET current_version_id=1 WHERE id=1");
+  let restoredErpDigestsMatch = false;
+  const proof = await createContentBackup({
+    ...options,
+    verifyRestored: async (c, db) => {
+      const [[row]] = await c.query(`SELECT default_price FROM \`${db}\`.sales_items WHERE id=1`);
+      assert.equal(row.default_price, "12345678901234.1234");
+      const [[version]] = await c.query(
+        `SELECT field_provenance FROM \`${db}\`.receipt_versions WHERE id=1`,
+      );
+      assert.deepEqual(
+        typeof version.field_provenance === "string"
+          ? JSON.parse(version.field_provenance)
+          : version.field_provenance,
+        { barcode: "00123", vat: "0.08" },
+      );
+      const [[cycle]] = await c.query(
+        `SELECT r.id FROM \`${db}\`.stock_receipts r JOIN \`${db}\`.receipt_versions v ON v.id=r.current_version_id AND v.receipt_id=r.id WHERE r.id=1`,
+      );
+      assert.equal(String(cycle.id), "1");
+      const [[stock]] = await c.query(
+        `SELECT on_hand FROM \`${db}\`.erp_stock_balances WHERE generation_id=1 AND sales_item_id=1`,
+      );
+      assert.equal(stock.on_hand, "10.0000");
+      restoredErpDigestsMatch = true;
+    },
+  });
+  assert.equal(restoredErpDigestsMatch, true);
+  await proof.persist();
+  await proof.persist();
+  await assert.rejects(verifyContentBackupReceipt(f.pool, "a".repeat(64)));
+  const verified = await verifyContentBackupReceipt(f.pool, proof.receiptHash);
+  assert.equal(verified.schemaVersion, 9);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "2");
+  const erpBefore = await f.counts();
+  await writeContentProfile(backend, "r0");
+  assert.equal((await migrateContentForDeployment(f.pool, migrations)).erpWrites, false);
+  const rollbackR0 = await cli("status");
+  assert.equal(rollbackR0.installedVersion, 9);
+  assert.equal(rollbackR0.ready, true);
+  assert.equal(rollbackR0.erpWrites, false);
+  const { seedContentWithReport } = await import("../dist/content/seed.js");
+  await seedContentWithReport(
+    f.pool,
+    JSON.parse(await readFile("backend/content-seed.json", "utf8")),
+  );
+  const erpAfter = await f.counts();
+  for (const name of f.assets[8].steps
+    .filter((step) => step.sql.startsWith("CREATE TABLE"))
+    .map((step) => step.target))
+    assert.equal(erpAfter[name], erpBefore[name]);
+  const c = await f.pool.getConnection();
+  try {
+    await c.beginTransaction();
+    await verifyContentBackupReceipt(c, proof.receiptHash);
+    await c.rollback();
+  } finally {
+    c.release();
+  }
+  await assert.rejects(verifyContentBackupReceipt(verifier.pool, proof.receiptHash));
+  await assert.rejects(
+    verifyContentBackupReceipt(f.pool, proof.receiptHash, { now: new Date(Date.now() + 86400000) }),
+  );
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
+  await assert.rejects(verifyContentBackupReceipt(f.pool, proof.receiptHash), /stale/i);
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision-1 WHERE id=1");
+  const artifacts = await readdir(directory, { recursive: true });
+  const evidenceFiles = artifacts.filter((path) => path.endsWith(".content-proof.json"));
+  const evidence = (
+    await Promise.all(
+      evidenceFiles.map(async (path) => JSON.parse(await readFile(join(directory, path), "utf8"))),
+    )
+  ).find((proof) => proof.schemaVersion === 9);
+  const dump = await readFile(evidence.backupFile);
+  await writeFile(evidence.backupFile, "tampered dump");
+  await assert.rejects(verifyContentBackupReceipt(f.pool, proof.receiptHash), /checksum/);
+  await writeFile(evidence.backupFile, dump);
+  await f.pool.execute(
+    "UPDATE erp_backup_receipts SET backup_sha256=REPEAT('f',64) WHERE receipt_hash=?",
+    [proof.receiptHash],
+  );
+  await assert.rejects(verifyContentBackupReceipt(f.pool, proof.receiptHash));
+  assert.equal((await verifier.pool.query("SHOW TABLES"))[0].length, 0);
+});
 test("first deployment backs up and restore-verifies a completely empty application database", async (t) => {
   const source = await createDatabaseFixture(t);
   const verifier = await createDatabaseFixture(t);
@@ -146,4 +412,3 @@ test("native restore failure stops verification, cleans partial verifier and ret
     false,
   );
 });
-

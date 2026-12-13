@@ -17,6 +17,9 @@ test("offline bootstrap pins real git bytes and checks all hashes before any ins
     "ops/seo-routing.cjs",
     "ops/deploy.cjs",
     "ops/content-metadata.cjs",
+    "ops/content-lifecycle.cjs",
+    "ops/database-lifecycle.cjs",
+    "ops/receiver.cjs",
     "ops/passenger/app.cjs",
     "scripts/seo-host-proof.mjs",
     "scripts/runtime.mjs",
@@ -35,6 +38,9 @@ test("offline bootstrap pins real git bytes and checks all hashes before any ins
     "ops/seo-routing.cjs",
     "ops/deploy.cjs",
     "ops/content-metadata.cjs",
+    "ops/content-lifecycle.cjs",
+    "ops/database-lifecycle.cjs",
+    "ops/receiver.cjs",
     "ops/passenger/app.cjs",
     "scripts/seo-host-proof.mjs",
     "scripts/runtime.mjs",
@@ -53,9 +59,14 @@ test("offline bootstrap pins real git bytes and checks all hashes before any ins
   const output = join(dir, "bundle");
   await assert.rejects(prepareSeoBootstrap({ sha: "HEAD", output, repository: repo }));
   const result = await prepareSeoBootstrap({ sha, output, repository: repo });
-  assert.equal(result.files, 9);
+  assert.equal(result.files, 12);
   const metadata = await readFile(join(output, "files/ops/content-metadata.cjs"), "utf8");
   assert.match(metadata, /006_blog_en\.sql/);
+  assert.match(metadata, /009_erp_foundation\.sql/);
+  assert.match(metadata, /migrateTarget: profile === "r0" \? 8 : 9/);
+  const hashes = await readFile(join(output, "SHA256SUMS"), "utf8");
+  for (const name of git(["ls-tree", "-r", "--name-only", sha, "ops"]).split("\n"))
+    assert.ok(hashes.includes("files/" + name));
   assert.equal(
     metadata,
     await readFile(new URL("../ops/content-metadata.cjs", import.meta.url), "utf8"),

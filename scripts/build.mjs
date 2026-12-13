@@ -29,6 +29,13 @@ export async function validateEnglishBundleAsset(backend, content) {
   if (data !== undefined) return validateEnglishContentAsset(data);
 }
 
+export async function validateContentBundleAssets(backend, content) {
+  await contentMetadata.verifyContentAssets(backend, content);
+  await validateEnglishBundleAsset(backend, content);
+  await stat(join(backend, "dist/content/cli.js"));
+  if (content.compatibleMax === 9) await stat(join(backend, "dist/content/backup-proof.js"));
+}
+
 export async function validateBundle(dir) {
   for (const name of [
     "manifest.json",
@@ -77,9 +84,7 @@ export async function validateBundle(dir) {
     await stat(join(dir, "backend/dist/visitors/controls-cli.js"));
   }
   if (manifest.content) {
-    await contentMetadata.verifyContentAssets(join(dir, "backend"), manifest.content);
-    await validateEnglishBundleAsset(join(dir, "backend"), manifest.content);
-    await stat(join(dir, "backend/dist/content/cli.js"));
+    await validateContentBundleAssets(join(dir, "backend"), manifest.content);
   }
   async function scan(path) {
     for (const entry of await readdir(path, { withFileTypes: true })) {

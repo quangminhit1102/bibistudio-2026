@@ -161,7 +161,8 @@ export async function createVerifiedBackup(options: {
     const [[lock]] = await connection.execute<RowDataPacket[]>("SELECT GET_LOCK(?,10) acquired", [
       lockName,
     ]);
-    if (lock.acquired !== 1) throw new Error("Backup verification lock unavailable");
+    if (lock.acquired !== 1 && lock.acquired !== "1")
+      throw new Error("Backup verification lock unavailable");
     locked = true;
     const [databases] = await connection.execute<RowDataPacket[]>(
       "SELECT schema_name FROM information_schema.schemata WHERE schema_name=?",

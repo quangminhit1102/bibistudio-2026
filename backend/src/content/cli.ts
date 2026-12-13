@@ -3,7 +3,13 @@ import { readFile } from "node:fs/promises";
 import { readDbConfig } from "../config";
 import { readPrivateEnvironment } from "../db/private-env";
 import { createDbPool } from "../db/pool";
-import { migrateContent, contentSchemaStatus } from "./schema";
+import {
+  readContentDeploymentStatus,
+  migrateContentForDeployment,
+  createContentBackup,
+} from "./backup-proof";
+import { readContentCapability } from "./capability";
+import { profileEnvironment } from "../profile/cli";
 import { seedContentWithReport, type ContentSeedData } from "./seed";
 import { validateEnglishContent } from "./english-data";
 import { previewEnglishContent } from "./english-backfill";
@@ -14,16 +20,57 @@ async function main() {
   const [command, ...extra] = process.argv.slice(2);
   if (
     extra.length ||
-    !["migrate", "status", "seed", "english-preview", "rich-content-preview"].includes(command)
+    !["migrate", "status", "backup", "seed", "english-preview", "rich-content-preview"].includes(
+      command,
+    )
   )
     throw new Error("Invalid content command");
   const file = process.env.BIBI_PRIVATE_ENV_FILE;
   if (process.env.NODE_ENV === "production" && (!file || basename(dirname(file)) !== "private"))
     throw new Error("Fixed private environment required");
   const env = readPrivateEnvironment(file);
-  const pool = createDbPool({ ...readDbConfig(env), connectionLimit: 2 });
+  env.NODE_ENV = process.env.NODE_ENV;
+  const database = readDbConfig(env);
+  const pool = createDbPool({ ...database, connectionLimit: 3 });
   const directory = resolve(__dirname, "../../content-migrations");
   try {
+    const capability = await readContentCapability(resolve(directory, ".."));
+    let contentBackup;
+    if (command === "backup" || command === "migrate") {
+      const before = await readContentDeploymentStatus(pool, directory);
+      let options: Parameters<typeof createContentBackup>[0] | undefined;
+      if (capability.erpWrites && (command === "backup" || before.installedVersion < 9)) {
+        if (!file || basename(dirname(file)) !== "private")
+          throw new Error("Private backup directory required");
+        const flavor = env.DB_BACKUP_FLAVOR;
+        if (flavor !== "mysql" && flavor !== "mariadb")
+          throw new Error("Measured backup flavor required");
+        const manifest = JSON.parse(
+          await readFile(resolve(__dirname, "../../../manifest.json"), "utf8"),
+        );
+        options = {
+          pool,
+          database,
+          verifyDatabase: env.DB_VERIFY_NAME ?? "",
+          directory: resolve(dirname(file), "../backups"),
+          assetDirectory: profileEnvironment(file, env).assetDirectory,
+          releaseId: manifest.releaseId as string,
+          flavor,
+          dumpBin: env.DB_DUMP_BIN,
+          clientBin: env.DB_CLIENT_BIN,
+        };
+      }
+      if (command === "backup") {
+        if (!options || before.state !== "complete" || before.installedVersion !== 9)
+          throw new Error("Explicit ERP profile and schema9 required");
+        const proof = await createContentBackup(options);
+        await proof.persist();
+        const { persist: _persist, ...summary } = proof;
+        console.log(JSON.stringify(summary));
+        return;
+      }
+      contentBackup = (await migrateContentForDeployment(pool, directory, options)).contentBackup;
+    }
     if (command === "rich-content-preview") {
       console.log(
         JSON.stringify({ ok: true, dryRun: true, richContent: await previewRichContent(pool) }),
@@ -48,9 +95,16 @@ async function main() {
       console.log(JSON.stringify({ ok: true, ...result }));
       return;
     }
-    if (command === "migrate") await migrateContent(pool, directory);
-    const status = await contentSchemaStatus(pool, directory);
-    console.log(JSON.stringify(status));
+    const status = await readContentDeploymentStatus(pool, directory);
+    console.log(
+      JSON.stringify({
+        ...status,
+        capability,
+        erpWrites: capability.erpWrites,
+        ready: status.state === "complete" && status.installedVersion >= capability.requiredMin,
+        contentBackup,
+      }),
+    );
     if (!["empty", "dirty", "complete"].includes(status.state)) process.exitCode = 1;
   } finally {
     await pool.end();
