@@ -1,0 +1,246 @@
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { ApiError } from "../http/errors";
+
+const fields = {
+  erp_operations: "public_id",
+  sales_orders: "id",
+  stock_receipts: "id",
+  stock_adjustments: "id",
+  sales_order_versions: "id",
+  receipt_versions: "id",
+  adjustment_versions: "id",
+  sales_line_versions: "order_version_id",
+  receipt_line_versions: "version_id",
+  adjustment_line_versions: "version_id",
+  erp_order_current: "order_id",
+  erp_receipt_current: "receipt_id",
+  erp_aggregate_control: "id",
+} as const;
+type Table = keyof typeof fields;
+export type ProjectionValue = string | number | boolean | Date | null;
+type Batch = {
+  reads: Map<Table, Map<string, RowDataPacket[]>>;
+  monthly: Map<string, RowDataPacket>;
+  writes: Map<string, { keys: string[]; rows: Map<string, ProjectionValue[]>; upsert: boolean }>;
+};
+const batches = new WeakMap<PoolConnection, Batch>();
+const invalid = () =>
+  new ApiError(409, "PROJECTION_BATCH_CONFLICT", "Bằng chứng projection không khớp");
+export function projectionMonth(value: string | Date) {
+  const date =
+    value instanceof Date
+      ? value
+      : new Date(value.replace(" ", "T") + (/[Zz]|[+-]\d\d:\d\d$/.test(value) ? "" : "Z"));
+  return new Date(+date + 7 * 3600000).toISOString().slice(0, 7) + "-01";
+}
+export async function projectionRows(
+  c: PoolConnection,
+  table: Table,
+  id: string,
+  lock = false,
+): Promise<RowDataPacket[]> {
+  const batch = batches.get(c);
+  if (batch) return batch.reads.get(table)?.get(id) ?? [];
+  const [rows] = await c.execute<RowDataPacket[]>(
+    `SELECT * FROM ${table} WHERE ${fields[table]}=?${lock ? " FOR UPDATE" : ""}`,
+    [id],
+  );
+  return rows;
+}
+function monthlyKey(table: string, identity: string, month: string) {
+  return `${table}:${identity.toLowerCase()}:${month.slice(0, 10)}`;
+}
+export function monthlyProjection(
+  c: PoolConnection,
+  table: string,
+  identity: string,
+  month: string,
+): RowDataPacket | undefined {
+  const batch = batches.get(c);
+  if (!batch) return undefined;
+  return (
+    batch.monthly.get(monthlyKey(table, identity, month)) ??
+    ({ customer_subtotal: "0", line_subtotal: "0", qty: "0", order_count: "0" } as RowDataPacket)
+  );
+}
+export function queueProjection(
+  c: PoolConnection,
+  table: string,
+  keys: string[],
+  values: ProjectionValue[],
+  identity: string,
+  upsert = true,
+): boolean {
+  const batch = batches.get(c);
+  if (!batch) return false;
+  const target = batch.writes.get(table) ?? {
+    keys,
+    rows: new Map<string, ProjectionValue[]>(),
+    upsert,
+  };
+  if (target.keys.join() !== keys.join() || target.upsert !== upsert) throw invalid();
+  if (!upsert && target.rows.has(identity)) throw invalid();
+  target.rows.set(identity, values);
+  batch.writes.set(table, target);
+  if (table === "erp_customer_month" || table === "erp_product_month") {
+    const row = Object.fromEntries(keys.map((k, i) => [k, values[i]])) as RowDataPacket;
+    batch.monthly.set(
+      monthlyKey(table, String(row.customer_id ?? row.report_key_id), String(row.month_start)),
+      row,
+    );
+  }
+  return true;
+}
+export async function withProjectionBatch<T>(
+  c: PoolConnection,
+  operationIds: string[],
+  work: () => Promise<T>,
+): Promise<T> {
+  if (batches.has(c) || operationIds.length > 1000) throw invalid();
+  const batch: Batch = { reads: new Map(), monthly: new Map(), writes: new Map() };
+  const load = async (table: Table, ids: string[]) => {
+    const unique = [...new Set(ids)],
+      index = new Map<string, RowDataPacket[]>();
+    for (let start = 0; start < unique.length; start += 200) {
+      const part = unique.slice(start, start + 200),
+        [rows] = await c.execute<RowDataPacket[]>(
+          `SELECT * FROM ${table} WHERE ${fields[table]} IN (${part.map(() => "?").join(",")}) ORDER BY ${fields[table]} FOR UPDATE`,
+          part,
+        );
+      for (const row of rows) {
+        const key = String(row[fields[table]]),
+          group = index.get(key) ?? [];
+        group.push(row);
+        index.set(key, group);
+      }
+    }
+    batch.reads.set(table, index);
+    return [...index.values()].flat();
+  };
+  const ops = await load("erp_operations", operationIds);
+  if (ops.length !== operationIds.length) throw invalid();
+  const documents = new Set<string>();
+  for (const op of ops) {
+    const key = op.order_id != null ? `sale:${op.order_id}` : `receipt:${op.receipt_id}`;
+    if (
+      op.action !== "imports.document" ||
+      String(op.state) !== "1" ||
+      String(op.from_revision) !== "0" ||
+      String(op.to_revision) !== "1" ||
+      op.from_order_version_id != null ||
+      op.from_receipt_version_id != null ||
+      op.adjustment_id != null ||
+      documents.has(key)
+    )
+      throw invalid();
+    documents.add(key);
+  }
+  for (const [doc, header, version, lines, current, from, to] of [
+    [
+      "order_id",
+      "sales_orders",
+      "sales_order_versions",
+      "sales_line_versions",
+      "erp_order_current",
+      "from_order_version_id",
+      "to_order_version_id",
+    ],
+    [
+      "receipt_id",
+      "stock_receipts",
+      "receipt_versions",
+      "receipt_line_versions",
+      "erp_receipt_current",
+      "from_receipt_version_id",
+      "to_receipt_version_id",
+    ],
+    [
+      "adjustment_id",
+      "stock_adjustments",
+      "adjustment_versions",
+      "adjustment_line_versions",
+      null,
+      "from_adjustment_version_id",
+      "to_adjustment_version_id",
+    ],
+  ] as const) {
+    const selected = ops.filter((o) => o[doc] != null),
+      ids = selected.map((o) => String(o[doc])),
+      versions = selected.flatMap((o) => [o[from], o[to]].filter((v) => v != null).map(String));
+    await load(header, ids);
+    const headers = await load(version, versions);
+    const children = await load(lines, versions);
+    if (current) await load(current, ids);
+    if (doc === "order_id") {
+      const customerKeys = new Map<string, [string, string]>(),
+        productKeys = new Map<string, [string, string]>(),
+        byVersion = new Map(headers.map((h) => [String(h.id), h]));
+      for (const h of headers)
+        if (h.customer_id != null) {
+          const month = projectionMonth(h.occurred_at);
+          customerKeys.set(`${h.customer_id}|${month}`, [
+            String(h.customer_id).toLowerCase(),
+            month,
+          ]);
+        }
+      for (const line of children) {
+        const h = byVersion.get(String(line.order_version_id));
+        if (!h) throw invalid();
+        const month = projectionMonth(h.occurred_at);
+        productKeys.set(`${line.report_key_id}|${month}`, [String(line.report_key_id), month]);
+      }
+      const controls = await load("erp_aggregate_control", ["1"]);
+      if (controls.length !== 1) throw invalid();
+      for (const [table, field, keys] of [
+        ["erp_customer_month", "customer_id", [...customerKeys.values()]],
+        ["erp_product_month", "report_key_id", [...productKeys.values()]],
+      ] as const) {
+        for (let start = 0; start < keys.length; start += 200) {
+          const part = keys.slice(start, start + 200),
+            [rows] = await c.execute<RowDataPacket[]>(
+              `SELECT * FROM ${table} WHERE generation_id=? AND (${field},month_start) IN (${part.map(() => `(${field === "report_key_id" ? "CAST(? AS UNSIGNED)" : "?"},?)`).join(",")}) ORDER BY ${field},month_start FOR UPDATE`,
+              [controls[0].active_generation_id, ...part.flat()],
+            );
+          for (const row of rows)
+            batch.monthly.set(monthlyKey(table, String(row[field]), String(row.month_start)), row);
+        }
+      }
+    }
+  }
+  batches.set(c, batch);
+  try {
+    const result = await work();
+    for (const [table, target] of batch.writes) {
+      const rows = [...target.rows.values()];
+      let part: ProjectionValue[][] = [],
+        bytes = 0;
+      const flush = async () => {
+        if (!part.length) return;
+        await c.execute(
+          `INSERT INTO ${table}(${target.keys.join(",")}) VALUES ${part.map(() => `(${target.keys.map(() => "?").join(",")})`).join(",")}${
+            target.upsert
+              ? " ON DUPLICATE KEY UPDATE " +
+                target.keys
+                  .slice(1)
+                  .map((k) => `${k}=VALUES(${k})`)
+                  .join(",")
+              : ""
+          }`,
+          part.flat(),
+        );
+        part = [];
+        bytes = 0;
+      };
+      for (const row of rows) {
+        const size = Buffer.byteLength(JSON.stringify(row));
+        if (part.length && (part.length === 200 || bytes + size > 1048576)) await flush();
+        part.push(row);
+        bytes += size;
+      }
+      await flush();
+    }
+    return result;
+  } finally {
+    batches.delete(c);
+  }
+}

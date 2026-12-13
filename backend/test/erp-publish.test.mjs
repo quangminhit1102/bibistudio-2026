@@ -15,6 +15,78 @@ import { stageWorkbook } from "../dist/erp/import/staging.js";
 import { reconcileBatch } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
 import { source } from "./helpers/erp-import-source.mjs";
+test("publication query growth batches operation reads projections and line allocations", async (t) => {
+  const results = [];
+  for (const [extraOrders, extraLines] of [
+    [0, 0],
+    [20, 0],
+    [0, 20],
+  ])
+    await t.test(`${extraOrders} extra orders and ${extraLines} extra lines`, async (t) => {
+      const f = await createErpFixture(t),
+        i = source({ extraOrders, extraLines }),
+        batch = await stageWorkbook(f, f.actor, i),
+        r = await reconcileBatch(f, f.actor, { batchId: batch.batchId, manifest: i.manifest });
+      assert.equal(r.ok, true);
+      const root = resolve(".superpowers/sdd/2026-12-13-erp-p1");
+      await mkdir(root, { recursive: true });
+      const dir = await mkdtemp(join(root, "growth-backup-"));
+      t.after(() => rm(dir, { recursive: true, force: true }));
+      const assets = join(dir, "assets");
+      await mkdir(assets, { mode: 0o700 });
+      const verifier = await createDatabaseFixture(t),
+        backup = await createContentBackup({
+          pool: f.pool,
+          database: f.dbConfig,
+          verifyDatabase: verifier.config.database,
+          directory: join(dir, "backup"),
+          assetDirectory: assets,
+          releaseId: "d".repeat(40) + "-16",
+          flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
+          runTool: (k, a, io) => bridge(k, a, io, runNativeTool),
+        });
+      await backup.persist();
+      f.clock.set(new Date());
+      const login = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+      f.actor = await f.auth.authenticate(login.accessToken);
+      const measured = { total: 0, operations: 0, allocations: 0, monthly: 0 };
+      await observePublication(
+        f,
+        async (sql) => {
+          measured.total++;
+          if (/^SELECT/i.test(sql) && /FROM erp_operations/i.test(sql)) measured.operations++;
+          if (sql.startsWith("INSERT INTO sale_movement_allocations")) measured.allocations++;
+          if (/^(INSERT|SELECT).*erp_(customer|product)_month/.test(sql)) measured.monthly++;
+        },
+        () =>
+          publishBatch(f, f.actor, {
+            batchId: batch.batchId,
+            expectedMappingVersion: "v1",
+            operationKey: randomUUID(),
+            backupReceiptHash: backup.receiptHash,
+            reconcileReceiptHash: r.receiptHash,
+          }),
+      );
+      results.push(measured);
+      console.log("publication growth", JSON.stringify({ extraOrders, extraLines, ...measured }));
+      assert.ok(measured.operations <= 8, `operation queries ${measured.operations}`);
+      assert.equal(measured.allocations, 1);
+      assert.ok(measured.monthly <= 10, `monthly queries ${measured.monthly}`);
+      assert.equal(
+        await f.scalar(
+          "SELECT on_hand FROM erp_stock_balances WHERE sales_item_id=(SELECT id FROM sales_items WHERE barcode='00123')",
+        ),
+        "2.0000",
+      );
+      const post = await reconcileBatch(f, f.actor, {
+        batchId: batch.batchId,
+        manifest: i.manifest,
+      });
+      assert.equal(post.ok, true);
+    });
+  assert.ok(results[1].total - results[0].total <= 500);
+  assert.ok(results[2].total - results[0].total <= 8);
+});
 
 async function observePublication(f, observe, work) {
   const get = f.pool.getConnection.bind(f.pool);

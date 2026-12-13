@@ -6,6 +6,7 @@ import { ApiError } from "../http/errors";
 import type { BusinessId, Effect, InternalId } from "./contracts";
 import { formatDecimal, parseDecimal } from "./decimal";
 import { requireErpPermission, requireErpTransaction } from "./transaction";
+import { projectionRows, queueProjection, type ProjectionValue } from "./projection-batch";
 
 const stockSpec = { precision: 38, scale: 4 };
 const fail = () =>
@@ -25,11 +26,8 @@ export async function applyStockDelta(
   deltas: Effect[],
 ): Promise<void> {
   const { actorId, now, principal: authorizedPrincipal } = await requireErpTransaction(c);
-  const [[op]] = await c.execute<RowDataPacket[]>(
-    "SELECT * FROM erp_operations WHERE public_id=? AND actor_identity=? FOR UPDATE",
-    [operationId, actorId],
-  );
-  if (!op || !op.data_revision) throw fail();
+  const [op] = await projectionRows(c, "erp_operations", operationId, true);
+  if (!op || op.actor_identity !== actorId || !op.data_revision) throw fail();
   const types = [
     {
       doc: "order_id",
@@ -67,15 +65,12 @@ export async function applyStockDelta(
       source: "adjust",
       header: "stock_adjustments",
     },
-  ];
+  ] as const;
   const matches = types.filter((t) => op[t.doc] != null);
   if (matches.length !== 1) throw fail();
   const t = matches[0];
   if (!op[t.to]) throw fail();
-  const [[header]] = await c.execute<RowDataPacket[]>(
-    `SELECT public_id FROM ${t.header} WHERE id=?`,
-    [op[t.doc]],
-  );
+  const [header] = await projectionRows(c, t.header, String(op[t.doc]));
   if (
     !header ||
     header.public_id !== op.target_identity ||
@@ -89,11 +84,8 @@ export async function applyStockDelta(
     [1, op[t.to]],
   ]) {
     if (!version) continue;
-    const [[v]] = await c.execute<RowDataPacket[]>(
-      `SELECT * FROM ${t.version} WHERE id=? AND ${t.doc}=?`,
-      [version, op[t.doc]],
-    );
-    if (!v) throw fail();
+    const [v] = await projectionRows(c, t.version, String(version));
+    if (!v || v[t.doc] !== op[t.doc]) throw fail();
     if (
       String(v.revision) !== String(role === 0 ? op.from_revision : op.to_revision) ||
       (role === 1 && v.operation_id !== op.id)
@@ -106,10 +98,7 @@ export async function applyStockDelta(
       String(v.non_posting) === "1"
     )
       continue;
-    const [lines] = await c.execute<RowDataPacket[]>(
-      `SELECT * FROM ${t.lines} WHERE ${t.parent}=?`,
-      [version],
-    );
+    const lines = await projectionRows(c, t.lines, String(version));
     for (const line of lines) {
       if (line.sales_item_id == null || String(line.non_posting) === "1") continue;
       const sign =
@@ -138,9 +127,7 @@ export async function applyStockDelta(
   }
   if (actual.size !== expected.size || [...expected].some(([sku, qty]) => actual.get(sku) !== qty))
     throw fail();
-  const [[control]] = await c.query<RowDataPacket[]>(
-    "SELECT active_generation_id FROM erp_aggregate_control WHERE id=1",
-  );
+  const [control] = await projectionRows(c, "erp_aggregate_control", "1");
   if (!control) throw fail();
   let principal = authorizedPrincipal;
   if (!principal) {
@@ -203,11 +190,40 @@ export async function applyStockDelta(
         now,
       ],
     );
-    for (const a of perSku)
+    const allocationKeys = [
+      "movement_id",
+      t.line,
+      "version_id",
+      t.doc,
+      "sales_item_id",
+      "operation_id",
+      "version_role",
+      "allocated_delta",
+    ];
+    const pending: ProjectionValue[][] = [];
+    for (const a of perSku) {
+      const values = [
+        movement,
+        a.id,
+        a.version,
+        op[t.doc],
+        sku,
+        op.id,
+        a.role,
+        formatDecimal(a.qty, 4),
+      ];
+      if (
+        !queueProjection(c, t.alloc, allocationKeys, values, `${movement}:${a.id}:${a.role}`, false)
+      )
+        pending.push(values);
+    }
+    for (let start = 0; start < pending.length; start += 200) {
+      const part = pending.slice(start, start + 200);
       await c.execute(
-        `INSERT INTO ${t.alloc}(movement_id,${t.line},version_id,${t.doc},sales_item_id,operation_id,version_role,allocated_delta) VALUES(?,?,?,?,?,?,?,?)`,
-        [movement, a.id, a.version, op[t.doc], sku, op.id, a.role, formatDecimal(a.qty, 4)],
+        `INSERT INTO ${t.alloc}(${allocationKeys.join(",")}) VALUES ${part.map(() => "(?,?,?,?,?,?,?,?)").join(",")}`,
+        part.flat(),
       );
+    }
     await c.execute(
       "UPDATE erp_stock_balances SET on_hand=?,last_operation_id=?,data_revision=? WHERE generation_id=? AND sales_item_id=?",
       [afterText, op.id, op.data_revision, control.active_generation_id, sku],
