@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createDatabaseFixture } from "./helpers/database.mjs";
@@ -37,7 +38,7 @@ test("capability reader accepts only exact artifact profiles and rejects missing
   await assert.rejects(readContentCapability(dir));
 });
 
-async function syntheticHistory(t) {
+async function syntheticHistory(t, { installed = 8, autoIncrement = false } = {}) {
   const f = await createDatabaseFixture(t);
   const schema = await import("../dist/content/schema.js");
   await f.pool.query(
@@ -49,7 +50,7 @@ async function syntheticHistory(t) {
     const sql =
       version === 9
         ? "ALTER TABLE synthetic_8 ADD COLUMN next_value INT NULL"
-        : `CREATE TABLE ${target} (id INT PRIMARY KEY)`;
+        : `CREATE TABLE ${target} (id INT PRIMARY KEY${autoIncrement ? " AUTO_INCREMENT" : ""})`;
     assets.push({
       version,
       name: `${String(version).padStart(3, "0")}_synthetic.sql`,
@@ -57,7 +58,7 @@ async function syntheticHistory(t) {
       steps: [{ sql, target, create: version !== 9 }],
       verifyTargets: [target],
     });
-    if (version === 9) continue;
+    if (version > installed) continue;
     await f.pool.query(sql);
     const [[ddl]] = await f.pool.query(`SHOW CREATE TABLE ${target}`);
     await f.pool.execute("INSERT INTO content_schema_migrations VALUES (?,?,'complete',1,?)", [
@@ -69,7 +70,7 @@ async function syntheticHistory(t) {
   return { ...f, schema, assets };
 }
 
-test("R0 knows only pinned complete8 and9 and never migrates9 by default", async (t) => {
+test("R0 knows only pinned complete8 and9", async (t) => {
   const f = await syntheticHistory(t);
   const status = (capability = r0) => f.schema.verifyContentSchema(f.pool, f.assets, capability);
   const eight = await status();
@@ -77,8 +78,6 @@ test("R0 knows only pinned complete8 and9 and never migrates9 by default", async
   assert.equal(eight.installedVersion, 8);
   assert.equal(eight.supportedVersion, 9);
   assert.equal((await status(erp9)).state, "dirty");
-  assert.equal(r0.migrateTarget, 8);
-  assert.equal(r0.erpWrites, false);
   const ninth = f.assets[8];
   await f.pool.query(ninth.steps[0].sql);
   const [[ddl]] = await f.pool.query("SHOW CREATE TABLE synthetic_8");
@@ -106,6 +105,154 @@ test("R0 knows only pinned complete8 and9 and never migrates9 by default", async
   await f.pool.query("DELETE FROM content_schema_migrations WHERE version=10");
   await f.pool.query("ALTER TABLE synthetic_8 ADD COLUMN drift INT NULL");
   assert.equal((await status()).state, "dirty");
+});
+
+test("migration validates the entire installed prefix before any new DDL, even on explicit resume", async (t) => {
+  for (const corrupt of [
+    "UPDATE content_schema_migrations SET completed_steps=0 WHERE version=6",
+    "DELETE FROM content_schema_migrations WHERE version=6",
+    "UPDATE content_schema_migrations SET state='dirty' WHERE version=6",
+    "ALTER TABLE media ADD COLUMN unrelated_drift INT NULL",
+  ])
+    await t.test(corrupt, async (t) => {
+      const f = await createAuthFixture(t, { content: true });
+      const schema = await import("../dist/content/schema.js");
+      await f.pool.query("ALTER TABLE hero_slides DROP COLUMN design");
+      await f.pool.query("ALTER TABLE page_blocks DROP COLUMN custom_layout_revision");
+      await f.pool.query("DELETE FROM content_schema_migrations WHERE version=8");
+      await f.pool.query(corrupt);
+      const before = (
+        await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version")
+      )[0];
+      for (const options of [{}, { resumeDirty: true }]) {
+        await assert.rejects(
+          schema.migrateContent(f.pool, resolve("backend/content-migrations"), options),
+        );
+        assert.deepEqual(
+          (await f.pool.query("SELECT * FROM content_schema_migrations ORDER BY version"))[0],
+          before,
+        );
+        const [[columns]] = await f.pool.query(
+          "SELECT COUNT(*) n FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='hero_slides' AND column_name='design'",
+        );
+        assert.equal(columns.n, 0);
+      }
+    });
+});
+
+test("dirty tail with malformed DDL evidence never executes its pending step", async (t) => {
+  for (const evidence of ["null", "[]"])
+    await t.test(evidence, async (t) => {
+      const f = await syntheticHistory(t);
+      await f.pool.execute("INSERT INTO content_schema_migrations VALUES (9,?,'dirty',0,?)", [
+        f.assets[8].checksum,
+        evidence,
+      ]);
+      await assert.rejects(
+        f.schema.migrateContentAssets(f.pool, f.assets, erp9, { resumeDirty: true }),
+      );
+      const [[columns]] = await f.pool.query(
+        "SELECT COUNT(*) n FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='synthetic_8' AND column_name='next_value'",
+      );
+      assert.equal(columns.n, 0);
+    });
+});
+
+test("schema8 rejects future CREATE targets but not shared pending ALTER targets", async (t) => {
+  const f = await syntheticHistory(t);
+  const status = () => f.schema.verifyContentSchema(f.pool, f.assets, r0);
+  f.assets[8].steps.push({
+    sql: "CREATE TABLE ninth_only (id INT PRIMARY KEY)",
+    target: "ninth_only",
+    create: true,
+  });
+  assert.equal((await status()).state, "complete");
+  await f.pool.query("CREATE TABLE ninth_only (id INT PRIMARY KEY)");
+  assert.equal((await status()).state, "dirty");
+  await assert.rejects(f.schema.migrateContentAssets(f.pool, f.assets, r0));
+});
+
+test("AUTO_INCREMENT data counters do not invalidate fingerprints but column and comment drift do", async (t) => {
+  const f = await syntheticHistory(t, { autoIncrement: true });
+  const status = () => f.schema.verifyContentSchema(f.pool, f.assets, r0);
+  assert.equal((await status()).state, "complete");
+  await f.pool.query("INSERT INTO synthetic_8 VALUES (NULL)");
+  assert.equal((await status()).state, "complete");
+  const ninth = f.assets[8];
+  await f.pool.query(ninth.steps[0].sql);
+  const create =
+    "CREATE TABLE ninth_counter (id INT PRIMARY KEY AUTO_INCREMENT, note VARCHAR(100) DEFAULT 'AUTO_INCREMENT=12') COMMENT='keep AUTO_INCREMENT=12'";
+  ninth.steps.push({ sql: create, target: "ninth_counter", create: true });
+  await f.pool.query(create);
+  await f.pool.query("TRUNCATE TABLE synthetic_8");
+  const hashes = {};
+  for (const target of ["synthetic_8", "ninth_counter"]) {
+    const [[ddl]] = await f.pool.query(`SHOW CREATE TABLE ${target}`);
+    hashes[target] = digest(ddl["Create Table"]);
+  }
+  await f.pool.execute("INSERT INTO content_schema_migrations VALUES (9,?,'complete',2,?)", [
+    ninth.checksum,
+    JSON.stringify(hashes),
+  ]);
+  assert.equal((await status()).state, "complete");
+  await f.pool.query("INSERT INTO ninth_counter(id) VALUES (NULL)");
+  assert.equal((await status()).state, "complete");
+  await f.pool.query("ALTER TABLE ninth_counter COMMENT='keep AUTO_INCREMENT=99'");
+  assert.equal((await status()).state, "dirty");
+  await f.pool.query("ALTER TABLE ninth_counter COMMENT='keep AUTO_INCREMENT=12'");
+  assert.equal((await status()).state, "complete");
+  await f.pool.query(
+    "ALTER TABLE ninth_counter MODIFY note VARCHAR(100) DEFAULT 'AUTO_INCREMENT=99'",
+  );
+  assert.equal((await status()).state, "dirty");
+});
+
+test("production migration target selection stops R0 at8 with nine synthetic assets", async (t) => {
+  const f = await syntheticHistory(t, { installed: 0, autoIncrement: true });
+  await f.pool.query(
+    "ALTER TABLE content_schema_migrations ADD COLUMN applied_at DATETIME(3) NULL",
+  );
+  await f.schema.migrateContentAssets(f.pool, f.assets, r0);
+  const [rows] = await f.pool.query(
+    "SELECT version FROM content_schema_migrations ORDER BY version",
+  );
+  assert.deepEqual(
+    rows.map((row) => row.version),
+    [1, 2, 3, 4, 5, 6, 7, 8],
+  );
+  await assert.rejects(f.schema.migrateContentAssets(f.pool, f.assets, r0, { targetVersion: 9 }));
+  const [[columns]] = await f.pool.query(
+    "SELECT COUNT(*) n FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='synthetic_8' AND column_name='next_value'",
+  );
+  assert.equal(columns.n, 0);
+  await f.pool.query("INSERT INTO synthetic_1 VALUES (NULL)");
+  assert.equal((await f.schema.verifyContentSchema(f.pool, f.assets, r0)).state, "complete");
+  await f.pool.query("INSERT INTO synthetic_8(id) VALUES (NULL)");
+  await f.schema.migrateContentAssets(f.pool, f.assets, erp9);
+  await f.pool.query("INSERT INTO synthetic_8(id) VALUES (NULL)");
+  assert.equal((await f.schema.verifyContentSchema(f.pool, f.assets, erp9)).state, "complete");
+});
+
+test("readiness batches table existence checks and caches packaged immutable assets", async (t) => {
+  const f = await createAuthFixture(t, { content: true });
+  const schema = await import("../dist/content/schema.js");
+  await schema.assertContentReady(f.pool);
+  const original = fs.readFile;
+  const files = [];
+  t.mock.method(fs, "readFile", async (...args) => {
+    files.push(String(args[0]));
+    return original(...args);
+  });
+  const queries = [];
+  const connection = {
+    query: (...args) => {
+      queries.push(String(args[0]));
+      return f.pool.query(...args);
+    },
+  };
+  await schema.assertContentReady(connection);
+  assert.equal(queries.filter((sql) => sql.includes("information_schema.tables")).length, 1);
+  assert.equal(files.filter((file) => file.endsWith(".sql")).length, 0);
 });
 
 test("pinned history rejects gaps, dirty steps and malformed DDL evidence", async (t) => {

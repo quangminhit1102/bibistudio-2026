@@ -1,5 +1,5 @@
 import { lstat, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Pool, PoolConnection } from "mysql2/promise";
 import { ApiError } from "../http/errors";
 import { contentSchemaStatus } from "./schema";
@@ -26,7 +26,19 @@ export function validateContentCapability(value: unknown): ContentCapability {
   return { ...data } as unknown as ContentCapability;
 }
 
+let packagedCapability: Promise<ContentCapability> | undefined;
+
 export async function readContentCapability(directory: string): Promise<ContentCapability> {
+  if (resolve(directory) !== resolve(__dirname, "../..")) return readCapabilityFile(directory);
+  return (packagedCapability ??= readCapabilityFile(directory)
+    .then((capability) => Object.freeze(capability))
+    .catch((error) => {
+      packagedCapability = undefined;
+      throw error;
+    }));
+}
+
+async function readCapabilityFile(directory: string): Promise<ContentCapability> {
   const file = join(directory, "content-capability.json");
   const info = await lstat(file);
   if (!info.isFile() || info.isSymbolicLink()) throw new Error("Invalid content capability file");

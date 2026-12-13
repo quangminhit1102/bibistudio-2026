@@ -459,7 +459,9 @@ test("read-only preview works before migration 006 and agrees with the post-migr
     "ALTER TABLE posts DROP COLUMN title_en,DROP COLUMN excerpt_en,DROP COLUMN content_en,DROP COLUMN seo_title_en,DROP COLUMN seo_description_en",
   );
   await f.pool.query("ALTER TABLE content_categories DROP COLUMN name_en");
-  await f.pool.query("DELETE FROM content_schema_migrations WHERE version=6");
+  await f.pool.query("DROP TABLE hero_slides");
+  await f.pool.query("DROP TABLE page_blocks");
+  await f.pool.query("DELETE FROM content_schema_migrations WHERE version>=6");
   await seedContent(f.pool, original);
   const { previewEnglishContent, seedContentWithReport } = await import("../dist/content/seed.js");
   const before = await snapshot(f.pool);

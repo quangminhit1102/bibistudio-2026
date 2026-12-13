@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../http/errors";
 import {
@@ -49,7 +49,18 @@ export interface MigrationAsset {
   verifyTargets: string[];
 }
 
+const packagedDirectory = resolve(__dirname, "../../content-migrations");
+let packagedAssets: Promise<MigrationAsset[]> | undefined;
+
 async function assets(directory: string): Promise<MigrationAsset[]> {
+  if (resolve(directory) !== packagedDirectory) return readAssets(directory);
+  return (packagedAssets ??= readAssets(directory).catch((error) => {
+    packagedAssets = undefined;
+    throw error;
+  }));
+}
+
+async function readAssets(directory: string): Promise<MigrationAsset[]> {
   const info = await lstat(directory);
   if (!info.isDirectory() || info.isSymbolicLink())
     throw new Error("Invalid content migration directory");
@@ -242,30 +253,43 @@ async function assets(directory: string): Promise<MigrationAsset[]> {
   ];
 }
 
-async function fingerprint(c: Connection, target: string): Promise<string | null> {
-  const [[exists]] = await c.query<RowDataPacket[]>(
-    "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?",
-    [target],
+async function existingTables(c: Connection): Promise<Set<string>> {
+  const [rows] = await c.query<RowDataPacket[]>(
+    "SELECT TABLE_NAME AS name FROM information_schema.tables WHERE table_schema=DATABASE()",
   );
-  if (!exists.n) return null;
-  const [[ddl]] = await c.query<RowDataPacket[]>(`SHOW CREATE TABLE \`${target}\``);
-  return digest(String(ddl["Create Table"]));
+  return new Set(rows.map((row) => String(row.name)));
 }
 
-async function history(c: Connection): Promise<RowDataPacket[]> {
-  const [[exists]] = await c.query<RowDataPacket[]>(
-    "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='content_schema_migrations'",
+async function fingerprint(
+  c: Connection,
+  target: string,
+  tables: Set<string>,
+): Promise<string | null> {
+  if (!tables.has(target)) return null;
+  const [[ddl]] = await c.query<RowDataPacket[]>(`SHOW CREATE TABLE \`${target}\``);
+  return digest(
+    String(ddl["Create Table"]).replace(/(\n\) ENGINE=\w+) AUTO_INCREMENT=\d+(?=\s|$)/, "$1"),
   );
-  return exists.n
+}
+
+async function history(c: Connection, tables: Set<string>): Promise<RowDataPacket[]> {
+  return tables.has("content_schema_migrations")
     ? (
         await c.query<RowDataPacket[]>("SELECT * FROM content_schema_migrations ORDER BY version")
       )[0]
     : [];
 }
 
-async function verify(c: Connection, row: RowDataPacket, asset: MigrationAsset) {
+async function verify(
+  c: Connection,
+  row: RowDataPacket,
+  asset: MigrationAsset,
+  tables: Set<string>,
+) {
   const hashes: Record<string, string> =
     typeof row.ddl_hashes === "string" ? JSON.parse(row.ddl_hashes) : row.ddl_hashes;
+  if (!hashes || typeof hashes !== "object" || Array.isArray(hashes))
+    throw new Error("Dirty content DDL evidence");
   if (
     !Number.isInteger(row.completed_steps) ||
     row.completed_steps < 0 ||
@@ -273,8 +297,76 @@ async function verify(c: Connection, row: RowDataPacket, asset: MigrationAsset) 
   )
     throw new Error("Dirty content step count");
   for (const target of asset.verifyTargets) {
-    if (!hashes[target] || (await fingerprint(c, target)) !== hashes[target])
+    if (!hashes[target] || (await fingerprint(c, target, tables)) !== hashes[target])
       throw new Error("Dirty content DDL drift");
+  }
+}
+
+function validateRegistry(list: readonly MigrationAsset[]) {
+  if (
+    ![8, 9].includes(list.length) ||
+    list.some((asset, index) => asset.version !== index + 1 || !asset.steps.length)
+  )
+    throw new Error("Invalid content migration registry");
+}
+
+async function validatePrefix(
+  c: Connection,
+  list: readonly MigrationAsset[],
+  rows: RowDataPacket[],
+  tables: Set<string>,
+  resumeDirty = false,
+  targetVersion = 9,
+) {
+  const owners = new Map<string, { asset: MigrationAsset; row: RowDataPacket }>();
+  const created = new Set<string>();
+  for (const [index, row] of rows.entries()) {
+    const asset = list.find((entry) => entry.version === row.version);
+    if (!asset)
+      throw new Error("Unknown newer content schema; packaged migrations cannot modify it");
+    if (asset.checksum !== row.checksum)
+      throw new Error(`Content migration checksum mismatch: ${row.version}`);
+    if (row.version !== index + 1) throw new Error("Dirty content migration prefix gap");
+    if (
+      !Number.isInteger(row.completed_steps) ||
+      row.completed_steps < 0 ||
+      row.completed_steps > asset.steps.length ||
+      (row.state === "complete" && row.completed_steps !== asset.steps.length)
+    )
+      throw new Error("Dirty content step count");
+    if (
+      row.state !== "complete" &&
+      !(
+        resumeDirty &&
+        row.state === "dirty" &&
+        index === rows.length - 1 &&
+        row.version <= targetVersion
+      )
+    )
+      throw new Error("Dirty content schema: inspect DDL and recover explicitly before migration");
+    for (const step of asset.steps.slice(0, row.completed_steps)) {
+      owners.set(step.target, { asset, row });
+      if (step.create) created.add(step.target);
+    }
+  }
+  const createTargets = new Set(
+    list.flatMap((asset) => asset.steps.filter((step) => step.create).map((step) => step.target)),
+  );
+  if (!rows.length) for (const table of allTables) createTargets.add(table);
+  for (const target of createTargets)
+    if (tables.has(target) && !created.has(target))
+      throw new Error(
+        rows.length
+          ? "Unrecorded content DDL; manual inspection required"
+          : "Untracked content DDL; inspect manually",
+      );
+  for (const asset of list) {
+    const row = rows.find((entry) => entry.version === asset.version);
+    if (!row) continue;
+    const targets = [...owners]
+      .filter(([, owner]) => owner.asset === asset)
+      .map(([target]) => target);
+    await verify(c, row, { ...asset, verifyTargets: targets }, tables);
   }
 }
 
@@ -295,12 +387,9 @@ export async function verifyContentSchema(
   capability: ContentCapability,
 ): Promise<ContentSchemaStatus> {
   validateContentCapability(capability);
-  if (
-    ![8, 9].includes(list.length) ||
-    list.some((asset, index) => asset.version !== index + 1 || !asset.steps.length)
-  )
-    throw new Error("Invalid content migration registry");
-  const rows = await history(pool);
+  validateRegistry(list);
+  const tables = await existingTables(pool);
+  const rows = await history(pool, tables);
   const installedVersion = Math.max(0, ...rows.map((row) => Number(row.version)));
   const migrationChecksums: Record<string, string> = {};
   const result = (state: ContentSchemaStatus["state"]): ContentSchemaStatus => ({
@@ -319,9 +408,7 @@ export async function verifyContentSchema(
       ...allTables,
       ...list.flatMap((asset) => asset.steps.map((step) => step.target)),
     ]);
-    const untracked = (await Promise.all([...targets].map((t) => fingerprint(pool, t)))).some(
-      Boolean,
-    );
+    const untracked = [...targets].some((target) => tables.has(target));
     return result(untracked ? "dirty" : "empty");
   }
   for (const row of rows) {
@@ -329,30 +416,11 @@ export async function verifyContentSchema(
     if (!asset || asset.checksum !== row.checksum || row.version > capability.compatibleMax)
       return result("incompatible");
   }
-  const installed = list.filter((asset) => asset.version <= installedVersion);
-  if (
-    installedVersion < capability.requiredMin ||
-    !installed.every((asset) => {
-      const row = rows.find((r) => r.version === asset.version);
-      return row && row.state === "complete" && row.completed_steps === asset.steps.length;
-    })
-  )
+  if (installedVersion < capability.requiredMin) return result("dirty");
+  try {
+    await validatePrefix(pool, list, rows, tables);
+  } catch {
     return result("dirty");
-  const owners = new Map<string, number>();
-  for (const asset of installed)
-    for (const step of asset.steps) owners.set(step.target, asset.version);
-  for (const asset of installed) {
-    const row = rows.find((r) => r.version === asset.version)!;
-    try {
-      await verify(pool, row, {
-        ...asset,
-        verifyTargets: [...owners]
-          .filter(([, version]) => version === asset.version)
-          .map(([target]) => target),
-      });
-    } catch {
-      return result("dirty");
-    }
   }
   return result("complete");
 }
@@ -375,8 +443,22 @@ export async function migrateContent(
   directory: string,
   options: { resumeDirty?: boolean; targetVersion?: 8 | 9 } = {},
 ): Promise<void> {
-  const capability = await readContentCapability(join(__dirname, "../.."));
-  const registered = await assets(directory);
+  return migrateContentAssets(
+    pool,
+    await assets(directory),
+    await readContentCapability(join(__dirname, "../..")),
+    options,
+  );
+}
+
+export async function migrateContentAssets(
+  pool: Pool,
+  registered: readonly MigrationAsset[],
+  capability: ContentCapability,
+  options: { resumeDirty?: boolean; targetVersion?: 8 | 9 } = {},
+): Promise<void> {
+  validateContentCapability(capability);
+  validateRegistry(registered);
   const target = options.targetVersion ?? capability.migrateTarget;
   if (
     ![8, 9].includes(target) ||
@@ -393,23 +475,13 @@ export async function migrateContent(
     );
     if (lock.acquired !== 1) throw new Error("Content migration lock unavailable");
     locked = true;
-    const rows = await history(c);
-    for (const row of rows) {
-      const asset = registered.find((a) => a.version === row.version);
-      if (!asset)
-        throw new Error("Unknown newer content schema; packaged migrations cannot modify it");
-      if (asset.checksum !== row.checksum)
-        throw new Error(`Content migration checksum mismatch: ${row.version}`);
-      if (row.state !== "complete" && (!options.resumeDirty || row.state !== "dirty"))
-        throw new Error(
-          "Dirty content schema: inspect DDL and recover explicitly before migration",
-        );
-    }
-    if (!rows.length && (await Promise.all(allTables.map((t) => fingerprint(c, t)))).some(Boolean))
-      throw new Error("Untracked content DDL; inspect manually");
+    const tables = await existingTables(c);
+    const rows = await history(c, tables);
+    await validatePrefix(c, registered, rows, tables, options.resumeDirty, target);
     await c.query(
       "CREATE TABLE IF NOT EXISTS content_schema_migrations (version INT UNSIGNED PRIMARY KEY,checksum CHAR(64) NOT NULL,state VARCHAR(20) NOT NULL,completed_steps INT UNSIGNED NOT NULL DEFAULT 0,ddl_hashes JSON NOT NULL,applied_at DATETIME(3) NULL) ENGINE=InnoDB",
     );
+    tables.add("content_schema_migrations");
     for (const asset of list) {
       const previous = rows.find((r) => r.version === asset.version);
       if (previous?.state === "complete") continue;
@@ -427,15 +499,16 @@ export async function migrateContent(
         const step = asset.steps[i];
         if (step.verifyFromVersion !== undefined) {
           const owner = list.find((a) => a.version === step.verifyFromVersion)!;
-          const row = (await history(c)).find((r) => r.version === owner.version);
+          const row = (await history(c, tables)).find((r) => r.version === owner.version);
           if (row?.state !== "complete" || row.completed_steps !== owner.steps.length)
             throw new Error("Dirty content schema; manual inspection required");
-          await verify(c, row, { ...owner, verifyTargets: [step.target] });
+          await verify(c, row, { ...owner, verifyTargets: [step.target] }, tables);
         }
-        if (step.create && (await fingerprint(c, step.target)))
+        if (step.create && tables.has(step.target))
           throw new Error("Unrecorded content DDL; manual inspection required");
         await c.query(step.sql);
-        hashes[step.target] = (await fingerprint(c, step.target))!;
+        tables.add(step.target);
+        hashes[step.target] = (await fingerprint(c, step.target, tables))!;
         await c.execute(
           "UPDATE content_schema_migrations SET completed_steps=?,ddl_hashes=? WHERE version=?",
           [i + 1, JSON.stringify(hashes), asset.version],
