@@ -17,8 +17,10 @@ import deploy from "../ops/deploy.cjs";
 import seo from "../ops/seo-routing.cjs";
 import receiver from "../ops/receiver.cjs";
 import * as tar from "tar";
+import { prepareCountryDataset } from "./prepare-geoip.mjs";
 
 test("receiver stages both frozen009 profiles and rejects missing backup code or rehashed009", async (t) => {
+  await prepareCountryDataset();
   const f = await nineFileFixture(t);
   const backend = join(f.dir, "backend");
   for (const name of [
@@ -375,6 +377,14 @@ async function nineFileFixture(t, profile = "r0") {
 test("R0 stays at8 then accepts pinned9 rollback after ERP write with verified backup", async (t) => {
   const r0 = await nineFileFixture(t);
   const writer = await nineFileFixture(t, "erp9");
+  const root = await mkdtemp(join(tmpdir(), "erp-floor-lifecycle-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  r0.manifest.releaseId = "e".repeat(40) + "-1";
+  const floorDir = join(root, "releases", r0.manifest.releaseId);
+  await cp(r0.dir, floorDir, { recursive: true });
+  r0.dir = floorDir;
+  await writeFile(join(r0.dir, "manifest.json"), JSON.stringify(r0.manifest));
+  const config = { root };
   const original = await capabilityFixture(t);
   original.manifest.content = await metadata.createContentMetadata(join(original.dir, "backend"));
   let installed = 8;
@@ -428,39 +438,74 @@ test("R0 stays at8 then accepts pinned9 rollback after ERP write with verified b
     join(writer.dir, "backend/content-translations.en.json"),
     JSON.stringify({ products: [], posts: [], categories: [] }),
   );
-  await lifecycle.prepareContent({}, original, r0, { backupReceipt, run });
+  await lifecycle.prepareContent(config, original, r0, { backupReceipt, run });
   assert.equal(installed, 8);
   assert.ok(!calls.includes("content-migrate"));
   await writeFile(
     join(original.dir, "backend/content-translations.en.json"),
     JSON.stringify({ products: [], posts: [], categories: [] }),
   );
-  await lifecycle.prepareContent({}, r0, original, { backupReceipt, run });
+  await lifecycle.prepareContent(config, r0, original, { backupReceipt, run });
   assert.equal(installed, 8);
-  await lifecycle.prepareContent({}, original, r0, { backupReceipt, run });
+  await lifecycle.prepareContent(config, original, r0, { backupReceipt, run });
   assert.equal(installed, 8);
   assert.ok(!calls.includes("content-migrate"));
   await assert.rejects(
-    lifecycle.prepareContent({}, original, writer, { backupReceipt, run }),
+    lifecycle.prepareContent(config, original, writer, { backupReceipt, run }),
     /R0/,
   );
   assert.equal(installed, 8);
-  await lifecycle.prepareContent({}, r0, writer, { backupReceipt, run });
+  await lifecycle.prepareContent(config, r0, writer, { backupReceipt, run });
   assert.equal(installed, 9);
-  await lifecycle.prepareContent({}, writer, r0, { backupReceipt, run });
+  await lifecycle.prepareContent(config, writer, r0, { backupReceipt, run });
   await assert.rejects(
-    lifecycle.prepareContent({}, r0, original, { backupReceipt, run }),
+    lifecycle.prepareContent(config, r0, original, { backupReceipt, run }),
     /Incompatible/,
   );
   const before = calls.length;
   await assert.rejects(
-    lifecycle.prepareContent({}, r0, writer, {
+    lifecycle.prepareContent(config, r0, writer, {
       backupReceipt: { ...backupReceipt, verified: false },
       run,
     }),
     /backup/,
   );
   assert.equal(calls.length, before);
+});
+
+test("schema9 refuses pre-content targets and observes transitive rollback through pinned R0", async (t) => {
+  const r0 = await nineFileFixture(t),
+    original = await capabilityFixture(t);
+  original.manifest.content = await metadata.createContentMetadata(join(original.dir, "backend"));
+  const root = await mkdtemp(join(tmpdir(), "erp-floor-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const id = "f".repeat(40) + "-1";
+  await cp(r0.dir, join(root, "releases", id), { recursive: true });
+  r0.dir = join(root, "releases", id);
+  r0.manifest.releaseId = id;
+  await writeFile(join(r0.dir, "manifest.json"), JSON.stringify(r0.manifest));
+  await writeFile(
+    join(root, "erp-rollback-floor.json"),
+    JSON.stringify({ version: 1, releaseId: id }),
+  );
+  const legacy = { dir: original.dir, manifest: {} };
+  const run = async (_config, dir) => ({
+    state: "complete",
+    version: dir === r0.dir ? 9 : 8,
+    installedVersion: dir === r0.dir ? 9 : 8,
+    migrationChecksums: Object.fromEntries(
+      Object.entries(r0.manifest.content.migrationChecksums).slice(0, dir === r0.dir ? 9 : 8),
+    ),
+  });
+  for (const [current, target] of [
+    [r0, legacy],
+    [legacy, original],
+    [legacy, legacy],
+  ])
+    await assert.rejects(
+      lifecycle.prepareContent({ root }, current, target, { backupReceipt, run }),
+      /R0|floor|Incompatible|nine/i,
+    );
 });
 
 test("008 inventory uses existing capability eight and requires updated host tools while retaining old manifests", async (t) => {

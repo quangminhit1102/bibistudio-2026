@@ -177,7 +177,49 @@ test("ERP backup proof is restore-verified persisted database-bound expiring and
     await f.scalar("SELECT COUNT(*) FROM content_schema_migrations WHERE version=9"),
     "0",
   );
+  const foreign = await createDatabaseFixture(t);
+  let foreignDumps = 0;
+  await assert.rejects(
+    createContentBackup({
+      ...options,
+      database: foreign.config,
+      runTool: async (...args) => {
+        foreignDumps++;
+        return options.runTool(...args);
+      },
+    }),
+    /source|identity|database/i,
+  );
+  assert.equal(foreignDumps, 0);
+  const failedReceiptPool = {
+    query: f.pool.query.bind(f.pool),
+    getConnection: f.pool.getConnection.bind(f.pool),
+    execute: async (sql, params) => {
+      if (sql.startsWith("INSERT INTO erp_backup_receipts"))
+        throw new Error("forced receipt persistence failure");
+      return f.pool.execute(sql, params);
+    },
+  };
+  await assert.rejects(
+    migrateContentForDeployment(failedReceiptPool, migrations, {
+      ...options,
+      pool: failedReceiptPool,
+    }),
+    /forced receipt/,
+  );
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "0");
+  await assert.rejects(migrateContentForDeployment(f.pool, migrations), /proof|backup|evidence/i);
+  const marker = join(
+    directory,
+    (await readdir(directory)).find((name) => name.startsWith("erp-upgrade-")),
+  );
+  const savedEvidence = await readFile(marker, "utf8");
+  await writeFile(marker, JSON.stringify({ ...JSON.parse(savedEvidence), inventoryHash: "a".repeat(64) }));
+  await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /evidence/i);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "0");
+  await writeFile(marker, savedEvidence);
   const afterExplicitUpgrade = await migrateContentForDeployment(f.pool, migrations, options);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "1");
   const beforeUpgrade = afterExplicitUpgrade.contentBackup;
   assert.equal(beforeUpgrade.schemaVersion, 8);
   assert.equal(afterExplicitUpgrade.installedVersion, 9);

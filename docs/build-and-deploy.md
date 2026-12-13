@@ -823,8 +823,9 @@ five-minute content migration/backup execution).
 
 Retain `SOURCE_SHA`, generated `SHA256SUMS` and independently supplied
 `checksumsSha256`; verify every entry before installation and the installed
-bytes afterward. Installer must reject symlinked paths, syntax-check the CJS
-tools, back up the old tools and Passenger, atomically replace tools, copy
+bytes afterward. Installer must reject missing/extra inventory entries and
+symlinks before any installation write, and copy only verified entries. It must
+syntax-check the CJS tools, back up the old tools and Passenger, atomically replace tools, copy
 Passenger **last**, and print `BOOTSTRAP_VERIFIED <reviewed SHA>`. Bootstrap
 does **not** restart, activate, migrate, deploy, or switch release pointers.
 No future merge SHA or installer checksum is prescribed here.
@@ -839,6 +840,11 @@ The ninth packaged asset is not executed. While the database is8, supported
 tooling still permits returning to the retained original8 release (normal
 checksum/probe gates apply); rehearse that round trip before any9 migration.
 Reinstall R0 and retain its exact release identity as the new rollback floor.
+Supported tooling pins the verified release ID in `erp-rollback-floor.json` under
+the deploy root before leaving R0 or upgrading to9. Retention never removes this
+release, even after five newer successful releases. Do not remove the pin or its
+release directory; later status/rollback checks use that R0 as the nine-aware
+observer even if the current release has no content metadata.
 
 **Explicit9 upgrade:** use only the reviewed explicit writer artifact in the
 existing maintenance deployment path. `content-status` reports installed schema
@@ -851,10 +857,18 @@ Maintenance config must have the measured `DB_BACKUP_FLAVOR`, native tools,
 `DB_VERIFY_NAME` naming a **distinct empty** verification database, private
 profile-assets directory and quota for the paired dump/assets/verifier. It reads
 release identity from the packaged manifest, never from a caller-supplied proof.
-Dump → isolated restore/table inventory → profile verification → re-dump digest
-must succeed **before**009 DDL. After009 completes it persists the proof in
-`erp_backup_receipts`; failure to persist forbids activation. Status must then be
-complete9, ERP9-ready, with every checksum exact. Website seed must not create
+The adapter binds its connection, dump and inventory to the same checked source.
+Dump → isolated restore → exact source schema, table inventory/checksum and
+revision comparison → profile verification → re-dump digest must succeed
+**before**009 DDL. Under the migration lock it flushes the private source8 proof
+and records its hash in the existing schema8 migration metadata
+(`ddl_hashes.erp_upgrade_backup`) before advancing. After009 completes it persists
+the proof in `erp_backup_receipts`; failure to persist forbids activation.
+Every writer activation, including a clean9 retry, requires this durable source8
+evidence. A failed receipt INSERT can recover the matching private proof and
+persist it; absent, altered or unbound evidence stops activation rather than
+silently succeeding on9. Retain the private backup directory across retries.
+Status must then be complete9, ERP9-ready, with every checksum exact. Website seed must not create
 ERP masters, documents, operations, or balances.
 
 **PF09 handoff to Tasks13/14:** `createContentBackup` produces private paired
@@ -874,7 +888,9 @@ expired or tampered receipt fails closed. Keep these proofs/paths private.
 **Application rollback after ERP writes:** supported tooling uses a nine-aware
 observer and permits R0 against the exact complete9 prefix, keeping ERP writes
 off without undoing ERP tables/data. It rejects installing/activating an
-original8 artifact on9 *before invoking that old artifact's seed/migrate path*.
+original8 artifact or any pre-content release on9 _before invoking that old
+artifact's seed/migrate path_. Intermediate legacy releases cannot bypass the
+pinned observer or lower the R0 floor.
 This is a tooling refusal, not a claim that the historical binary gained new
 behavior. Once9 is installed, returning to original8 requires an owner-approved
 full paired restore to8, not an application-only rollback. Rolling back to R0

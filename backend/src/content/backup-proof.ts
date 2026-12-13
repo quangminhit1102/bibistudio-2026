@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { writeFile, readFile, lstat } from "node:fs/promises";
+import { writeFile, readFile, lstat, open, realpath } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
-import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
+import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
+import mysql from "mysql2/promise";
 import { createProfileBackup } from "../profile/backup";
 import { createAvatarStore } from "../profile/avatar-store";
 import {
@@ -60,6 +61,7 @@ interface ContentBackupProof {
   migrationChecksums: Record<string, string>;
   erp009: string;
   dataRevision: string | null;
+  inventoryHash: string;
   backupSha256: string;
   assetsSha256: string;
   backupFile: string;
@@ -79,6 +81,7 @@ async function fileHash(path: string) {
 }
 async function verifyArtifacts(proof: ContentBackupProof) {
   if (
+    !/^[a-f0-9]{64}$/.test(proof.inventoryHash) ||
     (await fileHash(proof.backupFile)) !== proof.backupSha256 ||
     (await fileHash(proof.manifestFile)) !== proof.assetsSha256
   )
@@ -90,17 +93,97 @@ async function verifyArtifacts(proof: ContentBackupProof) {
   for (const asset of manifest.assets) await snapshot.read(asset);
 }
 
+async function inventory(connection: Connection) {
+  const [tables] = await connection.query<RowDataPacket[]>(
+    "SELECT TABLE_NAME name,TABLE_TYPE kind,ENGINE engine FROM information_schema.tables WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME",
+  );
+  const result = [];
+  for (const table of tables) {
+    if (
+      !/^[a-zA-Z0-9_]{1,64}$/.test(table.name) ||
+      table.kind !== "BASE TABLE" ||
+      table.engine !== "InnoDB"
+    )
+      throw new Error("Unsupported source inventory");
+    const [[ddl]] = await connection.query<RowDataPacket[]>(`SHOW CREATE TABLE \`${table.name}\``);
+    const [[checksum]] = await connection.query<RowDataPacket[]>(
+      `CHECKSUM TABLE \`${table.name}\` EXTENDED`,
+    );
+    if (checksum.Checksum === null || checksum.Checksum === undefined)
+      throw new Error("Source table checksum unavailable");
+    result.push({
+      name: table.name,
+      ddl: hash(
+        String(ddl["Create Table"]).replace(/(\n\) ENGINE=\w+) AUTO_INCREMENT=\d+(?=\s|$)/, "$1"),
+      ),
+      checksum: String(checksum.Checksum),
+    });
+  }
+  return hash(canonical(result));
+}
+
 export async function createContentBackup(options: Parameters<typeof createProfileBackup>[0]) {
+  const source = mysql.createPool({
+    ...options.database,
+    connectionLimit: 3,
+    timezone: "Z",
+    dateStrings: true,
+    supportBigNumbers: true,
+    bigNumberStrings: true,
+  });
+  try {
+    if ((await databaseIdentity(source)) !== (await databaseIdentity(options.pool)))
+      throw new Error("Backup source database identity mismatch");
+    return await createBoundContentBackup({ ...options, pool: source }, options.pool);
+  } finally {
+    await source.end();
+  }
+}
+
+async function createBoundContentBackup(
+  options: Parameters<typeof createProfileBackup>[0],
+  persistPool: Pool,
+) {
   const before = await readContentDeploymentStatus(options.pool);
   if (before.state !== "complete" || ![8, 9].includes(before.installedVersion))
     throw new Error("A complete schema8 or schema9 is required before ERP backup");
   const identity = await databaseIdentity(options.pool);
   const revision = await dataRevision(options.pool, before.installedVersion);
-  const receipt = await createProfileBackup(options);
+  const sourceInventory = await inventory(options.pool);
+  let restoredVerified = false;
+  const receipt = await createProfileBackup({
+    ...options,
+    verifyRestored: async (connection, database) => {
+      const restored = mysql.createPool({
+        ...options.database,
+        database,
+        connectionLimit: 2,
+        timezone: "Z",
+        dateStrings: true,
+        supportBigNumbers: true,
+        bigNumberStrings: true,
+      });
+      try {
+        const status = await readContentDeploymentStatus(restored);
+        if (
+          canonical(status) !== canonical(before) ||
+          (await inventory(restored)) !== sourceInventory ||
+          (await dataRevision(restored, before.installedVersion)) !== revision
+        )
+          throw new Error("Restored ERP source schema inventory checksum or revision mismatch");
+        await options.verifyRestored?.(connection, database);
+        restoredVerified = true;
+      } finally {
+        await restored.end();
+      }
+    },
+  });
   const after = await readContentDeploymentStatus(options.pool);
   if (
     JSON.stringify(before) !== JSON.stringify(after) ||
-    revision !== (await dataRevision(options.pool, before.installedVersion))
+    revision !== (await dataRevision(options.pool, before.installedVersion)) ||
+    !restoredVerified ||
+    sourceInventory !== (await inventory(options.pool))
   )
     throw new Error("ERP schema/data changed during backup; retry in maintenance");
   const now = new Date();
@@ -111,6 +194,7 @@ export async function createContentBackup(options: Parameters<typeof createProfi
     migrationChecksums: before.migrationChecksums,
     erp009: ERP_009_SHA256,
     dataRevision: revision,
+    inventoryHash: sourceInventory,
     backupSha256: receipt.sha256,
     assetsSha256: receipt.manifestSha256,
     backupFile: receipt.path,
@@ -143,38 +227,159 @@ export async function createContentBackup(options: Parameters<typeof createProfi
     sha256: receipt.sha256,
     bytes: receipt.bytes,
     manifestSha256: receipt.manifestSha256,
+    async prepareUpgrade() {
+      if (proof.schemaVersion !== 8) throw new Error("Schema8 migration backup required");
+      const connection = await persistPool.getConnection();
+      let locked = false;
+      try {
+        const [[lock]] = await connection.query<RowDataPacket[]>(
+          "SELECT GET_LOCK(CONCAT('bibi-content-migrate:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
+        );
+        if (lock.acquired !== 1 && lock.acquired !== "1")
+          throw new Error("Content migration backup lock unavailable");
+        locked = true;
+        const status = await readContentDeploymentStatus(connection);
+        if (
+          status.state !== "complete" ||
+          status.installedVersion !== 8 ||
+          (await inventory(connection)) !== proof.inventoryHash
+        )
+          throw new Error("Source8 changed before durable migration backup evidence");
+        const [[previous]] = await connection.query<RowDataPacket[]>(
+          "SELECT JSON_UNQUOTE(JSON_EXTRACT(ddl_hashes,'$.erp_upgrade_backup')) proof_hash FROM content_schema_migrations WHERE version=8 AND state='complete'",
+        );
+        if (!previous || previous.proof_hash !== null)
+          throw new Error("Existing or invalid pre-DDL backup evidence; inspect explicitly");
+        const marker = resolve(options.directory, `erp-upgrade-${identity}.json`);
+        await writeFile(marker, evidence + "\n", { flag: "wx", mode: 0o600, flush: true });
+        if (process.platform !== "win32") {
+          const directory = await open(options.directory, "r");
+          try {
+            await directory.sync();
+          } finally {
+            await directory.close();
+          }
+        }
+        const [updated] = await connection.execute<ResultSetHeader>(
+          "UPDATE content_schema_migrations SET ddl_hashes=JSON_SET(ddl_hashes,'$.erp_upgrade_backup',?) WHERE version=8 AND state='complete' AND JSON_EXTRACT(ddl_hashes,'$.erp_upgrade_backup') IS NULL",
+          [receiptHash],
+        );
+        if (updated.affectedRows !== 1)
+          throw new Error("Pre-DDL backup evidence changed; inspect explicitly");
+      } finally {
+        try {
+          if (locked) {
+            const [[lock]] = await connection.query<RowDataPacket[]>(
+              "SELECT RELEASE_LOCK(CONCAT('bibi-content-migrate:',LEFT(SHA2(DATABASE(),256),32))) released",
+            );
+            if (lock.released !== 1 && lock.released !== "1")
+              throw new Error("Content migration backup lock release failed");
+          }
+        } finally {
+          connection.release();
+        }
+      }
+    },
     async persist() {
       if (persisted) return;
-      const status = await readContentDeploymentStatus(options.pool);
-      if (
-        status.state !== "complete" ||
-        status.installedVersion !== 9 ||
-        identity !== (await databaseIdentity(options.pool))
-      )
-        throw new Error("Backup receipt persistence requires the same complete schema9 database");
-      if (
-        proof.dataRevision !== null &&
-        proof.dataRevision !== (await dataRevision(options.pool, 9))
-      )
-        throw new Error("Stale ERP backup receipt");
-      await verifyArtifacts(proof);
-      await options.pool.execute(
-        "INSERT INTO erp_backup_receipts(public_id,receipt_hash,database_identity,schema_version,backup_sha256,assets_sha256,restore_proof_hash,created_at,expires_at,evidence) VALUES(?,?,?,?,?,?,?,?,?,?)",
-        [
-          randomUUID(),
-          receiptHash,
-          identity,
-          proof.schemaVersion,
-          proof.backupSha256,
-          proof.assetsSha256,
-          proof.restoreProofHash,
-          new Date(proof.createdAt),
-          new Date(proof.expiresAt),
-          evidence,
-        ],
-      );
+      await persistProof(persistPool, proof);
       persisted = true;
     },
+  };
+}
+
+async function persistProof(pool: Pool, proof: ContentBackupProof) {
+  const status = await readContentDeploymentStatus(pool);
+  if (
+    status.state !== "complete" ||
+    status.installedVersion !== 9 ||
+    proof.databaseIdentity !== (await databaseIdentity(pool))
+  )
+    throw new Error("Backup receipt persistence requires the same complete schema9 database");
+  if (proof.dataRevision !== null && proof.dataRevision !== (await dataRevision(pool, 9)))
+    throw new Error("Stale ERP backup receipt");
+  await verifyArtifacts(proof);
+  const evidence = canonical(proof),
+    receiptHash = hash(evidence);
+  const [existing] = await pool.execute<RowDataPacket[]>(
+    "SELECT * FROM erp_backup_receipts WHERE receipt_hash=?",
+    [receiptHash],
+  );
+  if (existing.length) {
+    const row = existing[0];
+    if (
+      canonical(typeof row.evidence === "string" ? JSON.parse(row.evidence) : row.evidence) !==
+        evidence ||
+      row.database_identity !== proof.databaseIdentity ||
+      row.schema_version !== proof.schemaVersion ||
+      row.backup_sha256 !== proof.backupSha256 ||
+      row.assets_sha256 !== proof.assetsSha256 ||
+      row.restore_proof_hash !== proof.restoreProofHash ||
+      isoDate(row.created_at) !== proof.createdAt ||
+      isoDate(row.expires_at) !== proof.expiresAt
+    )
+      throw new Error("Invalid persisted migration backup evidence");
+    return;
+  }
+  await pool.execute(
+    "INSERT INTO erp_backup_receipts(public_id,receipt_hash,database_identity,schema_version,backup_sha256,assets_sha256,restore_proof_hash,created_at,expires_at,evidence) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    [
+      randomUUID(),
+      receiptHash,
+      proof.databaseIdentity,
+      proof.schemaVersion,
+      proof.backupSha256,
+      proof.assetsSha256,
+      proof.restoreProofHash,
+      new Date(proof.createdAt),
+      new Date(proof.expiresAt),
+      evidence,
+    ],
+  );
+}
+
+async function recoverUpgradeProof(pool: Pool, options: Parameters<typeof createContentBackup>[0]) {
+  const identity = await databaseIdentity(pool),
+    directory = resolve(options.directory);
+  const info = await lstat(directory);
+  if (
+    !info.isDirectory() ||
+    info.isSymbolicLink() ||
+    (await realpath(directory)) !== directory ||
+    (process.platform !== "win32" && ((info.mode & 0o077) !== 0 || info.uid !== process.getuid?.()))
+  )
+    throw new Error("Invalid private migration evidence directory");
+  const marker = resolve(directory, `erp-upgrade-${identity}.json`);
+  await fileHash(marker);
+  const proof = JSON.parse(await readFile(marker, "utf8")) as ContentBackupProof;
+  const receiptHash = hash(canonical(proof));
+  const [[record]] = await pool.query<RowDataPacket[]>(
+    "SELECT JSON_UNQUOTE(JSON_EXTRACT(ddl_hashes,'$.erp_upgrade_backup')) proof_hash FROM content_schema_migrations WHERE version=8 AND state='complete'",
+  );
+  const assets = await readContentMigrationAssets(resolve(__dirname, "../../content-migrations"));
+  const checksums = Object.fromEntries(
+    assets.filter((asset) => asset.version <= 8).map((asset) => [asset.name, asset.checksum]),
+  );
+  if (
+    record?.proof_hash !== receiptHash ||
+    proof.version !== 1 ||
+    proof.schemaVersion !== 8 ||
+    proof.dataRevision !== null ||
+    proof.databaseIdentity !== identity ||
+    proof.erp009 !== ERP_009_SHA256 ||
+    !/^[a-f0-9]{64}$/.test(proof.inventoryHash) ||
+    canonical(proof.migrationChecksums) !== canonical(checksums)
+  )
+    throw new Error("Missing or invalid durable pre-DDL migration backup evidence");
+  await persistProof(pool, proof);
+  return {
+    receiptHash,
+    schemaVersion: 8,
+    verified: true,
+    profiles: true,
+    sha256: proof.backupSha256,
+    manifestSha256: proof.assetsSha256,
+    bytes: (await lstat(proof.backupFile)).size,
   };
 }
 
@@ -242,10 +447,20 @@ export async function migrateContentForDeployment(
     )
       throw new Error("Explicit ERP profile requires complete schema8 and paired verified backup");
     const proof = await createContentBackup(backupOptions);
+    await proof.prepareUpgrade();
     await migrateContentAssets(pool, await readContentMigrationAssets(directory), capability);
     await proof.persist();
-    const { persist: _persist, ...summary } = proof;
+    const { persist: _persist, prepareUpgrade: _prepareUpgrade, ...summary } = proof;
     contentBackup = summary;
+  } else if (capability.erpWrites) {
+    if (
+      before.state !== "complete" ||
+      before.installedVersion !== 9 ||
+      !backupOptions ||
+      backupOptions.pool !== pool
+    )
+      throw new Error("Durable schema8 migration backup proof required before writer activation");
+    contentBackup = await recoverUpgradeProof(pool, backupOptions);
   } else await migrateContentAssets(pool, await readContentMigrationAssets(directory), capability);
   return {
     ...(await readContentDeploymentStatus(pool, directory)),

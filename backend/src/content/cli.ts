@@ -39,7 +39,7 @@ async function main() {
     if (command === "backup" || command === "migrate") {
       const before = await readContentDeploymentStatus(pool, directory);
       let options: Parameters<typeof createContentBackup>[0] | undefined;
-      if (capability.erpWrites && (command === "backup" || before.installedVersion < 9)) {
+      if (capability.erpWrites) {
         if (!file || basename(dirname(file)) !== "private")
           throw new Error("Private backup directory required");
         const flavor = env.DB_BACKUP_FLAVOR;
@@ -65,7 +65,7 @@ async function main() {
           throw new Error("Explicit ERP profile and schema9 required");
         const proof = await createContentBackup(options);
         await proof.persist();
-        const { persist: _persist, ...summary } = proof;
+        const { persist: _persist, prepareUpgrade: _prepareUpgrade, ...summary } = proof;
         console.log(JSON.stringify(summary));
         return;
       }

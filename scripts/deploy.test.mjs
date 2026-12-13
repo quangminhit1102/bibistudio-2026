@@ -212,6 +212,20 @@ test("retention keeps active, previous, baseline and five recent successful rele
   for (let i = 6; i <= 10; i++) assert.ok(names.includes(sha + "-" + i));
   assert.ok(!names.includes(sha + "-3"));
 });
+test("retention never prunes the pinned verified R0 rollback floor", async (t) => {
+  const config = await fixture(t);
+  for (let i = 3; i <= 10; i++) {
+    const dir = join(config.root, "releases", sha + "-" + i);
+    await mkdir(dir);
+    await writeFile(join(dir, ".successful"), new Date(2026, 0, i).toISOString());
+  }
+  await writeFile(
+    join(config.root, "erp-rollback-floor.json"),
+    JSON.stringify({ version: 1, releaseId: sha + "-3" }),
+  );
+  await deploy.pruneReleases(config, { activeId: second });
+  assert.ok((await readdir(join(config.root, "releases"))).includes(sha + "-3"));
+});
 test("failed explicit rollback verification restores current release and routing", async (t) => {
   const config = await fixture(t),
     hooks = { install: async () => {}, restart: async () => {}, verify: async () => {} };

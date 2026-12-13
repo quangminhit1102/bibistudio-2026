@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -82,6 +82,24 @@ test("offline bootstrap pins real git bytes and checks all hashes before any ins
     execFileSync("sh", [join(output, "bootstrap.sh"), tools, app], { stdio: "pipe" }),
   );
   assert.equal(await readFile(join(app, "app.cjs"), "utf8"), "// old app\n");
+  await writeFile(join(output, "files/ops/deploy.cjs"), "// reviewed fixture\n");
+  for (const target of ["files/ops/extra.cjs", "files/scripts/extra.mjs"]) {
+    await writeFile(join(output, target), "// unreviewed extra\n");
+    assert.throws(() =>
+      execFileSync("sh", [join(output, "bootstrap.sh"), tools, app], { stdio: "pipe" }),
+    );
+    assert.deepEqual(await readdir(tools), []);
+    await rm(join(output, target));
+  }
+  await rm(join(output, "files/ops/deploy.cjs"));
+  await writeFile(join(dir, "same-bytes.cjs"), "// reviewed fixture\n");
+  await symlink(join(dir, "same-bytes.cjs"), join(output, "files/ops/deploy.cjs"));
+  assert.throws(() =>
+    execFileSync("sh", [join(output, "bootstrap.sh"), tools, app], { stdio: "pipe" }),
+  );
+  assert.deepEqual(await readdir(tools), []);
+  assert.equal(await readFile(join(app, "app.cjs"), "utf8"), "// old app\n");
+  await rm(join(output, "files/ops/deploy.cjs"));
   await writeFile(join(output, "files/ops/deploy.cjs"), "// reviewed fixture\n");
   const installed = execFileSync("sh", [join(output, "bootstrap.sh"), tools, app], {
     encoding: "utf8",
