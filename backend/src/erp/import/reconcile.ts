@@ -894,6 +894,7 @@ function compute(l: Loaded) {
   return {
     result,
     exceptions,
+    productKeys,
     expectedCustomer: fm(expectedCustomer),
     expectedProduct: fm(expectedProduct),
     customerIdentityMonths: {
@@ -919,10 +920,49 @@ function compute(l: Loaded) {
     }),
   };
 }
+
+// The utf8mb4_bin report-key index pads trailing ASCII spaces on both engines.
+const reportKeyIndexIdentity = (key: string) => key.replace(/ +$/u, "");
+
+async function assessReportKeys(
+  c: PoolConnection,
+  stagedKeys: Set<string>,
+  cachedKeys: Set<string>,
+  pending: Set<string>,
+) {
+  const indexed = new Map<string, string>();
+  for (const keys of [stagedKeys, cachedKeys])
+    for (const key of keys) {
+      const identity = reportKeyIndexIdentity(key),
+        previous = indexed.get(identity);
+      if (previous !== undefined && previous !== key)
+        pending.add(`REPORT_KEY_COLLISION:${identity}`);
+      indexed.set(identity, key);
+    }
+  const keys = [...stagedKeys],
+    existing: RowDataPacket[] = [];
+  for (let start = 0; start < keys.length; start += 200) {
+    const part = keys.slice(start, start + 200),
+      [rows] = await c.execute<RowDataPacket[]>(
+        `SELECT id,raw_identity,sales_item_id FROM erp_report_keys WHERE raw_identity IN (${part.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
+        part,
+      );
+    for (const row of rows) {
+      if (!stagedKeys.has(row.raw_identity))
+        pending.add(`REPORT_KEY_COLLISION:${reportKeyIndexIdentity(row.raw_identity)}`);
+      else existing.push(row);
+    }
+  }
+  return existing;
+}
+
 async function assess(c: PoolConnection, l: Loaded) {
-  const computed = compute(l),
+  const { productKeys, ...computed } = compute(l),
     pending = new Set(computed.result.pending),
     proof: unknown[] = [];
+  const stagedReportKeys = new Set<string>();
+  for (const row of l.records) if (row.kind === 5) stagedReportKeys.add(row.payload.rawKey);
+  const existingReportKeys = await assessReportKeys(c, stagedReportKeys, productKeys, pending);
   const compare = (code: string, key: string, expected: string[], actual: string[]) => {
     proof.push([code, key, expected, actual]);
     if (canonical(expected) !== canonical(actual)) pending.add(`${code}:${key}`);
@@ -1307,9 +1347,9 @@ async function assess(c: PoolConnection, l: Loaded) {
   computed.result.pending = [...pending].sort();
   computed.result.ok =
     computed.result.pending.length === 0 && computed.result.stockMismatches.length === 0;
-  return { ...computed, canonicalDigest: digest(proof) };
+  return { computed: { ...computed, canonicalDigest: digest(proof) }, existingReportKeys };
 }
-type Assessment = Awaited<ReturnType<typeof assess>>;
+type Assessment = Awaited<ReturnType<typeof assess>>["computed"];
 function evidence(l: Loaded, computed: Assessment) {
   return {
     receiptVersion: RECEIPT,
@@ -1408,7 +1448,7 @@ export async function reconcileBatch(
   const frozen = structuredClone(input);
   return withErpWrite(ctx, actor, "imports.reconcile", async (c) => {
     const l = await load(c, frozen.batchId, frozen.manifest),
-      computed = await assess(c, l),
+      { computed } = await assess(c, l),
       e = evidence(l, computed),
       receiptHash = digest(e);
     const [[prior]] = await c.execute<RowDataPacket[]>(
@@ -1496,13 +1536,24 @@ export async function reconcileBatch(
     return { ...r, receiptHash };
   });
 }
+export async function verifyReconcileForPublication(
+  c: PoolConnection,
+  batchId: BusinessId,
+  receiptHash: string,
+) {
+  const l = await load(c, batchId),
+    { computed, existingReportKeys } = await assess(c, l);
+  return {
+    reconciliation: await checkSaved(c, l, receiptHash, computed, true),
+    existingReportKeys,
+  };
+}
 export async function verifyReconcileReceiptInTransaction(
   c: PoolConnection,
   batchId: BusinessId,
   receiptHash: string,
 ): Promise<ReconcileResult> {
-  const l = await load(c, batchId);
-  return checkSaved(c, l, receiptHash, await assess(c, l), true);
+  return (await verifyReconcileForPublication(c, batchId, receiptHash)).reconciliation;
 }
 export async function verifyReconcileReceipt(
   ctx: EngineContext,
