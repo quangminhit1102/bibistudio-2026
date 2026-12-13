@@ -989,6 +989,17 @@ async function assess(c: PoolConnection, l: Loaded) {
       original.result?.ok !== true
     )
       pending.add("PUBLICATION_ORIGINAL_RECEIPT");
+    try {
+      await checkSaved(
+        c,
+        { ...l, revision: String(publication.original_revision) },
+        publication.original_receipt,
+        original,
+        true,
+      );
+    } catch {
+      pending.add("PUBLICATION_ORIGINAL_RECEIPT");
+    }
     if (Number(l.batch.state) !== 2 || l.publicationId !== String(publication.id))
       pending.add("PUBLICATION_BOUNDARY");
     proof.push([

@@ -574,6 +574,29 @@ test("fixture-only published master projection recertifies after rebuild and rej
   const r = await reconcileBatch(f, f.actor, request);
   assert.equal(r.ok, true);
   assert.equal(r.customerSubtotal, "0");
+  for (const [field, value] of [
+    ["source_sha256", "c".repeat(64)],
+    ["expected_customer_subtotal", "123"],
+    ["pending_count", 1],
+  ]) {
+    const old = (
+      await f.rows(`SELECT ${field} value FROM reconciliation_runs WHERE receipt_hash=?`, [
+        before.receiptHash,
+      ])
+    )[0].value;
+    await f.pool.execute(`UPDATE reconciliation_runs SET ${field}=? WHERE receipt_hash=?`, [
+      value,
+      before.receiptHash,
+    ]);
+    await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+      status: 409,
+    });
+    assert.equal((await reconcileBatch(f, f.actor, request)).ok, false);
+    await f.pool.execute(`UPDATE reconciliation_runs SET ${field}=? WHERE receipt_hash=?`, [
+      old,
+      before.receiptHash,
+    ]);
+  }
   await rebuildErp(f, f.actor, { chunkSize: 200, cancelled: () => false, activate: true });
   assert.equal((await reconcileBatch(f, f.actor, request)).receiptHash, r.receiptHash);
   for (const [sql, params, restore, restoreParams] of [
