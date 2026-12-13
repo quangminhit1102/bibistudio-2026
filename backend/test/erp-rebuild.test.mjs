@@ -523,3 +523,35 @@ test("persisted uppercase customer month keys paginate with canonical shadow key
   assert.equal(result.mismatches, 0);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_rebuild_rows WHERE kind=1"), "1");
 });
+
+test("a missing sold-out balance still requires its ledger operation metadata", async (t) => {
+  const f = await fixture(t);
+  await f.run({ ...f.request, action: "edit", key: randomUUID(), expectedRevision: 1 }, f.next);
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "0.0000");
+  await f.pool.query("DELETE FROM erp_stock_balances WHERE generation_id=1");
+  const result = await rebuildErp(f, f.actor, { ...options(), activate: true });
+  assert.equal(result.mismatches, 1);
+  assert.equal(await f.scalar("SELECT active_generation_id FROM erp_aggregate_control"), "1");
+  assert.equal(
+    await f.scalar("SELECT COUNT(*) FROM erp_rebuild_runs WHERE certified_at IS NOT NULL"),
+    "0",
+  );
+});
+
+for (const revision of [0, 2])
+  test(`all candidate tables require the exact pinned revision, not ${revision}`, async (t) => {
+    const f = await fixture(t);
+    if (revision === 2) await f.pool.query("UPDATE erp_aggregate_control SET data_revision=3");
+    for (const table of ["erp_stock_balances", "erp_customer_month", "erp_product_month"]) {
+      await f.pool.query(
+        `CREATE TRIGGER stale_${table} BEFORE INSERT ON ${table} FOR EACH ROW SET NEW.data_revision=IF(NEW.generation_id<>1,${revision},NEW.data_revision)`,
+      );
+    }
+    const result = await rebuildErp(f, f.actor, { ...options(), activate: true });
+    assert.equal(result.mismatches, 3);
+    assert.equal(await f.scalar("SELECT active_generation_id FROM erp_aggregate_control"), "1");
+    assert.equal(
+      await f.scalar("SELECT COUNT(*) FROM erp_rebuild_runs WHERE certified_at IS NOT NULL"),
+      "0",
+    );
+  });
