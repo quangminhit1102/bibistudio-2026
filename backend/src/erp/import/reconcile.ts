@@ -285,7 +285,9 @@ async function load(
       );
     if (
       customers.some(
-        (customer) => customer.code_provenance !== "excel_import" || customer.deleted_at !== null,
+        (customer) =>
+          customer.code_provenance !== "excel_import" ||
+          (Number(batch.state) === 1 && customer.deleted_at !== null),
       )
     )
       throw fail();
