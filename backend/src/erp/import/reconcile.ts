@@ -1229,7 +1229,7 @@ async function assess(c: PoolConnection, l: Loaded) {
     );
     const receiptMap = new Map(receiptRows.map((r) => [r.business_id, r]));
     const [receiptLines] = await c.execute<RowDataPacket[]>(
-      "SELECT m.business_id,l.qty,l.non_posting,l.sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN stock_receipts r ON r.id=m.receipt_id JOIN receipt_line_versions l ON l.version_id=r.current_version_id WHERE p.publication_id=? AND m.entity_type=4",
+      "SELECT m.business_id,l.line_no,l.qty,l.non_posting,l.sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN stock_receipts r ON r.id=m.receipt_id JOIN receipt_line_versions l ON l.version_id=r.current_version_id WHERE p.publication_id=? AND m.entity_type=4",
       [publication.id],
     );
     for (const record of l.records.filter((r) => r.kind === 4)) {
@@ -1261,21 +1261,24 @@ async function assess(c: PoolConnection, l: Loaded) {
       );
       if (BigInt(a.data_revision ?? "0") > BigInt(l.revision))
         pending.add(`PUBLISHED_RECEIPT_REVISION:${record.identity}`);
-      if (nonPosting) {
-        if (rows.some((r) => qty(r.qty) !== 0n || String(r.non_posting) !== "1"))
-          pending.add(`PUBLISHED_ZERO_RECEIPT:${record.identity}`);
-      } else
-        compare(
-          "PUBLISHED_RECEIPT_LINE",
-          record.identity,
-          [
-            fq(qty(line.qty)),
-            String(line.salesItemId ? (byId.get(line.salesItemId)?.sales_item_id ?? "") : ""),
-          ],
-          rows.length === 1 && String(rows[0].non_posting) === "0"
-            ? [fq(qty(rows[0].qty)), String(rows[0].sales_item_id)]
-            : [],
-        );
+      compare(
+        "PUBLISHED_RECEIPT_LINE",
+        record.identity,
+        [
+          "1",
+          fq(qty(line.qty)),
+          String(line.salesItemId ? (byId.get(line.salesItemId)?.sales_item_id ?? "") : ""),
+          nonPosting ? "1" : "0",
+        ],
+        rows.length === 1
+          ? [
+              String(rows[0].line_no),
+              fq(qty(rows[0].qty)),
+              String(rows[0].sales_item_id),
+              String(rows[0].non_posting),
+            ]
+          : [],
+      );
     }
     for (const record of l.records.filter((r) => r.kind === 1)) {
       const mapping = byId.get(record.identity),

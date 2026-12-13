@@ -11,6 +11,7 @@ export function source({
   extraLines = 0,
   extraCustomers = 0,
   extraReportKeys = 0,
+  zeroReceipts = 0,
 } = {}) {
   const S = {
       customers: "Khách Hàng",
@@ -222,6 +223,42 @@ export function source({
   );
   replace(S.orders, "C2", 6 * (1 + extraLines) + extraReportKeys * 2);
   replace(S.orders, "N4", 3060006 + 6 * (extraOrders + extraLines) + extraReportKeys * 2);
+  for (let n = 0; n < zeroReceipts; n++) {
+    const row = n + 5;
+    for (const column of ["A", "B", "C", "D", "E", "F"]) {
+      const cell = cells.find((c) => c.sheet === S.receipts && c.address === column + "4");
+      put(
+        S.receipts,
+        column + row,
+        column === "F" ? "0" : column === "C" ? "R" : column === "D" ? "Reset product" : cell.value,
+        cell.type,
+      );
+    }
+    approval.businessRows[S.receipts + "!" + row] = randomUUID();
+    approval.businessRows[S.receipts + "!" + row + ":6"] = randomUUID();
+    const fields = ["A", "B", "C", "D", "E", "F"].map((column) => {
+      const cell = cells.find((c) => c.sheet === S.receipts && c.address === column + row);
+      return { value: cell.value, type: cell.type };
+    });
+    approval.exceptions[S.receipts + "!" + row] = {
+      reference: "Minh/Q7/zero-receipt",
+      fingerprint: createHash("sha256")
+        .update(
+          JSON.stringify([
+            "receipt_decision_v3",
+            S.receipts,
+            row,
+            null,
+            null,
+            fields,
+            false,
+            new Date(fields[1].value + "+07:00").toISOString(),
+            "R",
+          ]),
+        )
+        .digest("hex"),
+    };
+  }
   const workbook = {
       sha256: "b".repeat(64),
       cells,
