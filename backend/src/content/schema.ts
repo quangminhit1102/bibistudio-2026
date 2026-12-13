@@ -592,6 +592,27 @@ export async function migrateContent(
   );
 }
 
+export async function assertErp009Preflight(c: Pool | PoolConnection) {
+  const [[invalid]] = await c.query<RowDataPacket[]>(
+    "SELECT COUNT(*) n FROM stock_movements sm LEFT JOIN products p ON p.id=sm.product_id LEFT JOIN users u ON u.id=sm.actor_id WHERE sm.product_id IS NOT NULL AND (p.id IS NULL OR (sm.actor_id IS NOT NULL AND u.id IS NULL) OR sm.source NOT IN ('manual','product_edit') OR sm.delta=0 OR sm.stock_after<>sm.stock_before+sm.delta)",
+  );
+  if (String(invalid.n) !== "0")
+    throw new Error("ERP009 orphan or invalid legacy movement; reconcile explicitly");
+  const [[vat]] = await c.query<RowDataPacket[]>(
+    "SELECT COUNT(*) n FROM customers WHERE vat_rate NOT IN (0,8)",
+  );
+  if (String(vat.n) !== "0")
+    throw new Error("ERP009 unsupported customer VAT; reconcile explicitly");
+  const [columns] = await c.query<RowDataPacket[]>(
+    "SELECT COLLATION_NAME collation_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('users','customers','products') AND column_name='id'",
+  );
+  if (
+    columns.length !== 3 ||
+    columns.some((column) => column.collation_name !== "utf8mb4_unicode_ci")
+  )
+    throw new Error("ERP009 legacy FK collation requires explicit reconciliation");
+}
+
 export async function migrateContentAssets(
   pool: Pool,
   registered: readonly MigrationAsset[],
@@ -628,24 +649,7 @@ export async function migrateContentAssets(
       const previous = rows.find((r) => r.version === asset.version);
       if (previous?.state === "complete") continue;
       if (asset.version === 9 && asset.checksum === ERP_009_SHA256) {
-        const [[invalid]] = await c.query<RowDataPacket[]>(
-          "SELECT COUNT(*) n FROM stock_movements sm LEFT JOIN products p ON p.id=sm.product_id LEFT JOIN users u ON u.id=sm.actor_id WHERE sm.product_id IS NOT NULL AND (p.id IS NULL OR (sm.actor_id IS NOT NULL AND u.id IS NULL) OR sm.source NOT IN ('manual','product_edit') OR sm.delta=0 OR sm.stock_after<>sm.stock_before+sm.delta)",
-        );
-        if (String(invalid.n) !== "0")
-          throw new Error("ERP009 orphan or invalid legacy movement; reconcile explicitly");
-        const [[vat]] = await c.query<RowDataPacket[]>(
-          "SELECT COUNT(*) n FROM customers WHERE vat_rate NOT IN (0,8)",
-        );
-        if (String(vat.n) !== "0")
-          throw new Error("ERP009 unsupported customer VAT; reconcile explicitly");
-        const [columns] = await c.query<RowDataPacket[]>(
-          "SELECT COLLATION_NAME collation_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('users','customers','products') AND column_name='id'",
-        );
-        if (
-          columns.length !== 3 ||
-          columns.some((column) => column.collation_name !== "utf8mb4_unicode_ci")
-        )
-          throw new Error("ERP009 legacy FK collation requires explicit reconciliation");
+        await assertErp009Preflight(c);
       }
       if (!previous)
         await c.execute(

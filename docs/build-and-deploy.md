@@ -868,6 +868,11 @@ Every writer activation, including a clean9 retry, requires this durable source8
 evidence. A failed receipt INSERT can recover the matching private proof and
 persist it; absent, altered or unbound evidence stops activation rather than
 silently succeeding on9. Retain the private backup directory across retries.
+Preflight runs before pinning evidence and repeats under the migration lock.
+To replace evidence left by an older failed attempt, the private adapter accepts
+`migrateContentForDeployment(pool, migrations, backupOptions, { replaceUnstartedEvidence: true })`.
+Replacement requires complete8 with no009 migration row or009-created tables;
+it re-verifies a fresh backup and is never automatic after009 starts.
 Status must then be complete9, ERP9-ready, with every checksum exact. Website seed must not create
 ERP masters, documents, operations, or balances.
 

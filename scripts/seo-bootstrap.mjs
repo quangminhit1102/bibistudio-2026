@@ -45,12 +45,18 @@ test "$#" -eq 2 || { echo 'Usage: sh bootstrap.sh <existing-tools-dir> <existing
 TOOLS=$1
 APP=$2
 case "$TOOLS:$APP" in /*:/*) ;; *) exit 1;; esac
-test "$TOOLS" != / && test "$APP" != / && test "$TOOLS" != "$APP"
-test -d "$TOOLS" && test -d "$APP" && test ! -L "$TOOLS" && test ! -L "$APP"
+test "$TOOLS" != / || exit 1
+test "$APP" != / || exit 1
+test "$TOOLS" != "$APP" || exit 1
+test -d "$TOOLS" || exit 1
+test -d "$APP" || exit 1
+test ! -L "$TOOLS" || exit 1
+test ! -L "$APP" || exit 1
 cd "$(dirname "$0")"
 test "$(cat SOURCE_SHA)" = '${sha}'
-node --input-type=commonjs <<'VERIFY_INVENTORY'
+node --input-type=commonjs - "$TOOLS" "$APP" <<'VERIFY_INVENTORY'
 const fs=require('node:fs'),path=require('node:path');
+for(const destination of process.argv.slice(2)){if(!path.isAbsolute(destination)||path.resolve(destination)!==destination||fs.realpathSync(destination)!==destination)throw Error('Noncanonical or linked bootstrap destination');}
 const expected=new Set(${JSON.stringify([...sources.map(([name]) => "files/" + name), "bootstrap.sh", "SOURCE_SHA", "SHA256SUMS"])});
 const directories=new Set();
 for(const file of expected){let dir=path.dirname(file);while(dir!=='.'){directories.add(dir);dir=path.dirname(dir);}}

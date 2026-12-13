@@ -4,6 +4,7 @@ import type { PermissionDto, RoleDto } from "../../../../backend/src/http/contra
 import { useAdmin } from "../services/context";
 import { useAccountApi } from "./server-hooks";
 import { canCode } from "./permissions";
+import { moduleEnabled } from "../modules";
 import {
   Button,
   Card,
@@ -40,6 +41,16 @@ const resourceNames: Record<string, string> = {
   settings: "Cài đặt",
   components: "Thành phần giao diện",
 };
+const erpPermissionResources = new Set([
+  "sales_items",
+  "customers",
+  "pricing",
+  "sales",
+  "stock",
+  "reports",
+  "imports",
+  "catalogue_erp",
+]);
 
 function PermissionEditor({
   role,
@@ -79,6 +90,7 @@ function PermissionEditor({
   const groups = new Map<string, PermissionDto[]>();
   for (const permission of permissions) {
     const key = permission.code.split(".")[0];
+    if (!moduleEnabled("erp") && erpPermissionResources.has(key)) continue;
     groups.set(key, [...(groups.get(key) ?? []), permission]);
   }
   return (

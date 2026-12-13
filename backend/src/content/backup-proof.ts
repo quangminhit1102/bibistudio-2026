@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { writeFile, readFile, lstat, open, realpath } from "node:fs/promises";
+import { writeFile, readFile, lstat, open, realpath, rename } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import mysql from "mysql2/promise";
@@ -11,6 +11,7 @@ import {
   verifyContentSchema,
   migrateContentAssets,
   ERP_009_SHA256,
+  assertErp009Preflight,
 } from "./schema";
 import { readContentCapability } from "./capability";
 
@@ -227,7 +228,7 @@ async function createBoundContentBackup(
     sha256: receipt.sha256,
     bytes: receipt.bytes,
     manifestSha256: receipt.manifestSha256,
-    async prepareUpgrade() {
+    async prepareUpgrade({ replaceUnstartedEvidence = false } = {}) {
       if (proof.schemaVersion !== 8) throw new Error("Schema8 migration backup required");
       const connection = await persistPool.getConnection();
       let locked = false;
@@ -245,13 +246,40 @@ async function createBoundContentBackup(
           (await inventory(connection)) !== proof.inventoryHash
         )
           throw new Error("Source8 changed before durable migration backup evidence");
+        await assertErp009Preflight(connection);
         const [[previous]] = await connection.query<RowDataPacket[]>(
           "SELECT JSON_UNQUOTE(JSON_EXTRACT(ddl_hashes,'$.erp_upgrade_backup')) proof_hash FROM content_schema_migrations WHERE version=8 AND state='complete'",
         );
-        if (!previous || previous.proof_hash !== null)
+        if (!previous || (previous.proof_hash !== null && !replaceUnstartedEvidence))
           throw new Error("Existing or invalid pre-DDL backup evidence; inspect explicitly");
         const marker = resolve(options.directory, `erp-upgrade-${identity}.json`);
-        await writeFile(marker, evidence + "\n", { flag: "wx", mode: 0o600, flush: true });
+        if (replaceUnstartedEvidence) {
+          const tables = await readContentMigrationAssets(
+            resolve(__dirname, "../../content-migrations"),
+          );
+          const targets = tables
+            .find((asset) => asset.version === 9)!
+            .steps.filter((step) => step.create)
+            .map((step) => step.target);
+          const [[started]] = await connection.query<RowDataPacket[]>(
+            "SELECT (SELECT COUNT(*) FROM content_schema_migrations WHERE version>=9)+(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN (" +
+              targets.map(() => "?").join(",") +
+              ")) n",
+            targets,
+          );
+          if (String(started.n) !== "0")
+            throw new Error("ERP009 already started; cannot replace migration evidence");
+          try {
+            const info = await lstat(marker);
+            if (!info.isFile() || info.isSymbolicLink())
+              throw new Error("Invalid migration evidence path");
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+          }
+          const temporary = marker + "." + randomUUID();
+          await writeFile(temporary, evidence + "\n", { flag: "wx", mode: 0o600, flush: true });
+          await rename(temporary, marker);
+        } else await writeFile(marker, evidence + "\n", { flag: "wx", mode: 0o600, flush: true });
         if (process.platform !== "win32") {
           const directory = await open(options.directory, "r");
           try {
@@ -261,8 +289,8 @@ async function createBoundContentBackup(
           }
         }
         const [updated] = await connection.execute<ResultSetHeader>(
-          "UPDATE content_schema_migrations SET ddl_hashes=JSON_SET(ddl_hashes,'$.erp_upgrade_backup',?) WHERE version=8 AND state='complete' AND JSON_EXTRACT(ddl_hashes,'$.erp_upgrade_backup') IS NULL",
-          [receiptHash],
+          "UPDATE content_schema_migrations SET ddl_hashes=JSON_SET(ddl_hashes,'$.erp_upgrade_backup',?) WHERE version=8 AND state='complete' AND JSON_UNQUOTE(JSON_EXTRACT(ddl_hashes,'$.erp_upgrade_backup')) <=> ?",
+          [receiptHash, previous.proof_hash],
         );
         if (updated.affectedRows !== 1)
           throw new Error("Pre-DDL backup evidence changed; inspect explicitly");
@@ -434,6 +462,7 @@ export async function migrateContentForDeployment(
   pool: Pool,
   directory: string,
   backupOptions?: Parameters<typeof createContentBackup>[0],
+  { replaceUnstartedEvidence = false } = {},
 ) {
   const capability = await readContentCapability(resolve(directory, ".."));
   const before = await readContentDeploymentStatus(pool, directory);
@@ -446,8 +475,9 @@ export async function migrateContentForDeployment(
       backupOptions.pool !== pool
     )
       throw new Error("Explicit ERP profile requires complete schema8 and paired verified backup");
+    await assertErp009Preflight(pool);
     const proof = await createContentBackup(backupOptions);
-    await proof.prepareUpgrade();
+    await proof.prepareUpgrade({ replaceUnstartedEvidence });
     await migrateContentAssets(pool, await readContentMigrationAssets(directory), capability);
     await proof.persist();
     const { persist: _persist, prepareUpgrade: _prepareUpgrade, ...summary } = proof;
