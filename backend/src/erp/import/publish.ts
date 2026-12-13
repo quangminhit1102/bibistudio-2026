@@ -29,7 +29,7 @@ import type {
   SourceRef,
 } from "./contracts";
 import { digest } from "./identity";
-import { verifyReconcileReceiptInTransaction } from "./reconcile";
+import { verifyReconcileForPublication } from "./reconcile";
 
 type Input = {
   batchId: Id;
@@ -189,7 +189,7 @@ export async function publishBatch(
       "SELECT * FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
     );
     if (!control || control.maintenance_job_id !== null) throw conflict();
-    const reconciliation = await verifyReconcileReceiptInTransaction(
+    const { reconciliation, existingReportKeys } = await verifyReconcileForPublication(
       c,
       frozen.batchId,
       frozen.reconcileReceiptHash,
@@ -473,9 +473,6 @@ export async function publishBatch(
         if (sku === null && !reference) throw conflict();
         expectedReportKeys.set(line.rawKey, { sku, reference });
       }
-    const existingReportKeys = await readMany(c, "erp_report_keys", "raw_identity", [
-      ...expectedReportKeys.keys(),
-    ]);
     for (const row of existingReportKeys) {
       const key = String(row.raw_identity),
         expected = expectedReportKeys.get(key);

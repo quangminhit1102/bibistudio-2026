@@ -683,6 +683,31 @@ for (const scenario of [
     });
     assert.equal(published.ok, true);
     if (scenario === false)
+      await t.test(
+        "archiving an imported customer preserves published reconciliation",
+        async () => {
+          const id = i.mapped.customers[0].businessId;
+          await f.pool.execute("UPDATE customers SET active=0,deleted_at=? WHERE id=?", [
+            f.clock.now(),
+            id,
+          ]);
+          try {
+            assert.equal(
+              (await verifyReconcileReceipt(f, f.actor, batch.batchId, published.receiptHash))
+                .receiptHash,
+              published.receiptHash,
+            );
+            assert.equal(
+              (await reconcileBatch(f, f.actor, { batchId: batch.batchId, manifest: i.manifest }))
+                .ok,
+              true,
+            );
+          } finally {
+            await f.pool.execute("UPDATE customers SET active=1,deleted_at=NULL WHERE id=?", [id]);
+          }
+        },
+      );
+    if (scenario === false)
       await t.test("report-only report keys cannot acquire canonical SKU targets", async () => {
         await f.pool.execute(
           "UPDATE erp_report_keys SET sales_item_id=(SELECT MIN(id) FROM sales_items) WHERE raw_identity='a11'",

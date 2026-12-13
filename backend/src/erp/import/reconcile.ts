@@ -285,7 +285,9 @@ async function load(
       );
     if (
       customers.some(
-        (customer) => customer.code_provenance !== "excel_import" || customer.deleted_at !== null,
+        (customer) =>
+          customer.code_provenance !== "excel_import" ||
+          (Number(batch.state) === 1 && customer.deleted_at !== null),
       )
     )
       throw fail();
@@ -825,8 +827,16 @@ function compute(l: Loaded) {
   const stockMismatches: BusinessId[] = [],
     seenStock = new Set<string>();
   for (let row = 4; text(SHEETS.stock, row, "C"); row++) {
+    const barcode = get(SHEETS.stock, row, "B"),
+      code = legacyBarcode(barcode);
+    if (
+      code === null &&
+      !((barcode?.type !== "e" && !barcode?.value) || /^#?n\/a$/i.test(barcode?.value ?? ""))
+    ) {
+      pending.add(`STOCK_IDENTITY:${row}`);
+      continue;
+    }
     const name = text(SHEETS.stock, row, "C"),
-      code = legacyBarcode(get(SHEETS.stock, row, "B")) ?? "",
       candidates = [...skuById].filter(
         ([, sku]) => sku.name.trim() === name && (code ? sku.barcode === code : !sku.barcode),
       );
@@ -909,10 +919,41 @@ function compute(l: Loaded) {
     }),
   };
 }
+
+// The utf8mb4_bin report-key index pads trailing ASCII spaces on both engines.
+const reportKeyIndexIdentity = (key: string) => key.replace(/ +$/u, "");
+
+async function assessReportKeys(c: PoolConnection, stagedKeys: Set<string>, pending: Set<string>) {
+  const indexed = new Set<string>();
+  for (const key of stagedKeys) {
+    const identity = reportKeyIndexIdentity(key);
+    if (indexed.has(identity)) pending.add(`REPORT_KEY_COLLISION:${identity}`);
+    indexed.add(identity);
+  }
+  const keys = [...stagedKeys],
+    existing: RowDataPacket[] = [];
+  for (let start = 0; start < keys.length; start += 200) {
+    const part = keys.slice(start, start + 200),
+      [rows] = await c.execute<RowDataPacket[]>(
+        `SELECT id,raw_identity,sales_item_id FROM erp_report_keys WHERE raw_identity IN (${part.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
+        part,
+      );
+    for (const row of rows) {
+      if (!stagedKeys.has(row.raw_identity))
+        pending.add(`REPORT_KEY_COLLISION:${reportKeyIndexIdentity(row.raw_identity)}`);
+      else existing.push(row);
+    }
+  }
+  return existing;
+}
+
 async function assess(c: PoolConnection, l: Loaded) {
   const computed = compute(l),
     pending = new Set(computed.result.pending),
     proof: unknown[] = [];
+  const stagedReportKeys = new Set<string>();
+  for (const row of l.records) if (row.kind === 5) stagedReportKeys.add(row.payload.rawKey);
+  const existingReportKeys = await assessReportKeys(c, stagedReportKeys, pending);
   const compare = (code: string, key: string, expected: string[], actual: string[]) => {
     proof.push([code, key, expected, actual]);
     if (canonical(expected) !== canonical(actual)) pending.add(`${code}:${key}`);
@@ -1297,9 +1338,9 @@ async function assess(c: PoolConnection, l: Loaded) {
   computed.result.pending = [...pending].sort();
   computed.result.ok =
     computed.result.pending.length === 0 && computed.result.stockMismatches.length === 0;
-  return { ...computed, canonicalDigest: digest(proof) };
+  return { computed: { ...computed, canonicalDigest: digest(proof) }, existingReportKeys };
 }
-type Assessment = Awaited<ReturnType<typeof assess>>;
+type Assessment = Awaited<ReturnType<typeof assess>>["computed"];
 function evidence(l: Loaded, computed: Assessment) {
   return {
     receiptVersion: RECEIPT,
@@ -1398,7 +1439,7 @@ export async function reconcileBatch(
   const frozen = structuredClone(input);
   return withErpWrite(ctx, actor, "imports.reconcile", async (c) => {
     const l = await load(c, frozen.batchId, frozen.manifest),
-      computed = await assess(c, l),
+      { computed } = await assess(c, l),
       e = evidence(l, computed),
       receiptHash = digest(e);
     const [[prior]] = await c.execute<RowDataPacket[]>(
@@ -1486,13 +1527,24 @@ export async function reconcileBatch(
     return { ...r, receiptHash };
   });
 }
+export async function verifyReconcileForPublication(
+  c: PoolConnection,
+  batchId: BusinessId,
+  receiptHash: string,
+) {
+  const l = await load(c, batchId),
+    { computed, existingReportKeys } = await assess(c, l);
+  return {
+    reconciliation: await checkSaved(c, l, receiptHash, computed, true),
+    existingReportKeys,
+  };
+}
 export async function verifyReconcileReceiptInTransaction(
   c: PoolConnection,
   batchId: BusinessId,
   receiptHash: string,
 ): Promise<ReconcileResult> {
-  const l = await load(c, batchId);
-  return checkSaved(c, l, receiptHash, await assess(c, l), true);
+  return (await verifyReconcileForPublication(c, batchId, receiptHash)).reconciliation;
 }
 export async function verifyReconcileReceipt(
   ctx: EngineContext,

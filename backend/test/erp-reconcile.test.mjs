@@ -79,6 +79,9 @@ function sourceFixture({
   overridePrice,
   unmatchedAlias = false,
   spacedAlias = false,
+  collidingAliases = false,
+  unusedPaddedAlias = false,
+  invalidStockBarcode = false,
 } = {}) {
   const cells = [],
     skus = new Map(),
@@ -93,7 +96,7 @@ function sourceFixture({
     skuAliases: {},
     exceptions: {},
   };
-  const put = (sheet, row, column, value, type = "inlineStr") => {
+  const put = (sheet, row, column, value, type = "inlineStr", numberFormat) => {
     let letters = "";
     for (let c = column; c; c = Math.floor((c - 1) / 26))
       letters = String.fromCharCode(65 + ((c - 1) % 26)) + letters;
@@ -102,6 +105,7 @@ function sourceFixture({
       address: letters + row,
       type,
       value,
+      ...(numberFormat ? { numberFormat } : {}),
       formula: null,
       rawPartHash: "a".repeat(64),
     });
@@ -117,8 +121,8 @@ function sourceFixture({
     const id = randomUUID();
     skus.set(i, id);
     approval.businessRows[`SP!${i + 1}`] = id;
-    ["1", "SKU" + i, "K" + i, "cái", "1000"].forEach((v, c) =>
-      put(S.skus, i + 1, c + 1, v, c === 4 ? "n" : "inlineStr"),
+    ["1", "SKU" + i, invalidStockBarcode && i === 25 ? "" : "K" + i, "cái", "1000"].forEach(
+      (v, c) => put(S.skus, i + 1, c + 1, v, c === 4 ? "n" : "inlineStr"),
     );
   }
   const orders = [
@@ -149,11 +153,14 @@ function sourceFixture({
       const [k, q] = token.split(",");
       if (k === "K1") other += BigInt(q);
     }
+  const aliases = [
+    spacedAlias ? " AliasA " : "AliasA",
+    collidingAliases ? "AliasA " : "AliasB",
+    "AliasC",
+    "AliasD",
+  ];
   orders[0].info =
-    `K1,${72150n - other},0|K2,1,899123000|` +
-    [spacedAlias ? " AliasA " : "AliasA", "AliasB", "AliasC", "AliasD"]
-      .map((k) => `${k},1,0|`)
-      .join("");
+    `K1,${72150n - other},0|K2,1,899123000|` + aliases.map((k) => `${k},1,0|`).join("");
   for (const o of orders) {
     o.visible = !(hidden && o.row === 3);
     o.year = future && o.row === 2 ? 2027 : 2026;
@@ -179,7 +186,8 @@ function sourceFixture({
     approval.businessRows[`${S.receipts}!${r}`] = randomUUID();
     approval.businessRows[`${S.receipts}!${r}:6`] = randomUUID();
     const sold = hidden && sku === 4 ? "0" : qty;
-    put(S.stock, r, 2, "K" + sku);
+    if (invalidStockBarcode && sku === 25) put(S.stock, r, 2, ...invalidStockBarcode);
+    else put(S.stock, r, 2, "K" + sku);
     put(S.stock, r, 3, "SKU" + sku);
     put(S.stock, r, 5, qty, "n");
     put(S.stock, r, 6, sold, "n");
@@ -268,8 +276,8 @@ function sourceFixture({
       amount: sku === 1 ? "1700000" : sku === 2 ? "899123000" : sku === 3 ? "2700000" : "0",
     });
   }
-  for (const key of [spacedAlias ? " AliasA " : "AliasA", "AliasB", "AliasC", "AliasD"])
-    cache.push({ key, name: "SKU1", qty: "1", amount: "0" });
+  for (const key of aliases) cache.push({ key, name: "SKU1", qty: "1", amount: "0" });
+  if (unusedPaddedAlias) cache.push({ key: "AliasA ", name: "SKU1", qty: "0", amount: "0" });
   cache.push(
     { key: "a11", name: "a11", qty: "300", amount: "660000" },
     { key: "8938565196437", name: "8938565196437", qty: "200", amount: "2400000" },
@@ -895,6 +903,40 @@ test("approved aliases preserve exact raw product keys including spaces", async 
   assert.equal(r.ok, true);
   assert.ok(r.comparisons.products.some((c) => c.key === " AliasA :qty" && c.actual === "1"));
 });
+test("reconciliation rejects raw product aliases that collide under the report-key index", async (t) => {
+  const { run } = await staged(t, { collidingAliases: true }),
+    r = await run();
+  assert.equal(r.ok, false);
+  assert.ok(r.pending.some((item) => item.startsWith("REPORT_KEY_COLLISION:")));
+});
+test("a zero-total cache-only alias does not reserve a report key", async (t) => {
+  const { run } = await staged(t, { unusedPaddedAlias: true }),
+    r = await run();
+  assert.deepEqual(r.pending, []);
+  assert.equal(r.ok, true);
+  assert.ok(r.comparisons.products.some((c) => c.key === "AliasA :qty" && c.actual === "0"));
+});
+test("reconciliation rejects a staged report key colliding with an existing padded identity", async (t) => {
+  const { f, run } = await staged(t);
+  await f.pool.execute("INSERT INTO erp_report_keys(public_id,raw_identity)VALUES(?,?)", [
+    randomUUID(),
+    "AliasA ",
+  ]);
+  const r = await run();
+  assert.equal(r.ok, false);
+  assert.ok(r.pending.includes("REPORT_KEY_COLLISION:AliasA"));
+});
+for (const invalidStockBarcode of [
+  ["#REF!", "e"],
+  ["123.5", "n", "00000"],
+]) {
+  test(`invalid stock barcode ${invalidStockBarcode[0]} cannot match a SKU with no barcode`, async (t) => {
+    const { run } = await staged(t, { invalidStockBarcode }),
+      r = await run();
+    assert.equal(r.ok, false);
+    assert.ok(r.pending.includes("STOCK_IDENTITY:28"));
+  });
+}
 test("formatted numeric stock barcodes match their displayed SP barcodes", async (t) => {
   const f = await createErpFixture(t),
     i = sourceFixture();
