@@ -23,6 +23,7 @@ import type {
   Preflight,
 } from "./contracts";
 import { canonical, digest, identityKey, validateManifest, mappedFingerprint } from "./identity";
+import { legacyBarcode } from "./preflight";
 
 const BASELINE = "excel-cached-v1",
   RECEIPT = "dual-baseline-v1";
@@ -818,8 +819,7 @@ function compute(l: Loaded) {
     seenStock = new Set<string>();
   for (let row = 4; text(SHEETS.stock, row, "C"); row++) {
     const name = text(SHEETS.stock, row, "C"),
-      rawCode = text(SHEETS.stock, row, "B"),
-      code = rawCode === "N/A" ? "" : rawCode,
+      code = legacyBarcode(get(SHEETS.stock, row, "B")) ?? "",
       candidates = [...skuById].filter(
         ([, sku]) => sku.name.trim() === name && (code ? sku.barcode === code : !sku.barcode),
       );

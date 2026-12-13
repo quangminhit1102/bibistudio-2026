@@ -873,6 +873,29 @@ test("staged customer month totals follow mapped identity rather than raw names"
     true,
   );
 });
+test("formatted numeric stock barcodes match their displayed SP barcodes", async (t) => {
+  const f = await createErpFixture(t),
+    i = sourceFixture();
+  for (const [sheet, address] of [
+    [S.skus, "C26"],
+    [S.stock, "B28"],
+  ])
+    Object.assign(
+      i.workbook.cells.find((c) => c.sheet === sheet && c.address === address),
+      { value: "123", type: "n", numberFormat: "00000" },
+    );
+  i.mapped = mapWorkbook(i.workbook, i.approval);
+  assert.deepEqual(i.mapped.issues, []);
+  i.manifest.rows = identityCandidates(i.mapped).map((r) => ({
+    ...r,
+    businessId: r.businessId ?? randomUUID(),
+  }));
+  i.preflight = preflightWorkbook(i.workbook);
+  const b = await stageWorkbook(f, f.actor, i),
+    r = await reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest });
+  assert.equal(r.ok, true, JSON.stringify(r.pending));
+  assert.equal(r.skuRowsCompared, 67);
+});
 test("stock N/A barcode sentinel resolves uniquely against an actually absent SP barcode", async (t) => {
   const f = await createErpFixture(t),
     i = sourceFixture();
