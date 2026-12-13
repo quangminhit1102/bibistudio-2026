@@ -1,0 +1,6 @@
+{
+  "requiredMin": 8,
+  "compatibleMax": 9,
+  "migrateTarget": 8,
+  "erpWrites": false
+}

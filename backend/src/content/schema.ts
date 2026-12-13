@@ -1,8 +1,13 @@
 import { createHash } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { lstat, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../http/errors";
+import {
+  readContentCapability,
+  validateContentCapability,
+  type ContentCapability,
+} from "./capability";
 
 type Connection = Pool | PoolConnection;
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -20,20 +25,10 @@ const allTables = [
   "hero_slides",
 ] as const;
 
-/** Expected completed_steps per migration version; must match the parsed SQL assets. */
-const versionStepCounts = new Map<number, number>([
-  [1, 5],
-  [2, 3],
-  [3, 3],
-  [4, 2],
-  [5, 1],
-  [6, 2],
-  [7, 2],
-  [8, 2],
-]);
-
 export interface ContentSchemaStatus {
   version: number;
+  installedVersion: number;
+  supportedVersion: 9;
   state: "empty" | "complete" | "dirty" | "incompatible";
   migrationChecksums: Record<string, string>;
 }
@@ -45,7 +40,7 @@ interface MigrationStep {
   verifyFromVersion?: number;
 }
 
-interface MigrationAsset {
+export interface MigrationAsset {
   version: number;
   name: string;
   checksum: string;
@@ -55,14 +50,22 @@ interface MigrationAsset {
 }
 
 async function assets(directory: string): Promise<MigrationAsset[]> {
-  const names = (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort();
+  const info = await lstat(directory);
+  if (!info.isDirectory() || info.isSymbolicLink())
+    throw new Error("Invalid content migration directory");
+  const names = (await readdir(directory)).sort();
   if (
     names.join() !==
     "001_content.sql,002_content_v9.sql,003_content_catalogue.sql,004_customers_inventory.sql,005_product_seo_en.sql,006_blog_en.sql,007_homepage_hero.sql,008_hero_design.sql"
   )
     throw new Error("Unknown content migration assets");
   const files = await Promise.all(
-    names.map(async (name) => ({ name, sql: await readFile(join(directory, name), "utf8") })),
+    names.map(async (name) => {
+      const file = join(directory, name);
+      const entry = await lstat(file);
+      if (!entry.isFile() || entry.isSymbolicLink()) throw new Error("Invalid content DDL asset");
+      return { name, sql: await readFile(file, "utf8") };
+    }),
   );
   const [first, second, third, fourth, fifth, sixth, seventh, eighth] = files;
 
@@ -279,62 +282,88 @@ export async function contentSchemaStatus(
   pool: Connection,
   directory: string,
 ): Promise<ContentSchemaStatus> {
-  const list = await assets(directory),
-    rows = await history(pool);
+  return verifyContentSchema(
+    pool,
+    await assets(directory),
+    await readContentCapability(join(__dirname, "../..")),
+  );
+}
+
+export async function verifyContentSchema(
+  pool: Connection,
+  list: readonly MigrationAsset[],
+  capability: ContentCapability,
+): Promise<ContentSchemaStatus> {
+  validateContentCapability(capability);
+  if (
+    ![8, 9].includes(list.length) ||
+    list.some((asset, index) => asset.version !== index + 1 || !asset.steps.length)
+  )
+    throw new Error("Invalid content migration registry");
+  const rows = await history(pool);
+  const installedVersion = Math.max(0, ...rows.map((row) => Number(row.version)));
   const migrationChecksums: Record<string, string> = {};
+  const result = (state: ContentSchemaStatus["state"]): ContentSchemaStatus => ({
+    version: Math.max(8, installedVersion),
+    installedVersion,
+    supportedVersion: capability.compatibleMax,
+    state,
+    migrationChecksums,
+  });
   for (const row of rows) {
     const asset = list.find((a) => a.version === row.version);
     if (asset) migrationChecksums[asset.name] = String(row.checksum);
   }
   if (!rows.length) {
-    const untracked = (await Promise.all(allTables.map((t) => fingerprint(pool, t)))).some(Boolean);
-    return { version: 8, state: untracked ? "dirty" : "empty", migrationChecksums };
+    const targets = new Set([
+      ...allTables,
+      ...list.flatMap((asset) => asset.steps.map((step) => step.target)),
+    ]);
+    const untracked = (await Promise.all([...targets].map((t) => fingerprint(pool, t)))).some(
+      Boolean,
+    );
+    return result(untracked ? "dirty" : "empty");
   }
-  const newest = list[list.length - 1].version;
-  const newer = rows.filter((r) => r.version > newest);
   for (const row of rows) {
-    if (newer.includes(row)) continue;
     const asset = list.find((a) => a.version === row.version);
-    if (!asset) return { version: 8, state: "incompatible", migrationChecksums };
-    if (asset.checksum !== row.checksum)
-      return { version: 8, state: "incompatible", migrationChecksums };
+    if (!asset || asset.checksum !== row.checksum || row.version > capability.compatibleMax)
+      return result("incompatible");
   }
-  if (newer.some((r) => r.state !== "complete"))
-    return { version: 8, state: "incompatible", migrationChecksums };
-  // A newer complete migration owns the table definitions; only additive changes are
-  // allowed there, so the packaged release trusts the ledger instead of its own DDL hashes.
-  if (!newer.length)
-    for (const row of rows) {
-      if (row.state !== "complete") continue;
-      const asset = list.find((a) => a.version === row.version)!;
-      try {
-        await verify(pool, row, asset);
-      } catch {
-        return { version: 8, state: "dirty", migrationChecksums };
-      }
+  const installed = list.filter((asset) => asset.version <= installedVersion);
+  if (
+    installedVersion < capability.requiredMin ||
+    !installed.every((asset) => {
+      const row = rows.find((r) => r.version === asset.version);
+      return row && row.state === "complete" && row.completed_steps === asset.steps.length;
+    })
+  )
+    return result("dirty");
+  const owners = new Map<string, number>();
+  for (const asset of installed)
+    for (const step of asset.steps) owners.set(step.target, asset.version);
+  for (const asset of installed) {
+    const row = rows.find((r) => r.version === asset.version)!;
+    try {
+      await verify(pool, row, {
+        ...asset,
+        verifyTargets: [...owners]
+          .filter(([, version]) => version === asset.version)
+          .map(([target]) => target),
+      });
+    } catch {
+      return result("dirty");
     }
-  const complete = list.every((asset) => {
-    const row = rows.find((r) => r.version === asset.version);
-    return row && row.state === "complete" && row.completed_steps === asset.steps.length;
-  });
-  return { version: 8, state: complete ? "complete" : "dirty", migrationChecksums };
+  }
+  return result("complete");
 }
 
 export async function assertContentReady(connection: Connection): Promise<void> {
   try {
-    const [rows] = await connection.query<RowDataPacket[]>(
-      "SELECT version,state,completed_steps FROM content_schema_migrations ORDER BY version",
+    const status = await contentSchemaStatus(
+      connection,
+      join(__dirname, "../../content-migrations"),
     );
-    const newest = Math.max(...versionStepCounts.keys());
-    const known = rows.filter((r) => versionStepCounts.has(r.version));
-    if (
-      known.length === versionStepCounts.size &&
-      known.every((r) => r.completed_steps === versionStepCounts.get(r.version)) &&
-      rows.every(
-        (r) => r.state === "complete" && (versionStepCounts.has(r.version) || r.version > newest),
-      )
-    )
-      return;
+    if (status.state === "complete") return;
   } catch {
     /* feature not yet migrated, never run DDL here */
   }
@@ -344,10 +373,19 @@ export async function assertContentReady(connection: Connection): Promise<void> 
 export async function migrateContent(
   pool: Pool,
   directory: string,
-  options: { resumeDirty?: boolean } = {},
+  options: { resumeDirty?: boolean; targetVersion?: 8 | 9 } = {},
 ): Promise<void> {
-  const list = await assets(directory),
-    c = await pool.getConnection();
+  const capability = await readContentCapability(join(__dirname, "../.."));
+  const registered = await assets(directory);
+  const target = options.targetVersion ?? capability.migrateTarget;
+  if (
+    ![8, 9].includes(target) ||
+    target > capability.migrateTarget ||
+    !registered.some((asset) => asset.version === target)
+  )
+    throw new Error("Unsupported content migration target");
+  const list = registered.filter((asset) => asset.version <= target);
+  const c = await pool.getConnection();
   let locked = false;
   try {
     const [[lock]] = await c.query<RowDataPacket[]>(
@@ -357,7 +395,7 @@ export async function migrateContent(
     locked = true;
     const rows = await history(c);
     for (const row of rows) {
-      const asset = list.find((a) => a.version === row.version);
+      const asset = registered.find((a) => a.version === row.version);
       if (!asset)
         throw new Error("Unknown newer content schema; packaged migrations cannot modify it");
       if (asset.checksum !== row.checksum)
@@ -408,7 +446,7 @@ export async function migrateContent(
         [asset.version],
       );
     }
-    if (rows.some((r) => r.version > list[list.length - 1].version))
+    if (rows.some((r) => r.version > registered[registered.length - 1].version))
       throw new Error("Database is newer than packaged content migrations");
   } finally {
     try {

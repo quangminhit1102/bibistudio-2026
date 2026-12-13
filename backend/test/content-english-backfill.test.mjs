@@ -617,7 +617,7 @@ test("real prepareContent invokes the shipped CLI and logs the committed product
   await cp(resolve("backend/content-migrations"), join(backend, "content-migrations"), {
     recursive: true,
   });
-  for (const name of ["content-seed.json", "content-translations.en.json"])
+  for (const name of ["content-seed.json", "content-translations.en.json", "content-capability.json"])
     await cp(resolve("backend", name), join(backend, name));
   await symlink(resolve("backend/node_modules"), join(backend, "node_modules"), "dir");
   const file = join(dir, "private/config.env");

@@ -210,12 +210,12 @@ async function migratedWithNewerRow(t, state) {
   return { pool: f.pool, ...schema };
 }
 
-test("a newer complete schema version keeps the packaged release ready", async (t) => {
+test("an unpinned newer complete schema version is incompatible", async (t) => {
   const f = await migratedWithNewerRow(t, "complete");
-  await assert.doesNotReject(f.assertContentReady(f.pool));
+  await assert.rejects(f.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
   const status = await f.contentSchemaStatus(f.pool, directory);
-  assert.equal(status.state, "complete");
-  assert.equal(status.version, 8);
+  assert.equal(status.state, "incompatible");
+  assert.equal(status.installedVersion, 9);
   assert.deepEqual(Object.keys(status.migrationChecksums).sort(), [
     "001_content.sql",
     "002_content_v9.sql",
@@ -239,7 +239,7 @@ test("a newer complete version does not hide a dirty packaged version", async (t
   const f = await migratedWithNewerRow(t, "complete");
   await f.pool.query("UPDATE content_schema_migrations SET state='dirty' WHERE version=2");
   await assert.rejects(f.assertContentReady(f.pool), { status: 503, code: "CONTENT_NOT_READY" });
-  assert.equal((await f.contentSchemaStatus(f.pool, directory)).state, "dirty");
+  assert.equal((await f.contentSchemaStatus(f.pool, directory)).state, "incompatible");
 });
 
 test("a database at version 2 upgrades to version 6 and keeps its rows", async (t) => {

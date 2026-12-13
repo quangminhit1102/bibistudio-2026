@@ -1,0 +1,50 @@
+import { lstat, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Pool, PoolConnection } from "mysql2/promise";
+import { ApiError } from "../http/errors";
+import { contentSchemaStatus } from "./schema";
+
+export interface ContentCapability {
+  requiredMin: 8 | 9;
+  compatibleMax: 9;
+  migrateTarget: 8 | 9;
+  erpWrites: boolean;
+}
+
+export function validateContentCapability(value: unknown): ContentCapability {
+  if (!value || typeof value !== "object") throw new Error("Invalid content capability");
+  const data = value as Record<string, unknown>;
+  if (
+    Object.keys(data).sort().join(",") !== "compatibleMax,erpWrites,migrateTarget,requiredMin" ||
+    data.compatibleMax !== 9 ||
+    !(
+      (data.requiredMin === 8 && data.migrateTarget === 8 && data.erpWrites === false) ||
+      (data.requiredMin === 9 && data.migrateTarget === 9 && data.erpWrites === true)
+    )
+  )
+    throw new Error("Invalid content capability");
+  return { ...data } as unknown as ContentCapability;
+}
+
+export async function readContentCapability(directory: string): Promise<ContentCapability> {
+  const file = join(directory, "content-capability.json");
+  const info = await lstat(file);
+  if (!info.isFile() || info.isSymbolicLink()) throw new Error("Invalid content capability file");
+  return validateContentCapability(JSON.parse(await readFile(file, "utf8")));
+}
+
+export async function assertErpReady(connection: Pool | PoolConnection): Promise<void> {
+  try {
+    const capability = await readContentCapability(join(__dirname, "../.."));
+    if (capability.erpWrites) {
+      const status = await contentSchemaStatus(
+        connection,
+        join(__dirname, "../../content-migrations"),
+      );
+      if (status.state === "complete" && status.installedVersion === 9) return;
+    }
+  } catch {
+    /* fail closed without running DDL */
+  }
+  throw new ApiError(503, "ERP_NOT_READY", "Dịch vụ kinh doanh chưa sẵn sàng");
+}
