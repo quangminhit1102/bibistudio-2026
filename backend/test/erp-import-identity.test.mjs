@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { domainFixture } from "./fixtures/erp-workbooks.mjs";
+import { mapWorkbook } from "../dist/erp/import/mapping.js";
+import { identityCandidates } from "../dist/erp/import/identity.js";
 import { diffManifests } from "../dist/erp/import/identity.js";
 const source = (row) => ({ sheet: "Lịch Sử Đơn Hàng", row, column: null, tokenOrdinal: null });
 const entry = (row, businessId = randomUUID()) => ({
@@ -9,6 +12,34 @@ const entry = (row, businessId = randomUUID()) => ({
   businessId,
   fingerprint: "a".repeat(64),
   hidden: false,
+});
+
+test("prior physical source collisions cannot become unchanged UUIDs", () => {
+  const before = manifest([entry(2), entry(2)]),
+    after = structuredClone(before);
+  after.rows[1].source.row = 3;
+  const d = diffManifests(before, after);
+  assert.equal(d.ambiguous.length, 2);
+  assert.equal(d.unchanged.length, 0);
+});
+test("real mapper visibility-only changes do not become financial edits", () => {
+  const f = domainFixture(),
+    mapped = mapWorkbook(f.workbook, f.approval),
+    before = manifest(
+      identityCandidates(mapped).map((r) => ({ ...r, businessId: r.businessId ?? randomUUID() })),
+    );
+  f.workbook.cells.find((c) => c.sheet === "Lịch Sử Đơn Hàng" && c.address === "E88").value = "0";
+  const after = manifest(
+    identityCandidates(mapWorkbook(f.workbook, f.approval)).map((r) => ({
+      ...r,
+      businessId: before.rows.find(
+        (b) => b.kind === r.kind && JSON.stringify(b.source) === JSON.stringify(r.source),
+      ).businessId,
+    })),
+  );
+  const d = diffManifests(before, after);
+  assert.equal(d.hidden.length, 1);
+  assert.equal(d.edited.length, 0);
 });
 const manifest = (rows) => ({
   datasetId: "00000000-0000-4000-8000-000000000001",

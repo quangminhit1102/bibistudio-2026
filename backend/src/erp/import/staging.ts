@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
 import { writeAudit } from "../../audit/repository";
@@ -7,12 +7,14 @@ import type { BusinessId, EngineContext, Id } from "../contracts";
 import { authorizeErpJob, withErpWrite } from "../transaction";
 import { cellCoordinates } from "./xml-cells";
 import { preflightWorkbook } from "./preflight";
+import { mapWorkbook } from "./mapping";
 import {
   checkCancelled,
   type IdentityManifest,
   type MappedWorkbook,
   type Preflight,
   type Workbook,
+  type MappingApproval,
 } from "./contracts";
 import {
   canonical,
@@ -26,6 +28,7 @@ import {
 } from "./identity";
 
 type Input = {
+  approval: MappingApproval;
   mapped: MappedWorkbook;
   manifest: IdentityManifest;
   preflight: Preflight;
@@ -40,6 +43,8 @@ type Options = {
 };
 type Prepared = {
   values: (string | number | null)[];
+  payload: unknown;
+  key: string;
   identity?: {
     businessId: string;
     fingerprint: string;
@@ -73,16 +78,20 @@ const columnName = (n: number): string => {
   return result;
 };
 function prepare(input: Input) {
-  const { mapped, manifest, preflight, workbook } = input;
+  const { manifest, workbook } = input;
   if (!workbook || !(workbook.rawParts instanceof Map) || !Array.isArray(workbook.cells))
     throw identityInvalid();
-  if (!preflight?.ok || preflight.issues.length || !preflightWorkbook(workbook).ok)
+  const preflight = preflightWorkbook(workbook);
+  if (!input.preflight?.ok || !preflight.ok)
     throw new ApiError(
       422,
       "IMPORT_PREFLIGHT_FAILED",
       "Preflight chưa đạt; không tạo staging kinh doanh",
     );
   validateManifest(manifest);
+  if (!input.approval) throw identityInvalid();
+  const approval = structuredClone(input.approval),
+    mapped = mapWorkbook(workbook, approval);
   if (
     !mapped ||
     mapped.issues.length ||
@@ -90,7 +99,8 @@ function prepare(input: Input) {
       (hash) => hash === workbook.sha256,
     ) ||
     mapped.provenance.mappingVersion !== manifest.mappingVersion ||
-    mapped.provenance.date1904 !== workbook.date1904
+    mapped.provenance.date1904 !== workbook.date1904 ||
+    digest(input.mapped) !== digest(mapped)
   )
     throw identityInvalid();
   const entries = new Map<string, IdentityManifest["rows"][number]>(),
@@ -121,17 +131,9 @@ function prepare(input: Input) {
     cells.add(key);
     sheetHashes.set(cell.sheet, cell.rawPartHash);
     rows.push({
-      values: [
-        cell.sheet,
-        row,
-        columnName(column),
-        7,
-        0,
-        null,
-        digest(cell),
-        cell.rawPartHash,
-        JSON.stringify(cell),
-      ],
+      key: JSON.stringify([cell.sheet, row, columnName(column), 7, 0]),
+      payload: { ...cell },
+      values: [cell.sheet, row, columnName(column), 7, 0, null, digest(cell), cell.rawPartHash],
     });
   }
   const business = mappedRecords(mapped);
@@ -151,6 +153,14 @@ function prepare(input: Input) {
     const kind = kinds[entry.kind],
       s = entry.source;
     rows.push({
+      key: JSON.stringify([
+        s.sheet,
+        s.row,
+        s.column ? columnName(s.column) : "",
+        kind,
+        s.tokenOrdinal ?? 0,
+      ]),
+      payload,
       values: [
         s.sheet,
         s.row,
@@ -160,7 +170,6 @@ function prepare(input: Input) {
         approved.businessId,
         entry.fingerprint,
         partHash,
-        JSON.stringify(payload),
       ],
       identity: {
         businessId: approved.businessId!,
@@ -171,11 +180,13 @@ function prepare(input: Input) {
       },
     });
   }
-  rows.sort((a, b) => {
-    const av = canonical(a.values.slice(0, 5)),
-      bv = canonical(b.values.slice(0, 5));
-    return av < bv ? -1 : av > bv ? 1 : 0;
-  });
+  rows.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const payloadHash = createHash("sha256").update("[");
+  for (const [index, row] of rows.entries()) {
+    if (index) payloadHash.update(",");
+    payloadHash.update(canonical([...row.values, JSON.stringify(row.payload)]));
+  }
+  payloadHash.update("]");
   const normalized = {
     ...manifest,
     datasetId: manifest.datasetId.toLowerCase(),
@@ -186,7 +197,9 @@ function prepare(input: Input) {
     manifestHash: digest(normalized),
     preflight: JSON.stringify(preflight),
     approval: JSON.stringify({
-      payloadHash: digest(rows.map((r) => r.values)),
+      payloadHash: payloadHash.digest("hex"),
+      mappingProvenance: mapped.provenance,
+      mappingApprovalHash: digest(approval),
       jobId: input.jobId ?? null,
     }),
     jobId: input.jobId ?? null,
@@ -292,26 +305,31 @@ export async function stageWorkbook(
         if (checkpoint < 0n || checkpoint > BigInt(rows.length)) throw conflict();
         const offset = Number(checkpoint),
           state = Number(batch.state);
-        const [[count]] = await c.execute<RowDataPacket[]>(
-          "SELECT COUNT(*) n FROM import_rows WHERE batch_id=?",
-          [batch.id],
-        );
-        if (String(count.n) !== String(offset)) throw conflict();
+        const checkCount = async (expected: number) => {
+          const [[count]] = await c.execute<RowDataPacket[]>(
+            "SELECT COUNT(*) n FROM import_rows WHERE batch_id=?",
+            [batch.id],
+          );
+          if (String(count.n) !== String(expected)) throw conflict();
+        };
+        if (first && existed) await checkCount(offset);
         if (state !== 0) {
           if (offset !== rows.length) throw conflict();
           return { batchId: batch.file_version_id as Id, offset, done: true, existed };
         }
+        const chunk: (Prepared & { serialized: (string | number | null)[] })[] = [];
         let end = offset,
           bytes = 2048;
         while (end < rows.length && end - offset < target) {
-          const size = Buffer.byteLength(JSON.stringify(rows[end].values)) * 2 + 512;
+          const serialized = [...rows[end].values, JSON.stringify(rows[end].payload)],
+            size = Buffer.byteLength(JSON.stringify(serialized)) * 2 + 512;
           if (bytes + size > budget) break;
+          chunk.push({ ...rows[end], serialized });
           bytes += size;
           end++;
         }
         if (end === offset && offset !== rows.length) throw packetLimit();
-        const chunk = rows.slice(offset, end),
-          publicIds = chunk.map(() => randomUUID());
+        const publicIds = chunk.map(() => randomUUID());
         if (chunk.length) {
           const sql =
             "INSERT INTO import_rows(public_id,batch_id,sheet,row_no,column_ref,kind,token_ordinal,business_identity,fingerprint,raw_part_hash,payload) VALUES" +
@@ -319,7 +337,7 @@ export async function stageWorkbook(
           const values = chunk.flatMap((r, index) => [
             publicIds[index],
             String(batch.id),
-            ...r.values,
+            ...r.serialized,
           ]);
           bounded(sql, values);
           await c.execute(sql, values);
@@ -330,15 +348,41 @@ export async function stageWorkbook(
               publicIds,
             ),
             sourceIds = new Map(inserted.map((r) => [r.public_id, String(r.id)]));
+          const identities = chunk.flatMap((row) =>
+              row.identity ? [row.identity.businessId] : [],
+            ),
+            priorMappings = new Map<string, RowDataPacket>();
+          const lookupSize = Math.max(1, Math.floor((budget - 2048) / 96));
+          for (let start = 0; start < identities.length; start += lookupSize) {
+            const ids = identities.slice(start, start + lookupSize),
+              lookup =
+                "SELECT business_id,fingerprint,entity_type FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? AND business_id IN (" +
+                ids.map(() => "?").join(",") +
+                ") FOR UPDATE",
+              params = [m.datasetId, m.sourceVersion, m.mappingVersion, ...ids];
+            bounded(lookup, params);
+            const [prior] = await c.execute<RowDataPacket[]>(lookup, params);
+            for (const row of prior) priorMappings.set(row.business_id, row);
+          }
+          const mappingSql =
+            "INSERT INTO legacy_mappings(public_id,dataset_id,business_id,source_version,mapping_version,source_row_id,entity_type,raw_identity,fingerprint,approved_by,approved_at,reason,evidence) VALUES";
+          let pending: (string | number | Date)[][] = [],
+            pendingBytes = Buffer.byteLength(mappingSql) + 1026;
+          const flush = async () => {
+            if (!pending.length) return;
+            const sql = mappingSql + pending.map(() => "(?,?,?,?,?,?,?,?,?,?,?,?,?)").join(","),
+              params = pending.flat();
+            bounded(sql, params);
+            await c.execute(sql, params);
+            pending = [];
+            pendingBytes = Buffer.byteLength(mappingSql) + 1026;
+          };
           for (const [index, row] of chunk.entries())
             if (row.identity) {
               const identity = row.identity;
               const sourceId = sourceIds.get(publicIds[index]);
               if (!sourceId) throw conflict();
-              const [[prior]] = await c.execute<RowDataPacket[]>(
-                "SELECT fingerprint,entity_type FROM legacy_mappings WHERE dataset_id=? AND business_id=? AND source_version=? AND mapping_version=? FOR UPDATE",
-                [m.datasetId, identity.businessId, m.sourceVersion, m.mappingVersion],
-              );
+              const prior = priorMappings.get(identity.businessId);
               if (prior) {
                 if (
                   prior.fingerprint !== identity.fingerprint ||
@@ -347,8 +391,6 @@ export async function stageWorkbook(
                   throw conflict();
                 continue;
               }
-              const mappingSql =
-                "INSERT INTO legacy_mappings(public_id,dataset_id,business_id,source_version,mapping_version,source_row_id,entity_type,raw_identity,fingerprint,approved_by,approved_at,reason,evidence) VALUES(?,?,?,?,?,?,?,?,?,?,?, ?,?)";
               const mappingValues = [
                 randomUUID(),
                 m.datasetId,
@@ -364,11 +406,15 @@ export async function stageWorkbook(
                 m.approvalRef,
                 identity.evidence,
               ];
-              bounded(mappingSql, mappingValues);
-              await c.execute(mappingSql, mappingValues);
+              const size = Buffer.byteLength(JSON.stringify(mappingValues)) * 2 + 32;
+              if (pendingBytes + size > budget) await flush();
+              pending.push(mappingValues);
+              pendingBytes += size;
             }
+          await flush();
         }
         const done = end === rows.length;
+        if (done) await checkCount(end);
         await c.execute("UPDATE import_batches SET checkpoint=?,state=?,updated_at=? WHERE id=?", [
           String(end),
           done ? 1 : 0,

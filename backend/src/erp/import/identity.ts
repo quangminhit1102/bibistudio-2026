@@ -38,8 +38,33 @@ export function canonical(value: unknown): string {
     "}"
   );
 }
-export const digest = (value: unknown) =>
-  createHash("sha256").update(canonical(value)).digest("hex");
+export function digest(value: unknown): string {
+  const hash = createHash("sha256");
+  const update = (item: unknown): void => {
+    if (Array.isArray(item)) {
+      hash.update("[");
+      for (const [index, child] of item.entries()) {
+        if (index) hash.update(",");
+        update(child);
+      }
+      hash.update("]");
+    } else if (item !== null && typeof item === "object") {
+      hash.update("{");
+      let first = true;
+      for (const [key, child] of Object.entries(item)
+        .filter(([, v]) => v !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+        if (!first) hash.update(",");
+        first = false;
+        hash.update(JSON.stringify(key) + ":");
+        update(child);
+      }
+      hash.update("}");
+    } else hash.update(canonical(item));
+  };
+  update(value);
+  return hash.digest("hex");
+}
 export function identityKey(entry: Pick<IdentityEntry, "kind" | "source">): string {
   const s = entry.source;
   return JSON.stringify([entry.kind, s.sheet, s.row, s.column, s.tokenOrdinal]);
@@ -91,7 +116,7 @@ function semantic(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value)
-      .filter(([key]) => !["source", "raw", "businessId"].includes(key))
+      .filter(([key]) => !["source", "raw", "businessId", "visible"].includes(key))
       .map(([key, v]) => [key, semantic(v)]),
   );
 }
@@ -145,7 +170,12 @@ export function diffManifests(before: IdentityManifest, after: IdentityManifest)
   };
   const byId = new Map<string, IdentityEntry[]>(),
     counts = new Map<string, number>(),
-    sources = new Map<string, number>();
+    sources = new Map<string, number>(),
+    priorSources = new Map<string, number>();
+  for (const row of before.rows) {
+    const key = identityKey(row);
+    priorSources.set(key, (priorSources.get(key) ?? 0) + 1);
+  }
   for (const row of before.rows)
     if (row.businessId) {
       const id = row.businessId.toLowerCase();
@@ -167,6 +197,7 @@ export function diffManifests(before: IdentityManifest, after: IdentityManifest)
       !id ||
       counts.get(id) !== 1 ||
       sources.get(identityKey(row)) !== 1 ||
+      prior?.some((old) => (priorSources.get(identityKey(old)) ?? 0) > 1) ||
       (prior && prior.length !== 1)
     ) {
       result.ambiguous.push(source);
@@ -188,6 +219,8 @@ export function diffManifests(before: IdentityManifest, after: IdentityManifest)
   }
   for (const row of before.rows)
     if (row.businessId && !counts.has(row.businessId.toLowerCase()))
-      result.missing.push({ ...row.source });
+      result[(priorSources.get(identityKey(row)) ?? 0) > 1 ? "ambiguous" : "missing"].push({
+        ...row.source,
+      });
   return result;
 }
