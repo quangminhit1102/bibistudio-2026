@@ -50,14 +50,31 @@ export interface MigrationAsset {
 }
 
 const packagedDirectory = resolve(__dirname, "../../content-migrations");
-let packagedAssets: Promise<MigrationAsset[]> | undefined;
+let packagedAssets: { key: string; value: Promise<MigrationAsset[]> } | undefined;
 
 async function assets(directory: string): Promise<MigrationAsset[]> {
   if (resolve(directory) !== packagedDirectory) return readAssets(directory);
-  return (packagedAssets ??= readAssets(directory).catch((error) => {
-    packagedAssets = undefined;
+  const info = await lstat(directory);
+  if (!info.isDirectory() || info.isSymbolicLink())
+    throw new Error("Invalid content migration directory");
+  const names = (await readdir(directory)).sort();
+  const files = await Promise.all(
+    names.map(async (name) => {
+      const entry = await lstat(join(directory, name));
+      if (!entry.isFile() || entry.isSymbolicLink()) throw new Error("Invalid content DDL asset");
+      return [name, entry.ino, entry.size, entry.mtimeMs];
+    }),
+  );
+  const key = JSON.stringify([info.ino, info.size, info.mtimeMs, files]);
+  const cached =
+    packagedAssets?.key === key ? packagedAssets : { key, value: readAssets(directory) };
+  packagedAssets = cached;
+  try {
+    return await cached.value;
+  } catch (error) {
+    if (packagedAssets === cached) packagedAssets = undefined;
     throw error;
-  }));
+  }
 }
 
 async function readAssets(directory: string): Promise<MigrationAsset[]> {

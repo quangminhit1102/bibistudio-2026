@@ -255,6 +255,55 @@ test("readiness batches table existence checks and caches packaged immutable ass
   assert.equal(files.filter((file) => file.endsWith(".sql")).length, 0);
 });
 
+test("warm readiness fails closed when the packaged capability disappears", async (t) => {
+  const f = await createAuthFixture(t, { content: true });
+  const schema = await import("../dist/content/schema.js");
+  await schema.assertContentReady(f.pool);
+  const original = fs.lstat;
+  t.mock.method(fs, "lstat", async (file, ...args) => {
+    if (String(file) === resolve("backend/content-capability.json"))
+      throw Object.assign(new Error("missing capability"), { code: "ENOENT" });
+    return original(file, ...args);
+  });
+  await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+});
+
+test("warm schema status rejects changed packaged migration bytes", async (t) => {
+  const f = await createAuthFixture(t, { content: true });
+  const schema = await import("../dist/content/schema.js");
+  const directory = resolve("backend/content-migrations");
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "complete");
+  const file = join(directory, "008_hero_design.sql");
+  const originalStat = fs.lstat;
+  const originalRead = fs.readFile;
+  t.mock.method(fs, "lstat", async (path, ...args) => {
+    const stat = await originalStat(path, ...args);
+    return String(path) === file
+      ? Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, { size: stat.size + 1 })
+      : stat;
+  });
+  t.mock.method(fs, "readFile", async (path, ...args) => {
+    const contents = await originalRead(path, ...args);
+    return String(path) === file ? contents + "\n" : contents;
+  });
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "incompatible");
+  await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+});
+
+test("warm readiness rejects a changed migration directory inventory", async (t) => {
+  const f = await createAuthFixture(t, { content: true });
+  const schema = await import("../dist/content/schema.js");
+  await schema.assertContentReady(f.pool);
+  const original = fs.readdir;
+  t.mock.method(fs, "readdir", async (path, ...args) => {
+    const names = await original(path, ...args);
+    return String(path) === resolve("backend/content-migrations")
+      ? [...names, "unknown.sql"]
+      : names;
+  });
+  await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+});
+
 test("pinned history rejects gaps, dirty steps and malformed DDL evidence", async (t) => {
   const f = await syntheticHistory(t);
   const status = () => f.schema.verifyContentSchema(f.pool, f.assets, r0);

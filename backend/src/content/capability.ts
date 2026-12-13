@@ -26,16 +26,27 @@ export function validateContentCapability(value: unknown): ContentCapability {
   return { ...data } as unknown as ContentCapability;
 }
 
-let packagedCapability: Promise<ContentCapability> | undefined;
+let packagedCapability: { key: string; value: Promise<ContentCapability> } | undefined;
 
 export async function readContentCapability(directory: string): Promise<ContentCapability> {
   if (resolve(directory) !== resolve(__dirname, "../..")) return readCapabilityFile(directory);
-  return (packagedCapability ??= readCapabilityFile(directory)
-    .then((capability) => Object.freeze(capability))
-    .catch((error) => {
-      packagedCapability = undefined;
-      throw error;
-    }));
+  const info = await lstat(join(directory, "content-capability.json"));
+  if (!info.isFile() || info.isSymbolicLink()) throw new Error("Invalid content capability file");
+  const key = JSON.stringify([info.ino, info.size, info.mtimeMs]);
+  const cached =
+    packagedCapability?.key === key
+      ? packagedCapability
+      : {
+          key,
+          value: readCapabilityFile(directory).then((capability) => Object.freeze(capability)),
+        };
+  packagedCapability = cached;
+  try {
+    return await cached.value;
+  } catch (error) {
+    if (packagedCapability === cached) packagedCapability = undefined;
+    throw error;
+  }
 }
 
 async function readCapabilityFile(directory: string): Promise<ContentCapability> {
