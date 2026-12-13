@@ -1,5 +1,30 @@
 import { ApiError } from "../../http/errors";
-import type { Decimal, Id } from "../contracts";
+import type { BusinessId, Decimal, Id } from "../contracts";
+
+export type IdentityKind =
+  "customer" | "sku" | "price" | "order" | "receipt" | "order_line" | "receipt_line";
+export type IdentityEntry = { source: SourceRef; fingerprint: string; hidden?: boolean } & (
+  | { kind: "customer"; businessId: LegacyCustomerId | null }
+  | { kind: Exclude<IdentityKind, "customer">; businessId: BusinessId | null }
+);
+export type IdentityManifest = {
+  datasetId: BusinessId;
+  sourceSha256: string;
+  sourceVersion: string;
+  mappingVersion: string;
+  importerVersion: string;
+  approvalRef: string;
+  rows: IdentityEntry[];
+};
+export type IdentityDiff = {
+  unchanged: SourceRef[];
+  added: SourceRef[];
+  edited: SourceRef[];
+  hidden: SourceRef[];
+  unhidden: SourceRef[];
+  missing: SourceRef[];
+  ambiguous: SourceRef[];
+};
 
 declare const legacyCustomerIdentity: unique symbol;
 export type LegacyCustomerId = string & { readonly [legacyCustomerIdentity]: true };
