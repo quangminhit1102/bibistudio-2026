@@ -11,10 +11,10 @@ export async function erpManagedCustomers(
     `SELECT c.id FROM customers c WHERE c.id IN (${ids.map(() => "?").join(",")}) AND (c.code_provenance<>'legacy_internal' OR c.deleted_at IS NOT NULL OR EXISTS(SELECT 1 FROM legacy_mappings WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM sales_orders WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM sales_order_versions WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM price_cells WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM erp_master_versions WHERE customer_id=c.id))`,
     [...ids],
   );
-  return new Set(rows.map((row) => String(row.id)));
+  return new Set(rows.map((row) => String(row.id).toLowerCase()));
 }
 export async function erpCustomerReferences(c: PoolConnection, id: string): Promise<boolean> {
-  return (await erpManagedCustomers(c, [id])).has(id);
+  return (await erpManagedCustomers(c, [id])).size > 0;
 }
 
 export const CUSTOMER_IMPORT_FIELD_MAX_BYTES = {

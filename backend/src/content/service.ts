@@ -837,7 +837,9 @@ export function createContentService(pool: Pool, clock: Clock) {
     if (
       before &&
       (before.deleted_at !== null ||
-        (managed ? managed.has(id) : await erpCustomerReferences(c, id)))
+        (managed
+          ? managed.has(String(before.id).toLowerCase())
+          : await erpCustomerReferences(c, id)))
     )
       throw new ApiError(
         409,
@@ -958,7 +960,12 @@ export function createContentService(pool: Pool, clock: Clock) {
               ]
             : [];
         });
-        if (erp && row.action === "update" && row.targetId && managed?.has(row.targetId))
+        if (
+          erp &&
+          row.action === "update" &&
+          row.targetId &&
+          managed?.has(row.targetId.toLowerCase())
+        )
           errors.push({ field: "targetId", message: "Khách hàng đã liên kết hoặc lưu trữ ERP" });
         const earlier = input.rows
           .slice(0, result.rows.length)
