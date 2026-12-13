@@ -1,7 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
-import { mkdtemp, readFile, stat, writeFile, chmod, symlink, mkdir, rm } from "node:fs/promises";
+import {
+  mkdtemp,
+  readFile,
+  stat,
+  writeFile,
+  chmod,
+  symlink,
+  mkdir,
+  rm,
+  readdir,
+} from "node:fs/promises";
 import { resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -15,6 +25,9 @@ import { createDatabaseFixture } from "./helpers/database.mjs";
 import { bridge } from "./helpers/native-backup.mjs";
 import { runNativeTool } from "../dist/db/backup.js";
 import { createContentBackup } from "../dist/content/backup-proof.js";
+import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
+import { makeWorkbook, spreadsheetNamespace } from "./fixtures/erp-workbooks.mjs";
+import { SOURCE_SHEETS } from "../dist/erp/import/preflight.js";
 
 const root = resolve(".superpowers");
 const original = process.env.BIBI_TEST_WORKBOOK || "/home/ubuntu/repos/erp-analysis/workbook.xlsm";
@@ -242,6 +255,16 @@ test("only a synthetic workbook with defaults already filled publishes through t
     assert.deepEqual(await f.counts(), before);
   }
   await jsonFile(outputDirectory, "approval.json", approvalValue);
+  await chmod(outputDirectory, 0o500);
+  try {
+    const refused = await runErpCommand(args, { ctx: f, actor: f.actor, outputDirectory });
+    assert.equal(refused.exitCode, 1);
+    assert.equal(refused.receiptPath, null);
+    assert.deepEqual(await f.counts(), before);
+    assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_publications"), "0");
+  } finally {
+    await chmod(outputDirectory, 0o700);
+  }
   const published = await runErpCommand(args, { ctx: f, actor: f.actor, outputDirectory });
   assert.equal(published.exitCode, 0);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_publications"), "1");
@@ -279,6 +302,114 @@ test("an unsafe receipt destination refuses before acquiring a database", async 
   assert.equal(result.receiptPath, null);
   assert.equal(acquisitions, 0);
 });
+test("receipt is reserved before database work and finalized through its existing handle", async (t) => {
+  const f = await createErpFixture(t),
+    outputDirectory = await directory();
+  let path;
+  t.after(async () => {
+    await chmod(outputDirectory, 0o700);
+    await rm(outputDirectory, { recursive: true, force: true });
+  });
+  const ctx = {
+    ...f,
+    pool: {
+      async getConnection() {
+        const files = await readdir(outputDirectory);
+        assert.equal(files.length, 1);
+        path = resolve(outputDirectory, files[0]);
+        const info = await stat(path);
+        assert.equal(info.mode & 0o777, 0o600);
+        assert.equal(info.size, 0);
+        await chmod(outputDirectory, 0o500);
+        return f.pool.getConnection();
+      },
+    },
+  };
+  const r = await runErpCommand(["cleanup", "--target", "isolated", "--dry-run"], {
+    ctx,
+    actor: f.actor,
+    outputDirectory,
+  });
+  assert.equal(r.exitCode, 0);
+  assert.equal(r.receiptPath, path);
+  assert.equal(JSON.parse(await readFile(path, "utf8")).ok, true);
+});
+test("a non-writable receipt directory refuses before database acquisition", async (t) => {
+  const outputDirectory = await directory();
+  let acquisitions = 0;
+  t.after(() => rm(outputDirectory, { recursive: true, force: true }));
+  await chmod(outputDirectory, 0o500);
+  try {
+    const result = await runErpCommand(["cleanup", "--target", "isolated", "--dry-run"], {
+      ctx: {
+        dbConfig: { host: "127.0.0.1", database: "bibi_test_isolated" },
+        pool: {
+          getConnection() {
+            acquisitions++;
+            throw Error("must not connect");
+          },
+        },
+        clock: { now: () => new Date() },
+      },
+      actor: { principal: { id: randomUUID() }, sid: randomUUID(), authVersion: 1 },
+      outputDirectory,
+    });
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.receiptPath, null);
+    assert.equal(acquisitions, 0);
+  } finally {
+    await chmod(outputDirectory, 0o700);
+  }
+});
+for (const missing of [
+  [],
+  ["G37"],
+  ["G37", "I37", "J37"],
+  ["G4"],
+  ["G36", "I36", "J36", "G37", "I37", "J37", "G38", "I38", "J38"],
+])
+  test(`preview baseline rejects report gaps ${missing.join(",")}`, async (t) => {
+    const outputDirectory = await directory();
+    t.after(() => rm(outputDirectory, { recursive: true, force: true }));
+    const i = source(),
+      sheet = SOURCE_SHEETS.orders,
+      cells = i.workbook.cells.filter((c) => c.sheet === sheet && !missing.includes(c.address)),
+      p = unzipSync(makeWorkbook()),
+      rows = new Map(),
+      escape = (v) =>
+        String(v).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    for (const c of cells) {
+      const row = /\d+$/.exec(c.address)[0];
+      rows.set(
+        row,
+        (rows.get(row) || "") +
+          `<c r="${c.address}" t="${c.type}">${c.type === "inlineStr" ? `<is><t>${escape(c.value)}</t></is>` : `<v>${escape(c.value)}</v>`}</c>`,
+      );
+    }
+    p["xl/workbook.xml"] = strToU8(strFromU8(p["xl/workbook.xml"]).replace("Khách Hàng", sheet));
+    p["xl/worksheets/sheet1.xml"] = strToU8(
+      `<worksheet xmlns="${spreadsheetNamespace}"><sheetData>${[...rows]
+        .sort((a, b) => Number(a[0]) - Number(b[0]))
+        .map(([r, c]) => `<row r="${r}">${c}</row>`)
+        .join("")}</sheetData></worksheet>`,
+    );
+    const file = resolve(outputDirectory, "baseline.xlsm");
+    await writeFile(file, zipSync(p), { mode: 0o600 });
+    const result = await runErpCommand(["preview", "--file", file], {
+      ctx: null,
+      actor: null,
+      outputDirectory,
+    });
+    assert.equal(result.exitCode, 2);
+    const receipt = JSON.parse(await readFile(result.receiptPath, "utf8"));
+    assert.equal(receipt.baseline.available, missing.length === 0);
+    if (!missing.length) {
+      assert.equal(receipt.baseline.productKeys, 3);
+      assert.equal(receipt.baseline.productSubtotal, "3060006");
+      assert.equal(receipt.baseline.reportOnlyQty, "500");
+    }
+    assert.equal(receipt.canonicalWrites, 0);
+  });
 test(
   "original preview refuses 34 defaults without a database and preserves original bytes",
   { skip: !existsSync(original) },
@@ -364,7 +495,7 @@ test("dry cleanup is bounded and expired replay cannot reexecute after cleanup",
   });
   await f.pool.execute(
     "UPDATE erp_operations SET created_at=?,result_expires_at=? WHERE client_key=?",
-    [new Date(+f.clock.now() - 91 * 86400000), new Date(+f.clock.now() - 1), input.key],
+    [new Date(+f.clock.now() - 91 * 86400000), f.clock.now(), input.key],
   );
   const before = await f.counts();
   const result = await runErpCommand(["cleanup", "--target", "isolated", "--dry-run"], {

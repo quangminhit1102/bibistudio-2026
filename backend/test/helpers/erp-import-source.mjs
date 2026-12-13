@@ -4,7 +4,12 @@ import { mapWorkbook } from "../../dist/erp/import/mapping.js";
 import { preflightWorkbook } from "../../dist/erp/import/preflight.js";
 import { identityCandidates } from "../../dist/erp/import/identity.js";
 
-export function source({ negative = false, reservedCode = null } = {}) {
+export function source({
+  negative = false,
+  reservedCode = null,
+  extraOrders = 0,
+  extraLines = 0,
+} = {}) {
   const S = {
       customers: "Khách Hàng",
       skus: "SP",
@@ -146,6 +151,28 @@ export function source({ negative = false, reservedCode = null } = {}) {
     S.receipts + "!4:6",
   ])
     approval.businessRows[k] = randomUUID();
+  for (let n = 0; n < extraOrders; n++) {
+    const row = 100 + n;
+    for (const col of ["A", "B", "C", "D", "E"]) {
+      const cell = cells.find((c) => c.sheet === S.orders && c.address === col + "2");
+      put(S.orders, col + row, cell.value, cell.type);
+    }
+    approval.businessRows[S.orders + "!" + row] = randomUUID();
+    approval.businessRows[S.orders + "!" + row + ":4:1"] = randomUUID();
+  }
+  for (let n = 0; n < extraLines; n++)
+    approval.businessRows[S.orders + "!2:4:" + (n + 2)] = randomUUID();
+  const replace = (sheet, address, value) => {
+    cells.find((c) => c.sheet === sheet && c.address === address).value = String(value);
+  };
+  replace(S.orders, "D2", "00123,3,2|".repeat(1 + extraLines));
+  replace(S.orders, "C2", 6 * (1 + extraLines));
+  replace(S.orders, "N4", 3060006 + 6 * (extraOrders + extraLines));
+  replace(S.orders, "I36", 3 * (1 + extraOrders + extraLines));
+  replace(S.orders, "J36", 6 * (1 + extraOrders + extraLines));
+  replace(S.receipts, "F4", 5 + 3 * (extraOrders + extraLines));
+  replace(S.stock, "E4", 5 + 3 * (extraOrders + extraLines));
+  replace(S.stock, "F4", 3 * (1 + extraOrders + extraLines));
   const workbook = {
       sha256: "b".repeat(64),
       cells,

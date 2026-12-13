@@ -9,6 +9,7 @@ import { formatDecimal, parseDecimal, QUANTITY_PRICE, SUBTOTAL } from "../decima
 import { normalizeSearchName } from "../pricing";
 import { applyRevenueChange } from "../revenue";
 import { applyStockDelta } from "../stock";
+import { withProjectionBatch } from "../projection-batch";
 import {
   authorizeErpJob,
   commitOperation,
@@ -493,7 +494,42 @@ export async function publishBatch(
         a.kind.localeCompare(b.kind) ||
         a.value.businessId.localeCompare(b.value.businessId),
     );
+    const prepared = [];
     for (const document of documents) {
+      const targetId = document.value.businessId,
+        dataRevision = nextRevision();
+      const operationId = await commitOperation(c, {
+        action: "imports.document",
+        targetId,
+        targetType: document.kind === "sale" ? 0 : 1,
+        actorId,
+        key: `import:${digest([payloadHash, targetId])}`,
+        payloadHash: digest(document.value),
+        fromRevision: 0,
+        toRevision: 1,
+        result: { documentId: targetId, dataRevision },
+      });
+      prepared.push({ document, dataRevision, operationId });
+    }
+    const childOperations = new Map(
+      (
+        await readMany(
+          c,
+          "erp_operations",
+          "public_id",
+          prepared.map((p) => p.operationId),
+        )
+      ).map((row) => [String(row.public_id), row]),
+    );
+    const projections: {
+      operationId: Id;
+      effects: Map<InternalId, bigint>;
+      opId: string;
+      sale: boolean;
+      version: InternalId;
+      childIdentity: { action: string; targetId: BusinessId; targetType: 0 | 1 };
+    }[] = [];
+    for (const { document, dataRevision, operationId } of prepared) {
       const sale = document.kind === "sale",
         source = document.value,
         targetId = source.businessId,
@@ -503,20 +539,8 @@ export async function publishBatch(
           targetId,
           targetType: sale ? (0 as const) : (1 as const),
         },
-        dataRevision = nextRevision(),
-        operationId = await commitOperation(c, {
-          ...childIdentity,
-          actorId,
-          key: `import:${digest([payloadHash, targetId])}`,
-          payloadHash: digest(source),
-          fromRevision: 0,
-          toRevision: 1,
-          result: { documentId: targetId, dataRevision },
-        }),
-        [[op]] = await c.execute<RowDataPacket[]>(
-          "SELECT id FROM erp_operations WHERE public_id=?",
-          [operationId],
-        );
+        op = childOperations.get(operationId);
+      if (!op || op.actor_identity !== actorId) throw conflict();
       const header = await insert(c, sale ? "sales_orders" : "stock_receipts", {
         public_id: targetId,
         business_identity: targetId,
@@ -641,18 +665,7 @@ export async function publishBatch(
         `UPDATE erp_operations SET ${sale ? "order_id" : "receipt_id"}=?,${sale ? "to_order_version_id" : "to_receipt_version_id"}=?,data_revision=?,reason=? WHERE id=?`,
         [header, version, dataRevision, reason, op.id],
       );
-      await applyStockDelta(
-        c,
-        operationId,
-        [...effects]
-          .filter(([, q]) => q !== 0n)
-          .map(([salesItemId, q]) => ({ salesItemId, qty: formatDecimal(q, 4) })),
-      );
-      await c.execute(
-        "UPDATE stock_movements SET source='import',import_subtype=? WHERE operation_id=?",
-        [sale ? 0 : 1, op.id],
-      );
-      await applyRevenueChange(c, { operationId, oldVersionId: null, newVersionId: version });
+      projections.push({ operationId, effects, opId: op.id, sale, version, childIdentity });
       await c.execute(
         `UPDATE ${sale ? "sales_orders" : "stock_receipts"} SET current_version_id=?,revision=1 WHERE id=?`,
         [version, header],
@@ -661,14 +674,34 @@ export async function publishBatch(
         `UPDATE legacy_mappings SET ${sale ? "order_id" : "receipt_id"}=? WHERE id=?`,
         [header, byBusiness.get(targetId)!.id],
       );
-      await writeErpAudit(c, {
-        ...childIdentity,
-        actorId,
-        operationId,
-        fromRevision: 0,
-        toRevision: 1,
-      });
     }
+    await withProjectionBatch(
+      c,
+      projections.map((p) => p.operationId),
+      async () => {
+        for (const { operationId, effects, opId, sale, version, childIdentity } of projections) {
+          await applyStockDelta(
+            c,
+            operationId,
+            [...effects]
+              .filter(([, q]) => q !== 0n)
+              .map(([salesItemId, q]) => ({ salesItemId, qty: formatDecimal(q, 4) })),
+          );
+          await c.execute(
+            "UPDATE stock_movements SET source='import',import_subtype=? WHERE operation_id=?",
+            [sale ? 0 : 1, opId],
+          );
+          await applyRevenueChange(c, { operationId, oldVersionId: null, newVersionId: version });
+          await writeErpAudit(c, {
+            ...childIdentity,
+            actorId,
+            operationId,
+            fromRevision: 0,
+            toRevision: 1,
+          });
+        }
+      },
+    );
     const dataRevision = nextRevision(),
       { permissions: required } = await requireErpTransaction(c),
       result: Replay = { batchId: frozen.batchId, dataRevision, permissions: required },

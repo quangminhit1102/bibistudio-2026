@@ -10,6 +10,7 @@ import { assertPermission } from "../authorization/permissions";
 import { observeDatabase } from "../db/pool";
 import { ApiError } from "../http/errors";
 import { assertErpReady } from "../content/capability";
+import { projectionRows } from "./projection-batch";
 import type { BusinessId, EngineContext, Id } from "./contracts";
 
 declare const authorizedTransaction: unique symbol;
@@ -370,18 +371,16 @@ export async function writeErpAudit(
   )
     throw new ApiError(400, "INVALID_OPERATION", "Phiên bản thao tác không hợp lệ");
   const complete = beginErpAudit(c, input);
-  const [rows] = await c.execute<RowDataPacket[]>(
-    "SELECT actor_identity,target_identity,action,CAST(from_revision AS CHAR) from_revision,CAST(to_revision AS CHAR) to_revision FROM erp_operations WHERE public_id=? AND state=1",
-    [input.operationId],
-  );
+  const rows = await projectionRows(c, "erp_operations", input.operationId);
   const row = rows[0];
   if (
     !row ||
+    String(row.state) !== "1" ||
     row.actor_identity !== input.actorId ||
     row.target_identity !== input.targetId ||
     row.action !== input.action ||
-    row.from_revision !== String(input.fromRevision) ||
-    row.to_revision !== String(input.toRevision)
+    String(row.from_revision) !== String(input.fromRevision) ||
+    String(row.to_revision) !== String(input.toRevision)
   )
     throw new ApiError(409, "OPERATION_AUDIT_CONFLICT", "Nhật ký không khớp thao tác");
   await writeAudit(c, {

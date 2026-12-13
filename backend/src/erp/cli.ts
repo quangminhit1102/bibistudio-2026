@@ -121,7 +121,7 @@ async function receiptDirectory(directory: string) {
   if (((await lstat(target)).mode & 0o077) !== 0) throw invalid();
   return target;
 }
-async function writeReceipt(directory: string, receipt: Record<string, unknown>) {
+async function reserveReceipt(directory: string) {
   const path = resolve(await receiptDirectory(directory), randomUUID() + ".json"),
     file = await open(
       path,
@@ -129,7 +129,18 @@ async function writeReceipt(directory: string, receipt: Record<string, unknown>)
       0o600,
     );
   try {
+    await file.chmod(0o600);
+    return { path, file };
+  } catch (error) {
+    await file.close();
+    throw error;
+  }
+}
+type ReceiptReservation = Awaited<ReturnType<typeof reserveReceipt>>;
+async function writeReceipt({ path, file }: ReceiptReservation, receipt: Record<string, unknown>) {
+  try {
     await file.writeFile(JSON.stringify({ version: 1, ...receipt }) + "\n");
+    await file.sync();
   } finally {
     await file.close();
   }
@@ -163,7 +174,9 @@ function baseline(workbook: Workbook) {
       reportOnlyAmount = 0n;
     const names = new Set<string>(),
       keys = new Set<string>();
-    for (let row = 4; text(row, 7) && text(row, 7) !== "Tổng cộng"; row++) {
+    let customerEnd = 4;
+    for (; text(customerEnd, 7) && text(customerEnd, 7) !== "Tổng cộng"; customerEnd++) {
+      const row = customerEnd;
       if (names.has(text(row, 7))) throw invalid();
       names.add(text(row, 7));
       for (let column = 8; column <= 19; column++) {
@@ -171,7 +184,13 @@ function baseline(workbook: Workbook) {
         customerCells++;
       }
     }
-    for (let row = 36; text(row, 7); row++) {
+    for (const row of index.rows(sheet, customerEnd, 19).filter((r) => r < 35)) {
+      if (text(row, 7) === "Tổng cộng") break;
+      if (Array.from({ length: 13 }, (_, i) => text(row, i + 7)).some(Boolean)) throw invalid();
+    }
+    let productEnd = 36;
+    for (; text(productEnd, 7); productEnd++) {
+      const row = productEnd;
       const key = text(row, 7);
       if (keys.has(key)) throw invalid();
       keys.add(key);
@@ -184,6 +203,8 @@ function baseline(workbook: Workbook) {
         reportOnlyAmount += amount;
       }
     }
+    for (const row of index.rows(sheet, productEnd, 10))
+      if ([7, 8, 9, 10].some((column) => !!text(row, column))) throw invalid();
     if (!customerCells || !productKeys) throw invalid();
     return {
       available: true,
@@ -205,12 +226,24 @@ export async function runErpCommand(
   args: string[],
   dependencies: Dependencies,
 ): Promise<{ exitCode: number; receiptPath: string | null }> {
+  let reservation: ReceiptReservation;
+  try {
+    reservation = await reserveReceipt(dependencies.outputDirectory);
+  } catch {
+    return { exitCode: 1, receiptPath: null };
+  }
+  return executeCommand(args, dependencies, reservation);
+}
+async function executeCommand(
+  args: string[],
+  dependencies: Dependencies,
+  reservation: ReceiptReservation,
+): Promise<{ exitCode: number; receiptPath: string | null }> {
   let receipt: Record<string, unknown>,
     exitCode = 0;
   try {
     const { command, options } = argumentsFor(args),
       { ctx, actor } = dependencies;
-    await receiptDirectory(dependencies.outputDirectory);
     if (command === "preview") {
       if (!options.file || !isAbsolute(options.file)) throw invalid();
       const extension = extname(options.file);
@@ -344,7 +377,7 @@ export async function runErpCommand(
     receipt = { ok: false, error: { code: "ERP_OPERATOR_REJECTED" } };
   }
   try {
-    return { exitCode, receiptPath: await writeReceipt(dependencies.outputDirectory, receipt) };
+    return { exitCode, receiptPath: await writeReceipt(reservation, receipt) };
   } catch {
     return { exitCode: 1, receiptPath: null };
   }
@@ -352,11 +385,13 @@ export async function runErpCommand(
 async function main() {
   const args = process.argv.slice(2),
     outputDirectory = resolve(".superpowers/erp-p1/operator-receipts");
-  let result: { exitCode: number; receiptPath: string | null };
+  let result: { exitCode: number; receiptPath: string | null } | undefined,
+    reservation: ReceiptReservation | undefined;
   try {
+    reservation = await reserveReceipt(outputDirectory);
     const { command, options } = argumentsFor(args);
     if (command === "preview")
-      result = await runErpCommand(args, { ctx: null, actor: null, outputDirectory });
+      result = await executeCommand(args, { ctx: null, actor: null, outputDirectory }, reservation);
     else {
       if (process.env.NODE_ENV === "production") throw invalid();
       const env = readPrivateEnvironment(process.env.BIBI_PRIVATE_ENV_FILE),
@@ -369,28 +404,35 @@ async function main() {
           options["session-file"],
           createAuthService({ pool, clock: systemClock, config: readAuthConfig(env) }),
         );
-        result = await runErpCommand(args, {
-          ctx: {
-            pool,
-            clock: systemClock,
-            dbConfig,
-            contentCapability: {
-              requiredMin: 9,
-              compatibleMax: 9,
-              migrateTarget: 9,
-              erpWrites: true,
+        result = await executeCommand(
+          args,
+          {
+            ctx: {
+              pool,
+              clock: systemClock,
+              dbConfig,
+              contentCapability: {
+                requiredMin: 9,
+                compatibleMax: 9,
+                migrateTarget: 9,
+                erpWrites: true,
+              },
             },
+            actor,
+            outputDirectory,
           },
-          actor,
-          outputDirectory,
-        });
+          reservation,
+        );
       } finally {
         await pool.end();
       }
     }
   } catch {
-    result = await runErpCommand([], { ctx: null, actor: null, outputDirectory });
+    result ??= reservation
+      ? await executeCommand([], { ctx: null, actor: null, outputDirectory }, reservation)
+      : { exitCode: 1, receiptPath: null };
   }
+  result ??= { exitCode: 1, receiptPath: null };
   console.log(
     JSON.stringify({
       ...result,

@@ -3,6 +3,43 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { createContentService } from "../dist/content/service.js";
+for (const action of ["edit", "archive"])
+  test(`mixed-case imported customer UUID cannot bypass managed ${action}`, async (t) => {
+    const f = await createErpFixture(t);
+    f.ids.customer = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    await f.seed("masters");
+    const s = createContentService(f.pool, f.clock),
+      id = f.ids.customer.toUpperCase();
+    await f.pool.execute("UPDATE customers SET code_provenance='excel_import' WHERE id=?", [id]);
+    if (action === "edit") {
+      await assert.rejects(s.updateCustomer(id, { notes: "must not change" }, 1, f.actor), {
+        status: 409,
+      });
+      await assert.rejects(
+        s.importCustomers(
+          {
+            dryRun: false,
+            rows: [
+              {
+                row: 1,
+                action: "update",
+                targetId: id,
+                revision: 1,
+                fields: { notes: "must not change" },
+              },
+            ],
+          },
+          f.actor,
+        ),
+        { status: 400 },
+      );
+      assert.equal(await f.scalar("SELECT revision FROM customers WHERE id=?", [id]), "1");
+    } else {
+      await s.deleteCustomer(id, 1, f.actor);
+      assert.equal(await f.scalar("SELECT COUNT(*) FROM customers WHERE id=?", [id]), "1");
+      assert.equal(await f.scalar("SELECT active FROM customers WHERE id=?", [id]), "0");
+    }
+  });
 test("legacy customer import prefetches managed targets once for validation and writes", async (t) => {
   const f = await createErpFixture(t),
     s = createContentService(f.pool, f.clock),
