@@ -1,0 +1,632 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID, createHash } from "node:crypto";
+import { createErpFixture } from "./helpers/erp.mjs";
+import { mapWorkbook } from "../dist/erp/import/mapping.js";
+import { preflightWorkbook } from "../dist/erp/import/preflight.js";
+import { identityCandidates } from "../dist/erp/import/identity.js";
+import { stageWorkbook } from "../dist/erp/import/staging.js";
+import { withErpWrite } from "../dist/erp/transaction.js";
+import { rebuildErp } from "../dist/erp/rebuild.js";
+import { applyTransition, transitionPayloadHash } from "../dist/erp/transitions.js";
+import {
+  reconcileBatch,
+  verifyReconcileReceipt,
+  verifyReconcileReceiptInTransaction,
+} from "../dist/erp/import/reconcile.js";
+const S = {
+  customers: "Khách Hàng",
+  skus: "SP",
+  orders: "Lịch Sử Đơn Hàng",
+  receipts: "Nhập Kho",
+  stock: "Tồn Kho",
+};
+function sourceFixture({
+  reportYear = 2026,
+  future = false,
+  hidden = false,
+  stockMismatch = false,
+  badBaseline = false,
+  overridePrice,
+} = {}) {
+  const cells = [],
+    skus = new Map(),
+    customers = new Map(),
+    zero = new Set([25, 42, 43]);
+  const approval = {
+    mappingVersion: "approved-v1",
+    approvedBy: "Minh/Q7",
+    customerRows: {},
+    businessRows: {},
+    reportOnlyCodes: ["a11", "8938565196437"],
+    skuAliases: {},
+    exceptions: {},
+  };
+  const put = (sheet, row, column, value, type = "inlineStr") => {
+    let letters = "";
+    for (let c = column; c; c = Math.floor((c - 1) / 26))
+      letters = String.fromCharCode(65 + ((c - 1) % 26)) + letters;
+    cells.push({
+      sheet,
+      address: letters + row,
+      type,
+      value,
+      formula: null,
+      rawPartHash: "a".repeat(64),
+    });
+  };
+  for (let i = 1; i <= 23; i++) {
+    const id = randomUUID(),
+      name = "Customer" + String(i).padStart(2, "0");
+    customers.set(i, { id, name });
+    approval.customerRows[`${S.customers}!${i + 1}`] = id;
+    ["1", "C" + i, name, "Address", "Không"].forEach((v, c) => put(S.customers, i + 1, c + 1, v));
+  }
+  for (let i = 1; i <= 67; i++) {
+    const id = randomUUID();
+    skus.set(i, id);
+    approval.businessRows[`SP!${i + 1}`] = id;
+    ["1", "SKU" + i, "K" + i, "cái", "1000"].forEach((v, c) =>
+      put(S.skus, i + 1, c + 1, v, c === 4 ? "n" : "inlineStr"),
+    );
+  }
+  const orders = [
+    { row: 2, info: "", amount: "899123000" },
+    { row: 12, info: "K1,100,17000|", amount: "1500000" },
+    { row: 16, info: "K3,1,2700000|", amount: "6700000" },
+    { row: 25, info: "a11,300,2200|", amount: "660000" },
+    { row: 78, info: "8938565196437,200,12000|", amount: "2400000" },
+  ];
+  let row = 3,
+    customer = 2;
+  for (let sku = 4; sku <= 67; sku++) {
+    if (zero.has(sku)) continue;
+    while (orders.some((o) => o.row === row)) row++;
+    orders.push({ row: row++, info: `K${sku},1,0|`, amount: "0", customer: (customer++ % 22) + 2 });
+  }
+  for (row = 2; orders.length < 151; row++)
+    if (!orders.some((o) => o.row === row))
+      orders.push({
+        row,
+        info: "K1,1,0|".repeat(row === 88 ? 32 : 1),
+        amount: "0",
+        customer: (row % 22) + 2,
+      });
+  let other = 0n;
+  for (const o of orders)
+    for (const token of o.info.split("|").filter(Boolean)) {
+      const [k, q] = token.split(",");
+      if (k === "K1") other += BigInt(q);
+    }
+  orders[0].info =
+    `K1,${72150n - other},0|K2,1,899123000|` +
+    ["AliasA", "AliasB", "AliasC", "AliasD"].map((k) => `${k},1,0|`).join("");
+  for (const o of orders) {
+    o.visible = !(hidden && o.row === 3);
+    o.year = future && o.row === 2 ? 2027 : 2026;
+    const name = customers.get(o.customer ?? 1).name;
+    [`${o.year}-07-01T00:00:00`, name, o.amount, o.info, o.visible ? "1" : "0"].forEach((v, c) =>
+      put(S.orders, o.row, c + 1, v, c === 0 ? "d" : c === 2 ? "n" : c === 4 ? "b" : "inlineStr"),
+    );
+    approval.businessRows[`${S.orders}!${o.row}`] = randomUUID();
+    for (let i = 1; i < o.info.split("|").length; i++)
+      approval.businessRows[`${S.orders}!${o.row}:4:${i}`] = randomUUID();
+  }
+  for (let sku = 1; sku <= 67; sku++) {
+    const r = sku + 3,
+      qty = zero.has(sku) ? "0" : sku === 1 ? "72154" : "1";
+    ["1", "2026-08-24T08:00:00", "K" + sku, "SKU" + sku, "cái", qty].forEach((v, c) =>
+      put(S.receipts, r, c + 1, v, c === 1 ? "d" : c === 5 ? "n" : "inlineStr"),
+    );
+    approval.businessRows[`${S.receipts}!${r}`] = randomUUID();
+    approval.businessRows[`${S.receipts}!${r}:6`] = randomUUID();
+    const sold = hidden && sku === 4 ? "0" : qty;
+    put(S.stock, r, 2, "K" + sku);
+    put(S.stock, r, 3, "SKU" + sku);
+    put(S.stock, r, 5, qty, "n");
+    put(S.stock, r, 6, sold, "n");
+    put(
+      S.stock,
+      r,
+      7,
+      stockMismatch && [4, 5].includes(sku)
+        ? sku === 4
+          ? "1"
+          : "-1"
+        : hidden && sku === 4
+          ? "1"
+          : "0",
+      "n",
+    );
+  }
+  const fp = (sheet, r, width, col = null, ordinal = null) => {
+    const fields = Array.from({ length: width }, (_, i) => {
+      const c = cells.find(
+        (c) => c.sheet === sheet && c.address === String.fromCharCode(65 + i) + r,
+      );
+      return { value: c?.value ?? null, type: c?.type ?? null };
+    });
+    return createHash("sha256")
+      .update(
+        JSON.stringify([
+          "source_decision_v2",
+          sheet,
+          r,
+          col,
+          ordinal,
+          fields,
+          false,
+          new Date(fields[sheet === S.orders ? 0 : 1].value + "+07:00").toISOString(),
+        ]),
+      )
+      .digest("hex");
+  };
+  for (const r of [12, 16, 25, 78])
+    approval.exceptions[`${S.orders}!${r}`] = {
+      fingerprint: fp(S.orders, r, 5),
+      reference: "Minh/Q7",
+    };
+  for (let n = 3; n <= 6; n++)
+    approval.skuAliases[`${S.orders}!2:4:${n}`] = {
+      businessId: skus.get(1),
+      fingerprint: fp(S.orders, 2, 5, 4, n),
+    };
+  for (const sku of zero) {
+    const r = sku + 3;
+    approval.exceptions[`${S.receipts}!${r}`] = {
+      fingerprint: fp(S.receipts, r, 6),
+      reference: "Minh/Q7",
+    };
+  }
+  put(S.orders, 2, 7, `DOANH THU THEO KHÁCH HÀNG - ${reportYear}`);
+  put(S.orders, 3, 7, "Khách hàng");
+  for (let m = 1; m <= 12; m++) put(S.orders, 3, 7 + m, "T" + m);
+  for (let c = 1; c <= 23; c++) {
+    put(S.orders, c + 3, 7, customers.get(c).name);
+    for (let m = 1; m <= 12; m++)
+      put(
+        S.orders,
+        c + 3,
+        7 + m,
+        c === 1 && m === 7 && reportYear === 2026 ? (future ? "11260000" : "910383000") : "0",
+        "n",
+      );
+  }
+  put(S.orders, 27, 7, "Tổng cộng");
+  put(S.orders, 35, 7, "Mã sản phẩm");
+  const cache = [];
+  for (let sku = 1; sku <= 67; sku++) {
+    if (zero.has(sku)) continue;
+    cache.push({
+      key: "K" + sku,
+      name: "SKU" + sku,
+      qty: sku === 1 ? "72150" : hidden && sku === 4 ? "0" : "1",
+      amount: sku === 1 ? "1700000" : sku === 2 ? "899123000" : sku === 3 ? "2700000" : "0",
+    });
+  }
+  for (const key of ["AliasA", "AliasB", "AliasC", "AliasD"])
+    cache.push({ key, name: "SKU1", qty: "1", amount: "0" });
+  cache.push(
+    { key: "a11", name: "a11", qty: "300", amount: "660000" },
+    { key: "8938565196437", name: "8938565196437", qty: "200", amount: "2400000" },
+  );
+  for (const [i, c] of cache.entries()) {
+    let qty = c.qty,
+      amount = c.amount;
+    if (reportYear !== 2026) {
+      qty = "0";
+      amount = "0";
+    } else if (future) {
+      if (c.key === "K1") qty = String(BigInt(qty) - BigInt(orders[0].info.split(",")[1]));
+      if (c.key === "K2" || c.key.startsWith("Alias")) {
+        qty = "0";
+        amount = "0";
+      }
+    }
+    [c.key, c.name, qty, badBaseline && i === 0 ? String(BigInt(amount) + 1n) : amount].forEach(
+      (v, col) => put(S.orders, i + 36, col + 7, v, col >= 2 ? "n" : "inlineStr"),
+    );
+  }
+  if (overridePrice !== undefined) {
+    put(S.skus, 1, 6, customers.get(1).name);
+    put(S.skus, 2, 6, overridePrice, "n");
+  }
+  const workbook = {
+      sha256: "b".repeat(64),
+      cells,
+      rawParts: new Map(),
+      date1904: false,
+      externalRelationships: [],
+    },
+    mapped = mapWorkbook(workbook, approval);
+  assert.deepEqual(mapped.issues, []);
+  const manifest = {
+    datasetId: randomUUID(),
+    sourceSha256: workbook.sha256,
+    sourceVersion: "approved-v1",
+    mappingVersion: approval.mappingVersion,
+    importerVersion: "test-i1",
+    approvalRef: "Minh/approved-manifest",
+    rows: identityCandidates(mapped).map((r) => ({
+      ...r,
+      businessId: r.businessId ?? randomUUID(),
+    })),
+  };
+  return { workbook, mapped, manifest, approval, preflight: preflightWorkbook(workbook) };
+}
+async function staged(t, options) {
+  const f = await createErpFixture(t),
+    input = sourceFixture(options),
+    batch = await stageWorkbook(f, f.actor, input);
+  return {
+    f,
+    input,
+    batch,
+    run: () => reconcileBatch(f, f.actor, { batchId: batch.batchId, manifest: input.manifest }),
+  };
+}
+test("accepted Excel exceptions reconcile both money bases and ending stock only", async (t) => {
+  const { f, run, batch } = await staged(t),
+    before = await f.counts(),
+    r = await run();
+  assert.equal(r.ok, true);
+  assert.equal(r.customerSubtotal, "910383000");
+  assert.equal(r.productSubtotal, "906583000");
+  assert.equal(r.discrepancy, "3800000");
+  assert.equal(r.reportOnlyQty, "500");
+  assert.equal(r.reportOnlyAmount, "3060000");
+  assert.equal(r.revenueQty, "72717");
+  assert.equal(r.stockSoldQty, "72217");
+  assert.equal(r.endingOnly, true);
+  assert.deepEqual(r.stockMismatches, []);
+  assert.deepEqual(r.pending, []);
+  assert.equal(r.customerMonthCellsCompared, 276);
+  assert.equal(r.productKeysCompared, 70);
+  assert.equal(r.skuRowsCompared, 67);
+  assert.equal(r.nativeSimulation.subtotal, "72217000");
+  assert.equal(r.dataRevision, "0");
+  assert.equal(
+    (await verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash)).receiptHash,
+    r.receiptHash,
+  );
+  assert.equal((await run()).receiptHash, r.receiptHash);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM reconciliation_runs"), "1");
+  assert.equal(
+    await f.scalar("SELECT COUNT(*) FROM reconciliation_exceptions WHERE resolution=1"),
+    "7",
+  );
+  for (const table of [
+    "sales_orders",
+    "stock_receipts",
+    "stock_movements",
+    "erp_operations",
+    "erp_stock_balances",
+  ])
+    assert.equal((await f.counts())[table], before[table]);
+});
+test("tampered cached product baseline fails without forcing customer and product totals equal", async (t) => {
+  const { f, run, batch } = await staged(t, { badBaseline: true }),
+    r = await run();
+  assert.equal(r.ok, false);
+  assert.equal(r.customerSubtotal, "910383000");
+  assert.equal(r.productSubtotal, "906583000");
+  assert.ok(r.pending.some((p) => p.startsWith("PRODUCT_BASELINE")));
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+});
+test("offsetting SKU errors cannot pass merely because total ending stock is zero", async (t) => {
+  const { run } = await staged(t, { stockMismatch: true }),
+    r = await run();
+  assert.equal(r.ok, false);
+  assert.equal(r.stockMismatches.length, 2);
+});
+test("hidden source orders are excluded in visible scope but retained in all scope", async (t) => {
+  const { run } = await staged(t, { hidden: true }),
+    r = await run();
+  assert.equal(r.ok, true);
+  assert.equal(r.scopes.visible.revenueQty, "72716");
+  assert.equal(r.scopes.all.revenueQty, "72717");
+  assert.equal(r.scopes.visible.stockSoldQty, "72216");
+  assert.equal(r.scopes.all.stockSoldQty, "72217");
+});
+test("two-year report scope does not mix other-year money into the frozen report year", async (t) => {
+  const { run } = await staged(t, { future: true }),
+    r = await run();
+  assert.equal(r.ok, true);
+  assert.equal(r.customerSubtotal, "11260000");
+  assert.equal(r.productSubtotal, "7460000");
+  assert.equal(r.customerMonthCellsCompared, 276);
+});
+test("empty report year certifies zero money in both scopes without inventing dated stock history", async (t) => {
+  const { run } = await staged(t, { reportYear: 2028 }),
+    r = await run();
+  assert.equal(r.ok, true);
+  assert.equal(r.customerSubtotal, "0");
+  assert.equal(r.productSubtotal, "0");
+  assert.equal(r.scopes.all.customerSubtotal, "0");
+  assert.equal(r.revenueQty, "0");
+  assert.equal(r.endingOnly, true);
+});
+test("receipt verification rejects stale revision, changed manifest, evidence and scalar corruption", async (t) => {
+  const { f, run, batch, input } = await staged(t),
+    r = await run();
+  await f.pool.execute("UPDATE erp_aggregate_control SET data_revision=1 WHERE id=1");
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+  await f.pool.execute("UPDATE erp_aggregate_control SET data_revision=0 WHERE id=1");
+  const changed = structuredClone(input.manifest);
+  changed.approvalRef = "changed approval";
+  await assert.rejects(reconcileBatch(f, f.actor, { batchId: batch.batchId, manifest: changed }), {
+    status: 409,
+  });
+  await f.pool.execute(
+    "UPDATE reconciliation_runs SET customer_subtotal=customer_subtotal+1 WHERE receipt_hash=?",
+    [r.receiptHash],
+  );
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+  await f.pool.execute(
+    "UPDATE reconciliation_runs SET customer_subtotal=customer_subtotal-1 WHERE receipt_hash=?",
+    [r.receiptHash],
+  );
+  await f.pool.execute("UPDATE reconciliation_exceptions SET decision_version=2");
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+  await f.pool.execute("UPDATE reconciliation_exceptions SET decision_version=1");
+  await f.pool.execute(
+    "UPDATE reconciliation_runs SET evidence=JSON_SET(evidence,'$.baselineVersion','forged') WHERE receipt_hash=?",
+    [r.receiptHash],
+  );
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+});
+test("source or baseline tampering after staging cannot mint a fresh reconciliation certificate", async (t) => {
+  const { f, run, batch } = await staged(t),
+    r = await run();
+  await f.pool.execute(
+    "UPDATE import_rows SET payload=JSON_SET(payload,'$.value','-1') WHERE sheet=? AND column_ref='J' AND row_no=36 AND kind=7",
+    [S.orders],
+  );
+  await assert.rejects(run(), { status: 409 });
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+});
+test("private receipts require current actor ownership and reject unbranded publisher connections", async (t) => {
+  const { f, run, batch } = await staged(t),
+    r = await run();
+  await assert.rejects(verifyReconcileReceiptInTransaction(f.pool, batch.batchId, r.receiptHash), {
+    status: 403,
+  });
+  const verified = await withErpWrite(f, f.actor, "imports.commit", (c) =>
+    verifyReconcileReceiptInTransaction(c, batch.batchId, r.receiptHash),
+  );
+  assert.equal(verified.receiptHash, r.receiptHash);
+  await f.pool.execute("UPDATE import_batches SET owner_id=NULL");
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 403,
+  });
+  await f.pool.execute("UPDATE import_batches SET owner_id=?", [f.actor.principal.id]);
+  await f.pool.execute("UPDATE refresh_token_sessions SET revoked_at=? WHERE id=?", [
+    f.clock.now(),
+    f.actor.sid,
+  ]);
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 401,
+  });
+});
+
+test("active read-model corruption invalidates a receipt even without a revision bump", async (t) => {
+  const { f, run, batch } = await staged(t),
+    r = await run();
+  await f.seed("masters");
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+  const mismatch = await run();
+  assert.equal(mismatch.ok, false);
+  assert.ok(mismatch.pending.some((p) => p.startsWith("LIVE_STOCK")));
+});
+test("clean shadow rebuild at the same pinned revision retains identical receipt results", async (t) => {
+  const { f, run, batch } = await staged(t),
+    r = await run();
+  const rebuilt = await rebuildErp(f, f.actor, {
+    chunkSize: 200,
+    cancelled: () => false,
+    activate: true,
+  });
+  assert.equal(rebuilt.mismatches, 0);
+  assert.equal((await run()).receiptHash, r.receiptHash);
+  assert.equal(
+    (await verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash)).receiptHash,
+    r.receiptHash,
+  );
+});
+test("negative quantity input cannot be staged or certified as an accepted Excel exception", async (t) => {
+  const f = await createErpFixture(t),
+    input = sourceFixture();
+  input.workbook.cells.find((c) => c.sheet === S.orders && c.address === "D3").value = "K4,-1,0|";
+  await assert.rejects(stageWorkbook(f, f.actor, input), { status: 400 });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM reconciliation_runs"), "0");
+});
+test("published state without its atomic publication boundary cannot be certified", async (t) => {
+  const { f, run } = await staged(t);
+  await f.pool.execute("UPDATE import_batches SET state=2");
+  assert.equal((await run()).ok, false);
+});
+
+test("Q2 positive override and sparse reset simulation never reprice the historical baseline", async (t) => {
+  for (const [overridePrice, expected] of [
+    ["0", "72217000"],
+    ["5", "539190"],
+  ])
+    await t.test(overridePrice, async (t) => {
+      const { run } = await staged(t, { overridePrice }),
+        r = await run();
+      assert.equal(r.ok, true);
+      assert.equal(r.nativeSimulation.subtotal, expected);
+      assert.equal(r.customerSubtotal, "910383000");
+      assert.equal(r.productSubtotal, "906583000");
+    });
+});
+
+test("fixture-only published master projection recertifies after rebuild and rejects a changed canonical default", async (t) => {
+  const f = await createErpFixture(t),
+    input = sourceFixture(),
+    w = input.workbook;
+  w.cells = w.cells.filter((c) => {
+    const row = Number(c.address.match(/\d+/)[0]),
+      col = c.address.replace(/\d+/, "");
+    if (c.sheet === S.skus || c.sheet === S.customers) return row === 2;
+    if (c.sheet === S.receipts) return false;
+    if (c.sheet === S.stock) return row === 4;
+    if (c.sheet === S.orders) return !(col <= "E" || (row >= 5 && row <= 26) || row >= 36);
+    return true;
+  });
+  w.cells.push({
+    sheet: S.receipts,
+    address: "C3",
+    type: "inlineStr",
+    value: "Barcode",
+    formula: null,
+    rawPartHash: "a".repeat(64),
+  });
+  for (const c of w.cells)
+    if (
+      (c.sheet === S.stock && ["E4", "F4", "G4"].includes(c.address)) ||
+      (c.sheet === S.orders &&
+        Number(c.address.match(/\d+/)[0]) === 4 &&
+        c.address.replace(/\d+/, "") !== "G")
+    )
+      c.value = "0";
+  input.mapped = mapWorkbook(w, input.approval);
+  assert.deepEqual(input.mapped.issues, []);
+  input.manifest.rows = identityCandidates(input.mapped);
+  input.preflight = preflightWorkbook(w);
+  const batch = await stageWorkbook(f, f.actor, input),
+    request = { batchId: batch.batchId, manifest: input.manifest },
+    before = await reconcileBatch(f, f.actor, request),
+    sku = input.mapped.skus[0],
+    customer = input.mapped.customers[0];
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,?,?,'individual',0,NOW(3),NOW(3))",
+    [customer.businessId, customer.code, customer.name],
+  );
+  await f.pool.execute(
+    "INSERT INTO sales_items(id,public_id,name,name_search,barcode,unit,default_price,active) VALUES(1,?,?,'sku1','K1','cái',1000,1)",
+    [sku.businessId, sku.name],
+  );
+  await f.pool.execute("UPDATE legacy_mappings SET customer_id=? WHERE entity_type=0", [
+    customer.businessId,
+  ]);
+  await f.pool.execute("UPDATE legacy_mappings SET sales_item_id=1 WHERE entity_type=1");
+  await f.pool.execute(
+    "INSERT INTO erp_operations(public_id,actor_identity,client_key,action,target_type,target_identity,payload_hash,state,from_revision,to_revision,data_revision,reason) VALUES(?,?,?,'fixture-only',4,?,?,1,0,0,0,'fixture-only')",
+    [randomUUID(), f.actor.principal.id, randomUUID(), batch.batchId, "a".repeat(64)],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_backup_receipts(public_id,receipt_hash,database_identity,schema_version,backup_sha256,assets_sha256,expires_at,evidence) VALUES(?,?,'fixture-only',9,?,?,DATE_ADD(NOW(3),INTERVAL 1 DAY),'{}')",
+    [randomUUID(), "a".repeat(64), "a".repeat(64), "a".repeat(64)],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_publications(public_id,batch_id,operation_id,reconciliation_run_id,backup_receipt_id,mapping_version,source_sha256,data_revision,approval) SELECT ?,b.id,o.id,r.id,k.id,b.mapping_version,b.file_sha256,0,'{}' FROM import_batches b CROSS JOIN erp_operations o CROSS JOIN reconciliation_runs r CROSS JOIN erp_backup_receipts k WHERE r.receipt_hash=?",
+    [randomUUID(), before.receiptHash],
+  );
+  const publicationId = await f.scalar("SELECT id FROM erp_publications");
+  await f.pool.execute(
+    "INSERT INTO erp_publication_entities(publication_id,dataset_id,business_id,source_version,mapping_version,mapping_id) SELECT ?,dataset_id,business_id,source_version,mapping_version,id FROM legacy_mappings",
+    [publicationId],
+  );
+  await f.pool.execute("UPDATE import_batches SET state=2");
+  await f.pool.execute("UPDATE erp_aggregate_control SET publication_id=? WHERE id=1", [
+    publicationId,
+  ]);
+  const r = await reconcileBatch(f, f.actor, request);
+  assert.equal(r.ok, true);
+  assert.equal(r.customerSubtotal, "0");
+  await rebuildErp(f, f.actor, { chunkSize: 200, cancelled: () => false, activate: true });
+  assert.equal((await reconcileBatch(f, f.actor, request)).receiptHash, r.receiptHash);
+  await f.pool.execute("UPDATE sales_items SET default_price=1001 WHERE id=1");
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+});
+
+test("zero-revenue customers still require their complete monthly comparison domain", async (t) => {
+  const f = await createErpFixture(t),
+    input = sourceFixture();
+  input.workbook.cells = input.workbook.cells.filter(
+    (c) => !(c.sheet === S.orders && c.address === "G26"),
+  );
+  const batch = await stageWorkbook(f, f.actor, input),
+    r = await reconcileBatch(f, f.actor, { batchId: batch.batchId, manifest: input.manifest });
+  assert.equal(r.ok, false);
+  assert.ok(r.pending.some((p) => p.startsWith("CUSTOMER_BASELINE_MISSING:")));
+});
+test("zero footprint rows do not change a pinned receipt after clean generation activation", async (t) => {
+  const { f, run } = await staged(t);
+  await f.seed("masters");
+  await f.pool.execute("UPDATE erp_stock_balances SET on_hand=0");
+  const r = await run();
+  assert.equal(r.ok, true);
+  await rebuildErp(f, f.actor, { chunkSize: 200, cancelled: () => false, activate: true });
+  assert.equal((await run()).receiptHash, r.receiptHash);
+});
+
+test("existing native ledger and monthly projections are checked independently without merging their money into Excel totals", async (t) => {
+  const { f, run, batch } = await staged(t);
+  await f.seed("masters");
+  await f.pool.execute("DELETE FROM erp_stock_balances");
+  const key = await f.scalar("SELECT id FROM erp_report_keys"),
+    next = {
+      customerId: f.ids.customer,
+      occurredAt: "2026-11-04T00:00:00Z",
+      visible: true,
+      status: "confirmed",
+      lines: [
+        { salesItemId: "1", qty: "2", unitPrice: "19", stockPolicy: "mapped", reportKeyId: key },
+      ],
+    };
+  for (const kind of ["receipt", "sale"]) {
+    const request = {
+        kind,
+        action: kind === "sale" ? "confirm" : "receipt_confirm",
+        key: randomUUID(),
+        documentId: randomUUID(),
+        expectedRevision: 0,
+        reason: "native fixture",
+      },
+      n = kind === "receipt" ? next : { ...next, lines: [{ ...next.lines[0], qty: "1" }] };
+    await applyTransition(
+      f,
+      f.actor,
+      { ...request, payloadHash: transitionPayloadHash(request, n) },
+      n,
+    );
+  }
+  const r = await run();
+  assert.equal(r.ok, true);
+  assert.equal(r.dataRevision, "2");
+  assert.equal(r.customerSubtotal, "910383000");
+  await rebuildErp(f, f.actor, { chunkSize: 200, cancelled: () => false, activate: true });
+  assert.equal((await run()).receiptHash, r.receiptHash);
+  await f.pool.execute(
+    "UPDATE erp_customer_month SET customer_subtotal=customer_subtotal+1 WHERE generation_id=(SELECT active_generation_id FROM erp_aggregate_control WHERE id=1)",
+  );
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+    status: 409,
+  });
+});
+
+test("manifest identities cannot disagree with the recomputed mapping identities", async (t) => {
+  const f = await createErpFixture(t),
+    input = sourceFixture();
+  input.manifest.rows.find((r) => r.kind === "customer").businessId = randomUUID();
+  await assert.rejects(stageWorkbook(f, f.actor, input), { status: 400 });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM reconciliation_runs"), "0");
+});

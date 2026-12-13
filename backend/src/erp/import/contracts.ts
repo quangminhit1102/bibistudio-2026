@@ -26,6 +26,35 @@ export type IdentityDiff = {
   ambiguous: SourceRef[];
 };
 
+export type ReconcileScope = {
+  customerSubtotal: string;
+  productSubtotal: string;
+  revenueQty: string;
+  stockSoldQty: string;
+  reportOnlyQty: string;
+  reportOnlyAmount: string;
+};
+export type ReconcileComparison = { key: string; expected: string; actual: string; source: string };
+export type ReconcileResult = ReconcileScope & {
+  ok: boolean;
+  discrepancy: string;
+  stockMismatches: BusinessId[];
+  pending: string[];
+  endingOnly: true;
+  receiptHash: string;
+  dataRevision: string;
+  customerMonthCellsCompared: number;
+  productKeysCompared: number;
+  skuRowsCompared: number;
+  scopes: { visible: ReconcileScope; all: ReconcileScope };
+  nativeSimulation: { subtotal: string; excludedReportOnlyQty: string; policy: "q2-positive-v1" };
+  comparisons: {
+    customerMonths: ReconcileComparison[];
+    products: ReconcileComparison[];
+    stock: ReconcileComparison[];
+  };
+};
+
 declare const legacyCustomerIdentity: unique symbol;
 export type LegacyCustomerId = string & { readonly [legacyCustomerIdentity]: true };
 export type SourceRef = {

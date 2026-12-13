@@ -1,0 +1,1167 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import type { AuthPrincipal } from "../../auth/service";
+import { writeAudit } from "../../audit/repository";
+import { ApiError } from "../../http/errors";
+import type { BusinessId, EngineContext } from "../contracts";
+import { parseDecimal, formatDecimal, QUANTITY_PRICE, SUBTOTAL } from "../decimal";
+import { withErpWrite, requireErpTransaction, authorizeErpJob } from "../transaction";
+import type {
+  IdentityManifest,
+  MappedWorkbook,
+  Cell as RawCell,
+  ReconcileResult,
+  ReconcileScope,
+  ReconcileComparison,
+  MappedSku,
+  MappedCustomer,
+  MappedPrice,
+  MappedOrder,
+  MappedReceipt,
+  MappedLine,
+  MappedReceiptLine,
+  Preflight,
+} from "./contracts";
+import { canonical, digest, identityKey, validateManifest } from "./identity";
+
+const BASELINE = "excel-cached-v1",
+  RECEIPT = "dual-baseline-v1";
+const SHEETS = { orders: "Lịch Sử Đơn Hàng", stock: "Tồn Kho", receipts: "Nhập Kho" };
+const kinds = [
+  "customer",
+  "sku",
+  "price",
+  "order",
+  "receipt",
+  "order_line",
+  "receipt_line",
+] as const;
+const quantitySpec = { precision: 38, scale: 4 };
+const fail = () =>
+  new ApiError(
+    409,
+    "RECONCILIATION_STALE",
+    "Đối soát đã thay đổi hoặc bằng chứng không còn hợp lệ",
+  );
+const forbidden = () => new ApiError(403, "FORBIDDEN", "Bạn không sở hữu dữ liệu nhập");
+function json<T = unknown>(value: unknown): T {
+  try {
+    return (typeof value === "string" ? JSON.parse(value) : value) as T;
+  } catch {
+    throw fail();
+  }
+}
+const money = (value: string) => parseDecimal(value, SUBTOTAL),
+  qty = (value: string) => parseDecimal(value, quantitySpec);
+const fm = (value: bigint) => formatDecimal(value, 8),
+  fq = (value: bigint) => formatDecimal(value, 4);
+type Payloads = {
+  0: MappedCustomer;
+  1: MappedSku;
+  2: MappedPrice;
+  3: MappedOrder;
+  4: MappedReceipt;
+  5: MappedLine & { parentBusinessId: BusinessId };
+  6: MappedReceiptLine & { parentBusinessId: BusinessId };
+};
+type Stored = {
+  [K in keyof Payloads]: {
+    id: string;
+    kind: K;
+    payload: Payloads[K];
+    identity: string;
+    fingerprint: string;
+    source: { sheet: string; row: number; column: number | null; tokenOrdinal: number | null };
+  };
+}[keyof Payloads];
+type Exception = {
+  sourceId: string;
+  kind: number;
+  expected: string | null;
+  actual: string | null;
+  reference: string | null;
+  evidence: unknown;
+};
+type Loaded = {
+  batch: RowDataPacket;
+  approval: {
+    payloadDigestVersion: string;
+    payloadHash: string;
+    mappingProvenance: MappedWorkbook["provenance"];
+    mappingApprovalHash: string;
+  };
+  preflight: Preflight;
+  records: Stored[];
+  cells: Map<string, RawCell>;
+  revision: string;
+  generation: string;
+  sourceDigest: string;
+};
+type ScopeTotals = {
+  customers: Map<string, bigint>;
+  products: Map<string, { qty: bigint; amount: bigint }>;
+  sold: Map<string, bigint>;
+  customerSubtotal: bigint;
+  productSubtotal: bigint;
+  revenueQty: bigint;
+  stockSoldQty: bigint;
+  reportOnlyQty: bigint;
+  reportOnlyAmount: bigint;
+};
+function fresh(): ScopeTotals {
+  return {
+    customers: new Map(),
+    products: new Map(),
+    sold: new Map(),
+    customerSubtotal: 0n,
+    productSubtotal: 0n,
+    revenueQty: 0n,
+    stockSoldQty: 0n,
+    reportOnlyQty: 0n,
+    reportOnlyAmount: 0n,
+  };
+}
+function columnNumber(value: string) {
+  let n = 0;
+  for (const c of value) n = n * 26 + c.charCodeAt(0) - 64;
+  return n;
+}
+function cellKey(sheet: string, row: number, column: string) {
+  return JSON.stringify([sheet, row, column]);
+}
+function sourceNeeded(cell: RawCell) {
+  const column = cell.address.replace(/\d+$/, "");
+  return (
+    (cell.sheet === SHEETS.orders && /^(?:[A-E]|[G-S])$/.test(column)) ||
+    (cell.sheet === SHEETS.stock && /^[B-G]$/.test(column)) ||
+    (cell.sheet === SHEETS.receipts && /^[B-F]$/.test(column))
+  );
+}
+async function load(
+  c: PoolConnection,
+  batchId: BusinessId,
+  manifest?: IdentityManifest,
+): Promise<Loaded> {
+  const auth = await requireErpTransaction(c);
+  if (!auth.permissions.some((p) => p === "imports.reconcile" || p === "imports.commit"))
+    throw forbidden();
+  const [[batch]] = await c.execute<RowDataPacket[]>(
+    "SELECT * FROM import_batches WHERE file_version_id=? FOR UPDATE",
+    [batchId],
+  );
+  if (!batch) throw fail();
+  if (batch.owner_id !== auth.actorId) throw forbidden();
+  if (batch.job_id) {
+    const [[job]] = await c.execute<RowDataPacket[]>("SELECT public_id FROM erp_jobs WHERE id=?", [
+      batch.job_id,
+    ]);
+    if (!job) throw forbidden();
+    await authorizeErpJob(c, job.public_id as BusinessId);
+  }
+  if (![1, 2].includes(Number(batch.state))) throw fail();
+  const approval = json<Loaded["approval"]>(batch.approval),
+    preflight = json<Preflight>(batch.preflight);
+  if (
+    !preflight?.ok ||
+    approval?.payloadDigestVersion !== "staged-json-v2" ||
+    approval.mappingProvenance?.sourceSha256 !== batch.file_sha256 ||
+    approval.mappingProvenance?.mappingVersion !== batch.mapping_version ||
+    !/^[a-f0-9]{64}$/.test(approval.mappingApprovalHash ?? "")
+  )
+    throw fail();
+  if (manifest) {
+    validateManifest(manifest);
+    const entries = manifest.rows.map((row) => ({
+      ...row,
+      businessId: row.businessId?.toLowerCase() ?? null,
+      source: { ...row.source },
+    }));
+    const normalized = {
+      ...manifest,
+      datasetId: manifest.datasetId.toLowerCase(),
+      rows: entries.sort((a, b) => (identityKey(a) < identityKey(b) ? -1 : 1)),
+    };
+    if (digest(normalized) !== batch.manifest_sha256) throw fail();
+  }
+  const [[control]] = await c.execute<RowDataPacket[]>(
+    "SELECT data_revision,active_generation_id FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
+  );
+  if (!control) throw fail();
+  const records: Stored[] = [],
+    cells = new Map<string, RawCell>(),
+    hash = createHash("sha256").update("[");
+  let last = "0",
+    count = 0;
+  for (;;) {
+    const [rows] = await c.execute<RowDataPacket[]>(
+      "SELECT id,sheet,row_no,column_ref,kind,token_ordinal,business_identity,fingerprint,raw_part_hash,CAST(payload AS CHAR) payload FROM import_rows WHERE batch_id=? AND id>? ORDER BY id LIMIT 200 LOCK IN SHARE MODE",
+      [batch.id, last],
+    );
+    if (!rows.length) break;
+    for (const row of rows) {
+      const payload = json(row.payload),
+        kind = Number(row.kind),
+        r = Number(row.row_no),
+        ordinal = Number(row.token_ordinal);
+      if (count++) hash.update(",");
+      hash.update(
+        canonical([
+          row.sheet,
+          r,
+          row.column_ref,
+          kind,
+          ordinal,
+          row.business_identity,
+          row.fingerprint,
+          row.raw_part_hash,
+          payload,
+        ]),
+      );
+      if (kind === 7) {
+        const cell = payload as RawCell;
+        if (
+          cell.sheet !== row.sheet ||
+          cell.address !== row.column_ref + r ||
+          cell.rawPartHash !== row.raw_part_hash ||
+          digest(cell) !== row.fingerprint
+        )
+          throw fail();
+        if (sourceNeeded(cell)) cells.set(cellKey(row.sheet, r, row.column_ref), cell);
+      } else {
+        if (!kinds[kind] || !row.business_identity) throw fail();
+        records.push({
+          id: String(row.id),
+          kind,
+          payload,
+          identity: row.business_identity,
+          fingerprint: row.fingerprint,
+          source: {
+            sheet: row.sheet,
+            row: r,
+            column: row.column_ref ? columnNumber(row.column_ref) : null,
+            tokenOrdinal: ordinal || null,
+          },
+        } as Stored);
+      }
+      last = String(row.id);
+    }
+  }
+  const sourceDigest = hash.update("]").digest("hex");
+  if (sourceDigest !== approval.payloadHash || String(count) !== String(batch.checkpoint))
+    throw fail();
+  for (let start = 0; start < records.length; start += 200) {
+    const rows = records.slice(start, start + 200),
+      ids = rows.map((r) => r.identity),
+      [mappings] = await c.execute<RowDataPacket[]>(
+        "SELECT id,business_id,fingerprint,entity_type FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? AND business_id IN (" +
+          ids.map(() => "?").join(",") +
+          ") LOCK IN SHARE MODE",
+        [batch.dataset_id, batch.source_version, batch.mapping_version, ...ids],
+      );
+    const byId = new Map(mappings.map((r) => [r.business_id, r]));
+    for (const r of rows) {
+      const mapping = byId.get(r.identity);
+      if (
+        !mapping ||
+        mapping.fingerprint !== r.fingerprint ||
+        Number(mapping.entity_type) !== (r.kind > 4 ? 5 : r.kind)
+      )
+        throw fail();
+    }
+  }
+  return {
+    batch,
+    approval,
+    preflight,
+    records,
+    cells,
+    revision: String(control.data_revision),
+    generation: String(control.active_generation_id),
+    sourceDigest,
+  };
+}
+function add(map: Map<string, bigint>, key: string, value: bigint) {
+  map.set(key, (map.get(key) ?? 0n) + value);
+}
+function product(scope: ScopeTotals, key: string, q: bigint, amount: bigint) {
+  const prev = scope.products.get(key) ?? { qty: 0n, amount: 0n };
+  scope.products.set(key, { qty: prev.qty + q, amount: prev.amount + amount });
+  scope.productSubtotal += amount;
+  scope.revenueQty += q;
+}
+function scopeResult(s: ScopeTotals): ReconcileScope {
+  return {
+    customerSubtotal: fm(s.customerSubtotal),
+    productSubtotal: fm(s.productSubtotal),
+    revenueQty: fq(s.revenueQty),
+    stockSoldQty: fq(s.stockSoldQty),
+    reportOnlyQty: fq(s.reportOnlyQty),
+    reportOnlyAmount: fm(s.reportOnlyAmount),
+  };
+}
+function compute(l: Loaded) {
+  const pending = new Set<string>(),
+    exceptions: Exception[] = [],
+    customerMonths: ReconcileComparison[] = [],
+    products: ReconcileComparison[] = [],
+    stock: ReconcileComparison[] = [];
+  const get = (sheet: string, row: number, col: string) => l.cells.get(cellKey(sheet, row, col)),
+    text = (sheet: string, row: number, col: string) =>
+      String(get(sheet, row, col)?.value ?? "").trim();
+  const number = (sheet: string, row: number, col: string, scale: 4 | 8) => {
+    const cell = get(sheet, row, col);
+    if (cell?.type === "e" || cell?.type === "b") throw fail();
+    const value = cell?.value ?? "0";
+    return parseDecimal(value === "" ? "0" : value, scale === 4 ? quantitySpec : SUBTOTAL);
+  };
+  const yearMatch = /\b(\d{4})\s*$/.exec(text(SHEETS.orders, 2, "G"));
+  if (!yearMatch) throw fail();
+  const year = Number(yearMatch[1]);
+  const sourceVisible = fresh(),
+    sourceAll = fresh(),
+    visible = fresh(),
+    all = fresh(),
+    incoming = new Map<string, bigint>(),
+    skuById = new Map(
+      l.records.filter((r) => r.kind === 1).map((r) => [r.identity.toLowerCase(), r.payload]),
+    );
+  const orders = l.records.filter((r) => r.kind === 3),
+    receipts = l.records.filter((r) => r.kind === 4),
+    lines = new Map<string, Stored>();
+  for (const row of l.records.filter((r) => r.kind === 5 || r.kind === 6))
+    lines.set(identityKey({ kind: kinds[row.kind], source: row.source }), row);
+  let native = 0n;
+  const prices = new Map(
+    l.records
+      .filter((r) => r.kind === 2)
+      .map((r) => [
+        `${r.payload.customerId?.toLowerCase()}:${r.payload.salesItemId?.toLowerCase()}`,
+        r.payload.price,
+      ]),
+  );
+  const compare = (
+    target: ReconcileComparison[],
+    code: string,
+    key: string,
+    expected: bigint,
+    actual: bigint,
+    source: bigint,
+    scale: 4 | 8,
+  ) => {
+    target.push({
+      key,
+      expected: formatDecimal(expected, scale),
+      actual: formatDecimal(actual, scale),
+      source: formatDecimal(source, scale),
+    });
+    if (expected !== actual || source !== actual) pending.add(`${code}:${key}`);
+  };
+  const exception = (
+    row: Stored,
+    kind: number,
+    expected: string | null,
+    actual: string | null,
+    reference: unknown,
+    evidence: unknown,
+  ) => {
+    const ref =
+      typeof reference === "string" && reference.trim() && reference.length <= 191
+        ? reference
+        : null;
+    if (!ref) pending.add(`UNAPPROVED_EXCEPTION:${row.source.sheet}:${row.source.row}:${kind}`);
+    exceptions.push({
+      sourceId: row.id,
+      kind,
+      expected,
+      actual,
+      reference: ref,
+      evidence: {
+        originSourceFingerprint: row.fingerprint,
+        businessIdentity: row.identity,
+        decisionVersion: 1,
+        approvalRef: ref,
+        decision: evidence,
+      },
+    });
+  };
+  for (const row of orders) {
+    const o = row.payload,
+      r = row.source.row,
+      rawDate = get(SHEETS.orders, r, "A"),
+      rawName = text(SHEETS.orders, r, "B"),
+      rawInfo = text(SHEETS.orders, r, "D"),
+      rawVisible = text(SHEETS.orders, r, "E");
+    if (!rawDate || !["1", "0", "True", "False"].includes(rawVisible)) throw fail();
+    let occurred: string;
+    try {
+      if (rawDate.type === "n") {
+        const match = /^(\d{1,7})(?:\.(\d{1,20}))?$/.exec(rawDate.value ?? "");
+        if (!match) throw fail();
+        const days = BigInt(match[1]),
+          fraction = match[2] ?? "",
+          den = 10n ** BigInt(fraction.length),
+          ms = (BigInt(fraction || "0") * 86400000n + den / 2n) / den;
+        if (!l.approval.mappingProvenance.date1904 && days === 60n) throw fail();
+        const epoch = l.approval.mappingProvenance.date1904
+          ? Date.UTC(1904, 0, 1)
+          : Date.UTC(1899, 11, days < 60n ? 31 : 30);
+        occurred = new Date(epoch + Number(days * 86400000n + ms) - 7 * 3600000).toISOString();
+      } else {
+        let v = rawDate.value!;
+        if (/^\d{4}-\d\d-\d\d$/.test(v)) v += "T00:00:00";
+        if (!/(?:Z|[+-]\d\d:\d\d)$/.test(v)) v += "+07:00";
+        occurred = new Date(v).toISOString();
+      }
+    } catch {
+      throw fail();
+    }
+    if (
+      occurred !== o.occurredAt ||
+      !rawInfo.endsWith("|") ||
+      !Array.isArray(o.lines) ||
+      Boolean(o.visible) !== ["1", "True"].includes(rawVisible)
+    )
+      throw fail();
+    const local = new Date(Date.parse(occurred) + 7 * 3600000).toISOString(),
+      selected = Number(local.slice(0, 4)) === year,
+      month = local.slice(5, 7),
+      customerKey = `${rawName}:${month}`;
+    const c = number(SHEETS.orders, r, "C", 8),
+      mappedC = money(o.customerSubtotal),
+      tokens = rawInfo.split("|").filter((t) => t.trim());
+    if (tokens.length !== o.lines.length) throw fail();
+    let sum = 0n;
+    for (const [index, token] of tokens.entries()) {
+      const [key, q, p, ...extra] = token.split(",");
+      if (extra.length || q === undefined || p === undefined) throw fail();
+      const rawQ = qty(q.trim()),
+        rawP = parseDecimal(p.trim(), QUANTITY_PRICE),
+        rawAmount = rawQ * rawP;
+      if (rawQ <= 0n || rawP < 0n) throw fail();
+      const line = o.lines[index],
+        lineRow = lines.get(identityKey({ kind: "order_line", source: line.source }));
+      if (
+        !lineRow ||
+        digest({ ...line, parentBusinessId: o.businessId }) !== digest(lineRow.payload) ||
+        line.rawKey !== key.trim() ||
+        qty(line.qty) !== rawQ ||
+        parseDecimal(line.unitPrice, QUANTITY_PRICE) !== rawP
+      )
+        throw fail();
+      const reportOnly = line.stockPolicy === "approved_report_only",
+        id = line.salesItemId?.toLowerCase();
+      if ((reportOnly && id) || (!reportOnly && (!id || !skuById.has(id)))) throw fail();
+      for (const scope of [all, ...(o.visible ? [visible] : [])]) {
+        if (!reportOnly) {
+          if (!id) throw fail();
+          add(scope.sold, id, rawQ);
+          scope.stockSoldQty += rawQ;
+        }
+        if (selected) {
+          product(
+            scope,
+            line.rawKey,
+            qty(line.qty),
+            qty(line.qty) * parseDecimal(line.unitPrice, QUANTITY_PRICE),
+          );
+          if (reportOnly) {
+            scope.reportOnlyQty += rawQ;
+            scope.reportOnlyAmount += rawAmount;
+          }
+        }
+      }
+      for (const scope of [sourceAll, ...(o.visible ? [sourceVisible] : [])])
+        if (selected) product(scope, key.trim(), rawQ, rawAmount);
+      if (selected && o.visible && !reportOnly) {
+        if (!id) throw fail();
+        const sku = skuById.get(id),
+          override = prices.get(`${o.customerId?.toLowerCase()}:${id}`),
+          price = override ?? sku?.defaultPrice;
+        if (!price) throw fail();
+        native += rawQ * parseDecimal(price, QUANTITY_PRICE);
+      }
+      if (reportOnly)
+        exception(lineRow, 1, null, fm(rawAmount), o.exceptionRefs[0], {
+          origin: "excel",
+          rawKey: line.rawKey,
+          qty: line.qty,
+          amount: fm(rawAmount),
+          approval: o.exceptionRefs,
+        });
+      sum += rawAmount;
+    }
+    if (sum !== money(o.lineSubtotal)) throw fail();
+    if (selected) {
+      for (const scope of [all, ...(o.visible ? [visible] : [])]) {
+        add(scope.customers, customerKey, mappedC);
+        scope.customerSubtotal += mappedC;
+      }
+      for (const scope of [sourceAll, ...(o.visible ? [sourceVisible] : [])]) {
+        add(scope.customers, customerKey, c);
+        scope.customerSubtotal += c;
+      }
+    }
+    if (c !== sum)
+      exception(
+        row,
+        0,
+        fm(c),
+        fm(sum),
+        o.legacyResolution === "accepted_excel_origin" ? o.exceptionRefs[0] : null,
+        {
+          origin: "excel",
+          storedSubtotal: fm(c),
+          lineSubtotal: fm(sum),
+          discrepancy: fm(c - sum),
+          approval: o.exceptionRefs,
+        },
+      );
+  }
+  for (const row of receipts) {
+    const r = row.payload,
+      s = row.source.row,
+      q = number(SHEETS.receipts, s, "F", 4);
+    if (q < 0n || r.lines.length !== 1) throw fail();
+    const line = r.lines[0],
+      stored = lines.get(identityKey({ kind: "receipt_line", source: line.source }));
+    if (
+      !stored ||
+      digest({ ...line, parentBusinessId: r.businessId }) !== digest(stored.payload) ||
+      qty(line.qty) !== q ||
+      !line.salesItemId ||
+      !skuById.has(line.salesItemId.toLowerCase())
+    )
+      throw fail();
+    if (q === 0n) {
+      if (line.stockPolicy !== "non_posting") throw fail();
+      exception(row, 2, "0", "0", r.exceptionRefs[0], {
+        origin: "excel",
+        nonPosting: true,
+        qty: "0",
+        approval: r.exceptionRefs,
+      });
+      continue;
+    }
+    if (line.stockPolicy !== "mapped") throw fail();
+    add(incoming, line.salesItemId.toLowerCase(), q);
+  }
+  let expectedCustomer = 0n;
+  for (const [label, actual, source] of [
+    ["ALL", all, sourceAll],
+    ["VISIBLE", visible, sourceVisible],
+  ] as const) {
+    for (const key of new Set([...actual.customers.keys(), ...source.customers.keys()]))
+      if ((actual.customers.get(key) ?? 0n) !== (source.customers.get(key) ?? 0n))
+        pending.add(`${label}_CUSTOMER_SOURCE:${key}`);
+    for (const key of new Set([...actual.products.keys(), ...source.products.keys()])) {
+      const a = actual.products.get(key) ?? { qty: 0n, amount: 0n },
+        s = source.products.get(key) ?? { qty: 0n, amount: 0n };
+      if (a.qty !== s.qty || a.amount !== s.amount) pending.add(`${label}_PRODUCT_SOURCE:${key}`);
+    }
+  }
+  const customerKeys = new Set<string>();
+  for (
+    let row = 4;
+    text(SHEETS.orders, row, "G") && text(SHEETS.orders, row, "G") !== "Tổng cộng";
+    row++
+  ) {
+    const name = text(SHEETS.orders, row, "G");
+    for (let m = 1; m <= 12; m++) {
+      const key = `${name}:${String(m).padStart(2, "0")}`;
+      if (customerKeys.has(key)) throw fail();
+      customerKeys.add(key);
+      const value = number(SHEETS.orders, row, String.fromCharCode(71 + m), 8);
+      expectedCustomer += value;
+      compare(
+        customerMonths,
+        "CUSTOMER_BASELINE",
+        key,
+        value,
+        visible.customers.get(key) ?? 0n,
+        sourceVisible.customers.get(key) ?? 0n,
+        8,
+      );
+    }
+  }
+  for (const key of visible.customers.keys())
+    if (!customerKeys.has(key)) pending.add(`CUSTOMER_BASELINE_MISSING:${key}`);
+  let expectedProduct = 0n;
+  const productKeys = new Set<string>();
+  for (let row = 36; text(SHEETS.orders, row, "G"); row++) {
+    const key = text(SHEETS.orders, row, "G");
+    if (productKeys.has(key)) throw fail();
+    productKeys.add(key);
+    const q = number(SHEETS.orders, row, "I", 4),
+      amount = number(SHEETS.orders, row, "J", 8),
+      actual = visible.products.get(key) ?? { qty: 0n, amount: 0n },
+      source = sourceVisible.products.get(key) ?? { qty: 0n, amount: 0n };
+    expectedProduct += amount;
+    compare(products, "PRODUCT_BASELINE", `${key}:qty`, q, actual.qty, source.qty, 4);
+    compare(products, "PRODUCT_BASELINE", `${key}:amount`, amount, actual.amount, source.amount, 8);
+  }
+  for (const [key, value] of visible.products)
+    if (!productKeys.has(key) && (value.qty !== 0n || value.amount !== 0n))
+      pending.add(`PRODUCT_BASELINE_MISSING:${key}`);
+  const stockMismatches: BusinessId[] = [],
+    seenStock = new Set<string>();
+  for (let row = 4; text(SHEETS.stock, row, "C"); row++) {
+    const name = text(SHEETS.stock, row, "C"),
+      code = text(SHEETS.stock, row, "B"),
+      candidates = [...skuById].filter(
+        ([, sku]) => sku.name === name && (!code || sku.barcode === code),
+      );
+    if (candidates.length !== 1) {
+      pending.add(`STOCK_IDENTITY:${row}`);
+      continue;
+    }
+    const [id] = candidates[0];
+    if (seenStock.has(id)) throw fail();
+    seenStock.add(id);
+    const received = incoming.get(id) ?? 0n,
+      sold = visible.sold.get(id) ?? 0n,
+      ending = received - sold,
+      values = [
+        ["received", number(SHEETS.stock, row, "E", 4), received],
+        ["sold", number(SHEETS.stock, row, "F", 4), sold],
+        ["ending", number(SHEETS.stock, row, "G", 4), ending],
+      ] as const;
+    let bad = false;
+    for (const [field, expected, actual] of values) {
+      stock.push({
+        key: `${id}:${field}`,
+        expected: fq(expected),
+        actual: fq(actual),
+        source: fq(actual),
+      });
+      if (expected !== actual) bad = true;
+    }
+    if (bad) stockMismatches.push(id as BusinessId);
+  }
+  for (const id of skuById.keys())
+    if (!seenStock.has(id)) {
+      pending.add(`STOCK_BASELINE_MISSING:${id}`);
+      stockMismatches.push(id as BusinessId);
+    }
+  const result: Omit<ReconcileResult, "receiptHash"> = {
+    ...scopeResult(visible),
+    ok: pending.size === 0 && stockMismatches.length === 0,
+    discrepancy: fm(visible.customerSubtotal - visible.productSubtotal),
+    stockMismatches: stockMismatches.sort(),
+    pending: [...pending].sort(),
+    endingOnly: true,
+    dataRevision: l.revision,
+    customerMonthCellsCompared: customerMonths.length,
+    productKeysCompared: productKeys.size,
+    skuRowsCompared: seenStock.size,
+    scopes: { visible: scopeResult(visible), all: scopeResult(all) },
+    nativeSimulation: {
+      subtotal: fm(native),
+      excludedReportOnlyQty: fq(visible.reportOnlyQty),
+      policy: "q2-positive-v1",
+    },
+    comparisons: { customerMonths, products, stock },
+  };
+  return {
+    result,
+    exceptions,
+    expectedCustomer: fm(expectedCustomer),
+    expectedProduct: fm(expectedProduct),
+  };
+}
+async function assess(c: PoolConnection, l: Loaded) {
+  const computed = compute(l),
+    pending = new Set(computed.result.pending),
+    proof: unknown[] = [];
+  const compare = (code: string, key: string, expected: string[], actual: string[]) => {
+    proof.push([code, key, expected, actual]);
+    if (canonical(expected) !== canonical(actual)) pending.add(`${code}:${key}`);
+  };
+  const totals = new Map<
+    string,
+    { amount: bigint; operation: string; revision: bigint; movement: string }
+  >();
+  let cursor = "0";
+  for (;;) {
+    const [movements] = await c.execute<RowDataPacket[]>(
+      "SELECT m.id,m.sales_item_id,m.delta,m.operation_id,o.data_revision FROM stock_movements m LEFT JOIN erp_operations o ON o.id=m.operation_id WHERE m.sales_item_id IS NOT NULL AND m.id>? ORDER BY m.id LIMIT 500",
+      [cursor],
+    );
+    if (!movements.length) break;
+    for (const m of movements) {
+      cursor = String(m.id);
+      if (m.data_revision === null || BigInt(m.data_revision) > BigInt(l.revision)) {
+        pending.add(`LIVE_STOCK_REVISION:${m.sales_item_id}`);
+        continue;
+      }
+      const key = String(m.sales_item_id),
+        old = totals.get(key);
+      const revision = BigInt(m.data_revision),
+        newest =
+          !old ||
+          revision > old.revision ||
+          (revision === old.revision && String(m.id) > old.movement);
+      totals.set(key, {
+        amount: (old?.amount ?? 0n) + qty(m.delta),
+        operation: newest ? String(m.operation_id) : old.operation,
+        revision: newest ? revision : old.revision,
+        movement: newest ? String(m.id) : old.movement,
+      });
+    }
+  }
+  const [balances] = await c.execute<RowDataPacket[]>(
+      "SELECT sales_item_id,on_hand,last_operation_id,data_revision FROM erp_stock_balances WHERE generation_id=? ORDER BY sales_item_id",
+      [l.generation],
+    ),
+    actualStock = new Map(balances.map((r) => [String(r.sales_item_id), r]));
+  for (const key of [...new Set([...totals.keys(), ...actualStock.keys()])].sort()) {
+    const expected = totals.get(key),
+      actual = actualStock.get(key);
+    if (expected || qty(actual?.on_hand ?? "0") !== 0n || actual?.last_operation_id !== null)
+      compare(
+        "LIVE_STOCK",
+        key,
+        [fq(expected?.amount ?? 0n), expected?.operation ?? ""],
+        [fq(qty(actual?.on_hand ?? "0")), String(actual?.last_operation_id ?? "")],
+      );
+    if (
+      (expected && !actual) ||
+      (actual && BigInt(actual.data_revision) > BigInt(l.revision)) ||
+      (expected && actual && BigInt(actual.data_revision) < expected.revision)
+    )
+      pending.add(`LIVE_STOCK_REVISION:${key}`);
+  }
+  const [expectedCustomer] = await c.execute<RowDataPacket[]>(
+    "SELECT LOWER(v.customer_id) identity,DATE_FORMAT(DATE_ADD(v.occurred_at,INTERVAL 7 HOUR),'%Y-%m-01') month,SUM(v.customer_subtotal) amount,COUNT(*) n FROM sales_orders o JOIN sales_order_versions v ON v.id=o.current_version_id WHERE v.status=1 AND v.visible=1 AND v.customer_id IS NOT NULL GROUP BY LOWER(v.customer_id),month",
+  );
+  const [expectedProduct] = await c.execute<RowDataPacket[]>(
+    "SELECT l.report_key_id identity,DATE_FORMAT(DATE_ADD(v.occurred_at,INTERVAL 7 HOUR),'%Y-%m-01') month,SUM(l.line_total) amount,SUM(l.qty) qty,COUNT(DISTINCT v.order_id) n FROM sales_orders o JOIN sales_order_versions v ON v.id=o.current_version_id JOIN sales_line_versions l ON l.order_version_id=v.id WHERE v.status=1 AND v.visible=1 GROUP BY l.report_key_id,month",
+  );
+  const [liveCustomer] = await c.execute<RowDataPacket[]>(
+    "SELECT LOWER(customer_id) identity,CAST(month_start AS CHAR) month,customer_subtotal amount,order_count n,data_revision FROM erp_customer_month WHERE generation_id=?",
+    [l.generation],
+  );
+  const [liveProduct] = await c.execute<RowDataPacket[]>(
+    "SELECT report_key_id identity,CAST(month_start AS CHAR) month,line_subtotal amount,qty,order_count n,data_revision FROM erp_product_month WHERE generation_id=?",
+    [l.generation],
+  );
+  for (const [code, expected, actual, product] of [
+    ["LIVE_CUSTOMER", expectedCustomer, liveCustomer, false],
+    ["LIVE_PRODUCT", expectedProduct, liveProduct, true],
+  ] as const) {
+    const key = (r: RowDataPacket) => `${r.identity}:${r.month}`,
+      em = new Map(expected.map((r) => [key(r), r])),
+      am = new Map(actual.map((r) => [key(r), r]));
+    for (const k of [...new Set([...em.keys(), ...am.keys()])].sort()) {
+      const e = em.get(k),
+        a = am.get(k),
+        values = (r: RowDataPacket | undefined) => [
+          fm(money(r?.amount ?? "0")),
+          String(r?.n ?? "0"),
+          ...(product ? [fq(qty(r?.qty ?? "0"))] : []),
+        ];
+      if (e || values(a).some((v) => v !== "0")) compare(code, k, values(e), values(a));
+      if (a && BigInt(a.data_revision) > BigInt(l.revision)) pending.add(`${code}_REVISION:${k}`);
+    }
+  }
+  const [pointers] = await c.execute<RowDataPacket[]>(
+    "SELECT o.id FROM sales_orders o LEFT JOIN sales_order_versions v ON v.id=o.current_version_id LEFT JOIN erp_order_current x ON x.order_id=o.id WHERE (v.id IS NOT NULL AND (x.order_id IS NULL OR x.current_version_id<>v.id OR x.revision<>v.revision OR x.customer_subtotal<>v.customer_subtotal OR x.line_subtotal<>v.line_subtotal OR x.status<>v.status OR x.visible<>v.visible OR NOT(x.customer_id<=>v.customer_id) OR x.occurred_at<>v.occurred_at OR x.data_revision>?)) OR (v.id IS NULL AND x.order_id IS NOT NULL)",
+    [l.revision],
+  );
+  for (const r of pointers) pending.add(`LIVE_ORDER_POINTER:${r.id}`);
+  const [[publication]] = await c.execute<RowDataPacket[]>(
+    "SELECT id,public_id,data_revision,mapping_version,source_sha256 FROM erp_publications WHERE batch_id=?",
+    [l.batch.id],
+  );
+  if (Number(l.batch.state) === 2 && !publication) pending.add("PUBLICATION_BOUNDARY");
+  if (publication) {
+    proof.push([
+      "publication",
+      publication.public_id,
+      publication.data_revision,
+      publication.mapping_version,
+      publication.source_sha256,
+    ]);
+    if (
+      String(publication.data_revision) !== l.revision ||
+      publication.mapping_version !== l.batch.mapping_version ||
+      publication.source_sha256 !== l.batch.file_sha256
+    )
+      pending.add("PUBLICATION_REVISION");
+    const [mappings] = await c.execute<RowDataPacket[]>(
+        "SELECT m.* FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id WHERE p.publication_id=?",
+        [publication.id],
+      ),
+      byId = new Map(mappings.map((m) => [m.business_id, m]));
+    for (const record of l.records)
+      if (!byId.has(record.identity)) pending.add(`PUBLISHED_MAPPING_MISSING:${record.identity}`);
+    const [skuRows] = await c.execute<RowDataPacket[]>(
+        "SELECT m.business_id,s.public_id,s.barcode,s.name,s.unit,s.default_price,s.active FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_items s ON s.id=m.sales_item_id WHERE p.publication_id=? AND m.entity_type=1",
+        [publication.id],
+      ),
+      skuMap = new Map(skuRows.map((r) => [r.business_id, r]));
+    for (const record of l.records.filter((r) => r.kind === 1)) {
+      const s = record.payload,
+        a = skuMap.get(record.identity);
+      compare(
+        "PUBLISHED_SKU",
+        record.identity,
+        [
+          s.businessId.toLowerCase(),
+          s.barcode ?? "",
+          s.name,
+          s.unit ?? "",
+          formatDecimal(parseDecimal(s.defaultPrice, QUANTITY_PRICE), 4),
+          s.active ? "1" : "0",
+        ],
+        a
+          ? [
+              a.public_id.toLowerCase(),
+              a.barcode ?? "",
+              a.name,
+              a.unit ?? "",
+              formatDecimal(parseDecimal(a.default_price, QUANTITY_PRICE), 4),
+              String(a.active),
+            ]
+          : [],
+      );
+    }
+    const [customerRows] = await c.execute<RowDataPacket[]>(
+        "SELECT m.business_id,c.id,c.code,c.name,c.vat_enabled FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN customers c ON c.id=m.customer_id WHERE p.publication_id=? AND m.entity_type=0",
+        [publication.id],
+      ),
+      customerMap = new Map(customerRows.map((r) => [r.business_id, r]));
+    for (const record of l.records.filter((r) => r.kind === 0)) {
+      const s = record.payload,
+        a = customerMap.get(record.identity);
+      compare(
+        "PUBLISHED_CUSTOMER",
+        record.identity,
+        [s.businessId.toLowerCase(), s.code, s.name, s.vatEnabled ? "1" : "0"],
+        a ? [a.id.toLowerCase(), a.code, a.name, String(a.vat_enabled)] : [],
+      );
+    }
+    const [priceRows] = await c.execute<RowDataPacket[]>(
+        "SELECT m.business_id,p.price FROM erp_publication_entities e JOIN legacy_mappings m ON m.id=e.mapping_id LEFT JOIN customer_prices p ON p.customer_id=m.customer_id AND p.sales_item_id=m.sales_item_id WHERE e.publication_id=? AND m.entity_type=2",
+        [publication.id],
+      ),
+      priceMap = new Map(priceRows.map((r) => [r.business_id, r]));
+    for (const record of l.records.filter((r) => r.kind === 2)) {
+      const price = record.payload.price,
+        a = priceMap.get(record.identity);
+      compare(
+        "PUBLISHED_PRICE",
+        record.identity,
+        [price === null ? "null" : formatDecimal(parseDecimal(price, QUANTITY_PRICE), 4)],
+        [a?.price == null ? "null" : formatDecimal(parseDecimal(a.price, QUANTITY_PRICE), 4)],
+      );
+    }
+    const [orderRows] = await c.execute<RowDataPacket[]>(
+      "SELECT m.business_id,o.id,v.customer_id,v.customer_subtotal,v.line_subtotal,v.visible,v.status,v.id version_id,DATE_FORMAT(v.occurred_at,'%Y-%m-%dT%H:%i:%s.%fZ') occurred FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_orders o ON o.id=m.order_id JOIN sales_order_versions v ON v.id=o.current_version_id WHERE p.publication_id=? AND m.entity_type=3",
+      [publication.id],
+    );
+    const orderMap = new Map(orderRows.map((r) => [r.business_id, r]));
+    const [orderLines] = await c.execute<RowDataPacket[]>(
+      "SELECT m.business_id,l.line_no,l.raw_key,l.qty,l.unit_price,l.line_total,l.stock_policy,l.sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_orders o ON o.id=m.order_id JOIN sales_line_versions l ON l.order_version_id=o.current_version_id WHERE p.publication_id=? AND m.entity_type=3 ORDER BY m.business_id,l.line_no",
+      [publication.id],
+    );
+    for (const record of l.records.filter((r) => r.kind === 3)) {
+      const o = record.payload,
+        actual = orderMap.get(record.identity);
+      if (!actual) {
+        pending.add(`PUBLISHED_ORDER_MISSING:${record.identity}`);
+        continue;
+      }
+      compare(
+        "PUBLISHED_ORDER",
+        record.identity,
+        [
+          fm(money(o.customerSubtotal)),
+          fm(money(o.lineSubtotal)),
+          o.visible ? "1" : "0",
+          "1",
+          o.occurredAt,
+          String(o.customerId ? (byId.get(o.customerId)?.customer_id ?? "") : "").toLowerCase(),
+        ],
+        [
+          fm(money(actual.customer_subtotal)),
+          fm(money(actual.line_subtotal)),
+          String(actual.visible),
+          String(actual.status),
+          new Date(actual.occurred).toISOString(),
+          String(actual.customer_id ?? "").toLowerCase(),
+        ],
+      );
+      const lines = orderLines.filter((r) => r.business_id === record.identity);
+      if (lines.length !== o.lines.length) pending.add(`PUBLISHED_LINES:${record.identity}`);
+      for (const [index, line] of o.lines.entries()) {
+        const a = lines[index],
+          sku = line.salesItemId ? byId.get(line.salesItemId)?.sales_item_id : null;
+        compare(
+          "PUBLISHED_LINE",
+          `${record.identity}:${index + 1}`,
+          [
+            line.rawKey,
+            fq(qty(line.qty)),
+            formatDecimal(parseDecimal(line.unitPrice, QUANTITY_PRICE), 4),
+            line.stockPolicy === "mapped" ? "0" : "1",
+            String(sku ?? ""),
+          ],
+          a
+            ? [
+                a.raw_key,
+                fq(qty(a.qty)),
+                formatDecimal(parseDecimal(a.unit_price, QUANTITY_PRICE), 4),
+                String(a.stock_policy),
+                String(a.sales_item_id ?? ""),
+              ]
+            : [],
+        );
+      }
+    }
+    const [receiptRows] = await c.execute<RowDataPacket[]>(
+      "SELECT m.business_id,v.status,v.non_posting,DATE_FORMAT(v.occurred_at,'%Y-%m-%dT%H:%i:%s.%fZ') occurred,v.id version_id,x.current_version_id pointer_id,x.revision pointer_revision,v.revision,x.data_revision FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN stock_receipts r ON r.id=m.receipt_id JOIN receipt_versions v ON v.id=r.current_version_id LEFT JOIN erp_receipt_current x ON x.receipt_id=r.id WHERE p.publication_id=? AND m.entity_type=4",
+      [publication.id],
+    );
+    const receiptMap = new Map(receiptRows.map((r) => [r.business_id, r]));
+    const [receiptLines] = await c.execute<RowDataPacket[]>(
+      "SELECT m.business_id,l.qty,l.non_posting,l.sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN stock_receipts r ON r.id=m.receipt_id JOIN receipt_line_versions l ON l.version_id=r.current_version_id WHERE p.publication_id=? AND m.entity_type=4",
+      [publication.id],
+    );
+    for (const record of l.records.filter((r) => r.kind === 4)) {
+      const a = receiptMap.get(record.identity),
+        line = record.payload.lines[0],
+        nonPosting = line.stockPolicy === "non_posting",
+        rows = receiptLines.filter((r) => r.business_id === record.identity);
+      if (!a) {
+        pending.add(`PUBLISHED_RECEIPT_MISSING:${record.identity}`);
+        continue;
+      }
+      compare(
+        "PUBLISHED_RECEIPT",
+        record.identity,
+        [
+          "1",
+          nonPosting ? "1" : "0",
+          String(a.version_id),
+          String(a.revision),
+          record.payload.occurredAt,
+        ],
+        [
+          String(a.status),
+          String(a.non_posting),
+          String(a.pointer_id),
+          String(a.pointer_revision),
+          new Date(a.occurred).toISOString(),
+        ],
+      );
+      if (BigInt(a.data_revision ?? "0") > BigInt(l.revision))
+        pending.add(`PUBLISHED_RECEIPT_REVISION:${record.identity}`);
+      if (nonPosting) {
+        if (rows.some((r) => qty(r.qty) !== 0n || String(r.non_posting) !== "1"))
+          pending.add(`PUBLISHED_ZERO_RECEIPT:${record.identity}`);
+      } else
+        compare(
+          "PUBLISHED_RECEIPT_LINE",
+          record.identity,
+          [
+            fq(qty(line.qty)),
+            String(line.salesItemId ? (byId.get(line.salesItemId)?.sales_item_id ?? "") : ""),
+          ],
+          rows.length === 1 && String(rows[0].non_posting) === "0"
+            ? [fq(qty(rows[0].qty)), String(rows[0].sales_item_id)]
+            : [],
+        );
+    }
+    for (const record of l.records.filter((r) => r.kind === 1)) {
+      const mapping = byId.get(record.identity),
+        balance = mapping?.sales_item_id ? actualStock.get(String(mapping.sales_item_id)) : null,
+        expected = computed.result.comparisons.stock.find(
+          (r) => r.key === `${record.identity.toLowerCase()}:ending`,
+        );
+      if (
+        !mapping?.sales_item_id ||
+        !expected ||
+        qty(balance?.on_hand ?? "0") !== qty(expected.actual)
+      )
+        pending.add(`PUBLISHED_STOCK:${record.identity}`);
+    }
+  }
+  computed.result.pending = [...pending].sort();
+  computed.result.ok =
+    computed.result.pending.length === 0 && computed.result.stockMismatches.length === 0;
+  return { ...computed, canonicalDigest: digest(proof) };
+}
+type Assessment = Awaited<ReturnType<typeof assess>>;
+function evidence(l: Loaded, computed: Assessment) {
+  return {
+    receiptVersion: RECEIPT,
+    baselineVersion: BASELINE,
+    batchId: l.batch.file_version_id,
+    datasetId: l.batch.dataset_id,
+    sourceSha256: l.batch.file_sha256,
+    sourceVersion: l.batch.source_version,
+    importerVersion: l.batch.importer_version,
+    mappingVersion: l.batch.mapping_version,
+    manifestHash: l.batch.manifest_sha256,
+    approvalHash: digest(l.approval),
+    sourceDigest: l.sourceDigest,
+    dataRevision: l.revision,
+    ...computed,
+  };
+}
+async function checkSaved(
+  c: PoolConnection,
+  l: Loaded,
+  receiptHash: string,
+  computed: Assessment,
+  requireOk: boolean,
+) {
+  const e = evidence(l, computed);
+  if (digest(e) !== receiptHash || (requireOk && !computed.result.ok)) throw fail();
+  const [[row]] = await c.execute<RowDataPacket[]>(
+    "SELECT * FROM reconciliation_runs WHERE receipt_hash=? AND batch_id=? LOCK IN SHARE MODE",
+    [receiptHash, l.batch.id],
+  );
+  if (
+    !row ||
+    digest(json(row.evidence)) !== receiptHash ||
+    row.owner_id !== l.batch.owner_id ||
+    row.baseline_version !== BASELINE ||
+    row.mapping_version !== l.batch.mapping_version ||
+    row.source_sha256 !== l.batch.file_sha256 ||
+    String(row.data_revision) !== l.revision
+  )
+    throw fail();
+  const r = computed.result,
+    expected: [unknown, unknown][] = [
+      [money(row.expected_customer_subtotal), money(computed.expectedCustomer)],
+      [money(row.expected_product_subtotal), money(computed.expectedProduct)],
+      [money(row.customer_subtotal), money(r.customerSubtotal)],
+      [money(row.product_subtotal), money(r.productSubtotal)],
+      [money(row.discrepancy), money(r.discrepancy)],
+      [qty(row.report_only_qty), qty(r.reportOnlyQty)],
+      [money(row.report_only_amount), money(r.reportOnlyAmount)],
+      [String(row.stock_mismatches), String(r.stockMismatches.length)],
+      [String(row.pending_count), String(r.pending.length)],
+      [String(row.ok), r.ok ? "1" : "0"],
+      [String(row.ending_only), "1"],
+    ];
+  if (expected.some(([a, b]) => a !== b)) throw fail();
+  const [rows] = await c.execute<RowDataPacket[]>(
+    "SELECT source_row_id,kind,resolution,decision_version,expected_value,actual_value,reason,approval_ref,approved_by,approved_at,evidence FROM reconciliation_exceptions WHERE run_id=? ORDER BY id LOCK IN SHARE MODE",
+    [row.id],
+  );
+  if (rows.length !== computed.exceptions.length) throw fail();
+  for (const [index, x] of rows.entries()) {
+    const ex = computed.exceptions[index];
+    if (
+      String(x.source_row_id) !== ex.sourceId ||
+      Number(x.kind) !== ex.kind ||
+      String(x.resolution) !== (ex.reference ? "1" : "0") ||
+      String(x.decision_version) !== "1" ||
+      x.approval_ref !== ex.reference ||
+      x.approved_by !== null ||
+      x.approved_at !== null ||
+      x.reason !== "excel_origin_approved" ||
+      digest(json(x.evidence)) !== digest(ex.evidence) ||
+      normalizeNullable(x.expected_value) !== normalizeNullable(ex.expected) ||
+      normalizeNullable(x.actual_value) !== normalizeNullable(ex.actual)
+    )
+      throw fail();
+  }
+  return { ...r, receiptHash };
+}
+function normalizeNullable(value: unknown) {
+  return value === null
+    ? null
+    : formatDecimal(parseDecimal(String(value), { precision: 46, scale: 10 }), 10);
+}
+export async function reconcileBatch(
+  ctx: EngineContext,
+  actor: AuthPrincipal,
+  input: { batchId: BusinessId; manifest: IdentityManifest },
+): Promise<ReconcileResult> {
+  const frozen = structuredClone(input);
+  return withErpWrite(ctx, actor, "imports.reconcile", async (c) => {
+    const l = await load(c, frozen.batchId, frozen.manifest),
+      computed = await assess(c, l),
+      e = evidence(l, computed),
+      receiptHash = digest(e);
+    const [[prior]] = await c.execute<RowDataPacket[]>(
+      "SELECT id FROM reconciliation_runs WHERE receipt_hash=?",
+      [receiptHash],
+    );
+    if (prior) return checkSaved(c, l, receiptHash, computed, false);
+    const r = computed.result;
+    await c.execute(
+      "INSERT INTO reconciliation_runs(public_id,batch_id,baseline_version,mapping_version,source_sha256,receipt_hash,data_revision,expected_customer_subtotal,customer_subtotal,expected_product_subtotal,product_subtotal,discrepancy,report_only_qty,report_only_amount,stock_mismatches,pending_count,ending_only,ok,evidence,owner_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)",
+      [
+        randomUUID(),
+        l.batch.id,
+        BASELINE,
+        l.batch.mapping_version,
+        l.batch.file_sha256,
+        receiptHash,
+        l.revision,
+        computed.expectedCustomer,
+        r.customerSubtotal,
+        computed.expectedProduct,
+        r.productSubtotal,
+        r.discrepancy,
+        r.reportOnlyQty,
+        r.reportOnlyAmount,
+        String(r.stockMismatches.length),
+        String(r.pending.length),
+        r.ok ? 1 : 0,
+        JSON.stringify(e),
+        l.batch.owner_id,
+      ],
+    );
+    const [[run]] = await c.execute<RowDataPacket[]>(
+      "SELECT id FROM reconciliation_runs WHERE receipt_hash=?",
+      [receiptHash],
+    );
+    for (const ex of computed.exceptions)
+      await c.execute(
+        "INSERT INTO reconciliation_exceptions(public_id,run_id,source_row_id,kind,resolution,decision_version,expected_value,actual_value,reason,approval_ref,approved_by,approved_at,evidence) VALUES(?,?,?,?,?,1,?,?,?, ?,NULL,NULL,?)",
+        [
+          randomUUID(),
+          run.id,
+          ex.sourceId,
+          ex.kind,
+          ex.reference ? 1 : 0,
+          ex.expected,
+          ex.actual,
+          "excel_origin_approved",
+          ex.reference,
+          JSON.stringify(ex.evidence),
+        ],
+      );
+    await writeAudit(c, {
+      actorId: l.batch.owner_id,
+      action: "imports.reconcile",
+      targetType: "import_batch",
+      targetId: l.batch.file_version_id,
+      metadata: { updated: 1, reason: r.ok ? "reconciled" : "mismatch" },
+    });
+    return { ...r, receiptHash };
+  });
+}
+export async function verifyReconcileReceiptInTransaction(
+  c: PoolConnection,
+  batchId: BusinessId,
+  receiptHash: string,
+): Promise<ReconcileResult> {
+  const l = await load(c, batchId);
+  return checkSaved(c, l, receiptHash, await assess(c, l), true);
+}
+export async function verifyReconcileReceipt(
+  ctx: EngineContext,
+  actor: AuthPrincipal,
+  batchId: BusinessId,
+  receiptHash: string,
+): Promise<ReconcileResult> {
+  return withErpWrite(ctx, actor, "imports.reconcile", (c) =>
+    verifyReconcileReceiptInTransaction(c, batchId, receiptHash),
+  );
+}
