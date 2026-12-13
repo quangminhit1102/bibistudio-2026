@@ -102,6 +102,52 @@ test("failed row-timeout restoration discards the session and preserves a primar
   }
 });
 
+test("prior row-lock timeout zero is raised to two and restored to zero", async () => {
+  for (const prior of [0, "0"]) {
+    let seconds = prior;
+    const c = {
+      query: async (sql, values) => {
+        if (sql.startsWith("SELECT @@SESSION.innodb_lock_wait_timeout")) return [[{ seconds }]];
+        if (sql.startsWith("SET SESSION innodb_lock_wait_timeout")) seconds = values[0];
+        return [[{ acquired: "1", released: "1" }]];
+      },
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      release: () => {},
+      destroy: () => assert.fail("restored session should be reused"),
+    };
+    await withRbacWrite(
+      { getConnection: async () => c },
+      async () => {
+        assert.equal(seconds, 2);
+      },
+      { rowLockWaitSeconds: 2 },
+    );
+    assert.equal(seconds, 0);
+  }
+});
+
+test(
+  "MariaDB pooled row-lock timeout zero survives an ERP transaction",
+  {
+    skip:
+      process.env.BIBI_TEST_DB_FLAVOR === "mysql" && "MySQL requires a positive row-lock timeout",
+  },
+  async (t) => {
+    const f = await createErpFixture(t);
+    const pool = createDbPool({ ...f.dbConfig, connectionLimit: 1 });
+    t.after(() => pool.end());
+    await pool.query("SET SESSION innodb_lock_wait_timeout=0");
+    await withErpWrite({ ...f, pool }, f.actor, "sales.edit", async (c) => {
+      const [[row]] = await c.query("SELECT @@SESSION.innodb_lock_wait_timeout seconds");
+      assert.equal(String(row.seconds), "2");
+    });
+    const [[row]] = await pool.query("SELECT @@SESSION.innodb_lock_wait_timeout seconds");
+    assert.equal(String(row.seconds), "0");
+  },
+);
+
 test("ERP isolation setting never leaks into Website connection and exact values survive production pool", async (t) => {
   const f = await createErpFixture(t);
   const events = [];

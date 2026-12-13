@@ -94,7 +94,7 @@ export async function withRbacWrite<T>(
             "SELECT @@SESSION.innodb_lock_wait_timeout seconds",
           );
           const seconds = Number(previous.seconds);
-          if (!Number.isSafeInteger(seconds) || seconds < 1)
+          if (!Number.isSafeInteger(seconds) || seconds < 0)
             throw new Error("Invalid row lock timeout");
           rowLockTimeout = seconds;
           await connection.query("SET SESSION innodb_lock_wait_timeout=?", [
