@@ -6,6 +6,71 @@ import { mapWorkbook } from "../dist/erp/import/mapping.js";
 const map = (f) => mapWorkbook(f.workbook, f.approval);
 const row = (list, n) => list.find((x) => x.source.row === n);
 const has = (mapped, code) => mapped.issues.some((x) => x.code === code);
+
+test("price-only SP rows cannot disappear", () => {
+  const f = domainFixture();
+  f.set(s.skus, "G69", "17.25", "n");
+  assert.equal(has(map(f), "SKU_NAME_REQUIRED"), true);
+});
+test("populated prices without headers cannot disappear", () => {
+  const g = domainFixture();
+  g.set(s.skus, "G1", "");
+  assert.equal(has(map(g), "PRICE_HEADER_REQUIRED"), true);
+});
+test("an approved alias is invalid after changing its raw source token", () => {
+  const f = domainFixture();
+  f.set(s.orders, "D101", "001234,1,1|");
+  const m = map(f);
+  assert.equal(has(m, "SKU_ALIAS_STALE"), true);
+  assert.equal(row(m.orders, 101), undefined);
+});
+test("conflicting receipt barcode/name resolution needs an evidence-bound explicit decision", () => {
+  const f = domainFixture();
+  delete f.approval.skuAliases[`${s.receipts}!4:6`];
+  f.set(s.receipts, "C4", "K3");
+  const m = map(f);
+  assert.equal(has(m, "SKU_EVIDENCE_CONFLICT"), true);
+  assert.equal(row(m.receipts, 4), undefined);
+});
+test("master customer rows cannot share a canonical UUID even with distinct codes", () => {
+  const f = domainFixture();
+  f.approval.customerRows[`${s.customers}!3`] = f.ids.customer2.toUpperCase();
+  assert.equal(has(map(f), "CUSTOMER_ID_COLLISION"), true);
+});
+test("boolean barcodes and error units cannot activate unresolved SKUs", () => {
+  const f = domainFixture();
+  f.set(s.skus, "C2", "1", "b");
+  const m = map(f),
+    sku = row(m.skus, 2);
+  assert.equal(sku.barcode, null);
+  assert.equal(sku.active, false);
+});
+test("error unit caches remain unavailable rather than activating a SKU", () => {
+  const f = domainFixture();
+  f.set(s.skus, "D2", "#N/A", "e");
+  const m = map(f),
+    sku = row(m.skus, 2);
+  assert.equal(sku.unit, null);
+  assert.equal(sku.active, false);
+});
+test("error customer-code caches cannot become legacy customer codes", () => {
+  const f = domainFixture();
+  f.set(s.customers, "B2", "#N/A", "e");
+  assert.equal(has(map(f), "CUSTOMER_CODE_REQUIRED"), true);
+});
+test("Q7 decisions bind interpreted dates and epoch, not only raw row strings", () => {
+  const f = domainFixture();
+  assert.equal(new Date(row(map(f).orders, 12).occurredAt).getUTCFullYear(), 2026);
+  f.workbook.date1904 = true;
+  const m = map(f);
+  assert.equal(has(m, "PENDING_EXCEPTION"), true);
+  assert.equal(row(m.orders, 12), undefined);
+});
+test("historical serialized documents require the terminal pipe", () => {
+  const f = domainFixture();
+  f.set(s.orders, "D2", "001234,3,19");
+  assert.equal(has(map(f), "TOKEN_INVALID"), true);
+});
 test("a boolean cache is not a positive customer price", () => {
   const f = domainFixture();
   f.set(s.skus, "G2", "1", "b");

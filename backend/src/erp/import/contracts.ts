@@ -37,7 +37,7 @@ export type MappingApproval = {
   approvedBy: string;
   businessRows?: Record<string, Id>;
   customerCodes?: Record<string, string>;
-  skuAliases?: Record<string, Id>;
+  skuAliases?: Record<string, { businessId: Id; fingerprint: string }>;
   exceptions?: Record<string, { fingerprint: string; reference: string }>;
 };
 export type MappedCustomer = {
