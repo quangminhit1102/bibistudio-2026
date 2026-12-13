@@ -150,7 +150,7 @@ function checkContentCompatibility(metadata, status) {
     !Number.isInteger(installed) ||
     installed < expected.requiredMin ||
     installed > expected.compatibleMax ||
-    JSON.stringify(status.migrationChecksums) !== JSON.stringify(checksums)
+    Object.entries(checksums).some(([name, hash]) => status.migrationChecksums?.[name] !== hash)
   )
     throw new Error("Incompatible content schema/checksum");
 }

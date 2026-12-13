@@ -1181,6 +1181,34 @@ test("content prepare requires backup, migrates, seeds and verifies before activ
   assert.deepEqual(calls, ["content-status", "content-migrate", "content-status", "content-seed"]);
 });
 
+test("schema8 permits retained six and seven file prefixes after R0 observation but rejects drift", async t => {
+  const r0 = await nineFileFixture(t);
+  const root = await mkdtemp(join(tmpdir(), "schema8-prefix-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  r0.manifest.releaseId = "f".repeat(40) + "-1";
+  const floor = join(root, "releases", r0.manifest.releaseId);
+  await cp(r0.dir, floor, { recursive: true });
+  r0.dir = floor;
+  await writeFile(join(floor, "manifest.json"), JSON.stringify(r0.manifest));
+  const installedHashes = Object.fromEntries(Object.entries(r0.manifest.content.migrationChecksums).slice(0,8));
+  for (const length of [6,7]) {
+    const target = await capabilityFixture(t);
+    const backend = join(target.dir, "backend");
+    for (const name of Object.keys(installedHashes).slice(length)) await rm(join(backend, "content-migrations", name));
+    target.manifest.content = await metadata.createContentMetadata(backend);
+    await writeFile(join(backend, "content-translations.en.json"), JSON.stringify({ products:[], posts:[], categories:[] }));
+    const run = async (_config, _dir, action) => action === "content-seed" ? {
+      ok: true,
+      english: Object.fromEntries(["products","posts","categories"].map(key => [key,{applied:0,alreadyFilled:0,skippedForDrift:0,notFound:0,driftSlugs:[],notFoundSlugs:[]}]))
+    } : { version:8, installedVersion:8, state:"complete", migrationChecksums:installedHashes };
+    await lifecycle.prepareContent({root}, r0, target, {backupReceipt, run, log:()=>{}});
+    assert.equal(JSON.parse(await readFile(join(root,"erp-rollback-floor.json"),"utf8")).releaseId, r0.manifest.releaseId);
+    await writeFile(join(backend,"content-migrations/001_content.sql"), "SELECT 'drift';");
+    target.manifest.content = await metadata.createContentMetadata(backend);
+    await assert.rejects(lifecycle.prepareContent({root}, r0, target, {backupReceipt, run}), /Incompatible/);
+  }
+});
+
 test("rollback verifies content with current tool without re-seeding", async (t) => {
   const f = await fixture(t),
     calls = [];
