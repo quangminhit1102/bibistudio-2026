@@ -28,6 +28,7 @@ function sourceFixture({
   stockMismatch = false,
   badBaseline = false,
   overridePrice,
+  unmatchedAlias = false,
 } = {}) {
   const cells = [],
     skus = new Map(),
@@ -104,7 +105,12 @@ function sourceFixture({
   for (const o of orders) {
     o.visible = !(hidden && o.row === 3);
     o.year = future && o.row === 2 ? 2027 : 2026;
-    const name = customers.get(o.customer ?? 1).name;
+    const name =
+      unmatchedAlias && (o.customer ?? 1) === 1
+        ? "Unmatched approved alias"
+        : customers.get(o.customer ?? 1).name;
+    if (unmatchedAlias && (o.customer ?? 1) === 1)
+      approval.customerRows[`${S.orders}!${o.row}`] = customers.get(1).id;
     [`${o.year}-07-01T00:00:00`, name, o.amount, o.info, o.visible ? "1" : "0"].forEach((v, c) =>
       put(S.orders, o.row, c + 1, v, c === 0 ? "d" : c === 2 ? "n" : c === 4 ? "b" : "inlineStr"),
     );
@@ -182,7 +188,12 @@ function sourceFixture({
   put(S.orders, 3, 7, "Khách hàng");
   for (let m = 1; m <= 12; m++) put(S.orders, 3, 7 + m, "T" + m);
   for (let c = 1; c <= 23; c++) {
-    put(S.orders, c + 3, 7, customers.get(c).name);
+    put(
+      S.orders,
+      c + 3,
+      7,
+      unmatchedAlias && c === 1 ? "Unmatched approved alias" : customers.get(c).name,
+    );
     for (let m = 1; m <= 12; m++)
       put(
         S.orders,
@@ -546,7 +557,7 @@ test("fixture-only published master projection recertifies after rebuild and rej
     [randomUUID(), "a".repeat(64), "a".repeat(64), "a".repeat(64)],
   );
   await f.pool.execute(
-    "INSERT INTO erp_publications(public_id,batch_id,operation_id,reconciliation_run_id,backup_receipt_id,mapping_version,source_sha256,data_revision,approval) SELECT ?,b.id,o.id,r.id,k.id,b.mapping_version,b.file_sha256,0,'{}' FROM import_batches b CROSS JOIN erp_operations o CROSS JOIN reconciliation_runs r CROSS JOIN erp_backup_receipts k WHERE r.receipt_hash=?",
+    "INSERT INTO erp_publications(public_id,batch_id,operation_id,reconciliation_run_id,backup_receipt_id,mapping_version,source_sha256,data_revision,approval) SELECT ?,b.id,o.id,r.id,k.id,b.mapping_version,b.file_sha256,1,JSON_OBJECT('reconcileReceiptHash',r.receipt_hash) FROM import_batches b CROSS JOIN erp_operations o CROSS JOIN reconciliation_runs r CROSS JOIN erp_backup_receipts k WHERE r.receipt_hash=?",
     [randomUUID(), before.receiptHash],
   );
   const publicationId = await f.scalar("SELECT id FROM erp_publications");
@@ -555,15 +566,22 @@ test("fixture-only published master projection recertifies after rebuild and rej
     [publicationId],
   );
   await f.pool.execute("UPDATE import_batches SET state=2");
-  await f.pool.execute("UPDATE erp_aggregate_control SET publication_id=? WHERE id=1", [
-    publicationId,
-  ]);
+  await f.pool.execute(
+    "UPDATE erp_aggregate_control SET data_revision=1,publication_id=? WHERE id=1",
+    [publicationId],
+  );
   const r = await reconcileBatch(f, f.actor, request);
   assert.equal(r.ok, true);
   assert.equal(r.customerSubtotal, "0");
   await rebuildErp(f, f.actor, { chunkSize: 200, cancelled: () => false, activate: true });
   assert.equal((await reconcileBatch(f, f.actor, request)).receiptHash, r.receiptHash);
   for (const [sql, params, restore, restoreParams] of [
+    [
+      "UPDATE erp_publications SET reconciliation_run_id=(SELECT id FROM reconciliation_runs WHERE receipt_hash=?)",
+      [r.receiptHash],
+      "UPDATE erp_publications SET reconciliation_run_id=(SELECT id FROM reconciliation_runs WHERE receipt_hash=?)",
+      [before.receiptHash],
+    ],
     [
       "UPDATE erp_aggregate_control SET publication_id=NULL",
       [],
@@ -786,10 +804,14 @@ test("staged customer month totals follow mapped identity rather than raw names"
   const b = await stageWorkbook(f, f.actor, i),
     r = await reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest });
   assert.equal(
-    r.comparisons.customerMonths.find((c) => c.key === "Customer02:07").actual,
-    "899123000",
+    r.comparisons.customerMonths.find((c) => c.key === "Customer01:07").actual,
+    "910383000",
   );
   assert.equal(r.ok, false);
+  assert.equal(
+    r.pending.some((p) => p.startsWith("CUSTOMER_IDENTITY:")),
+    true,
+  );
 });
 test("stock N/A barcode sentinel resolves uniquely against an actually absent SP barcode", async (t) => {
   const f = await createErpFixture(t),
@@ -807,4 +829,66 @@ test("stock N/A barcode sentinel resolves uniquely against an actually absent SP
     r = await reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest });
   assert.equal(r.ok, true);
   assert.equal(r.skuRowsCompared, 67);
+});
+test("approved unmatched names keep their raw report buckets with independently bound UUID totals", async (t) => {
+  const { run } = await staged(t, { unmatchedAlias: true }),
+    r = await run();
+  assert.equal(r.ok, true);
+  assert.equal(r.customerMonthCellsCompared, 276);
+  assert.equal(
+    r.comparisons.customerMonths.find((c) => c.key === "Unmatched approved alias:07").actual,
+    "910383000",
+  );
+});
+test("report-only exceptions cannot acquire canonical SKU or report-key targets", async (t) => {
+  const { f, run, batch } = await staged(t);
+  await f.pool.execute(
+    "INSERT INTO sales_items(public_id,name,name_search,default_price) VALUES(?,'native','native',1)",
+    [randomUUID()],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_report_keys(public_id,raw_identity,sales_item_id)VALUES(?,'native',1)",
+    [randomUUID()],
+  );
+  const r = await run();
+  assert.equal(r.ok, true);
+  for (const field of ["sales_item_id", "report_key_id"]) {
+    await f.pool.execute(`UPDATE reconciliation_exceptions SET ${field}=1 WHERE kind=1`);
+    await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+      status: 409,
+    });
+    await f.pool.execute(`UPDATE reconciliation_exceptions SET ${field}=NULL WHERE kind=1`);
+  }
+});
+test("a nonblank replacement approval reason cannot recertify fresh or reused lineage", async (t) => {
+  const { f, input, batch, run } = await staged(t);
+  await run();
+  const next = structuredClone(input);
+  next.workbook.sha256 =
+    next.preflight.sourceSha256 =
+    next.manifest.sourceSha256 =
+    next.mapped.provenance.sourceSha256 =
+      "c".repeat(64);
+  const b = await stageWorkbook(f, f.actor, next);
+  await f.pool.execute("UPDATE legacy_mappings SET reason='another nonblank approval'");
+  for (const request of [
+    { batchId: batch.batchId, manifest: input.manifest },
+    { batchId: b.batchId, manifest: next.manifest },
+  ])
+    await assert.rejects(reconcileBatch(f, f.actor, request), { status: 409 });
+});
+test("preflight must be strictly clean and count the actual staged SKU domain", async (t) => {
+  const { f, input, run, batch } = await staged(t),
+    r = await run();
+  for (const change of [{ skuCount: 0 }, { issues: [{ code: "unresolved" }] }, { ok: "yes" }]) {
+    await f.pool.execute("UPDATE import_batches SET preflight=?", [
+      JSON.stringify({ ...input.preflight, ...change }),
+    ]);
+    await assert.rejects(run(), { status: 409 });
+    await assert.rejects(verifyReconcileReceipt(f, f.actor, batch.batchId, r.receiptHash), {
+      status: 409,
+    });
+  }
+  await f.pool.execute("UPDATE import_batches SET preflight=?", [JSON.stringify(input.preflight)]);
+  assert.equal((await run()).receiptHash, r.receiptHash);
 });

@@ -168,7 +168,9 @@ async function load(
   }
   if (![1, 2].includes(Number(batch.state))) throw fail();
   if (
-    !preflight?.ok ||
+    preflight?.ok !== true ||
+    !Array.isArray(preflight.issues) ||
+    preflight.issues.length !== 0 ||
     preflight.sourceSha256 !== batch.file_sha256 ||
     approval?.payloadDigestVersion !== "staged-json-v2" ||
     approval.mappingProvenance?.sourceSha256 !== batch.file_sha256 ||
@@ -264,12 +266,14 @@ async function load(
   const sourceDigest = hash.update("]").digest("hex");
   if (sourceDigest !== approval.payloadHash || String(count) !== String(batch.checkpoint))
     throw fail();
+  if (preflight.skuCount !== records.filter((r) => r.kind === 1).length) throw fail();
   const lineageHash = createHash("sha256");
+  const checkedManifests = new Set<string>();
   for (let start = 0; start < records.length; start += 200) {
     const rows = records.slice(start, start + 200),
       ids = rows.map((r) => r.identity),
       [mappings] = await c.execute<RowDataPacket[]>(
-        "SELECT m.*,s.business_identity source_identity,s.kind source_kind,s.fingerprint source_fingerprint,s.sheet source_sheet,s.row_no source_row,s.column_ref source_column,s.token_ordinal source_token,s.payload source_payload,b.dataset_id origin_dataset,b.source_version origin_version,b.mapping_version origin_mapping,b.owner_id origin_owner,b.file_sha256 origin_sha FROM legacy_mappings m JOIN import_rows s ON s.id=m.source_row_id JOIN import_batches b ON b.id=s.batch_id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=? AND m.business_id IN (" +
+        "SELECT m.*,s.business_identity source_identity,s.kind source_kind,s.fingerprint source_fingerprint,s.sheet source_sheet,s.row_no source_row,s.column_ref source_column,s.token_ordinal source_token,s.payload source_payload,b.id origin_batch,b.manifest_sha256 origin_manifest,b.importer_version origin_importer,b.dataset_id origin_dataset,b.source_version origin_version,b.mapping_version origin_mapping,b.owner_id origin_owner,b.file_sha256 origin_sha FROM legacy_mappings m JOIN import_rows s ON s.id=m.source_row_id JOIN import_batches b ON b.id=s.batch_id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=? AND m.business_id IN (" +
           ids.map(() => "?").join(",") +
           ") LOCK IN SHARE MODE",
         [batch.dataset_id, batch.source_version, batch.mapping_version, ...ids],
@@ -283,6 +287,43 @@ async function load(
         Number(mapping.entity_type) !== (r.kind > 4 ? 5 : r.kind)
       )
         throw fail();
+      const manifestKey = JSON.stringify([mapping.origin_batch, mapping.reason]);
+      if (!checkedManifests.has(manifestKey)) {
+        const entries: IdentityManifest["rows"] = [];
+        let cursor = "0";
+        for (;;) {
+          const [originRows] = await c.execute<RowDataPacket[]>(
+            "SELECT id,kind,sheet,row_no,column_ref,token_ordinal,business_identity,fingerprint,JSON_UNQUOTE(JSON_EXTRACT(payload,'$.visible')) visible FROM import_rows WHERE batch_id=? AND kind<7 AND id>? ORDER BY id LIMIT 200",
+            [mapping.origin_batch, cursor],
+          );
+          if (!originRows.length) break;
+          for (const row of originRows)
+            entries.push({
+              kind: kinds[Number(row.kind)],
+              source: {
+                sheet: row.sheet,
+                row: Number(row.row_no),
+                column: row.column_ref ? columnNumber(row.column_ref) : null,
+                tokenOrdinal: Number(row.token_ordinal) || null,
+              },
+              businessId: row.business_identity,
+              fingerprint: row.fingerprint,
+              ...(Number(row.kind) === 3 ? { hidden: String(row.visible) === "false" } : {}),
+            } as IdentityManifest["rows"][number]);
+          cursor = String(originRows.at(-1)!.id);
+        }
+        const original = {
+          datasetId: mapping.origin_dataset,
+          sourceSha256: mapping.origin_sha,
+          sourceVersion: mapping.origin_version,
+          mappingVersion: mapping.origin_mapping,
+          importerVersion: mapping.origin_importer,
+          approvalRef: mapping.reason,
+          rows: entries.sort((a, b) => (identityKey(a) < identityKey(b) ? -1 : 1)),
+        };
+        if (digest(original) !== mapping.origin_manifest) throw fail();
+        checkedManifests.add(manifestKey);
+      }
       const entry = json<{
           kind: string;
           source: Stored["source"];
@@ -497,6 +538,12 @@ function compute(l: Loaded) {
       (r) => r.kind === 0 && r.identity.toLowerCase() === o.customerId?.toLowerCase(),
     );
     if (!customer || customer.kind !== 0) throw fail();
+    const known = l.records.filter((r) => r.kind === 0 && r.payload.name.trim() === rawName);
+    if (
+      known.length &&
+      !known.some((r) => r.identity.toLowerCase() === o.customerId?.toLowerCase())
+    )
+      pending.add(`CUSTOMER_IDENTITY:${row.id}`);
     const c = number(SHEETS.orders, r, "C", 8),
       mappedC = money(o.customerSubtotal),
       tokens = rawInfo.split("|").filter((t) => t.trim());
@@ -565,10 +612,12 @@ function compute(l: Loaded) {
     if (selected) {
       for (const scope of [all, ...(o.visible ? [visible] : [])]) {
         add(scope.customerIdentities, `${o.customerId!.toLowerCase()}:${month}`, mappedC);
+        add(scope.customers, customerKey, mappedC);
         scope.customerSubtotal += mappedC;
       }
       for (const scope of [sourceAll, ...(o.visible ? [sourceVisible] : [])]) {
         add(scope.customers, customerKey, c);
+        add(scope.customerIdentities, `${o.customerId!.toLowerCase()}:${month}`, c);
         scope.customerSubtotal += c;
       }
     }
@@ -617,17 +666,16 @@ function compute(l: Loaded) {
     add(incoming, line.salesItemId.toLowerCase(), q);
   }
   let expectedCustomer = 0n;
-  for (const scope of [visible, all])
-    for (const [key, value] of scope.customerIdentities) {
-      const [id, month] = key.split(":"),
-        customer = l.records.find((r) => r.kind === 0 && r.identity.toLowerCase() === id);
-      if (!customer || customer.kind !== 0) throw fail();
-      add(scope.customers, `${customer.payload.name.trim()}:${month}`, value);
-    }
   for (const [label, actual, source] of [
     ["ALL", all, sourceAll],
     ["VISIBLE", visible, sourceVisible],
   ] as const) {
+    for (const key of new Set([
+      ...actual.customerIdentities.keys(),
+      ...source.customerIdentities.keys(),
+    ]))
+      if ((actual.customerIdentities.get(key) ?? 0n) !== (source.customerIdentities.get(key) ?? 0n))
+        pending.add(`${label}_CUSTOMER_UUID:${key}`);
     for (const key of new Set([...actual.customers.keys(), ...source.customers.keys()]))
       if ((actual.customers.get(key) ?? 0n) !== (source.customers.get(key) ?? 0n))
         pending.add(`${label}_CUSTOMER_SOURCE:${key}`);
@@ -878,11 +926,27 @@ async function assess(c: PoolConnection, l: Loaded) {
   );
   for (const r of invalidTotals) pending.add(`LIVE_ORDER_TOTALS:${r.id}`);
   const [[publication]] = await c.execute<RowDataPacket[]>(
-    "SELECT id,public_id,data_revision,mapping_version,source_sha256 FROM erp_publications WHERE batch_id=?",
+    "SELECT p.id,p.public_id,p.data_revision,p.mapping_version,p.source_sha256,p.approval,p.reconciliation_run_id,r.receipt_hash original_receipt,r.evidence original_evidence,r.batch_id original_batch,r.data_revision original_revision,r.ok original_ok FROM erp_publications p JOIN reconciliation_runs r ON r.id=p.reconciliation_run_id WHERE p.batch_id=?",
     [l.batch.id],
   );
   if (Number(l.batch.state) === 2 && !publication) pending.add("PUBLICATION_BOUNDARY");
   if (publication) {
+    const original = json<ReturnType<typeof evidence>>(publication.original_evidence),
+      approval = json<{ reconcileReceiptHash?: string }>(publication.approval);
+    if (
+      !original ||
+      digest(original) !== publication.original_receipt ||
+      approval?.reconcileReceiptHash !== publication.original_receipt ||
+      String(publication.original_batch) !== String(l.batch.id) ||
+      String(publication.original_ok) !== "1" ||
+      BigInt(publication.original_revision) >= BigInt(publication.data_revision) ||
+      original.batchId !== l.batch.file_version_id ||
+      original.manifestHash !== l.batch.manifest_sha256 ||
+      original.sourceDigest !== l.sourceDigest ||
+      original.approvalHash !== digest(l.approval) ||
+      original.result?.ok !== true
+    )
+      pending.add("PUBLICATION_ORIGINAL_RECEIPT");
     if (Number(l.batch.state) !== 2 || l.publicationId !== String(publication.id))
       pending.add("PUBLICATION_BOUNDARY");
     proof.push([
@@ -891,6 +955,9 @@ async function assess(c: PoolConnection, l: Loaded) {
       publication.data_revision,
       publication.mapping_version,
       publication.source_sha256,
+      publication.reconciliation_run_id,
+      publication.original_receipt,
+      digest(approval),
     ]);
     if (
       String(publication.data_revision) !== l.revision ||
@@ -1133,6 +1200,7 @@ function evidence(l: Loaded, computed: Assessment) {
     mappingVersion: l.batch.mapping_version,
     manifestHash: l.batch.manifest_sha256,
     approvalHash: digest(l.approval),
+    preflightHash: digest(l.preflight),
     sourceDigest: l.sourceDigest,
     lineageDigest: l.lineageDigest,
     dataRevision: l.revision,
@@ -1178,7 +1246,7 @@ async function checkSaved(
     ];
   if (expected.some(([a, b]) => a !== b)) throw fail();
   const [rows] = await c.execute<RowDataPacket[]>(
-    "SELECT source_row_id,kind,resolution,decision_version,expected_value,actual_value,reason,approval_ref,approved_by,approved_at,evidence FROM reconciliation_exceptions WHERE run_id=? ORDER BY id LOCK IN SHARE MODE",
+    "SELECT source_row_id,sales_item_id,report_key_id,kind,resolution,decision_version,expected_value,actual_value,reason,approval_ref,approved_by,approved_at,evidence FROM reconciliation_exceptions WHERE run_id=? ORDER BY id LOCK IN SHARE MODE",
     [row.id],
   );
   if (rows.length !== computed.exceptions.length) throw fail();
@@ -1187,6 +1255,8 @@ async function checkSaved(
     if (
       String(x.source_row_id) !== ex.sourceId ||
       Number(x.kind) !== ex.kind ||
+      x.sales_item_id !== null ||
+      x.report_key_id !== null ||
       String(x.resolution) !== (ex.reference ? "1" : "0") ||
       String(x.decision_version) !== "1" ||
       x.approval_ref !== ex.reference ||
