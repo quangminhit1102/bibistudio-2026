@@ -1,5 +1,14 @@
 import { z } from "zod/v4";
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { CustomerInput } from "./service";
+
+export async function erpCustomerReferences(c: PoolConnection, id: string): Promise<boolean> {
+  const [[row]] = await c.execute<RowDataPacket[]>(
+    "SELECT EXISTS(SELECT 1 FROM legacy_mappings WHERE customer_id=?) OR EXISTS(SELECT 1 FROM sales_orders WHERE customer_id=?) OR EXISTS(SELECT 1 FROM sales_order_versions WHERE customer_id=?) OR EXISTS(SELECT 1 FROM price_cells WHERE customer_id=?) OR EXISTS(SELECT 1 FROM erp_master_versions WHERE customer_id=?) linked",
+    [id, id, id, id, id],
+  );
+  return String(row.linked) === "1";
+}
 
 export const CUSTOMER_IMPORT_FIELD_MAX_BYTES = {
   name: 1024,

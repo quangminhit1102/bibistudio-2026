@@ -1,0 +1,646 @@
+import { randomUUID } from "node:crypto";
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import type { AuthPrincipal } from "../../auth/service";
+import { verifyContentBackupReceipt } from "../../content/backup-proof";
+import { ApiError } from "../../http/errors";
+import type { BusinessId, EngineContext, Id, InternalId } from "../contracts";
+import { formatDecimal, parseDecimal, QUANTITY_PRICE, SUBTOTAL } from "../decimal";
+import { normalizeSearchName } from "../pricing";
+import { applyRevenueChange } from "../revenue";
+import { applyStockDelta } from "../stock";
+import {
+  authorizeErpJob,
+  commitOperation,
+  findOperation,
+  requireErpPermission,
+  requireErpTransaction,
+  withErpWrite,
+  writeErpAudit,
+} from "../transaction";
+import type {
+  MappedCustomer,
+  MappedSku,
+  MappedPrice,
+  MappedOrder,
+  MappedReceipt,
+  SourceRef,
+} from "./contracts";
+import { digest, identityKey } from "./identity";
+import { verifyReconcileReceiptInTransaction } from "./reconcile";
+
+type Input = {
+  batchId: Id;
+  expectedMappingVersion: string;
+  operationKey: string;
+  backupReceiptHash: string;
+  reconcileReceiptHash: string;
+};
+type Result = { batchId: Id; dataRevision: Id; replayed: boolean };
+type Replay = Omit<Result, "replayed"> & { permissions: string[] };
+type Data = {
+  customers: MappedCustomer[];
+  skus: MappedSku[];
+  prices: MappedPrice[];
+  orders: MappedOrder[];
+  receipts: MappedReceipt[];
+};
+const conflict = () =>
+  new ApiError(
+    409,
+    "IMPORT_PUBLICATION_CONFLICT",
+    "Dữ liệu nhập hoặc bằng chứng công bố đã thay đổi",
+  );
+const tooLarge = () =>
+  new ApiError(413, "BATCH_TOO_LARGE", "Lô công bố vượt giới hạn giao dịch nguyên khối");
+const permissions = [
+  "customers.import",
+  "sales_items.import",
+  "sales.confirm",
+  "stock.confirm",
+  "pricing.update",
+];
+const readJson = <T>(value: unknown): T =>
+  (typeof value === "string" ? JSON.parse(value) : value) as T;
+type Cell = string | number | boolean | Date | null;
+async function insert(
+  c: PoolConnection,
+  table: string,
+  row: Record<string, Cell>,
+): Promise<InternalId> {
+  const keys = Object.keys(row);
+  await c.execute(
+    `INSERT INTO ${table}(${keys.join(",")})VALUES(${keys.map(() => "?").join(",")})`,
+    Object.values(row),
+  );
+  const [[r]] = await c.query<RowDataPacket[]>("SELECT CAST(LAST_INSERT_ID() AS CHAR) id");
+  return r.id as InternalId;
+}
+
+export async function publishBatch(
+  ctx: EngineContext,
+  actor: AuthPrincipal,
+  input: Input,
+): Promise<Result> {
+  if (
+    !input ||
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.batchId) ||
+    typeof input.expectedMappingVersion !== "string" ||
+    !input.expectedMappingVersion ||
+    typeof input.operationKey !== "string" ||
+    !input.operationKey.trim() ||
+    input.operationKey.length > 191 ||
+    ![input.backupReceiptHash, input.reconcileReceiptHash].every(
+      (h) => typeof h === "string" && /^[a-f0-9]{64}$/.test(h),
+    )
+  )
+    throw new ApiError(
+      400,
+      "INVALID_PUBLICATION",
+      "Cần đầy đủ mã lô, phiên bản và bằng chứng công bố",
+    );
+  const frozen = structuredClone(input),
+    payloadHash = digest(frozen);
+  return withErpWrite(ctx, actor, "imports.commit", async (c) => {
+    for (const permission of permissions) await requireErpPermission(c, permission);
+    const { actorId, now } = await requireErpTransaction(c),
+      [[batch]] = await c.execute<RowDataPacket[]>(
+        "SELECT * FROM import_batches WHERE file_version_id=? FOR UPDATE",
+        [frozen.batchId],
+      );
+    if (!batch || batch.mapping_version !== frozen.expectedMappingVersion) throw conflict();
+    if (batch.owner_id !== actorId)
+      throw new ApiError(403, "FORBIDDEN", "Bạn không sở hữu lô công bố");
+    const approval = readJson<{ jobId: string | null; mappingApprovalHash: string }>(
+      batch.approval,
+    );
+    if (Boolean(batch.job_id) !== Boolean(approval?.jobId)) throw conflict();
+    if (batch.job_id) {
+      const [[job]] = await c.execute<RowDataPacket[]>(
+        "SELECT public_id FROM erp_jobs WHERE id=?",
+        [batch.job_id],
+      );
+      if (!job || job.public_id !== approval.jobId) throw conflict();
+      await authorizeErpJob(c, job.public_id as BusinessId);
+    }
+    const identity = {
+        action: "imports.publish",
+        targetId: batch.file_version_id as Id,
+        targetType: 4 as const,
+      },
+      previous = await findOperation(c, actorId, frozen.operationKey, payloadHash, identity);
+    if (previous) {
+      const saved = previous.result as Replay;
+      for (const permission of saved.permissions) await requireErpPermission(c, permission);
+      return { batchId: saved.batchId, dataRevision: saved.dataRevision, replayed: true };
+    }
+    if (Number(batch.state) !== 1) throw conflict();
+    const [[size]] = await c.execute<RowDataPacket[]>(
+      "SELECT COUNT(*) rows_count,COALESCE(SUM(OCTET_LENGTH(payload)),0) bytes,COALESCE(SUM(kind IN(3,4)),0) documents FROM import_rows WHERE batch_id=?",
+      [batch.id],
+    );
+    if (
+      BigInt(size.rows_count) > 25000n ||
+      BigInt(size.bytes) > 16777216n ||
+      BigInt(size.documents) > 1000n
+    )
+      throw tooLarge();
+    const [[control]] = await c.query<RowDataPacket[]>(
+      "SELECT * FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
+    );
+    if (!control || control.maintenance_job_id !== null) throw conflict();
+    const reconciliation = await verifyReconcileReceiptInTransaction(
+      c,
+      frozen.batchId,
+      frozen.reconcileReceiptHash,
+    );
+    if (
+      !reconciliation.ok ||
+      reconciliation.pending.length ||
+      reconciliation.stockMismatches.length ||
+      !reconciliation.endingOnly ||
+      reconciliation.dataRevision !== String(control.data_revision)
+    )
+      throw conflict();
+    await verifyContentBackupReceipt(c, frozen.backupReceiptHash, { now });
+    const [[run]] = await c.execute<RowDataPacket[]>(
+        "SELECT id FROM reconciliation_runs WHERE receipt_hash=? AND batch_id=?",
+        [frozen.reconcileReceiptHash, batch.id],
+      ),
+      [[backup]] = await c.execute<RowDataPacket[]>(
+        "SELECT id FROM erp_backup_receipts WHERE receipt_hash=?",
+        [frozen.backupReceiptHash],
+      );
+    if (!run || !backup) throw conflict();
+    const [rows] = await c.execute<RowDataPacket[]>(
+        "SELECT kind,business_identity,fingerprint,payload FROM import_rows WHERE batch_id=? AND kind<7 ORDER BY id",
+        [batch.id],
+      ),
+      data: Data = { customers: [], skus: [], prices: [], orders: [], receipts: [] };
+    const stored = rows.map((row) => ({
+        kind: Number(row.kind),
+        identity: String(row.business_identity),
+        fingerprint: String(row.fingerprint),
+        payload: readJson<Record<string, unknown>>(row.payload),
+      })),
+      children = new Map<string, typeof stored>();
+    const documentIdentities = new Set(
+      stored.filter((r) => r.kind === 3 || r.kind === 4).map((r) => r.identity),
+    );
+    for (const row of stored)
+      if (row.kind === 5 || row.kind === 6) {
+        const parent = row.payload.parentBusinessId;
+        if (typeof parent !== "string" || !documentIdentities.has(parent)) throw conflict();
+        const group = children.get(parent) ?? [];
+        group.push(row);
+        children.set(parent, group);
+      }
+    for (const row of stored) {
+      if (row.kind >= 5) continue;
+      const key = (["customers", "skus", "prices", "orders", "receipts"] as const)[
+        Number(row.kind)
+      ];
+      if (!key) throw conflict();
+      if (row.kind === 3 || row.kind === 4) {
+        const lines = (children.get(row.identity) ?? []).sort(
+            (a, b) =>
+              ((a.payload.source as SourceRef).tokenOrdinal ?? 0) -
+              ((b.payload.source as SourceRef).tokenOrdinal ?? 0),
+          ),
+          digests = row.payload.lineDigests;
+        if (
+          !Array.isArray(digests) ||
+          !lines.length ||
+          digests.length !== lines.length ||
+          lines.some((line, i) => line.fingerprint !== digests[i] || line.kind !== row.kind + 2)
+        )
+          throw conflict();
+        delete row.payload.lineDigests;
+        row.payload.lines = lines.map((line) => {
+          const { parentBusinessId, ...payload } = line.payload;
+          return payload;
+        });
+      }
+      (data[key] as unknown[]).push(row.payload);
+    }
+    const [mappings] = await c.execute<RowDataPacket[]>(
+        "SELECT * FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? FOR UPDATE",
+        [batch.dataset_id, batch.source_version, batch.mapping_version],
+      ),
+      byBusiness = new Map(mappings.map((m) => [m.business_id, m]));
+    const businessIds = await c.execute<RowDataPacket[]>(
+        "SELECT business_identity FROM import_rows WHERE batch_id=? AND kind<7",
+        [batch.id],
+      ),
+      members = new Set(businessIds[0].map((r) => r.business_identity));
+    const selected = mappings.filter((m) => members.has(m.business_id));
+    const bySource = new Map(selected.map((m) => [m.raw_identity, m]));
+    if (
+      selected.length !== members.size ||
+      selected.some(
+        (m) =>
+          m.customer_id !== null ||
+          m.sales_item_id !== null ||
+          m.order_id !== null ||
+          m.receipt_id !== null,
+      )
+    )
+      throw conflict();
+    const reason = `excel-origin:${batch.file_version_id}; Q7 ending-only; reconcile:${frozen.reconcileReceiptHash}`;
+    const customerIds = new Map<string, string>(),
+      skuIds = new Map<string, InternalId>();
+    for (const customer of data.customers) {
+      const id = customer.businessId.toLowerCase(),
+        [[existing]] = await c.execute<RowDataPacket[]>(
+          "SELECT * FROM customers WHERE id=? FOR UPDATE",
+          [id],
+        );
+      let revision = 1;
+      if (existing) {
+        const [[linked]] = await c.execute<RowDataPacket[]>(
+          "SELECT EXISTS(SELECT 1 FROM erp_master_versions WHERE customer_id=? AND reason<>'legacy_internal') OR EXISTS(SELECT 1 FROM sales_order_versions WHERE customer_id=?) OR EXISTS(SELECT 1 FROM price_cells WHERE customer_id=?) OR EXISTS(SELECT 1 FROM legacy_mappings WHERE customer_id=?) present",
+          [id, id, id, id],
+        );
+        if (
+          existing.code_provenance !== "legacy_internal" ||
+          existing.deleted_at !== null ||
+          String(linked.present) === "1"
+        )
+          throw conflict();
+        revision = Number(existing.revision) + 1;
+        if (!Number.isSafeInteger(revision)) throw conflict();
+        await c.execute(
+          "UPDATE customers SET code=?,code_provenance='excel_import',name=?,address=?,vat_enabled=?,revision=?,updated_at=? WHERE id=?",
+          [
+            customer.code,
+            customer.name,
+            customer.address.value,
+            customer.vatEnabled ? 1 : 0,
+            revision,
+            now,
+            id,
+          ],
+        );
+      } else
+        await insert(c, "customers", {
+          id,
+          code: customer.code,
+          code_provenance: "excel_import",
+          name: customer.name,
+          kind: "individual",
+          address: customer.address.value,
+          vat_enabled: customer.vatEnabled,
+          created_at: now,
+          updated_at: now,
+          revision,
+        });
+      const [[after]] = await c.execute<RowDataPacket[]>("SELECT * FROM customers WHERE id=?", [
+        id,
+      ]);
+      await insert(c, "erp_master_versions", {
+        public_id: randomUUID(),
+        entity_type: 0,
+        entity_identity: id,
+        customer_id: id,
+        revision,
+        before_snapshot: existing ? JSON.stringify(existing) : null,
+        after_snapshot: JSON.stringify(after),
+        actor_id: actorId,
+        reason,
+      });
+      customerIds.set(id, id);
+      await c.execute("UPDATE legacy_mappings SET customer_id=? WHERE id=?", [
+        id,
+        byBusiness.get(id)!.id,
+      ]);
+    }
+    for (const sku of data.skus) {
+      const id = await insert(c, "sales_items", {
+        public_id: sku.businessId,
+        legacy_identity: `${batch.dataset_id}:${sku.businessId}`,
+        name: sku.name,
+        name_search: normalizeSearchName(sku.name),
+        barcode: sku.barcode,
+        unit: sku.unit,
+        default_price: sku.defaultPrice,
+        active: sku.active,
+      });
+      skuIds.set(sku.businessId.toLowerCase(), id);
+      await insert(c, "erp_master_versions", {
+        public_id: randomUUID(),
+        entity_type: 1,
+        entity_identity: sku.businessId,
+        sales_item_id: id,
+        revision: 1,
+        after_snapshot: JSON.stringify(sku),
+        actor_id: actorId,
+        reason,
+      });
+      await c.execute("UPDATE legacy_mappings SET sales_item_id=? WHERE id=?", [
+        id,
+        byBusiness.get(sku.businessId)!.id,
+      ]);
+    }
+    const requireSku = (id: string | null) => {
+      const key = id ? skuIds.get(id.toLowerCase()) : null;
+      if (!key) throw conflict();
+      return key;
+    };
+    const requireCustomer = (id: string | null) => {
+      const key = id ? customerIds.get(id.toLowerCase()) : null;
+      if (!key) throw conflict();
+      return key;
+    };
+    const reportKeys = new Map<string, { id: InternalId; sku: InternalId | null }>();
+    for (const order of data.orders)
+      for (const line of order.lines) {
+        const sku = line.stockPolicy === "mapped" ? requireSku(line.salesItemId) : null,
+          existing = reportKeys.get(line.rawKey);
+        if (existing) {
+          if (existing.sku !== sku) throw conflict();
+          continue;
+        }
+        const [[old]] = await c.execute<RowDataPacket[]>(
+          "SELECT id,sales_item_id,approval_ref FROM erp_report_keys WHERE raw_identity=? FOR UPDATE",
+          [line.rawKey],
+        );
+        if (old && String(old.sales_item_id ?? "") !== String(sku ?? "")) throw conflict();
+        const reference = order.exceptionRefs[0] ?? null;
+        if (sku === null && !reference) throw conflict();
+        const id = old
+          ? (String(old.id) as InternalId)
+          : await insert(c, "erp_report_keys", {
+              public_id: randomUUID(),
+              raw_identity: line.rawKey,
+              sales_item_id: sku,
+              approval_ref: reference,
+            });
+        reportKeys.set(line.rawKey, { id, sku });
+      }
+    let revision = BigInt(control.data_revision);
+    const nextRevision = () => {
+      revision++;
+      if (revision > 18446744073709551615n) throw conflict();
+      return String(revision) as Id;
+    };
+    const documents = [
+      ...data.orders.map((value) => ({ kind: "sale" as const, value })),
+      ...data.receipts.map((value) => ({ kind: "receipt" as const, value })),
+    ].sort(
+      (a, b) =>
+        a.value.occurredAt.localeCompare(b.value.occurredAt) ||
+        a.kind.localeCompare(b.kind) ||
+        a.value.businessId.localeCompare(b.value.businessId),
+    );
+    for (const document of documents) {
+      const sale = document.kind === "sale",
+        source = document.value,
+        targetId = source.businessId,
+        reference = source.exceptionRefs[0] ?? byBusiness.get(targetId)!.reason,
+        childIdentity = {
+          action: "imports.document",
+          targetId,
+          targetType: sale ? (0 as const) : (1 as const),
+        },
+        dataRevision = nextRevision(),
+        operationId = await commitOperation(c, {
+          ...childIdentity,
+          actorId,
+          key: `import:${digest([payloadHash, targetId])}`,
+          payloadHash: digest(source),
+          fromRevision: 0,
+          toRevision: 1,
+          result: { documentId: targetId, dataRevision },
+        }),
+        [[op]] = await c.execute<RowDataPacket[]>(
+          "SELECT id FROM erp_operations WHERE public_id=?",
+          [operationId],
+        );
+      const header = await insert(c, sale ? "sales_orders" : "stock_receipts", {
+        public_id: targetId,
+        business_identity: targetId,
+        code: `XL-${targetId}`,
+        source: 1,
+        created_by: actorId,
+        ...(sale ? { customer_id: requireCustomer((source as MappedOrder).customerId) } : {}),
+      });
+      const base = {
+        public_id: randomUUID(),
+        [sale ? "order_id" : "receipt_id"]: header,
+        revision: 1,
+        status: 1,
+        occurred_at: new Date(source.occurredAt),
+        actor_id: actorId,
+        operation_id: String(op.id),
+        reason,
+      };
+      let version: InternalId;
+      if (sale) {
+        const order = source as MappedOrder;
+        if (order.snapshot.vatEnabled.value === null) throw conflict();
+        const subtotal = parseDecimal(order.customerSubtotal, SUBTOTAL),
+          lines = parseDecimal(order.lineSubtotal, SUBTOTAL),
+          vat = order.snapshot.vatEnabled.value ? subtotal * 8n : 0n,
+          legacy = subtotal !== lines;
+        if (legacy && (!order.legacyResolution || !order.exceptionRefs.length)) throw conflict();
+        version = await insert(c, "sales_order_versions", {
+          ...base,
+          visible: order.visible,
+          customer_id: requireCustomer(order.customerId),
+          customer_snapshot: JSON.stringify(order.snapshot.customerName),
+          address_snapshot: order.snapshot.address.value,
+          vat_enabled: order.snapshot.vatEnabled.value,
+          legacy_stored_subtotal: order.customerSubtotal,
+          line_subtotal: order.lineSubtotal,
+          customer_subtotal: order.customerSubtotal,
+          discrepancy: formatDecimal(subtotal - lines, 8),
+          vat_amount: formatDecimal(vat, 10),
+          grand_total: formatDecimal(subtotal * 100n + vat, 10),
+          calc_mode: legacy ? 1 : 0,
+          legacy_resolution: legacy ? order.legacyResolution : null,
+          approval_ref: reference,
+          field_provenance: JSON.stringify(order.snapshot),
+          company_header:
+            order.snapshot.companyHeader.value === null
+              ? null
+              : JSON.stringify(order.snapshot.companyHeader),
+          template_version: order.snapshot.template.value,
+          calculation_version: "excel-cached-v1",
+          words_rule_version: order.snapshot.wordsRuleVersion.value,
+          amount_in_words: order.snapshot.amountInWords.value,
+        });
+      } else {
+        const receipt = source as MappedReceipt,
+          nonPosting = receipt.lines.every((l) => l.stockPolicy === "non_posting");
+        if (nonPosting && !receipt.exceptionRefs.length) throw conflict();
+        version = await insert(c, "receipt_versions", {
+          ...base,
+          non_posting: nonPosting,
+          approval_ref: reference,
+          field_provenance: JSON.stringify({
+            source: receipt.source,
+            exceptionRefs: receipt.exceptionRefs,
+            endingOnly: true,
+          }),
+        });
+      }
+      const effects = new Map<InternalId, bigint>();
+      for (const [index, line] of source.lines.entries()) {
+        const sku = sale
+            ? line.stockPolicy === "mapped"
+              ? requireSku(line.salesItemId)
+              : null
+            : requireSku(line.salesItemId),
+          quantity = parseDecimal(line.qty, QUANTITY_PRICE),
+          master = line.salesItemId
+            ? data.skus.find((s) => s.businessId === line.salesItemId)
+            : undefined;
+        const common = {
+          public_id: line.businessId,
+          [sale ? "order_version_id" : "version_id"]: version,
+          [sale ? "order_id" : "receipt_id"]: header,
+          line_no: index + 1,
+          sales_item_id: sku,
+          qty: line.qty,
+          name_snapshot: line.name.value ?? master?.name ?? line.rawKey,
+          barcode_snapshot: master?.barcode ?? null,
+          unit_snapshot: line.unit.value,
+          field_provenance: JSON.stringify(line),
+        };
+        if (sale) {
+          const price = (source as MappedOrder).lines[index].unitPrice;
+          await insert(c, "sales_line_versions", {
+            ...common,
+            report_key_id: reportKeys.get(line.rawKey)!.id,
+            raw_key: line.rawKey,
+            token_index: line.source.tokenOrdinal,
+            raw_name: line.name.value,
+            stock_policy:
+              line.stockPolicy === "mapped"
+                ? 0
+                : line.stockPolicy === "approved_report_only"
+                  ? 1
+                  : 2,
+            unit_price: price,
+            line_total: formatDecimal(quantity * parseDecimal(price, QUANTITY_PRICE), 8),
+            price_source: 2,
+          });
+        } else
+          await insert(c, "receipt_line_versions", {
+            ...common,
+            non_posting: line.stockPolicy === "non_posting",
+            approval_ref: reference,
+          });
+        if (sku && line.stockPolicy === "mapped" && (!sale || (source as MappedOrder).visible))
+          effects.set(sku, (effects.get(sku) ?? 0n) + (sale ? -quantity : quantity));
+      }
+      await c.execute(
+        `UPDATE erp_operations SET ${sale ? "order_id" : "receipt_id"}=?,${sale ? "to_order_version_id" : "to_receipt_version_id"}=?,data_revision=?,reason=? WHERE id=?`,
+        [header, version, dataRevision, reason, op.id],
+      );
+      await applyStockDelta(
+        c,
+        operationId,
+        [...effects]
+          .filter(([, q]) => q !== 0n)
+          .map(([salesItemId, q]) => ({ salesItemId, qty: formatDecimal(q, 4) })),
+      );
+      await c.execute(
+        "UPDATE stock_movements SET source='import',import_subtype=? WHERE operation_id=?",
+        [sale ? 0 : 1, op.id],
+      );
+      await applyRevenueChange(c, { operationId, oldVersionId: null, newVersionId: version });
+      await c.execute(
+        `UPDATE ${sale ? "sales_orders" : "stock_receipts"} SET current_version_id=?,revision=1 WHERE id=?`,
+        [version, header],
+      );
+      await c.execute(
+        `UPDATE legacy_mappings SET ${sale ? "order_id" : "receipt_id"}=? WHERE id=?`,
+        [header, byBusiness.get(targetId)!.id],
+      );
+      await writeErpAudit(c, {
+        ...childIdentity,
+        actorId,
+        operationId,
+        fromRevision: 0,
+        toRevision: 1,
+      });
+    }
+    const dataRevision = nextRevision(),
+      { permissions: required } = await requireErpTransaction(c),
+      result: Replay = { batchId: frozen.batchId, dataRevision, permissions: required },
+      operationId = await commitOperation(c, {
+        ...identity,
+        actorId,
+        key: frozen.operationKey,
+        payloadHash,
+        fromRevision: 0,
+        toRevision: 1,
+        result,
+      }),
+      [[operation]] = await c.execute<RowDataPacket[]>(
+        "SELECT id FROM erp_operations WHERE public_id=?",
+        [operationId],
+      );
+    await c.execute("UPDATE erp_operations SET data_revision=?,reason=? WHERE id=?", [
+      dataRevision,
+      reason,
+      operation.id,
+    ]);
+    for (const price of data.prices) {
+      const customer = requireCustomer(price.customerId),
+        sku = requireSku(price.salesItemId);
+      await c.execute("UPDATE legacy_mappings SET customer_id=?,sales_item_id=? WHERE id=?", [
+        customer,
+        sku,
+        bySource.get(identityKey({ kind: "price", source: price.source }))!.id,
+      ]);
+      await insert(c, "price_cells", { customer_id: customer, sales_item_id: sku, generation: 1 });
+      if (price.price !== null)
+        await insert(c, "customer_prices", {
+          customer_id: customer,
+          sales_item_id: sku,
+          price: price.price,
+        });
+      await insert(c, "customer_price_versions", {
+        customer_id: customer,
+        sales_item_id: sku,
+        generation: 1,
+        before_state: 0,
+        after_state: price.price === null ? 0 : 1,
+        before_price: null,
+        after_price: price.price,
+        actor_id: actorId,
+        operation_id: String(operation.id),
+        reason,
+      });
+    }
+    const publication = await insert(c, "erp_publications", {
+      public_id: randomUUID(),
+      batch_id: String(batch.id),
+      operation_id: String(operation.id),
+      reconciliation_run_id: String(run.id),
+      backup_receipt_id: String(backup.id),
+      mapping_version: batch.mapping_version,
+      source_sha256: batch.file_sha256,
+      data_revision: dataRevision,
+      actor_id: actorId,
+      approval: JSON.stringify({
+        mappingApprovalHash: approval.mappingApprovalHash,
+        reconcileReceiptHash: frozen.reconcileReceiptHash,
+        backupReceiptHash: frozen.backupReceiptHash,
+        endingOnly: true,
+      }),
+    });
+    await c.execute(
+      "INSERT INTO erp_publication_entities(publication_id,dataset_id,business_id,source_version,mapping_version,mapping_id) SELECT ?,m.dataset_id,m.business_id,m.source_version,m.mapping_version,m.id FROM legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind<7 WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=?",
+      [publication, batch.id, batch.dataset_id, batch.source_version, batch.mapping_version],
+    );
+    await c.execute("UPDATE import_batches SET state=2 WHERE id=?", [batch.id]);
+    await c.execute(
+      "UPDATE erp_aggregate_control SET data_revision=?,publication_id=? WHERE id=1",
+      [dataRevision, publication],
+    );
+    await writeErpAudit(c, { ...identity, actorId, operationId, fromRevision: 0, toRevision: 1 });
+    return { batchId: frozen.batchId, dataRevision, replayed: false };
+  });
+}
