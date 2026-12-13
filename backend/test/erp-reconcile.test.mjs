@@ -155,7 +155,7 @@ function sourceFixture({
     return createHash("sha256")
       .update(
         JSON.stringify([
-          "source_decision_v2",
+          sheet === S.receipts ? "receipt_decision_v3" : "source_decision_v2",
           sheet,
           r,
           col,
@@ -163,6 +163,7 @@ function sourceFixture({
           fields,
           false,
           new Date(fields[sheet === S.orders ? 0 : 1].value + "+07:00").toISOString(),
+          ...(sheet === S.receipts ? [fields[2].value] : []),
         ]),
       )
       .digest("hex");
