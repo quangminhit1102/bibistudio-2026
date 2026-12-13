@@ -356,7 +356,7 @@ export async function stageWorkbook(
           for (let start = 0; start < identities.length; start += lookupSize) {
             const ids = identities.slice(start, start + lookupSize),
               lookup =
-                "SELECT business_id,fingerprint,entity_type FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? AND business_id IN (" +
+                "SELECT business_id,fingerprint,entity_type,evidence FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? AND business_id IN (" +
                 ids.map(() => "?").join(",") +
                 ") FOR UPDATE",
               params = [m.datasetId, m.sourceVersion, m.mappingVersion, ...ids];
@@ -384,9 +384,16 @@ export async function stageWorkbook(
               if (!sourceId) throw conflict();
               const prior = priorMappings.get(identity.businessId);
               if (prior) {
+                const previous =
+                    typeof prior.evidence === "string"
+                      ? JSON.parse(prior.evidence)
+                      : prior.evidence,
+                  current = JSON.parse(identity.evidence);
                 if (
                   prior.fingerprint !== identity.fingerprint ||
-                  Number(prior.entity_type) !== identity.kind
+                  Number(prior.entity_type) !== identity.kind ||
+                  !previous ||
+                  Boolean(previous.hidden) !== Boolean(current.hidden)
                 )
                   throw conflict();
                 continue;
