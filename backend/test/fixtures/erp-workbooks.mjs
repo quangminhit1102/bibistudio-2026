@@ -98,8 +98,20 @@ export function domainFixture(corrected = true) {
     [101, "Khách khác", "1", "Postcard – Việt Nam 😀 ,1,1|"],
   ];
   for (const [row, name, amount, tokens] of orders) {
-    for (const [i, v] of ["2026-07-04T20:36:26", name, amount, tokens, "1"].entries())
-      put(s.orders, row, i + 1, v, i === 0 ? "d" : i === 2 ? "n" : i === 4 ? "b" : "inlineStr");
+    for (const [i, v] of [
+      row === 12 ? "46207.5" : "2026-07-04T20:36:26",
+      name,
+      amount,
+      tokens,
+      "1",
+    ].entries())
+      put(
+        s.orders,
+        row,
+        i + 1,
+        v,
+        i === 0 ? (row === 12 ? "n" : "d") : i === 2 ? "n" : i === 4 ? "b" : "inlineStr",
+      );
     approval.businessRows[`${s.orders}!${row}`] = id(`order${row}`);
     for (let token = 1; token <= tokens.split("|").length - 1; token++)
       approval.businessRows[`${s.orders}!${row}:4:${token}`] = id(`order${row}line${token}`);
@@ -130,22 +142,55 @@ export function domainFixture(corrected = true) {
     date1904: false,
     externalRelationships: [],
   };
-  for (const [sheet, rows, width] of [
-    [s.orders, [12, 16, 25, 78], 5],
-    [s.receipts, [28, 45, 46], 6],
+  const decisionFingerprint = (sheet, row, column = null, ordinal = null) => {
+    const width = sheet === s.orders ? 5 : 6,
+      fields = Array.from({ length: width }, (_, i) => {
+        const c = cells.find(
+          (c) => c.sheet === sheet && c.address === `${String.fromCharCode(65 + i)}${row}`,
+        );
+        return { value: c?.value ?? null, type: c?.type ?? null };
+      });
+    const date = fields[sheet === s.orders ? 0 : 1];
+    const timestamp =
+      date.type === "n"
+        ? new Date(
+            Date.UTC(1899, 11, 30) + Number(date.value) * 86400000 - 7 * 3600000,
+          ).toISOString()
+        : new Date(date.value + "+07:00").toISOString();
+    return createHash("sha256")
+      .update(
+        JSON.stringify([
+          "source_decision_v2",
+          sheet,
+          row,
+          column,
+          ordinal,
+          fields,
+          false,
+          timestamp,
+        ]),
+      )
+      .digest("hex");
+  };
+  for (const [key, businessId] of Object.entries(approval.skuAliases)) {
+    const [, sheet, row, column, ordinal] = /^(.*)!(\d+):(\d+)(?::(\d+))?$/.exec(key);
+    approval.skuAliases[key] = {
+      businessId,
+      fingerprint: decisionFingerprint(
+        sheet,
+        Number(row),
+        Number(column),
+        ordinal ? Number(ordinal) : null,
+      ),
+    };
+  }
+  for (const [sheet, rows] of [
+    [s.orders, [12, 16, 25, 78]],
+    [s.receipts, [28, 45, 46]],
   ])
     for (const row of rows) {
-      const values = Array.from(
-        { length: width },
-        (_, i) =>
-          cells.find(
-            (c) => c.sheet === sheet && c.address === `${String.fromCharCode(65 + i)}${row}`,
-          )?.value ?? null,
-      );
       approval.exceptions[`${sheet}!${row}`] = {
-        fingerprint: createHash("sha256")
-          .update(JSON.stringify([sheet, row, values]))
-          .digest("hex"),
+        fingerprint: decisionFingerprint(sheet, row),
         reference: `Minh/Q7/${sheet}/${row}`,
       };
     }

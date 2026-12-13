@@ -21,7 +21,13 @@ import type {
   InferredField,
   HistoricalSnapshot,
 } from "./contracts";
-import { SOURCE_SHEETS as S, indexWorkbook, legacyBarcode, preflightWorkbook } from "./preflight";
+import {
+  SOURCE_SHEETS as S,
+  indexWorkbook,
+  legacyBarcode,
+  sourceText,
+  preflightWorkbook,
+} from "./preflight";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ref = (
@@ -184,13 +190,13 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
     firstCustomer = new Map<string, number>(),
     names = new Map<string, number[]>();
   for (const row of customerRows) {
-    const name = value(S.customers, row, 3) ?? "",
+    const name = sourceText(grid.at(S.customers, row, 3)) ?? "",
       key = name.trim();
     if (!firstCustomer.has(key)) firstCustomer.set(key, row);
     names.set(key, [...(names.get(key) ?? []), row]);
     const source = ref(S.customers, row),
       id = customerBinding(source),
-      rawCode = value(S.customers, row, 2),
+      rawCode = sourceText(grid.at(S.customers, row, 2), true),
       code = rawCode?.trim() ? rawCode : approval.customerCodes?.[sourceKey(source)],
       enabled = vat(value(S.customers, row, 5), ref(S.customers, row, 5));
     if (!code || !code.trim() || code.trim() !== code || code.length > 64) {
@@ -211,7 +217,7 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
         businessId: id,
         code,
         name,
-        address: field(value(S.customers, row, 4), ref(S.customers, row, 4)),
+        address: field(sourceText(grid.at(S.customers, row, 4)), ref(S.customers, row, 4)),
         vatEnabled: enabled,
         raw: raw(S.customers, row, 6),
       });
@@ -230,8 +236,16 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
     );
     return null;
   };
-  const codes = new Set<string>();
+  const codes = new Set<string>(),
+    customerIds = new Set<LegacyCustomerId>();
   for (const customer of result.customers) {
+    if (customerIds.has(customer.businessId))
+      issue(
+        customer.source,
+        "CUSTOMER_ID_COLLISION",
+        "Hai dòng master khách hàng không được gộp UUID",
+      );
+    customerIds.add(customer.businessId);
     if (codes.has(customer.code))
       issue(
         ref(S.customers, customer.source.row, 2),
@@ -245,7 +259,7 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
       id = businessId(source);
     if (id === null) continue;
     const barcode = legacyBarcode(grid.at(S.skus, row, 3)),
-      rawUnit = value(S.skus, row, 4),
+      rawUnit = sourceText(grid.at(S.skus, row, 4)),
       unit = rawUnit?.trim() ? rawUnit : null;
     result.skus.push({
       source,
@@ -305,11 +319,35 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
       });
     }
   }
+  const decisionFingerprint = (source: SourceRef, width: number): string => {
+    const fields = Array.from({ length: width }, (_, i) => ({
+      value: value(source.sheet, source.row, i + 1),
+      type: grid.at(source.sheet, source.row, i + 1)?.type ?? null,
+    }));
+    const dateCell = grid.at(source.sheet, source.row, source.sheet === S.orders ? 1 : 2);
+    let timestamp: string | null = null;
+    try {
+      timestamp = occurredAt(dateCell?.value ?? null, dateCell?.type, workbook.date1904);
+    } catch {
+      timestamp = null;
+    }
+    return createHash("sha256")
+      .update(
+        JSON.stringify([
+          "source_decision_v2",
+          source.sheet,
+          source.row,
+          source.column,
+          source.tokenOrdinal,
+          fields,
+          workbook.date1904,
+          timestamp,
+        ]),
+      )
+      .digest("hex");
+  };
   const exception = (source: SourceRef, width: number): string | null => {
-    const values = Array.from({ length: width }, (_, i) => value(source.sheet, source.row, i + 1)),
-      fingerprint = createHash("sha256")
-        .update(JSON.stringify([source.sheet, source.row, values]))
-        .digest("hex"),
+    const fingerprint = decisionFingerprint(source, width),
       decision = approval.exceptions?.[sourceKey(ref(source.sheet, source.row))];
     if (decision?.reference?.trim() && decision.fingerprint === fingerprint)
       return decision.reference;
@@ -322,13 +360,35 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
   };
   const resolveSku = (source: SourceRef, key: string, receipt = false): MappedSku | null => {
     const alias = approval.skuAliases?.[sourceKey(source)];
-    if (alias) {
-      const sku = uuid.test(alias) ? skuById.get(alias.toLowerCase() as Id) : undefined;
+    if (Object.hasOwn(approval.skuAliases ?? {}, sourceKey(source))) {
+      if (!alias || alias.fingerprint !== decisionFingerprint(source, receipt ? 6 : 5)) {
+        issue(source, "SKU_ALIAS_STALE", "Quyết định alias không còn khớp raw evidence/epoch");
+        return null;
+      }
+      const sku = uuid.test(alias.businessId)
+        ? skuById.get(alias.businessId.toLowerCase() as Id)
+        : undefined;
       if (sku) return sku;
       issue(source, "SKU_MAPPING_REQUIRED", "Mapping SKU không trỏ tới source SP hợp lệ");
       return null;
     }
     const matches = receipt ? result.skus.filter((s) => s.name === key) : (barcodes.get(key) ?? []);
+    if (receipt) {
+      const barcodeMatches = barcodes.get(value(source.sheet, source.row, 3) ?? "") ?? [];
+      if (
+        barcodeMatches.length &&
+        matches.length &&
+        (!barcodeMatches.every((b) => matches.some((m) => m.businessId === b.businessId)) ||
+          !matches.every((m) => barcodeMatches.some((b) => m.businessId === b.businessId)))
+      ) {
+        issue(
+          source,
+          "SKU_EVIDENCE_CONFLICT",
+          "Barcode và tên nhập kho trỏ SKU khác nhau, cần quyết định explicit",
+        );
+        return null;
+      }
+    }
     if (matches.length === 1) return matches[0];
     issue(
       source,
@@ -387,7 +447,7 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
     const serialized = value(S.orders, row, 4) ?? "",
       tokens = serialized.split("|");
     if (tokens.at(-1) === "") tokens.pop();
-    if (!serialized || tokens.length > IMPORT_LIMITS.documentTokens)
+    if (!serialized || !serialized.endsWith("|") || tokens.length > IMPORT_LIMITS.documentTokens)
       issue(ref(S.orders, row, 4), "TOKEN_INVALID", "Số token dòng không hợp lệ");
     const lines: MappedLine[] = [],
       refs = new Set<string>();

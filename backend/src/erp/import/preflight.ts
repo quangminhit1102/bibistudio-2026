@@ -37,7 +37,7 @@ export function indexWorkbook(workbook: Workbook) {
 export function legacyBarcode(cell: Cell | undefined): string | null {
   const value = cell?.value;
   if (
-    cell?.type === "e" ||
+    !["n", "s", "str", "inlineStr"].includes(cell?.type ?? "") ||
     !value ||
     !value.trim() ||
     value.trim() !== value ||
@@ -47,11 +47,21 @@ export function legacyBarcode(cell: Cell | undefined): string | null {
     return null;
   return value;
 }
+export function sourceText(cell: Cell | undefined, numeric = false): string | null {
+  if (
+    !cell ||
+    !["s", "str", "inlineStr", ...(numeric ? ["n"] : [])].includes(cell.type) ||
+    cell.value === null ||
+    /^#?n\/a$/i.test(cell.value)
+  )
+    return null;
+  return cell.value;
+}
 export function preflightWorkbook(workbook: Workbook): Preflight {
   const grid = indexWorkbook(workbook),
     issues: ImportIssue[] = [],
     sheet = SOURCE_SHEETS.skus,
-    rows = grid.rows(sheet, 2, 5);
+    rows = grid.rows(sheet, 2, 16384);
   for (const required of Object.values(SOURCE_SHEETS))
     if (!grid.has(required))
       issues.push({
@@ -72,7 +82,7 @@ export function preflightWorkbook(workbook: Workbook): Preflight {
       message: "Không có dòng SKU",
     });
   for (const row of rows) {
-    const name = grid.at(sheet, row, 2)?.value ?? "",
+    const name = sourceText(grid.at(sheet, row, 2)) ?? "",
       barcode = legacyBarcode(grid.at(sheet, row, 3));
     if (!name.trim())
       issues.push({
@@ -84,6 +94,23 @@ export function preflightWorkbook(workbook: Workbook): Preflight {
         message: "Tên SKU bắt buộc",
       });
     const value = grid.at(sheet, row, 5);
+    for (const column of grid.columns(sheet, row)) {
+      const price = grid.at(sheet, row, column);
+      if (
+        column >= 6 &&
+        price?.value !== null &&
+        price?.value !== "" &&
+        !sourceText(grid.at(sheet, 1, column))?.trim()
+      )
+        issues.push({
+          sheet,
+          cell: price!.address,
+          code: "PRICE_HEADER_REQUIRED",
+          barcode,
+          name,
+          message: "Ô giá có dữ liệu nhưng thiếu header khách hàng hợp lệ",
+        });
+    }
     try {
       if (
         ["e", "b", "d"].includes(value?.type ?? "") ||
