@@ -1,5 +1,6 @@
 import { zipSync, Zip, ZipDeflate, strToU8 } from "fflate";
 import { createHash } from "node:crypto";
+import { legacyBarcode } from "../../dist/erp/import/preflight.js";
 
 export const domainSheets = {
   customers: "Khách Hàng",
@@ -160,7 +161,7 @@ export function domainFixture(corrected = true) {
     return createHash("sha256")
       .update(
         JSON.stringify([
-          "source_decision_v2",
+          sheet === s.receipts ? "receipt_decision_v3" : "source_decision_v2",
           sheet,
           row,
           column,
@@ -168,6 +169,9 @@ export function domainFixture(corrected = true) {
           fields,
           false,
           timestamp,
+          ...(sheet === s.receipts
+            ? [legacyBarcode(cells.find((c) => c.sheet === sheet && c.address === `C${row}`))]
+            : []),
         ]),
       )
       .digest("hex");
