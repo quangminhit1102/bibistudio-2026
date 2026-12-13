@@ -77,6 +77,8 @@ CREATE TABLE erp_operations (
   UNIQUE KEY uq_op_order_to (id,order_id,to_order_version_id),
   UNIQUE KEY uq_op_receipt_from (id,receipt_id,from_receipt_version_id),
   UNIQUE KEY uq_op_receipt_to (id,receipt_id,to_receipt_version_id),
+  UNIQUE KEY uq_op_adjustment_from (id,adjustment_id,from_adjustment_version_id),
+  UNIQUE KEY uq_op_adjustment_to (id,adjustment_id,to_adjustment_version_id),
   KEY ix_op_revision (data_revision,id),
   KEY ix_op_retention (tombstone,result_expires_at,id),
   FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL,
@@ -363,6 +365,7 @@ CREATE TABLE adjustment_line_versions (
   unit_snapshot VARCHAR(64) NULL,
   field_provenance JSON NOT NULL,
   UNIQUE KEY uq_al_line (version_id,line_no),
+  UNIQUE KEY uq_al_allocation (id,version_id,sales_item_id,adjustment_id),
   FOREIGN KEY (version_id,adjustment_id) REFERENCES adjustment_versions(id,adjustment_id) ON DELETE RESTRICT,
   FOREIGN KEY (sales_item_id) REFERENCES sales_items(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -759,6 +762,7 @@ ALTER TABLE stock_movements
   ADD UNIQUE KEY uq_sm_reversal (reverses_movement_id),
   ADD UNIQUE KEY uq_sm_order_allocation (id,sales_item_id,order_id,operation_id),
   ADD UNIQUE KEY uq_sm_receipt_allocation (id,sales_item_id,receipt_id,operation_id),
+  ADD UNIQUE KEY uq_sm_adjustment_allocation (id,sales_item_id,adjustment_id,operation_id),
   ADD KEY ix_sm_sku_post (sales_item_id,posted_at,id),
   ADD KEY ix_sm_operation (operation_id,id),
   ADD CONSTRAINT fk_sm_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT,
@@ -820,6 +824,25 @@ CREATE TABLE receipt_movement_allocations (
   FOREIGN KEY (operation_id) REFERENCES erp_operations(id) ON DELETE RESTRICT,
   FOREIGN KEY (operation_id,receipt_id,from_version_id) REFERENCES erp_operations(id,receipt_id,from_receipt_version_id) ON DELETE RESTRICT,
   FOREIGN KEY (operation_id,receipt_id,to_version_id) REFERENCES erp_operations(id,receipt_id,to_receipt_version_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE adjustment_movement_allocations (
+  movement_id VARCHAR(36) NOT NULL,
+  adjustment_line_version_id BIGINT UNSIGNED NOT NULL,
+  version_id BIGINT UNSIGNED NOT NULL,
+  adjustment_id BIGINT UNSIGNED NOT NULL,
+  sales_item_id BIGINT UNSIGNED NOT NULL,
+  operation_id BIGINT UNSIGNED NOT NULL,
+  version_role TINYINT UNSIGNED NOT NULL CHECK (version_role IN (0,1)),
+  from_version_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(version_role=0,version_id,NULL)) STORED,
+  to_version_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(version_role=1,version_id,NULL)) STORED,
+  allocated_delta DECIMAL(38,4) NOT NULL CHECK (allocated_delta<>0),
+  PRIMARY KEY (movement_id,adjustment_line_version_id),
+  FOREIGN KEY (movement_id,sales_item_id,adjustment_id,operation_id) REFERENCES stock_movements(id,sales_item_id,adjustment_id,operation_id) ON DELETE RESTRICT,
+  FOREIGN KEY (adjustment_line_version_id,version_id,sales_item_id,adjustment_id) REFERENCES adjustment_line_versions(id,version_id,sales_item_id,adjustment_id) ON DELETE RESTRICT,
+  FOREIGN KEY (operation_id) REFERENCES erp_operations(id) ON DELETE RESTRICT,
+  FOREIGN KEY (operation_id,adjustment_id,from_version_id) REFERENCES erp_operations(id,adjustment_id,from_adjustment_version_id) ON DELETE RESTRICT,
+  FOREIGN KEY (operation_id,adjustment_id,to_version_id) REFERENCES erp_operations(id,adjustment_id,to_adjustment_version_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO erp_aggregate_generations(id,public_id,state,base_data_revision,certified_data_revision,activated_at) VALUES(1,'00000000-0000-4000-8000-000000000001',1,0,0,CURRENT_TIMESTAMP(3));

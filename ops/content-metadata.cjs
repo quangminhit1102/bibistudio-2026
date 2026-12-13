@@ -2,7 +2,7 @@
 const { createHash } = require("node:crypto");
 const { lstat, readFile, readdir } = require("node:fs/promises");
 const { join } = require("node:path");
-const ERP_009_SHA256 = "787aab81123d88d76c55cfc18c707e90e92945b5b4ab27c9771404e1b13f2c1d";
+const ERP_009_SHA256 = "bab295bd43953f62482c60ef3c91a3c152fef0e831d837d0aea61d1ad3a30682";
 const MIGRATION_FILES = [
   "001_content.sql",
   "002_content_v9.sql",

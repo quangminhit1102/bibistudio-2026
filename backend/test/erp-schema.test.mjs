@@ -103,17 +103,18 @@ test("009 cannot adopt skipped singleton seeds and readiness rejects missing con
   );
 });
 
-test("dirty009 validates exact seeds at checkpoints49 50 51 before resume and completion", async (t) => {
-  for (const checkpoint of [49, 50, 51]) {
+test("dirty009 validates exact seeds at every seed checkpoint before resume and completion", async (t) => {
+  const { ERP_009_STEPS } = await import("../dist/content/schema.js");
+  for (const checkpoint of [-2, -1, 0].map(offset => ERP_009_STEPS.length + offset)) {
     const drifts = [
       "UPDATE erp_aggregate_generations SET base_data_revision=42 WHERE id=1",
       "UPDATE erp_aggregate_generations SET certified_data_revision=NULL WHERE id=1",
       "UPDATE erp_aggregate_generations SET activated_at=NULL WHERE id=1",
       "UPDATE erp_aggregate_generations SET state=0 WHERE id=1",
     ];
-    if (checkpoint >= 50)
+    if (checkpoint >= ERP_009_STEPS.length - 1)
       drifts.push("UPDATE erp_aggregate_control SET data_revision=42 WHERE id=1");
-    if (checkpoint === 51) drifts.push("UPDATE erp_job_control SET revision=42 WHERE id=1");
+    if (checkpoint === ERP_009_STEPS.length) drifts.push("UPDATE erp_job_control SET revision=42 WHERE id=1");
     for (const [index, drift] of drifts.entries())
       await t.test(`${checkpoint} drift${index}`, async (t) => {
         const f = await createErpFixture(t, { erp: false });
@@ -263,6 +264,31 @@ test("receipt allocations bind both roles to the operation actual version pair",
   for (const role of [0, 1]) await assert.rejects(f.pool.execute(sql, [movement, 1, 1, role]));
   await assert.rejects(f.pool.execute(sql, [movement, 2, 2, 1]));
   await f.pool.execute(sql, [movement, 3, 3, 1]);
+});
+
+test("adjustment allocations bind SKU document line operation and actual version roles", async t => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  await f.pool.execute("INSERT INTO sales_items(public_id,name,name_search,default_price) VALUES(?,'Other','other',1)", [randomUUID()]);
+  for (let id = 1; id <= 2; id++)
+    await f.pool.execute("INSERT INTO stock_adjustments(public_id,code,source) VALUES(?,?,0)", [randomUUID(), `adj-${id}`]);
+  for (let id = 1; id <= 4; id++) {
+    const document = id === 4 ? 2 : 1;
+    await f.pool.execute("INSERT INTO adjustment_versions(public_id,adjustment_id,revision,status,direction,occurred_at,field_provenance,reason) VALUES(?,?,?,0,0,NOW(3),'{}','fixture')", [randomUUID(), document, id === 4 ? 1 : id]);
+    await f.pool.execute("INSERT INTO adjustment_line_versions(public_id,version_id,adjustment_id,line_no,sales_item_id,qty,name_snapshot,field_provenance) VALUES(?,?,?,1,1,1,'SKU','{}')", [randomUUID(), id, document]);
+  }
+  await f.pool.execute("INSERT INTO adjustment_line_versions(public_id,version_id,adjustment_id,line_no,sales_item_id,qty,name_snapshot,field_provenance) VALUES(?,3,1,2,2,1,'Other','{}')", [randomUUID()]);
+  for (const [document, from, to] of [[1,2,3], [2,4,4]])
+    await f.pool.execute("INSERT INTO erp_operations(public_id,actor_identity,client_key,action,target_type,adjustment_id,from_adjustment_version_id,to_adjustment_version_id,payload_hash,reason) VALUES(?,?,?,'adjustment_confirm',2,?,?,?,REPEAT('a',64),'fixture')", [randomUUID(), f.actor.principal.id, `adj-${document}`, document, from, to]);
+  const movement = randomUUID();
+  await f.pool.execute("INSERT INTO stock_movements(id,product_name,delta,stock_before,stock_after,reason,source,created_at,sales_item_id,adjustment_id,operation_id,event_key,occurred_at,posted_at) VALUES(?,'SKU',-1,10,9,'adjustment','adjust',NOW(3),1,1,1,'adj-event',NOW(3),NOW(3))", [movement]);
+  const insert = (line, version, document = 1, sku = 1, operation = 1, role = 1, delta = -1) =>
+    f.pool.execute("INSERT INTO adjustment_movement_allocations(movement_id,adjustment_line_version_id,version_id,adjustment_id,sales_item_id,operation_id,version_role,allocated_delta) VALUES(?,?,?,?,?,?,?,?)", [movement, line, version, document, sku, operation, role, delta]);
+  for (const args of [[1,1], [3,3,1,1,1,0], [4,4,2], [4,4,1], [3,3,2], [5,3,1,2], [5,3], [3,3,1,1,2], [1,3], [3,3,1,1,1,1,0]])
+    await assert.rejects(insert(...args));
+  await insert(2, 2, 1, 1, 1, 0, 1);
+  await insert(3, 3);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM adjustment_movement_allocations"), "2");
 });
 
 test("schema9 customer import preview and commit agree on unsupported VAT", async (t) => {
@@ -416,6 +442,7 @@ test("009 freezes every statement and all generation and import/export foundatio
     "export_order_refs",
     "sale_movement_allocations",
     "receipt_movement_allocations",
+    "adjustment_movement_allocations",
   ])
     assert.ok(name in tables, name);
   assert.equal(

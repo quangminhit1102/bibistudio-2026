@@ -12,7 +12,7 @@ import {
 type Connection = Pool | PoolConnection;
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
-export const ERP_009_SHA256 = "787aab81123d88d76c55cfc18c707e90e92945b5b4ab27c9771404e1b13f2c1d";
+export const ERP_009_SHA256 = "bab295bd43953f62482c60ef3c91a3c152fef0e831d837d0aea61d1ad3a30682";
 export const ERP_009_STEPS: { target: string; create: boolean; verifyFromVersion?: number }[] = [
   ...[
     "sales_items",
@@ -64,6 +64,7 @@ export const ERP_009_STEPS: { target: string; create: boolean; verifyFromVersion
   { target: "stock_movements", create: false, verifyFromVersion: 4 },
   { target: "sale_movement_allocations", create: true },
   { target: "receipt_movement_allocations", create: true },
+  { target: "adjustment_movement_allocations", create: true },
   { target: "erp_aggregate_generations", create: false },
   { target: "erp_aggregate_control", create: false },
   { target: "erp_job_control", create: false },
