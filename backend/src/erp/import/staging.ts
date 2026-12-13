@@ -132,9 +132,7 @@ function prepare(input: Input) {
     sheetHashes.set(cell.sheet, cell.rawPartHash);
     rows.push({
       key: JSON.stringify([cell.sheet, row, columnName(column), 7, 0]),
-      get payload() {
-        return cell;
-      },
+      payload: { ...cell },
       values: [cell.sheet, row, columnName(column), 7, 0, null, digest(cell), cell.rawPartHash],
     });
   }
