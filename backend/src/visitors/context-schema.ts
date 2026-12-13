@@ -52,7 +52,18 @@ async function fingerprint(c: Connection, target: string): Promise<string | null
     const [engine] = await c.query<RowDataPacket[]>(
       "SELECT ENGINE FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='analytics_relay_receipts'",
     );
-    return digest(JSON.stringify([columns, indexes, engine]));
+    return digest(
+      JSON.stringify([
+        columns,
+        indexes.map((row) => ({
+          ...row,
+          NON_UNIQUE: Number(row.NON_UNIQUE),
+          SEQ_IN_INDEX: Number(row.SEQ_IN_INDEX),
+          SUB_PART: row.SUB_PART === null ? null : Number(row.SUB_PART),
+        })),
+        engine,
+      ]),
+    );
   }
   const [rows] = await c.query<RowDataPacket[]>(
     "SELECT COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='visitor_sessions' AND column_name=?",
@@ -64,7 +75,7 @@ async function history(c: Connection): Promise<RowDataPacket[]> {
   const [[exists]] = await c.query<RowDataPacket[]>(
     "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='visitor_context_schema_migrations'",
   );
-  return exists.n
+  return String(exists.n) !== "0"
     ? (
         await c.query<RowDataPacket[]>(
           "SELECT * FROM visitor_context_schema_migrations ORDER BY version",
@@ -136,7 +147,8 @@ export async function migrateVisitorContext(
     const [[lock]] = await c.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-visitor-context-migrate:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
     );
-    if (lock.acquired !== 1) throw new Error("Visitor context migration lock unavailable");
+    if (lock.acquired !== 1 && lock.acquired !== "1")
+      throw new Error("Visitor context migration lock unavailable");
     locked = true;
     const rows = await history(c);
     if (

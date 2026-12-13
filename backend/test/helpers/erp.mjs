@@ -1,4 +1,4 @@
-import mysql from "mysql2/promise";
+import { createDbPool } from "../../dist/db/pool.js";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createAuthFixture } from "./auth.mjs";
@@ -12,12 +12,8 @@ export const erpCapability = {
 
 export async function createErpFixture(t, { erp = true, content = true } = {}) {
   const f = await createAuthFixture(t, { content, visitorHistory: false });
-  const pool = mysql.createPool({
+  const pool = createDbPool({
     ...f.dbConfig,
-    timezone: "Z",
-    dateStrings: true,
-    supportBigNumbers: true,
-    bigNumberStrings: true,
     connectionLimit: 5,
   });
   t.after(() => pool.end());
@@ -54,14 +50,10 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
     const tables = await rows(
       "SELECT TABLE_NAME name FROM information_schema.tables WHERE table_schema=DATABASE() ORDER BY TABLE_NAME",
     );
-    return Object.fromEntries(
-      await Promise.all(
-        tables.map(async ({ name }) => [
-          name,
-          Number(await scalar(`SELECT COUNT(*) FROM \`${name}\``)),
-        ]),
-      ),
-    );
+    const result = {};
+    for (const { name } of tables)
+      result[name] = Number(await scalar(`SELECT COUNT(*) FROM \`${name}\``));
+    return result;
   }
   return { ...f, pool, actor, assets, schema, migrate, scalar, rows, counts, seed, ids };
 }

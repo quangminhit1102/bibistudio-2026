@@ -39,7 +39,7 @@ async function fingerprint(c: Connection, target: string): Promise<string | null
   const [[exists]] = await c.query<RowDataPacket[]>(
     "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='profile_avatar_assets'",
   );
-  if (!exists.n) return null;
+  if (String(exists.n) === "0") return null;
   const [[row]] = await c.query<RowDataPacket[]>("SHOW CREATE TABLE profile_avatar_assets");
   return digest(String(row["Create Table"]));
 }
@@ -47,7 +47,7 @@ async function history(c: Connection): Promise<RowDataPacket[]> {
   const [[exists]] = await c.query<RowDataPacket[]>(
     "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='profile_schema_migrations'",
   );
-  return exists.n
+  return String(exists.n) !== "0"
     ? (
         await c.query<RowDataPacket[]>("SELECT * FROM profile_schema_migrations ORDER BY version")
       )[0]
@@ -116,7 +116,8 @@ export async function migrateProfiles(
     const [[lock]] = await c.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-profile-migrate:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
     );
-    if (lock.acquired !== 1) throw new Error("Profile migration lock unavailable");
+    if (lock.acquired !== 1 && lock.acquired !== "1")
+      throw new Error("Profile migration lock unavailable");
     locked = true;
     const rows = await history(c);
     if (

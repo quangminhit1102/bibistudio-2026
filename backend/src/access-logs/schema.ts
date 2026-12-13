@@ -117,7 +117,8 @@ export async function migrateAccessLogs(pool: Pool, directory: string): Promise<
     const [[lock]] = await connection.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-access-logs:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
     );
-    if (lock.acquired !== 1) throw new Error("Access log migration lock unavailable");
+    if (lock.acquired !== 1 && lock.acquired !== "1")
+      throw new Error("Access log migration lock unavailable");
     locked = true;
     const prior = await history(connection);
     if (prior.untracked) throw new Error("Untracked access log tables; manual inspection required");
