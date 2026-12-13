@@ -5,6 +5,7 @@ import { createErpFixture } from "./helpers/erp.mjs";
 import { withErpWrite } from "../dist/erp/transaction.js";
 import { findOperation, commitOperation, withErpOperation } from "../dist/erp/operations.js";
 import { writeErpAudit } from "../dist/erp/audit.js";
+import * as transactionProtocol from "../dist/erp/transaction.js";
 
 async function fixture(t) {
   const f = await createErpFixture(t);
@@ -213,6 +214,50 @@ test("an operation cannot commit without its originating audit", async (t) => {
   );
   assert.deepEqual(await f.counts(), before);
   assert.equal(await f.scalar("SELECT data_revision FROM erp_aggregate_control"), "0");
+});
+
+test("callers cannot complete an audit without inserting it through the audit writer", async (t) => {
+  const f = await fixture(t);
+  const before = await f.counts();
+  await assert.rejects(
+    withErpWrite(f, f.actor, "sales.edit", async (c) => {
+      const op = input();
+      const operationId = await commitOperation(c, {
+        ...op,
+        actorId: f.actor.principal.id,
+        result: null,
+      });
+      transactionProtocol.beginErpAudit?.(c, {
+        ...op,
+        actorId: f.actor.principal.id,
+        operationId,
+      })?.();
+    }),
+    { code: "OPERATION_AUDIT_REQUIRED" },
+  );
+  assert.deepEqual(await f.counts(), before);
+  assert.equal(transactionProtocol.beginErpAudit, undefined);
+});
+
+test("callers cannot re-register an already audited operation in a later transaction", async (t) => {
+  const f = await fixture(t);
+  const op = input();
+  let operationId;
+  await withErpWrite(f, f.actor, "sales.edit", async (c) => {
+    operationId = await commitOperation(c, { ...op, actorId: f.actor.principal.id, result: null });
+    await writeErpAudit(c, { ...op, actorId: f.actor.principal.id, operationId });
+  });
+  const before = await f.counts();
+  await assert.rejects(
+    withErpWrite(f, f.actor, "sales.edit", async (c) => {
+      const audit = { ...op, actorId: f.actor.principal.id, operationId };
+      transactionProtocol.registerErpOperation?.(c, audit);
+      await writeErpAudit(c, audit);
+    }),
+    { code: "OPERATION_AUDIT_CONFLICT" },
+  );
+  assert.deepEqual(await f.counts(), before);
+  assert.equal(transactionProtocol.registerErpOperation, undefined);
 });
 
 test("exactly one audit belongs to the operation's originating transaction", async (t) => {

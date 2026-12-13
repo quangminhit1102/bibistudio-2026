@@ -1,11 +1,14 @@
+import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../auth/service";
+import { writeAudit } from "../audit/repository";
 import { lockAuthorizedUsers, withRbacWrite } from "../authorization/transaction";
 import { permissionDefinitions } from "../authorization/registry";
 import { observeDatabase } from "../db/pool";
 import { ApiError } from "../http/errors";
-import type { BusinessId, EngineContext } from "./contracts";
+import type { BusinessId, EngineContext, Id } from "./contracts";
 
 declare const authorizedTransaction: unique symbol;
 declare const authorizedJob: unique symbol;
@@ -49,11 +52,11 @@ function scope(c: PoolConnection): Scope {
   return value;
 }
 
-export function registerErpOperation(c: PoolConnection, input: ErpAuditIdentity): void {
+function registerErpOperation(c: PoolConnection, input: ErpAuditIdentity): void {
   scope(c).operations.set(input.operationId, { ...input, state: "pending" });
 }
 
-export function beginErpAudit(c: PoolConnection, input: ErpAuditIdentity): () => void {
+function beginErpAudit(c: PoolConnection, input: ErpAuditIdentity): () => void {
   const pending = scope(c).operations.get(input.operationId);
   if (
     !pending ||
@@ -161,4 +164,193 @@ export async function authorizeErpJob(
 export function assertErpJob(c: PoolConnection, capability: AuthorizedErpJob): void {
   if (jobs.get(capability) !== scope(c))
     throw new ApiError(403, "FORBIDDEN", "Quyền công việc đã hết hiệu lực");
+}
+
+type Identity = { action: string; targetId: Id; targetType?: 0 | 1 | 2 | 3 | 4 };
+export type OperationInput = Identity & {
+  key: string;
+  payloadHash: string;
+  fromRevision: number;
+  toRevision: number;
+};
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const invalid = () => new ApiError(400, "INVALID_OPERATION", "Thông tin thao tác không hợp lệ");
+const conflict = () =>
+  new ApiError(409, "IDEMPOTENCY_CONFLICT", "Mã thao tác đã được dùng cho nội dung khác");
+function validateKey(key: string, hash: string) {
+  if (typeof key !== "string" || !key.trim() || key.length > 191 || !/^[a-f0-9]{64}$/.test(hash))
+    throw invalid();
+}
+function validateOperationIdentity(input: Identity) {
+  if (!uuid.test(input.targetId) || !/^[a-z][a-z0-9_.:-]{0,47}$/.test(input.action))
+    throw invalid();
+  if (input.targetType !== undefined && ![0, 1, 2, 3, 4].includes(input.targetType))
+    throw invalid();
+}
+function validateRevision(value: number) {
+  if (!Number.isSafeInteger(value) || value < 0) throw invalid();
+}
+
+function serializeResult(value: unknown): string {
+  try {
+    const result = JSON.stringify(value);
+    if (result !== undefined && isDeepStrictEqual(value, JSON.parse(result))) return result;
+  } catch {
+    throw invalid();
+  }
+  throw invalid();
+}
+
+export async function findOperation(
+  c: PoolConnection,
+  actorId: Id,
+  key: string,
+  payloadHash: string,
+  expected: Identity,
+): Promise<{ result: unknown; tombstone: boolean } | null> {
+  const { now } = await requireErpTransaction(c, actorId);
+  validateKey(key, payloadHash);
+  if (!expected) throw invalid();
+  validateOperationIdentity(expected);
+  const [rows] = await c.execute<RowDataPacket[]>(
+    "SELECT action,target_identity,target_type,payload_hash,state,tombstone,CAST(result AS CHAR) result_json,result IS NULL missing_result,result_expires_at<=? expired FROM erp_operations WHERE actor_identity=? AND client_key=? FOR UPDATE",
+    [now, actorId, key],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  if (
+    row.payload_hash !== payloadHash ||
+    row.action !== expected.action ||
+    row.target_identity !== expected.targetId ||
+    row.target_type !== (expected.targetType ?? 0)
+  )
+    throw conflict();
+  if (
+    String(row.tombstone) === "1" ||
+    String(row.expired) === "1" ||
+    String(row.missing_result) === "1"
+  )
+    throw new ApiError(
+      409,
+      "OPERATION_RESULT_EXPIRED",
+      "Kết quả thao tác đã hết hạn; không thực hiện lại",
+    );
+  if (String(row.state) !== "1")
+    throw new ApiError(409, "OPERATION_INCOMPLETE", "Thao tác chưa hoàn tất");
+  return { result: JSON.parse(row.result_json), tombstone: false };
+}
+
+export async function commitOperation(
+  c: PoolConnection,
+  input: Identity & {
+    actorId: Id;
+    key: string;
+    payloadHash: string;
+    result: unknown;
+    fromRevision: number;
+    toRevision: number;
+    targetType?: 0 | 1 | 2 | 3 | 4;
+  },
+): Promise<Id> {
+  const { now } = await requireErpTransaction(c, input.actorId);
+  validateKey(input.key, input.payloadHash);
+  validateOperationIdentity(input);
+  validateRevision(input.fromRevision);
+  validateRevision(input.toRevision);
+  const result = serializeResult(input.result);
+  const id = randomUUID() as Id;
+  try {
+    await c.execute(
+      "INSERT INTO erp_operations(public_id,actor_id,actor_identity,client_key,action,target_type,target_identity,payload_hash,state,from_revision,to_revision,reason,result,result_expires_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?,?)",
+      [
+        id,
+        input.actorId,
+        input.actorId,
+        input.key,
+        input.action,
+        input.targetType ?? 0,
+        input.targetId,
+        input.payloadHash,
+        input.fromRevision,
+        input.toRevision,
+        input.action,
+        result,
+        new Date(+now + 90 * 86400000),
+      ],
+    );
+  } catch (error) {
+    if ((error as { code?: string }).code === "ER_DUP_ENTRY") throw conflict();
+    throw error;
+  }
+  registerErpOperation(c, { ...input, operationId: id });
+  return id;
+}
+
+/** The work callback includes revision checks, so an authorized replay bypasses them. */
+export async function withErpOperation<T>(
+  ctx: EngineContext,
+  actor: AuthPrincipal,
+  permission: string,
+  request: OperationInput,
+  work: (c: AuthorizedErpTransaction) => Promise<T>,
+): Promise<{ replayed: boolean; result: T }> {
+  const input = Object.freeze({ ...request });
+  validateRevision(input.fromRevision);
+  validateRevision(input.toRevision);
+  return withErpWrite(ctx, actor, permission, async (c) => {
+    const { actorId } = await requireErpTransaction(c);
+    const previous = await findOperation(c, actorId, input.key, input.payloadHash, input);
+    if (previous) return { replayed: true, result: previous.result as T };
+    const result = JSON.parse(serializeResult(await work(c))) as T;
+    const operationId = await commitOperation(c, { ...input, actorId, result });
+    await writeErpAudit(c, { ...input, actorId, operationId });
+    return { replayed: false, result };
+  });
+}
+
+export async function writeErpAudit(
+  c: PoolConnection,
+  input: {
+    actorId: Id;
+    operationId: Id;
+    targetId: Id;
+    fromRevision: number;
+    toRevision: number;
+    action: string;
+  },
+): Promise<void> {
+  await requireErpTransaction(c, input.actorId);
+  if (
+    ![input.fromRevision, input.toRevision].every(
+      (value) => Number.isSafeInteger(value) && value >= 0,
+    )
+  )
+    throw new ApiError(400, "INVALID_OPERATION", "Phiên bản thao tác không hợp lệ");
+  const complete = beginErpAudit(c, input);
+  const [rows] = await c.execute<RowDataPacket[]>(
+    "SELECT actor_identity,target_identity,action,CAST(from_revision AS CHAR) from_revision,CAST(to_revision AS CHAR) to_revision FROM erp_operations WHERE public_id=? AND state=1",
+    [input.operationId],
+  );
+  const row = rows[0];
+  if (
+    !row ||
+    row.actor_identity !== input.actorId ||
+    row.target_identity !== input.targetId ||
+    row.action !== input.action ||
+    row.from_revision !== String(input.fromRevision) ||
+    row.to_revision !== String(input.toRevision)
+  )
+    throw new ApiError(409, "OPERATION_AUDIT_CONFLICT", "Nhật ký không khớp thao tác");
+  await writeAudit(c, {
+    actorId: input.actorId,
+    action: `erp.${input.action}`,
+    targetType: "erp",
+    targetId: input.targetId,
+    metadata: {
+      operationId: input.operationId,
+      fromRevision: input.fromRevision,
+      toRevision: input.toRevision,
+    },
+  });
+  complete();
 }
