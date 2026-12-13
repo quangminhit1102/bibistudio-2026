@@ -15,7 +15,7 @@ import {
 } from "./decimal";
 import { findOperation, commitOperation } from "./operations";
 import { writeErpAudit } from "./audit";
-import { requireErpTransaction, withErpWrite } from "./transaction";
+import { requireErpPermission, requireErpTransaction, withErpWrite } from "./transaction";
 import { applyStockDelta } from "./stock";
 import { resolvePrices, type ResolvedPrice } from "./pricing";
 
@@ -266,7 +266,22 @@ export async function applyTransition(
     const { actorId, now } = await requireErpTransaction(c);
     const identity = { action: request.action, targetId: request.documentId, targetType: t.type };
     const previous = await findOperation(c, actorId, request.key, request.payloadHash, identity);
-    if (previous) return { ...(previous.result as TransitionResult), replayed: true };
+    if (previous) {
+      const { requiredPermissions, ...result } = previous.result as TransitionResult & {
+        requiredPermissions?: string[];
+      };
+      if (
+        !Array.isArray(requiredPermissions) ||
+        !requiredPermissions.every((p) => typeof p === "string")
+      )
+        throw new ApiError(
+          409,
+          "OPERATION_AUTHORIZATION_MISSING",
+          "Thao tác thiếu bằng chứng quyền đã dùng",
+        );
+      for (const required of requiredPermissions) await requireErpPermission(c, required);
+      return { ...result, replayed: true };
+    }
     const [[found]] = await c.execute<RowDataPacket[]>(
       `SELECT * FROM ${t.header} WHERE public_id=? FOR UPDATE`,
       [request.documentId],
@@ -276,11 +291,18 @@ export async function applyTransition(
     let old: RowDataPacket | undefined;
     let oldLines: RowDataPacket[] = [];
     if (header?.current_version_id) {
-      [[old]] = await c.execute<RowDataPacket[]>(`SELECT * FROM ${t.version} WHERE id=?`, [
-        header.current_version_id,
-      ]);
+      const versionJson =
+        request.kind === "sale"
+          ? ["customer_snapshot", "field_provenance", "company_header"]
+          : ["field_provenance"];
+      const lineJson =
+        request.kind === "sale" ? ["field_provenance", "quote_snapshot"] : ["field_provenance"];
+      [[old]] = await c.execute<RowDataPacket[]>(
+        `SELECT *,${versionJson.map((k) => `CAST(${k} AS CHAR) ${k}`).join(",")} FROM ${t.version} WHERE id=?`,
+        [header.current_version_id],
+      );
       [oldLines] = await c.execute<RowDataPacket[]>(
-        `SELECT * FROM ${t.line} WHERE ${t.parent}=? ORDER BY line_no`,
+        `SELECT *,${lineJson.map((k) => `CAST(${k} AS CHAR) ${k}`).join(",")} FROM ${t.line} WHERE ${t.parent}=? ORDER BY line_no`,
         [header.current_version_id],
       );
     }
@@ -314,7 +336,11 @@ export async function applyTransition(
       (status !== 1 || (old && String(old.status) !== "0"))
     )
       throw conflict();
-    if (request.action === "adjust" && (status === 2 || (old && String(old.status) === "2")))
+    if (
+      request.action === "adjust" &&
+      (status === 2 ||
+        (old && (String(old.status) === "2" || (String(old.status) === "1" && status !== 1))))
+    )
       throw conflict();
     if (!stateOnly && next.lines.length === 0) throw invalid();
     const newSkuIds = stateOnly
@@ -344,7 +370,7 @@ export async function applyTransition(
         [next.customerId],
       );
       if (!customer) throw missing();
-      if (!next.visible) await lockAuthorizedUsers(c, actor, "sales.hide", ctx.clock);
+      if (!next.visible) await requireErpPermission(c, "sales.hide");
       for (let i = 0; i < newSkuIds.length; i += 100) {
         for (const quote of await resolvePrices(c, next.customerId, newSkuIds.slice(i, i + 100)))
           quotes.set(quote.salesItemId, quote);
@@ -355,15 +381,16 @@ export async function applyTransition(
       const exceptional =
         request.kind === "sale"
           ? old!.customer_id == null ||
+            String(old!.calc_mode) === "1" ||
             oldLines.some(
               (l) =>
                 String(l.stock_policy) !== "0" || parseDecimal(l.unit_price, QUANTITY_PRICE) === 0n,
             )
-          : oldLines.some((l) => String(l.non_posting) === "1");
+          : String(old!.non_posting) === "1" || oldLines.some((l) => String(l.non_posting) === "1");
       if (exceptional) {
         const [[lineage]] = await c.execute<RowDataPacket[]>(
-          `SELECT m.id FROM legacy_mappings m JOIN import_rows r ON r.id=m.source_row_id JOIN import_batches b ON b.id=r.batch_id AND b.dataset_id=m.dataset_id AND b.source_version=m.source_version AND b.mapping_version=m.mapping_version WHERE m.${t.doc}=? AND m.business_id=? AND m.approved_by IS NOT NULL AND m.approved_at IS NOT NULL AND CHAR_LENGTH(TRIM(m.reason))>0 AND b.published_at IS NOT NULL AND b.approval IS NOT NULL LIMIT 1`,
-          [header.id, header.business_identity],
+          `SELECT m.id FROM legacy_mappings m JOIN import_rows r ON r.id=m.source_row_id JOIN import_batches b ON b.id=r.batch_id AND b.dataset_id=m.dataset_id AND b.source_version=m.source_version AND b.mapping_version=m.mapping_version JOIN ${t.version} source ON source.public_id=JSON_UNQUOTE(JSON_EXTRACT(m.evidence,'$.sourceVersionId')) AND source.${t.doc}=m.${t.doc} JOIN ${t.version} current_source ON current_source.id=? AND current_source.approval_ref=m.public_id WHERE m.${t.doc}=? AND m.business_id=? AND source.approval_ref=m.public_id AND JSON_UNQUOTE(JSON_EXTRACT(source.field_provenance,'$.approvedSourceVersionId'))=source.public_id AND JSON_UNQUOTE(JSON_EXTRACT(current_source.field_provenance,'$.approvedSourceVersionId'))=source.public_id AND m.approved_by IS NOT NULL AND m.approved_at IS NOT NULL AND CHAR_LENGTH(TRIM(m.reason))>0 AND b.published_at IS NOT NULL AND b.approval IS NOT NULL LIMIT 1`,
+          [old!.id, header.id, header.business_identity],
         );
         if (
           String(header.source) !== "1" ||
@@ -454,6 +481,7 @@ export async function applyTransition(
                 "PRICE_OVERRIDE_REQUIRED",
                 "Giá cần báo giá hiện tại hoặc quyền sửa giá",
               );
+            await requireErpPermission(c, "sales.price_override");
           }
           Object.assign(line, {
             report_key_id: input.reportKeyId,
@@ -576,8 +604,9 @@ export async function applyTransition(
       dataRevision,
       replayed: false,
     };
+    const { permissions: requiredPermissions } = await requireErpTransaction(c);
     await c.execute("UPDATE erp_operations SET result=? WHERE id=?", [
-      JSON.stringify(result),
+      JSON.stringify({ ...result, requiredPermissions }),
       op.id,
     ]);
     await writeErpAudit(c, {

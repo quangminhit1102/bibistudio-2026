@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { applyTransition, transitionPayloadHash } from "../dist/erp/transitions.js";
+import { withErpWrite, commitOperation } from "../dist/erp/transaction.js";
+import { applyStockDelta } from "../dist/erp/stock.js";
 
 async function fixture(t) {
   const f = await createErpFixture(t);
@@ -293,6 +295,13 @@ test("code suffix expands and BIGINT document identities stay exact", async (t) 
 });
 
 async function approve(f, doc, id) {
+  const versionTable = doc === "receipt_id" ? "receipt_versions" : "sales_order_versions";
+  const headerTable = doc === "receipt_id" ? "stock_receipts" : "sales_orders";
+  const sourceVersionId = await f.scalar(
+    `SELECT public_id FROM ${versionTable} WHERE id=(SELECT current_version_id FROM ${headerTable} WHERE id=?)`,
+    [id],
+  );
+  const mappingId = randomUUID();
   const dataset = randomUUID();
   const business = await f.scalar(
     `SELECT business_identity FROM ${doc === "receipt_id" ? "stock_receipts" : "sales_orders"} WHERE id=?`,
@@ -309,8 +318,21 @@ async function approve(f, doc, id) {
     [row, batch],
   );
   await f.pool.execute(
-    `INSERT INTO legacy_mappings(public_id,dataset_id,business_id,source_version,mapping_version,source_row_id,entity_type,raw_identity,fingerprint,${doc},approved_by,approved_at,reason,evidence) SELECT ?,?,?, '1','1',id,0,'approved',REPEAT('a',64),?,?,?,'reviewed','{}' FROM import_rows WHERE public_id=?`,
-    [randomUUID(), dataset, business, id, f.actor.principal.id, f.clock.now(), row],
+    `INSERT INTO legacy_mappings(public_id,dataset_id,business_id,source_version,mapping_version,source_row_id,entity_type,raw_identity,fingerprint,${doc},approved_by,approved_at,reason,evidence) SELECT ?,?,?, '1','1',id,0,'approved',REPEAT('a',64),?,?,?,'reviewed',? FROM import_rows WHERE public_id=?`,
+    [
+      mappingId,
+      dataset,
+      business,
+      id,
+      f.actor.principal.id,
+      f.clock.now(),
+      JSON.stringify({ sourceVersionId }),
+      row,
+    ],
+  );
+  await f.pool.execute(
+    `UPDATE ${versionTable} SET approval_ref=?,field_provenance=JSON_SET(field_provenance,'$.approvedSourceVersionId',?) WHERE public_id=?`,
+    [mappingId, sourceVersionId, sourceVersionId],
   );
 }
 
@@ -477,5 +499,184 @@ test("receipt void applies the same aggregate negative-stock guard and visibilit
   assert.equal(
     await f.scalar("SELECT on_hand FROM erp_stock_balances WHERE sales_item_id=1"),
     "2.0000",
+  );
+});
+
+async function actorWith(f, grants) {
+  const user = await f.scalar("SELECT id FROM users WHERE username='user01'");
+  const role = randomUUID();
+  await f.pool.execute("INSERT INTO roles(id,name) VALUES(?,'review grants')", [role]);
+  await f.pool.execute("INSERT INTO user_roles VALUES(?,?)", [user, role]);
+  for (const grant of grants)
+    await f.pool.execute("INSERT INTO role_permissions VALUES(?,?)", [role, grant]);
+  const login = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
+  return { actor: await f.auth.authenticate(login.accessToken), role };
+}
+
+for (const extra of ["sales.hide", "stock.override"]) {
+  test(`replay rechecks the operation's ${extra} grant`, async (t) => {
+    const f = await fixture(t);
+    const { actor, role } = await actorWith(f, ["sales.confirm", extra]);
+    const n =
+      extra === "sales.hide"
+        ? { ...f.next, visible: false }
+        : { ...f.next, lines: [{ ...f.next.lines[0], qty: "12" }] };
+    await f.run(f.request, n, actor);
+    await f.pool.execute("DELETE FROM role_permissions WHERE role_id=? AND permission_id=?", [
+      role,
+      extra,
+    ]);
+    await assert.rejects(f.run(f.request, n, actor), { status: 403 });
+  });
+  test(`commit rechecks the operation's ${extra} grant`, async (t) => {
+    const f = await fixture(t);
+    const { actor, role } = await actorWith(f, ["sales.confirm", extra]);
+    const acquire = f.pool.getConnection.bind(f.pool);
+    let removed = false;
+    f.pool.getConnection = async () => {
+      const c = await acquire();
+      const execute = c.execute.bind(c);
+      c.execute = async (sql, ...args) => {
+        const result = await execute(sql, ...args);
+        if (!removed && typeof sql === "string" && sql.startsWith("INSERT INTO audit_logs")) {
+          removed = true;
+          await execute("DELETE FROM role_permissions WHERE role_id=? AND permission_id=?", [
+            role,
+            extra,
+          ]);
+        }
+        return result;
+      };
+      return c;
+    };
+    const n =
+      extra === "sales.hide"
+        ? { ...f.next, visible: false }
+        : { ...f.next, lines: [{ ...f.next.lines[0], qty: "12" }] };
+    await assert.rejects(f.run(f.request, n, actor), { status: 403 });
+    assert.equal(removed, true);
+    assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_operations"), "0");
+  });
+}
+
+test("confirmed adjustment cannot return to draft through adjust", async (t) => {
+  const f = await fixture(t);
+  const r = { ...f.request, kind: "adjustment", action: "adjust" };
+  const n = { ...f.next, lines: [{ salesItemId: "1", delta: "3" }] };
+  await f.run(r, n);
+  await assert.rejects(
+    f.run({ ...r, key: randomUUID(), expectedRevision: 1 }, { ...n, status: "draft" }),
+    { status: 409 },
+  );
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "13.0000");
+});
+
+test("discrepancy and header-only nonposting exceptions require the specific approved source version", async (t) => {
+  const f = await fixture(t);
+  await f.run(f.request, { ...f.next, visible: false });
+  await f.pool.query("UPDATE sales_orders SET source=1,business_identity=public_id");
+  await f.pool.query(
+    "UPDATE sales_order_versions SET customer_subtotal=77,discrepancy=1,calc_mode=1,legacy_resolution='approved',approval_ref='reviewed'",
+  );
+  const r = { ...f.request, key: randomUUID(), action: "unhide", expectedRevision: 1 };
+  await assert.rejects(f.run(r), { code: "IMPORT_LINEAGE_REQUIRED" });
+  await approve(f, "order_id", await f.scalar("SELECT id FROM sales_orders"));
+  await f.pool.query(
+    "UPDATE sales_order_versions SET field_provenance=JSON_SET(field_provenance,'$.approvedSourceVersionId','another-source-version')",
+  );
+  await assert.rejects(f.run(r), { code: "IMPORT_LINEAGE_REQUIRED" });
+  const receipt = {
+    ...f.request,
+    key: randomUUID(),
+    documentId: randomUUID(),
+    kind: "receipt",
+    action: "receipt_confirm",
+  };
+  await f.run(receipt);
+  await f.pool.query("UPDATE stock_receipts SET source=1,business_identity=public_id");
+  await f.pool.query("UPDATE receipt_versions SET non_posting=1,approval_ref='unmapped'");
+  await assert.rejects(
+    f.run(
+      { ...receipt, key: randomUUID(), expectedRevision: 1, action: "receipt_void" },
+      { ...f.next, status: "void" },
+    ),
+    { code: "IMPORT_LINEAGE_REQUIRED" },
+  );
+});
+
+test("stock posting checks destination operation, exact revisions and document public identity", async (t) => {
+  const f = await fixture(t);
+  await f.run();
+  await f.run(
+    { ...f.request, key: randomUUID(), action: "edit", expectedRevision: 1 },
+    { ...f.next, lines: [{ ...f.next.lines[0], qty: "5" }] },
+  );
+  const versions = await f.rows("SELECT id,order_id FROM sales_order_versions ORDER BY revision");
+  for (const flaw of ["operation", "revision", "identity"]) {
+    await assert.rejects(
+      withErpWrite(f, f.actor, "sales.edit", async (c) => {
+        const operationId = await commitOperation(c, {
+          actorId: f.actor.principal.id,
+          key: randomUUID(),
+          payloadHash: "a".repeat(64),
+          action: "edit",
+          targetId: flaw === "identity" ? randomUUID() : f.request.documentId,
+          targetType: 0,
+          fromRevision: 1,
+          toRevision: flaw === "revision" ? 3 : 2,
+          result: null,
+        });
+        await c.execute(
+          "UPDATE erp_operations SET order_id=?,from_order_version_id=?,to_order_version_id=?,data_revision=3 WHERE public_id=?",
+          [versions[0].order_id, versions[0].id, versions[1].id, operationId],
+        );
+        if (flaw !== "operation")
+          await c.execute(
+            "UPDATE sales_order_versions SET operation_id=(SELECT id FROM erp_operations WHERE public_id=?) WHERE id=?",
+            [operationId, versions[1].id],
+          );
+        await assert.rejects(applyStockDelta(c, operationId, [{ salesItemId: "1", qty: "-1" }]), {
+          code: "STOCK_ALLOCATION_CONFLICT",
+        });
+        throw new Error("test rollback");
+      }),
+      /test rollback/,
+    );
+  }
+});
+
+test("state-only snapshots keep unsafe JSON numbers numeric and lossless", async (t) => {
+  const f = await fixture(t);
+  await f.run();
+  const json = '{"unsafe":9007199254740993,"nested":{"ok":true},"s":"9007199254740993"}';
+  await f.pool.execute(
+    "UPDATE sales_order_versions SET field_provenance=?,customer_snapshot=?,company_header=?",
+    [json, json, json],
+  );
+  await f.pool.execute("UPDATE sales_line_versions SET field_provenance=?,quote_snapshot=?", [
+    json,
+    json,
+  ]);
+  const before = await f.rows(
+    "SELECT CAST(field_provenance AS CHAR) p,CAST(customer_snapshot AS CHAR) c,CAST(company_header AS CHAR) h FROM sales_order_versions",
+  );
+  const lines = await f.rows(
+    "SELECT CAST(field_provenance AS CHAR) p,CAST(quote_snapshot AS CHAR) q FROM sales_line_versions",
+  );
+  await f.run(
+    { ...f.request, key: randomUUID(), action: "hide", expectedRevision: 1 },
+    { ...f.next, visible: false },
+  );
+  assert.deepEqual(
+    await f.rows(
+      "SELECT CAST(field_provenance AS CHAR) p,CAST(customer_snapshot AS CHAR) c,CAST(company_header AS CHAR) h FROM sales_order_versions ORDER BY revision DESC LIMIT 1",
+    ),
+    before,
+  );
+  assert.deepEqual(
+    await f.rows(
+      "SELECT CAST(field_provenance AS CHAR) p,CAST(quote_snapshot AS CHAR) q FROM sales_line_versions ORDER BY id DESC LIMIT 1",
+    ),
+    lines,
   );
 });

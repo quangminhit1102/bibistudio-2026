@@ -5,7 +5,7 @@ import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
 import type { BusinessId, Effect, InternalId } from "./contracts";
 import { formatDecimal, parseDecimal } from "./decimal";
-import { requireErpTransaction } from "./transaction";
+import { requireErpPermission, requireErpTransaction } from "./transaction";
 
 const stockSpec = { precision: 38, scale: 4 };
 const fail = () =>
@@ -41,6 +41,7 @@ export async function applyStockDelta(
       alloc: "sale_movement_allocations",
       line: "sales_line_version_id",
       source: "sale",
+      header: "sales_orders",
     },
     {
       doc: "receipt_id",
@@ -52,6 +53,7 @@ export async function applyStockDelta(
       alloc: "receipt_movement_allocations",
       line: "receipt_line_version_id",
       source: "receipt",
+      header: "stock_receipts",
     },
     {
       doc: "adjustment_id",
@@ -63,12 +65,23 @@ export async function applyStockDelta(
       alloc: "adjustment_movement_allocations",
       line: "adjustment_line_version_id",
       source: "adjust",
+      header: "stock_adjustments",
     },
   ];
   const matches = types.filter((t) => op[t.doc] != null);
   if (matches.length !== 1) throw fail();
   const t = matches[0];
   if (!op[t.to]) throw fail();
+  const [[header]] = await c.execute<RowDataPacket[]>(
+    `SELECT public_id FROM ${t.header} WHERE id=?`,
+    [op[t.doc]],
+  );
+  if (
+    !header ||
+    header.public_id !== op.target_identity ||
+    (op[t.from] == null && String(op.from_revision) !== "0")
+  )
+    throw fail();
   const allocations: Allocation[] = [];
   let occurredAt: string | Date = now;
   for (const [role, version] of [
@@ -81,6 +94,11 @@ export async function applyStockDelta(
       [version, op[t.doc]],
     );
     if (!v) throw fail();
+    if (
+      String(v.revision) !== String(role === 0 ? op.from_revision : op.to_revision) ||
+      (role === 1 && v.operation_id !== op.id)
+    )
+      throw fail();
     if (role === 1) occurredAt = v.occurred_at;
     if (
       String(v.status) !== "1" ||
@@ -142,6 +160,7 @@ export async function applyStockDelta(
     parseDecimal(afterText, stockSpec);
     if (after < 0n && (!hasPermission(principal, "stock.override") || !op.reason?.trim()))
       throw new ApiError(409, "STOCK_CONFLICT", "Không đủ tồn kho; cần quyền cho phép âm và lý do");
+    if (after < 0n) await requireErpPermission(c, "stock.override");
     const movement = randomUUID();
     const perSku = allocations.filter((a) => a.sku === sku);
     await c.execute(
