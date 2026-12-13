@@ -572,17 +572,18 @@ test("a concurrent English editor is serialized and preserved; the fill advances
     [slug],
   );
   const [[{ thread }]] = await editor.query("SELECT CONNECTION_ID() AS thread");
+  const [[{ version }]] = await f.pool.query("SELECT VERSION() AS version");
+  const waiting = String(version).includes("MariaDB")
+    ? "SELECT COUNT(*) n FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX t ON t.trx_id=w.blocking_trx_id WHERE t.trx_mysql_thread_id=?"
+    : "SELECT COUNT(*) n FROM performance_schema.data_lock_waits w JOIN performance_schema.threads t ON t.THREAD_ID=w.BLOCKING_THREAD_ID WHERE t.PROCESSLIST_ID=?";
   const fill = Promise.allSettled([seedContentWithReport(f.pool, original, english)]);
   let blocked = false;
   try {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
       await delay(250);
-      const [[{ n }]] = await f.pool.query(
-        "SELECT COUNT(*) n FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX t ON t.trx_id=w.blocking_trx_id WHERE t.trx_mysql_thread_id=?",
-        [thread],
-      );
-      if (n) {
+      const [[{ n }]] = await f.pool.query(waiting, [thread]);
+      if (String(n) !== "0") {
         blocked = true;
         break;
       }
