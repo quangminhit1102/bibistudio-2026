@@ -21,6 +21,25 @@ const S = {
   receipts: "Nhập Kho",
   stock: "Tồn Kho",
 };
+for (const section of ["customer", "product"])
+  test(`reconciliation rejects cached ${section} amounts after a report gap without staged orders`, async (t) => {
+    const f = await createErpFixture(t),
+      i = sourceFixture();
+    if (section === "customer")
+      i.workbook.cells.find((c) => c.sheet === S.orders && c.address === "G27").value = "";
+    i.workbook.cells.push({
+      sheet: S.orders,
+      address: section === "customer" ? "H27" : "J107",
+      value: "123",
+      type: "n",
+      formula: null,
+      rawPartHash: "a".repeat(64),
+    });
+    const b = await stageWorkbook(f, f.actor, i);
+    await assert.rejects(reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest }), {
+      status: 409,
+    });
+  });
 test("reconciliation rejects mapped Website customers without overwriting their fields", async (t) => {
   const f = await createErpFixture(t),
     i = sourceFixture();

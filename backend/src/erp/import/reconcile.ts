@@ -486,6 +486,20 @@ function compute(l: Loaded) {
       throw fail();
     return parseDecimal(cell.value, scale === 4 ? quantitySpec : SUBTOTAL);
   };
+  const rejectReportGap = (start: number, end: number, lastColumn: string) => {
+    for (const cell of l.cells.values()) {
+      if (cell.sheet !== SHEETS.orders) continue;
+      const match = /^([G-S])(\d+)$/.exec(cell.address);
+      if (
+        match &&
+        match[1] <= lastColumn &&
+        Number(match[2]) >= start &&
+        Number(match[2]) < end &&
+        (cell.value?.trim() || cell.formula)
+      )
+        throw fail();
+    }
+  };
   const yearMatch = /\b(\d{4})\s*$/.exec(text(SHEETS.orders, 2, "G"));
   if (!yearMatch) throw fail();
   const year = Number(yearMatch[1]);
@@ -752,11 +766,13 @@ function compute(l: Loaded) {
     }
   }
   const customerKeys = new Set<string>();
+  let customerEnd = 4;
   for (
-    let row = 4;
-    text(SHEETS.orders, row, "G") && text(SHEETS.orders, row, "G") !== "Tổng cộng";
-    row++
+    ;
+    text(SHEETS.orders, customerEnd, "G") && text(SHEETS.orders, customerEnd, "G") !== "Tổng cộng";
+    customerEnd++
   ) {
+    const row = customerEnd;
     const name = text(SHEETS.orders, row, "G");
     for (let m = 1; m <= 12; m++) {
       const key = `${name}:${String(m).padStart(2, "0")}`;
@@ -775,11 +791,14 @@ function compute(l: Loaded) {
       );
     }
   }
+  if (text(SHEETS.orders, customerEnd, "G") !== "Tổng cộng") rejectReportGap(customerEnd, 35, "S");
   for (const key of visible.customers.keys())
     if (!customerKeys.has(key)) pending.add(`CUSTOMER_BASELINE_MISSING:${key}`);
   let expectedProduct = 0n;
   const productKeys = new Set<string>();
-  for (let row = 36; text(SHEETS.orders, row, "G"); row++) {
+  let productEnd = 36;
+  for (; text(SHEETS.orders, productEnd, "G"); productEnd++) {
+    const row = productEnd;
     const key = text(SHEETS.orders, row, "G");
     if (productKeys.has(key)) throw fail();
     productKeys.add(key);
@@ -791,6 +810,7 @@ function compute(l: Loaded) {
     compare(products, "PRODUCT_BASELINE", `${key}:qty`, q, actual.qty, source.qty, 4);
     compare(products, "PRODUCT_BASELINE", `${key}:amount`, amount, actual.amount, source.amount, 8);
   }
+  rejectReportGap(productEnd, Infinity, "J");
   for (const [key, value] of visible.products)
     if (!productKeys.has(key) && (value.qty !== 0n || value.amount !== 0n))
       pending.add(`PRODUCT_BASELINE_MISSING:${key}`);
