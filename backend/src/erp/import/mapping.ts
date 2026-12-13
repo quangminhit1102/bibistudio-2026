@@ -223,7 +223,12 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
       });
   }
   const resolveCustomer = (source: SourceRef, name: string): LegacyCustomerId | null => {
-    if (Object.hasOwn(approval.customerRows, sourceKey(source))) return customerBinding(source);
+    if (Object.hasOwn(approval.customerRows, sourceKey(source))) {
+      const id = customerBinding(source);
+      if (id && result.customers.some((c) => c.businessId === id)) return id;
+      issue(source, "CUSTOMER_MAPPING_REQUIRED", "Mapping phải trỏ đến master khách hàng đã duyệt");
+      return null;
+    }
     const matches = names.get(name.trim()) ?? [];
     if (matches.length === 1) {
       const id = approval.customerRows[sourceKey(ref(S.customers, matches[0]))];
