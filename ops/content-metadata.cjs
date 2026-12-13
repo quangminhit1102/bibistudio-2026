@@ -105,7 +105,7 @@ async function createContentMetadata(backend, capability) {
     ).every(Boolean)
   )
     throw new Error("Invalid content migration assets");
-  if ((capability?.erpWrites && names.length !== 9) || (names.length === 9 && !capability))
+  if ((capability && names.length !== 9) || (names.length === 9 && !capability))
     throw new Error("Frozen schema009 and content capability required");
   return validateContentMetadata({
     requiredMin: names.length === 9 ? capability.requiredMin : 8,

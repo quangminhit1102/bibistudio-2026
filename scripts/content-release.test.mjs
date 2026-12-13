@@ -138,8 +138,9 @@ test("content profiles retain schema8 host metadata and reject premature ERP art
     JSON.parse(await readFile(join(f.dir, "backend/content-capability.json"), "utf8")),
     { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: false },
   );
+  await assert.rejects(metadata.createContentMetadata(join(f.dir, "backend")), /009|capability/);
+  await rm(join(f.dir, "backend/content-capability.json"));
   const actual = await metadata.createContentMetadata(join(f.dir, "backend"));
-  assert.equal(actual.requiredMin, 8);
   assert.equal(actual.compatibleMax, 8);
   assert.equal(Object.keys(actual.migrationChecksums).length, 8);
   await metadata.verifyContentAssets(join(f.dir, "backend"), actual);

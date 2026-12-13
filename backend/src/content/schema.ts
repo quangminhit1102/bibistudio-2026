@@ -111,6 +111,13 @@ const packagedDirectory = resolve(__dirname, "../../content-migrations");
 let packagedAssets: { key: string; value: Promise<MigrationAsset[]> } | undefined;
 
 async function assets(directory: string): Promise<MigrationAsset[]> {
+  let capability: ContentCapability | undefined;
+  try {
+    capability = await readContentCapability(join(directory, ".."));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  if (capability) await lstat(join(directory, "009_erp_foundation.sql"));
   if (resolve(directory) !== packagedDirectory) return readAssets(directory);
   const info = await lstat(directory, { bigint: true });
   if (!info.isDirectory() || info.isSymbolicLink())
