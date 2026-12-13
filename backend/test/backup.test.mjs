@@ -191,6 +191,19 @@ test("ERP backup proof is restore-verified persisted database-bound expiring and
     /source|identity|database/i,
   );
   assert.equal(foreignDumps, 0);
+  const vatCustomer = "00000000-0000-4000-8000-000000000099";
+  await f.pool.execute(
+    "INSERT INTO customers(id,name,kind,vat_rate,created_at,updated_at) VALUES(?,'VAT retry','individual',10,NOW(3),NOW(3))",
+    [vatCustomer],
+  );
+  await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /VAT/);
+  assert.equal((await readdir(directory)).some((name) => name.startsWith("erp-upgrade-")), false);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM content_schema_migrations WHERE version=9"), "0");
+  await f.pool.execute("UPDATE customers SET vat_rate=8 WHERE id=?", [vatCustomer]);
+  const staleProof = await createContentBackup(options);
+  await staleProof.prepareUpgrade();
+  await f.pool.execute("UPDATE customers SET name='VAT corrected' WHERE id=?", [vatCustomer]);
+  await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /existing|evidence/i);
   const failedReceiptPool = {
     query: f.pool.query.bind(f.pool),
     getConnection: f.pool.getConnection.bind(f.pool),
@@ -201,10 +214,12 @@ test("ERP backup proof is restore-verified persisted database-bound expiring and
     },
   };
   await assert.rejects(
-    migrateContentForDeployment(failedReceiptPool, migrations, {
-      ...options,
-      pool: failedReceiptPool,
-    }),
+    migrateContentForDeployment(
+      failedReceiptPool,
+      migrations,
+      { ...options, pool: failedReceiptPool },
+      { replaceUnstartedEvidence: true },
+    ),
     /forced receipt/,
   );
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "0");

@@ -101,6 +101,15 @@ test("offline bootstrap pins real git bytes and checks all hashes before any ins
   assert.equal(await readFile(join(app, "app.cjs"), "utf8"), "// old app\n");
   await rm(join(output, "files/ops/deploy.cjs"));
   await writeFile(join(output, "files/ops/deploy.cjs"), "// reviewed fixture\n");
+  await symlink(tools, join(dir, "linked-tools"));
+  await symlink(dir, join(dir, "linked-parent"));
+  for (const destination of [join(dir, "linked-tools"), join(dir, "linked-parent", "tools")]) {
+    assert.throws(() =>
+      execFileSync("sh", [join(output, "bootstrap.sh"), destination, app], { stdio: "pipe" }),
+    );
+    assert.deepEqual(await readdir(tools), []);
+    assert.equal(await readFile(join(app, "app.cjs"), "utf8"), "// old app\n");
+  }
   const installed = execFileSync("sh", [join(output, "bootstrap.sh"), tools, app], {
     encoding: "utf8",
   });
