@@ -47,8 +47,22 @@ export function legacyBarcode(cell: Cell | undefined): string | null {
   )
     return null;
   if (cell?.type === "n" && /^0+$/.test(cell.numberFormat ?? "")) {
-    if (!/^\d+$/.test(value) || cell.numberFormat!.length > 128) return null;
-    return value.padStart(cell.numberFormat!.length, "0");
+    const match = /^\+?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(value);
+    if (!match || !(match[1] || match[2]) || cell.numberFormat!.length > 128) return null;
+    const digits = (match[1] + (match[2] ?? "")).replace(/^0+/, "") || "0",
+      shift = Number(match[3] ?? 0) - (match[2]?.length ?? 0);
+    if (!Number.isSafeInteger(shift)) return null;
+    let whole = digits;
+    if (digits !== "0") {
+      if (shift >= 0) {
+        if (digits.length + shift > 128) return null;
+        whole = digits + "0".repeat(shift);
+      } else {
+        if (-shift > digits.length || !/^[0]*$/.test(digits.slice(shift))) return null;
+        whole = digits.slice(0, shift);
+      }
+    }
+    return whole.padStart(cell.numberFormat!.length, "0");
   }
   return value;
 }
@@ -99,6 +113,24 @@ export function preflightWorkbook(workbook: Workbook): Preflight {
         barcode: null,
         name: "",
         message: "Thiếu trang tính bắt buộc",
+      });
+  for (const cell of workbook.cells)
+    if (
+      (cell.sheet === SOURCE_SHEETS.skus || cell.sheet === SOURCE_SHEETS.receipts) &&
+      /^C\d+$/.test(cell.address) &&
+      Number(cell.address.slice(1)) >= (cell.sheet === SOURCE_SHEETS.skus ? 2 : 4) &&
+      cell.type === "n" &&
+      cell.value &&
+      /^0+$/.test(cell.numberFormat ?? "") &&
+      legacyBarcode(cell) === null
+    )
+      issues.push({
+        sheet: cell.sheet,
+        cell: cell.address,
+        code: "BARCODE_FORMAT_INVALID",
+        barcode: null,
+        name: "",
+        message: "Barcode định dạng số phải là số nguyên chính xác trong giới hạn 128 ký tự",
       });
   if (!rows.length)
     issues.push({
