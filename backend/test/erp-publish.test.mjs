@@ -174,10 +174,51 @@ function source({ negative = false } = {}) {
   };
 }
 
-for (const negative of [false, true])
-  test(`publish rollback exposes zero canonical rows and retry commits once using real verified native backup; negative chronology=${negative}`, async (t) => {
+for (const scenario of [false, true, "reordered"])
+  test(`publish rollback exposes zero canonical rows and retry commits once using real verified native backup; negative chronology=${scenario}`, async (t) => {
+    const negative = scenario === true;
     const f = await createErpFixture(t),
       i = source({ negative });
+    const reorder = async () => {
+      if (scenario === "reordered") {
+        await stageWorkbook(f, f.actor, i);
+        const oldPrices = i.mapped.prices,
+          oldRows = i.manifest.rows;
+        for (const c of i.workbook.cells)
+          if (c.sheet === "SP" && /[23]$/.test(c.address))
+            c.address = c.address.replace(/([23])$/, (_, r) => (r === "2" ? "3" : "2"));
+        [i.approval.businessRows["SP!2"], i.approval.businessRows["SP!3"]] = [
+          i.approval.businessRows["SP!3"],
+          i.approval.businessRows["SP!2"],
+        ];
+        i.workbook.sha256 = "c".repeat(64);
+        i.mapped = mapWorkbook(i.workbook, i.approval);
+        assert.deepEqual(i.mapped.issues, []);
+        i.preflight = preflightWorkbook(i.workbook);
+        i.manifest = {
+          ...i.manifest,
+          sourceSha256: i.workbook.sha256,
+          rows: identityCandidates(i.mapped).map((r) => {
+            if (r.kind !== "price") return r;
+            const p = i.mapped.prices.find(
+              (p) => p.source.row === r.source.row && p.source.column === r.source.column,
+            );
+            const previous = oldPrices.find(
+              (x) => x.customerId === p.customerId && x.salesItemId === p.salesItemId,
+            );
+            return {
+              ...r,
+              businessId: oldRows.find(
+                (x) =>
+                  x.kind === "price" &&
+                  x.source.row === previous.source.row &&
+                  x.source.column === previous.source.column,
+              ).businessId,
+            };
+          }),
+        };
+      }
+    };
     const role = randomUUID(),
       user = await f.scalar("SELECT id FROM users WHERE username='user01'"),
       grants = [
@@ -200,6 +241,7 @@ for (const negative of [false, true])
       f.actor = await f.auth.authenticate(login.accessToken);
     };
     await authenticate();
+    await reorder();
     if (!negative) {
       const customer = i.mapped.customers[0].businessId;
       await f.pool.execute(

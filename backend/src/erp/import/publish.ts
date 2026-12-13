@@ -233,7 +233,14 @@ export async function publishBatch(
       ),
       members = new Set(businessIds[0].map((r) => r.business_identity));
     const selected = mappings.filter((m) => members.has(m.business_id));
-    const bySource = new Map(selected.map((m) => [m.raw_identity, m]));
+    const priceMappings = new Map(
+      stored
+        .filter((r) => r.kind === 2)
+        .map((r) => [
+          identityKey({ kind: "price", source: (r.payload as unknown as MappedPrice).source }),
+          byBusiness.get(r.identity)!,
+        ]),
+    );
     if (
       selected.length !== members.size ||
       selected.some(
@@ -592,7 +599,7 @@ export async function publishBatch(
       await c.execute("UPDATE legacy_mappings SET customer_id=?,sales_item_id=? WHERE id=?", [
         customer,
         sku,
-        bySource.get(identityKey({ kind: "price", source: price.source }))!.id,
+        priceMappings.get(identityKey({ kind: "price", source: price.source }))!.id,
       ]);
       await insert(c, "price_cells", { customer_id: customer, sales_item_id: sku, generation: 1 });
       if (price.price !== null)
