@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
+import { sqlDate } from "../../auth/repository";
 import { verifyContentBackupReceipt } from "../../content/backup-proof";
 import { ApiError } from "../../http/errors";
 import type { BusinessId, EngineContext, Id, InternalId } from "../contracts";
@@ -16,6 +17,7 @@ import {
   requireErpTransaction,
   withErpWrite,
   writeErpAudit,
+  type AuthorizedErpTransaction,
 } from "../transaction";
 import type {
   MappedCustomer,
@@ -100,7 +102,9 @@ export async function publishBatch(
     );
   const frozen = structuredClone(input),
     payloadHash = digest(frozen);
-  return withErpWrite(ctx, actor, "imports.commit", async (c) => {
+  let backupWindow: { created: number; expires: number } | undefined;
+  const work = async (c: AuthorizedErpTransaction) => {
+    backupWindow = undefined;
     for (const permission of permissions) await requireErpPermission(c, permission);
     const { actorId, now } = await requireErpTransaction(c),
       [[batch]] = await c.execute<RowDataPacket[]>(
@@ -161,16 +165,17 @@ export async function publishBatch(
       reconciliation.dataRevision !== String(control.data_revision)
     )
       throw conflict();
-    await verifyContentBackupReceipt(c, frozen.backupReceiptHash, { now });
+    await verifyContentBackupReceipt(c, frozen.backupReceiptHash, { now: ctx.clock.now() });
     const [[run]] = await c.execute<RowDataPacket[]>(
         "SELECT id FROM reconciliation_runs WHERE receipt_hash=? AND batch_id=?",
         [frozen.reconcileReceiptHash, batch.id],
       ),
       [[backup]] = await c.execute<RowDataPacket[]>(
-        "SELECT id FROM erp_backup_receipts WHERE receipt_hash=?",
+        "SELECT id,created_at,expires_at FROM erp_backup_receipts WHERE receipt_hash=?",
         [frozen.backupReceiptHash],
       );
     if (!run || !backup) throw conflict();
+    backupWindow = { created: +sqlDate(backup.created_at), expires: +sqlDate(backup.expires_at) };
     const [rows] = await c.execute<RowDataPacket[]>(
         "SELECT kind,business_identity,fingerprint,payload FROM import_rows WHERE batch_id=? AND kind<7 ORDER BY id",
         [batch.id],
@@ -601,7 +606,11 @@ export async function publishBatch(
         sku,
         priceMappings.get(identityKey({ kind: "price", source: price.source }))!.id,
       ]);
-      await insert(c, "price_cells", { customer_id: customer, sales_item_id: sku, generation: 1 });
+      await insert(c, "price_cells", {
+        customer_id: customer,
+        sales_item_id: sku,
+        generation: 1,
+      });
       if (price.price !== null)
         await insert(c, "customer_prices", {
           customer_id: customer,
@@ -649,5 +658,14 @@ export async function publishBatch(
     );
     await writeErpAudit(c, { ...identity, actorId, operationId, fromRevision: 0, toRevision: 1 });
     return { batchId: frozen.batchId, dataRevision, replayed: false };
+  };
+  return withErpWrite(ctx, actor, "imports.commit", work, {
+    beforeCommit: () => {
+      if (backupWindow) {
+        const current = +ctx.clock.now();
+        if (current < backupWindow.created || current >= backupWindow.expires)
+          throw new Error("Invalid expired or foreign ERP backup receipt");
+      }
+    },
   });
 }

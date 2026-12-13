@@ -15,6 +15,39 @@ import { stageWorkbook } from "../dist/erp/import/staging.js";
 import { reconcileBatch } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
 
+async function observePublication(f, observe, work) {
+  const get = f.pool.getConnection.bind(f.pool);
+  f.pool.getConnection = async () => {
+    const c = await get(),
+      names = ["execute", "query", "commit", "beginTransaction"];
+    const saved = Object.fromEntries(names.map((name) => [name, c[name].bind(c)])),
+      release = c.release.bind(c);
+    for (const name of names)
+      c[name] = async (...args) => {
+        await observe(
+          name === "commit"
+            ? "COMMIT"
+            : name === "beginTransaction"
+              ? "START TRANSACTION"
+              : args[0],
+          c,
+        );
+        return saved[name](...args);
+      };
+    c.release = () => {
+      for (const name of names) c[name] = saved[name];
+      c.release = release;
+      release();
+    };
+    return c;
+  };
+  try {
+    return await work();
+  } finally {
+    f.pool.getConnection = get;
+  }
+}
+
 function source({ negative = false } = {}) {
   const S = {
       customers: "Khách Hàng",
@@ -284,6 +317,46 @@ for (const scenario of [false, true, "reordered"])
       backupReceiptHash: backup.receiptHash,
       reconcileReceiptHash: reconciliation.receiptHash,
     };
+    for (const phase of ["reconciliation", "commit"])
+      await t.test(`backup expires during ${phase} and cannot reach canonical commit`, async () => {
+        const now = f.clock.now();
+        let advanced = false;
+        await f.pool.execute(
+          "UPDATE refresh_token_sessions SET idle_expires_at=?,absolute_expires_at=? WHERE id=?",
+          [new Date(+now + 7200000), new Date(+now + 7200000), f.actor.sid],
+        );
+        try {
+          await observePublication(
+            f,
+            async (sql) => {
+              if (
+                !advanced &&
+                (phase === "reconciliation"
+                  ? sql.startsWith("SELECT * FROM reconciliation_runs WHERE receipt_hash=")
+                  : sql.startsWith("UPDATE erp_aggregate_control SET data_revision="))
+              ) {
+                f.clock.advance(3600001);
+                advanced = true;
+              }
+              if (
+                advanced &&
+                ((phase === "reconciliation" && sql.startsWith("INSERT INTO sales_items")) ||
+                  sql === "COMMIT")
+              )
+                throw Error("Expired backup reached canonical write or commit");
+            },
+            () =>
+              assert.rejects(
+                publishBatch(f, f.actor, input),
+                /Invalid expired or foreign ERP backup receipt/,
+              ),
+          );
+          assert.equal(advanced, true);
+          assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "0");
+        } finally {
+          f.clock.set(now);
+        }
+      });
     await t.test(
       "current imports.commit and each domain grant are mandatory after preview",
       async () => {
