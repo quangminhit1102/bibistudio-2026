@@ -262,7 +262,15 @@ test("customer switches preserve prices and old snapshots survive soft deletion"
   const next = {
     ...f.next,
     customerId: customer,
-    lines: [{ ...f.next.lines[0], unitPrice: "99" }],
+    lines: [
+      {
+        ...f.next.lines[0],
+        unitPrice: "99",
+        sourceLineId: await f.scalar(
+          "SELECT public_id FROM sales_line_versions ORDER BY id DESC LIMIT 1",
+        ),
+      },
+    ],
   };
   await f.run({ ...f.request, action: "edit", expectedRevision: 1, key: randomUUID() }, next);
   assert.equal(
@@ -282,6 +290,71 @@ test("customer switches preserve prices and old snapshots survive soft deletion"
   assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_order_versions"), "3");
 });
 
+test("customer switch keeps survivor price by source line UUID, never duplicate-SKU position", async (t) => {
+  const f = await fixture(t),
+    customer = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'SWITCH','Switch','individual',0,NOW(3),NOW(3))",
+    [customer],
+  );
+  const next = {
+    ...f.next,
+    lines: [
+      { ...f.next.lines[0], qty: "1", unitPrice: "10" },
+      { ...f.next.lines[0], qty: "1", unitPrice: "12" },
+    ],
+  };
+  await f.run(f.request, next);
+  const old = await f.rows(
+    "SELECT public_id,unit_price,quote_snapshot FROM sales_line_versions ORDER BY line_no",
+  );
+  await f.run(
+    { ...f.request, key: randomUUID(), action: "edit", expectedRevision: 1 },
+    {
+      ...next,
+      customerId: customer,
+      lines: [{ ...next.lines[1], sourceLineId: old[1].public_id }],
+    },
+  );
+  assert.equal(
+    await f.scalar("SELECT unit_price FROM sales_line_versions ORDER BY id DESC LIMIT 1"),
+    "12.0000",
+  );
+  assert.equal(
+    await f.scalar("SELECT customer_subtotal FROM sales_order_versions ORDER BY id DESC LIMIT 1"),
+    "12.00000000",
+  );
+  assert.equal(
+    await f.scalar("SELECT line_total FROM sales_line_versions ORDER BY id DESC LIMIT 1"),
+    "12.00000000",
+  );
+  assert.equal(
+    await f.scalar("SELECT SUM(customer_subtotal) FROM erp_customer_month"),
+    "12.00000000",
+  );
+});
+test("without a source line reference a customer switch never inherits positional price or snapshot", async (t) => {
+  const f = await fixture(t),
+    customer = randomUUID();
+  await f.run(f.request, { ...f.next, lines: [{ ...f.next.lines[0], unitPrice: "10" }] });
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'NEW-QUOTE','New','individual',0,NOW(3),NOW(3))",
+    [customer],
+  );
+  await f.run(
+    { ...f.request, key: randomUUID(), action: "edit", expectedRevision: 1 },
+    { ...f.next, customerId: customer },
+  );
+  assert.equal(
+    await f.scalar("SELECT unit_price FROM sales_line_versions ORDER BY id DESC LIMIT 1"),
+    "19.0000",
+  );
+  assert.equal(
+    await f.scalar("SELECT price_customer_id FROM sales_line_versions ORDER BY id DESC LIMIT 1"),
+    customer,
+  );
+});
+
 test("code suffix expands and BIGINT document identities stay exact", async (t) => {
   const f = await fixture(t);
   await f.pool.query("ALTER TABLE sales_orders AUTO_INCREMENT=9007199254740993");
@@ -292,6 +365,66 @@ test("code suffix expands and BIGINT document identities stay exact", async (t) 
   assert.equal(await f.scalar("SELECT id FROM sales_orders"), "9007199254740993");
   assert.equal(await f.scalar("SELECT code FROM sales_orders"), "PGH-202611-10000");
   assert.equal(await f.scalar("SELECT order_id FROM stock_movements"), "9007199254740993");
+});
+
+test("case-only customer UUID edits do not suppress a deliberate retained-line price change", async (t) => {
+  const f = await fixture(t);
+  await f.run();
+  const sourceLineId = await f.scalar(
+    "SELECT public_id FROM sales_line_versions ORDER BY id DESC LIMIT 1",
+  );
+  await f.run(
+    { ...f.request, key: randomUUID(), action: "edit", expectedRevision: 1 },
+    {
+      ...f.next,
+      customerId: f.next.customerId.toUpperCase(),
+      lines: [{ ...f.next.lines[0], sourceLineId, unitPrice: "21" }],
+    },
+  );
+  assert.equal(
+    await f.scalar("SELECT unit_price FROM sales_line_versions ORDER BY id DESC LIMIT 1"),
+    "21.0000",
+  );
+});
+test("a missing ledger-backed balance blocks a positive receipt instead of resetting history to zero", async (t) => {
+  const f = await fixture(t);
+  await f.run(f.request, { ...f.next, lines: [{ ...f.next.lines[0], qty: "1" }] });
+  assert.equal(
+    await f.scalar("SELECT on_hand FROM erp_stock_balances WHERE sales_item_id=1"),
+    "9.0000",
+  );
+  await f.pool.execute("DELETE FROM erp_stock_balances WHERE sales_item_id=1");
+  const before = await f.counts(),
+    request = {
+      ...f.request,
+      kind: "receipt",
+      action: "receipt_confirm",
+      documentId: randomUUID(),
+      key: randomUUID(),
+    },
+    next = { ...f.next, customerId: null, lines: [{ ...f.next.lines[0], qty: "10" }] };
+  await assert.rejects(f.run(request, next), { code: "STOCK_REBUILD_REQUIRED" });
+  assert.deepEqual(await f.counts(), before);
+});
+test("R0 profile cannot post receipts even when schema9 is installed", async (t) => {
+  const f = await fixture(t),
+    ctx = {
+      ...f,
+      contentCapability: { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: false },
+    },
+    request = { ...f.request, kind: "receipt", action: "receipt_confirm" },
+    next = { ...f.next, customerId: null };
+  const before = await f.counts();
+  await assert.rejects(
+    applyTransition(
+      ctx,
+      f.actor,
+      { ...request, payloadHash: transitionPayloadHash(request, next) },
+      next,
+    ),
+    { code: "ERP_NOT_READY" },
+  );
+  assert.deepEqual(await f.counts(), before);
 });
 
 async function approve(f, doc, id) {

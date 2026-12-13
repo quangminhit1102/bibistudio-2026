@@ -43,6 +43,7 @@ export async function withRbacWrite<T>(
     isolation?: "READ COMMITTED";
     lockWaitSeconds?: 2 | 10;
     rowLockWaitSeconds?: 2;
+    beforeLock?: (connection: PoolConnection) => Promise<void>;
   } = {},
 ): Promise<T> {
   const connection = await pool.getConnection();
@@ -52,6 +53,7 @@ export async function withRbacWrite<T>(
   let reusable = true;
   let rowLockTimeout: number | undefined;
   try {
+    await options.beforeLock?.(connection);
     if (options.profileAssets) {
       uncertainLock = "bibi-profile-assets:";
       await measureDatabase(
