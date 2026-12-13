@@ -807,7 +807,12 @@ Bundles/receiver also require compiled `dist/content/cli.js` and
 `dist/content/backup-proof.js`. Changing the build profile never edits the
 source capability file.
 
-**Owner-run tools bootstrap before approving the first R0 release:** use the
+**Pause auto-deploy before merging:** set `AUTO_DEPLOY=false` or use
+`[skip deploy]` for the merge, and keep automatic promotion paused until the
+tools bootstrap is verified. Bootstrap from the **reviewed merge SHA**, then
+promote the R0 application release manually; merging alone must not deploy it.
+
+**Owner-run tools bootstrap before approving the first R0 release:** use that
 exact reviewed merge SHA and the complete generator/checksum/install procedure
 above. `/home/vhplasti/bibi-deploy/tools` is a separate installed copy, not
 updated by an application upload. Required inventory is **every tracked `ops/`
