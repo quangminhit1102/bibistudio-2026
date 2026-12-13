@@ -45,6 +45,10 @@ export function legacyBarcode(cell: Cell | undefined): string | null {
     value.length > 128
   )
     return null;
+  if (cell?.type === "n" && /^0+$/.test(cell.numberFormat ?? "")) {
+    if (!/^\d+$/.test(value) || cell.numberFormat!.length > 128) return null;
+    return value.padStart(cell.numberFormat!.length, "0");
+  }
   return value;
 }
 export function sourceText(cell: Cell | undefined, numeric = false): string | null {
