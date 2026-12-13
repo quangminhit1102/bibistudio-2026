@@ -204,6 +204,22 @@ test("ERP backup proof is restore-verified persisted database-bound expiring and
   await staleProof.prepareUpgrade();
   await f.pool.execute("UPDATE customers SET name='VAT corrected' WHERE id=?", [vatCustomer]);
   await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /existing|evidence/i);
+  let discarded = 0;
+  const uncertainPool = {
+    query: f.pool.query.bind(f.pool),
+    execute: f.pool.execute.bind(f.pool),
+    getConnection: async () => {
+      const c = await f.pool.getConnection();
+      const query = c.query.bind(c);
+      const destroy = c.destroy.bind(c);
+      c.query = (sql, ...args) => sql.includes("RELEASE_LOCK") ? Promise.resolve([[{ released: 0 }]]) : query(sql, ...args);
+      c.destroy = () => { discarded++; destroy(); };
+      return c;
+    },
+  };
+  const uncertainProof = await createContentBackup({ ...options, pool: uncertainPool });
+  await assert.rejects(uncertainProof.prepareUpgrade(), /Existing or invalid pre-DDL/);
+  assert.equal(discarded, 1);
   const failedReceiptPool = {
     query: f.pool.query.bind(f.pool),
     getConnection: f.pool.getConnection.bind(f.pool),

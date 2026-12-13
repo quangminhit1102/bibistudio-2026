@@ -123,6 +123,21 @@ async function inventory(connection: Connection) {
   return hash(canonical(result));
 }
 
+async function releaseUpgradeConnection(connection: PoolConnection) {
+  try {
+    const [[lock]] = await connection.query<RowDataPacket[]>(
+      "SELECT RELEASE_LOCK(CONCAT('bibi-content-migrate:',LEFT(SHA2(DATABASE(),256),32))) released",
+    );
+    if (lock.released === 1 || lock.released === "1") {
+      connection.release();
+      return;
+    }
+  } catch {
+    // An uncertain named lock must never return to the pool.
+  }
+  connection.destroy();
+}
+
 export async function createContentBackup(options: Parameters<typeof createProfileBackup>[0]) {
   const source = mysql.createPool({
     ...options.database,
@@ -231,14 +246,12 @@ async function createBoundContentBackup(
     async prepareUpgrade({ replaceUnstartedEvidence = false } = {}) {
       if (proof.schemaVersion !== 8) throw new Error("Schema8 migration backup required");
       const connection = await persistPool.getConnection();
-      let locked = false;
       try {
         const [[lock]] = await connection.query<RowDataPacket[]>(
           "SELECT GET_LOCK(CONCAT('bibi-content-migrate:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
         );
         if (lock.acquired !== 1 && lock.acquired !== "1")
           throw new Error("Content migration backup lock unavailable");
-        locked = true;
         const status = await readContentDeploymentStatus(connection);
         if (
           status.state !== "complete" ||
@@ -295,17 +308,7 @@ async function createBoundContentBackup(
         if (updated.affectedRows !== 1)
           throw new Error("Pre-DDL backup evidence changed; inspect explicitly");
       } finally {
-        try {
-          if (locked) {
-            const [[lock]] = await connection.query<RowDataPacket[]>(
-              "SELECT RELEASE_LOCK(CONCAT('bibi-content-migrate:',LEFT(SHA2(DATABASE(),256),32))) released",
-            );
-            if (lock.released !== 1 && lock.released !== "1")
-              throw new Error("Content migration backup lock release failed");
-          }
-        } finally {
-          connection.release();
-        }
+        await releaseUpgradeConnection(connection);
       }
     },
     async persist() {
