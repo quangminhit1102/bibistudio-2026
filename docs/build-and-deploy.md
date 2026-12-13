@@ -799,7 +799,7 @@ nine-file artifact, and do not migrate9 before installing/rehearsing R0.
 Both artifacts contain `backend/content-capability.json`, **all nine** ordered
 SQL assets and their checksums in `manifest.content`. Files001–008 are unchanged.
 The frozen009 SHA-256 is
-`bab295bd43953f62482c60ef3c91a3c152fef0e831d837d0aea61d1ad3a30682`.
+`2803eb9d00557ed1d6900c0f8c0128968c83661d76f0567ee38ef8d2f1d56061`.
 Backend and host tools pin this hash independently: editing009 and regenerating
 a manifest does not make it deployable. Any approved009 change before release
 requires recomputing both pins; after release it requires a new migration.

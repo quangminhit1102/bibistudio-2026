@@ -785,15 +785,10 @@ export function createContentService(pool: Pool, clock: Clock) {
     );
     return columns.length === 1;
   }
-  function assertErpCustomerVat(rate: number) {
-    if (rate !== 0 && rate !== 8)
-      throw new ApiError(400, "VALIDATION_ERROR", "Thuế suất khách hàng phải là 0 hoặc 8");
-  }
   async function insertCustomer(c: PoolConnection, input: CustomerInput): Promise<CustomerDto> {
     const id = randomUUID();
     const t = clock.now();
     const erp = await hasErpCustomerColumns(c);
-    if (erp) assertErpCustomerVat(input.vatRate ?? 8);
     await c.execute(
       `INSERT INTO customers (id,name,kind,address,phone,email,vat_rate,notes,active,representative,extra,created_at,updated_at,revision${erp ? ",code,vat_enabled" : ""})
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1${erp ? ",?,?" : ""})`,
@@ -811,7 +806,7 @@ export function createContentService(pool: Pool, clock: Clock) {
         input.extra === undefined ? null : JSON.stringify(input.extra),
         t,
         t,
-        ...(erp ? [`LEGACY-${id}`, (input.vatRate ?? 8) === 8 ? 1 : 0] : []),
+        ...(erp ? [`LEGACY-${id}`, 0] : []),
       ],
     );
     return customerDto((await readRow(c, "customers", id))!);
@@ -836,11 +831,6 @@ export function createContentService(pool: Pool, clock: Clock) {
   ): Promise<CustomerDto> {
     const sets: string[] = [];
     const values: (string | number | boolean | null | Date)[] = [];
-    if (input.vatRate !== undefined && (await hasErpCustomerColumns(c))) {
-      assertErpCustomerVat(input.vatRate);
-      sets.push("vat_enabled=?");
-      values.push(input.vatRate === 8 ? 1 : 0);
-    }
     for (const [key, col] of [
       ["name", "name"],
       ["kind", "kind"],
@@ -918,7 +908,6 @@ export function createContentService(pool: Pool, clock: Clock) {
       const prepared: Partial<CustomerInput>[] = [];
       const updateTargets = new Set<string>();
       let stale = false;
-      const erp = await hasErpCustomerColumns(c);
       for (const row of input.rows) {
         const parsed = validateImportFields(row.fields, row.action === "update");
         const fields = parsed.success ? parsed.data : row.fields;
@@ -930,15 +919,6 @@ export function createContentService(pool: Pool, clock: Clock) {
                 field: issue.path.join("."),
                 message: issue.message,
               }));
-        if (
-          erp &&
-          row.action !== "skip" &&
-          parsed.success &&
-          fields.vatRate !== undefined &&
-          fields.vatRate !== 0 &&
-          fields.vatRate !== 8
-        )
-          errors.push({ field: "vatRate", message: "Thuế suất khách hàng phải là 0 hoặc 8" });
         const matches = customers.flatMap((customer) => {
           const by = duplicateKeys(fields, customer);
           return by.length

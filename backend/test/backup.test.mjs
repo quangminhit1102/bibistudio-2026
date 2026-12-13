@@ -196,10 +196,12 @@ test("ERP backup proof is restore-verified persisted database-bound expiring and
     "INSERT INTO customers(id,name,kind,vat_rate,created_at,updated_at) VALUES(?,'VAT retry','individual',10,NOW(3),NOW(3))",
     [vatCustomer],
   );
-  await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /VAT/);
+  const orphanMovement = "00000000-0000-4000-8000-000000000098";
+  await f.pool.execute("INSERT INTO stock_movements(id,product_id,product_name,delta,stock_before,stock_after,reason,source,created_at) VALUES(?,'missing','orphan',1,0,1,'test','manual',NOW(3))", [orphanMovement]);
+  await assert.rejects(migrateContentForDeployment(f.pool, migrations, options), /orphan/);
   assert.equal((await readdir(directory)).some((name) => name.startsWith("erp-upgrade-")), false);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM content_schema_migrations WHERE version=9"), "0");
-  await f.pool.execute("UPDATE customers SET vat_rate=8 WHERE id=?", [vatCustomer]);
+  await f.pool.execute("DELETE FROM stock_movements WHERE id=?", [orphanMovement]);
   const staleProof = await createContentBackup(options);
   await staleProof.prepareUpgrade();
   await f.pool.execute("UPDATE customers SET name='VAT corrected' WHERE id=?", [vatCustomer]);

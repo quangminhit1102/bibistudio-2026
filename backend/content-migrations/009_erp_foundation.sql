@@ -717,7 +717,7 @@ ALTER TABLE customers
   MODIFY code VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,
   MODIFY vat_enabled TINYINT UNSIGNED NOT NULL,
   ADD UNIQUE KEY uq_customer_code (code),
-  ADD CONSTRAINT ck_customer_vat CHECK (vat_rate IN (0,8) AND vat_enabled IN (0,1) AND vat_enabled=IF(vat_rate=8,1,0));
+  ADD CONSTRAINT ck_customer_vat CHECK (vat_enabled IN (0,1));
 
 ALTER TABLE products
   ADD COLUMN sales_item_id BIGINT UNSIGNED NULL,

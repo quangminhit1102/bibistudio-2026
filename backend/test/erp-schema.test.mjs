@@ -291,21 +291,35 @@ test("adjustment allocations bind SKU document line operation and actual version
   assert.equal(await f.scalar("SELECT COUNT(*) FROM adjustment_movement_allocations"), "2");
 });
 
-test("schema9 customer import preview and commit agree on unsupported VAT", async (t) => {
+test("schema9 customer import preview and commit preserve legacy Website VAT", async (t) => {
   const f = await createErpFixture(t);
   const { createContentService } = await import("../dist/content/service.js");
   const service = createContentService(f.pool, f.clock);
   const rows = [
     { row: 2, action: "create", fields: { name: "VAT five", kind: "individual", vatRate: 5 } },
     { row: 3, action: "skip", fields: { name: "Skipped five", kind: "individual", vatRate: 5 } },
+    { row: 4, action: "create", fields: { name: "VAT ten", kind: "individual", vatRate: 10 } },
   ];
   const preview = await service.importCustomers({ dryRun: true, rows }, f.actor);
-  assert.equal(preview.rows[0].status, "error");
-  assert.equal(preview.rows[0].errors[0].field, "vatRate");
-  assert.equal(preview.rows[1].errors.length, 0);
-  await assert.rejects(service.importCustomers({ dryRun: false, rows }, f.actor), {
-    code: "INVALID_INPUT",
-  });
+  for (const row of preview.rows) assert.deepEqual(row.errors, []);
+  assert.equal((await service.importCustomers({ dryRun: false, rows }, f.actor)).created, 2);
+});
+
+test("legacy Website VAT5 and10 survive009 migration and remain independent of ERP VAT", async t => {
+  const f = await createErpFixture(t, { erp: false });
+  const { createContentService } = await import("../dist/content/service.js");
+  const service = createContentService(f.pool, f.clock);
+  for (const erp of [false, true]) {
+    if (erp) await f.migrate();
+    for (const vatRate of [5, 10]) {
+      const created = await service.createCustomer({ name: `VAT ${erp} ${vatRate}`, kind: "individual", vatRate }, f.actor);
+      assert.equal(created.vatRate, vatRate);
+      if (erp) await f.pool.execute("UPDATE customers SET vat_enabled=1 WHERE id=?", [created.id]);
+      const updated = await service.updateCustomer(created.id, { vatRate: vatRate === 5 ? 10 : 5 }, created.revision, f.actor);
+      assert.equal(updated.vatRate, vatRate === 5 ? 10 : 5);
+      if (erp) assert.equal(await f.scalar("SELECT vat_enabled FROM customers WHERE id=?", [created.id]), "1");
+    }
+  }
 });
 
 test("009 preserves website data and enforces ERP ownership numeric and price constraints", async (t) => {
@@ -528,7 +542,7 @@ test("R0 customer create update and import remain compatible with schema009", as
   assert.equal(stored.code, `LEGACY-${customer.id}`);
   assert.equal(stored.vat_enabled, 0);
   await service.updateCustomer(customer.id, { vatRate: 8 }, customer.revision, f.actor);
-  assert.equal(await f.scalar("SELECT vat_enabled FROM customers WHERE id=?", [customer.id]), "1");
+  assert.equal(await f.scalar("SELECT vat_enabled FROM customers WHERE id=?", [customer.id]), "0");
   const imported = await service.importCustomers(
     {
       dryRun: false,
@@ -545,13 +559,11 @@ test("R0 customer create update and import remain compatible with schema009", as
   assert.equal(imported.created, 1);
   assert.equal(
     await f.scalar(
-      "SELECT COUNT(*) FROM customers WHERE code IS NULL OR vat_enabled<>IF(vat_rate=8,1,0)",
+      "SELECT COUNT(*) FROM customers WHERE code IS NULL OR vat_enabled NOT IN (0,1)",
     ),
     "0",
   );
-  await assert.rejects(
-    service.createCustomer({ name: "Invalid VAT", kind: "individual", vatRate: 5 }, f.actor),
-  );
+  assert.equal((await service.createCustomer({ name: "Legacy VAT", kind: "individual", vatRate: 5 }, f.actor)).vatRate, 5);
   await service.deleteCustomer(customer.id, customer.revision + 1, f.actor);
 });
 

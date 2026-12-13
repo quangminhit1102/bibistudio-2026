@@ -12,7 +12,7 @@ import {
 type Connection = Pool | PoolConnection;
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
-export const ERP_009_SHA256 = "bab295bd43953f62482c60ef3c91a3c152fef0e831d837d0aea61d1ad3a30682";
+export const ERP_009_SHA256 = "2803eb9d00557ed1d6900c0f8c0128968c83661d76f0567ee38ef8d2f1d56061";
 export const ERP_009_STEPS: { target: string; create: boolean; verifyFromVersion?: number }[] = [
   ...[
     "sales_items",
@@ -606,11 +606,6 @@ export async function assertErp009Preflight(c: Pool | PoolConnection) {
   );
   if (String(invalid.n) !== "0")
     throw new Error("ERP009 orphan or invalid legacy movement; reconcile explicitly");
-  const [[vat]] = await c.query<RowDataPacket[]>(
-    "SELECT COUNT(*) n FROM customers WHERE vat_rate NOT IN (0,8)",
-  );
-  if (String(vat.n) !== "0")
-    throw new Error("ERP009 unsupported customer VAT; reconcile explicitly");
   const [columns] = await c.query<RowDataPacket[]>(
     "SELECT COLLATION_NAME collation_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('users','customers','products') AND column_name='id'",
   );
