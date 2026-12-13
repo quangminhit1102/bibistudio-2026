@@ -9,7 +9,7 @@ export async function previewOperationRetention(c: PoolConnection, now: Date, li
     throw new Error("Invalid retention limit");
   if (!limit) return { candidates: 0, limited: false };
   const [rows] = await c.query<RowDataPacket[]>(
-    "SELECT id FROM erp_operations WHERE tombstone=0 AND state=1 AND result_expires_at<? ORDER BY result_expires_at,id LIMIT ?",
+    "SELECT id FROM erp_operations WHERE tombstone=0 AND state=1 AND result_expires_at<=? ORDER BY result_expires_at,id LIMIT ?",
     [now, limit],
   );
   return { candidates: rows.length, limited: rows.length === limit };
