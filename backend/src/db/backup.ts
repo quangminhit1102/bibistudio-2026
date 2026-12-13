@@ -7,6 +7,7 @@ import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { DbConfig } from "../config";
+import { normalizeInheritedColumnCollations } from "./ddl";
 
 export interface ToolFiles {
   inputFile?: string;
@@ -87,6 +88,31 @@ export async function runNativeTool(
 async function digest(file: string): Promise<string> {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest("hex");
+}
+async function dumpDigest(file: string): Promise<string> {
+  const hash = createHash("sha256");
+  let pending = "",
+    ddl = "";
+  const line = (value: string) => {
+    if (ddl || /^CREATE TABLE `/.test(value)) {
+      ddl += value;
+      if (/^\) ENGINE=/.test(value)) {
+        hash.update(normalizeInheritedColumnCollations(ddl));
+        ddl = "";
+      }
+    } else hash.update(value);
+  };
+  for await (const chunk of createReadStream(file, { encoding: "utf8" })) {
+    pending += chunk;
+    let end: number;
+    while ((end = pending.indexOf("\n")) !== -1) {
+      line(pending.slice(0, end + 1));
+      pending = pending.slice(end + 1);
+    }
+  }
+  if (pending) line(pending);
+  if (ddl) hash.update(ddl);
   return hash.digest("hex");
 }
 async function tableNames(connection: PoolConnection, database: string): Promise<string[]> {
@@ -246,7 +272,7 @@ export async function createVerifiedBackup(options: {
       throw new Error("Restored database table set mismatch");
     await options.verifyRestored?.(connection, verifyDatabase);
     await dump(verifyDatabase, verification);
-    if ((await digest(verification)) !== sha256)
+    if ((await dumpDigest(verification)) !== (await dumpDigest(backup)))
       throw new Error("Restored database checksum verification failed");
     return {
       path: backup,

@@ -30,7 +30,13 @@ export async function bridge(kind, args, io, runNativeTool) {
         "exec",
         "-i",
         container,
-        kind === "dump" ? "mariadb-dump" : "mariadb",
+        process.env.BIBI_TEST_DB_FLAVOR === "mysql"
+          ? kind === "dump"
+            ? "mysqldump"
+            : "mysql"
+          : kind === "dump"
+            ? "mariadb-dump"
+            : "mariadb",
         "--defaults-file=" + remote,
         ...args.slice(1),
       ],
@@ -44,5 +50,3 @@ export async function bridge(kind, args, io, runNativeTool) {
     });
   }
 }
-
-

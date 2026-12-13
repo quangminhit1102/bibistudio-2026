@@ -14,6 +14,7 @@ import {
   assertErp009Preflight,
 } from "./schema";
 import { readContentCapability } from "./capability";
+import { normalizeInheritedColumnCollations } from "../db/ddl";
 
 type Connection = Pool | PoolConnection;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -115,7 +116,10 @@ async function inventory(connection: Connection) {
     result.push({
       name: table.name,
       ddl: hash(
-        String(ddl["Create Table"]).replace(/(\n\) ENGINE=\w+) AUTO_INCREMENT=\d+(?=\s|$)/, "$1"),
+        normalizeInheritedColumnCollations(String(ddl["Create Table"])).replace(
+          /(\n\) ENGINE=\w+) AUTO_INCREMENT=\d+(?=\s|$)/,
+          "$1",
+        ),
       ),
       checksum: String(checksum.Checksum),
     });
