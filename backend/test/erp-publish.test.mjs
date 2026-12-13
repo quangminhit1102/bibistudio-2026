@@ -213,7 +213,11 @@ for (const negative of [false, true])
         manifest: i.manifest,
       });
     assert.equal(reconciliation.ok, true);
-    const dir = await mkdtemp(resolve(".superpowers/sdd/2026-12-13-erp-p1/publish-backup-"));
+    const backupRoot = resolve(
+      process.env.BIBI_TEST_PUBLICATION_BACKUP_ROOT ?? ".superpowers/sdd/2026-12-13-erp-p1",
+    );
+    await mkdir(backupRoot, { recursive: true });
+    const dir = await mkdtemp(resolve(backupRoot, "publish-backup-"));
     t.after(() => rm(dir, { recursive: true, force: true }));
     const assets = join(dir, "live-assets");
     await mkdir(assets, { mode: 0o700 });
