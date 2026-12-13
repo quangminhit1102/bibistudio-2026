@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { site } from "@/platform/site";
-import defaultSite from "../../site/site.config";
 import blankSite from "../fixtures/site-blank/site.config";
 import { erpModule } from "../../src/features/admin/erp/module";
 import {
@@ -19,7 +18,7 @@ import { canAccessAdminPath } from "../../src/features/admin/shell/navigation";
 import type { DemoSession } from "../../src/features/admin/services/contracts";
 
 const enabled = new Set(blankSite.admin.modules);
-const disabled = new Set(defaultSite.admin.modules);
+const disabled = new Set(blankSite.admin.modules.filter((id) => id !== "erp"));
 const session = (permissions: string[]) =>
   ({
     kind: "http",
