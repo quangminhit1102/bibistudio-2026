@@ -380,6 +380,8 @@ test("R0 stays at8 then accepts pinned9 rollback after ERP write with verified b
   let installed = 8;
   const calls = [];
   const run = async (_config, _dir, action) => {
+    if (_dir === original.dir && installed === 9)
+      assert.fail("Historical original8 must not run against schema9");
     calls.push(action);
     if (action === "content-status")
       return {
@@ -426,6 +428,15 @@ test("R0 stays at8 then accepts pinned9 rollback after ERP write with verified b
     join(writer.dir, "backend/content-translations.en.json"),
     JSON.stringify({ products: [], posts: [], categories: [] }),
   );
+  await lifecycle.prepareContent({}, original, r0, { backupReceipt, run });
+  assert.equal(installed, 8);
+  assert.ok(!calls.includes("content-migrate"));
+  await writeFile(
+    join(original.dir, "backend/content-translations.en.json"),
+    JSON.stringify({ products: [], posts: [], categories: [] }),
+  );
+  await lifecycle.prepareContent({}, r0, original, { backupReceipt, run });
+  assert.equal(installed, 8);
   await lifecycle.prepareContent({}, original, r0, { backupReceipt, run });
   assert.equal(installed, 8);
   assert.ok(!calls.includes("content-migrate"));
