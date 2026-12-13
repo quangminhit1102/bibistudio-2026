@@ -8,6 +8,7 @@ import { lockAuthorizedUsers, withRbacWrite } from "../authorization/transaction
 import { permissionDefinitions } from "../authorization/registry";
 import { observeDatabase } from "../db/pool";
 import { ApiError } from "../http/errors";
+import { assertErpReady } from "../content/capability";
 import type { BusinessId, EngineContext, Id } from "./contracts";
 
 declare const authorizedTransaction: unique symbol;
@@ -145,6 +146,7 @@ export async function withErpWrite<T>(
           isolation: "READ COMMITTED",
           lockWaitSeconds: 2,
           rowLockWaitSeconds: 2,
+          beforeLock: (c) => assertErpReady(c, ctx.contentCapability),
           beforeCommit: options.beforeCommit,
         },
       );

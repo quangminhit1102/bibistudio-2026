@@ -56,9 +56,15 @@ async function readCapabilityFile(directory: string): Promise<ContentCapability>
   return validateContentCapability(JSON.parse(await readFile(file, "utf8")));
 }
 
-export async function assertErpReady(connection: Pool | PoolConnection): Promise<void> {
+export async function assertErpReady(
+  connection: Pool | PoolConnection,
+  profile?: ContentCapability,
+): Promise<void> {
   try {
-    const capability = await readContentCapability(join(__dirname, "../.."));
+    const capability =
+      profile === undefined
+        ? await readContentCapability(join(__dirname, "../.."))
+        : validateContentCapability(profile);
     if (capability.erpWrites) {
       const status = await contentSchemaStatus(
         connection,
