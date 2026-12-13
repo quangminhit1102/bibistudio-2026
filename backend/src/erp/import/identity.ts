@@ -120,6 +120,9 @@ function semantic(value: unknown): unknown {
       .map(([key, v]) => [key, semantic(v)]),
   );
 }
+export function mappedFingerprint(value: unknown): string {
+  return digest(semantic(value));
+}
 export function mappedRecords(
   mapped: MappedWorkbook,
 ): { entry: IdentityEntry; payload: unknown }[] {
@@ -132,7 +135,7 @@ export function mappedRecords(
       kind,
       source: { ...payload.source },
       businessId: payload.businessId ?? null,
-      fingerprint: digest(semantic(payload)),
+      fingerprint: mappedFingerprint(payload),
       ...(kind === "order" ? { hidden: !payload.visible } : {}),
     } as IdentityEntry;
     result.push({ entry, payload });
