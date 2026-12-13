@@ -388,7 +388,8 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
     }
     const matches = receipt ? result.skus.filter((s) => s.name === key) : (barcodes.get(key) ?? []);
     if (receipt) {
-      const barcodeMatches = barcodes.get(value(source.sheet, source.row, 3) ?? "") ?? [];
+      const barcodeMatches =
+        barcodes.get(legacyBarcode(grid.at(source.sheet, source.row, 3)) ?? "") ?? [];
       if (
         barcodeMatches.length &&
         matches.length &&
