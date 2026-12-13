@@ -31,6 +31,7 @@ export type SiteLocation = {
  * pages belong to no module and are always on.
  */
 export type AdminModuleId =
+  | "erp"
   | "content"
   | "products"
   | "inventory"

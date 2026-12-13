@@ -1,0 +1,110 @@
+import { expect, test } from "vitest";
+import { site } from "@/platform/site";
+import defaultSite from "../../site/site.config";
+import blankSite from "../fixtures/site-blank/site.config";
+import { erpModule } from "../../src/features/admin/erp/module";
+import {
+  adminWorkspaces,
+  workspaceForModule,
+  workspacesForSession,
+} from "../../src/features/admin/erp/workspaces";
+import { moduleEnabled, moduleForAdminPath } from "../../src/features/admin/modules";
+import {
+  can,
+  defaultPermissions,
+  resources,
+  actions,
+} from "../../src/features/admin/accounts/permissions";
+import { canAccessAdminPath } from "../../src/features/admin/shell/navigation";
+import type { DemoSession } from "../../src/features/admin/services/contracts";
+
+const enabled = new Set(blankSite.admin.modules);
+const disabled = new Set(defaultSite.admin.modules);
+const session = (permissions: string[]) =>
+  ({
+    kind: "http",
+    userId: "erp-only",
+    principal: { id: "erp-only", fullAccess: false, permissions },
+  }) as DemoSession;
+
+test("ERP grants use exact server codes without adding browser-only permission controls", () => {
+  expect(resources).not.toContain("imports");
+  expect(actions).not.toContain("commit");
+  for (const [resource, action, code] of [
+    ["sales_items", "import", "sales_items.import"],
+    ["erp_customers", "import", "customers.import"],
+    ["erp_sales", "history", "sales.history"],
+    ["stock", "override", "stock.override"],
+    ["pricing", "update", "pricing.update"],
+    ["reports", "view", "reports.view"],
+    ["imports", "reconcile", "imports.reconcile"],
+    ["catalogue_erp", "read", "catalogue_erp.read"],
+  ] as const) {
+    expect(can(session([code]), resource, action, undefined, enabled)).toBe(true);
+    expect(can(session([]), resource, action, undefined, enabled)).toBe(false);
+  }
+});
+
+test("ERP foundation belongs only to Kinh doanh and grants no Website administration", () => {
+  expect(adminWorkspaces).toEqual([
+    { id: "website", label: "Website" },
+    { id: "business", label: "Kinh doanh" },
+  ]);
+  expect(erpModule).toMatchObject({
+    id: "erp",
+    workspace: "business",
+    browserOnly: false,
+    paths: ["/admin/erp"],
+    items: [],
+  });
+  for (const id of ["accounts", "audit", "settings", "content", "products", "sales", "customers"])
+    expect(workspaceForModule(id)).toBe("website");
+  expect(workspaceForModule("erp")).toBe("business");
+  expect(moduleEnabled("erp")).toBe(site.admin.modules.includes("erp"));
+  expect(moduleEnabled("erp", enabled)).toBe(true);
+  expect(moduleEnabled("erp", disabled)).toBe(false);
+  const erpOnly = session([
+    "sales_items.view",
+    "sales.confirm",
+    "customers.view",
+    "imports.commit",
+  ]);
+  expect(workspacesForSession(erpOnly, undefined, enabled).map((w) => w.id)).toEqual(["business"]);
+  expect(workspacesForSession(erpOnly, undefined, disabled)).toEqual([]);
+  expect(can(erpOnly, "accounts", "update", undefined, enabled)).toBe(false);
+  expect(can(erpOnly, "erp_sales", "confirm", undefined, enabled)).toBe(true);
+  expect(can(erpOnly, "erp_customers", "view", undefined, enabled)).toBe(true);
+  expect(can(erpOnly, "bookstore", "view", undefined, enabled)).toBe(false);
+  expect(can(erpOnly, "imports", "commit", undefined, disabled)).toBe(false);
+  expect(moduleForAdminPath("/admin/erp/sales")).toBe("erp");
+  expect(canAccessAdminPath(erpOnly, "/admin/erp")).toBe(false);
+  expect(Object.keys(import.meta.glob("../../src/routes/admin*erp*.tsx"))).toEqual([]);
+});
+
+test("legacy grants do not imply ERP imports", () => {
+  const legacy = session([
+    "sales_slip.view",
+    "sales_slip.update",
+    "customer.view",
+    "product.export",
+  ]);
+  expect(can(legacy, "sales", "view", undefined, enabled)).toBe(true);
+  expect(can(legacy, "bookstore", "view", undefined, enabled)).toBe(true);
+  expect(can(legacy, "erp_sales", "view", undefined, enabled)).toBe(false);
+  expect(can(legacy, "imports", "commit", undefined, enabled)).toBe(false);
+  expect(workspacesForSession(legacy, undefined, enabled).map((w) => w.id)).toEqual(["website"]);
+  expect(workspacesForSession(session(["role.view"]), undefined, enabled).map((w) => w.id)).toEqual(
+    ["website"],
+  );
+  expect(
+    workspacesForSession(session(["catalogue_erp.read"]), undefined, enabled).map((w) => w.id),
+  ).not.toContain("business");
+  expect(workspacesForSession(null, undefined, enabled)).toEqual([]);
+  expect(workspacesForSession(session([]), undefined, enabled)).toEqual([]);
+  for (const role of ["manager", "editor", "viewer", "administrator"]) {
+    expect(defaultPermissions(role).imports).toBeUndefined();
+    expect(can({ userId: "demo", roleId: role }, "imports", "commit", undefined, enabled)).toBe(
+      false,
+    );
+  }
+});

@@ -14,6 +14,8 @@ import { notificationsModule } from "./notifications/module";
 import { inventoryModule, productsModule } from "./products/module";
 import { salesModule } from "./sales/module";
 import { preferencesModule, settingsModule } from "./settings/module";
+import { erpModule } from "./erp/module";
+import type { AdminWorkspaceId } from "./erp/workspaces";
 
 export type NavigationGroupId = "overview" | "products" | "business" | "content" | "management";
 export type NavigationItem = {
@@ -27,6 +29,7 @@ export type NavigationItem = {
 /** What one admin feature declares. `core` is always on; the others are listed by the site. */
 export type AdminModule = {
   id: AdminModuleId | "core";
+  workspace?: AdminWorkspaceId;
   /** The permission resource that is refused while the module is off. */
   resource?: Resource;
   additionalResources?: Resource[];
@@ -47,6 +50,7 @@ export const adminModules: AdminModule[] = [
   inventoryModule,
   customersModule,
   salesModule,
+  erpModule,
   contentModule,
   accountsModule,
   auditModule,

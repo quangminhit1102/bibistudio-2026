@@ -16,6 +16,14 @@ import {
 } from "../shared/ui/primitives";
 import { UnsavedDialog } from "../shared/forms/preference-form";
 const resourceNames: Record<string, string> = {
+  sales_items: "SKU kinh doanh",
+  customers: "Khách hàng ERP",
+  pricing: "Giá bán ERP",
+  sales: "Phiếu bán ERP",
+  stock: "Kho ERP",
+  reports: "Báo cáo ERP",
+  imports: "Nhập dữ liệu ERP",
+  catalogue_erp: "Đọc liên kết catalogue ERP",
   account: "Tài khoản",
   role: "Vai trò",
   permission: "Phân quyền",

@@ -2,6 +2,7 @@ import type { Action, DemoSession, Resource, Role, EntityKey } from "../services
 import { ServiceError } from "../services/errors";
 import type { AdminStore } from "../services/contracts";
 import { resourceEnabled } from "../modules";
+import { erpResources } from "../erp/module";
 export async function authorizeOperation(
   store: AdminStore,
   session: DemoSession | null,
@@ -51,6 +52,14 @@ export const actions: Action[] = [
   "settings",
 ];
 const serverResource: Record<Resource, string> = {
+  sales_items: "sales_items",
+  erp_customers: "customers",
+  pricing: "pricing",
+  erp_sales: "sales",
+  stock: "stock",
+  reports: "reports",
+  imports: "imports",
+  catalogue_erp: "catalogue_erp",
   dashboard: "dashboard",
   analytics: "customer_access",
   products: "product",
@@ -114,9 +123,20 @@ export function defaultPermissions(id: string): Role["permissions"] {
     );
   return {};
 }
-export function can(session: DemoSession | null, resource: Resource, action: Action, role?: Role) {
+export function can(
+  session: DemoSession | null,
+  resource: Resource,
+  action: Action,
+  role?: Role,
+  enabled?: ReadonlySet<string>,
+) {
   // A module the site has switched off is refused to every role.
-  if (!resourceEnabled(resource)) return false;
+  if (!resourceEnabled(resource, enabled)) return false;
+  if (
+    (resource === "catalogue_erp" || erpResources.some((item) => item === resource)) &&
+    session?.kind !== "http"
+  )
+    return false;
   if (session?.kind === "http") return canCode(session, `${serverResource[resource]}.${action}`);
   return (
     !!session &&
@@ -159,6 +179,14 @@ export const resourceForEntity = (entity: EntityKey): Resource =>
     }) as const
   )[entity];
 export const resourceLabels: Partial<Record<Resource, string>> = {
+  sales_items: "SKU kinh doanh",
+  erp_customers: "Khách hàng ERP",
+  pricing: "Giá bán ERP",
+  erp_sales: "Phiếu bán ERP",
+  stock: "Kho ERP",
+  reports: "Báo cáo ERP",
+  imports: "Nhập dữ liệu ERP",
+  catalogue_erp: "Đọc liên kết catalogue ERP",
   bookstore: "Khách mua hàng",
   sales: "Phiếu mua hàng",
   analytics: "Khách truy cập",
