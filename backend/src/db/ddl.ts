@@ -1,4 +1,4 @@
-/** Omit redundant column clauses so MySQL restores the original inherited defaults. */
+/** Omit MySQL's inherited COLLATE spelling, retaining explicit CHARACTER SET clauses. */
 export function omitInheritedColumnCollations(ddl: string): string {
   const defaults =
     /\n\) ENGINE=\w+(?: AUTO_INCREMENT=\d+)? DEFAULT CHARSET=(\w+) COLLATE=(\w+)(?=[ ;\n]|$)/.exec(
@@ -6,10 +6,7 @@ export function omitInheritedColumnCollations(ddl: string): string {
     );
   if (!defaults) return ddl;
   return ddl.replace(
-    /^(\s+`(?:``|[^`])+`\s+(?:char\(\d+\)|varchar\(\d+\)|(?:tiny|medium|long)?text|(?:enum|set)\((?:'(?:[^'\\]|\\.|'')*',?)+\)))(?: CHARACTER SET (\w+))? COLLATE (\w+)(?=[\s,])/gm,
-    (original, column, charset, collation) =>
-      (charset === undefined || charset === defaults[1]) && collation === defaults[2]
-        ? column
-        : original,
+    /^(\s+`(?:``|[^`])+`\s+(?:char\(\d+\)|varchar\(\d+\)|(?:tiny|medium|long)?text|(?:enum|set)\((?:'(?:[^'\\]|\\.|'')*',?)+\))) COLLATE (\w+)(?=[\s,])/gm,
+    (original, column, collation) => (collation === defaults[2] ? column : original),
   );
 }
