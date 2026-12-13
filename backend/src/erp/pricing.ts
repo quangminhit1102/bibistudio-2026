@@ -66,7 +66,7 @@ export async function resolvePrices(
   if (ids.length === 0) return [];
   const [rows] = await c.execute<PriceRow[]>(
     `SELECT CAST(s.id AS CHAR) salesItemId,s.default_price defaultPrice,CAST(s.default_revision AS CHAR) defaultRevision,p.price customPrice,CAST(COALESCE(pc.generation,0) AS CHAR) cellGeneration
-     FROM sales_items s JOIN customers c ON c.id=? AND c.active=1
+     FROM sales_items s JOIN customers c ON c.id=? AND c.active=1 AND c.deleted_at IS NULL
      LEFT JOIN price_cells pc ON pc.sales_item_id=s.id AND pc.customer_id=c.id
      LEFT JOIN customer_prices p ON p.sales_item_id=s.id AND p.customer_id=c.id
      WHERE s.id IN (${ids.map(() => "?").join(",")}) AND s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL`,
@@ -111,7 +111,24 @@ export async function setPrice(
     throw new ApiError(400, "NUMERIC_RANGE", "Phiên bản giá không hợp lệ");
   const afterPrice =
     price === null ? null : formatDecimal(parseNativePrice(price), QUANTITY_PRICE.scale);
-  await resolvePrices(c, pair.customerId, [pair.salesItemId]);
+  validatePair(pair.customerId, [pair.salesItemId]);
+  const [customers] = await c.execute<RowDataPacket[]>(
+    "SELECT id FROM customers WHERE id=? AND active=1 AND deleted_at IS NULL LOCK IN SHARE MODE",
+    [pair.customerId],
+  );
+  const [items] = await c.execute<RowDataPacket[]>(
+    "SELECT default_price FROM sales_items WHERE id=? AND active=1 AND archived_at IS NULL AND deleted_at IS NULL LOCK IN SHARE MODE",
+    [pair.salesItemId],
+  );
+  if (customers.length !== 1 || items.length !== 1)
+    throw new ApiError(
+      404,
+      "MASTER_NOT_FOUND",
+      "Không tìm thấy khách hàng hoặc SKU đang hoạt động",
+    );
+  if (items[0].default_price === null || items[0].default_price.trim() === "")
+    throw new ApiError(400, "POSITIVE_PRICE_REQUIRED", "SKU bắt buộc có giá mặc định dương");
+  parseNativePrice(items[0].default_price);
   const next = expectedGeneration + 1;
   if (expectedGeneration === 0) {
     try {
