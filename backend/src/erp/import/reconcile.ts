@@ -1158,7 +1158,7 @@ async function assess(c: PoolConnection, l: Loaded) {
     );
     const orderMap = new Map(orderRows.map((r) => [r.business_id, r]));
     const [orderLines] = await c.execute<RowDataPacket[]>(
-      "SELECT m.business_id,l.line_no,l.raw_key,l.qty,l.unit_price,l.line_total,l.stock_policy,l.sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_orders o ON o.id=m.order_id JOIN sales_line_versions l ON l.order_version_id=o.current_version_id WHERE p.publication_id=? AND m.entity_type=3 ORDER BY m.business_id,l.line_no",
+      "SELECT m.business_id,l.line_no,l.raw_key,l.qty,l.unit_price,l.line_total,l.stock_policy,l.sales_item_id,k.raw_identity report_raw_key,k.sales_item_id report_sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_orders o ON o.id=m.order_id JOIN sales_line_versions l ON l.order_version_id=o.current_version_id LEFT JOIN erp_report_keys k ON k.id=l.report_key_id WHERE p.publication_id=? AND m.entity_type=3 ORDER BY m.business_id,l.line_no",
       [publication.id],
     );
     for (const record of l.records.filter((r) => r.kind === 3)) {
@@ -1206,6 +1206,8 @@ async function assess(c: PoolConnection, l: Loaded) {
             formatDecimal(parseDecimal(line.unitPrice, QUANTITY_PRICE), 4),
             line.stockPolicy === "mapped" ? "0" : "1",
             String(sku ?? ""),
+            line.rawKey,
+            String(sku ?? ""),
           ],
           a
             ? [
@@ -1214,6 +1216,8 @@ async function assess(c: PoolConnection, l: Loaded) {
                 formatDecimal(parseDecimal(a.unit_price, QUANTITY_PRICE), 4),
                 String(a.stock_policy),
                 String(a.sales_item_id ?? ""),
+                a.report_raw_key ?? "",
+                String(a.report_sales_item_id ?? ""),
               ]
             : [],
         );

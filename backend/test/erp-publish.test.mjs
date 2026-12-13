@@ -12,7 +12,7 @@ import { mapWorkbook } from "../dist/erp/import/mapping.js";
 import { preflightWorkbook } from "../dist/erp/import/preflight.js";
 import { identityCandidates } from "../dist/erp/import/identity.js";
 import { stageWorkbook } from "../dist/erp/import/staging.js";
-import { reconcileBatch } from "../dist/erp/import/reconcile.js";
+import { reconcileBatch, verifyReconcileReceipt } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
 import { source } from "./helpers/erp-import-source.mjs";
 test("publication query growth batches operation reads projections and line allocations", async (t) => {
@@ -662,6 +662,26 @@ for (const scenario of [
       manifest: i.manifest,
     });
     assert.equal(published.ok, true);
+    if (scenario === false)
+      await t.test("report-only report keys cannot acquire canonical SKU targets", async () => {
+        await f.pool.execute(
+          "UPDATE erp_report_keys SET sales_item_id=(SELECT MIN(id) FROM sales_items) WHERE raw_identity='a11'",
+        );
+        try {
+          await assert.rejects(
+            verifyReconcileReceipt(f, f.actor, batch.batchId, published.receiptHash),
+            { status: 409 },
+          );
+          assert.equal(
+            (await reconcileBatch(f, f.actor, { batchId: batch.batchId, manifest: i.manifest })).ok,
+            false,
+          );
+        } finally {
+          await f.pool.execute(
+            "UPDATE erp_report_keys SET sales_item_id=NULL WHERE raw_identity='a11'",
+          );
+        }
+      });
     await t.test("replay reauthorizes every recorded domain grant", async () => {
       for (const grant of grants.filter((g) => !["imports.map", "imports.reconcile"].includes(g))) {
         await f.pool.execute("DELETE FROM role_permissions WHERE role_id=? AND permission_id=?", [
