@@ -348,7 +348,7 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
     return createHash("sha256")
       .update(
         JSON.stringify([
-          "source_decision_v2",
+          source.sheet === S.receipts ? "receipt_decision_v3" : "source_decision_v2",
           source.sheet,
           source.row,
           source.column,
@@ -356,6 +356,9 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
           fields,
           workbook.date1904,
           timestamp,
+          ...(source.sheet === S.receipts
+            ? [legacyBarcode(grid.at(source.sheet, source.row, 3))]
+            : []),
         ]),
       )
       .digest("hex");
