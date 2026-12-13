@@ -132,13 +132,16 @@ function prepare(input: Input) {
     sheetHashes.set(cell.sheet, cell.rawPartHash);
     rows.push({
       key: JSON.stringify([cell.sheet, row, columnName(column), 7, 0]),
-      payload: { ...cell },
+      get payload() {
+        return cell;
+      },
       values: [cell.sheet, row, columnName(column), 7, 0, null, digest(cell), cell.rawPartHash],
     });
   }
   const business = mappedRecords(mapped);
   if (business.length !== entries.size) throw identityInvalid();
-  for (const { entry, payload } of business) {
+  for (const record of business) {
+    const entry = record.entry;
     const key = identityKey(entry),
       approved = entries.get(key),
       partHash = sheetHashes.get(entry.source.sheet);
@@ -160,7 +163,9 @@ function prepare(input: Input) {
         kind,
         s.tokenOrdinal ?? 0,
       ]),
-      payload,
+      get payload() {
+        return record.payload;
+      },
       values: [
         s.sheet,
         s.row,
