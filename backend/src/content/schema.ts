@@ -54,18 +54,21 @@ let packagedAssets: { key: string; value: Promise<MigrationAsset[]> } | undefine
 
 async function assets(directory: string): Promise<MigrationAsset[]> {
   if (resolve(directory) !== packagedDirectory) return readAssets(directory);
-  const info = await lstat(directory);
+  const info = await lstat(directory, { bigint: true });
   if (!info.isDirectory() || info.isSymbolicLink())
     throw new Error("Invalid content migration directory");
   const names = (await readdir(directory)).sort();
   const files = await Promise.all(
     names.map(async (name) => {
-      const entry = await lstat(join(directory, name));
+      const entry = await lstat(join(directory, name), { bigint: true });
       if (!entry.isFile() || entry.isSymbolicLink()) throw new Error("Invalid content DDL asset");
-      return [name, entry.ino, entry.size, entry.mtimeMs];
+      return [name, ...[entry.ino, entry.size, entry.mtimeMs, entry.ctimeNs].map(String)];
     }),
   );
-  const key = JSON.stringify([info.ino, info.size, info.mtimeMs, files]);
+  const key = JSON.stringify([
+    [info.ino, info.size, info.mtimeMs, info.ctimeNs].map(String),
+    files,
+  ]);
   const cached =
     packagedAssets?.key === key ? packagedAssets : { key, value: readAssets(directory) };
   packagedAssets = cached;

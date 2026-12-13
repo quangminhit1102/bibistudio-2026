@@ -30,9 +30,9 @@ let packagedCapability: { key: string; value: Promise<ContentCapability> } | und
 
 export async function readContentCapability(directory: string): Promise<ContentCapability> {
   if (resolve(directory) !== resolve(__dirname, "../..")) return readCapabilityFile(directory);
-  const info = await lstat(join(directory, "content-capability.json"));
+  const info = await lstat(join(directory, "content-capability.json"), { bigint: true });
   if (!info.isFile() || info.isSymbolicLink()) throw new Error("Invalid content capability file");
-  const key = JSON.stringify([info.ino, info.size, info.mtimeMs]);
+  const key = JSON.stringify([info.ino, info.size, info.mtimeMs, info.ctimeNs].map(String));
   const cached =
     packagedCapability?.key === key
       ? packagedCapability

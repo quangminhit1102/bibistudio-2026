@@ -279,7 +279,9 @@ test("warm schema status rejects changed packaged migration bytes", async (t) =>
   t.mock.method(fs, "lstat", async (path, ...args) => {
     const stat = await originalStat(path, ...args);
     return String(path) === file
-      ? Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, { size: stat.size + 1 })
+      ? Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, {
+          size: stat.size + (typeof stat.size === "bigint" ? 1n : 1),
+        })
       : stat;
   });
   t.mock.method(fs, "readFile", async (path, ...args) => {
@@ -302,6 +304,45 @@ test("warm readiness rejects a changed migration directory inventory", async (t)
       : names;
   });
   await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+});
+
+test("warm caches reject same-size replacements with preserved inode and mtime", async (t) => {
+  const f = await createAuthFixture(t, { content: true });
+  const schema = await import("../dist/content/schema.js");
+  const directory = resolve("backend/content-migrations");
+  const capability = resolve("backend/content-capability.json");
+  const migration = join(directory, "008_hero_design.sql");
+  const originalStat = fs.lstat;
+  const originalRead = fs.readFile;
+  const changed = new Set();
+  const replacements = new Map([
+    [capability, (text) => text.replace('"compatibleMax": 9', '"compatibleMax": 0')],
+    [migration, (text) => text.replace(";\n", "; ")],
+  ]);
+  t.mock.method(fs, "lstat", async (path, ...args) => {
+    const stat = await originalStat(path, ...args);
+    if (!changed.has(String(path))) return stat;
+    return Object.assign(
+      Object.create(Object.getPrototypeOf(stat)),
+      stat,
+      typeof stat.ino === "bigint" ? { ctimeNs: stat.ctimeNs + 1n } : { ctimeMs: stat.ctimeMs + 1 },
+    );
+  });
+  t.mock.method(fs, "readFile", async (path, ...args) => {
+    const text = await originalRead(path, ...args);
+    if (!changed.has(String(path))) return text;
+    const replacement = replacements.get(String(path))(text);
+    assert.equal(Buffer.byteLength(replacement), Buffer.byteLength(text));
+    assert.notEqual(replacement, text);
+    return replacement;
+  });
+  await schema.assertContentReady(f.pool);
+  changed.add(capability);
+  await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
+  changed.clear();
+  await schema.assertContentReady(f.pool);
+  changed.add(migration);
+  assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "incompatible");
 });
 
 test("pinned history rejects gaps, dirty steps and malformed DDL evidence", async (t) => {
