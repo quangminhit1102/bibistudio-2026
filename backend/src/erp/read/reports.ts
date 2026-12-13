@@ -1,6 +1,6 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { Id, Decimal } from "../contracts";
-import { badRead, onlyKeys, readScope } from "./context";
+import { badRead, onlyKeys, readScope, staleRead } from "./context";
 export async function readMonthly(
   c: PoolConnection,
   input: { basis: "customer" | "product"; from: string; to: string },
@@ -29,20 +29,35 @@ export async function readMonthly(
   )
     throw badRead();
   const customer = input.basis === "customer",
-    table = customer ? "erp_customer_month" : "erp_product_month",
-    identity = customer ? "customer_id" : "report_key_id";
+    select = customer
+      ? "SELECT customer_id entityKey,month_start month,customer_subtotal amount,NULL qty FROM erp_customer_month"
+      : "SELECT CAST(report_key_id AS CHAR) entityKey,month_start month,line_subtotal amount,qty FROM erp_product_month";
   const months: string[] = [];
   for (const month = new Date(start); month < end; month.setUTCMonth(month.getUTCMonth() + 1))
     months.push(month.toISOString().slice(0, 10));
   const [rows] = await c.execute<RowDataPacket[]>(
-    months
-      .map(
-        () =>
-          `SELECT CAST(${identity} AS CHAR) entityKey,month_start month,${customer ? "customer_subtotal" : "line_subtotal"} amount,${customer ? "NULL" : "qty"} qty FROM ${table} WHERE generation_id=? AND month_start=?`,
-      )
-      .join(" UNION ALL "),
+    months.map(() => `${select} WHERE generation_id=? AND month_start=?`).join(" UNION ALL "),
     months.flatMap((month) => [scope.generation, month]),
   );
+  const publicKeys = new Map<string, Id>();
+  if (!customer) {
+    const ids = [...new Set(rows.map(({ entityKey }) => String(entityKey)))];
+    for (let n = 0; n < ids.length; n += 500) {
+      const batch = ids.slice(n, n + 500);
+      const [keys] = await c.execute<RowDataPacket[]>(
+        `SELECT CAST(requested.id AS CHAR) internalId,
+           (SELECT k.public_id FROM erp_report_keys k WHERE k.id=requested.id) publicId
+         FROM JSON_TABLE(?, '$[*]' COLUMNS(id BIGINT UNSIGNED PATH '$')) requested`,
+        [JSON.stringify(batch)],
+      );
+      for (const key of keys) publicKeys.set(key.internalId, key.publicId);
+    }
+    for (const row of rows) {
+      const publicId = publicKeys.get(row.entityKey);
+      if (!publicId) throw staleRead();
+      row.entityKey = publicId;
+    }
+  }
   rows.sort(
     (a, b) =>
       String(a.month).localeCompare(String(b.month)) ||

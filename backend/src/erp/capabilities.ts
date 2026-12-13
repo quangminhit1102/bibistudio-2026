@@ -56,6 +56,15 @@ export async function probeErpDatabase(pool: Pool) {
     }
     if (!checksEnforced) unverified.push("check_enforcement");
     if (engine === "unknown") unverified.push("engine");
+    let skuSearchEligibility: "ready" | "inconsistent" | "unverified" = "unverified";
+    try {
+      const [conflicts] = await c.query<RowDataPacket[]>(
+        "SELECT 1 FROM sales_items WHERE active=1 AND (archived_at IS NOT NULL OR deleted_at IS NOT NULL) LIMIT 1",
+      );
+      skuSearchEligibility = conflicts.length ? "inconsistent" : "ready";
+    } catch {
+      unverified.push("sku_search_eligibility");
+    }
     return {
       engine,
       version,
@@ -65,6 +74,7 @@ export async function probeErpDatabase(pool: Pool) {
       maxUserConnections,
       isolation,
       sqlMode: String(base.sqlMode),
+      skuSearchEligibility,
       unverified,
     };
   } finally {

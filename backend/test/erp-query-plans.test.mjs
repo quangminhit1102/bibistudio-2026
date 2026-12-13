@@ -46,6 +46,23 @@ test("shared-host probe identifies engine and leaves unavailable operational cap
   );
 });
 
+test("the capability probe distinguishes ready, inconsistent and pre-migration SKU search data", async (t) => {
+  const f = await createErpFixture(t, { erp: false });
+  const before = await probeErpDatabase(f.pool);
+  assert.equal(before.skuSearchEligibility, "unverified");
+  assert.ok(before.unverified.includes("sku_search_eligibility"));
+  await f.migrate();
+  await f.seed("masters");
+  assert.equal((await probeErpDatabase(f.pool)).skuSearchEligibility, "ready");
+  for (const field of ["archived_at", "deleted_at"]) {
+    await f.pool.execute(`UPDATE sales_items SET ${field}=CURRENT_TIMESTAMP(3) WHERE id=1`);
+    assert.equal((await probeErpDatabase(f.pool)).skuSearchEligibility, "inconsistent");
+    await f.pool.execute("UPDATE sales_items SET active=0 WHERE id=1");
+    assert.equal((await probeErpDatabase(f.pool)).skuSearchEligibility, "ready");
+    await f.pool.execute(`UPDATE sales_items SET ${field}=NULL,active=1 WHERE id=1`);
+  }
+});
+
 async function insertRows(f, table, keys, rows) {
   for (let n = 0; n < rows.length; n += 200)
     await f.pool.query(`INSERT INTO ${table}(${keys})VALUES ?`, [rows.slice(n, n + 200)]);
@@ -322,6 +339,8 @@ for (const scale of [10, 100])
       size = await seedScale(f, scale),
       probe = await probeErpDatabase(f.pool),
       evidence = [];
+    let deepPages = 0,
+      deepMaxPageExamined = 0;
     const run = async (label, fn, expected) =>
       withErpRead(f, f.actor, f.config.jwtSecret, async (c) => {
         const originalExecute = c.execute,
@@ -356,14 +375,20 @@ for (const scale of [10, 100])
         const data = queries.filter((q) => /^(?:SELECT|\(SELECT)/.test(q.sql));
         assert.ok(data.length > 0, `${label}: no query captured`);
         const exporting = label.startsWith("export-chunk");
-        assert.ok(
-          data.length <= (exporting ? 19 : label.startsWith("history") ? 5 : 3),
-          `${label} data query count ${data.length}`,
-        );
+        const productMonths = label === "product-month";
+        const queryBudget = productMonths
+          ? 1 + Math.ceil(new Set(result.map(({ key }) => key)).size / 500)
+          : exporting
+            ? 19
+            : label.startsWith("history")
+              ? 5
+              : 3;
+        assert.ok(data.length <= queryBudget, `${label} data query count ${data.length}`);
         const keys = new Set();
         let examinedTotal = 0;
         for (const { sql, args, run: send, actual } of data) {
           assert.equal(/\bOFFSET\b|SELECT\s+\*/i.test(sql), false);
+          const keyLookup = productMonths && sql.includes("FROM JSON_TABLE(");
           const [rows] = await send("EXPLAIN FORMAT=JSON " + sql, args),
             plan = JSON.parse(Object.values(rows[0])[0]),
             nodes = tables(plan),
@@ -372,35 +397,49 @@ for (const scale of [10, 100])
             nodes.some(
               (n) =>
                 n.access_type === "ALL" &&
+                !(keyLookup && n.table_name === "requested") &&
                 !n.table_name.startsWith("<") &&
                 !n.materialized_from_subquery,
             ),
             false,
             `${label}: ${text}`,
           );
-          if (!exporting)
+          if (!exporting) {
+            const tempTables = text.match(/"temporary_table"\s*:|"using_temporary_table":true/g);
+            const boundedInputTable =
+              keyLookup &&
+              nodes.some((n) => n.table_function === "json_table" && n.using_temporary_table);
             assert.equal(
-              /"(?:filesort|temporary_table)"\s*:|"using_(?:filesort|temporary_table)":true/.test(
-                text,
-              ),
+              /"filesort"\s*:|"using_filesort":true/.test(text),
               false,
               `${label}: ${text}`,
             );
+            assert.equal(tempTables?.length ?? 0, boundedInputTable ? 1 : 0, `${label}: ${text}`);
+          }
           for (const n of nodes) if (n.key) keys.add(n.key);
+          if (keyLookup) {
+            const key = nodes.find((n) => n.table_name === "k");
+            assert.equal(key?.key, "PRIMARY");
+            assert.ok(["eq_ref", "ref"].includes(key?.access_type));
+          }
+          if (expected && sql.startsWith("SELECT o.occurred_at occurredAt")) {
+            const used = nodes.find((n) => n.table_name === "o")?.key;
+            assert.equal(used, expected, `${label}: wrong key for history candidate`);
+          }
           const [analyzed] = await send(
               (probe.engine === "mariadb" ? "ANALYZE FORMAT=JSON " : "EXPLAIN ANALYZE ") + sql,
               args,
             ),
             examined = actualExamined(analyzed, probe.engine),
             returned = Array.isArray(result) ? result.length : result.items.length;
-          const budget =
-            label === "customer-month"
-              ? 12 * size.customers.length
-              : label === "product-month"
-                ? 12 * size.skus
-                : exporting
-                  ? 64 * 501
-                  : 10 * (returned + 1);
+          let budget = 10 * (returned + 1);
+          if (keyLookup) {
+            const lookupCount = JSON.parse(args[0]).length;
+            assert.ok(lookupCount > 0 && lookupCount <= 500);
+            budget = 2 * lookupCount;
+          } else if (label === "customer-month") budget = 12 * size.customers.length;
+          else if (productMonths) budget = 12 * size.skus;
+          else if (exporting) budget = 64 * 501;
           if (actual !== null)
             assert.ok(
               actual <= budget,
@@ -431,6 +470,10 @@ for (const scale of [10, 100])
             examinedTotal <= 10 * (result.items.length + 1),
             `${label}: read ${examinedTotal} rows across the page`,
           );
+        if (label === "history-deep") {
+          deepPages++;
+          deepMaxPageExamined = Math.max(deepMaxPageExamined, examinedTotal);
+        }
         if (expected)
           assert.ok(
             (Array.isArray(expected) ? expected : [expected]).some((key) => keys.has(key)),
@@ -464,22 +507,14 @@ for (const scale of [10, 100])
     const range = { from: "2026-01-01", to: "2027-01-01", limit: 50, cursor: null };
     for (const [label, filter, key] of [
       ["history", {}, "ix_oc_visible"],
-      ["history-visible", { visible: true }, ["ix_oc_visible", "ix_oc_time"]],
-      [
-        "history-state",
-        { status: 1, visible: true },
-        ["ix_oc_state", "ix_oc_visible", "ix_oc_time"],
-      ],
-      ["history-state-any-visible", { status: 1 }, ["ix_oc_state", "ix_oc_visible", "ix_oc_time"]],
-      [
-        "history-customer",
-        { customerId: size.customers[0] },
-        ["ix_oc_customer_visible", "ix_oc_customer"],
-      ],
+      ["history-visible", { visible: true }, "ix_oc_visible"],
+      ["history-state", { status: 1, visible: true }, "ix_oc_state"],
+      ["history-state-any-visible", { status: 1 }, "ix_oc_state"],
+      ["history-customer", { customerId: size.customers[0] }, "ix_oc_customer_visible"],
       [
         "history-customer-visible",
         { customerId: size.customers[0], visible: false },
-        ["ix_oc_customer_visible", "ix_oc_customer"],
+        "ix_oc_customer_visible",
       ],
       ["history-miss", { customerId: randomUUID() }, undefined],
       ["history-empty", { from: "2027-01-01", to: "2028-01-01" }, undefined],
@@ -661,6 +696,14 @@ for (const scale of [10, 100])
       "SELECT occurred_at,order_id,version_id FROM export_order_refs WHERE job_id=? AND (occurred_at<? OR (occurred_at=? AND order_id<?)) ORDER BY occurred_at DESC,order_id DESC LIMIT 50",
       [internal, "2026-07-01 00:00:00", "2026-07-01 00:00:00", 3],
     );
+    await f.pool.execute(
+      "UPDATE sales_items SET active=0,archived_at=IF(id<51,CURRENT_TIMESTAMP(3),NULL),deleted_at=IF(id>=51,CURRENT_TIMESTAMP(3),NULL) WHERE id BETWEEN 2 AND 99",
+    );
+    assert.equal((await probeErpDatabase(f.pool)).skuSearchEligibility, "ready");
+    assert.deepEqual(
+      await run("name-archived-skew", (c) => searchSkus(c, { prefix: "so item 0000", limit: 50 })),
+      [],
+    );
     await mkdir(".superpowers/sdd/2026-12-13-erp-p1/query-plans", { recursive: true });
     await writeFile(
       `.superpowers/sdd/2026-12-13-erp-p1/query-plans/${probe.engine}-${scale}x.json`,
@@ -687,7 +730,8 @@ for (const scale of [10, 100])
             returned,
             budget,
           })),
-        deepPages: evidence.filter((e) => e.label === "history-deep").length,
+        deepPages,
+        deepMaxPageExamined,
         deepMaxExamined: Math.max(
           ...evidence.filter((e) => e.label === "history-deep").map((e) => e.examined),
         ),
