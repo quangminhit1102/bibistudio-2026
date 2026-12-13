@@ -36,9 +36,9 @@ for (const section of ["customer", "product"])
       rawPartHash: "a".repeat(64),
     });
     const b = await stageWorkbook(f, f.actor, i);
-    await assert.rejects(reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest }), {
-      status: 409,
-    });
+    const result = await reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest });
+    assert.equal(result.ok, false);
+    assert.ok(result.pending.some((item) => item.startsWith("REPORT_BASELINE_GAP:")));
   });
 test("omitted visible-order hidden flags reconcile with the canonical staged manifest", async (t) => {
   const f = await createErpFixture(t),

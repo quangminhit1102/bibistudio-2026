@@ -488,7 +488,13 @@ function compute(l: Loaded) {
       throw fail();
     return parseDecimal(cell.value, scale === 4 ? quantitySpec : SUBTOTAL);
   };
-  const rejectReportGap = (start: number, end: number, lastColumn: string) => {
+  const checkReportGap = (start: number, end: number, lastColumn: string) => {
+    if (lastColumn === "S")
+      for (const cell of l.cells.values()) {
+        if (cell.sheet !== SHEETS.orders || cell.value?.trim() !== "Tổng cộng") continue;
+        const match = /^G(\d+)$/.exec(cell.address);
+        if (match && Number(match[1]) >= start) end = Math.min(end, Number(match[1]));
+      }
     for (const cell of l.cells.values()) {
       if (cell.sheet !== SHEETS.orders) continue;
       const match = /^([G-S])(\d+)$/.exec(cell.address);
@@ -499,7 +505,7 @@ function compute(l: Loaded) {
         Number(match[2]) < end &&
         (cell.value?.trim() || cell.formula)
       )
-        throw fail();
+        pending.add(`REPORT_BASELINE_GAP:${cell.address}`);
     }
   };
   const yearMatch = /\b(\d{4})\s*$/.exec(text(SHEETS.orders, 2, "G"));
@@ -793,7 +799,7 @@ function compute(l: Loaded) {
       );
     }
   }
-  if (text(SHEETS.orders, customerEnd, "G") !== "Tổng cộng") rejectReportGap(customerEnd, 35, "S");
+  if (text(SHEETS.orders, customerEnd, "G") !== "Tổng cộng") checkReportGap(customerEnd, 35, "S");
   for (const key of visible.customers.keys())
     if (!customerKeys.has(key)) pending.add(`CUSTOMER_BASELINE_MISSING:${key}`);
   let expectedProduct = 0n;
@@ -812,7 +818,7 @@ function compute(l: Loaded) {
     compare(products, "PRODUCT_BASELINE", `${key}:qty`, q, actual.qty, source.qty, 4);
     compare(products, "PRODUCT_BASELINE", `${key}:amount`, amount, actual.amount, source.amount, 8);
   }
-  rejectReportGap(productEnd, Infinity, "J");
+  checkReportGap(productEnd, Infinity, "J");
   for (const [key, value] of visible.products)
     if (!productKeys.has(key) && (value.qty !== 0n || value.amount !== 0n))
       pending.add(`PRODUCT_BASELINE_MISSING:${key}`);
