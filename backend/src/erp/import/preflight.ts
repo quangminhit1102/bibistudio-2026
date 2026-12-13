@@ -1,4 +1,4 @@
-import { parseDecimal, QUANTITY_PRICE } from "../decimal";
+import { parseNativePrice } from "../decimal";
 import { cellCoordinates } from "./xml-cells";
 import type { Cell, Workbook, Preflight, ImportIssue } from "./contracts";
 
@@ -120,7 +120,7 @@ export function preflightWorkbook(workbook: Workbook): Preflight {
         ["e", "b", "d"].includes(value?.type ?? "") ||
         value?.value === null ||
         value?.value === undefined ||
-        parseDecimal(value.value, QUANTITY_PRICE) <= 0n
+        parseNativePrice(value.value) <= 0n
       )
         throw new Error();
     } catch {
