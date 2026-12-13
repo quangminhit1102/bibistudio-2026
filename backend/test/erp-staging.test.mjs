@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { domainFixture, domainSheets as s } from "./fixtures/erp-workbooks.mjs";
 import { mapWorkbook } from "../dist/erp/import/mapping.js";
@@ -12,6 +13,7 @@ function input() {
     mapped = mapWorkbook(f.workbook, f.approval);
   assert.deepEqual(mapped.issues, []);
   return {
+    approval: f.approval,
     mapped,
     workbook: f.workbook,
     preflight: preflightWorkbook(f.workbook),
@@ -118,10 +120,90 @@ test("invalid preflight/manifest/source or changed mapping blocks before busines
   await run(f, i);
   const changed = structuredClone(i);
   changed.manifest.mappingVersion = changed.mapped.provenance.mappingVersion = "new-mapping";
+  changed.approval.mappingVersion = "new-mapping";
   await assert.rejects(run(f, changed), { code: "IMPORT_BATCH_CONFLICT" });
   const changedPayload = structuredClone(i);
   changedPayload.mapped.orders[0].lines[0].qty = "99";
   await assert.rejects(run(f, changedPayload), { code: "IDENTITY_MANIFEST_INVALID" });
+});
+
+test("staging rejects empty caller mappings and source/mapped default disagreements", async (t) => {
+  const f = await createErpFixture(t),
+    i = input(),
+    empty = structuredClone(i);
+  for (const key of ["customers", "skus", "prices", "orders", "receipts"]) empty.mapped[key] = [];
+  empty.manifest.rows = [];
+  await assert.rejects(run(f, empty), { code: "IDENTITY_MANIFEST_INVALID" });
+  const stale = structuredClone(i);
+  stale.workbook.cells.find((c) => c.sheet === s.skus && c.address === "E2").value = "1234";
+  await assert.rejects(run(f, stale), { code: "IDENTITY_MANIFEST_INVALID" });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM import_batches"), "0");
+});
+test("complete approval and mapping provenance bind every resumed checkpoint; preflight is recomputed", async (t) => {
+  const f = await createErpFixture(t),
+    i = input();
+  i.preflight.skuCount = 0;
+  await assert.rejects(
+    run(f, i, {
+      chunkSize: 200,
+      onCheckpoint: () => {
+        throw Error("pause");
+      },
+    }),
+    /pause/,
+  );
+  const preflight = await f.rows("SELECT preflight FROM import_batches");
+  assert.equal(
+    JSON.parse(
+      typeof preflight[0].preflight === "string"
+        ? preflight[0].preflight
+        : JSON.stringify(preflight[0].preflight),
+    ).skuCount,
+    67,
+  );
+  const changed = structuredClone(i);
+  changed.mapped.provenance.approvedBy = "different approver";
+  await assert.rejects(run(f, changed));
+  const approval = structuredClone(i);
+  approval.approval.approvedBy = approval.mapped.provenance.approvedBy = "new approval";
+  await assert.rejects(run(f, approval), { code: "IMPORT_BATCH_CONFLICT" });
+});
+test("staging keeps growing counts and lineage queries bounded per chunk rather than per business record", async (t) => {
+  const f = await createErpFixture(t),
+    i = input(),
+    acquire = f.pool.getConnection.bind(f.pool);
+  let counts = 0,
+    lookups = 0,
+    inserts = 0,
+    chunks = 0;
+  f.pool.getConnection = async () => {
+    const c = await acquire(),
+      execute = c.execute.bind(c);
+    c.execute = (sql, values) => {
+      if (sql.startsWith("SELECT COUNT(*) n FROM import_rows")) counts++;
+      if (sql.includes("FROM legacy_mappings")) lookups++;
+      if (sql.startsWith("INSERT INTO legacy_mappings")) inserts++;
+      return execute(sql, values);
+    };
+    return c;
+  };
+  try {
+    await run(f, i, { onCheckpoint: () => chunks++ });
+  } finally {
+    f.pool.getConnection = acquire;
+  }
+  assert.ok(counts <= 2, `counts=${counts}`);
+  assert.ok(lookups <= chunks, `lookups=${lookups},chunks=${chunks}`);
+  assert.ok(inserts <= chunks, `inserts=${inserts},chunks=${chunks}`);
+});
+test("2000 8KiB source cells do not allocate serialized workbook copies before connection acquisition", () => {
+  const script = `import{domainFixture}from'./backend/test/fixtures/erp-workbooks.mjs';import{mapWorkbook}from'./backend/dist/erp/import/mapping.js';import{preflightWorkbook}from'./backend/dist/erp/import/preflight.js';import{identityCandidates}from'./backend/dist/erp/import/identity.js';import{stageWorkbook}from'./backend/dist/erp/import/staging.js';import{randomUUID}from'node:crypto';const f=domainFixture();for(let i=1;i<=2000;i++)f.workbook.cells.push({sheet:'Evidence',address:'A'+i,type:'inlineStr',value:'x'.repeat(8192)+i,formula:null,rawPartHash:'a'.repeat(64)});const mapped=mapWorkbook(f.workbook,f.approval),input={...f,mapped,preflight:preflightWorkbook(f.workbook),manifest:{datasetId:randomUUID(),sourceSha256:f.workbook.sha256,sourceVersion:'1',mappingVersion:f.approval.mappingVersion,importerVersion:'1',approvalRef:'approved',rows:identityCandidates(mapped).map(r=>({...r,businessId:r.businessId??randomUUID()}))}};global.gc();const before=process.memoryUsage().rss;let peak;try{await stageWorkbook({pool:{getConnection:async()=>{peak=process.resourceUsage().maxRSS*1024;throw Error('reached')}},clock:{now:()=>new Date()}},{sid:randomUUID(),authVersion:1,principal:{id:randomUUID()}},input)}catch(e){if(e.message!=='reached')throw e}console.log(peak-before);`;
+  const bytes = Number(
+    execFileSync(process.execPath, ["--expose-gc", "--input-type=module", "-e", script], {
+      encoding: "utf8",
+    }).trim(),
+  );
+  assert.ok(bytes < 100 * 1024 * 1024, `pre-connection extra peak RSS ${bytes}`);
 });
 test("cancellation between chunks is private and retryable", async (t) => {
   const f = await createErpFixture(t),
