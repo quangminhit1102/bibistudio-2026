@@ -135,7 +135,7 @@ test("raw connections forged actors expired capabilities and invalid input fail 
   const op = input();
   const c = await f.pool.getConnection();
   try {
-    await assert.rejects(findOperation(c, f.actor.principal.id, op.key, op.payloadHash), {
+    await assert.rejects(findOperation(c, f.actor.principal.id, op.key, op.payloadHash, op), {
       status: 403,
     });
   } finally {
@@ -144,12 +144,12 @@ test("raw connections forged actors expired capabilities and invalid input fail 
   let expired;
   await withErpWrite(f, f.actor, "sales.edit", async (c) => {
     expired = c;
-    assert.equal(await findOperation(c, f.actor.principal.id, op.key, op.payloadHash), null);
+    assert.equal(await findOperation(c, f.actor.principal.id, op.key, op.payloadHash, op), null);
     await assert.rejects(commitOperation(c, { ...op, actorId: randomUUID(), result: null }), {
       status: 403,
     });
   });
-  await assert.rejects(findOperation(expired, f.actor.principal.id, op.key, op.payloadHash), {
+  await assert.rejects(findOperation(expired, f.actor.principal.id, op.key, op.payloadHash, op), {
     status: 403,
   });
   for (const change of [
@@ -199,4 +199,136 @@ test("retry uses the original operation key and rolls back its first business at
   assert.equal((await run(f, original)).replayed, true);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_operations"), "1");
   assert.equal(await f.scalar("SELECT data_revision FROM erp_aggregate_control"), "1");
+});
+
+test("an operation cannot commit without its originating audit", async (t) => {
+  const f = await fixture(t);
+  const before = await f.counts();
+  await assert.rejects(
+    withErpWrite(f, f.actor, "sales.edit", async (c) => {
+      await c.query("UPDATE erp_aggregate_control SET data_revision=1 WHERE id=1");
+      await commitOperation(c, { ...input(), actorId: f.actor.principal.id, result: null });
+    }),
+    { code: "OPERATION_AUDIT_REQUIRED" },
+  );
+  assert.deepEqual(await f.counts(), before);
+  assert.equal(await f.scalar("SELECT data_revision FROM erp_aggregate_control"), "0");
+});
+
+test("exactly one audit belongs to the operation's originating transaction", async (t) => {
+  const f = await fixture(t);
+  const op = input();
+  let operationId;
+  await withErpWrite(f, f.actor, "sales.edit", async (c) => {
+    operationId = await commitOperation(c, { ...op, actorId: f.actor.principal.id, result: null });
+    const audit = { ...op, actorId: f.actor.principal.id, operationId };
+    await assert.rejects(writeErpAudit(c, { ...audit, toRevision: 2 }), {
+      code: "OPERATION_AUDIT_CONFLICT",
+    });
+    await writeErpAudit(c, audit);
+    await assert.rejects(writeErpAudit(c, audit), { code: "OPERATION_AUDIT_CONFLICT" });
+  });
+  await assert.rejects(
+    withErpWrite(f, f.actor, "sales.edit", (c) =>
+      writeErpAudit(c, { ...op, actorId: f.actor.principal.id, operationId }),
+    ),
+    { code: "OPERATION_AUDIT_CONFLICT" },
+  );
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE action='erp.sale.edit'"), "1");
+});
+
+test("replay lookup requires complete identity even with a matching key and hash", async (t) => {
+  const f = await fixture(t);
+  const op = input();
+  await run(f, op);
+  await withErpWrite(f, f.actor, "sales.edit", async (c) => {
+    await assert.rejects(findOperation(c, f.actor.principal.id, op.key, op.payloadHash), {
+      code: "INVALID_OPERATION",
+    });
+    for (const change of [
+      { action: "sale.confirm" },
+      { targetId: randomUUID() },
+      { targetType: 1 },
+    ])
+      await assert.rejects(
+        findOperation(c, f.actor.principal.id, op.key, op.payloadHash, { ...op, ...change }),
+        { code: "IDEMPOTENCY_CONFLICT" },
+      );
+  });
+});
+
+test("only lossless JSON results commit and valid results replay identically", async (t) => {
+  const f = await fixture(t);
+  const before = await f.counts();
+  for (const result of [
+    new Date(),
+    NaN,
+    Infinity,
+    undefined,
+    { value: undefined },
+    [undefined],
+    -0,
+    1n,
+    new Map(),
+    { nested: [NaN] },
+  ])
+    await assert.rejects(
+      run(f, input(), async (c) => {
+        await c.query("UPDATE erp_aggregate_control SET data_revision=1 WHERE id=1");
+        return result;
+      }),
+      { code: "INVALID_OPERATION" },
+    );
+  assert.deepEqual(await f.counts(), before);
+  assert.equal(await f.scalar("SELECT data_revision FROM erp_aggregate_control"), "0");
+  for (const result of [null, {}, [], "", false, 0, { nested: [true, "9007199254740993", null] }]) {
+    const op = input();
+    assert.deepEqual((await run(f, op, async () => result)).result, result);
+    assert.deepEqual((await run(f, op)).result, result);
+  }
+});
+
+test("concurrent audit calls cannot double-write and swallowed audit failures still roll back", async (t) => {
+  const f = await fixture(t);
+  await withErpWrite(f, f.actor, "sales.edit", async (c) => {
+    const op = input();
+    const operationId = await commitOperation(c, {
+      ...op,
+      actorId: f.actor.principal.id,
+      result: null,
+    });
+    const audit = { ...op, actorId: f.actor.principal.id, operationId };
+    const results = await Promise.allSettled([writeErpAudit(c, audit), writeErpAudit(c, audit)]);
+    assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(
+      results.find((result) => result.status === "rejected").reason.code,
+      "OPERATION_AUDIT_CONFLICT",
+    );
+  });
+  const before = await f.counts();
+  await assert.rejects(
+    withErpWrite(f, f.actor, "sales.edit", async (c) => {
+      const op = input();
+      const operationId = await commitOperation(c, {
+        ...op,
+        actorId: f.actor.principal.id,
+        result: null,
+      });
+      const execute = c.execute;
+      c.execute = async (sql, values) => {
+        if (sql.startsWith("INSERT INTO audit_logs")) throw new Error("audit persistence failed");
+        return execute.call(c, sql, values);
+      };
+      try {
+        await assert.rejects(
+          writeErpAudit(c, { ...op, actorId: f.actor.principal.id, operationId }),
+          /audit persistence failed/,
+        );
+      } finally {
+        c.execute = execute;
+      }
+    }),
+    { code: "OPERATION_AUDIT_REQUIRED" },
+  );
+  assert.deepEqual(await f.counts(), before);
 });

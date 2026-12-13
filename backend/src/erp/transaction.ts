@@ -15,6 +15,15 @@ type Scope = {
   actor: AuthPrincipal;
   context: EngineContext;
   permission: string;
+  operations: Map<BusinessId, ErpAuditIdentity & { state: "pending" | "writing" | "complete" }>;
+};
+type ErpAuditIdentity = {
+  actorId: BusinessId;
+  operationId: BusinessId;
+  targetId: BusinessId;
+  action: string;
+  fromRevision: number;
+  toRevision: number;
 };
 const scopes = new WeakMap<PoolConnection, Scope>();
 const jobs = new WeakMap<AuthorizedErpJob, Scope>();
@@ -38,6 +47,28 @@ function scope(c: PoolConnection): Scope {
       "Yêu cầu giao dịch kinh doanh đã xác thực",
     );
   return value;
+}
+
+export function registerErpOperation(c: PoolConnection, input: ErpAuditIdentity): void {
+  scope(c).operations.set(input.operationId, { ...input, state: "pending" });
+}
+
+export function beginErpAudit(c: PoolConnection, input: ErpAuditIdentity): () => void {
+  const pending = scope(c).operations.get(input.operationId);
+  if (
+    !pending ||
+    pending.state !== "pending" ||
+    pending.actorId !== input.actorId ||
+    pending.targetId !== input.targetId ||
+    pending.action !== input.action ||
+    pending.fromRevision !== input.fromRevision ||
+    pending.toRevision !== input.toRevision
+  )
+    throw new ApiError(409, "OPERATION_AUDIT_CONFLICT", "Nhật ký không khớp thao tác");
+  pending.state = "writing";
+  return () => {
+    pending.state = "complete";
+  };
 }
 
 export async function requireErpTransaction(c: PoolConnection, actorId?: string) {
@@ -67,16 +98,24 @@ export async function withErpWrite<T>(
         ctx.pool,
         async (c) => {
           await lockAuthorizedUsers(c, currentActor, permission, ctx.clock);
-          scopes.set(c, { actor: currentActor, context: ctx, permission });
+          scopes.set(c, { actor: currentActor, context: ctx, permission, operations: new Map() });
           try {
             const result = await work(c as AuthorizedErpTransaction);
             await requireErpTransaction(c);
+            if (
+              [...scope(c).operations.values()].some((operation) => operation.state !== "complete")
+            )
+              throw new ApiError(
+                409,
+                "OPERATION_AUDIT_REQUIRED",
+                "Thao tác chưa có nhật ký hợp lệ",
+              );
             return result;
           } finally {
             scopes.delete(c);
           }
         },
-        { isolation: "READ COMMITTED", lockWaitSeconds: 2 },
+        { isolation: "READ COMMITTED", lockWaitSeconds: 2, rowLockWaitSeconds: 2 },
       );
     } catch (error) {
       const failure = error as { status?: number; errno?: number; code?: string };

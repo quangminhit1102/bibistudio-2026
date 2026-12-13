@@ -65,7 +65,7 @@ export function createVisitorControlsService(pool: Pool, clock: Clock) {
           "SELECT COUNT(*) n FROM release_probes WHERE visitor_id=?",
           [id],
         );
-        if (v.is_probe || probe.n)
+        if (v.is_probe || String(probe.n) !== "0")
           throw new ApiError(409, "PROBE_PROTECTED", "Không thể xóa dữ liệu kiểm chứng phát hành");
       }
       let sessionCount = 0,

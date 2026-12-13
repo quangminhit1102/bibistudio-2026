@@ -70,6 +70,38 @@ test("uncertain unlock discards connection and preserves the primary error", asy
   }
 });
 
+test("failed row-timeout restoration discards the session and preserves a primary error", async () => {
+  for (const fails of [false, true]) {
+    const primary = new Error("primary");
+    let destroyed = false;
+    const c = {
+      query: async (sql, values) => {
+        if (sql.includes("SELECT @@SESSION.innodb_lock_wait_timeout")) return [[{ seconds: "50" }]];
+        if (sql.startsWith("SET SESSION") && values[0] === 50) throw new Error("restore failed");
+        return [[{ acquired: "1", released: "1" }]];
+      },
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      release: () => assert.fail("uncertain session cannot be reused"),
+      destroy: () => {
+        destroyed = true;
+      },
+    };
+    const result = withRbacWrite(
+      { getConnection: async () => c },
+      async () => {
+        if (fails) throw primary;
+        return "committed";
+      },
+      { rowLockWaitSeconds: 2 },
+    );
+    if (fails) await assert.rejects(result, (error) => error === primary);
+    else assert.equal(await result, "committed");
+    assert.equal(destroyed, true);
+  }
+});
+
 test("ERP isolation setting never leaks into Website connection and exact values survive production pool", async (t) => {
   const f = await createErpFixture(t);
   const events = [];
@@ -90,6 +122,8 @@ test("ERP isolation setting never leaks into Website connection and exact values
   c.release();
   // A consistent-read probe distinguishes transaction isolation on both engines.
   const secondRead = await withErpWrite(ctx, f.actor, "sales.edit", async (c) => {
+    const [[timeout]] = await c.query("SELECT @@SESSION.innodb_lock_wait_timeout seconds");
+    assert.equal(String(timeout.seconds), "2");
     await c.query("SELECT data_revision FROM erp_aggregate_control WHERE id=1");
     await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
     const [[row]] = await c.query("SELECT data_revision FROM erp_aggregate_control WHERE id=1");
@@ -118,6 +152,75 @@ test("ERP isolation setting never leaks into Website connection and exact values
   assert.ok(events.some((e) => e.kind === "transaction" && e.outcome === "error"));
   for (const event of events) assert.ok(Number.isFinite(event.durationMs) && event.durationMs >= 0);
   assert.equal(JSON.stringify(events).includes("9007199254740993"), false);
+});
+
+test("row locks time out at the ERP bound and restore the pooled session", async (t) => {
+  const f = await createErpFixture(t);
+  const pool = createDbPool({ ...f.dbConfig, connectionLimit: 1 });
+  t.after(() => pool.end());
+  const [[before]] = await pool.query("SELECT @@SESSION.innodb_lock_wait_timeout seconds");
+  const held = await f.pool.getConnection();
+  await held.beginTransaction();
+  await held.query("SELECT id FROM erp_aggregate_control WHERE id=1 FOR UPDATE");
+  let released = false;
+  const release = async () => {
+    if (released) return;
+    released = true;
+    await held.rollback();
+    held.release();
+  };
+  const deadline = setTimeout(() => release().catch(() => {}), 2750);
+  try {
+    await assert.rejects(
+      withRbacWrite(
+        pool,
+        (c) => c.query("UPDATE erp_aggregate_control SET data_revision=1 WHERE id=1"),
+        {
+          isolation: "READ COMMITTED",
+          lockWaitSeconds: 2,
+          rowLockWaitSeconds: 2,
+        },
+      ),
+      { code: "ER_LOCK_WAIT_TIMEOUT" },
+    );
+  } finally {
+    clearTimeout(deadline);
+    await release();
+  }
+  const [[after]] = await pool.query("SELECT @@SESSION.innodb_lock_wait_timeout seconds");
+  assert.equal(String(after.seconds), String(before.seconds));
+  assert.equal(await f.scalar("SELECT data_revision FROM erp_aggregate_control"), "0");
+});
+
+test("busy named locks emit acquisition errors rather than successful lock observations", async (t) => {
+  const f = await createErpFixture(t);
+  const events = [];
+  const pool = createDbPool(f.dbConfig, { observer: (event) => events.push(event) });
+  t.after(() => pool.end());
+  const held = await f.pool.getConnection();
+  try {
+    await held.query("SELECT GET_LOCK(CONCAT('bibi-rbac:',LEFT(SHA2(DATABASE(),256),32)),0)");
+    await assert.rejects(
+      withRbacWrite(pool, async () => {}, { lockWaitSeconds: 2 }),
+      { code: "WRITE_BUSY" },
+    );
+  } finally {
+    await held.query("SELECT RELEASE_LOCK(CONCAT('bibi-rbac:',LEFT(SHA2(DATABASE(),256),32)))");
+    held.release();
+  }
+  assert.deepEqual(
+    events.filter((e) => e.kind === "lock").map((e) => [e.lockPhase, e.outcome]),
+    [["acquire", "error"]],
+  );
+  events.length = 0;
+  await withRbacWrite(pool, async () => {});
+  assert.deepEqual(
+    events.filter((e) => e.kind === "lock").map((e) => [e.lockPhase, e.outcome]),
+    [
+      ["acquire", "ok"],
+      ["release", "ok"],
+    ],
+  );
 });
 
 test("deadlock and row-lock timeout retry at most twice with measured backoff;409 never retries", async (t) => {

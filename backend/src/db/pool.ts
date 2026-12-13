@@ -13,6 +13,7 @@ export type DatabaseObservation = {
   durationMs: number;
   outcome: "ok" | "error";
   attempt?: number;
+  lockPhase?: "acquire" | "release";
 };
 export type DatabaseObserver = (event: DatabaseObservation) => void;
 const observers = new WeakMap<object, DatabaseObserver>();
@@ -30,6 +31,7 @@ export async function measureDatabase<T>(
   source: object,
   kind: DatabaseObservation["kind"],
   work: () => Promise<T>,
+  details: Pick<DatabaseObservation, "lockPhase"> = {},
 ): Promise<T> {
   const start = performance.now();
   let outcome: DatabaseObservation["outcome"] = "error";
@@ -38,7 +40,7 @@ export async function measureDatabase<T>(
     outcome = "ok";
     return result;
   } finally {
-    observeDatabase(source, { kind, durationMs: performance.now() - start, outcome });
+    observeDatabase(source, { kind, durationMs: performance.now() - start, outcome, ...details });
   }
 }
 
