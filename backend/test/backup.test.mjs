@@ -52,21 +52,19 @@ test("paired profile backup accepts exact string lock success and releases on fa
 test("verified database backup accepts string lock success and releases on failed dump", async (t) => {
   const { omitInheritedColumnCollations } = await import("../dist/db/ddl.js");
   const ddl =
-    "CREATE TABLE `fixture` (\n  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `override` text CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,\n  `kind` enum('one','two') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+    "CREATE TABLE `fixture` (\n  `name` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `override` text CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,\n  `explicit_same` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,\n  `kind` enum('one','two') COLLATE utf8mb4_unicode_ci\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
   const normalized = omitInheritedColumnCollations(ddl);
   assert.equal(
     normalized,
     ddl
-      .replace("varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci", "varchar(100)")
-      .replace(
-        "enum('one','two') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
-        "enum('one','two')",
-      ),
+      .replace("varchar(100) COLLATE utf8mb4_unicode_ci", "varchar(100)")
+      .replace("enum('one','two') COLLATE utf8mb4_unicode_ci", "enum('one','two')"),
   );
   assert.equal(omitInheritedColumnCollations(normalized), normalized);
-  assert.equal(
-    omitInheritedColumnCollations(ddl.replaceAll(" CHARACTER SET utf8mb4", "")),
-    normalized.replaceAll(" CHARACTER SET utf8mb4", ""),
+  assert.ok(
+    normalized.includes(
+      "`explicit_same` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+    ),
   );
   const data = "INSERT INTO fixture VALUES ('CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');";
   assert.equal(omitInheritedColumnCollations(data), data);
@@ -76,7 +74,7 @@ test("verified database backup accepts string lock success and releases on faile
   );
   assert.ok(
     omitInheritedColumnCollations(otherDefault).includes(
-      "`name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+      "`name` varchar(100) COLLATE utf8mb4_unicode_ci",
     ),
   );
   const { createVerifiedBackup } = await import("../dist/db/backup.js");
@@ -447,10 +445,11 @@ test("real native backup restores inherited collations and preserves overrides d
   for (const [file, migrate, , directory] of checks)
     await (await import(`../dist/${file}.js`))[migrate](f.pool, resolve("backend", directory));
   await f.pool.query(
-    "CREATE TABLE backup_collations(id INT PRIMARY KEY, inherited VARCHAR(100), explicit_override VARCHAR(100) COLLATE utf8mb4_bin, note VARCHAR(255)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "CREATE TABLE backup_collations(id INT PRIMARY KEY, inherited VARCHAR(100), explicit_override VARCHAR(100) COLLATE utf8mb4_bin, note VARCHAR(255), explicit_same VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
   );
+  const [[sourceDefinition]] = await f.pool.query("SHOW CREATE TABLE backup_collations");
   const note = "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci — Tiếng Việt";
-  await f.pool.execute("INSERT INTO backup_collations VALUES(1,'Giấy','Đỏ',?)", [note]);
+  await f.pool.execute("INSERT INTO backup_collations VALUES(1,'Giấy','Đỏ',?,'Giống')", [note]);
   const verify = await createDatabaseFixture(t);
   const directory = await mkdtemp(join(tmpdir(), "bibi-backup-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -465,6 +464,8 @@ test("real native backup restores inherited collations and preserves overrides d
     releaseId: "a".repeat(40) + "-123",
     flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
     verifyRestored: async (connection, database) => {
+      const [[restoredDefinition]] = await verify.pool.query("SHOW CREATE TABLE backup_collations");
+      assert.equal(restoredDefinition["Create Table"], sourceDefinition["Create Table"]);
       for (const [file, , status, directory] of checks)
         assert.equal(
           (
@@ -497,11 +498,11 @@ test("real native backup restores inherited collations and preserves overrides d
       );
       assert.equal((await fetch(base + "/api/ready")).status, 200);
       const [rows] = await connection.query(
-        `SELECT inherited,explicit_override,note FROM \`${database}\`.backup_collations`,
+        `SELECT inherited,explicit_override,note,explicit_same FROM \`${database}\`.backup_collations`,
       );
       assert.deepEqual(
         rows.map((row) => ({ ...row })),
-        [{ inherited: "Giấy", explicit_override: "Đỏ", note }],
+        [{ inherited: "Giấy", explicit_override: "Đỏ", note, explicit_same: "Giống" }],
       );
       const [columns] = await connection.execute(
         "SELECT COLUMN_NAME name,COLLATION_NAME collation_name FROM information_schema.columns WHERE table_schema=? AND table_name='backup_collations' AND COLUMN_NAME IN ('inherited','explicit_override') ORDER BY COLUMN_NAME",
@@ -547,6 +548,33 @@ test("real native backup restores inherited collations and preserves overrides d
     false,
   );
   if (process.platform !== "win32") assert.equal((await stat(receipt.path)).mode & 0o777, 0o600);
+});
+
+test("native backup preserves real access-log fingerprints on an ascii_bin default database", async (t) => {
+  const f = await createAuthFixture(t);
+  await f.pool.query(
+    `ALTER DATABASE \`${f.dbConfig.database}\` CHARACTER SET ascii COLLATE ascii_bin`,
+  );
+  const { migrateAccessLogs, readAccessLogSchema } = await import("../dist/access-logs/schema.js");
+  const schemaDirectory = resolve("backend/access-log-migrations");
+  await migrateAccessLogs(f.pool, schemaDirectory);
+  assert.equal((await readAccessLogSchema(f.pool, schemaDirectory)).state, "complete");
+  const verify = await createDatabaseFixture(t);
+  const directory = await mkdtemp(join(tmpdir(), "bibi-ascii-backup-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { createVerifiedBackup, runNativeTool } = await import("../dist/db/backup.js");
+  const receipt = await createVerifiedBackup({
+    pool: f.pool,
+    database: f.dbConfig,
+    verifyDatabase: verify.config.database,
+    directory,
+    releaseId: "a".repeat(40) + "-124",
+    flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
+    verifyRestored: async () =>
+      assert.equal((await readAccessLogSchema(verify.pool, schemaDirectory)).state, "complete"),
+    runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
+  });
+  assert.equal(receipt.verified, true);
 });
 
 test("backup refuses production as restore target and refuses nonempty verification DB without mutation", async (t) => {

@@ -22,7 +22,7 @@ test("paired native backup restores DB and every referenced private image, and p
     directory,
     assetDirectory: f.assetDirectory,
     releaseId: "a".repeat(40) + "-123",
-    flavor: "mariadb",
+    flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
     runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
   });
   assert.equal(receipt.verified, true);
@@ -69,7 +69,7 @@ test("missing active file blocks paired backup before success receipt", async (t
       directory,
       assetDirectory: f.assetDirectory,
       releaseId: "b".repeat(40) + "-123",
-      flavor: "mariadb",
+      flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
       runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
     }),
   );
@@ -121,7 +121,7 @@ test("paired snapshot holds writer lock and a corrupted copied asset blocks rest
       directory,
       assetDirectory: f.assetDirectory,
       releaseId: "c".repeat(40) + "-123",
-      flavor: "mariadb",
+      flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
       runTool: async (kind, args, io) => {
         await bridge(kind, args, io, runNativeTool);
         if (kind === "restore") {
@@ -181,7 +181,7 @@ test(
         directory,
         assetDirectory: f.assetDirectory,
         releaseId: "d".repeat(40) + "-123",
-        flavor: "mariadb",
+        flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
         runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
       }),
     );
@@ -206,7 +206,7 @@ test("paired backup refuses a drifted pointer column before creating a receipt o
       directory,
       assetDirectory: f.assetDirectory,
       releaseId: "e".repeat(40) + "-123",
-      flavor: "mariadb",
+      flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
       runTool: async (kind, args, io) => {
         calls++;
         await bridge(kind, args, io, runNativeTool);
@@ -261,7 +261,7 @@ test("paired backup allows a genuinely empty pre-migration profile schema", asyn
     directory,
     assetDirectory,
     releaseId: "f".repeat(40) + "-123",
-    flavor: "mariadb",
+    flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
     runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
   });
   assert.equal(receipt.verified, true);
