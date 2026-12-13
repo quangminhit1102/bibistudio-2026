@@ -412,6 +412,44 @@ function validateRegistry(list: readonly MigrationAsset[]) {
     throw new Error("Invalid content migration registry");
 }
 
+async function verifyErpSeeds(
+  c: Connection,
+  asset: MigrationAsset,
+  row: { state: string; completed_steps: number },
+) {
+  if (asset.version !== 9 || asset.checksum !== ERP_009_SHA256) return;
+  const recorded = (target: string) =>
+    row.completed_steps >
+    asset.steps.findIndex((step) => step.sql.startsWith(`INSERT INTO ${target}(`));
+  const dirty = row.state === "dirty";
+  if (recorded("erp_aggregate_generations")) {
+    const [generations] = await c.query<RowDataPacket[]>(
+      dirty
+        ? "SELECT id,(id=1 AND public_id='00000000-0000-4000-8000-000000000001' AND state=1 AND base_data_revision=0 AND certified_data_revision=0 AND activated_at=created_at) valid_seed FROM erp_aggregate_generations"
+        : "SELECT id FROM erp_aggregate_generations LIMIT 1",
+    );
+    if (generations.length !== 1 || (dirty && String(generations[0].valid_seed) !== "1"))
+      throw new Error("Missing or drifted ERP seed generation");
+  }
+  if (recorded("erp_aggregate_control")) {
+    const [control] = await c.query<RowDataPacket[]>(
+      dirty
+        ? "SELECT id FROM erp_aggregate_control WHERE id=1 AND active_generation_id=1 AND data_revision=0 AND publication_id IS NULL AND maintenance_job_id IS NULL"
+        : "SELECT c.id FROM erp_aggregate_control c JOIN erp_aggregate_generations g ON g.id=c.active_generation_id WHERE c.id=1 AND g.state=1",
+    );
+    if (control.length !== 1)
+      throw new Error("Missing or drifted ERP control seed or active generation");
+  }
+  if (recorded("erp_job_control")) {
+    const [control] = await c.query<RowDataPacket[]>(
+      dirty
+        ? "SELECT id FROM erp_job_control WHERE id=1 AND revision=0 AND import_job_id IS NULL AND export_job_id IS NULL"
+        : "SELECT id FROM erp_job_control WHERE id=1",
+    );
+    if (control.length !== 1) throw new Error("Missing or drifted ERP job control seed");
+  }
+}
+
 async function validatePrefix(
   c: Connection,
   list: readonly MigrationAsset[],
@@ -469,29 +507,7 @@ async function validatePrefix(
       .filter(([, owner]) => owner.asset === asset)
       .map(([target]) => target);
     await verify(c, row, { ...asset, verifyTargets: targets }, tables);
-    if (asset.version === 9 && asset.checksum === ERP_009_SHA256) {
-      const recorded = (target: string) =>
-        row.completed_steps >
-        asset.steps.findIndex((step) => step.sql.startsWith(`INSERT INTO ${target}(`));
-      if (recorded("erp_aggregate_generations")) {
-        const [[generation]] = await c.query<RowDataPacket[]>(
-          "SELECT COUNT(*) n FROM erp_aggregate_generations",
-        );
-        if (String(generation.n) === "0") throw new Error("Missing ERP seed generation");
-      }
-      if (recorded("erp_aggregate_control")) {
-        const [control] = await c.query<RowDataPacket[]>(
-          "SELECT c.id FROM erp_aggregate_control c JOIN erp_aggregate_generations g ON g.id=c.active_generation_id WHERE c.id=1 AND g.state=1",
-        );
-        if (control.length !== 1) throw new Error("Missing ERP control or valid active generation");
-      }
-      if (recorded("erp_job_control")) {
-        const [control] = await c.query<RowDataPacket[]>(
-          "SELECT id FROM erp_job_control WHERE id=1",
-        );
-        if (control.length !== 1) throw new Error("Missing ERP job control seed");
-      }
-    }
+    await verifyErpSeeds(c, asset, row as { state: string; completed_steps: number });
   }
 }
 
@@ -660,6 +676,7 @@ export async function migrateContentAssets(
           [i + 1, JSON.stringify(hashes), asset.version],
         );
       }
+      await verifyErpSeeds(c, asset, { state: "dirty", completed_steps: asset.steps.length });
       await c.execute(
         "UPDATE content_schema_migrations SET state='complete',applied_at=UTC_TIMESTAMP(3) WHERE version=?",
         [asset.version],

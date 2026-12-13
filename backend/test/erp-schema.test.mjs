@@ -103,6 +103,113 @@ test("009 cannot adopt skipped singleton seeds and readiness rejects missing con
   );
 });
 
+test("dirty009 validates exact seeds at checkpoints49 50 51 before resume and completion", async (t) => {
+  for (const checkpoint of [49, 50, 51]) {
+    const drifts = [
+      "UPDATE erp_aggregate_generations SET base_data_revision=42 WHERE id=1",
+      "UPDATE erp_aggregate_generations SET certified_data_revision=NULL WHERE id=1",
+      "UPDATE erp_aggregate_generations SET activated_at=NULL WHERE id=1",
+      "UPDATE erp_aggregate_generations SET state=0 WHERE id=1",
+    ];
+    if (checkpoint >= 50)
+      drifts.push("UPDATE erp_aggregate_control SET data_revision=42 WHERE id=1");
+    if (checkpoint === 51) drifts.push("UPDATE erp_job_control SET revision=42 WHERE id=1");
+    for (const [index, drift] of drifts.entries())
+      await t.test(`${checkpoint} drift${index}`, async (t) => {
+        const f = await createErpFixture(t, { erp: false });
+        const crashing = {
+          getConnection: async () => {
+            const c = await f.pool.getConnection();
+            return {
+              query: c.query.bind(c),
+              release: () => c.release(),
+              execute: async (sql, params) => {
+                const result = await c.execute(sql, params);
+                if (
+                  sql.startsWith("UPDATE content_schema_migrations SET completed_steps") &&
+                  params[2] === 9 &&
+                  params[0] === checkpoint
+                )
+                  throw new Error("seed checkpoint crash");
+                return result;
+              },
+            };
+          },
+        };
+        await assert.rejects(
+          f.schema.migrateContentAssets(crashing, f.assets, erpCapability),
+          /seed checkpoint crash/,
+        );
+        await f.pool.query(drift);
+        await assert.rejects(f.migrate({ resumeDirty: true }), /seed|control|generation/i);
+        assert.equal(
+          await f.scalar("SELECT state FROM content_schema_migrations WHERE version=9"),
+          "dirty",
+        );
+        assert.equal(
+          await f.scalar("SELECT completed_steps FROM content_schema_migrations WHERE version=9"),
+          String(checkpoint),
+        );
+      });
+    await t.test(`${checkpoint} drift before completion`, async (t) => {
+      const f = await createErpFixture(t, { erp: false });
+      const drifting = {
+        getConnection: async () => {
+          const c = await f.pool.getConnection();
+          return {
+            query: c.query.bind(c),
+            release: () => c.release(),
+            execute: async (sql, params) => {
+              const result = await c.execute(sql, params);
+              if (
+                sql.startsWith("UPDATE content_schema_migrations SET completed_steps") &&
+                params[2] === 9 &&
+                params[0] === checkpoint
+              )
+                await c.query(
+                  "UPDATE erp_aggregate_generations SET base_data_revision=42 WHERE id=1",
+                );
+              return result;
+            },
+          };
+        },
+      };
+      await assert.rejects(
+        f.schema.migrateContentAssets(drifting, f.assets, erpCapability),
+        /seed|control|generation/i,
+      );
+      assert.equal(
+        await f.scalar("SELECT state FROM content_schema_migrations WHERE version=9"),
+        "dirty",
+      );
+    });
+  }
+});
+
+test("completed009 permits legitimate generation activation and later revisions", async (t) => {
+  const f = await createErpFixture(t);
+  await f.pool.query(
+    "UPDATE erp_aggregate_generations SET base_data_revision=42,certified_data_revision=NULL,activated_at=NULL,state=0 WHERE id=1",
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_aggregate_generations(public_id,state,base_data_revision,certified_data_revision,activated_at) VALUES(?,1,42,42,NOW(3))",
+    [randomUUID()],
+  );
+  await f.pool.query(
+    "UPDATE erp_aggregate_control SET active_generation_id=2,data_revision=42 WHERE id=1",
+  );
+  await f.pool.query("UPDATE erp_job_control SET revision=42 WHERE id=1");
+  assert.equal(
+    (await f.schema.contentSchemaStatus(f.pool, resolve("backend/content-migrations"))).state,
+    "complete",
+  );
+  await f.migrate();
+  assert.equal(
+    await f.scalar("SELECT active_generation_id FROM erp_aggregate_control WHERE id=1"),
+    "2",
+  );
+});
+
 test("native pooled schema and RBAC locks are free after success and failed work", async (t) => {
   const f = await createErpFixture(t);
   const { withRbacWrite } = await import("../dist/authorization/transaction.js");
