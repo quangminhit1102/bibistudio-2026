@@ -449,8 +449,15 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
     };
   };
   for (const row of grid.rows(S.orders, 2, 5)) {
-    const customerName=sourceText(grid.at(S.orders,row,2));
-    if(!customerName?.trim()){issue(ref(S.orders,row,2),'CUSTOMER_NAME_REQUIRED','Tên khách hàng lịch sử phải là văn bản nguồn hợp lệ');continue;}
+    const customerName = sourceText(grid.at(S.orders, row, 2));
+    if (!customerName?.trim()) {
+      issue(
+        ref(S.orders, row, 2),
+        "CUSTOMER_NAME_REQUIRED",
+        "Tên khách hàng lịch sử phải là văn bản nguồn hợp lệ",
+      );
+      continue;
+    }
     const before = result.issues.length,
       source = ref(S.orders, row),
       id = businessId(source),
