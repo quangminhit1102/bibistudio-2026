@@ -874,7 +874,8 @@ test("stock N/A barcode sentinel resolves uniquely against an actually absent SP
 test("approved unmatched names keep their raw report buckets with independently bound UUID totals", async (t) => {
   const { run } = await staged(t, { unmatchedAlias: true }),
     r = await run();
-  assert.equal(r.ok, true);
+  assert.equal(r.ok, false);
+  assert.ok(r.pending.some((item) => item.startsWith("CUSTOMER_VAT_REQUIRED:")));
   assert.equal(r.customerMonthCellsCompared, 276);
   assert.equal(
     r.comparisons.customerMonths.find((c) => c.key === "Unmatched approved alias:07").actual,

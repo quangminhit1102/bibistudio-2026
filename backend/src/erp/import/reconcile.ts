@@ -557,6 +557,8 @@ function compute(l: Loaded) {
     });
   };
   for (const row of orders) {
+    if (row.payload.snapshot.vatEnabled.value === null)
+      pending.add(`CUSTOMER_VAT_REQUIRED:${row.id}`);
     const o = row.payload,
       r = row.source.row,
       rawDate = get(SHEETS.orders, r, "A"),
