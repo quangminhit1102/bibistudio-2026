@@ -2,7 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { domainFixture, domainSheets as s } from "./fixtures/erp-workbooks.mjs";
 import { preflightWorkbook } from "../dist/erp/import/preflight.js";
+import { legacyBarcode } from "../dist/erp/import/preflight.js";
 import { mapWorkbook } from "../dist/erp/import/mapping.js";
+test("numeric barcodes respect exact pure-zero display padding", () => {
+  assert.equal(
+    legacyBarcode({ type: "n", value: "1234", numberFormat: "0000000000000" }),
+    "0000000001234",
+  );
+  assert.equal(legacyBarcode({ type: "n", value: "123456", numberFormat: "0000" }), "123456");
+  assert.equal(
+    legacyBarcode({ type: "inlineStr", value: "001234", numberFormat: "0000000000" }),
+    "001234",
+  );
+});
 
 test("34 missing defaults block the whole 67-SKU batch before any business mapping", () => {
   const f = domainFixture(false),
