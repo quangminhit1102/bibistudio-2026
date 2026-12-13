@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { domainFixture } from "./fixtures/erp-workbooks.mjs";
 import { mapWorkbook } from "../dist/erp/import/mapping.js";
-import { identityCandidates } from "../dist/erp/import/identity.js";
+import { identityCandidates, validateManifest } from "../dist/erp/import/identity.js";
 import { diffManifests } from "../dist/erp/import/identity.js";
 const source = (row) => ({ sheet: "Lịch Sử Đơn Hàng", row, column: null, tokenOrdinal: null });
 const entry = (row, businessId = randomUUID()) => ({
@@ -56,6 +56,15 @@ const manifest = (rows) => ({
   importerVersion: "i1",
   approvalRef: "approved manifest",
   rows,
+});
+test("manifest approval references fit frozen document columns before staging", () => {
+  const input = manifest([]);
+  input.approvalRef = "x".repeat(191);
+  assert.doesNotThrow(() => validateManifest(input));
+  for (const length of [192, 1000]) {
+    input.approvalRef = "x".repeat(length);
+    assert.throws(() => validateManifest(input));
+  }
 });
 test("approved151 business identities survive resave, reorder and identical orders without silent dedup", () => {
   const before = manifest(Array.from({ length: 151 }, (_, i) => entry(i + 2))),

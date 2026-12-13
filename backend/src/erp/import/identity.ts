@@ -83,7 +83,7 @@ export function validateManifest(manifest: IdentityManifest): void {
   if (
     typeof manifest.approvalRef !== "string" ||
     !manifest.approvalRef.trim() ||
-    manifest.approvalRef.length > 1000
+    manifest.approvalRef.length > 191
   )
     throw identityInvalid();
   for (const row of manifest.rows) {
