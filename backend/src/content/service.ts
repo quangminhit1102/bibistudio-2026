@@ -13,6 +13,7 @@ import { legacyMovementScope } from "./ledger-owner";
 import {
   customerExtra,
   erpCustomerReferences,
+  erpManagedCustomers,
   duplicateKeys,
   validateImportFields,
   type ImportRow,
@@ -829,10 +830,15 @@ export function createContentService(pool: Pool, clock: Clock) {
     id: string,
     input: Partial<CustomerInput>,
     revision: number,
+    managed?: Set<string>,
   ): Promise<CustomerDto> {
-    const erp = await hasErpCustomerColumns(c),
+    const erp = managed !== undefined || (await hasErpCustomerColumns(c)),
       before = erp ? await readRow(c, "customers", id) : null;
-    if (before && (before.deleted_at !== null || (await erpCustomerReferences(c, id))))
+    if (
+      before &&
+      (before.deleted_at !== null ||
+        (managed ? managed.has(id) : await erpCustomerReferences(c, id)))
+    )
       throw new ApiError(
         409,
         "ERP_CUSTOMER_MANAGED",
@@ -908,6 +914,15 @@ export function createContentService(pool: Pool, clock: Clock) {
       );
       const customers = existing.map(customerDto);
       const erp = await hasErpCustomerColumns(c);
+      const managed = erp
+        ? await erpManagedCustomers(c, [
+            ...new Set(
+              input.rows
+                .filter((row) => row.action === "update" && row.targetId)
+                .map((row) => row.targetId!),
+            ),
+          ])
+        : undefined;
       const result: ImportResult = {
         rows: [],
         created: 0,
@@ -947,8 +962,7 @@ export function createContentService(pool: Pool, clock: Clock) {
           erp &&
           row.action === "update" &&
           row.targetId &&
-          ((await erpCustomerReferences(c, row.targetId)) ||
-            existing.some((r) => r.id === row.targetId && r.deleted_at !== null))
+          managed?.has(row.targetId)
         )
           errors.push({ field: "targetId", message: "Khách hàng đã liên kết hoặc lưu trữ ERP" });
         const earlier = input.rows
@@ -1010,7 +1024,7 @@ export function createContentService(pool: Pool, clock: Clock) {
           result.created++;
         } else {
           const target = customers.find((customer) => customer.id === row.targetId)!;
-          const customer = await changeCustomer(c, target.id, fields, row.revision!);
+          const customer = await changeCustomer(c, target.id, fields, row.revision!, managed);
           customerIds.push(customer.id);
           result.updated++;
         }

@@ -2,12 +2,19 @@ import { z } from "zod/v4";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { CustomerInput } from "./service";
 
-export async function erpCustomerReferences(c: PoolConnection, id: string): Promise<boolean> {
-  const [[row]] = await c.execute<RowDataPacket[]>(
-    "SELECT EXISTS(SELECT 1 FROM customers WHERE id=? AND code_provenance<>'legacy_internal') OR EXISTS(SELECT 1 FROM legacy_mappings WHERE customer_id=?) OR EXISTS(SELECT 1 FROM sales_orders WHERE customer_id=?) OR EXISTS(SELECT 1 FROM sales_order_versions WHERE customer_id=?) OR EXISTS(SELECT 1 FROM price_cells WHERE customer_id=?) OR EXISTS(SELECT 1 FROM erp_master_versions WHERE customer_id=?) linked",
-    [id, id, id, id, id, id],
+export async function erpManagedCustomers(
+  c: PoolConnection,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const [rows] = await c.execute<RowDataPacket[]>(
+    `SELECT c.id FROM customers c WHERE c.id IN (${ids.map(() => "?").join(",")}) AND (c.code_provenance<>'legacy_internal' OR c.deleted_at IS NOT NULL OR EXISTS(SELECT 1 FROM legacy_mappings WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM sales_orders WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM sales_order_versions WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM price_cells WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM erp_master_versions WHERE customer_id=c.id))`,
+    [...ids],
   );
-  return String(row.linked) === "1";
+  return new Set(rows.map((row) => String(row.id)));
+}
+export async function erpCustomerReferences(c: PoolConnection, id: string): Promise<boolean> {
+  return (await erpManagedCustomers(c, [id])).has(id);
 }
 
 export const CUSTOMER_IMPORT_FIELD_MAX_BYTES = {

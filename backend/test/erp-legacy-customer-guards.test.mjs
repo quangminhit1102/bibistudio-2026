@@ -3,6 +3,51 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { createContentService } from "../dist/content/service.js";
+test("legacy customer import prefetches managed targets once for validation and writes", async (t) => {
+  const f = await createErpFixture(t),
+    s = createContentService(f.pool, f.clock),
+    customers = [];
+  for (const name of ["Batch A", "Batch B"])
+    customers.push(await s.createCustomer({ name, kind: "individual", vatRate: 0 }, f.actor));
+  const get = f.pool.getConnection.bind(f.pool);
+  let reads = 0;
+  f.pool.getConnection = async () => {
+    const c = await get(),
+      execute = c.execute.bind(c),
+      release = c.release.bind(c);
+    c.execute = async (sql, ...args) => {
+      if (sql.includes("legacy_mappings") && sql.includes("SELECT")) reads++;
+      return execute(sql, ...args);
+    };
+    c.release = () => {
+      c.execute = execute;
+      c.release = release;
+      release();
+    };
+    return c;
+  };
+  let result;
+  try {
+    result = await s.importCustomers(
+      {
+        dryRun: false,
+        rows: customers.map((c, i) => ({
+          row: i + 1,
+          action: "update",
+          targetId: c.id,
+          revision: 1,
+          fields: { name: c.name, notes: "Imported notes" },
+        })),
+      },
+      f.actor,
+    );
+  } finally {
+    f.pool.getConnection = get;
+  }
+  assert.equal(result.updated, 2);
+  assert.equal(reads, 1);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers WHERE notes='Imported notes'"), "2");
+});
 test("imported provenance protects a customer without dependent ERP rows", async (t) => {
   const f = await createErpFixture(t);
   await f.seed("masters");
