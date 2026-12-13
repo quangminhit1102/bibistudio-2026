@@ -579,7 +579,7 @@ function compute(l: Loaded) {
       r = row.source.row,
       rawDate = get(SHEETS.orders, r, "A"),
       rawName = text(SHEETS.orders, r, "B"),
-      rawInfo = text(SHEETS.orders, r, "D"),
+      rawInfo = String(get(SHEETS.orders, r, "D")?.value ?? ""),
       rawVisible = text(SHEETS.orders, r, "E");
     if (!rawDate || !["1", "0", "True", "False"].includes(rawVisible)) throw fail();
     let occurred: string;
@@ -643,7 +643,7 @@ function compute(l: Loaded) {
       if (
         !lineRow ||
         digest({ ...line, parentBusinessId: o.businessId }) !== digest(lineRow.payload) ||
-        line.rawKey !== key.trim() ||
+        line.rawKey !== key ||
         qty(line.qty) !== rawQ ||
         parseDecimal(line.unitPrice, QUANTITY_PRICE) !== rawP
       )
@@ -671,7 +671,7 @@ function compute(l: Loaded) {
         }
       }
       for (const scope of [sourceAll, ...(o.visible ? [sourceVisible] : [])])
-        if (selected) product(scope, key.trim(), rawQ, rawAmount);
+        if (selected) product(scope, key, rawQ, rawAmount);
       if (selected && o.visible && !reportOnly) {
         if (!id) throw fail();
         const sku = skuById.get(id),
@@ -801,7 +801,7 @@ function compute(l: Loaded) {
   let productEnd = 36;
   for (; text(SHEETS.orders, productEnd, "G"); productEnd++) {
     const row = productEnd;
-    const key = text(SHEETS.orders, row, "G");
+    const key = String(get(SHEETS.orders, row, "G")?.value ?? "");
     if (productKeys.has(key)) throw fail();
     productKeys.add(key);
     const q = number(SHEETS.orders, row, "I", 4),

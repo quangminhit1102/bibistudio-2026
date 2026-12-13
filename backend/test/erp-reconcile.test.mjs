@@ -78,6 +78,7 @@ function sourceFixture({
   badBaseline = false,
   overridePrice,
   unmatchedAlias = false,
+  spacedAlias = false,
 } = {}) {
   const cells = [],
     skus = new Map(),
@@ -150,7 +151,9 @@ function sourceFixture({
     }
   orders[0].info =
     `K1,${72150n - other},0|K2,1,899123000|` +
-    ["AliasA", "AliasB", "AliasC", "AliasD"].map((k) => `${k},1,0|`).join("");
+    [spacedAlias ? " AliasA " : "AliasA", "AliasB", "AliasC", "AliasD"]
+      .map((k) => `${k},1,0|`)
+      .join("");
   for (const o of orders) {
     o.visible = !(hidden && o.row === 3);
     o.year = future && o.row === 2 ? 2027 : 2026;
@@ -265,7 +268,7 @@ function sourceFixture({
       amount: sku === 1 ? "1700000" : sku === 2 ? "899123000" : sku === 3 ? "2700000" : "0",
     });
   }
-  for (const key of ["AliasA", "AliasB", "AliasC", "AliasD"])
+  for (const key of [spacedAlias ? " AliasA " : "AliasA", "AliasB", "AliasC", "AliasD"])
     cache.push({ key, name: "SKU1", qty: "1", amount: "0" });
   cache.push(
     { key: "a11", name: "a11", qty: "300", amount: "660000" },
@@ -885,6 +888,12 @@ test("staged customer month totals follow mapped identity rather than raw names"
     r.pending.some((p) => p.startsWith("CUSTOMER_IDENTITY:")),
     true,
   );
+});
+test("approved aliases preserve exact raw product keys including spaces", async (t) => {
+  const { run } = await staged(t, { spacedAlias: true }),
+    r = await run();
+  assert.equal(r.ok, true);
+  assert.ok(r.comparisons.products.some((c) => c.key === " AliasA :qty" && c.actual === "1"));
 });
 test("formatted numeric stock barcodes match their displayed SP barcodes", async (t) => {
   const f = await createErpFixture(t),
