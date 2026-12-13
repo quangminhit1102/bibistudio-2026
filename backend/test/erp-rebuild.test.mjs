@@ -184,8 +184,22 @@ test("posting during comparison restarts the comparison and drains the next tail
 
 test("cancellation after a computed chunk leaves shadows private", async (t) => {
   const f = await fixture(t);
-  let checks = 0;
-  await assert.rejects(rebuildErp(f, f.actor, { chunkSize: 1, cancelled: () => ++checks === 3 }), {
+  let commits = 0;
+  const acquire = f.pool.getConnection.bind(f.pool),
+    patched = new WeakSet();
+  f.pool.getConnection = async () => {
+    const c = await acquire();
+    if (!patched.has(c)) {
+      patched.add(c);
+      const commit = c.commit.bind(c);
+      c.commit = async () => {
+        await commit();
+        commits++;
+      };
+    }
+    return c;
+  };
+  await assert.rejects(rebuildErp(f, f.actor, { chunkSize: 1, cancelled: () => commits >= 2 }), {
     code: "REBUILD_CANCELLED",
   });
   assert.ok(Number(await f.scalar("SELECT COUNT(*) FROM erp_rebuild_rows")) > 0);
@@ -372,4 +386,140 @@ test("posting during activation materialization is replayed before the atomic sw
     ]),
     "133.00000000",
   );
+});
+
+test("persisted candidate stock and both revenue tables are compared before activation", async (t) => {
+  const f = await fixture(t);
+  for (const [table, column] of [
+    ["erp_stock_balances", "on_hand"],
+    ["erp_customer_month", "customer_subtotal"],
+    ["erp_product_month", "line_subtotal"],
+  ]) {
+    await f.pool.query(
+      `CREATE TRIGGER corrupt_${column} BEFORE INSERT ON ${table} FOR EACH ROW SET NEW.${column}=IF(NEW.generation_id<>1,999,NEW.${column})`,
+    );
+  }
+  const result = await rebuildErp(f, f.actor, { ...options(), activate: true });
+  assert.equal(result.mismatches, 3);
+  assert.equal(await f.scalar("SELECT active_generation_id FROM erp_aggregate_control"), "1");
+  assert.equal(
+    await f.scalar(
+      "SELECT COUNT(*) FROM erp_rebuild_runs WHERE certified_at IS NOT NULL OR activated_at IS NOT NULL",
+    ),
+    "0",
+  );
+});
+
+test("future aggregate revisions cannot certify or be silently repaired", async (t) => {
+  const f = await fixture(t);
+  await f.pool.query("UPDATE erp_stock_balances SET last_operation_id=NULL,data_revision=999");
+  await f.pool.query("UPDATE erp_customer_month SET data_revision=999");
+  await f.pool.query("UPDATE erp_product_month SET data_revision=999");
+  const result = await rebuildErp(f, f.actor, { ...options(), activate: true });
+  assert.equal(result.mismatches, 3);
+  assert.equal(await f.scalar("SELECT active_generation_id FROM erp_aggregate_control"), "1");
+  assert.equal(
+    await f.scalar("SELECT data_revision FROM erp_stock_balances WHERE generation_id=1"),
+    "999",
+  );
+});
+
+for (const pointer of [null, "1"]) {
+  test(`stock metadata requires the latest ledger operation, not ${pointer}`, async (t) => {
+    const f = await fixture(t);
+    await f.pool.execute("UPDATE erp_stock_balances SET last_operation_id=?", [pointer]);
+    const result = await rebuildErp(f, f.actor, options());
+    assert.equal(result.mismatches, 1);
+    assert.equal(
+      await f.scalar("SELECT COUNT(*) FROM erp_rebuild_runs WHERE certified_at IS NOT NULL"),
+      "0",
+    );
+  });
+}
+
+for (const phase of ["retry", "beforeCommit"]) {
+  test(`cancellation during final ${phase} prevents certification and activation`, async (t) => {
+    const f = await fixture(t);
+    const acquire = f.pool.getConnection.bind(f.pool);
+    const patched = new WeakSet();
+    let stopped = false;
+    f.pool.getConnection = async () => {
+      const c = await acquire();
+      if (!patched.has(c)) {
+        patched.add(c);
+        const execute = c.execute.bind(c);
+        c.execute = async (sql, ...args) => {
+          if (
+            phase === "retry" &&
+            !stopped &&
+            typeof sql === "string" &&
+            sql.startsWith("UPDATE erp_aggregate_generations SET state=?,certified_data_revision")
+          ) {
+            stopped = true;
+            throw Object.assign(new Error("final timeout"), {
+              errno: 1205,
+              code: "ER_LOCK_WAIT_TIMEOUT",
+            });
+          }
+          const result = await execute(sql, ...args);
+          if (
+            phase === "beforeCommit" &&
+            typeof sql === "string" &&
+            sql.startsWith("INSERT INTO audit_logs") &&
+            args[0]?.[1] === "erp.rebuild.activate"
+          )
+            stopped = true;
+          return result;
+        };
+      }
+      return c;
+    };
+    await assert.rejects(
+      rebuildErp(f, f.actor, { chunkSize: 1, activate: true, cancelled: () => stopped }),
+      { code: "REBUILD_CANCELLED" },
+    );
+    assert.equal(stopped, true);
+    assert.equal(await f.scalar("SELECT active_generation_id FROM erp_aggregate_control"), "1");
+    assert.equal(
+      await f.scalar(
+        "SELECT COUNT(*) FROM erp_rebuild_runs WHERE certified_at IS NOT NULL OR activated_at IS NOT NULL",
+      ),
+      "0",
+    );
+  });
+}
+
+test("mixed-case customer UUIDs aggregate into one canonical bucket and paginate once", async (t) => {
+  const f = await fixture(t);
+  await f.run(
+    { ...f.request, key: randomUUID(), documentId: randomUUID() },
+    {
+      ...f.next,
+      customerId: f.ids.customer.toUpperCase(),
+      lines: [{ ...f.next.lines[0], qty: "1" }],
+    },
+  );
+  assert.equal(await f.scalar("SELECT customer_subtotal FROM erp_customer_month"), "95.00000000");
+  const result = await rebuildErp(f, f.actor, { ...options(), activate: true });
+  assert.equal(result.mismatches, 0);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_rebuild_rows WHERE kind=1"), "1");
+  const active = await f.scalar("SELECT active_generation_id FROM erp_aggregate_control");
+  assert.equal(
+    await f.scalar("SELECT customer_subtotal FROM erp_customer_month WHERE generation_id=?", [
+      active,
+    ]),
+    "95.00000000",
+  );
+});
+
+test("persisted uppercase customer month keys paginate with canonical shadow keys", async (t) => {
+  const f = await fixture(t);
+  await f.pool.query("UPDATE erp_customer_month SET customer_id=UPPER(customer_id)");
+  assert.equal(
+    await f.scalar("SELECT customer_id FROM erp_customer_month"),
+    f.ids.customer.toUpperCase(),
+  );
+  const result = await rebuildErp(f, f.actor, { ...options(), activate: true });
+  assert.equal(result.mismatches, 0);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_rebuild_rows WHERE kind=1"), "1");
 });

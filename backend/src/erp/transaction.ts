@@ -104,6 +104,7 @@ export async function withErpWrite<T>(
   actor: AuthPrincipal,
   permission: string,
   work: (c: AuthorizedErpTransaction) => Promise<T>,
+  options: { beforeCommit?: () => void } = {},
 ): Promise<T> {
   if (
     !resources.has(permission.split(".")[0]) ||
@@ -140,7 +141,12 @@ export async function withErpWrite<T>(
             scopes.delete(c);
           }
         },
-        { isolation: "READ COMMITTED", lockWaitSeconds: 2, rowLockWaitSeconds: 2 },
+        {
+          isolation: "READ COMMITTED",
+          lockWaitSeconds: 2,
+          rowLockWaitSeconds: 2,
+          beforeCommit: options.beforeCommit,
+        },
       );
     } catch (error) {
       const failure = error as { status?: number; errno?: number; code?: string };

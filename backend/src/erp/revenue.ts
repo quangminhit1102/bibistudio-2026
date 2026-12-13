@@ -40,8 +40,8 @@ export async function revenueBuckets(
   if (v.customer_id !== null)
     buckets.push({
       kind: 1,
-      key: `${v.customer_id}|${month}`,
-      identity: v.customer_id,
+      key: `${String(v.customer_id).toLowerCase()}|${month}`,
+      identity: String(v.customer_id).toLowerCase(),
       month,
       amount: parseDecimal(v.customer_subtotal, SUBTOTAL),
       qty: 0n,
@@ -213,7 +213,7 @@ export async function applyRevenueChange(
     ? [
         op[doc],
         v.id,
-        v.customer_id,
+        v.customer_id === null ? null : String(v.customer_id).toLowerCase(),
         v.status,
         v.visible,
         v.occurred_at,
