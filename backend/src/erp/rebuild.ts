@@ -188,9 +188,15 @@ async function compareGeneration(
     if (e) count++;
     let invalid =
       JSON.stringify(values) !== JSON.stringify(amounts(a, kind)) ||
-      (exactRows && Boolean(e) !== Boolean(a));
+      (exactRows && Boolean(e) !== Boolean(a)) ||
+      (kind === 0 && Boolean(e) && !a);
     if (a) {
-      if (BigInt(a.data_revision) > BigInt(revision)) invalid = true;
+      if (
+        exactRows
+          ? BigInt(a.data_revision) !== BigInt(revision)
+          : BigInt(a.data_revision) > BigInt(revision)
+      )
+        invalid = true;
       if (kind === 0) {
         const last = await lastLedgerOperation(c, String(BigInt(key)), revision);
         if (
