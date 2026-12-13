@@ -172,7 +172,7 @@ async function load(
     !Array.isArray(preflight.issues) ||
     preflight.issues.length !== 0 ||
     preflight.sourceSha256 !== batch.file_sha256 ||
-    approval?.payloadDigestVersion !== "staged-json-v2" ||
+    approval?.payloadDigestVersion !== "staged-json-v3" ||
     approval.mappingProvenance?.sourceSha256 !== batch.file_sha256 ||
     approval.mappingProvenance?.mappingVersion !== batch.mapping_version ||
     !/^[a-f0-9]{64}$/.test(approval.mappingApprovalHash ?? "")
@@ -369,6 +369,48 @@ async function load(
       lineageHash.update(canonical({ ...mapping, evidence: entry, source_payload: origin }));
     }
   }
+  const children = new Map<string, Stored[]>(),
+    documents = new Set(records.filter((r) => r.kind === 3 || r.kind === 4).map((r) => r.identity));
+  for (const row of records)
+    if (row.kind === 5 || row.kind === 6) {
+      if (!documents.has(row.payload.parentBusinessId)) throw fail();
+      const group = children.get(row.payload.parentBusinessId) ?? [];
+      group.push(row);
+      children.set(row.payload.parentBusinessId, group);
+    }
+  for (const row of records)
+    if (row.kind === 3 || row.kind === 4) {
+      const lines = (children.get(row.identity) ?? []).sort(
+          (a, b) => (a.source.tokenOrdinal ?? 0) - (b.source.tokenOrdinal ?? 0),
+        ),
+        digests = (row.payload as unknown as { lineDigests: unknown }).lineDigests;
+      if (
+        Object.hasOwn(row.payload, "lines") ||
+        !Array.isArray(digests) ||
+        digests.length !== lines.length ||
+        !lines.length ||
+        lines.some(
+          (line, i) =>
+            line.fingerprint !== digests[i] ||
+            line.kind !== row.kind + 2 ||
+            line.source.sheet !== row.source.sheet ||
+            line.source.row !== row.source.row,
+        )
+      )
+        throw fail();
+      if (row.kind === 3)
+        row.payload.lines = lines.map((line) => {
+          if (line.kind !== 5) throw fail();
+          const { parentBusinessId, ...payload } = line.payload;
+          return payload;
+        });
+      else
+        row.payload.lines = lines.map((line) => {
+          if (line.kind !== 6) throw fail();
+          const { parentBusinessId, ...payload } = line.payload;
+          return payload;
+        });
+    }
   return {
     batch,
     approval,

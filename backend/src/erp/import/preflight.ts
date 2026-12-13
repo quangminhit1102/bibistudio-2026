@@ -1,4 +1,5 @@
-import { parseDecimal, QUANTITY_PRICE } from "../decimal";
+import { parseNativePrice } from "../decimal";
+import { ApiError } from "../../http/errors";
 import { cellCoordinates } from "./xml-cells";
 import type { Cell, Workbook, Preflight, ImportIssue } from "./contracts";
 
@@ -45,6 +46,10 @@ export function legacyBarcode(cell: Cell | undefined): string | null {
     value.length > 128
   )
     return null;
+  if (cell?.type === "n" && /^0+$/.test(cell.numberFormat ?? "")) {
+    if (!/^\d+$/.test(value) || cell.numberFormat!.length > 128) return null;
+    return value.padStart(cell.numberFormat!.length, "0");
+  }
   return value;
 }
 export function sourceText(cell: Cell | undefined, numeric = false): string | null {
@@ -58,6 +63,29 @@ export function sourceText(cell: Cell | undefined, numeric = false): string | nu
   return cell.value;
 }
 export function preflightWorkbook(workbook: Workbook): Preflight {
+  let lines = 0,
+    bytes = 0;
+  for (const cell of workbook.cells) {
+    if (
+      (cell.sheet === SOURCE_SHEETS.orders && /^D[2-9]\d*$|^D1\d+$/.test(cell.address)) ||
+      (cell.sheet === SOURCE_SHEETS.receipts && /^F[2-9]\d*$|^F1\d+$/.test(cell.address))
+    ) {
+      const value = cell.value ?? "";
+      bytes += Buffer.byteLength(value);
+      if (cell.sheet === SOURCE_SHEETS.receipts) {
+        if (value) lines++;
+      } else {
+        for (let i = 0; i < value.length; i++) if (value.charCodeAt(i) === 124) lines++;
+        if (value && !value.endsWith("|")) lines++;
+      }
+      if (lines > 10000 || bytes > 8 * 1024 * 1024)
+        throw new ApiError(
+          413,
+          "IMPORT_EXPANSION_LIMIT",
+          "Lô nhập vượt giới hạn 10.000 dòng mở rộng hoặc 8 MiB dữ liệu dòng",
+        );
+    }
+  }
   const grid = indexWorkbook(workbook),
     issues: ImportIssue[] = [],
     sheet = SOURCE_SHEETS.skus,
@@ -116,7 +144,7 @@ export function preflightWorkbook(workbook: Workbook): Preflight {
         ["e", "b", "d"].includes(value?.type ?? "") ||
         value?.value === null ||
         value?.value === undefined ||
-        parseDecimal(value.value, QUANTITY_PRICE) <= 0n
+        parseNativePrice(value.value) <= 0n
       )
         throw new Error();
     } catch {

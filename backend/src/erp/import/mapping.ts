@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Id } from "../contracts";
 import {
   parseDecimal,
+  parseNativePrice,
   QUANTITY_PRICE,
   SUBTOTAL,
   LINE_AMOUNT,
@@ -223,7 +224,12 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
       });
   }
   const resolveCustomer = (source: SourceRef, name: string): LegacyCustomerId | null => {
-    if (Object.hasOwn(approval.customerRows, sourceKey(source))) return customerBinding(source);
+    if (Object.hasOwn(approval.customerRows, sourceKey(source))) {
+      const id = customerBinding(source);
+      if (id && result.customers.some((c) => c.businessId === id)) return id;
+      issue(source, "CUSTOMER_MAPPING_REQUIRED", "Mapping phải trỏ đến master khách hàng đã duyệt");
+      return null;
+    }
     const matches = names.get(name.trim()) ?? [];
     if (matches.length === 1) {
       const id = approval.customerRows[sourceKey(ref(S.customers, matches[0]))];
@@ -300,6 +306,14 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
       const source = ref(S.skus, sku.source.row, column),
         v = value(S.skus, sku.source.row, column),
         price = v === null || !v.trim() ? null : decimal(v, source, 0n, false, "PRICE_INVALID");
+      if (price !== null && parseDecimal(price, QUANTITY_PRICE) > 0n) {
+        try {
+          parseNativePrice(price);
+        } catch {
+          issue(source, "PRICE_INVALID", "Giá master vượt giới hạn giá bán ERP");
+          continue;
+        }
+      }
       const pair = `${customer}:${sku.businessId}`;
       if (pricePairs.has(pair)) {
         issue(
@@ -435,10 +449,19 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
     };
   };
   for (const row of grid.rows(S.orders, 2, 5)) {
+    const customerName = sourceText(grid.at(S.orders, row, 2));
+    if (!customerName?.trim()) {
+      issue(
+        ref(S.orders, row, 2),
+        "CUSTOMER_NAME_REQUIRED",
+        "Tên khách hàng lịch sử phải là văn bản nguồn hợp lệ",
+      );
+      continue;
+    }
     const before = result.issues.length,
       source = ref(S.orders, row),
       id = businessId(source),
-      customer = resolveCustomer(source, value(S.orders, row, 2) ?? ""),
+      customer = resolveCustomer(source, customerName),
       time = date(S.orders, row, 1),
       subtotal = decimal(value(S.orders, row, 3), ref(S.orders, row, 3), -(10n ** 42n) + 1n, true),
       visible = value(S.orders, row, 5);
@@ -535,7 +558,7 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
         exceptionRefs: [...refs],
         legacyResolution: resolution,
         calculationMode: "legacy_dual",
-        snapshot: snapshot(row, value(S.orders, row, 2) ?? ""),
+        snapshot: snapshot(row, customerName),
         raw: raw(S.orders, row, 5),
       });
   }

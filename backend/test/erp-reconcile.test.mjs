@@ -892,3 +892,47 @@ test("preflight must be strictly clean and count the actual staged SKU domain", 
   await f.pool.execute("UPDATE import_batches SET preflight=?", [JSON.stringify(input.preflight)]);
   assert.equal((await run()).receiptHash, r.receiptHash);
 });
+test("child-only headers reconcile 1000 ordered lines and reject a changed child digest", async (t) => {
+  const f = await createErpFixture(t),
+    i = sourceFixture(),
+    set = (sheet, address, value) => {
+      i.workbook.cells.find((c) => c.sheet === sheet && c.address === address).value = value;
+    };
+  set(S.orders, "D88", "K1,1,0|".repeat(1000));
+  for (const [sheet, address] of [
+    [S.receipts, "F4"],
+    [S.stock, "E4"],
+    [S.stock, "F4"],
+    [S.orders, "I36"],
+  ]) {
+    const cell = i.workbook.cells.find((c) => c.sheet === sheet && c.address === address);
+    cell.value = String(BigInt(cell.value) + 968n);
+  }
+  for (let n = 1; n <= 1000; n++) i.approval.businessRows[`${S.orders}!88:4:${n}`] ??= randomUUID();
+  i.mapped = mapWorkbook(i.workbook, i.approval);
+  assert.deepEqual(i.mapped.issues, []);
+  i.manifest.rows = identityCandidates(i.mapped).map((r) => ({
+    ...r,
+    businessId: r.businessId ?? randomUUID(),
+  }));
+  const b = await stageWorkbook(f, f.actor, i),
+    request = { batchId: b.batchId, manifest: i.manifest },
+    r = await reconcileBatch(f, f.actor, request);
+  assert.equal(r.ok, true);
+  assert.equal(r.customerSubtotal, "910383000");
+  assert.equal(r.productSubtotal, "906583000");
+  assert.equal(
+    await f.scalar(
+      "SELECT COUNT(*) FROM import_rows WHERE kind IN(3,4) AND JSON_EXTRACT(payload,'$.lines') IS NOT NULL",
+    ),
+    "0",
+  );
+  await f.pool.execute(
+    "UPDATE import_rows SET payload=JSON_SET(payload,'$.lineDigests[0]',?) WHERE kind=3 AND row_no=88",
+    ["0".repeat(64)],
+  );
+  await assert.rejects(verifyReconcileReceipt(f, f.actor, b.batchId, r.receiptHash), {
+    status: 409,
+  });
+  await assert.rejects(reconcileBatch(f, f.actor, request), { status: 409 });
+});
