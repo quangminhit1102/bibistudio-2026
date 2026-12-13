@@ -9,6 +9,8 @@ export function source({
   reservedCode = null,
   extraOrders = 0,
   extraLines = 0,
+  extraCustomers = 0,
+  extraReportKeys = 0,
 } = {}) {
   const S = {
       customers: "Khách Hàng",
@@ -173,6 +175,53 @@ export function source({
   replace(S.receipts, "F4", 5 + 3 * (extraOrders + extraLines));
   replace(S.stock, "E4", 5 + 3 * (extraOrders + extraLines));
   replace(S.stock, "F4", 3 * (1 + extraOrders + extraLines));
+  if (extraCustomers) {
+    replace(S.orders, "G5", "Extra customer 0");
+    put(S.orders, "G" + (5 + extraCustomers), "Tổng cộng");
+  }
+  for (let n = 0; n < extraCustomers; n++) {
+    const row = 3 + n,
+      name = `Extra customer ${n}`;
+    for (const [col, value] of Object.entries({
+      A: String(2 + n),
+      B: `C${2 + n}`,
+      C: name,
+      D: "Address",
+      E: "Không",
+    }))
+      put(S.customers, col + row, value);
+    approval.customerRows[S.customers + "!" + row] = randomUUID();
+    if (n) put(S.orders, "G" + (5 + n), name);
+    for (let month = 1; month <= 12; month++)
+      put(S.orders, String.fromCharCode(71 + month) + (5 + n), "0", "n");
+  }
+  for (let n = 0; n < extraReportKeys; n++) {
+    const row = 4 + n,
+      code = `EXTRA${n}`,
+      name = `Extra SKU ${n}`;
+    for (const [col, value] of Object.entries({
+      A: String(3 + n),
+      B: name,
+      C: code,
+      D: "cái",
+      E: "2",
+    }))
+      put(S.skus, col + row, value, col === "E" ? "n" : "inlineStr");
+    approval.businessRows[S.skus + "!" + row] = randomUUID();
+    approval.businessRows[S.orders + "!2:4:" + (extraLines + n + 2)] = randomUUID();
+    for (const [col, value] of Object.entries({ G: code, H: name, I: "1", J: "2" }))
+      put(S.orders, col + (39 + n), value, ["I", "J"].includes(col) ? "n" : "inlineStr");
+    for (const [col, value] of Object.entries({ B: code, C: name, E: "0", F: "1", G: "-1" }))
+      put(S.stock, col + (6 + n), value, ["E", "F", "G"].includes(col) ? "n" : "inlineStr");
+  }
+  replace(
+    S.orders,
+    "D2",
+    "00123,3,2|".repeat(1 + extraLines) +
+      Array.from({ length: extraReportKeys }, (_, n) => `EXTRA${n},1,2|`).join(""),
+  );
+  replace(S.orders, "C2", 6 * (1 + extraLines) + extraReportKeys * 2);
+  replace(S.orders, "N4", 3060006 + 6 * (extraOrders + extraLines) + extraReportKeys * 2);
   const workbook = {
       sha256: "b".repeat(64),
       cells,

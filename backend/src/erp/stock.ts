@@ -6,7 +6,13 @@ import { ApiError } from "../http/errors";
 import type { BusinessId, Effect, InternalId } from "./contracts";
 import { formatDecimal, parseDecimal } from "./decimal";
 import { requireErpPermission, requireErpTransaction } from "./transaction";
-import { projectionRows, queueProjection, type ProjectionValue } from "./projection-batch";
+import {
+  projectionRows,
+  queueProjection,
+  projectionBalance,
+  queueImportMovement,
+  type ProjectionValue,
+} from "./projection-batch";
 
 const stockSpec = { precision: 38, scale: 4 };
 const fail = () =>
@@ -135,29 +141,32 @@ export async function applyStockDelta(
     principal = await resolvePrincipal(c, users[0]);
   }
   for (const sku of [...expected.keys()].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))) {
-    let [[balance]] = await c.execute<RowDataPacket[]>(
-      "SELECT on_hand FROM erp_stock_balances WHERE generation_id=? AND sales_item_id=? FOR UPDATE",
-      [control.active_generation_id, sku],
-    );
+    let balance = projectionBalance(c, String(control.active_generation_id), sku);
     if (!balance) {
-      const [[prior]] = await c.execute<RowDataPacket[]>(
-        "SELECT id FROM stock_movements WHERE sales_item_id=? LIMIT 1 LOCK IN SHARE MODE",
-        [sku],
-      );
-      if (prior)
-        throw new ApiError(
-          409,
-          "STOCK_REBUILD_REQUIRED",
-          "Thiếu số dư cho SKU đã có lịch sử kho; cần đối soát",
-        );
-      await c.execute(
-        "INSERT IGNORE INTO erp_stock_balances(generation_id,sales_item_id,on_hand,data_revision) VALUES(?,?,0,0)",
-        [control.active_generation_id, sku],
-      );
       [[balance]] = await c.execute<RowDataPacket[]>(
         "SELECT on_hand FROM erp_stock_balances WHERE generation_id=? AND sales_item_id=? FOR UPDATE",
         [control.active_generation_id, sku],
       );
+      if (!balance) {
+        const [[prior]] = await c.execute<RowDataPacket[]>(
+          "SELECT id FROM stock_movements WHERE sales_item_id=? LIMIT 1 LOCK IN SHARE MODE",
+          [sku],
+        );
+        if (prior)
+          throw new ApiError(
+            409,
+            "STOCK_REBUILD_REQUIRED",
+            "Thiếu số dư cho SKU đã có lịch sử kho; cần đối soát",
+          );
+        await c.execute(
+          "INSERT IGNORE INTO erp_stock_balances(generation_id,sales_item_id,on_hand,data_revision) VALUES(?,?,0,0)",
+          [control.active_generation_id, sku],
+        );
+        [[balance]] = await c.execute<RowDataPacket[]>(
+          "SELECT on_hand FROM erp_stock_balances WHERE generation_id=? AND sales_item_id=? FOR UPDATE",
+          [control.active_generation_id, sku],
+        );
+      }
     }
     const before = parseDecimal(balance.on_hand, stockSpec),
       delta = expected.get(sku)!;
@@ -169,27 +178,69 @@ export async function applyStockDelta(
     if (after < 0n) await requireErpPermission(c, "stock.override");
     const movement = randomUUID();
     const perSku = allocations.filter((a) => a.sku === sku);
-    await c.execute(
-      `INSERT INTO stock_movements(id,product_name,sales_item_id,${t.doc},operation_id,event_key,delta,stock_before,stock_after,reason,source,actor_id,actor_name,created_at,occurred_at,posted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [
-        movement,
-        perSku[0].name,
-        sku,
-        op[t.doc],
-        op.id,
-        `${operationId}:${sku}`,
-        formatDecimal(delta, 4),
-        formatDecimal(before, 4),
-        afterText,
-        op.reason,
-        t.source,
-        actorId,
-        principal.displayName,
-        now,
-        occurredAt,
-        now,
-      ],
-    );
+    const movementKeys = [
+      "id",
+      "product_name",
+      "sales_item_id",
+      t.doc,
+      "operation_id",
+      "event_key",
+      "delta",
+      "stock_before",
+      "stock_after",
+      "reason",
+      "source",
+      "actor_id",
+      "actor_name",
+      "created_at",
+      "occurred_at",
+      "posted_at",
+    ];
+    const movementValues = [
+      movement,
+      perSku[0].name,
+      sku,
+      op[t.doc],
+      op.id,
+      `${operationId}:${sku}`,
+      formatDecimal(delta, 4),
+      formatDecimal(before, 4),
+      afterText,
+      op.reason,
+      t.source,
+      actorId,
+      principal.displayName,
+      now,
+      occurredAt,
+      now,
+    ];
+    if (
+      !queueImportMovement(
+        c,
+        Object.fromEntries(movementKeys.map((key, i) => [key, movementValues[i]])),
+      )
+    )
+      await c.execute(
+        `INSERT INTO stock_movements(id,product_name,sales_item_id,${t.doc},operation_id,event_key,delta,stock_before,stock_after,reason,source,actor_id,actor_name,created_at,occurred_at,posted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          movement,
+          perSku[0].name,
+          sku,
+          op[t.doc],
+          op.id,
+          `${operationId}:${sku}`,
+          formatDecimal(delta, 4),
+          formatDecimal(before, 4),
+          afterText,
+          op.reason,
+          t.source,
+          actorId,
+          principal.displayName,
+          now,
+          occurredAt,
+          now,
+        ],
+      );
     const allocationKeys = [
       "movement_id",
       t.line,
@@ -224,9 +275,18 @@ export async function applyStockDelta(
         part.flat(),
       );
     }
-    await c.execute(
-      "UPDATE erp_stock_balances SET on_hand=?,last_operation_id=?,data_revision=? WHERE generation_id=? AND sales_item_id=?",
-      [afterText, op.id, op.data_revision, control.active_generation_id, sku],
-    );
+    if (
+      !queueProjection(
+        c,
+        "erp_stock_balances",
+        ["generation_id", "sales_item_id", "on_hand", "last_operation_id", "data_revision"],
+        [control.active_generation_id, sku, afterText, op.id, op.data_revision],
+        `${control.active_generation_id}:${sku}`,
+      )
+    )
+      await c.execute(
+        "UPDATE erp_stock_balances SET on_hand=?,last_operation_id=?,data_revision=? WHERE generation_id=? AND sales_item_id=?",
+        [afterText, op.id, op.data_revision, control.active_generation_id, sku],
+      );
   }
 }

@@ -17,17 +17,34 @@ import { publishBatch } from "../dist/erp/import/publish.js";
 import { source } from "./helpers/erp-import-source.mjs";
 test("publication query growth batches operation reads projections and line allocations", async (t) => {
   const results = [];
-  for (const [extraOrders, extraLines] of [
-    [0, 0],
-    [20, 0],
-    [0, 20],
+  for (const [extraOrders, extraLines, extraCustomers, extraReportKeys] of [
+    [0, 0, 0, 0],
+    [20, 0, 0, 0],
+    [0, 20, 0, 0],
+    [0, 0, 20, 20],
   ])
     await t.test(`${extraOrders} extra orders and ${extraLines} extra lines`, async (t) => {
       const f = await createErpFixture(t),
-        i = source({ extraOrders, extraLines }),
+        i = source({ extraOrders, extraLines, extraCustomers, extraReportKeys }),
         batch = await stageWorkbook(f, f.actor, i),
         r = await reconcileBatch(f, f.actor, { batchId: batch.batchId, manifest: i.manifest });
       assert.equal(r.ok, true);
+      if (extraCustomers) {
+        await f.pool.query(
+          "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at)VALUES ?",
+          [
+            i.mapped.customers.map((customer, n) => [
+              customer.businessId,
+              `existing${n}`,
+              customer.name,
+              "individual",
+              0,
+              f.clock.now(),
+              f.clock.now(),
+            ]),
+          ],
+        );
+      }
       const root = resolve(".superpowers/sdd/2026-12-13-erp-p1");
       await mkdir(root, { recursive: true });
       const dir = await mkdtemp(join(root, "growth-backup-"));
@@ -49,11 +66,30 @@ test("publication query growth batches operation reads projections and line allo
       f.clock.set(new Date());
       const login = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
       f.actor = await f.auth.authenticate(login.accessToken);
-      const measured = { total: 0, operations: 0, allocations: 0, monthly: 0 };
+      const measured = {
+        customerReferenceReads: 0,
+        reportKeyReads: 0,
+        reportKeyWrites: 0,
+        total: 0,
+        operations: 0,
+        allocations: 0,
+        monthly: 0,
+        balanceReads: 0,
+        balanceWrites: 0,
+        movementWrites: 0,
+      };
       await observePublication(
         f,
         async (sql) => {
           measured.total++;
+          if (/^SELECT.*erp_master_versions.*customer_id.*legacy_internal/.test(sql))
+            measured.customerReferenceReads++;
+          if (/^SELECT.*FROM erp_report_keys/.test(sql)) measured.reportKeyReads++;
+          if (/^INSERT INTO erp_report_keys/.test(sql)) measured.reportKeyWrites++;
+          if (/^SELECT.*FROM erp_stock_balances/.test(sql)) measured.balanceReads++;
+          if (/^(UPDATE erp_stock_balances|INSERT(?: IGNORE)? INTO erp_stock_balances)/.test(sql))
+            measured.balanceWrites++;
+          if (/^INSERT INTO stock_movements/.test(sql)) measured.movementWrites++;
           if (/^SELECT/i.test(sql) && /FROM erp_operations/i.test(sql)) measured.operations++;
           if (sql.startsWith("INSERT INTO sale_movement_allocations")) measured.allocations++;
           if (/^(INSERT|SELECT).*erp_(customer|product)_month/.test(sql)) measured.monthly++;
@@ -68,10 +104,22 @@ test("publication query growth batches operation reads projections and line allo
           }),
       );
       results.push(measured);
-      console.log("publication growth", JSON.stringify({ extraOrders, extraLines, ...measured }));
+      console.log(
+        "publication growth",
+        JSON.stringify({ extraOrders, extraLines, extraCustomers, extraReportKeys, ...measured }),
+      );
       assert.ok(measured.operations <= 8, `operation queries ${measured.operations}`);
       assert.equal(measured.allocations, 1);
       assert.ok(measured.monthly <= 10, `monthly queries ${measured.monthly}`);
+      assert.ok(measured.balanceReads <= 2, `balance reads ${measured.balanceReads}`);
+      assert.equal(measured.balanceWrites, 1);
+      assert.equal(measured.movementWrites, 1);
+      assert.ok(
+        measured.customerReferenceReads <= 1,
+        `customer reference reads ${measured.customerReferenceReads}`,
+      );
+      assert.ok(measured.reportKeyReads <= 2, `report key reads ${measured.reportKeyReads}`);
+      assert.equal(measured.reportKeyWrites, 1);
       assert.equal(
         await f.scalar(
           "SELECT on_hand FROM erp_stock_balances WHERE sales_item_id=(SELECT id FROM sales_items WHERE barcode='00123')",

@@ -21,9 +21,66 @@ export type ProjectionValue = string | number | boolean | Date | null;
 type Batch = {
   reads: Map<Table, Map<string, RowDataPacket[]>>;
   monthly: Map<string, RowDataPacket>;
+  balances: Map<string, RowDataPacket>;
+  priorStock: Set<string>;
   writes: Map<string, { keys: string[]; rows: Map<string, ProjectionValue[]>; upsert: boolean }>;
 };
 const batches = new WeakMap<PoolConnection, Batch>();
+export function projectionBalance(
+  c: PoolConnection,
+  generation: string,
+  sku: string,
+): RowDataPacket | undefined {
+  const batch = batches.get(c);
+  if (!batch) return undefined;
+  if (batch.priorStock.has(sku))
+    throw new ApiError(
+      409,
+      "STOCK_REBUILD_REQUIRED",
+      "Thiếu số dư cho SKU đã có lịch sử kho; cần đối soát",
+    );
+  return batch.balances.get(`${generation}:${sku}`) ?? ({ on_hand: "0" } as RowDataPacket);
+}
+export function queueImportMovement(c: PoolConnection, row: Record<string, ProjectionValue>) {
+  if (!batches.has(c)) return false;
+  const keys = [
+    "id",
+    "product_name",
+    "sales_item_id",
+    "order_id",
+    "receipt_id",
+    "adjustment_id",
+    "operation_id",
+    "event_key",
+    "delta",
+    "stock_before",
+    "stock_after",
+    "reason",
+    "source",
+    "import_subtype",
+    "actor_id",
+    "actor_name",
+    "created_at",
+    "occurred_at",
+    "posted_at",
+  ];
+  return queueProjection(
+    c,
+    "stock_movements",
+    keys,
+    keys.map((k) =>
+      k === "source"
+        ? "import"
+        : k === "import_subtype"
+          ? row.order_id != null
+            ? 0
+            : 1
+          : (row[k] ?? null),
+    ),
+    String(row.id),
+    false,
+  );
+}
 const invalid = () =>
   new ApiError(409, "PROJECTION_BATCH_CONFLICT", "Bằng chứng projection không khớp");
 export function projectionMonth(value: string | Date) {
@@ -82,6 +139,10 @@ export function queueProjection(
   if (!upsert && target.rows.has(identity)) throw invalid();
   target.rows.set(identity, values);
   batch.writes.set(table, target);
+  if (table === "erp_stock_balances") {
+    const row = Object.fromEntries(keys.map((k, i) => [k, values[i]])) as RowDataPacket;
+    batch.balances.set(`${row.generation_id}:${row.sales_item_id}`, row);
+  }
   if (table === "erp_customer_month" || table === "erp_product_month") {
     const row = Object.fromEntries(keys.map((k, i) => [k, values[i]])) as RowDataPacket;
     batch.monthly.set(
@@ -97,7 +158,13 @@ export async function withProjectionBatch<T>(
   work: () => Promise<T>,
 ): Promise<T> {
   if (batches.has(c) || operationIds.length > 1000) throw invalid();
-  const batch: Batch = { reads: new Map(), monthly: new Map(), writes: new Map() };
+  const batch: Batch = {
+    reads: new Map(),
+    monthly: new Map(),
+    writes: new Map(),
+    balances: new Map(),
+    priorStock: new Set(),
+  };
   const load = async (table: Table, ids: string[]) => {
     const unique = [...new Set(ids)],
       index = new Map<string, RowDataPacket[]>();
@@ -205,6 +272,34 @@ export async function withProjectionBatch<T>(
             batch.monthly.set(monthlyKey(table, String(row[field]), String(row.month_start)), row);
         }
       }
+    }
+  }
+  const skus = [
+    ...new Set(
+      [...batch.reads.entries()]
+        .filter(([table]) => ["sales_line_versions", "receipt_line_versions"].includes(table))
+        .flatMap(([, rows]) => [...rows.values()].flat())
+        .filter((row) => row.sales_item_id != null)
+        .map((row) => String(row.sales_item_id)),
+    ),
+  ].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+  const generation = String(
+    batch.reads.get("erp_aggregate_control")!.get("1")![0].active_generation_id,
+  );
+  for (let start = 0; start < skus.length; start += 200) {
+    const part = skus.slice(start, start + 200),
+      [rows] = await c.execute<RowDataPacket[]>(
+        `SELECT sales_item_id,on_hand FROM erp_stock_balances WHERE generation_id=? AND sales_item_id IN (${part.map(() => "?").join(",")}) ORDER BY sales_item_id FOR UPDATE`,
+        [generation, ...part],
+      );
+    for (const row of rows) batch.balances.set(`${generation}:${row.sales_item_id}`, row);
+    const missing = part.filter((id) => !batch.balances.has(`${generation}:${id}`));
+    if (missing.length) {
+      const [prior] = await c.execute<RowDataPacket[]>(
+        `SELECT DISTINCT sales_item_id FROM stock_movements WHERE sales_item_id IN (${missing.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
+        missing,
+      );
+      for (const row of prior) batch.priorStock.add(String(row.sales_item_id));
     }
   }
   batches.set(c, batch);

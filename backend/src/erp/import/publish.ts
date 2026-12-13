@@ -316,19 +316,25 @@ export async function publishBatch(
       customerRevisions = new Map<string, number>(),
       newCustomers: Record<string, Cell>[] = [],
       masterVersions: Record<string, Cell>[] = [];
+    const linkedCustomers = new Set<string>(),
+      existingCustomerIds = [...customerBefore.keys()];
+    for (let start = 0; start < existingCustomerIds.length; start += 200) {
+      const part = existingCustomerIds.slice(start, start + 200),
+        [rows] = await c.execute<RowDataPacket[]>(
+          `SELECT c.id FROM customers c WHERE c.id IN (${part.map(() => "?").join(",")}) AND (EXISTS(SELECT 1 FROM erp_master_versions WHERE customer_id=c.id AND reason<>'legacy_internal') OR EXISTS(SELECT 1 FROM sales_order_versions WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM price_cells WHERE customer_id=c.id) OR EXISTS(SELECT 1 FROM legacy_mappings WHERE customer_id=c.id))`,
+          part,
+        );
+      for (const row of rows) linkedCustomers.add(String(row.id).toLowerCase());
+    }
     for (const customer of data.customers) {
       const id = customer.businessId.toLowerCase(),
         existing = customerBefore.get(id);
       let revision = 1;
       if (existing) {
-        const [[linked]] = await c.execute<RowDataPacket[]>(
-          "SELECT EXISTS(SELECT 1 FROM erp_master_versions WHERE customer_id=? AND reason<>'legacy_internal') OR EXISTS(SELECT 1 FROM sales_order_versions WHERE customer_id=?) OR EXISTS(SELECT 1 FROM price_cells WHERE customer_id=?) OR EXISTS(SELECT 1 FROM legacy_mappings WHERE customer_id=?) present",
-          [id, id, id, id],
-        );
         if (
           existing.code_provenance !== "legacy_internal" ||
           existing.deleted_at !== null ||
-          String(linked.present) === "1"
+          linkedCustomers.has(id)
         )
           throw conflict();
         revision = Number(existing.revision) + 1;
@@ -453,32 +459,54 @@ export async function publishBatch(
       if (!key) throw conflict();
       return key;
     };
-    const reportKeys = new Map<string, { id: InternalId; sku: InternalId | null }>();
+    const reportKeys = new Map<string, { id: InternalId; sku: InternalId | null }>(),
+      expectedReportKeys = new Map<string, { sku: InternalId | null; reference: string | null }>();
     for (const order of data.orders)
       for (const line of order.lines) {
         const sku = line.stockPolicy === "mapped" ? requireSku(line.salesItemId) : null,
-          existing = reportKeys.get(line.rawKey);
+          existing = expectedReportKeys.get(line.rawKey);
         if (existing) {
           if (existing.sku !== sku) throw conflict();
           continue;
         }
-        const [[old]] = await c.execute<RowDataPacket[]>(
-          "SELECT id,sales_item_id,approval_ref FROM erp_report_keys WHERE raw_identity=? FOR UPDATE",
-          [line.rawKey],
-        );
-        if (old && String(old.sales_item_id ?? "") !== String(sku ?? "")) throw conflict();
         const reference = order.exceptionRefs[0] ?? null;
         if (sku === null && !reference) throw conflict();
-        const id = old
-          ? (String(old.id) as InternalId)
-          : await insert(c, "erp_report_keys", {
-              public_id: randomUUID(),
-              raw_identity: line.rawKey,
-              sales_item_id: sku,
-              approval_ref: reference,
-            });
-        reportKeys.set(line.rawKey, { id, sku });
+        expectedReportKeys.set(line.rawKey, { sku, reference });
       }
+    const existingReportKeys = await readMany(c, "erp_report_keys", "raw_identity", [
+      ...expectedReportKeys.keys(),
+    ]);
+    for (const row of existingReportKeys) {
+      const key = String(row.raw_identity),
+        expected = expectedReportKeys.get(key);
+      if (!expected || String(row.sales_item_id ?? "") !== String(expected.sku ?? ""))
+        throw conflict();
+      reportKeys.set(key, { id: String(row.id) as InternalId, sku: expected.sku });
+    }
+    const missingReportKeys = [...expectedReportKeys].filter(([key]) => !reportKeys.has(key));
+    await insertRows(
+      c,
+      "erp_report_keys",
+      missingReportKeys.map(([key, { sku, reference }]) => ({
+        public_id: randomUUID(),
+        raw_identity: key,
+        sales_item_id: sku,
+        approval_ref: reference,
+      })),
+    );
+    for (const row of await readMany(
+      c,
+      "erp_report_keys",
+      "raw_identity",
+      missingReportKeys.map(([key]) => key),
+    )) {
+      const key = String(row.raw_identity);
+      reportKeys.set(key, {
+        id: String(row.id) as InternalId,
+        sku: expectedReportKeys.get(key)!.sku,
+      });
+    }
+    if (reportKeys.size !== expectedReportKeys.size) throw conflict();
     let revision = BigInt(control.data_revision);
     const nextRevision = () => {
       revision++;
@@ -686,10 +714,6 @@ export async function publishBatch(
             [...effects]
               .filter(([, q]) => q !== 0n)
               .map(([salesItemId, q]) => ({ salesItemId, qty: formatDecimal(q, 4) })),
-          );
-          await c.execute(
-            "UPDATE stock_movements SET source='import',import_subtype=? WHERE operation_id=?",
-            [sale ? 0 : 1, opId],
           );
           await applyRevenueChange(c, { operationId, oldVersionId: null, newVersionId: version });
           await writeErpAudit(c, {
