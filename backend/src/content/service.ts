@@ -9,6 +9,7 @@ import { writeAudit } from "../audit/repository";
 import { resolveAccountLabels } from "../accounts/repository";
 import { ApiError } from "../http/errors";
 import { assertContentReady } from "./schema";
+import { legacyMovementScope } from "./ledger-owner";
 import {
   customerExtra,
   duplicateKeys,
@@ -524,14 +525,19 @@ export function createContentService(pool: Pool, clock: Clock) {
   async function queryList<T>(
     c: PoolConnection,
     table: string,
-    config: { search: string[]; filter: Record<string, string>; sort: Record<string, string> },
+    config: {
+      search: string[];
+      filter: Record<string, string>;
+      sort: Record<string, string>;
+      scope?: { sql: string; params: never[] };
+    },
     input: ListInput,
     map: (row: RowDataPacket) => T,
   ): Promise<Page<T>> {
     const page = Math.max(1, Math.floor(input.page ?? 1));
     const pageSize = Math.min(500, Math.max(1, Math.floor(input.pageSize ?? 20)));
-    const where: string[] = [];
-    const params: (string | number)[] = [];
+    const where: string[] = config.scope ? [config.scope.sql] : [];
+    const params: (string | number)[] = [...(config.scope?.params ?? [])];
     if (input.search) {
       const term = `%${input.search.replace(/[=%_]/g, (ch) => "=" + ch)}%`;
       where.push(
@@ -1492,7 +1498,12 @@ export function createContentService(pool: Pool, clock: Clock) {
       queryList(
         c,
         "stock_movements",
-        { search: [], filter: { productId: "product_id" }, sort: {} },
+        {
+          search: [],
+          filter: { productId: "product_id" },
+          sort: {},
+          scope: legacyMovementScope(),
+        },
         { page: input.page, pageSize: input.pageSize, filters: { productId: input.productId } },
         stockMovementDto,
       ),
@@ -1504,19 +1515,28 @@ export function createContentService(pool: Pool, clock: Clock) {
     actor: AuthPrincipal,
   ): Promise<{ id: string }> {
     return authorized(actor, "product.delete", async (c) => {
+      const [[product]] = await c.execute<RowDataPacket[]>(
+        "SELECT revision FROM products WHERE id=? FOR UPDATE",
+        [id],
+      );
+      if (!product) throw notFound();
+      if (Number(product.revision) !== revision) throw conflict();
+      const [[movement]] = await c.execute<RowDataPacket[]>(
+        "SELECT id FROM stock_movements WHERE product_id=? LIMIT 1 FOR UPDATE",
+        [id],
+      );
+      if (movement)
+        throw new ApiError(
+          409,
+          "REFERENCE_CONFLICT",
+          "Không thể xóa sản phẩm đã có lịch sử tồn kho",
+        );
       try {
         const [result] = await c.execute<ResultSetHeader>(
           "DELETE FROM products WHERE id=? AND revision=?",
           [id, revision],
         );
-        if (result.affectedRows === 0) {
-          const [[existing]] = await c.execute<RowDataPacket[]>(
-            "SELECT id FROM products WHERE id=?",
-            [id],
-          );
-          if (!existing) throw notFound();
-          throw conflict();
-        }
+        if (result.affectedRows === 0) throw conflict();
       } catch (error) {
         if (isReferenced(error)) throw referenced();
         throw error;

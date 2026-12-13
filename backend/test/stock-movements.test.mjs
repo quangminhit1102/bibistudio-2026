@@ -162,7 +162,7 @@ test("audit failure rolls back both stock change and movement", async (t) => {
   assert.equal((await f.history()).total, 0);
 });
 
-test("history is filtered and paginated newest first, and survives product deletion", async (t) => {
+test("history is filtered and paginated newest first, and prevents referenced product deletion", async (t) => {
   const f = await fixture(t);
   const a = await f.product("Product A");
   const b = await f.product("Product B");
@@ -186,7 +186,9 @@ test("history is filtered and paginated newest first, and survives product delet
     ["Third", "First"],
   );
   assert.equal((await f.history(`?productId=${randomUUID()}`)).total, 0);
-  assert.equal((await f.request(`/products/${a}`, "DELETE", { revision: 3 })).status, 200);
+  const deletion = await f.request(`/products/${a}`, "DELETE", { revision: 3 });
+  assert.equal(deletion.status, 409);
+  assert.equal((await deletion.json()).error.code, "REFERENCE_CONFLICT");
   assert.equal((await f.history(`?productId=${a}`)).total, 2);
   assert.ok(
     (await f.history(`?productId=${a}`)).items.every((item) => item.productName === "Product A"),
