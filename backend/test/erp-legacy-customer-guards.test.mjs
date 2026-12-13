@@ -3,6 +3,29 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { createContentService } from "../dist/content/service.js";
+test("imported provenance protects a customer without dependent ERP rows", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const s = createContentService(f.pool, f.clock),
+    id = f.ids.customer;
+  await f.pool.execute("UPDATE customers SET code_provenance='excel_import' WHERE id=?", [id]);
+  await assert.rejects(s.updateCustomer(id, { vatRate: 0 }, 1, f.actor), { status: 409 });
+  await assert.rejects(
+    s.importCustomers(
+      {
+        dryRun: false,
+        rows: [
+          { row: 1, action: "update", targetId: id, revision: 1, fields: { name: "ERP customer" } },
+        ],
+      },
+      f.actor,
+    ),
+    { status: 400 },
+  );
+  await s.deleteCustomer(id, 1, f.actor);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers WHERE id=?", [id]), "1");
+  assert.equal(await f.scalar("SELECT active FROM customers WHERE id=?", [id]), "0");
+});
 test("a revision change during archival is a conflict, not a successful no-op", async (t) => {
   const f = await createErpFixture(t);
   await f.seed("masters");
