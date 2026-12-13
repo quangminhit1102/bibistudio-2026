@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { setImmediate as yieldTurn } from "node:timers/promises";
 import readXlsxFile from "read-excel-file/node";
+import { zipSync } from "fflate";
 import { inspectArchive } from "./archive";
 import {
   boundedText,
@@ -11,10 +12,22 @@ import {
   invalidFile,
   type Workbook,
 } from "./contracts";
-import { cellCoordinates, OFFICE_NS, readWorksheet, walkXml } from "./xml-cells";
+import {
+  cellCoordinates,
+  normalizeXmlReferences,
+  OFFICE_NS,
+  readWorksheet,
+  walkXml,
+} from "./xml-cells";
 
 type Relationship = { id: string; type: string; target: string; external: boolean };
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+function displayEquivalent(value: string | null): string {
+  return (value ?? "").replace(/_x([0-9a-fA-F]{4})_/g, (_, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  );
+}
 
 function text(bytes: Uint8Array): string {
   const encoding =
@@ -55,26 +68,44 @@ export async function readWorkbook(
     if (!mime || options.contentType !== mime) throw invalidFile();
     checkCancelled(options.signal);
     const chunks: Uint8Array[] = [];
-    let size = 0;
+    let size = 0,
+      pending = Buffer.allocUnsafe(65536),
+      used = 0;
     for await (const chunk of input) {
       checkCancelled(options.signal);
       if (!(chunk instanceof Uint8Array)) throw invalidFile();
+      if (chunk.length === 0) continue;
       size += chunk.length;
       if (size > IMPORT_LIMITS.compressed) throw fileLimit();
-      chunks.push(new Uint8Array(chunk));
+      let offset = 0;
+      while (offset < chunk.length) {
+        const take = Math.min(pending.length - used, chunk.length - offset);
+        pending.set(chunk.subarray(offset, offset + take), used);
+        used += take;
+        offset += take;
+        if (used === pending.length) {
+          chunks.push(pending);
+          pending = Buffer.allocUnsafe(65536);
+          used = 0;
+        }
+      }
     }
+    if (used) chunks.push(pending.subarray(0, used));
     const bytes = Buffer.concat(chunks, size);
     chunks.length = 0;
     const rawParts = await inspectArchive(bytes, options.signal);
+    const parsedParts = new Set<string>();
     const required = (part: string) => {
       const bytes = rawParts.get(part);
       if (!bytes) throw invalidFile();
+      parsedParts.add(part);
       return text(bytes);
     };
     const allRelationships = new Map<string, Relationship[]>(),
       externalRelationships: Workbook["externalRelationships"] = [];
     for (const [part, bytes] of rawParts) {
       if (!part.endsWith(".rels")) continue;
+      parsedParts.add(part);
       if (path.posix.basename(path.posix.dirname(part)) !== "_rels") throw invalidFile();
       const source =
         part === "_rels/.rels"
@@ -93,7 +124,7 @@ export async function readWorkbook(
             !a.Type ||
             !a.Target ||
             ids.has(a.Id) ||
-            (a.TargetMode !== undefined && a.TargetMode !== "External")
+            (a.TargetMode !== undefined && !["External", "Internal"].includes(a.TargetMode))
           )
             throw invalidFile();
           ids.add(a.Id);
@@ -227,7 +258,7 @@ export async function readWorkbook(
       const part = targetPart(workbookPart, rs[0].target),
         raw = rawParts.get(part);
       if (!raw) throw invalidFile();
-      const parsed = readWorksheet(text(raw), sheet.name, strings),
+      const parsed = readWorksheet(required(part), sheet.name, strings),
         partHash = digest(raw);
       sourceRows += parsed.rowCount;
       if (sourceRows > IMPORT_LIMITS.rows) throw fileLimit();
@@ -248,7 +279,24 @@ export async function readWorkbook(
     }
     checkCancelled(options.signal);
     if (sheets.length) {
-      const display = await readXlsxFile(bytes, { trim: false, parseNumber: (value) => value });
+      const projection: Record<string, Uint8Array> = Object.create(null);
+      let changed = false;
+      for (const [part, raw] of rawParts) {
+        projection[part] = raw;
+        if (parsedParts.has(part)) {
+          const original = text(raw),
+            normalized = normalizeXmlReferences(original);
+          if (original !== normalized) {
+            projection[part] = Buffer.from(normalized, "utf8");
+            changed = true;
+          }
+        }
+      }
+      const publicInput = changed ? Buffer.from(zipSync(projection, { level: 6 })) : bytes;
+      const display = await readXlsxFile(publicInput, {
+        trim: false,
+        parseNumber: (value) => value,
+      });
       if (display.length !== sheets.length || display.some((s, i) => s.sheet !== sheets[i].name))
         throw invalidFile();
       for (const cell of cells) {
@@ -257,16 +305,14 @@ export async function readWorkbook(
           value = display[index].data[row - 1]?.[column - 1];
         cell.displayValue =
           value instanceof Date
-            ? Number.isFinite(+value)
-              ? value.toISOString()
-              : null
+            ? undefined
             : value === null || value === undefined
               ? null
               : String(value);
         if (
           ["s", "str", "inlineStr"].includes(cell.type) &&
           cell.value !== null &&
-          cell.displayValue !== cell.value
+          (cell.displayValue ?? "") !== displayEquivalent(cell.value)
         )
           throw invalidFile();
       }

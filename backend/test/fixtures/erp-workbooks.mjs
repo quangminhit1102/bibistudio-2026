@@ -30,6 +30,31 @@ export function makeWorkbook(caseName = "normal") {
   if (caseName === "missing-cache")
     rows = rows.replace("<f>SUM(A2:B2)</f><v>19</v>", "<f>SUM(A2:B2)</f>");
   if (caseName === "huge-shared") shared = `<si><t>${"x".repeat(32769)}</t></si>`;
+  if (caseName === "supplementary") {
+    shared = "<si><t>&#128512; &amp;#128512;</t></si>";
+    rows = rows.replace("  Đặng &amp; Ánh  ", "&#x1F600; &amp;#x1F600;");
+  }
+  if (caseName === "empty-strings") {
+    shared = "<si><t></t></si>";
+    rows = rows
+      .replace("<f>SUM(A2:B2)</f><v>19</v>", "<f>IF(1,&quot;&quot;,&quot;x&quot;)</f><v/>")
+      .replace('<c r="C1">', '<c r="C1" t="str">')
+      .replace("  Đặng &amp; Ánh  ", "");
+  }
+  if (caseName === "escaped-controls")
+    rows = rows.replace("  Đặng &amp; Ánh  ", "A_x000D_B_x005F_x0041_");
+  if (caseName === "combined-limit")
+    rows = rows.replace(
+      '<c r="C1"><f>SUM(A2:B2)</f><v>19</v></c>',
+      `<c r="C1" t="str"><f>SUM(A1:A123456)</f><v>${"a".repeat(32768)}</v></c>`,
+    );
+  if (caseName === "combined-shared") {
+    shared = `<si><t>${"a".repeat(32768)}</t></si>`;
+    rows = rows.replace(
+      '<c r="C1"><f>SUM(A2:B2)</f><v>19</v></c>',
+      '<c r="C1" t="s"><f>SUM(A1:A123456)</f><v>0</v></c>',
+    );
+  }
   if (caseName === "duplicate-cell") rows = rows.replace("</row>", '<c r="A1"><v>1</v></c></row>');
   if (caseName === "row-limit") rows = '<row r="50001"><c r="A50001"><v>1</v></c></row>';
   if (caseName === "sparse-grid")
@@ -65,6 +90,24 @@ export function makeWorkbook(caseName = "normal") {
     parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace(
       "application/vnd.ms-excel.sheet.macroEnabled.main+xml",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+    );
+  }
+  if (caseName === "1904-true")
+    parts["xl/workbook.xml"] = parts["xl/workbook.xml"].replace('date1904="0"', 'date1904="true"');
+  if (caseName === "internal")
+    parts["xl/_rels/workbook.xml.rels"] = parts["xl/_rels/workbook.xml.rels"].replace(
+      'Target="worksheets/sheet1.xml"',
+      'TargetMode="Internal" Target="worksheets/sheet1.xml"',
+    );
+  if (caseName.startsWith("epoch-")) {
+    const flag = caseName.slice(6);
+    parts["xl/workbook.xml"] = parts["xl/workbook.xml"].replace(
+      'date1904="0"',
+      `date1904="${flag}"`,
+    );
+    parts["xl/worksheets/sheet1.xml"] = parts["xl/worksheets/sheet1.xml"].replace(
+      "<v>60</v>",
+      "<v>61</v>",
     );
   }
   if (caseName === "total-rows") {
