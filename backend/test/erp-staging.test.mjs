@@ -32,6 +32,24 @@ function input() {
   };
 }
 const run = (f, i, options) => stageWorkbook(f, f.actor, i, options);
+test("reused lineage cannot carry visible evidence into a newly hidden source file", async (t) => {
+  const f = await createErpFixture(t),
+    i = input();
+  await run(f, i);
+  const next = structuredClone(i);
+  next.workbook.sha256 = "c".repeat(64);
+  next.workbook.cells.find((c) => c.sheet === s.orders && c.address === "E2").value = "0";
+  next.mapped = mapWorkbook(next.workbook, next.approval);
+  assert.deepEqual(next.mapped.issues, []);
+  next.preflight = preflightWorkbook(next.workbook);
+  next.manifest.sourceSha256 = next.workbook.sha256;
+  const previous = new Map(next.manifest.rows.map((r) => [JSON.stringify(r.source), r.businessId]));
+  next.manifest.rows = identityCandidates(next.mapped).map((r) => ({
+    ...r,
+    businessId: r.businessId ?? previous.get(JSON.stringify(r.source)),
+  }));
+  await assert.rejects(run(f, next), { code: "IMPORT_BATCH_CONFLICT" });
+});
 test("staging crash resumes unique cells/tokens and checkpoints without any canonical effects", async (t) => {
   const f = await createErpFixture(t),
     i = input(),
