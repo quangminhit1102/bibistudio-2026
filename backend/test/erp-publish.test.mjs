@@ -139,6 +139,7 @@ test("publication query growth batches operation reads projections and line allo
           assert.equal(
             await f.scalar("SELECT COUNT(*) FROM receipt_line_versions WHERE non_posting=1"),
             "3",
+            JSON.stringify(await f.rows("SELECT non_posting,qty FROM receipt_line_versions")),
           );
           await f.pool.execute("DELETE FROM receipt_line_versions WHERE non_posting=1");
           await assert.rejects(
