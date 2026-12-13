@@ -97,6 +97,7 @@ type Loaded = {
   revision: string;
   generation: string;
   sourceDigest: string;
+  rowStateDigest: string;
   lineageDigest: string;
   publicationId: string | null;
 };
@@ -206,12 +207,13 @@ async function load(
   if (!control) throw fail();
   const records: Stored[] = [],
     cells = new Map<string, RawCell>(),
-    hash = createHash("sha256").update("[");
+    hash = createHash("sha256").update("["),
+    stateHash = createHash("sha256").update("[");
   let last = "0",
     count = 0;
   for (;;) {
     const [rows] = await c.execute<RowDataPacket[]>(
-      "SELECT id,sheet,row_no,column_ref,kind,token_ordinal,business_identity,fingerprint,raw_part_hash,CAST(payload AS CHAR) payload FROM import_rows WHERE batch_id=? AND id>? ORDER BY id LIMIT 200 LOCK IN SHARE MODE",
+      "SELECT id,sheet,row_no,column_ref,kind,token_ordinal,business_identity,fingerprint,raw_part_hash,state,CAST(issues AS CHAR) issues,CAST(payload AS CHAR) payload FROM import_rows WHERE batch_id=? AND id>? ORDER BY id LIMIT 200 LOCK IN SHARE MODE",
       [batch.id, last],
     );
     if (!rows.length) break;
@@ -220,6 +222,11 @@ async function load(
         kind = Number(row.kind),
         r = Number(row.row_no),
         ordinal = Number(row.token_ordinal);
+      const issues = row.issues === null ? null : json(row.issues);
+      if (Number(row.state) !== 0 || (issues !== null && digest(issues) !== digest([])))
+        throw fail();
+      if (count) stateHash.update(",");
+      stateHash.update(canonical([String(row.id), Number(row.state), issues]));
       if (count++) hash.update(",");
       hash.update(
         canonical([
@@ -420,6 +427,7 @@ async function load(
     revision: String(control.data_revision),
     generation: String(control.active_generation_id),
     sourceDigest,
+    rowStateDigest: stateHash.update("]").digest("hex"),
     lineageDigest: lineageHash.digest("hex"),
     publicationId: control.publication_id === null ? null : String(control.publication_id),
   };
@@ -985,6 +993,7 @@ async function assess(c: PoolConnection, l: Loaded) {
       original.batchId !== l.batch.file_version_id ||
       original.manifestHash !== l.batch.manifest_sha256 ||
       original.sourceDigest !== l.sourceDigest ||
+      original.rowStateDigest !== l.rowStateDigest ||
       original.approvalHash !== digest(l.approval) ||
       original.result?.ok !== true
     )
@@ -1255,6 +1264,7 @@ function evidence(l: Loaded, computed: Assessment) {
     approvalHash: digest(l.approval),
     preflightHash: digest(l.preflight),
     sourceDigest: l.sourceDigest,
+    rowStateDigest: l.rowStateDigest,
     lineageDigest: l.lineageDigest,
     dataRevision: l.revision,
     ...computed,

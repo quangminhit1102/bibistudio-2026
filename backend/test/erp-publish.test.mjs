@@ -317,6 +317,33 @@ for (const scenario of [false, true, "reordered"])
       backupReceiptHash: backup.receiptHash,
       reconcileReceiptHash: reconciliation.receiptHash,
     };
+    await t.test(
+      "unresolved state or issues on a staged line blocks all canonical writes",
+      async () => {
+        const row = (
+          await f.rows(
+            "SELECT id FROM import_rows WHERE kind=5 AND batch_id=(SELECT id FROM import_batches WHERE file_version_id=?) ORDER BY id LIMIT 1",
+            [batch.batchId],
+          )
+        )[0];
+        for (const sql of ["state=2", "issues=JSON_ARRAY('UNRESOLVED')"]) {
+          await f.pool.execute(`UPDATE import_rows SET ${sql} WHERE id=?`, [row.id]);
+          try {
+            await observePublication(
+              f,
+              async (query) => {
+                if (query.startsWith("INSERT INTO sales_items"))
+                  throw Error("Unresolved staging reached canonical inserts");
+              },
+              () => assert.rejects(publishBatch(f, f.actor, input), { status: 409 }),
+            );
+            assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "0");
+          } finally {
+            await f.pool.execute("UPDATE import_rows SET state=0,issues=NULL WHERE id=?", [row.id]);
+          }
+        }
+      },
+    );
     for (const phase of ["reconciliation", "commit"])
       await t.test(`backup expires during ${phase} and cannot reach canonical commit`, async () => {
         const now = f.clock.now();

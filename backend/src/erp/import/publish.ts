@@ -177,10 +177,18 @@ export async function publishBatch(
     if (!run || !backup) throw conflict();
     backupWindow = { created: +sqlDate(backup.created_at), expires: +sqlDate(backup.expires_at) };
     const [rows] = await c.execute<RowDataPacket[]>(
-        "SELECT kind,business_identity,fingerprint,payload FROM import_rows WHERE batch_id=? AND kind<7 ORDER BY id",
+        "SELECT kind,business_identity,fingerprint,payload,state,CAST(issues AS CHAR) issues FROM import_rows WHERE batch_id=? AND kind<7 ORDER BY id FOR UPDATE",
         [batch.id],
       ),
       data: Data = { customers: [], skus: [], prices: [], orders: [], receipts: [] };
+    if (
+      rows.some(
+        (row) =>
+          Number(row.state) !== 0 ||
+          (row.issues !== null && digest(JSON.parse(row.issues)) !== digest([])),
+      )
+    )
+      throw conflict();
     const stored = rows.map((row) => ({
         kind: Number(row.kind),
         identity: String(row.business_identity),
