@@ -48,7 +48,7 @@ async function observePublication(f, observe, work) {
   }
 }
 
-function source({ negative = false } = {}) {
+function source({ negative = false, reservedCode = null } = {}) {
   const S = {
       customers: "Khách Hàng",
       skus: "SP",
@@ -78,7 +78,13 @@ function source({ negative = false } = {}) {
     put(S.customers, col + "2", v);
   for (const [col, v] of Object.entries({ A: "1", B: "Product", C: "00123", D: "cái", E: "2" }))
     put(S.skus, col + "2", v, col === "E" ? "n" : "inlineStr");
-  for (const [col, v] of Object.entries({ A: "2", B: "Reset product", C: "R", D: "cái", E: "4" }))
+  for (const [col, v] of Object.entries({
+    A: "2",
+    B: "Reset product",
+    C: reservedCode ?? "R",
+    D: "cái",
+    E: "4",
+  }))
     put(S.skus, col + "3", v, col === "E" ? "n" : "inlineStr");
   put(S.skus, "G1", "Customer");
   put(S.skus, "G2", "3", "n");
@@ -160,7 +166,13 @@ function source({ negative = false } = {}) {
       put(S.orders, col + row, v, ["I", "J"].includes(col) ? "n" : "inlineStr");
   for (const [col, v] of Object.entries({ B: "00123", C: "Product", E: "5", F: "3", G: "2" }))
     put(S.stock, col + "4", v, ["E", "F", "G"].includes(col) ? "n" : "inlineStr");
-  for (const [col, v] of Object.entries({ B: "R", C: "Reset product", E: "0", F: "0", G: "0" }))
+  for (const [col, v] of Object.entries({
+    B: reservedCode ?? "R",
+    C: "Reset product",
+    E: "0",
+    F: "0",
+    G: "0",
+  }))
     put(S.stock, col + "5", v, ["E", "F", "G"].includes(col) ? "n" : "inlineStr");
   approval.customerRows[S.customers + "!2"] = randomUUID();
   approval.customerRows[S.skus + "!1:7"] = approval.customerRows[S.customers + "!2"];
@@ -207,11 +219,13 @@ function source({ negative = false } = {}) {
   };
 }
 
-for (const scenario of [false, true, "reordered"])
+for (const scenario of [false, true, "reordered", "reserved-a11", "reserved-8938565196437"])
   test(`publish rollback exposes zero canonical rows and retry commits once using real verified native backup; negative chronology=${scenario}`, async (t) => {
-    const negative = scenario === true;
+    const negative = scenario === true,
+      reservedCode =
+        typeof scenario === "string" && scenario.startsWith("reserved-") ? scenario.slice(9) : null;
     const f = await createErpFixture(t),
-      i = source({ negative });
+      i = source({ negative, reservedCode });
     const reorder = async () => {
       if (scenario === "reordered") {
         await stageWorkbook(f, f.actor, i);
@@ -317,6 +331,21 @@ for (const scenario of [false, true, "reordered"])
       backupReceiptHash: backup.receiptHash,
       reconcileReceiptHash: reconciliation.receiptHash,
     };
+    if (reservedCode) {
+      await observePublication(
+        f,
+        async (sql) => {
+          if (
+            sql.startsWith("UPDATE customers SET code=") ||
+            sql.startsWith("INSERT INTO sales_items")
+          )
+            throw Error("Reserved master reached canonical writes");
+        },
+        () => assert.rejects(publishBatch(f, f.actor, input), { status: 409 }),
+      );
+      assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "0");
+      return;
+    }
     await t.test(
       "unresolved state or issues on a staged line blocks all canonical writes",
       async () => {

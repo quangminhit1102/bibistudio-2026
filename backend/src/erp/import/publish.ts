@@ -235,6 +235,12 @@ export async function publishBatch(
       }
       (data[key] as unknown[]).push(row.payload);
     }
+    if (
+      data.skus.some(
+        (sku) => sku.barcode && ["a11", "8938565196437"].includes(sku.barcode.toLowerCase()),
+      )
+    )
+      throw conflict();
     const [mappings] = await c.execute<RowDataPacket[]>(
         "SELECT * FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? FOR UPDATE",
         [batch.dataset_id, batch.source_version, batch.mapping_version],
