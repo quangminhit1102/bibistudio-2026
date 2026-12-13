@@ -10,6 +10,25 @@ import { captureExport, readExportChunk } from "../dist/erp/read/export.js";
 import { withErpWrite } from "../dist/erp/transaction.js";
 import { applyTransition, transitionPayloadHash } from "../dist/erp/transitions.js";
 const range = { from: "2026-01-01", to: "2027-01-01" };
+test("product months return public report-key IDs even without a stock SKU", async (t) => {
+  const f = await createErpFixture(t),
+    key = randomUUID(),
+    internal = "18446744073709551614";
+  await f.pool.execute(
+    "INSERT INTO erp_report_keys(id,public_id,raw_identity) VALUES(?,?,'report only')",
+    [internal, key],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_product_month(generation_id,report_key_id,month_start,line_subtotal,qty,order_count,data_revision) VALUES(1,?,'2026-01-01','1234567890123456.12345678','25.1234',1,0)",
+    [internal],
+  );
+  const rows = await withErpRead(f, f.actor, f.config.jwtSecret, (c) =>
+    readMonthly(c, { basis: "product", ...range }),
+  );
+  assert.deepEqual(rows, [
+    { key, month: "2026-01-01", amount: "1234567890123456.12345678", qty: "25.1234" },
+  ]);
+});
 test("search is exact, normalized, literal and bounded; read grants are current", async (t) => {
   const f = await createErpFixture(t);
   await f.seed("masters");
