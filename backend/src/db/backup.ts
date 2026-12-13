@@ -1,13 +1,13 @@
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, realpath, chmod, writeFile, unlink, stat } from "node:fs/promises";
+import { mkdir, realpath, chmod, writeFile, unlink, stat, rename } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { DbConfig } from "../config";
-import { normalizeInheritedColumnCollations } from "./ddl";
+import { omitInheritedColumnCollations } from "./ddl";
 
 export interface ToolFiles {
   inputFile?: string;
@@ -90,30 +90,47 @@ async function digest(file: string): Promise<string> {
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest("hex");
 }
-async function dumpDigest(file: string): Promise<string> {
-  const hash = createHash("sha256");
-  let pending = "",
-    ddl = "";
-  const line = (value: string) => {
-    if (ddl || /^CREATE TABLE `/.test(value)) {
-      ddl += value;
-      if (/^\) ENGINE=/.test(value)) {
-        hash.update(normalizeInheritedColumnCollations(ddl));
-        ddl = "";
+async function* normalizedDump(file: string) {
+  let pending: Buffer = Buffer.alloc(0);
+  let ddl: Buffer[] = [];
+  const line = (value: Buffer): Buffer | undefined => {
+    if (ddl.length || value.subarray(0, 14).toString("ascii").startsWith("CREATE TABLE `")) {
+      ddl.push(value);
+      if (value.subarray(0, 9).toString("ascii") === ") ENGINE=") {
+        const sql = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(ddl));
+        ddl = [];
+        return Buffer.from(omitInheritedColumnCollations(sql));
       }
-    } else hash.update(value);
+    } else return value;
   };
-  for await (const chunk of createReadStream(file, { encoding: "utf8" })) {
-    pending += chunk;
+  for await (const chunk of createReadStream(file)) {
+    pending = Buffer.concat([pending, chunk]);
     let end: number;
-    while ((end = pending.indexOf("\n")) !== -1) {
-      line(pending.slice(0, end + 1));
-      pending = pending.slice(end + 1);
+    while ((end = pending.indexOf(10)) !== -1) {
+      const output = line(pending.subarray(0, end + 1));
+      if (output) yield output;
+      pending = pending.subarray(end + 1);
     }
   }
-  if (pending) line(pending);
-  if (ddl) hash.update(ddl);
-  return hash.digest("hex");
+  if (pending.length) {
+    const output = line(pending);
+    if (output) yield output;
+  }
+  if (ddl.length) throw new Error("Incomplete dump table definition");
+}
+async function normalizeDumpFile(file: string) {
+  const temporary = `${file}.${randomUUID()}.normalized`;
+  try {
+    await pipeline(
+      normalizedDump(file),
+      createWriteStream(temporary, { flags: "wx", mode: 0o600, flush: true }),
+    );
+    await rename(temporary, file);
+  } finally {
+    await unlink(temporary).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+  }
 }
 async function tableNames(connection: PoolConnection, database: string): Promise<string[]> {
   const [rows] = await connection.execute<RowDataPacket[]>(
@@ -240,8 +257,8 @@ export async function createVerifiedBackup(options: {
           throw new Error("Measured database tool path required");
         return runNativeTool(binary, args, files);
       });
-    const dump = (name: string, outputFile: string) =>
-      run(
+    const dump = async (name: string, outputFile: string) => {
+      await run(
         "dump",
         [
           `--defaults-file=${credentials}`,
@@ -261,6 +278,8 @@ export async function createVerifiedBackup(options: {
         ],
         { outputFile, maxBytes },
       );
+      if (options.flavor === "mysql") await normalizeDumpFile(outputFile);
+    };
     await dump(database.database, backup);
     const sha256 = await digest(backup);
     restoreStarted = true;
@@ -272,7 +291,7 @@ export async function createVerifiedBackup(options: {
       throw new Error("Restored database table set mismatch");
     await options.verifyRestored?.(connection, verifyDatabase);
     await dump(verifyDatabase, verification);
-    if ((await dumpDigest(verification)) !== (await dumpDigest(backup)))
+    if ((await digest(verification)) !== sha256)
       throw new Error("Restored database checksum verification failed");
     return {
       path: backup,
