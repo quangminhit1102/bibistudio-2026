@@ -125,6 +125,7 @@ function prepare(input: Input) {
       ...entry,
       source: { ...entry.source },
       businessId: id,
+      ...(entry.kind === "order" ? { hidden: Boolean(entry.hidden) } : {}),
     } as IdentityManifest["rows"][number]);
   }
   const sheetHashes = new Map<string, string>(),

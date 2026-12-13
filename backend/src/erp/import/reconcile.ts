@@ -194,6 +194,7 @@ async function load(
       ...row,
       businessId: row.businessId?.toLowerCase() ?? null,
       source: { ...row.source },
+      ...(row.kind === "order" ? { hidden: Boolean(row.hidden) } : {}),
     }));
     const normalized = {
       ...manifest,

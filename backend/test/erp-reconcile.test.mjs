@@ -40,6 +40,19 @@ for (const section of ["customer", "product"])
       status: 409,
     });
   });
+test("omitted visible-order hidden flags reconcile with the canonical staged manifest", async (t) => {
+  const f = await createErpFixture(t),
+    i = sourceFixture();
+  for (const row of i.manifest.rows)
+    if (row.kind === "order" && row.hidden === false) delete row.hidden;
+  const b = await stageWorkbook(f, f.actor, i);
+  const r = await reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest });
+  assert.equal(r.ok, true);
+  assert.equal(
+    (await verifyReconcileReceipt(f, f.actor, b.batchId, r.receiptHash)).receiptHash,
+    r.receiptHash,
+  );
+});
 test("reconciliation rejects mapped Website customers without overwriting their fields", async (t) => {
   const f = await createErpFixture(t),
     i = sourceFixture();
