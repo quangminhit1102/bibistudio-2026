@@ -79,6 +79,7 @@ function sourceFixture({
   overridePrice,
   unmatchedAlias = false,
   spacedAlias = false,
+  invalidStockBarcode = false,
 } = {}) {
   const cells = [],
     skus = new Map(),
@@ -93,7 +94,7 @@ function sourceFixture({
     skuAliases: {},
     exceptions: {},
   };
-  const put = (sheet, row, column, value, type = "inlineStr") => {
+  const put = (sheet, row, column, value, type = "inlineStr", numberFormat) => {
     let letters = "";
     for (let c = column; c; c = Math.floor((c - 1) / 26))
       letters = String.fromCharCode(65 + ((c - 1) % 26)) + letters;
@@ -102,6 +103,7 @@ function sourceFixture({
       address: letters + row,
       type,
       value,
+      ...(numberFormat ? { numberFormat } : {}),
       formula: null,
       rawPartHash: "a".repeat(64),
     });
@@ -117,7 +119,7 @@ function sourceFixture({
     const id = randomUUID();
     skus.set(i, id);
     approval.businessRows[`SP!${i + 1}`] = id;
-    ["1", "SKU" + i, "K" + i, "cái", "1000"].forEach((v, c) =>
+    ["1", "SKU" + i, invalidStockBarcode && i === 25 ? "" : "K" + i, "cái", "1000"].forEach((v, c) =>
       put(S.skus, i + 1, c + 1, v, c === 4 ? "n" : "inlineStr"),
     );
   }
@@ -179,7 +181,8 @@ function sourceFixture({
     approval.businessRows[`${S.receipts}!${r}`] = randomUUID();
     approval.businessRows[`${S.receipts}!${r}:6`] = randomUUID();
     const sold = hidden && sku === 4 ? "0" : qty;
-    put(S.stock, r, 2, "K" + sku);
+    if (invalidStockBarcode && sku === 25) put(S.stock, r, 2, ...invalidStockBarcode);
+    else put(S.stock, r, 2, "K" + sku);
     put(S.stock, r, 3, "SKU" + sku);
     put(S.stock, r, 5, qty, "n");
     put(S.stock, r, 6, sold, "n");
@@ -895,6 +898,14 @@ test("approved aliases preserve exact raw product keys including spaces", async 
   assert.equal(r.ok, true);
   assert.ok(r.comparisons.products.some((c) => c.key === " AliasA :qty" && c.actual === "1"));
 });
+for (const invalidStockBarcode of [["#REF!", "e"], ["123.5", "n", "00000"]]) {
+  test(`invalid stock barcode ${invalidStockBarcode[0]} cannot match a SKU with no barcode`, async (t) => {
+    const { run } = await staged(t, { invalidStockBarcode }),
+      r = await run();
+    assert.equal(r.ok, false);
+    assert.ok(r.pending.includes("STOCK_IDENTITY:28"));
+  });
+}
 test("formatted numeric stock barcodes match their displayed SP barcodes", async (t) => {
   const f = await createErpFixture(t),
     i = sourceFixture();

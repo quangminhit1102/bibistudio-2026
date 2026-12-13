@@ -827,8 +827,16 @@ function compute(l: Loaded) {
   const stockMismatches: BusinessId[] = [],
     seenStock = new Set<string>();
   for (let row = 4; text(SHEETS.stock, row, "C"); row++) {
+    const barcode = get(SHEETS.stock, row, "B"),
+      code = legacyBarcode(barcode);
+    if (
+      code === null &&
+      !((barcode?.type !== "e" && !barcode?.value) || /^#?n\/a$/i.test(barcode?.value ?? ""))
+    ) {
+      pending.add(`STOCK_IDENTITY:${row}`);
+      continue;
+    }
     const name = text(SHEETS.stock, row, "C"),
-      code = legacyBarcode(get(SHEETS.stock, row, "B")) ?? "",
       candidates = [...skuById].filter(
         ([, sku]) => sku.name.trim() === name && (code ? sku.barcode === code : !sku.barcode),
       );
