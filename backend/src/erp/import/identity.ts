@@ -141,12 +141,24 @@ export function mappedRecords(
   for (const sku of mapped.skus) add("sku", sku);
   for (const price of mapped.prices) add("price", price);
   for (const order of mapped.orders) {
-    add("order", order);
+    const { lines, ...header } = order;
+    add("order", {
+      ...header,
+      lineDigests: lines.map((line) =>
+        mappedFingerprint({ ...line, parentBusinessId: order.businessId }),
+      ),
+    });
     for (const line of order.lines)
       add("order_line", { ...line, parentBusinessId: order.businessId });
   }
   for (const receipt of mapped.receipts) {
-    add("receipt", receipt);
+    const { lines, ...header } = receipt;
+    add("receipt", {
+      ...header,
+      lineDigests: lines.map((line) =>
+        mappedFingerprint({ ...line, parentBusinessId: receipt.businessId }),
+      ),
+    });
     for (const line of receipt.lines)
       add("receipt_line", { ...line, parentBusinessId: receipt.businessId });
   }

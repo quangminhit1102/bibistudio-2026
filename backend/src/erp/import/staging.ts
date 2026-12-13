@@ -184,7 +184,7 @@ function prepare(input: Input) {
   const payloadHash = createHash("sha256").update("[");
   for (const [index, row] of rows.entries()) {
     if (index) payloadHash.update(",");
-    payloadHash.update(canonical([...row.values, JSON.stringify(row.payload)]));
+    payloadHash.update(canonical([...row.values, row.payload]));
   }
   payloadHash.update("]");
   const normalized = {
@@ -197,6 +197,7 @@ function prepare(input: Input) {
     manifestHash: digest(normalized),
     preflight: JSON.stringify(preflight),
     approval: JSON.stringify({
+      payloadDigestVersion: "staged-json-v3",
       payloadHash: payloadHash.digest("hex"),
       mappingProvenance: mapped.provenance,
       mappingApprovalHash: digest(approval),
