@@ -61,7 +61,12 @@ async function fixture(t, { legacy = true } = {}) {
     );
     f.clock.advance(1000);
   }
+  await f.pool.query("DELETE FROM role_permissions WHERE role_id='system-user'");
   await f.pool.query("INSERT INTO role_permissions VALUES ('system-user','product.view')");
+  const [grants] = await f.pool.query(
+    "SELECT permission_id FROM role_permissions WHERE role_id='system-user'",
+  );
+  assert.deepEqual(grants.map((grant) => grant.permission_id), ["product.view"]);
   const viewer = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
   const history = async (query = "") => {
     const response = await request(
