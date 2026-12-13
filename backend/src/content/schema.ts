@@ -3,6 +3,7 @@ import { lstat, readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../http/errors";
+import { normalizeInheritedColumnCollations } from "../db/ddl";
 import {
   readContentCapability,
   validateContentCapability,
@@ -374,11 +375,16 @@ async function fingerprint(
   c: Connection,
   target: string,
   tables: Set<string>,
+  normalize = true,
 ): Promise<string | null> {
   if (!tables.has(target)) return null;
   const [[ddl]] = await c.query<RowDataPacket[]>(`SHOW CREATE TABLE \`${target}\``);
+  const raw = String(ddl["Create Table"]);
   return digest(
-    String(ddl["Create Table"]).replace(/(\n\) ENGINE=\w+) AUTO_INCREMENT=\d+(?=\s|$)/, "$1"),
+    (normalize ? normalizeInheritedColumnCollations(raw) : raw).replace(
+      /(\n\) ENGINE=\w+) AUTO_INCREMENT=\d+(?=\s|$)/,
+      "$1",
+    ),
   );
 }
 
@@ -407,7 +413,11 @@ async function verify(
   )
     throw new Error("Dirty content step count");
   for (const target of asset.verifyTargets) {
-    if (!hashes[target] || (await fingerprint(c, target, tables)) !== hashes[target])
+    if (
+      !hashes[target] ||
+      ((await fingerprint(c, target, tables)) !== hashes[target] &&
+        (await fingerprint(c, target, tables, false)) !== hashes[target])
+    )
       throw new Error("Dirty content DDL drift");
   }
 }

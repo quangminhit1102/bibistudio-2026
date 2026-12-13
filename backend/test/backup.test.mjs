@@ -49,6 +49,28 @@ test("paired profile backup accepts exact string lock success and releases on fa
 });
 
 test("verified database backup accepts string lock success and releases on failed dump", async (t) => {
+  const { normalizeInheritedColumnCollations } = await import("../dist/db/ddl.js");
+  const ddl =
+    "CREATE TABLE `fixture` (\n  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,\n  `override` text CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,\n  `kind` enum('one','two') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+  const normalized = normalizeInheritedColumnCollations(ddl);
+  assert.equal(
+    normalized,
+    ddl
+      .replace("varchar(100) CHARACTER SET utf8mb4", "varchar(100)")
+      .replace("enum('one','two') CHARACTER SET utf8mb4", "enum('one','two')"),
+  );
+  assert.equal(normalizeInheritedColumnCollations(normalized), normalized);
+  const data = "INSERT INTO fixture VALUES ('CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');";
+  assert.equal(normalizeInheritedColumnCollations(data), data);
+  const otherDefault = ddl.replace(
+    "DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
+  );
+  assert.ok(
+    normalizeInheritedColumnCollations(otherDefault).includes(
+      "`name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+    ),
+  );
   const { createVerifiedBackup } = await import("../dist/db/backup.js");
   const directory = await mkdtemp(join(tmpdir(), "string-backup-lock-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -389,8 +411,13 @@ test("first deployment backs up and restore-verifies a completely empty applicat
   assert.equal((await source.pool.query("SHOW TABLES"))[0].length, 0);
   assert.equal((await verifier.pool.query("SHOW TABLES"))[0].length, 0);
 });
-test("real native MariaDB backup restores into an empty isolated DB and preserves newer source writes/revocations", async (t) => {
+test("real native backup restores inherited collations and preserves overrides data and newer source writes/revocations", async (t) => {
   const f = await createAuthFixture(t);
+  await f.pool.query(
+    "CREATE TABLE backup_collations(id INT PRIMARY KEY, inherited VARCHAR(100), explicit_override VARCHAR(100) COLLATE utf8mb4_bin, note VARCHAR(255)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+  );
+  const note = "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci — Tiếng Việt";
+  await f.pool.execute("INSERT INTO backup_collations VALUES(1,'Giấy','Đỏ',?)", [note]);
   const verify = await createDatabaseFixture(t);
   const directory = await mkdtemp(join(tmpdir(), "bibi-backup-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -403,7 +430,27 @@ test("real native MariaDB backup restores into an empty isolated DB and preserve
     verifyDatabase: verify.config.database,
     directory,
     releaseId: "a".repeat(40) + "-123",
-    flavor: "mariadb",
+    flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
+    verifyRestored: async (connection, database) => {
+      const [rows] = await connection.query(
+        `SELECT inherited,explicit_override,note FROM \`${database}\`.backup_collations`,
+      );
+      assert.deepEqual(
+        rows.map((row) => ({ ...row })),
+        [{ inherited: "Giấy", explicit_override: "Đỏ", note }],
+      );
+      const [columns] = await connection.execute(
+        "SELECT COLUMN_NAME name,COLLATION_NAME collation_name FROM information_schema.columns WHERE table_schema=? AND table_name='backup_collations' AND COLUMN_NAME IN ('inherited','explicit_override') ORDER BY COLUMN_NAME",
+        [database],
+      );
+      assert.deepEqual(
+        columns.map((row) => ({ ...row })),
+        [
+          { name: "explicit_override", collation_name: "utf8mb4_bin" },
+          { name: "inherited", collation_name: "utf8mb4_unicode_ci" },
+        ],
+      );
+    },
     runTool: async (kind, args, io) => {
       await bridge(kind, args, io, runNativeTool);
       if (kind === "dump" && args.at(-1) === f.dbConfig.database && !changed) {
