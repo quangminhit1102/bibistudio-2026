@@ -20,6 +20,96 @@ const update = (f, price, generation, sku = f.ids.sku) =>
     setPrice(c, { customerId: f.ids.customer, salesItemId: sku }, price, generation),
   );
 
+function contendedUpdates(f, prices, generation) {
+  let arrived = 0;
+  let release;
+  const ready = new Promise((resolve) => {
+    release = resolve;
+  });
+  return Promise.allSettled(
+    prices.map((price) =>
+      withTransaction(f.pool, async (c) => {
+        const execute = c.execute.bind(c);
+        c.execute = async (sql, ...args) => {
+          if (/^(INSERT INTO|UPDATE) price_cells/.test(sql)) {
+            if (++arrived === prices.length) release();
+            await ready;
+          }
+          return execute(sql, ...args);
+        };
+        try {
+          return {
+            price,
+            generation: await setPrice(
+              c,
+              { customerId: f.ids.customer, salesItemId: f.ids.sku },
+              price,
+              generation,
+            ),
+          };
+        } finally {
+          c.execute = execute;
+        }
+      }),
+    ),
+  );
+}
+
+test("deleted active customer cannot quote or mutate prices", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  await f.pool.execute("UPDATE customers SET deleted_at=NOW(3) WHERE id=?", [f.ids.customer]);
+  await assert.rejects(quote(f), { status: 404 });
+  await assert.rejects(update(f, "4", 0), { status: 404 });
+  for (const table of ["price_cells", "customer_prices", "customer_price_versions"])
+    assert.equal(await f.scalar(`SELECT COUNT(*) FROM ${table}`), "0");
+});
+
+test("READ COMMITTED master locks prevent deactivation between validation and CAS", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  await update(f, "2", 0);
+  await withConnection(f, async (c) => {
+    await c.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+    await c.beginTransaction();
+    let reached;
+    let resume;
+    const atCas = new Promise((resolve) => {
+      reached = resolve;
+    });
+    const proceed = new Promise((resolve) => {
+      resume = resolve;
+    });
+    const execute = c.execute.bind(c);
+    c.execute = async (sql, ...args) => {
+      if (sql.startsWith("UPDATE price_cells")) {
+        reached();
+        await proceed;
+      }
+      return execute(sql, ...args);
+    };
+    const writing = setPrice(c, { customerId: f.ids.customer, salesItemId: "1" }, "4", 1);
+    try {
+      await atCas;
+      await withConnection(f, async (other) => {
+        await other.query("SET SESSION innodb_lock_wait_timeout=1");
+        await assert.rejects(other.execute("UPDATE sales_items SET active=0 WHERE id=1"), {
+          code: "ER_LOCK_WAIT_TIMEOUT",
+        });
+      });
+    } finally {
+      resume();
+      await writing;
+      await c.rollback();
+      c.execute = execute;
+    }
+  });
+  assert.equal((await quote(f))[0].cellGeneration, 1);
+  await f.pool.execute("UPDATE sales_items SET active=0 WHERE id=1");
+  await assert.rejects(update(f, "4", 1), { status: 404 });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customer_price_versions"), "1");
+});
+
 test("reset keeps durable generation and absent-cell CAS", async (t) => {
   const f = await createErpFixture(t);
   await f.seed("masters");
@@ -92,7 +182,7 @@ test("reset keeps durable generation and absent-cell CAS", async (t) => {
 test("concurrent absent-cell initialization has exactly one winner", async (t) => {
   const f = await createErpFixture(t);
   await f.seed("masters");
-  const results = await Promise.allSettled([update(f, "2", 0), update(f, "3", 0)]);
+  const results = await contendedUpdates(f, ["2", "3"], 0);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   assert.equal(results.find((r) => r.status === "rejected").reason.status, 409);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM customer_price_versions"), "1");
@@ -105,9 +195,7 @@ test("reset/write race preserves a durable generation and rejects stale attempts
   const f = await createErpFixture(t);
   await f.seed("masters");
   await update(f, "2", 0);
-  const results = await Promise.allSettled(
-    [null, "4"].map(async (price) => ({ price, generation: await update(f, price, 1) })),
-  );
+  const results = await contendedUpdates(f, [null, "4"], 1);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   assert.equal(results.find((r) => r.status === "rejected").reason.status, 409);
   const winner = results.find((r) => r.status === "fulfilled").value;
