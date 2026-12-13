@@ -1,0 +1,592 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import type { AuthPrincipal } from "../auth/service";
+import { lockAuthorizedUsers } from "../authorization/transaction";
+import { hasPermission } from "../authorization/permissions";
+import { ApiError } from "../http/errors";
+import type { BusinessId, Decimal, Effect, EngineContext, InternalId } from "./contracts";
+import {
+  calculateMoney,
+  formatDecimal,
+  multiplyDecimal,
+  parseDecimal,
+  QUANTITY_PRICE,
+  LINE_AMOUNT,
+} from "./decimal";
+import { findOperation, commitOperation } from "./operations";
+import { writeErpAudit } from "./audit";
+import { requireErpTransaction, withErpWrite } from "./transaction";
+import { applyStockDelta } from "./stock";
+import { resolvePrices, type ResolvedPrice } from "./pricing";
+
+type BaseRequest = {
+  key: string;
+  documentId: BusinessId;
+  expectedRevision: number;
+  payloadHash: string;
+  reason: string;
+};
+export type OperationRequest = BaseRequest &
+  (
+    | { kind: "sale"; action: "confirm" | "edit" | "hide" | "unhide" | "void" }
+    | { kind: "receipt"; action: "receipt_confirm" | "receipt_void" }
+    | { kind: "adjustment"; action: "adjust" | "void" }
+  );
+type Line = {
+  salesItemId: InternalId;
+  qty: Decimal;
+  unitPrice: Decimal;
+  stockPolicy: "mapped";
+  reportKeyId: InternalId;
+};
+type AdjustmentLine = { salesItemId: InternalId; delta: Decimal };
+export type NextDocument = {
+  customerId: BusinessId | null;
+  occurredAt: string;
+  visible: boolean;
+  status: "draft" | "confirmed" | "void";
+  lines: (Line | AdjustmentLine)[];
+};
+export type TransitionResult = {
+  operationId: BusinessId;
+  revision: number;
+  movements: Effect[];
+  dataRevision: InternalId;
+  replayed: boolean;
+};
+const invalid = () =>
+  new ApiError(400, "INVALID_TRANSITION", "Nội dung chuyển trạng thái không hợp lệ");
+const conflict = () =>
+  new ApiError(409, "REVISION_CONFLICT", "Phiếu đã thay đổi hoặc trạng thái không hợp lệ");
+const missing = () =>
+  new ApiError(404, "MASTER_NOT_FOUND", "Không tìm thấy khách hàng, SKU hoặc khóa báo cáo");
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const configs = {
+  sale: {
+    header: "sales_orders",
+    version: "sales_order_versions",
+    line: "sales_line_versions",
+    doc: "order_id",
+    parent: "order_version_id",
+    from: "from_order_version_id",
+    to: "to_order_version_id",
+    type: 0,
+    prefix: "PGH",
+  },
+  receipt: {
+    header: "stock_receipts",
+    version: "receipt_versions",
+    line: "receipt_line_versions",
+    doc: "receipt_id",
+    parent: "version_id",
+    from: "from_receipt_version_id",
+    to: "to_receipt_version_id",
+    type: 1,
+    prefix: "PNK",
+  },
+  adjustment: {
+    header: "stock_adjustments",
+    version: "adjustment_versions",
+    line: "adjustment_line_versions",
+    doc: "adjustment_id",
+    parent: "version_id",
+    from: "from_adjustment_version_id",
+    to: "to_adjustment_version_id",
+    type: 2,
+    prefix: "DC",
+  },
+} as const;
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => [k, canonical(v)]),
+    );
+  return value;
+}
+export function transitionPayloadHash(
+  request: Omit<OperationRequest, "payloadHash">,
+  next: NextDocument,
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify(
+        canonical({
+          kind: request.kind,
+          action: request.action,
+          documentId: request.documentId,
+          expectedRevision: request.expectedRevision,
+          reason: request.reason,
+          next,
+        }),
+      ),
+    )
+    .digest("hex");
+}
+function internal(value: unknown): asserts value is InternalId {
+  if (
+    typeof value !== "string" ||
+    !/^[1-9]\d{0,19}$/.test(value) ||
+    BigInt(value) > 18446744073709551615n
+  )
+    throw invalid();
+}
+async function insert(
+  c: PoolConnection,
+  table: string,
+  data: Record<string, unknown>,
+): Promise<InternalId> {
+  const keys = Object.keys(data);
+  const json = new Set([
+    "customer_snapshot",
+    "field_provenance",
+    "company_header",
+    "quote_snapshot",
+  ]);
+  await c.execute(
+    `INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map(() => "?").join(",")})`,
+    keys.map((k) => {
+      const value = data[k];
+      if (value !== null && json.has(k) && typeof value === "object") return JSON.stringify(value);
+      if (
+        value === null ||
+        typeof value === "string" ||
+        typeof value === "number" ||
+        typeof value === "boolean" ||
+        value instanceof Date
+      )
+        return value;
+      throw invalid();
+    }),
+  );
+  const [[row]] = await c.query<RowDataPacket[]>("SELECT CAST(LAST_INSERT_ID() AS CHAR) id");
+  return row.id as InternalId;
+}
+async function code(c: PoolConnection, kind: keyof typeof configs, date: Date): Promise<string> {
+  const t = configs[kind];
+  const period = new Date(+date + 7 * 3600000).toISOString().slice(0, 7).replace("-", "");
+  await c.execute(
+    "INSERT IGNORE INTO erp_sequences(document_type,period,next_value) VALUES(?,?,1)",
+    [t.type, period],
+  );
+  const [[row]] = await c.execute<RowDataPacket[]>(
+    "SELECT CAST(next_value AS CHAR) n FROM erp_sequences WHERE document_type=? AND period=? FOR UPDATE",
+    [t.type, period],
+  );
+  const value = BigInt(row.n);
+  if (value >= 18446744073709551615n) throw invalid();
+  await c.execute("UPDATE erp_sequences SET next_value=? WHERE document_type=? AND period=?", [
+    String(value + 1n),
+    t.type,
+    period,
+  ]);
+  return `${t.prefix}-${period}-${String(value).padStart(4, "0")}`;
+}
+function effect(
+  kind: keyof typeof configs,
+  version: RowDataPacket | Record<string, unknown> | undefined,
+  lines: (RowDataPacket | Record<string, unknown>)[],
+): Map<string, bigint> {
+  const result = new Map<string, bigint>();
+  if (
+    !version ||
+    String(version.status) !== "1" ||
+    (kind === "sale" && String(version.visible) !== "1") ||
+    String(version.non_posting) === "1"
+  )
+    return result;
+  const sign =
+    kind === "sale" || (kind === "adjustment" && String(version.direction) === "0") ? -1n : 1n;
+  for (const line of lines)
+    if (line.sales_item_id != null && String(line.non_posting) !== "1") {
+      const sku = String(line.sales_item_id);
+      result.set(
+        sku,
+        (result.get(sku) ?? 0n) + parseDecimal(String(line.qty), QUANTITY_PRICE) * sign,
+      );
+    }
+  return result;
+}
+
+export async function applyTransition(
+  ctx: EngineContext,
+  actor: AuthPrincipal,
+  request: OperationRequest,
+  next: NextDocument,
+): Promise<TransitionResult> {
+  request = structuredClone(request);
+  next = structuredClone(next);
+  actor = structuredClone(actor);
+  if (
+    !request ||
+    !Object.hasOwn(configs, request.kind) ||
+    !uuid.test(request.documentId) ||
+    !Number.isSafeInteger(request.expectedRevision) ||
+    request.expectedRevision < 0 ||
+    request.expectedRevision >= Number.MAX_SAFE_INTEGER ||
+    typeof request.reason !== "string" ||
+    !request.reason.trim() ||
+    request.reason.length > 500 ||
+    !next ||
+    !Array.isArray(next.lines) ||
+    next.lines.some((line) => !line || typeof line !== "object" || Array.isArray(line)) ||
+    next.lines.length > 1000 ||
+    !["draft", "confirmed", "void"].includes(next.status) ||
+    typeof next.visible !== "boolean" ||
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?(?:Z|[+-]\d\d:\d\d)$/.test(next.occurredAt)
+  )
+    throw invalid();
+  const date = new Date(next.occurredAt);
+  if (
+    !Number.isFinite(+date) ||
+    date.getUTCFullYear() < 1000 ||
+    date.getUTCFullYear() > 9999 ||
+    request.payloadHash !== transitionPayloadHash(request, next)
+  )
+    throw invalid();
+  const zone = /([+-])(\d\d):(\d\d)$/.exec(next.occurredAt);
+  const offset = zone ? (Number(zone[2]) * 60 + Number(zone[3])) * (zone[1] === "+" ? 1 : -1) : 0;
+  if (new Date(+date + offset * 60000).toISOString().slice(0, 19) !== next.occurredAt.slice(0, 19))
+    throw invalid();
+  const t = configs[request.kind];
+  const allowed =
+    request.kind === "sale"
+      ? ["confirm", "edit", "hide", "unhide", "void"]
+      : request.kind === "receipt"
+        ? ["receipt_confirm", "receipt_void"]
+        : ["adjust", "void"];
+  if (!allowed.includes(request.action)) throw invalid();
+  const permission =
+    request.kind === "sale"
+      ? `sales.${request.action}`
+      : `stock.${request.action === "receipt_confirm" ? "confirm" : request.action === "receipt_void" || request.action === "void" ? "void" : "adjust"}`;
+  return withErpWrite(ctx, actor, permission, async (c) => {
+    const { actorId, now } = await requireErpTransaction(c);
+    const identity = { action: request.action, targetId: request.documentId, targetType: t.type };
+    const previous = await findOperation(c, actorId, request.key, request.payloadHash, identity);
+    if (previous) return { ...(previous.result as TransitionResult), replayed: true };
+    const [[found]] = await c.execute<RowDataPacket[]>(
+      `SELECT * FROM ${t.header} WHERE public_id=? FOR UPDATE`,
+      [request.documentId],
+    );
+    let header = found;
+    if (String(header?.revision ?? 0) !== String(request.expectedRevision)) throw conflict();
+    let old: RowDataPacket | undefined;
+    let oldLines: RowDataPacket[] = [];
+    if (header?.current_version_id) {
+      [[old]] = await c.execute<RowDataPacket[]>(`SELECT * FROM ${t.version} WHERE id=?`, [
+        header.current_version_id,
+      ]);
+      [oldLines] = await c.execute<RowDataPacket[]>(
+        `SELECT * FROM ${t.line} WHERE ${t.parent}=? ORDER BY line_no`,
+        [header.current_version_id],
+      );
+    }
+    const stateOnly =
+      ["hide", "unhide", "void", "receipt_void"].includes(request.action) ||
+      (request.action === "receipt_confirm" && !!old);
+    if (stateOnly && !old) throw conflict();
+    const status = next.status === "confirmed" ? 1 : next.status === "void" ? 2 : 0;
+    if (request.action === "confirm" && (status !== 1 || (old && String(old.status) !== "0")))
+      throw conflict();
+    if (
+      request.action === "edit" &&
+      ((old && (String(old.status) === "2" || Number(old.status) !== status)) ||
+        (!old && status !== 0) ||
+        (old && String(old.visible) !== String(Number(next.visible))))
+    )
+      throw conflict();
+    if (
+      request.action === "hide" &&
+      (String(old!.status) !== "1" || String(old!.visible) !== "1" || next.visible || status !== 1)
+    )
+      throw conflict();
+    if (
+      request.action === "unhide" &&
+      (String(old!.status) !== "1" || String(old!.visible) !== "0" || !next.visible || status !== 1)
+    )
+      throw conflict();
+    if (["void", "receipt_void"].includes(request.action) && status !== 2) throw conflict();
+    if (
+      request.action === "receipt_confirm" &&
+      (status !== 1 || (old && String(old.status) !== "0"))
+    )
+      throw conflict();
+    if (request.action === "adjust" && (status === 2 || (old && String(old.status) === "2")))
+      throw conflict();
+    if (!stateOnly && next.lines.length === 0) throw invalid();
+    const newSkuIds = stateOnly
+      ? oldLines.map((l) => l.sales_item_id).filter(Boolean)
+      : next.lines.map((l) => l.salesItemId);
+    for (const id of newSkuIds) internal(id);
+    const union = [
+      ...new Set([...oldLines.map((l) => l.sales_item_id).filter(Boolean), ...newSkuIds]),
+    ]
+      .map(String)
+      .sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+    const masters = new Map<string, RowDataPacket>();
+    for (const sku of union) {
+      const [[row]] = await c.execute<RowDataPacket[]>(
+        "SELECT * FROM sales_items WHERE id=? FOR UPDATE",
+        [sku],
+      );
+      if (!row) throw missing();
+      masters.set(sku, row);
+    }
+    let customer: RowDataPacket | undefined;
+    const quotes = new Map<string, ResolvedPrice>();
+    if (!stateOnly && request.kind === "sale") {
+      if (typeof next.customerId !== "string" || !uuid.test(next.customerId)) throw invalid();
+      [[customer]] = await c.execute<RowDataPacket[]>(
+        "SELECT * FROM customers WHERE id=? AND active=1 AND deleted_at IS NULL LOCK IN SHARE MODE",
+        [next.customerId],
+      );
+      if (!customer) throw missing();
+      if (!next.visible) await lockAuthorizedUsers(c, actor, "sales.hide", ctx.clock);
+      for (let i = 0; i < newSkuIds.length; i += 100) {
+        for (const quote of await resolvePrices(c, next.customerId, newSkuIds.slice(i, i + 100)))
+          quotes.set(quote.salesItemId, quote);
+      }
+    }
+    let version: Record<string, unknown>, lines: Record<string, unknown>[];
+    if (stateOnly) {
+      const exceptional =
+        request.kind === "sale"
+          ? old!.customer_id == null ||
+            oldLines.some(
+              (l) =>
+                String(l.stock_policy) !== "0" || parseDecimal(l.unit_price, QUANTITY_PRICE) === 0n,
+            )
+          : oldLines.some((l) => String(l.non_posting) === "1");
+      if (exceptional) {
+        const [[lineage]] = await c.execute<RowDataPacket[]>(
+          `SELECT m.id FROM legacy_mappings m JOIN import_rows r ON r.id=m.source_row_id JOIN import_batches b ON b.id=r.batch_id AND b.dataset_id=m.dataset_id AND b.source_version=m.source_version AND b.mapping_version=m.mapping_version WHERE m.${t.doc}=? AND m.business_id=? AND m.approved_by IS NOT NULL AND m.approved_at IS NOT NULL AND CHAR_LENGTH(TRIM(m.reason))>0 AND b.published_at IS NOT NULL AND b.approval IS NOT NULL LIMIT 1`,
+          [header.id, header.business_identity],
+        );
+        if (
+          String(header.source) !== "1" ||
+          !lineage ||
+          (request.kind === "receipt" &&
+            (!old!.approval_ref?.trim() ||
+              oldLines.some((l) => String(l.non_posting) === "1" && !l.approval_ref?.trim()))) ||
+          (request.kind === "sale" && oldLines.some((l) => String(l.stock_policy) === "1"))
+        )
+          throw new ApiError(
+            403,
+            "IMPORT_LINEAGE_REQUIRED",
+            "Ngoại lệ cần nguồn nhập và phê duyệt đã lưu",
+          );
+      }
+      version = { ...old };
+      delete version.id;
+      lines = oldLines.map((l) => {
+        const copy = { ...l };
+        delete copy.id;
+        return copy;
+      });
+      version.status = status;
+      if (request.kind === "sale") version.visible = Number(next.visible);
+    } else {
+      lines = [];
+      let direction: number | undefined;
+      for (const [i, input] of next.lines.entries()) {
+        const master = masters.get(input.salesItemId)!;
+        if (String(master.active) !== "1" || master.deleted_at || master.archived_at)
+          throw missing();
+        let qty: string;
+        if (request.kind === "adjustment") {
+          if (!("delta" in input)) throw invalid();
+          const delta = parseDecimal(input.delta, QUANTITY_PRICE);
+          if (delta === 0n || delta > 10000000000000n || delta < -10000000000000n) throw invalid();
+          const sign = delta < 0n ? 0 : 1;
+          if (direction !== undefined && direction !== sign) throw invalid();
+          direction = sign;
+          qty = formatDecimal(delta < 0n ? -delta : delta, 4);
+        } else {
+          if (
+            !("qty" in input) ||
+            parseDecimal(input.qty, QUANTITY_PRICE) <= 0n ||
+            parseDecimal(input.qty, QUANTITY_PRICE) > 10000000000000n ||
+            input.stockPolicy !== "mapped"
+          )
+            throw invalid();
+          qty = input.qty;
+        }
+        const line: Record<string, unknown> = {
+          public_id: randomUUID(),
+          line_no: i + 1,
+          sales_item_id: input.salesItemId,
+          qty,
+          name_snapshot: master.name,
+          barcode_snapshot: master.barcode,
+          unit_snapshot: master.unit,
+          field_provenance: { source: "native", masterRevision: String(master.revision) },
+        };
+        if (request.kind === "sale") {
+          if (!("reportKeyId" in input)) throw invalid();
+          internal(input.reportKeyId);
+          const [[key]] = await c.execute<RowDataPacket[]>(
+            "SELECT id FROM erp_report_keys WHERE id=? AND sales_item_id=? LOCK IN SHARE MODE",
+            [input.reportKeyId, input.salesItemId],
+          );
+          if (!key) throw missing();
+          const price =
+            old &&
+            old.customer_id !== next.customerId &&
+            oldLines[i]?.sales_item_id === input.salesItemId
+              ? oldLines[i].unit_price
+              : input.unitPrice;
+          const units = parseDecimal(price, QUANTITY_PRICE);
+          const stored =
+            oldLines[i]?.sales_item_id === input.salesItemId &&
+            parseDecimal(oldLines[i].unit_price, QUANTITY_PRICE) === units
+              ? oldLines[i]
+              : undefined;
+          const quote = quotes.get(input.salesItemId)!;
+          const matchesQuote = units === parseDecimal(quote.price, QUANTITY_PRICE);
+          if (!stored && !matchesQuote) {
+            const { principal } = await lockAuthorizedUsers(c, actor, permission, ctx.clock);
+            if (!hasPermission(principal, "sales.price_override"))
+              throw new ApiError(
+                403,
+                "PRICE_OVERRIDE_REQUIRED",
+                "Giá cần báo giá hiện tại hoặc quyền sửa giá",
+              );
+          }
+          Object.assign(line, {
+            report_key_id: input.reportKeyId,
+            stock_policy: 0,
+            unit_price: price,
+            line_total: multiplyDecimal(qty, price, QUANTITY_PRICE, LINE_AMOUNT),
+            price_source: stored
+              ? stored.price_source
+              : matchesQuote
+                ? quote.source === "default"
+                  ? 0
+                  : 1
+                : 3,
+            default_revision: stored ? stored.default_revision : quote.defaultRevision,
+            cell_generation: stored ? stored.cell_generation : quote.cellGeneration,
+            price_customer_id: stored ? stored.price_customer_id : next.customerId,
+            quote_snapshot: stored ? stored.quote_snapshot : quote,
+          });
+        }
+        lines.push(line);
+      }
+      version = { status, occurred_at: date, field_provenance: { source: "native" } };
+      if (request.kind === "sale") {
+        const money = calculateMoney(
+          lines.map((l) => ({ qty: String(l.qty), unitPrice: String(l.unit_price) })),
+          Boolean(customer!.vat_enabled),
+        );
+        Object.assign(version, {
+          customer_id: next.customerId,
+          customer_snapshot: { id: customer!.id, name: customer!.name, address: customer!.address },
+          address_snapshot: customer!.address,
+          visible: Number(next.visible),
+          vat_enabled: Number(Boolean(customer!.vat_enabled)),
+          line_subtotal: money.subtotal,
+          customer_subtotal: money.subtotal,
+          discrepancy: "0",
+          vat_amount: money.vatAmount,
+          grand_total: money.total,
+          calc_mode: 0,
+          calculation_version: "exact-v1",
+        });
+      }
+      if (request.kind === "adjustment") version.direction = direction;
+    }
+    if (!header) {
+      const id = await insert(c, t.header, {
+        public_id: request.documentId,
+        code: await code(c, request.kind, date),
+        source: 0,
+        created_by: actorId,
+        created_at: now,
+      });
+      header = { id } as RowDataPacket;
+    }
+    const revision = request.expectedRevision + 1;
+    const operationId = await commitOperation(c, {
+      ...identity,
+      actorId,
+      key: request.key,
+      payloadHash: request.payloadHash,
+      fromRevision: request.expectedRevision,
+      toRevision: revision,
+      result: null,
+    });
+    const [[op]] = await c.execute<RowDataPacket[]>(
+      "SELECT CAST(id AS CHAR) id FROM erp_operations WHERE public_id=?",
+      [operationId],
+    );
+    Object.assign(version, {
+      public_id: randomUUID(),
+      [t.doc]: header.id,
+      revision,
+      actor_id: actorId,
+      operation_id: op.id,
+      reason: request.reason,
+      created_at: now,
+    });
+    const versionId = await insert(c, t.version, version);
+    for (const line of lines)
+      Object.assign(line, { public_id: randomUUID(), [t.parent]: versionId, [t.doc]: header.id });
+    for (const line of lines) await insert(c, t.line, line);
+    const before = effect(request.kind, old, oldLines),
+      after = effect(request.kind, version, lines);
+    const movements: Effect[] = [];
+    for (const sku of union) {
+      const delta = (after.get(sku) ?? 0n) - (before.get(sku) ?? 0n);
+      if (delta !== 0n)
+        movements.push({ salesItemId: sku as InternalId, qty: formatDecimal(delta, 4) });
+    }
+    const [[control]] = await c.query<RowDataPacket[]>(
+      "SELECT CAST(data_revision AS CHAR) revision,maintenance_job_id FROM erp_aggregate_control WHERE id=1",
+    );
+    if (
+      !control ||
+      control.maintenance_job_id != null ||
+      BigInt(control.revision) >= 18446744073709551615n
+    )
+      throw new ApiError(409, "ERP_MAINTENANCE", "Dữ liệu đang được bảo trì");
+    const dataRevision = String(BigInt(control.revision) + 1n) as InternalId;
+    await c.execute(
+      `UPDATE erp_operations SET ${t.doc}=?,${t.from}=?,${t.to}=?,data_revision=?,reason=? WHERE id=?`,
+      [header.id, old?.id ?? null, versionId, dataRevision, request.reason, op.id],
+    );
+    await applyStockDelta(c, operationId, movements);
+    await c.execute(
+      `UPDATE ${t.header} SET current_version_id=?,revision=?${request.kind === "sale" ? ",customer_id=?" : ""} WHERE id=?`,
+      request.kind === "sale"
+        ? [versionId, revision, version.customer_id, header.id]
+        : [versionId, revision, header.id],
+    );
+    const [updated] = await c.execute<ResultSetHeader>(
+      "UPDATE erp_aggregate_control SET data_revision=? WHERE id=1 AND data_revision=? AND maintenance_job_id IS NULL",
+      [dataRevision, control.revision],
+    );
+    if (updated.affectedRows !== 1) throw conflict();
+    const result: TransitionResult = {
+      operationId,
+      revision,
+      movements,
+      dataRevision,
+      replayed: false,
+    };
+    await c.execute("UPDATE erp_operations SET result=? WHERE id=?", [
+      JSON.stringify(result),
+      op.id,
+    ]);
+    await writeErpAudit(c, {
+      ...identity,
+      operationId,
+      actorId,
+      fromRevision: request.expectedRevision,
+      toRevision: revision,
+    });
+    return result;
+  });
+}
