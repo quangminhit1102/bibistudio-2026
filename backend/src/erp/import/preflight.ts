@@ -1,4 +1,5 @@
 import { parseNativePrice } from "../decimal";
+import { ApiError } from "../../http/errors";
 import { cellCoordinates } from "./xml-cells";
 import type { Cell, Workbook, Preflight, ImportIssue } from "./contracts";
 
@@ -62,6 +63,29 @@ export function sourceText(cell: Cell | undefined, numeric = false): string | nu
   return cell.value;
 }
 export function preflightWorkbook(workbook: Workbook): Preflight {
+  let lines = 0,
+    bytes = 0;
+  for (const cell of workbook.cells) {
+    if (
+      (cell.sheet === SOURCE_SHEETS.orders && /^D[2-9]\d*$|^D1\d+$/.test(cell.address)) ||
+      (cell.sheet === SOURCE_SHEETS.receipts && /^F[2-9]\d*$|^F1\d+$/.test(cell.address))
+    ) {
+      const value = cell.value ?? "";
+      bytes += Buffer.byteLength(value);
+      if (cell.sheet === SOURCE_SHEETS.receipts) {
+        if (value) lines++;
+      } else {
+        for (let i = 0; i < value.length; i++) if (value.charCodeAt(i) === 124) lines++;
+        if (value && !value.endsWith("|")) lines++;
+      }
+      if (lines > 10000 || bytes > 8 * 1024 * 1024)
+        throw new ApiError(
+          413,
+          "IMPORT_EXPANSION_LIMIT",
+          "Lô nhập vượt giới hạn 10.000 dòng mở rộng hoặc 8 MiB dữ liệu dòng",
+        );
+    }
+  }
   const grid = indexWorkbook(workbook),
     issues: ImportIssue[] = [],
     sheet = SOURCE_SHEETS.skus,

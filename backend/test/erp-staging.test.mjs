@@ -367,6 +367,13 @@ test("a single oversized row fails privately and resumes once the packet limit i
   const f = await createErpFixture(t),
     i = input(),
     acquire = f.pool.getConnection.bind(f.pool);
+  i.workbook.cells.push({
+    sheet: "Metadata",
+    address: "A1",
+    type: "inlineStr",
+    value: "x".repeat(8192),
+    rawPartHash: "a".repeat(64),
+  });
   f.pool.getConnection = async () => {
     const c = await acquire(),
       execute = c.execute.bind(c);

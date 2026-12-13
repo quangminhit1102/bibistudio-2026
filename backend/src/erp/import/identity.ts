@@ -120,47 +120,61 @@ function semantic(value: unknown): unknown {
       .map(([key, v]) => [key, semantic(v)]),
   );
 }
+export function mappedFingerprint(value: unknown): string {
+  return digest(semantic(value));
+}
 export function mappedRecords(
   mapped: MappedWorkbook,
 ): { entry: IdentityEntry; payload: unknown }[] {
   const result: { entry: IdentityEntry; payload: unknown }[] = [];
   const add = <T extends { source: SourceRef; businessId?: string; visible?: boolean }>(
     kind: IdentityKind,
-    payload: T,
+    input: T | (() => T),
   ) => {
+    const getPayload = typeof input === "function" ? input : () => input,
+      payload = getPayload();
     const entry = {
       kind,
       source: { ...payload.source },
       businessId: payload.businessId ?? null,
-      fingerprint: digest(semantic(payload)),
+      fingerprint: mappedFingerprint(payload),
       ...(kind === "order" ? { hidden: !payload.visible } : {}),
     } as IdentityEntry;
-    result.push({ entry, payload });
+    result.push({
+      entry,
+      get payload() {
+        return getPayload();
+      },
+    });
   };
   for (const customer of mapped.customers) add("customer", customer);
   for (const sku of mapped.skus) add("sku", sku);
   for (const price of mapped.prices) add("price", price);
   for (const order of mapped.orders) {
-    const { lines, ...header } = order;
-    add("order", {
-      ...header,
-      lineDigests: lines.map((line) =>
-        mappedFingerprint({ ...line, parentBusinessId: order.businessId }),
-      ),
+    add("order", () => {
+      const { lines, ...header } = order;
+      return {
+        ...header,
+        lineDigests: lines.map((line) =>
+          mappedFingerprint({ ...line, parentBusinessId: order.businessId }),
+        ),
+      };
     });
     for (const line of order.lines)
-      add("order_line", { ...line, parentBusinessId: order.businessId });
+      add("order_line", () => ({ ...line, parentBusinessId: order.businessId }));
   }
   for (const receipt of mapped.receipts) {
-    const { lines, ...header } = receipt;
-    add("receipt", {
-      ...header,
-      lineDigests: lines.map((line) =>
-        mappedFingerprint({ ...line, parentBusinessId: receipt.businessId }),
-      ),
+    add("receipt", () => {
+      const { lines, ...header } = receipt;
+      return {
+        ...header,
+        lineDigests: lines.map((line) =>
+          mappedFingerprint({ ...line, parentBusinessId: receipt.businessId }),
+        ),
+      };
     });
     for (const line of receipt.lines)
-      add("receipt_line", { ...line, parentBusinessId: receipt.businessId });
+      add("receipt_line", () => ({ ...line, parentBusinessId: receipt.businessId }));
   }
   return result;
 }
