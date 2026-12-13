@@ -1,0 +1,172 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import http from "node:http";
+import https from "node:https";
+import { spawnSync } from "node:child_process";
+import { makeWorkbook, spreadsheetNamespace } from "./fixtures/erp-workbooks.mjs";
+import { readWorkbook } from "../dist/erp/import/workbook.js";
+import { inspectArchive } from "../dist/erp/import/archive.js";
+import { readRawCells } from "../dist/erp/import/xml-cells.js";
+
+const options = {
+  extension: ".xlsm",
+  contentType: "application/vnd.ms-excel.sheet.macroEnabled.12",
+};
+async function* stream(bytes) {
+  for (let i = 0; i < bytes.length; i += 777) yield bytes.subarray(i, i + 777);
+}
+const read = (name, extra = {}) =>
+  readWorkbook(stream(makeWorkbook(name)), { ...options, ...extra });
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+test("XLSM preserves raw cells formula caches and leading zero barcode without executing macros", async (t) => {
+  let networkCalls = 0;
+  const blocked = () => {
+    networkCalls++;
+    throw new Error("unexpected network");
+  };
+  for (const client of [http, https])
+    for (const method of ["get", "request"]) t.mock.method(client, method, blocked);
+  t.mock.method(globalThis, "fetch", blocked);
+  globalThis.__erpMacroExecutions = 0;
+  t.after(() => delete globalThis.__erpMacroExecutions);
+  const bytes = makeWorkbook("external"),
+    workbook = await readWorkbook(stream(bytes), options);
+  const cell = (address) => workbook.cells.find((c) => c.address === address);
+  assert.equal(cell("A1").value, "0012345678901");
+  assert.equal(cell("B1").value, "9007199254740993.0001");
+  assert.equal(cell("C1").formula, "SUM(A2:B2)");
+  assert.equal(cell("C1").value, "19");
+  assert.equal(cell("G1").value, "1.234567890123456789e+22");
+  assert.equal(cell("E1").value, "  Đặng & Ánh  ");
+  assert.equal(cell("A1").sheet, "Khách Hàng");
+  assert.equal(cell("A1").rawPartHash, hash(workbook.rawParts.get("xl/worksheets/sheet1.xml")));
+  assert.equal(workbook.sha256, hash(bytes));
+  assert.equal(workbook.externalRelationships[0].target, "http://127.0.0.1:9/DO-NOT-FETCH");
+  assert.equal(
+    Buffer.from(workbook.rawParts.get("xl/vbaProject.bin")).toString(),
+    "globalThis.__erpMacroExecutions = 123;",
+  );
+  assert.equal(networkCalls, 0);
+  assert.equal(globalThis.__erpMacroExecutions, 0);
+});
+
+test("date systems and raw serial plus locale stay explicit and empty workbook is accepted", async () => {
+  for (const [name, want] of [
+    ["normal", false],
+    ["1904", true],
+  ]) {
+    const workbook = await read(name),
+      date = workbook.cells.find((c) => c.address === "D1");
+    assert.equal(workbook.date1904, want);
+    assert.equal(date.value, "60");
+    assert.equal(date.numberFormat, "[$-vi-VN]dd/mm/yyyy");
+  }
+  assert.deepEqual((await read("empty")).cells, []);
+  const xlsx = await read("xlsx", {
+    extension: ".xlsx",
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  assert.equal(xlsx.cells[0].value, "0012345678901");
+});
+
+for (const name of [
+  "encrypted",
+  "corrupt",
+  "duplicate",
+  "traversal",
+  "symlink",
+  "malformed",
+  "xxe",
+  "namespace-spoof",
+  "duplicate-cell",
+]) {
+  test(`rejects unsafe ${name} without accepting a partial workbook`, async () => {
+    await assert.rejects(read(name), { code: "IMPORT_FILE_INVALID" });
+  });
+}
+for (const name of [
+  "entry-limit",
+  "huge-shared",
+  "row-limit",
+  "cell-limit",
+  "sparse-grid",
+  "token-limit",
+  "total-rows",
+]) {
+  test(`enforces ${name} before public display parsing`, async () => {
+    await assert.rejects(read(name), { code: "IMPORT_FILE_LIMIT" });
+  });
+}
+test("formula without saved cache fails closed", async () => {
+  await assert.rejects(read("missing-cache"), { code: "FORMULA_CACHE_REQUIRED" });
+});
+test("namespace-aware public saxen events keep raw precision and reject malformed XML/entities", () => {
+  const xml = `<s:worksheet xmlns:s="${spreadsheetNamespace}"><s:sheetData><s:row r="1"><s:c r="A1"><s:v>9007199254740993</s:v></s:c></s:row></s:sheetData></s:worksheet>`;
+  assert.equal(readRawCells(xml, "S", [])[0].value, "9007199254740993");
+  for (const bad of [xml.replace("</s:row>", ""), xml.replace("9007199254740993", "&custom;")])
+    assert.throws(() => readRawCells(bad, "S", []), { code: "IMPORT_FILE_INVALID" });
+});
+
+test("foreign namespaces and nested fake sheetData cannot bypass worksheet footprint bounds", () => {
+  for (const xml of [
+    `<worksheet xmlns="${spreadsheetNamespace}"><sheetData><row r="1"><c xmlns="urn:evil" r="XFD50000"><v>1</v></c></row></sheetData></worksheet>`,
+    `<worksheet xmlns="${spreadsheetNamespace}"><extLst><sheetData><row r="1"><c r="XFD50000"><v>1</v></c></row></sheetData></extLst></worksheet>`,
+  ])
+    assert.throws(() => readRawCells(xml, "S", []), { code: "IMPORT_FILE_INVALID" });
+});
+test("archive limits reject actual streamed bombs with lying sizes in bounded memory", () => {
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import{makeWorkbook}from'./backend/test/fixtures/erp-workbooks.mjs';import{inspectArchive}from'./backend/dist/erp/import/archive.js';import assert from'node:assert/strict';await assert.rejects(inspectArchive(makeWorkbook('bomb')),{code:'IMPORT_FILE_LIMIT'});console.log(process.resourceUsage().maxRSS);`,
+    ],
+    { cwd: new URL("../..", import.meta.url), encoding: "utf8", timeout: 60000 },
+  );
+  assert.equal(child.status, 0, child.stderr);
+  assert.ok(Number(child.stdout.trim()) < 650000, child.stdout);
+});
+test("compressed stream budget closes the source without reading its unbounded tail", async () => {
+  let pulled = 0,
+    closed = false;
+  async function* source() {
+    try {
+      for (let i = 0; i < 100; i++) {
+        pulled++;
+        yield new Uint8Array(1024 * 1024);
+      }
+    } finally {
+      closed = true;
+    }
+  }
+  await assert.rejects(readWorkbook(source(), options), { code: "IMPORT_FILE_LIMIT" });
+  assert.ok(pulled <= 21);
+  assert.equal(closed, true);
+});
+test("cancellation stops the source and rejects before parsing partial data", async () => {
+  const controller = new AbortController();
+  let closed = false;
+  async function* source() {
+    try {
+      yield makeWorkbook("normal").subarray(0, 20);
+      controller.abort();
+      yield new Uint8Array(10);
+    } finally {
+      closed = true;
+    }
+  }
+  await assert.rejects(readWorkbook(source(), { ...options, signal: controller.signal }), {
+    code: "IMPORT_CANCELLED",
+  });
+  assert.equal(closed, true);
+});
+test("extension MIME and ZIP signature are independently required", async () => {
+  await assert.rejects(read("normal", { extension: ".xls" }), { code: "IMPORT_FILE_INVALID" });
+  await assert.rejects(read("normal", { contentType: "text/plain" }), {
+    code: "IMPORT_FILE_INVALID",
+  });
+  await assert.rejects(inspectArchive(new Uint8Array([1, 2, 3])), { code: "IMPORT_FILE_INVALID" });
+});
