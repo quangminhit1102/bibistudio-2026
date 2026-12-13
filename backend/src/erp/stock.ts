@@ -145,14 +145,30 @@ export async function applyStockDelta(
   const [users] = await c.execute<UserRow[]>("SELECT * FROM users WHERE id=?", [actorId]);
   const principal = await resolvePrincipal(c, users[0]);
   for (const sku of [...expected.keys()].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))) {
-    await c.execute(
-      "INSERT IGNORE INTO erp_stock_balances(generation_id,sales_item_id,on_hand,data_revision) VALUES(?,?,0,0)",
-      [control.active_generation_id, sku],
-    );
-    const [[balance]] = await c.execute<RowDataPacket[]>(
+    let [[balance]] = await c.execute<RowDataPacket[]>(
       "SELECT on_hand FROM erp_stock_balances WHERE generation_id=? AND sales_item_id=? FOR UPDATE",
       [control.active_generation_id, sku],
     );
+    if (!balance) {
+      const [[prior]] = await c.execute<RowDataPacket[]>(
+        "SELECT id FROM stock_movements WHERE sales_item_id=? LIMIT 1 LOCK IN SHARE MODE",
+        [sku],
+      );
+      if (prior)
+        throw new ApiError(
+          409,
+          "STOCK_REBUILD_REQUIRED",
+          "Thiếu số dư cho SKU đã có lịch sử kho; cần đối soát",
+        );
+      await c.execute(
+        "INSERT IGNORE INTO erp_stock_balances(generation_id,sales_item_id,on_hand,data_revision) VALUES(?,?,0,0)",
+        [control.active_generation_id, sku],
+      );
+      [[balance]] = await c.execute<RowDataPacket[]>(
+        "SELECT on_hand FROM erp_stock_balances WHERE generation_id=? AND sales_item_id=? FOR UPDATE",
+        [control.active_generation_id, sku],
+      );
+    }
     const before = parseDecimal(balance.on_hand, stockSpec),
       delta = expected.get(sku)!;
     const after = before + delta;

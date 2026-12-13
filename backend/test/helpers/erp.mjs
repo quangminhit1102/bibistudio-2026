@@ -55,5 +55,18 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
       result[name] = Number(await scalar(`SELECT COUNT(*) FROM \`${name}\``));
     return result;
   }
-  return { ...f, pool, actor, assets, schema, migrate, scalar, rows, counts, seed, ids };
+  return {
+    ...f,
+    pool,
+    actor,
+    assets,
+    schema,
+    migrate,
+    scalar,
+    rows,
+    counts,
+    seed,
+    ids,
+    contentCapability: erpCapability,
+  };
 }

@@ -34,6 +34,7 @@ export type OperationRequest = BaseRequest &
     | { kind: "adjustment"; action: "adjust" | "void" }
   );
 type Line = {
+  sourceLineId?: BusinessId;
   salesItemId: InternalId;
   qty: Decimal;
   unitPrice: Decimal;
@@ -418,6 +419,10 @@ export async function applyTransition(
       if (request.kind === "sale") version.visible = Number(next.visible);
     } else {
       lines = [];
+      const oldByPublicId = new Map(
+          oldLines.map((line) => [String(line.public_id).toLowerCase(), line]),
+        ),
+        usedSourceLines = new Set<string>();
       let direction: number | undefined;
       for (const [i, input] of next.lines.entries()) {
         const master = masters.get(input.salesItemId)!;
@@ -460,17 +465,30 @@ export async function applyTransition(
             [input.reportKeyId, input.salesItemId],
           );
           if (!key) throw missing();
+          let sourceLine: RowDataPacket | undefined;
+          if (input.sourceLineId !== undefined) {
+            if (typeof input.sourceLineId !== "string" || !uuid.test(input.sourceLineId))
+              throw invalid();
+            const sourceId = input.sourceLineId.toLowerCase();
+            sourceLine = oldByPublicId.get(sourceId);
+            if (
+              !sourceLine ||
+              sourceLine.sales_item_id !== input.salesItemId ||
+              usedSourceLines.has(sourceId)
+            )
+              throw invalid();
+            usedSourceLines.add(sourceId);
+          }
           const price =
             old &&
-            old.customer_id !== next.customerId &&
-            oldLines[i]?.sales_item_id === input.salesItemId
-              ? oldLines[i].unit_price
+            String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase() &&
+            sourceLine
+              ? sourceLine.unit_price
               : input.unitPrice;
           const units = parseDecimal(price, QUANTITY_PRICE);
           const stored =
-            oldLines[i]?.sales_item_id === input.salesItemId &&
-            parseDecimal(oldLines[i].unit_price, QUANTITY_PRICE) === units
-              ? oldLines[i]
+            sourceLine && parseDecimal(sourceLine.unit_price, QUANTITY_PRICE) === units
+              ? sourceLine
               : undefined;
           const quote = quotes.get(input.salesItemId)!;
           const matchesQuote = units === parseDecimal(quote.price, QUANTITY_PRICE);

@@ -7,6 +7,58 @@ import { createDbPool } from "../dist/db/pool.js";
 import { withRbacWrite } from "../dist/authorization/transaction.js";
 import { withErpWrite, authorizeErpJob, assertErpJob } from "../dist/erp/transaction.js";
 
+test("R0 cannot run ERP callbacks on schema8 or acquire write locks on schema9", async (t) => {
+  for (const erp of [false, true]) {
+    const f = await createErpFixture(t, { erp });
+    let ran = false;
+    await assert.rejects(
+      withErpWrite(
+        {
+          ...f,
+          contentCapability: {
+            requiredMin: 8,
+            compatibleMax: 9,
+            migrateTarget: 8,
+            erpWrites: false,
+          },
+        },
+        f.actor,
+        "imports.map",
+        async () => {
+          ran = true;
+        },
+      ),
+      { code: "ERP_NOT_READY" },
+    );
+    assert.equal(ran, false);
+  }
+  let acquired = false;
+  await assert.rejects(
+    withErpWrite(
+      {
+        pool: {
+          getConnection: async () => {
+            return {
+              query: async () => {
+                acquired = true;
+                throw new Error("write lock acquisition");
+              },
+              release: () => {},
+            };
+          },
+        },
+        clock: { now: () => new Date() },
+        contentCapability: { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: false },
+      },
+      { principal: { id: randomUUID() } },
+      "imports.map",
+      async () => {},
+    ),
+    { code: "ERP_NOT_READY" },
+  );
+  assert.equal(acquired, false);
+});
+
 test("RBAC lock success is exactly 1 or string 1 and ERP options remain transaction-only", async () => {
   for (const value of [1, "1"]) {
     const calls = [];
@@ -156,7 +208,7 @@ test("ERP isolation setting never leaks into Website connection and exact values
     { observer: (event) => events.push(event) },
   );
   t.after(() => pool.end());
-  const ctx = { pool, clock: f.clock };
+  const ctx = { ...f, pool };
   const isolation = async (c) => {
     const [rows] = await c.query(
       "SHOW VARIABLES WHERE Variable_name IN ('transaction_isolation','tx_isolation')",
