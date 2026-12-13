@@ -24,6 +24,9 @@ export async function writeAudit(connection: PoolConnection, event: AuditInput):
     "updated",
     "skipped",
     "customerIds",
+    "operationId",
+    "fromRevision",
+    "toRevision",
   ]) {
     const value = event.metadata?.[key];
     if (typeof value === "string" && value.length <= 100) metadata[key] = value;

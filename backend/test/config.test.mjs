@@ -66,7 +66,7 @@ test("runtime pool uses UTC and parameterized transaction rolls back a failed wr
     /test rollback/,
   );
   const [[count]] = await pool.query("SELECT COUNT(*) n FROM rollback_example");
-  assert.equal(count.n, 0);
+  assert.equal(count.n, "0");
   const [[zone]] = await pool.query("SELECT @@session.time_zone zone");
   assert.equal(zone.zone, "+00:00");
 });

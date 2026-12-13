@@ -31,7 +31,7 @@ export async function syncAccessLogs(options: {
     const [[lock]] = await connection.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-log-job:',LEFT(SHA2(DATABASE(),256),32)),0) acquired",
     );
-    if (lock.acquired !== 1) return fallback;
+    if (lock.acquired !== 1 && lock.acquired !== "1") return fallback;
     locked = true;
     let archive: AccessLogSyncReceipt;
     try {

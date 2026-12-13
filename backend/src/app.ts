@@ -171,7 +171,7 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
     if (
       schema.length !== 5 ||
       schema.some((row, index) => row.version !== index + 1 || row.state !== "complete") ||
-      master.n !== 1
+      (master.n !== 1 && master.n !== "1")
     )
       throw new ApiError(503, "NOT_READY", "Dịch vụ chưa sẵn sàng");
     if ((release.schemaVersion ?? 0) >= 4 && !options.profiles)
