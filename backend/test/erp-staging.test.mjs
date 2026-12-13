@@ -32,6 +32,29 @@ function input() {
   };
 }
 const run = (f, i, options) => stageWorkbook(f, f.actor, i, options);
+test("raw cell payloads remain frozen when a caller mutates input between checkpoints", async (t) => {
+  const f = await createErpFixture(t),
+    i = input(),
+    cell = {
+      sheet: "zzz",
+      address: "A1",
+      type: "inlineStr",
+      value: "original",
+      rawPartHash: "a".repeat(64),
+    };
+  i.workbook.cells.push(cell);
+  await run(f, i, {
+    onCheckpoint() {
+      cell.value = "mutated";
+    },
+  });
+  assert.equal(
+    await f.scalar(
+      "SELECT JSON_UNQUOTE(JSON_EXTRACT(payload,'$.value')) FROM import_rows WHERE sheet='zzz'",
+    ),
+    "original",
+  );
+});
 test("reused lineage cannot carry visible evidence into a newly hidden source file", async (t) => {
   const f = await createErpFixture(t),
     i = input();
