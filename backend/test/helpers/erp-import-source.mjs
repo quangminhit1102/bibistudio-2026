@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { randomUUID, createHash } from "node:crypto";
+import { mapWorkbook } from "../../dist/erp/import/mapping.js";
+import { preflightWorkbook } from "../../dist/erp/import/preflight.js";
+import { identityCandidates } from "../../dist/erp/import/identity.js";
+
+export function source({ negative = false, reservedCode = null } = {}) {
+  const S = {
+      customers: "Khách Hàng",
+      skus: "SP",
+      orders: "Lịch Sử Đơn Hàng",
+      receipts: "Nhập Kho",
+      stock: "Tồn Kho",
+    },
+    cells = [],
+    approval = {
+      mappingVersion: "v1",
+      approvedBy: "operator fixture",
+      customerRows: {},
+      businessRows: {},
+      exceptions: {},
+      skuAliases: {},
+      reportOnlyCodes: [],
+    };
+  const put = (sheet, address, value, type = "inlineStr") =>
+    cells.push({ sheet, address, value, type, formula: null, rawPartHash: "a".repeat(64) });
+  for (const [col, v] of Object.entries({
+    A: "1",
+    B: "C1",
+    C: "Customer",
+    D: "Address",
+    E: negative ? "Có" : "Không",
+  }))
+    put(S.customers, col + "2", v);
+  for (const [col, v] of Object.entries({ A: "1", B: "Product", C: "00123", D: "cái", E: "2" }))
+    put(S.skus, col + "2", v, col === "E" ? "n" : "inlineStr");
+  for (const [col, v] of Object.entries({
+    A: "2",
+    B: "Reset product",
+    C: reservedCode ?? "R",
+    D: "cái",
+    E: "4",
+  }))
+    put(S.skus, col + "3", v, col === "E" ? "n" : "inlineStr");
+  put(S.skus, "G1", "Customer");
+  put(S.skus, "G2", "3", "n");
+  put(S.skus, "G3", "0", "n");
+  for (const [col, v] of Object.entries({
+    A: negative ? "2026-07-01T00:00:00" : "2026-07-02T00:00:00",
+    B: "Customer",
+    C: "6",
+    D: "00123,3,2|",
+    E: "1",
+  }))
+    put(
+      S.orders,
+      col + "2",
+      v,
+      col === "A" ? "d" : col === "C" ? "n" : col === "E" ? "b" : "inlineStr",
+    );
+  for (const [col, v] of Object.entries({
+    A: "2026-07-03T00:00:00",
+    B: "Customer",
+    C: "3060000",
+    D: "a11,300,2200|8938565196437,200,12000|",
+    E: "1",
+  }))
+    put(
+      S.orders,
+      col + "25",
+      v,
+      col === "A" ? "d" : col === "C" ? "n" : col === "E" ? "b" : "inlineStr",
+    );
+  approval.reportOnlyCodes = ["a11", "8938565196437"];
+  approval.exceptions[S.orders + "!25"] = {
+    reference: "Minh/Q7/report-only",
+    fingerprint: createHash("sha256")
+      .update(
+        JSON.stringify([
+          "source_decision_v2",
+          S.orders,
+          25,
+          null,
+          null,
+          Array.from({ length: 5 }, (_, j) => {
+            const c = cells.find(
+              (c) => c.sheet === S.orders && c.address === String.fromCharCode(65 + j) + "25",
+            );
+            return { value: c.value, type: c.type };
+          }),
+          false,
+          "2026-07-02T17:00:00.000Z",
+        ]),
+      )
+      .digest("hex"),
+  };
+  for (const [col, v] of Object.entries({
+    A: "1",
+    B: negative ? "2026-07-02T00:00:00" : "2026-07-01T00:00:00",
+    C: "00123",
+    D: "Product",
+    E: "cái",
+    F: "5",
+  }))
+    put(S.receipts, col + "4", v, col === "B" ? "d" : col === "F" ? "n" : "inlineStr");
+  put(S.orders, "G2", "DOANH THU THEO KHÁCH HÀNG - 2026");
+  put(S.orders, "G3", "Khách hàng");
+  put(S.orders, "G4", "Customer");
+  put(S.orders, "G5", "Tổng cộng");
+  for (let m = 1; m <= 12; m++) {
+    put(S.orders, String.fromCharCode(71 + m) + "3", "T" + m);
+    put(S.orders, String.fromCharCode(71 + m) + "4", m === 7 ? "3060006" : "0", "n");
+  }
+  put(S.orders, "G35", "Mã sản phẩm");
+  for (const [col, v] of Object.entries({ G: "00123", H: "Product", I: "3", J: "6" }))
+    put(S.orders, col + "36", v, ["I", "J"].includes(col) ? "n" : "inlineStr");
+  for (const [row, key, qty, amount] of [
+    [37, "a11", "300", "660000"],
+    [38, "8938565196437", "200", "2400000"],
+  ])
+    for (const [col, v] of Object.entries({ G: key, H: key, I: qty, J: amount }))
+      put(S.orders, col + row, v, ["I", "J"].includes(col) ? "n" : "inlineStr");
+  for (const [col, v] of Object.entries({ B: "00123", C: "Product", E: "5", F: "3", G: "2" }))
+    put(S.stock, col + "4", v, ["E", "F", "G"].includes(col) ? "n" : "inlineStr");
+  for (const [col, v] of Object.entries({
+    B: reservedCode ?? "R",
+    C: "Reset product",
+    E: "0",
+    F: "0",
+    G: "0",
+  }))
+    put(S.stock, col + "5", v, ["E", "F", "G"].includes(col) ? "n" : "inlineStr");
+  approval.customerRows[S.customers + "!2"] = randomUUID();
+  approval.customerRows[S.skus + "!1:7"] = approval.customerRows[S.customers + "!2"];
+  for (const k of [
+    S.skus + "!2",
+    S.skus + "!3",
+    S.skus + "!2:7",
+    S.skus + "!3:7",
+    S.orders + "!2",
+    S.orders + "!2:4:1",
+    S.orders + "!25",
+    S.orders + "!25:4:1",
+    S.orders + "!25:4:2",
+    S.receipts + "!4",
+    S.receipts + "!4:6",
+  ])
+    approval.businessRows[k] = randomUUID();
+  const workbook = {
+      sha256: "b".repeat(64),
+      cells,
+      rawParts: new Map(),
+      date1904: false,
+      externalRelationships: [],
+    },
+    mapped = mapWorkbook(workbook, approval);
+  assert.deepEqual(mapped.issues, []);
+  return {
+    workbook,
+    approval,
+    mapped,
+    preflight: preflightWorkbook(workbook),
+    manifest: {
+      datasetId: randomUUID(),
+      sourceSha256: workbook.sha256,
+      sourceVersion: "v1",
+      mappingVersion: "v1",
+      importerVersion: "test",
+      approvalRef: "approved fixture",
+      rows: identityCandidates(mapped).map((r) => ({
+        ...r,
+        businessId: r.businessId ?? randomUUID(),
+      })),
+    },
+  };
+}
