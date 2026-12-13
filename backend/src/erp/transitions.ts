@@ -17,6 +17,7 @@ import { findOperation, commitOperation } from "./operations";
 import { writeErpAudit } from "./audit";
 import { requireErpPermission, requireErpTransaction, withErpWrite } from "./transaction";
 import { applyStockDelta } from "./stock";
+import { applyRevenueChange } from "./revenue";
 import { resolvePrices, type ResolvedPrice } from "./pricing";
 
 type BaseRequest = {
@@ -586,6 +587,11 @@ export async function applyTransition(
       [header.id, old?.id ?? null, versionId, dataRevision, request.reason, op.id],
     );
     await applyStockDelta(c, operationId, movements);
+    await applyRevenueChange(c, {
+      operationId,
+      oldVersionId: old?.id ?? null,
+      newVersionId: versionId,
+    });
     await c.execute(
       `UPDATE ${t.header} SET current_version_id=?,revision=?${request.kind === "sale" ? ",customer_id=?" : ""} WHERE id=?`,
       request.kind === "sale"
