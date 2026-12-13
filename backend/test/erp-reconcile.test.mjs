@@ -21,6 +21,55 @@ const S = {
   receipts: "Nhập Kho",
   stock: "Tồn Kho",
 };
+for (const section of ["customer", "product"])
+  test(`reconciliation rejects cached ${section} amounts after a report gap without staged orders`, async (t) => {
+    const f = await createErpFixture(t),
+      i = sourceFixture();
+    if (section === "customer")
+      i.workbook.cells.find((c) => c.sheet === S.orders && c.address === "G27").value = "";
+    i.workbook.cells.push({
+      sheet: S.orders,
+      address: section === "customer" ? "H27" : "J107",
+      value: "123",
+      type: "n",
+      formula: null,
+      rawPartHash: "a".repeat(64),
+    });
+    const b = await stageWorkbook(f, f.actor, i);
+    const result = await reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest });
+    assert.equal(result.ok, false);
+    assert.ok(result.pending.some((item) => item.startsWith("REPORT_BASELINE_GAP:")));
+  });
+test("omitted visible-order hidden flags reconcile with the canonical staged manifest", async (t) => {
+  const f = await createErpFixture(t),
+    i = sourceFixture();
+  for (const row of i.manifest.rows)
+    if (row.kind === "order" && row.hidden === false) delete row.hidden;
+  const b = await stageWorkbook(f, f.actor, i);
+  const r = await reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest });
+  assert.equal(r.ok, true);
+  assert.equal(
+    (await verifyReconcileReceipt(f, f.actor, b.batchId, r.receiptHash)).receiptHash,
+    r.receiptHash,
+  );
+});
+test("reconciliation rejects mapped Website customers without overwriting their fields", async (t) => {
+  const f = await createErpFixture(t),
+    i = sourceFixture();
+  const customer = i.mapped.customers[0];
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,address,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,?,'Website name','Website address','individual','legacy_internal',0,NOW(3),NOW(3))",
+    [customer.businessId, "website"],
+  );
+  const b = await stageWorkbook(f, f.actor, i);
+  await assert.rejects(reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest }), {
+    status: 409,
+  });
+  assert.equal(
+    await f.scalar("SELECT name FROM customers WHERE id=?", [customer.businessId]),
+    "Website name",
+  );
+});
 function sourceFixture({
   reportYear = 2026,
   future = false,
@@ -29,6 +78,7 @@ function sourceFixture({
   badBaseline = false,
   overridePrice,
   unmatchedAlias = false,
+  spacedAlias = false,
 } = {}) {
   const cells = [],
     skus = new Map(),
@@ -101,7 +151,9 @@ function sourceFixture({
     }
   orders[0].info =
     `K1,${72150n - other},0|K2,1,899123000|` +
-    ["AliasA", "AliasB", "AliasC", "AliasD"].map((k) => `${k},1,0|`).join("");
+    [spacedAlias ? " AliasA " : "AliasA", "AliasB", "AliasC", "AliasD"]
+      .map((k) => `${k},1,0|`)
+      .join("");
   for (const o of orders) {
     o.visible = !(hidden && o.row === 3);
     o.year = future && o.row === 2 ? 2027 : 2026;
@@ -216,7 +268,7 @@ function sourceFixture({
       amount: sku === 1 ? "1700000" : sku === 2 ? "899123000" : sku === 3 ? "2700000" : "0",
     });
   }
-  for (const key of ["AliasA", "AliasB", "AliasC", "AliasD"])
+  for (const key of [spacedAlias ? " AliasA " : "AliasA", "AliasB", "AliasC", "AliasD"])
     cache.push({ key, name: "SKU1", qty: "1", amount: "0" });
   cache.push(
     { key: "a11", name: "a11", qty: "300", amount: "660000" },
@@ -538,7 +590,7 @@ test("fixture-only published master projection recertifies after rebuild and rej
     sku = input.mapped.skus[0],
     customer = input.mapped.customers[0];
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,?,?,'individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at,code_provenance) VALUES(?,?,?,'individual',0,NOW(3),NOW(3),'excel_import')",
     [customer.businessId, customer.code, customer.name],
   );
   await f.pool.execute(
@@ -837,6 +889,35 @@ test("staged customer month totals follow mapped identity rather than raw names"
     true,
   );
 });
+test("approved aliases preserve exact raw product keys including spaces", async (t) => {
+  const { run } = await staged(t, { spacedAlias: true }),
+    r = await run();
+  assert.equal(r.ok, true);
+  assert.ok(r.comparisons.products.some((c) => c.key === " AliasA :qty" && c.actual === "1"));
+});
+test("formatted numeric stock barcodes match their displayed SP barcodes", async (t) => {
+  const f = await createErpFixture(t),
+    i = sourceFixture();
+  for (const [sheet, address] of [
+    [S.skus, "C26"],
+    [S.stock, "B28"],
+  ])
+    Object.assign(
+      i.workbook.cells.find((c) => c.sheet === sheet && c.address === address),
+      { value: "123", type: "n", numberFormat: "00000" },
+    );
+  i.mapped = mapWorkbook(i.workbook, i.approval);
+  assert.deepEqual(i.mapped.issues, []);
+  i.manifest.rows = identityCandidates(i.mapped).map((r) => ({
+    ...r,
+    businessId: r.businessId ?? randomUUID(),
+  }));
+  i.preflight = preflightWorkbook(i.workbook);
+  const b = await stageWorkbook(f, f.actor, i),
+    r = await reconcileBatch(f, f.actor, { batchId: b.batchId, manifest: i.manifest });
+  assert.equal(r.ok, true, JSON.stringify(r.pending));
+  assert.equal(r.skuRowsCompared, 67);
+});
 test("stock N/A barcode sentinel resolves uniquely against an actually absent SP barcode", async (t) => {
   const f = await createErpFixture(t),
     i = sourceFixture();
@@ -857,7 +938,8 @@ test("stock N/A barcode sentinel resolves uniquely against an actually absent SP
 test("approved unmatched names keep their raw report buckets with independently bound UUID totals", async (t) => {
   const { run } = await staged(t, { unmatchedAlias: true }),
     r = await run();
-  assert.equal(r.ok, true);
+  assert.equal(r.ok, false);
+  assert.ok(r.pending.some((item) => item.startsWith("CUSTOMER_VAT_REQUIRED:")));
   assert.equal(r.customerMonthCellsCompared, 276);
   assert.equal(
     r.comparisons.customerMonths.find((c) => c.key === "Unmatched approved alias:07").actual,

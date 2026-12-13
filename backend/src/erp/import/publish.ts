@@ -332,7 +332,7 @@ export async function publishBatch(
       let revision = 1;
       if (existing) {
         if (
-          existing.code_provenance !== "legacy_internal" ||
+          existing.code_provenance !== "excel_import" ||
           existing.deleted_at !== null ||
           linkedCustomers.has(id)
         )

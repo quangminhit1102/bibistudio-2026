@@ -23,6 +23,7 @@ import type {
   Preflight,
 } from "./contracts";
 import { canonical, digest, identityKey, validateManifest, mappedFingerprint } from "./identity";
+import { legacyBarcode } from "./preflight";
 
 const BASELINE = "excel-cached-v1",
   RECEIPT = "dual-baseline-v1";
@@ -193,6 +194,7 @@ async function load(
       ...row,
       businessId: row.businessId?.toLowerCase() ?? null,
       source: { ...row.source },
+      ...(row.kind === "order" ? { hidden: Boolean(row.hidden) } : {}),
     }));
     const normalized = {
       ...manifest,
@@ -274,6 +276,20 @@ async function load(
   if (sourceDigest !== approval.payloadHash || String(count) !== String(batch.checkpoint))
     throw fail();
   if (preflight.skuCount !== records.filter((r) => r.kind === 1).length) throw fail();
+  const customerIds = records.filter((r) => r.kind === 0).map((r) => r.identity);
+  for (let start = 0; start < customerIds.length; start += 200) {
+    const part = customerIds.slice(start, start + 200),
+      [customers] = await c.execute<RowDataPacket[]>(
+        `SELECT id,code_provenance,deleted_at FROM customers WHERE id IN (${part.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
+        part,
+      );
+    if (
+      customers.some(
+        (customer) => customer.code_provenance !== "excel_import" || customer.deleted_at !== null,
+      )
+    )
+      throw fail();
+  }
   const lineageHash = createHash("sha256");
   const checkedManifests = new Set<string>();
   for (let start = 0; start < records.length; start += 200) {
@@ -472,6 +488,26 @@ function compute(l: Loaded) {
       throw fail();
     return parseDecimal(cell.value, scale === 4 ? quantitySpec : SUBTOTAL);
   };
+  const checkReportGap = (start: number, end: number, lastColumn: string) => {
+    if (lastColumn === "S")
+      for (const cell of l.cells.values()) {
+        if (cell.sheet !== SHEETS.orders || cell.value?.trim() !== "Tổng cộng") continue;
+        const match = /^G(\d+)$/.exec(cell.address);
+        if (match && Number(match[1]) >= start) end = Math.min(end, Number(match[1]));
+      }
+    for (const cell of l.cells.values()) {
+      if (cell.sheet !== SHEETS.orders) continue;
+      const match = /^([G-S])(\d+)$/.exec(cell.address);
+      if (
+        match &&
+        match[1] <= lastColumn &&
+        Number(match[2]) >= start &&
+        Number(match[2]) < end &&
+        (cell.value?.trim() || cell.formula)
+      )
+        pending.add(`REPORT_BASELINE_GAP:${cell.address}`);
+    }
+  };
   const yearMatch = /\b(\d{4})\s*$/.exec(text(SHEETS.orders, 2, "G"));
   if (!yearMatch) throw fail();
   const year = Number(yearMatch[1]);
@@ -543,11 +579,13 @@ function compute(l: Loaded) {
     });
   };
   for (const row of orders) {
+    if (row.payload.snapshot.vatEnabled.value === null)
+      pending.add(`CUSTOMER_VAT_REQUIRED:${row.id}`);
     const o = row.payload,
       r = row.source.row,
       rawDate = get(SHEETS.orders, r, "A"),
       rawName = text(SHEETS.orders, r, "B"),
-      rawInfo = text(SHEETS.orders, r, "D"),
+      rawInfo = String(get(SHEETS.orders, r, "D")?.value ?? ""),
       rawVisible = text(SHEETS.orders, r, "E");
     if (!rawDate || !["1", "0", "True", "False"].includes(rawVisible)) throw fail();
     let occurred: string;
@@ -611,7 +649,7 @@ function compute(l: Loaded) {
       if (
         !lineRow ||
         digest({ ...line, parentBusinessId: o.businessId }) !== digest(lineRow.payload) ||
-        line.rawKey !== key.trim() ||
+        line.rawKey !== key ||
         qty(line.qty) !== rawQ ||
         parseDecimal(line.unitPrice, QUANTITY_PRICE) !== rawP
       )
@@ -639,7 +677,7 @@ function compute(l: Loaded) {
         }
       }
       for (const scope of [sourceAll, ...(o.visible ? [sourceVisible] : [])])
-        if (selected) product(scope, key.trim(), rawQ, rawAmount);
+        if (selected) product(scope, key, rawQ, rawAmount);
       if (selected && o.visible && !reportOnly) {
         if (!id) throw fail();
         const sku = skuById.get(id),
@@ -736,11 +774,13 @@ function compute(l: Loaded) {
     }
   }
   const customerKeys = new Set<string>();
+  let customerEnd = 4;
   for (
-    let row = 4;
-    text(SHEETS.orders, row, "G") && text(SHEETS.orders, row, "G") !== "Tổng cộng";
-    row++
+    ;
+    text(SHEETS.orders, customerEnd, "G") && text(SHEETS.orders, customerEnd, "G") !== "Tổng cộng";
+    customerEnd++
   ) {
+    const row = customerEnd;
     const name = text(SHEETS.orders, row, "G");
     for (let m = 1; m <= 12; m++) {
       const key = `${name}:${String(m).padStart(2, "0")}`;
@@ -759,12 +799,15 @@ function compute(l: Loaded) {
       );
     }
   }
+  if (text(SHEETS.orders, customerEnd, "G") !== "Tổng cộng") checkReportGap(customerEnd, 35, "S");
   for (const key of visible.customers.keys())
     if (!customerKeys.has(key)) pending.add(`CUSTOMER_BASELINE_MISSING:${key}`);
   let expectedProduct = 0n;
   const productKeys = new Set<string>();
-  for (let row = 36; text(SHEETS.orders, row, "G"); row++) {
-    const key = text(SHEETS.orders, row, "G");
+  let productEnd = 36;
+  for (; text(SHEETS.orders, productEnd, "G"); productEnd++) {
+    const row = productEnd;
+    const key = String(get(SHEETS.orders, row, "G")?.value ?? "");
     if (productKeys.has(key)) throw fail();
     productKeys.add(key);
     const q = number(SHEETS.orders, row, "I", 4),
@@ -775,6 +818,7 @@ function compute(l: Loaded) {
     compare(products, "PRODUCT_BASELINE", `${key}:qty`, q, actual.qty, source.qty, 4);
     compare(products, "PRODUCT_BASELINE", `${key}:amount`, amount, actual.amount, source.amount, 8);
   }
+  checkReportGap(productEnd, Infinity, "J");
   for (const [key, value] of visible.products)
     if (!productKeys.has(key) && (value.qty !== 0n || value.amount !== 0n))
       pending.add(`PRODUCT_BASELINE_MISSING:${key}`);
@@ -782,8 +826,7 @@ function compute(l: Loaded) {
     seenStock = new Set<string>();
   for (let row = 4; text(SHEETS.stock, row, "C"); row++) {
     const name = text(SHEETS.stock, row, "C"),
-      rawCode = text(SHEETS.stock, row, "B"),
-      code = rawCode === "N/A" ? "" : rawCode,
+      code = legacyBarcode(get(SHEETS.stock, row, "B")) ?? "",
       candidates = [...skuById].filter(
         ([, sku]) => sku.name.trim() === name && (code ? sku.barcode === code : !sku.barcode),
       );
@@ -1115,7 +1158,7 @@ async function assess(c: PoolConnection, l: Loaded) {
     );
     const orderMap = new Map(orderRows.map((r) => [r.business_id, r]));
     const [orderLines] = await c.execute<RowDataPacket[]>(
-      "SELECT m.business_id,l.line_no,l.raw_key,l.qty,l.unit_price,l.line_total,l.stock_policy,l.sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_orders o ON o.id=m.order_id JOIN sales_line_versions l ON l.order_version_id=o.current_version_id WHERE p.publication_id=? AND m.entity_type=3 ORDER BY m.business_id,l.line_no",
+      "SELECT m.business_id,l.line_no,l.raw_key,l.qty,l.unit_price,l.line_total,l.stock_policy,l.sales_item_id,k.raw_identity report_raw_key,k.sales_item_id report_sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_orders o ON o.id=m.order_id JOIN sales_line_versions l ON l.order_version_id=o.current_version_id LEFT JOIN erp_report_keys k ON k.id=l.report_key_id WHERE p.publication_id=? AND m.entity_type=3 ORDER BY m.business_id,l.line_no",
       [publication.id],
     );
     for (const record of l.records.filter((r) => r.kind === 3)) {
@@ -1163,6 +1206,8 @@ async function assess(c: PoolConnection, l: Loaded) {
             formatDecimal(parseDecimal(line.unitPrice, QUANTITY_PRICE), 4),
             line.stockPolicy === "mapped" ? "0" : "1",
             String(sku ?? ""),
+            line.rawKey,
+            String(sku ?? ""),
           ],
           a
             ? [
@@ -1171,6 +1216,8 @@ async function assess(c: PoolConnection, l: Loaded) {
                 formatDecimal(parseDecimal(a.unit_price, QUANTITY_PRICE), 4),
                 String(a.stock_policy),
                 String(a.sales_item_id ?? ""),
+                a.report_raw_key ?? "",
+                String(a.report_sales_item_id ?? ""),
               ]
             : [],
         );
@@ -1182,7 +1229,7 @@ async function assess(c: PoolConnection, l: Loaded) {
     );
     const receiptMap = new Map(receiptRows.map((r) => [r.business_id, r]));
     const [receiptLines] = await c.execute<RowDataPacket[]>(
-      "SELECT m.business_id,l.qty,l.non_posting,l.sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN stock_receipts r ON r.id=m.receipt_id JOIN receipt_line_versions l ON l.version_id=r.current_version_id WHERE p.publication_id=? AND m.entity_type=4",
+      "SELECT m.business_id,l.line_no,l.qty,l.non_posting,l.sales_item_id FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN stock_receipts r ON r.id=m.receipt_id JOIN receipt_line_versions l ON l.version_id=r.current_version_id WHERE p.publication_id=? AND m.entity_type=4",
       [publication.id],
     );
     for (const record of l.records.filter((r) => r.kind === 4)) {
@@ -1214,21 +1261,24 @@ async function assess(c: PoolConnection, l: Loaded) {
       );
       if (BigInt(a.data_revision ?? "0") > BigInt(l.revision))
         pending.add(`PUBLISHED_RECEIPT_REVISION:${record.identity}`);
-      if (nonPosting) {
-        if (rows.some((r) => qty(r.qty) !== 0n || String(r.non_posting) !== "1"))
-          pending.add(`PUBLISHED_ZERO_RECEIPT:${record.identity}`);
-      } else
-        compare(
-          "PUBLISHED_RECEIPT_LINE",
-          record.identity,
-          [
-            fq(qty(line.qty)),
-            String(line.salesItemId ? (byId.get(line.salesItemId)?.sales_item_id ?? "") : ""),
-          ],
-          rows.length === 1 && String(rows[0].non_posting) === "0"
-            ? [fq(qty(rows[0].qty)), String(rows[0].sales_item_id)]
-            : [],
-        );
+      compare(
+        "PUBLISHED_RECEIPT_LINE",
+        record.identity,
+        [
+          "1",
+          fq(qty(line.qty)),
+          String(line.salesItemId ? (byId.get(line.salesItemId)?.sales_item_id ?? "") : ""),
+          nonPosting ? "1" : "0",
+        ],
+        rows.length === 1
+          ? [
+              String(rows[0].line_no),
+              fq(qty(rows[0].qty)),
+              String(rows[0].sales_item_id),
+              String(rows[0].non_posting),
+            ]
+          : [],
+      );
     }
     for (const record of l.records.filter((r) => r.kind === 1)) {
       const mapping = byId.get(record.identity),
