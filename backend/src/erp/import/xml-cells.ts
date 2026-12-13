@@ -12,9 +12,43 @@ type Hooks = {
   close?: (name: string, path: readonly string[]) => void;
 };
 
-function decoded(value: string, decode: (s: string) => string): string {
+function numericReference(reference: string): number {
+  const code = Number.parseInt(
+    reference.slice(reference[2] === "x" ? 3 : 2, -1),
+    reference[2] === "x" ? 16 : 10,
+  );
+  if (
+    !Number.isSafeInteger(code) ||
+    !(
+      [9, 10, 13].includes(code) ||
+      (code >= 32 && code <= 0xd7ff) ||
+      (code >= 0xe000 && code <= 0xfffd) ||
+      (code >= 0x10000 && code <= 0x10ffff)
+    )
+  )
+    throw invalidFile();
+  return code;
+}
+
+export function normalizeXmlReferences(xml: string): string {
+  return xml.replace(
+    /<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|&#(?:x[0-9A-Fa-f]+|\d+);/g,
+    (reference) => {
+      if (reference.startsWith("<")) return reference;
+      const code = numericReference(reference);
+      return code >= 0x10000 ? String.fromCodePoint(code) : reference;
+    },
+  );
+}
+
+function decoded(value: string): string {
   if (/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(value)) throw invalidFile();
-  const text = decode(value);
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  const text = value.replace(
+    /&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g,
+    (reference: string, key: string) =>
+      key.startsWith("#") ? String.fromCodePoint(numericReference(reference)) : named[key],
+  );
   for (const c of text) {
     const code = c.charCodeAt(0);
     if ((code < 32 && ![9, 10, 13].includes(code)) || code === 65534 || code === 65535)
@@ -42,19 +76,19 @@ export function walkXml(xml: string, root: string, hooks: Hooks): void {
   parser.on("attention", () => {
     throw invalidFile();
   });
-  parser.on("openTag", (name, getAttrs, decode) => {
+  parser.on("openTag", (name, getAttrs) => {
     if (stack.length === 0) {
       if (++roots !== 1 || name !== root) throw invalidFile();
     }
     if (stack.length >= 64) throw fileLimit();
     const attrs = getAttrs();
     if (Object.keys(attrs).length > 512) throw fileLimit();
-    for (const key of Object.keys(attrs)) attrs[key] = boundedText(decoded(attrs[key], decode));
+    for (const key of Object.keys(attrs)) attrs[key] = boundedText(decoded(attrs[key]));
     stack.push(name);
     hooks.open?.(name, attrs, stack);
   });
-  parser.on("text", (value, decode) => {
-    const text = decoded(value, decode);
+  parser.on("text", (value) => {
+    const text = decoded(value);
     if (!stack.length && text.trim()) throw invalidFile();
     hooks.text?.(text, stack);
   });
@@ -67,7 +101,7 @@ export function walkXml(xml: string, root: string, hooks: Hooks): void {
     hooks.close?.(name, stack);
     stack.pop();
   });
-  const error = parser.parse(xml);
+  const error = parser.parse(normalizeXmlReferences(xml));
   if (error || stack.length || roots !== 1) throw invalidFile();
 }
 
@@ -195,6 +229,12 @@ export function readWorksheet(
         if (cell.type === "b" && !/^[01]$/.test(value)) throw invalidFile();
         cell.value = value;
       }
+      if (
+        Buffer.byteLength(cell.value ?? "", "utf8") +
+          Buffer.byteLength(cell.formula ?? "", "utf8") >
+        IMPORT_LIMITS.cellBytes
+      )
+        throw fileLimit();
       if (cell.value !== null) {
         let tokens = 0;
         for (const character of cell.value)

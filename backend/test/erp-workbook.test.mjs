@@ -170,3 +170,62 @@ test("extension MIME and ZIP signature are independently required", async () => 
   });
   await assert.rejects(inspectArchive(new Uint8Array([1, 2, 3])), { code: "IMPORT_FILE_INVALID" });
 });
+
+test("decimal and hex supplementary XML references decode once through raw and workbook readers", async () => {
+  const xml = `<worksheet xmlns="${spreadsheetNamespace}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>&#128512; &#x1F600; &amp;#x1F600;</t></is></c></row></sheetData></worksheet>`;
+  assert.equal(readRawCells(xml, "S", [])[0].value, "😀 😀 &#x1F600;");
+  const w = await read("supplementary");
+  assert.equal(w.cells.find((c) => c.address === "A1").value, "😀 &#128512;");
+  assert.equal(w.cells.find((c) => c.address === "E1").value, "😀 &#x1F600;");
+  assert.equal(w.cells.find((c) => c.address === "E1").displayValue, "😀 &#x1F600;");
+  for (const reference of ["&#0;", "&#xD800;", "&#x110000;"])
+    assert.throws(() => readRawCells(xml.replace("&#128512;", reference), "S", []), {
+      code: "IMPORT_FILE_INVALID",
+    });
+});
+test("empty caches and blank inline/shared strings remain distinct from missing caches", async () => {
+  const w = await read("empty-strings");
+  for (const address of ["A1", "C1", "E1"])
+    assert.equal(w.cells.find((c) => c.address === address).value, "");
+  assert.equal(w.cells.find((c) => c.address === "C1").formula, 'IF(1,"","x")');
+  await assert.rejects(read("missing-cache"), { code: "FORMULA_CACHE_REQUIRED" });
+});
+test("XLSX display escape equivalence never replaces lexical cell evidence", async () => {
+  const cell = (await read("escaped-controls")).cells.find((c) => c.address === "E1");
+  assert.equal(cell.value, "A_x000D_B_x005F_x0041_");
+  assert.equal(cell.displayValue, "A\rB_x0041_");
+});
+test("boolean and numeric 1904 epochs never expose contradictory public dates", async () => {
+  for (const [flag, want] of [
+    ["true", true],
+    ["1", true],
+    ["false", false],
+    ["0", false],
+  ]) {
+    const workbook = await read(`epoch-${flag}`),
+      cell = workbook.cells.find((c) => c.address === "D1");
+    assert.equal(workbook.date1904, want);
+    assert.equal(cell.value, "61");
+    assert.equal(cell.displayValue, undefined);
+  }
+});
+for (const name of ["combined-limit", "combined-shared"])
+  test(`${name} counts formula and resolved cached text in one UTF-8 budget`, async () => {
+    await assert.rejects(read(name), { code: "IMPORT_FILE_LIMIT" });
+  });
+test("explicit Internal relationships behave like omitted TargetMode", async () => {
+  assert.equal((await read("internal")).cells[0].value, "0012345678901");
+});
+test("empty and tiny input chunks use bounded coalesced storage", () => {
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--max-old-space-size=96",
+      "--input-type=module",
+      "-e",
+      `import{makeWorkbook}from'./backend/test/fixtures/erp-workbooks.mjs';import{readWorkbook}from'./backend/dist/erp/import/workbook.js';import assert from'node:assert/strict';async function* source(){for(let i=0;i<1000000;i++)yield new Uint8Array(0);const bytes=makeWorkbook('normal');for(let i=0;i<bytes.length;i++)yield bytes.subarray(i,i+1);}const w=await readWorkbook(source(),{extension:'.xlsm',contentType:'application/vnd.ms-excel.sheet.macroEnabled.12'});assert.equal(w.cells[0].value,'0012345678901');`,
+    ],
+    { cwd: new URL("../..", import.meta.url), encoding: "utf8", timeout: 60000 },
+  );
+  assert.equal(child.status, 0, child.stderr.slice(-2500));
+});
