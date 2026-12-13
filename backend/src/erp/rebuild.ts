@@ -121,7 +121,7 @@ async function livePage(
   if (kind === 0) {
     return (
       await c.query<RowDataPacket[]>(
-        "SELECT LPAD(CAST(sales_item_id AS CHAR),20,'0') entity_key,on_hand qty FROM erp_stock_balances WHERE generation_id=? AND sales_item_id>? ORDER BY sales_item_id LIMIT ?",
+        "SELECT LPAD(CAST(sales_item_id AS CHAR),20,'0') entity_key,on_hand qty,last_operation_id,data_revision FROM erp_stock_balances WHERE generation_id=? AND sales_item_id>? ORDER BY sales_item_id LIMIT ?",
         [generation, cursor ? String(BigInt(cursor)) : "0", size],
       )
     )[0];
@@ -132,7 +132,7 @@ async function livePage(
   const id = cursor ? (customer ? parts[0] : String(BigInt(parts[0]))) : customer ? "" : "0";
   return (
     await c.query<RowDataPacket[]>(
-      `SELECT CONCAT(${customer ? identity : `LPAD(CAST(${identity} AS CHAR),20,'0')`},'|',CAST(month_start AS CHAR)) entity_key,${customer ? "customer_subtotal" : "line_subtotal,qty"},order_count FROM ${table} WHERE generation_id=? AND (${identity}>? OR (${identity}=? AND month_start>?)) ORDER BY ${identity},month_start LIMIT ?`,
+      `SELECT CONCAT(${customer ? `LOWER(${identity})` : `LPAD(CAST(${identity} AS CHAR),20,'0')`},'|',CAST(month_start AS CHAR)) entity_key,${customer ? "customer_subtotal" : "line_subtotal,qty"},order_count,data_revision FROM ${table} WHERE generation_id=? AND (${identity}>? OR (${identity}=? AND month_start>?)) ORDER BY ${identity},month_start LIMIT ?`,
       [generation, id, id, parts[1] ?? "1000-01-01", size],
     )
   )[0];
@@ -150,6 +150,60 @@ function amounts(row: RowDataPacket | undefined, kind: number): string[] {
     formatDecimal(parseDecimal(row?.qty ?? "0", stockQuantity), 4),
     String(row?.order_count ?? "0"),
   ];
+}
+
+async function lastLedgerOperation(c: PoolConnection, sku: string, revision: string) {
+  const [[last]] = await c.execute<RowDataPacket[]>(
+    "SELECT o.id,o.data_revision FROM stock_movements m JOIN erp_operations o ON o.id=m.operation_id WHERE m.sales_item_id=? AND o.data_revision<=? ORDER BY o.data_revision DESC,m.id DESC LIMIT 1",
+    [sku, revision],
+  );
+  return last;
+}
+
+async function compareGeneration(
+  c: PoolConnection,
+  p: Pinned,
+  generation: string,
+  kind: number,
+  cursor: string,
+  size: number,
+  revision: string,
+  exactRows = false,
+) {
+  const [expected] = await c.query<RowDataPacket[]>(
+    "SELECT * FROM erp_rebuild_rows WHERE run_id=? AND kind=? AND entity_key>? ORDER BY entity_key LIMIT ?",
+    [p.id, kind, cursor, size],
+  );
+  const actual = await livePage(c, kind, generation, cursor, size);
+  const keys = [...new Set([...expected, ...actual].map((r) => String(r.entity_key)))]
+    .sort()
+    .slice(0, size);
+  let errors = 0,
+    count = 0;
+  const evidence = [];
+  for (const key of keys) {
+    const e = expected.find((r) => r.entity_key === key),
+      a = actual.find((r) => r.entity_key === key);
+    const values = amounts(e, kind);
+    if (e) count++;
+    let invalid =
+      JSON.stringify(values) !== JSON.stringify(amounts(a, kind)) ||
+      (exactRows && Boolean(e) !== Boolean(a));
+    if (a) {
+      if (BigInt(a.data_revision) > BigInt(revision)) invalid = true;
+      if (kind === 0) {
+        const last = await lastLedgerOperation(c, String(BigInt(key)), revision);
+        if (
+          (a.last_operation_id ?? null) !== (last?.id ?? null) ||
+          (last && BigInt(a.data_revision) < BigInt(last.data_revision))
+        )
+          invalid = true;
+      }
+    }
+    if (invalid) errors++;
+    evidence.push([kind, key, values]);
+  }
+  return { last: keys.at(-1), errors, count, evidence };
 }
 
 async function compareCurrent(
@@ -205,14 +259,21 @@ async function compareCurrent(
       data_revision: op.data_revision,
       ...(sale
         ? {
-            customer_id: v.customer_id,
+            customer_id: v.customer_id === null ? null : String(v.customer_id).toLowerCase(),
             visible: v.visible,
             customer_subtotal: v.customer_subtotal,
             line_subtotal: v.line_subtotal,
           }
         : {}),
     };
-    if (Object.entries(expected).some(([key, value]) => String(current[key]) !== String(value)))
+    if (
+      Object.entries(expected).some(
+        ([key, value]) =>
+          (key === "customer_id" && current[key] !== null
+            ? String(current[key]).toLowerCase()
+            : String(current[key])) !== String(value),
+      )
+    )
       mismatches++;
   }
   return { mismatches, last: headers.at(-1)?.id as string | undefined };
@@ -268,17 +329,27 @@ export async function rebuildErp(
     };
   });
   const step = async <T>(work: (c: PoolConnection) => Promise<T>) => {
-    if (options.cancelled()) throw cancelled();
-    return withErpWrite(ctx, actor, "imports.reconcile", async (c) => {
-      const { actorId } = await requireErpTransaction(c);
-      const [[run]] = await c.execute<RowDataPacket[]>(
-        "SELECT owner_id,state FROM erp_rebuild_runs WHERE id=? FOR UPDATE",
-        [p.id],
-      );
-      if (!run || run.owner_id !== actorId || String(run.state) !== "0") throw stale();
-      await control(c, p);
-      return work(c);
-    });
+    const checkCancelled = () => {
+      if (options.cancelled()) throw cancelled();
+    };
+    checkCancelled();
+    return withErpWrite(
+      ctx,
+      actor,
+      "imports.reconcile",
+      async (c) => {
+        checkCancelled();
+        const { actorId } = await requireErpTransaction(c);
+        const [[run]] = await c.execute<RowDataPacket[]>(
+          "SELECT owner_id,state FROM erp_rebuild_runs WHERE id=? FOR UPDATE",
+          [p.id],
+        );
+        if (!run || run.owner_id !== actorId || String(run.state) !== "0") throw stale();
+        await control(c, p);
+        return work(c);
+      },
+      { beforeCommit: checkCancelled },
+    );
   };
   try {
     let order = "0";
@@ -361,26 +432,7 @@ export async function rebuildErp(
         for (;;) {
           const page = await step(async (c) => {
             if (String((await control(c, p)).data_revision) !== candidate) return null;
-            const [expected] = await c.query<RowDataPacket[]>(
-              "SELECT * FROM erp_rebuild_rows WHERE run_id=? AND kind=? AND entity_key>? ORDER BY entity_key LIMIT ?",
-              [p.id, kind, cursor, size],
-            );
-            const actual = await livePage(c, kind, p.active, cursor, size);
-            const keys = [...new Set([...expected, ...actual].map((r) => String(r.entity_key)))]
-              .sort()
-              .slice(0, size);
-            let errors = 0,
-              count = 0;
-            const evidence = [];
-            for (const key of keys) {
-              const e = expected.find((r) => r.entity_key === key),
-                a = actual.find((r) => r.entity_key === key);
-              const values = amounts(e, kind);
-              if (e) count++;
-              if (JSON.stringify(values) !== JSON.stringify(amounts(a, kind))) errors++;
-              evidence.push([kind, key, values]);
-            }
-            return { last: keys.at(-1), errors, count, evidence };
+            return compareGeneration(c, p, p.active, kind, cursor, size, candidate);
           });
           if (page === null) {
             changed = true;
@@ -425,10 +477,7 @@ export async function rebuildErp(
               );
               for (const row of rows) {
                 if (kind === 0) {
-                  const [[last]] = await c.execute<RowDataPacket[]>(
-                    "SELECT o.id FROM stock_movements m JOIN erp_operations o ON o.id=m.operation_id WHERE m.sales_item_id=? AND o.data_revision<=? ORDER BY o.data_revision DESC,o.id DESC LIMIT 1",
-                    [row.sales_item_id, candidate],
-                  );
+                  const last = await lastLedgerOperation(c, row.sales_item_id, candidate);
                   await c.execute(
                     "INSERT INTO erp_stock_balances(generation_id,sales_item_id,on_hand,last_operation_id,data_revision) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE on_hand=VALUES(on_hand),last_operation_id=VALUES(last_operation_id),data_revision=VALUES(data_revision)",
                     [p.generation, row.sales_item_id, row.qty, last?.id ?? null, candidate],
@@ -476,11 +525,30 @@ export async function rebuildErp(
           if (changed) break;
         }
         if (changed) continue;
+        for (const kind of [0, 1, 2]) {
+          let cursor = "";
+          for (;;) {
+            const page = await step(async (c) => {
+              if (String((await control(c, p)).data_revision) !== candidate) return null;
+              return compareGeneration(c, p, p.generation, kind, cursor, size, candidate, true);
+            });
+            if (page === null) {
+              changed = true;
+              break;
+            }
+            mismatches += page.errors;
+            if (!page.last) break;
+            cursor = page.last;
+          }
+          if (changed) break;
+        }
+        if (changed) continue;
       }
       const hash = digest.digest("hex");
       const certified = await step(async (c) => {
         if (String((await control(c, p)).data_revision) !== candidate) return false;
         const { actorId, now } = await requireErpTransaction(c);
+        if (options.cancelled()) throw cancelled();
         const activating = activate && mismatches === 0;
         await c.execute(
           "UPDATE erp_aggregate_generations SET state=?,certified_data_revision=?,activated_at=? WHERE id=?",
