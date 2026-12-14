@@ -94,6 +94,31 @@ async function verifyArtifacts(proof: ContentBackupProof) {
   for (const asset of manifest.assets) await snapshot.read(asset);
 }
 
+const allocationLineKeys = new Map([
+  ["sale_movement_allocations", "sales_line_version_id"],
+  ["receipt_movement_allocations", "receipt_line_version_id"],
+  ["adjustment_movement_allocations", "adjustment_line_version_id"],
+]);
+
+async function allocationDigest(connection: Connection, table: string, line: string) {
+  const digest = createHash("sha256");
+  let cursor: [string, string] | null = null;
+  for (;;) {
+    const after: string = cursor
+      ? `WHERE movement_id>? OR (movement_id=? AND \`${line}\`>CAST(? AS UNSIGNED))`
+      : "";
+    const params: string[] = cursor ? [cursor[0], cursor[0], cursor[1]] : [];
+    const [rows]: [RowDataPacket[], unknown] = await connection.execute<RowDataPacket[]>(
+      `SELECT * FROM \`${table}\` ${after} ORDER BY movement_id,\`${line}\` LIMIT 500`,
+      params,
+    );
+    for (const row of rows) digest.update(canonical(row) + "\n");
+    if (rows.length < 500) return digest.digest("hex");
+    const last: RowDataPacket = rows[rows.length - 1];
+    cursor = [last.movement_id, String(last[line])];
+  }
+}
+
 async function inventory(connection: Connection) {
   const [tables] = await connection.query<RowDataPacket[]>(
     "SELECT TABLE_NAME name,TABLE_TYPE kind,ENGINE engine FROM information_schema.tables WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME",
@@ -107,17 +132,25 @@ async function inventory(connection: Connection) {
     )
       throw new Error("Unsupported source inventory");
     const [[ddl]] = await connection.query<RowDataPacket[]>(`SHOW CREATE TABLE \`${table.name}\``);
-    const [[checksum]] = await connection.query<RowDataPacket[]>(
-      `CHECKSUM TABLE \`${table.name}\` EXTENDED`,
-    );
-    if (checksum.Checksum === null || checksum.Checksum === undefined)
-      throw new Error("Source table checksum unavailable");
+    const line = allocationLineKeys.get(table.name);
+    let checksum: string;
+    if (line) {
+      // MariaDB EXTENDED hashes storage record bytes; restored allocation rows can be logically identical with different checksums.
+      checksum = await allocationDigest(connection, table.name, line);
+    } else {
+      const [[row]] = await connection.query<RowDataPacket[]>(
+        `CHECKSUM TABLE \`${table.name}\` EXTENDED`,
+      );
+      if (row.Checksum === null || row.Checksum === undefined)
+        throw new Error("Source table checksum unavailable");
+      checksum = String(row.Checksum);
+    }
     result.push({
       name: table.name,
       ddl: hash(
         String(ddl["Create Table"]).replace(/(\n\) ENGINE=\w+) AUTO_INCREMENT=\d+(?=\s|$)/, "$1"),
       ),
-      checksum: String(checksum.Checksum),
+      checksum,
     });
   }
   return hash(canonical(result));

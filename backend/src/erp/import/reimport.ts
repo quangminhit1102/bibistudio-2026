@@ -1,7 +1,7 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import type { BusinessId } from "../contracts";
-import type { IdentityManifest } from "./contracts";
+import type { IdentityManifest, SourceRef } from "./contracts";
 import { diffManifests, digest, identityKey } from "./identity";
 import { SOURCE_SHEETS } from "./preflight";
 
@@ -85,8 +85,10 @@ const sourceSheets: ReadonlySet<string> = new Set(Object.values(SOURCE_SHEETS));
 export function requireAppendOnly(
   prior: NonNullable<Awaited<ReturnType<typeof publishedDataset>>>,
   next: IdentityManifest,
+  mappingIssues: SourceRef[] = [],
 ) {
   const diff = diffManifests(prior.manifest, next);
+  diff.ambiguous.push(...mappingIssues);
   if (reviewCategories.some((category) => diff[category].length))
     throw new ApiError(
       409,
