@@ -100,3 +100,22 @@ Sau khi schema009 có mặt, chỉ nghiệm thu tìm kiếm khi `probeErpDatabas
 Index tìm tên bắt đầu bằng `active`: thao tác lưu trữ/xóa SKU trong tương lai phải đặt `active=0` cùng transaction với timestamp; P1 chưa có thao tác đó. Import P1 chỉ chèn SKU mới không có timestamp lưu trữ/xóa. Nếu dữ liệu lệch, tìm kiếm vẫn loại SKU đó nhưng không bảo đảm ngưỡng đọc; không tự sửa dữ liệu trong probe.
 
 Báo cáo sản phẩm đọc bảng tổng hợp theo tháng, sau đó tra UUID công khai một lần cho mỗi mã báo cáo khác nhau trong cùng snapshot. Mỗi lô tra tối đa 500 mã qua khóa chính; MySQL có thể tạo bảng tạm chỉ cho danh sách đầu vào này, không phải cho dữ liệu báo cáo.
+
+## Benchmark tải và điều kiện mở rộng (Task 17)
+
+Chỉ chạy trên MariaDB/MySQL **test loopback**, schema ngẫu nhiên `bibi_test_*` do harness tạo rồi dọn. Không dùng biến cấu hình DB của ứng dụng, workbook thật, dữ liệu khách thật hoặc máy production. Build backend từ thư mục gốc trước khi chạy:
+
+```sh
+npm --prefix backend run build
+node scripts/erp-p1-load.mjs --verify-harness
+node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output .superpowers/erp-p1/load-10x.json
+node scripts/erp-p1-load.mjs --scale 100 --years 5 --seconds 1800 --seed 20261213 --output .superpowers/erp-p1/load-100x-5y.json
+```
+
+Receipt JSON mode 0600 không ghi đè. Dùng đường dẫn khác khi chạy lại. Fixture nạp trực tiếp bằng INSERT chỉ để tạo dữ liệu tải, không phải cách nhập dữ liệu nghiệp vụ. Fixture 10× có 3.890 phiếu, 42.160 dòng hiện hành, 670 SKU và 290 khách; 100×/5 năm có 194.500 phiếu và 6.324.000 phiên bản dòng. Seed tạo nhóm nóng (50% phiếu/khách, 20% dòng/SKU), dữ liệu ẩn/hủy, phiên bản lùi ngày, giá reset và mã chỉ có trên báo cáo.
+
+Đây là đo ở **ranh giới service**, không phải API/UI end-to-end. Harness ghi lượt đọc đầu tiên (không xóa cache của DB), baseline không có job, rồi tải gồm 20 client ERP, lượt đọc catalogue công khai, staging chunk 250 (theo packet budget hiện hành) và export theo trang 500 dòng. Đo thời gian và RSS tiến trình khi export, số lần lấy kết nối/chờ khóa, retry, số truy vấn theo kích thước phiếu, fingerprints không có giá/tên/ID thô, EXPLAIN không hint, kích thước data/index/backup và bộ đếm I/O/undo của instance test. Kết quả dump chỉ là số byte, không thay proof restore. Đối soát lại projection từ nguồn và kiểm tra revision ngay sau confirm; lỗi và mismatch phải bằng 0.
+
+Ngưỡng p95/p99 (ms): search và price 300/1.000, history 50 phiếu 300, monthly 800/2.000, confirm 1.000/3.000, write transaction 200 (không tính acquire). Export 42.160 dòng ≤30s và RSS ≤128 MiB; p95 Website không tăng quá 10%. Không coi lượt chạy dưới 1.800s là đạt gate. Hai pool chính 5 + collector 2, queue tối đa 20 mỗi pool; tính thêm connection của provisioner/backup và các process khác trước khi so với **≤70% quota host đã xác minh**. Khi chưa có quota, receipt luôn chặn capacity signoff; `max_connections` của fixture không phải quota hosting. Giữ một import writer + một export, chỉ cân nhắc 2+2 sau benchmark. Không bỏ kiểm tra quyền để cải thiện SLO; nếu khóa RBAC là nút thắt, dừng và review giao thức grant/revoke riêng.
+
+Xin owner bật slow-query log với ngưỡng 0,2s nếu hosting hỗ trợ. Không có quyền thì dùng fingerprint ứng dụng và EXPLAIN staging; không chạy `SET GLOBAL`. Theo dõi p95 quá ngưỡng 3 cửa sổ 5 phút liên tiếp, index/data >2, đĩa >70%, queue, deadlock và mismatch. Khi hơn 5 triệu facts hoặc không đạt budget/quota, review archive bất biến theo năm **cùng DB**, test restore và đọc xuyên năm trước khi duyệt. Giữ FK/UNIQUE của bảng live; không partition live theo năm mặc định. Chỉ xem xét partition cho archive không FK sau khi kiểm chứng engine và đo chi phí index/write trước khi bỏ index. Retention giữ theo Task 15; không xóa dữ liệu nghiệp vụ khi chưa có phê duyệt pháp lý.
