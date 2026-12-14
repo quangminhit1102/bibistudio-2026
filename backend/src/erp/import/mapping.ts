@@ -252,13 +252,14 @@ export function mapWorkbook(workbook: Workbook, approval: MappingApproval): Mapp
         "Hai dòng master khách hàng không được gộp UUID",
       );
     customerIds.add(customer.businessId);
-    if (codes.has(customer.code))
+    const code = customer.code.toLowerCase();
+    if (codes.has(code))
       issue(
         ref(S.customers, customer.source.row, 2),
         "CUSTOMER_CODE_DUPLICATE",
         "Mã khách hàng trùng; cần quyết định mapping riêng",
       );
-    codes.add(customer.code);
+    codes.add(code);
   }
   for (const row of grid.rows(S.skus, 2, 5)) {
     const source = ref(S.skus, row),

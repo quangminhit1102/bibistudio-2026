@@ -103,14 +103,13 @@ function verifiedPreflight(input: Input) {
   return preflight;
 }
 
-function prepare(input: Input, manifest: IdentityManifest, preflight: Preflight) {
+function verifiedMapping(input: Input, manifest: IdentityManifest, preflight: Preflight) {
   const { workbook } = input;
   if (!input.approval) throw identityInvalid();
   const approval = structuredClone(input.approval),
     mapped = mapWorkbook(workbook, approval);
   if (
     !mapped ||
-    mapped.issues.length ||
     ![preflight.sourceSha256, mapped.provenance.sourceSha256, manifest.sourceSha256].every(
       (hash) => hash === workbook.sha256,
     ) ||
@@ -119,6 +118,16 @@ function prepare(input: Input, manifest: IdentityManifest, preflight: Preflight)
     digest(input.mapped) !== digest(mapped)
   )
     throw identityInvalid();
+  return { approval, mapped };
+}
+
+function prepare(
+  input: Input,
+  manifest: IdentityManifest,
+  preflight: Preflight,
+  { approval, mapped }: ReturnType<typeof verifiedMapping>,
+) {
+  const { workbook } = input;
   const entries = new Map<string, IdentityManifest["rows"][number]>(),
     ids = new Set<string>();
   for (const entry of manifest.rows) {
@@ -246,7 +255,9 @@ export async function stageWorkbook(
   validateManifest(input.manifest);
   const manifest = structuredClone(input.manifest);
   manifest.datasetId = manifest.datasetId.toLowerCase() as BusinessId;
+  const mapping = verifiedMapping(input, manifest, preflight);
   if (
+    mapping.mapped.issues.length ||
     new Set(manifest.rows.map(identityKey)).size !== manifest.rows.length ||
     new Set(manifest.rows.map((row) => row.businessId?.toLowerCase())).size !==
       manifest.rows.length ||
@@ -260,11 +271,23 @@ export async function stageWorkbook(
       if (owner && owner.owner_id !== currentActor.principal.id) throw forbidden();
       if (input.jobId) await authorizeErpJob(c, input.jobId);
       const prior = await publishedDataset(c, manifest.datasetId);
-      if (prior) requireAppendOnly(prior, manifest);
+      if (
+        prior &&
+        !mapping.mapped.issues.some((issue) => issue.code === "MAPPING_APPROVAL_REQUIRED")
+      )
+        requireAppendOnly(
+          prior,
+          manifest,
+          mapping.mapped.issues.map(({ sheet, cell, tokenOrdinal }) => ({
+            sheet,
+            ...cellCoordinates(cell),
+            tokenOrdinal: tokenOrdinal ?? null,
+          })),
+        );
     });
     throw identityInvalid();
   }
-  const { rows, metadata: m } = prepare(input, manifest, preflight);
+  const { rows, metadata: m } = prepare(input, manifest, preflight, mapping);
   let first = true,
     resumed = false;
   for (;;) {
@@ -308,11 +331,11 @@ export async function stageWorkbook(
           const prior = await publishedDataset(c, manifest.datasetId);
           if (prior) {
             requireAppendOnly(prior, manifest);
-            if (
-              prior.manifest.sourceVersion === m.sourceVersion &&
-              prior.manifest.mappingVersion === m.mappingVersion
-            )
-              throw conflict();
+            const [[version]] = await c.execute<RowDataPacket[]>(
+              "SELECT id FROM import_batches WHERE dataset_id=? AND source_version=? AND mapping_version=? AND file_sha256<>? LIMIT 1",
+              [m.datasetId, m.sourceVersion, m.mappingVersion, m.sourceSha256],
+            );
+            if (version) throw conflict();
           }
         }
         if (!batch) {
@@ -410,7 +433,7 @@ export async function stageWorkbook(
           for (let start = 0; start < identities.length; start += lookupSize) {
             const ids = identities.slice(start, start + lookupSize),
               lookup =
-                "SELECT business_id,fingerprint,entity_type,evidence FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? AND business_id IN (" +
+                "SELECT business_id,fingerprint,entity_type,evidence,reason FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? AND business_id IN (" +
                 ids.map(() => "?").join(",") +
                 ") FOR UPDATE",
               params = [m.datasetId, m.sourceVersion, m.mappingVersion, ...ids];
@@ -445,6 +468,7 @@ export async function stageWorkbook(
                   current = JSON.parse(identity.evidence);
                 if (
                   prior.fingerprint !== identity.fingerprint ||
+                  prior.reason !== m.approvalRef ||
                   Number(prior.entity_type) !== identity.kind ||
                   !previous ||
                   Boolean(previous.hidden) !== Boolean(current.hidden)
