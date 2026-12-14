@@ -12,11 +12,12 @@ import {
   selectStages,
 } from "./check.mjs";
 
-test("startup browser and stateful dev probes run outside the parallel backend pool", async () => {
+test("browser and stateful dev and ERP probes run outside the parallel backend pool", async () => {
   assert.deepEqual(SERIAL_BACKEND_SCRIPTS, [
     "i18n-startup.test.mjs",
     "dev.test.mjs",
     "dev-relay.test.mjs",
+    "erp-p1-run-lock.test.mjs",
   ]);
   const scripts = await readdir(new URL("./", import.meta.url));
   for (const name of SERIAL_BACKEND_SCRIPTS) assert.ok(scripts.includes(name));
