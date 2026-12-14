@@ -33,11 +33,11 @@ test("capacity evidence requires four distinct profiles from the candidate, with
       maxConcurrentImportWriters: 1,
       maxConcurrentExports: 1,
       importChunks: 1,
-      exported: 42160,
+      exported: years === 1 ? 42160 : 421600,
       exportTargetMs: 1000,
       exportProcessPeakBytes: 1024,
       exportWorker: {
-        count: 42160,
+        count: years === 1 ? 42160 : 421600,
         targetMs: 980,
         actualMs: 1300,
         wallMs: 1320,
@@ -75,6 +75,13 @@ test("capacity evidence requires four distinct profiles from the candidate, with
     (load) => (load.exportWorker.peakRssBytes = 256 * 1024 ** 2),
     (load) => (load.exportWorker.targetMs = 45000),
     (load) => (load.exportWorker.wallMs += 500),
+    (load) => {
+      load.exportWorker.wallMs = 1;
+      load.exportTargetMs = load.exportWorker.targetMs;
+    },
+    (load) => {
+      load.exportWorker.count = load.exported = 42160;
+    },
     (load) => (load.writeChecks = 100),
   ]) {
     const inconsistent = structuredClone(d);
