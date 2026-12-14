@@ -34,6 +34,7 @@ export function seedShape(orders, lines, skus, customers, years, seed) {
 }
 
 const positiveCount = (value) => Number.isSafeInteger(value) && value > 0;
+const nonnegativeCount = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export function exactSamples() {
   const samples = [];
@@ -51,10 +52,18 @@ const within = (value, limit) => Number.isFinite(value) && value >= 0 && value <
 const hasSamples = (sample) =>
   positiveCount(sample?.count) && within(sample.p95, sample.p99) && Number.isFinite(sample.p99);
 
+export function exportTargetElapsed(worker) {
+  if (!within(worker?.targetMs, worker?.actualMs) || !Number.isFinite(worker.actualMs)) return null;
+  if (!within(worker.wallMs, Infinity)) return null;
+  return worker.targetMs + Math.max(0, worker.wallMs - worker.actualMs);
+}
+
 export function loadGates(result) {
-  const { operations, resource, errors } = result;
+  const { operations, baselineOperations, exportWorker, resource, errors } = result;
   const baseline = operations?.websiteBaseline;
   const website = operations?.website;
+  const baselineConfirms = baselineOperations?.confirm?.count;
+  const confirms = operations?.confirm?.count;
   return {
     duration:
       Number.isSafeInteger(result.requestedSeconds) &&
@@ -78,10 +87,17 @@ export function loadGates(result) {
     export:
       positiveCount(result.exported) &&
       result.exported >= 42160 &&
+      exportWorker?.count === result.exported &&
+      exportWorker.peakRssBytes === result.exportProcessPeakBytes &&
+      exportTargetElapsed(exportWorker) === result.exportTargetMs &&
       within(result.exportTargetMs, 30000) &&
       positiveCount(result.exportProcessPeakBytes) &&
       result.exportProcessPeakBytes <= 128 * 1024 ** 2,
-    aggregates: positiveCount(result.writeChecks) && result.mismatches === 0,
+    aggregates:
+      nonnegativeCount(baselineConfirms) &&
+      positiveCount(confirms) &&
+      result.writeChecks === baselineConfirms + confirms &&
+      result.mismatches === 0,
     errors:
       errors != null &&
       Object.getPrototypeOf(errors) === Object.prototype &&
