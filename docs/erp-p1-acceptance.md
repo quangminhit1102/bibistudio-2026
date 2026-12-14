@@ -9,7 +9,7 @@ API ghi ERP và không đọc workbook thật trong lần diễn tập.
 
 Checkout đúng commit cần nghiệm thu; giữ hai commit lịch sử được ghim trong
 công cụ. Chuẩn bị DB test MariaDB theo [hướng dẫn build](build-and-deploy.md);
-script cần Docker, Git, Node và các dependency build đã cài.
+script cần Docker, Git, Node, `flock` (util-linux) và các dependency build đã cài.
 
 ```bash
 npm --prefix backend run build
@@ -20,15 +20,16 @@ node scripts/erp-p1-acceptance.mjs --output .superpowers/erp-p1/acceptance.json
 Có thể dùng container MySQL test được hỗ trợ bằng cách đặt
 `BIBI_TEST_DB_FLAVOR=mysql`, `BIBI_TEST_DB_PORT=33385`,
 `BIBI_TEST_DB_CONTAINER=bibi-erp-review-mysql8413` và cấp
-`BIBI_TEST_DB_PASSWORD` cho DB test đó. Không chạy rehearsal chung máy đang
-đo tải để tránh làm sai lệch số đo.
+`BIBI_TEST_DB_PASSWORD` cho DB test đó. Benchmark và diễn tập dùng chung khóa
+trên máy Linux, kể cả khi chạy từ hai checkout. Lượt đến sau dừng với
+`ERP_P1_RUN_BUSY` trước khi tạo receipt hoặc fixture.
 
 - `BIBI_ERP_P1_ORIGINAL_RECEIPT`: đường dẫn tới biên nhận **preview** đã chạy riêng
   cho file gốc (không cần cấp workbook). Kiểm tra hash, 34 lỗi thiếu giá mặc
   định, không ghi dữ liệu và chưa chứng nhận đối soát.
 - `BIBI_ERP_P1_LOAD_RECEIPTS`: các đường dẫn biên nhận tải phân cách bằng dấu phẩy.
-  Chỉ dùng biên nhận được xác minh từ đúng bản đang nghiệm thu, chạy riêng
-  từng profile. Thiếu profile là `blocked`; có SLO không đạt là `failed`.
+  Nghiệm thu từ chối nếu commit không khớp hoặc các khoảng đo chồng nhau.
+  Thiếu profile là `blocked`; có SLO không đạt là `failed`.
 
 Biên nhận JSON được tạo mới với quyền `0600`, không ghi đè. Mã thoát `2` và
 `ERP_P1_ACCEPTANCE_BLOCKED` nghĩa là diễn tập có kết quả nhưng chưa được phép

@@ -10,6 +10,7 @@ import lifecycle from "../ops/content-lifecycle.cjs";
 import metadata from "../ops/content-metadata.cjs";
 import { writeContentProfile } from "./build.mjs";
 import { assertTestDatabaseTarget, TEST_MYSQL_IMAGE } from "./test-database.mjs";
+import { withErpP1RunLock } from "./erp-p1-run-lock.mjs";
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "..");
@@ -20,7 +21,7 @@ const originalWorkbookSha = "292adf7565fccac67d99eb03100249e26205fe85039b6892c42
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const sha256 = /^[a-f0-9]{64}$/;
 
-async function isolatedConfig() {
+function isolatedTarget() {
   const host = process.env.BIBI_TEST_DB_HOST || "127.0.0.1";
   assertTestDatabaseTarget({ host, database: "bibi_test_0123456789abcdef" });
   if (process.env.NODE_ENV === "production") throw new Error("Refusing production");
@@ -41,6 +42,10 @@ async function isolatedConfig() {
     (process.env.BIBI_TEST_DB_CONTAINER || "bibi-auth-test-mariadb-20261104") !== target[1]
   )
     throw new Error("Native rehearsal requires a supported isolated test DB container");
+  return { flavor, target, host };
+}
+
+async function inspectIsolatedTarget({ flavor, target, host }) {
   const { stdout } = await run("docker", [
     "inspect",
     "--format",
@@ -94,7 +99,7 @@ async function evidenceFile(path) {
   return { value: JSON.parse(bytes), sha256: hash(bytes) };
 }
 
-async function externalEvidence(evidence, gates) {
+async function externalEvidence(evidence, gates, revision) {
   const original = await evidenceFile(process.env.BIBI_ERP_P1_ORIGINAL_RECEIPT);
   evidence.originalWorkbookPublishAllowed = false;
   if (original) {
@@ -107,7 +112,17 @@ async function externalEvidence(evidence, gates) {
     assert.equal(r.reconciliationCertified, false);
     evidence.originalPreview = { sha256: original.sha256, defaultPricesMissing: 34 };
   }
+  const paths = (process.env.BIBI_ERP_P1_LOAD_RECEIPTS ?? "").split(",").filter(Boolean);
+  const receipts = await Promise.all(paths.map(evidenceFile));
+  const performance = validateP1LoadReceipts(receipts, revision);
+  evidence.performanceReceipts = performance.receipts;
+  gates.performance = performance.status;
+}
+
+export function validateP1LoadReceipts(receipts, revision) {
   const profiles = new Set();
+  const intervals = [];
+  let failed = false;
   const measured = [
     "duration",
     "search",
@@ -123,9 +138,19 @@ async function externalEvidence(evidence, gates) {
     "jobs",
     "backupEvidence",
   ];
-  evidence.performanceReceipts = [];
-  for (const file of (process.env.BIBI_ERP_P1_LOAD_RECEIPTS ?? "").split(",").filter(Boolean)) {
-    const { value: load, sha256: digest } = await evidenceFile(file);
+  const verified = receipts.map(({ value: load, sha256: digest }) => {
+    const { revision: measuredRevision, startedAt, finishedAt } = load.measurement ?? {};
+    assert.equal(measuredRevision, revision, "Load receipt must match the candidate revision");
+    const start = Date.parse(startedAt);
+    const end = Date.parse(finishedAt);
+    assert(
+      Number.isFinite(start) &&
+        Number.isFinite(end) &&
+        Number.isFinite(load.actualSeconds) &&
+        end - start >= load.actualSeconds * 1000,
+      "Invalid load measurement interval",
+    );
+    intervals.push({ start, end });
     const version = load.resource?.before?.version ?? "";
     const engine = version.includes("MariaDB") ? "mariadb" : /^8\./.test(version) ? "mysql" : null;
     const profile =
@@ -148,10 +173,16 @@ async function externalEvidence(evidence, gates) {
         return [gate, status];
       }),
     );
-    if (Object.values(result).includes(false)) gates.performance = "failed";
-    evidence.performanceReceipts.push({ engine, profile, sha256: digest, gates: result });
-  }
-  if (profiles.size === 4 && gates.performance !== "failed") gates.performance = "passed";
+    if (Object.values(result).includes(false)) failed = true;
+    return { engine, profile, sha256: digest, measurement: load.measurement, gates: result };
+  });
+  intervals.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < intervals.length; i++)
+    assert(intervals[i - 1].end <= intervals[i].start, "Overlapping load measurements");
+  return {
+    status: failed ? "failed" : profiles.size === 4 ? "passed" : "blocked",
+    receipts: verified,
+  };
 }
 
 const rows = async (pool, sql, params = []) => (await pool.query(sql, params))[0];
@@ -166,13 +197,12 @@ const projectBackup = (b) => ({
   assetsSha256: b.manifestSha256,
 });
 
-async function rehearse({ dir, flavor, evidence, after }) {
+async function rehearse({ dir, flavor, evidence, after, current }) {
   const t = { after };
   const { createErpFixture } = await import("../backend/test/helpers/erp.mjs");
   const { createDatabaseFixture } = await import("../backend/test/helpers/database.mjs");
   const { bridge } = await import("../backend/test/helpers/native-backup.mjs");
   const { source } = await import("../backend/test/helpers/erp-import-source.mjs");
-  const current = (await run("git", ["rev-parse", "HEAD"], { cwd: root })).stdout.trim();
   evidence.phase = "artifacts";
   const r0 = await artifact(dir, r0Sha, 1);
   const candidate = await artifact(dir, current, 2, "erp9");
@@ -623,7 +653,13 @@ async function rehearseRecovery({
 }
 
 export async function runP1Acceptance({ output }) {
-  const flavor = await isolatedConfig();
+  const target = isolatedTarget();
+  return withErpP1RunLock(() => runAcceptance(output, target));
+}
+
+async function runAcceptance(output, target) {
+  const flavor = await inspectIsolatedTarget(target);
+  const current = (await run("git", ["rev-parse", "HEAD"], { cwd: root })).stdout.trim();
   const receiptPath = resolve(output);
   const evidence = { productionChanges: 0 };
   const gates = {
@@ -639,8 +675,8 @@ export async function runP1Acceptance({ output }) {
   try {
     const dir = await mkdtemp(join(tmpdir(), "bibi-erp-p1-"));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
-    await externalEvidence(evidence, gates);
-    await rehearse({ dir, flavor, evidence, after: (fn) => cleanups.push(fn) });
+    await externalEvidence(evidence, gates, current);
+    await rehearse({ dir, flavor, evidence, current, after: (fn) => cleanups.push(fn) });
     gates.technicalRehearsal = "passed";
   } finally {
     try {
