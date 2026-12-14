@@ -300,7 +300,7 @@ function instrument(config) {
     return metrics.get(name);
   };
   let retries = 0;
-  const maxPending = { read: 0, write: 0 };
+  const maxPending = { read: 0, write: 0, import: 0 };
   function lane(name, connectionLimit) {
     let pending = 0;
     const pool = createDbPool(
@@ -376,8 +376,9 @@ function instrument(config) {
     return pool;
   }
   return {
-    pool: lane("read", 3),
-    writerPool: lane("write", 1),
+    pool: lane("read", 2),
+    writerPool: lane("write", 2),
+    importPool: lane("import", 1),
     scope,
     samples,
     summary: () => ({
@@ -393,7 +394,7 @@ function exportInWorker(input) {
   return new Promise((resolve, reject) => {
     const child = fork(new URL("./erp-p1-load-export.mjs", import.meta.url), {
       env: {},
-      execArgv: ["--max-old-space-size=96"],
+      execArgv: ["--max-old-space-size=64", "--max-semi-space-size=2"],
       stdio: ["ignore", "ignore", "ignore", "ipc"],
     });
     let result;
@@ -592,10 +593,11 @@ async function run(options, verify) {
     fixture.pool.end = () => (setupClosed ??= endSetupPool());
     await fixture.pool.end();
     const instrumented = instrument(fixture.dbConfig);
-    const collector = createDbPool({ ...fixture.dbConfig, connectionLimit: 2 });
+    const collector = createDbPool({ ...fixture.dbConfig, connectionLimit: 1 });
     after(() => collector.end());
     after(() => instrumented.pool.end());
     after(() => instrumented.writerPool.end());
+    after(() => instrumented.importPool.end());
     const ctx = { ...fixture, pool: instrumented.pool, writerPool: instrumented.writerPool };
     return await exercise({
       ctx,
@@ -700,8 +702,7 @@ async function exercise({
     } catch (error) {
       const candidate = error?.code;
       const code =
-        typeof candidate === "string" &&
-        /^(ER_[A-Z_]+|[A-Z]+_[A-Z_]+|ENOSPC|ECONNREFUSED)$/.test(candidate)
+        typeof candidate === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(candidate)
           ? candidate
           : "UNCLASSIFIED";
       errors[op + ":" + code] = (errors[op + ":" + code] ?? 0) + 1;
@@ -805,7 +806,7 @@ async function exercise({
   const importBatch = () =>
     job("import", async () => {
       const workbook = source({ extraOrders: verify ? 20 : 100 });
-      await stageWorkbook(ctx, ctx.actor, workbook, {
+      await stageWorkbook({ ...ctx, writerPool: instrumented.importPool }, ctx.actor, workbook, {
         chunkSize: 250,
         onCheckpoint: () => {
           importChunks++;
@@ -942,9 +943,9 @@ async function exercise({
     maxConcurrentImportWriters: max.import,
     maxConcurrentExports: max.export,
     poolLimits: {
-      main: 3,
-      writer: 1,
-      collector: 2,
+      main: 2,
+      writer: 2,
+      collector: 1,
       import: 1,
       export: 1,
       dbQueuePerPool: 20,

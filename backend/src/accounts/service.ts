@@ -57,6 +57,8 @@ export function createAccountService({ pool, clock }: { pool: Pool; clock: Clock
     return code === "account.view"
       ? withTransaction(pool, job)
       : withRbacWrite(pool, job, {
+          gate: "exclusive",
+          requireGate: false,
           profileAssets: code === "account.create" || code === "account.update",
         });
   }

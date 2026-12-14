@@ -34,11 +34,12 @@ export function nextLoginFailure(
 export async function readLoginSecurity(
   connection: PoolConnection,
   userId: string,
+  shared = false,
 ): Promise<LoginSecurityState> {
   let first: RowDataPacket | undefined;
   try {
     const [rows] = await connection.execute<RowDataPacket[]>(
-      "SELECT * FROM user_login_security WHERE user_id=? FOR UPDATE",
+      `SELECT * FROM user_login_security WHERE user_id=? ${shared ? "LOCK IN SHARE MODE" : "FOR UPDATE"}`,
       [userId],
     );
     first = rows[0];
@@ -61,7 +62,8 @@ export async function readLoginSecurity(
     throw error;
   }
   if (!first) {
-    await connection.execute("INSERT INTO user_login_security(user_id) VALUES (?)", [userId]);
+    if (!shared)
+      await connection.execute("INSERT INTO user_login_security(user_id) VALUES (?)", [userId]);
     return {
       failedAttempts: 0,
       lockLevel: 0,

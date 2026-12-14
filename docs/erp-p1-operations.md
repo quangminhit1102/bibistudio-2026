@@ -107,9 +107,11 @@ Báo cáo sản phẩm đọc bảng tổng hợp theo tháng, sau đó tra UUID
 
 ### Thiết kế cấp quyền cho writer khi có hàng chờ
 
-- Hàng chờ chỉ cấp lượt chạy, không cấp quyền. Writer ERP chờ trong lane riêng có giới hạn, không giữ connection của reader. Lane giữ cùng khóa RBAC theo database, trên chính connection thực hiện giao dịch; khóa vẫn phối hợp với các thao tác thu hồi quyền ở process khác. Không dùng token quyền đã cấp trước khi vào hàng chờ.
-- Sau khi lấy khóa, trong giao dịch phải đọc lại user, session, quyền và kiểm tra lại tại ranh giới commit. Thu hồi quyền hoàn tất trước khi writer lấy khóa hoặc phiên hết hạn khi còn chờ thì writer phải bị từ chối, không ghi nghiệp vụ hay audit. Nếu writer đã giữ khóa, giao dịch thu hồi chỉ có hiệu lực sau khi writer kết thúc. Timeout hoặc không chắc trạng thái khóa phải fail closed.
-- Chia lại ngân sách connection của harness, không tăng tổng: 3 reader/Website, 1 writer, 1 export worker, 2 collector; queue vẫn tối đa 20 mỗi pool. Đo riêng lấy connection, chờ khóa và giữ transaction. Cần test thu hồi quyền và hết hạn phiên khi đang chờ trên cả hai engine; chưa biết quota hosting thì vẫn chặn duyệt mở rộng.
+- Hàng chờ không cấp quyền. Giao dịch confirm lấy khóa chia sẻ trên hàng `roles.id='system-admin'` (hàng hệ thống do seed tạo, được bảo vệ); thay đổi quyền và thu hồi phiên lấy khóa độc quyền trước khi khóa user/session. Không dùng quyền trong token thay cho quyền đọc trong giao dịch. Thiếu hàng khóa thì từ chối ERP. Không chạy writer mới cùng binary quản trị cũ chưa dùng giao thức này.
+- Thứ tự của confirm: RBAC → user/session (chia sẻ) → phiếu → SKU theo ID tăng dần → bộ đếm mã phiếu → khóa revision/projection. Revision toàn cục vẫn cấp theo thứ tự commit; cùng SKU, cùng bộ đếm hoặc cùng revision vẫn có thể chờ nhau. Publish/rebuild giữ độc quyền để không đan xen với confirm. Staging tách lane, giữ tuần tự theo cơ chế cũ để bảo vệ dataset.
+- Đọc lại user/session/quyền tại ranh giới commit. Thu hồi hoàn tất trước writer hoặc phiên hết hạn trước kiểm tra cuối thì writer không ghi nghiệp vụ hay audit; thu hồi đến sau khi writer đã lấy khóa phải chờ writer kết thúc. Timeout phải fail closed.
+- Không tăng tổng 7 connection của harness: 2 reader/Website, 2 confirm, 1 import, 1 export, 1 collector; hàng chờ tối đa 20 mỗi pool. Đo riêng lấy connection, chờ khóa và thời gian giữ transaction. Quota hosting chưa xác minh vẫn chặn duyệt mở rộng.
+- Phân loại `POOL_ACQUIRE_TIMEOUT` khi hết hạn chờ và `POOL_QUEUE_FULL` khi hàng chờ đầy. Export giữ tối đa 500 dòng/trang, chạy trong worker riêng với giới hạn heap; receipt ghi thay đổi heap/external theo trang và RSS đỉnh toàn worker.
 
 Chỉ chạy trên MariaDB/MySQL **test loopback**, schema ngẫu nhiên `bibi_test_*` do harness tạo rồi dọn. Không dùng biến cấu hình DB của ứng dụng, workbook thật, dữ liệu khách thật hoặc máy production. Build backend từ thư mục gốc trước khi chạy:
 

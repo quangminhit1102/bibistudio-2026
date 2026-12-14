@@ -38,9 +38,10 @@ test("pool bounds acquisition for transactions and direct queries and releases l
   };
   const deadline = setTimeout(release, 500);
   try {
-    await assert.rejects(pool.getConnection(), /acquisition timed out/);
-    await assert.rejects(pool.query("SELECT 1"), /acquisition timed out/);
-    await assert.rejects(pool.execute("SELECT 1"), /acquisition timed out/);
+    const timeout = { code: "POOL_ACQUIRE_TIMEOUT", message: /acquisition timed out/ };
+    await assert.rejects(pool.getConnection(), timeout);
+    await assert.rejects(pool.query("SELECT 1"), timeout);
+    await assert.rejects(pool.execute("SELECT 1"), timeout);
   } finally {
     clearTimeout(deadline);
     release();

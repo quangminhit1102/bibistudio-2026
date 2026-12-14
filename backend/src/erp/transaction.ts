@@ -110,7 +110,7 @@ export async function withErpWrite<T>(
   actor: AuthPrincipal,
   permission: string,
   work: (c: AuthorizedErpTransaction) => Promise<T>,
-  options: { beforeCommit?: () => void; permissions?: readonly string[] } = {},
+  options: { beforeCommit?: () => void; permissions?: readonly string[]; shared?: boolean } = {},
 ): Promise<T> {
   if (
     !resources.has(permission.split(".")[0]) ||
@@ -121,12 +121,21 @@ export async function withErpWrite<T>(
     throw new ApiError(403, "FORBIDDEN", "Quyền kinh doanh không hợp lệ");
   const currentActor = structuredClone(actor);
   const writer = ctx.writerPool ?? ctx.pool;
+  const staging = permission === "imports.map";
+  const shared = options.shared || staging;
   for (let attempt = 0; ; attempt++) {
     try {
       return await withRbacWrite(
         writer,
         async (c) => {
-          const current = await lockAuthorizedUsers(c, currentActor, permission, ctx.clock);
+          const current = await lockAuthorizedUsers(
+            c,
+            currentActor,
+            permission,
+            ctx.clock,
+            [],
+            shared,
+          );
           for (const required of options.permissions ?? [])
             assertPermission(current.principal, required);
           scopes.set(c, {
@@ -134,13 +143,20 @@ export async function withErpWrite<T>(
             context: ctx,
             permission,
             permissions: new Set([permission, ...(options.permissions ?? [])]),
-            boundaryPrincipal: options.permissions ? current.principal : undefined,
+            boundaryPrincipal: options.permissions || shared ? current.principal : undefined,
             operations: new Map(),
           });
           try {
             const result = await work(c as AuthorizedErpTransaction);
             if (scope(c).boundaryPrincipal) {
-              const final = await lockAuthorizedUsers(c, currentActor, undefined, ctx.clock);
+              const final = await lockAuthorizedUsers(
+                c,
+                currentActor,
+                undefined,
+                ctx.clock,
+                [],
+                shared,
+              );
               for (const required of scope(c).permissions)
                 assertPermission(final.principal, required);
             } else await requireErpTransaction(c);
@@ -159,6 +175,9 @@ export async function withErpWrite<T>(
         },
         {
           isolation: "READ COMMITTED",
+          gate: shared ? "shared" : "exclusive",
+          serialize: staging,
+          requireGate: true,
           lockWaitSeconds: 2,
           rowLockWaitSeconds: 2,
           beforeLock: (c) => assertErpReady(c, ctx.contentCapability),

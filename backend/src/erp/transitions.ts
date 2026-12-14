@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../auth/service";
-import { lockAuthorizedUsers } from "../authorization/transaction";
 import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
 import type { BusinessId, Decimal, Effect, EngineContext, InternalId } from "./contracts";
@@ -177,7 +176,7 @@ async function insertBatch(c: PoolConnection, table: string, rows: Record<string
     );
   }
 }
-async function code(c: PoolConnection, kind: keyof typeof configs, date: Date): Promise<string> {
+async function documentSequence(c: PoolConnection, kind: keyof typeof configs, date: Date) {
   const t = configs[kind];
   const period = new Date(+date + 7 * 3600000).toISOString().slice(0, 7).replace("-", "");
   await c.execute(
@@ -190,12 +189,15 @@ async function code(c: PoolConnection, kind: keyof typeof configs, date: Date): 
   );
   const value = BigInt(row.n);
   if (value >= 18446744073709551615n) throw invalid();
-  await c.execute("UPDATE erp_sequences SET next_value=? WHERE document_type=? AND period=?", [
-    String(value + 1n),
-    t.type,
-    period,
-  ]);
-  return `${t.prefix}-${period}-${String(value).padStart(4, "0")}`;
+  return {
+    code: `${t.prefix}-${period}-${String(value).padStart(4, "0")}`,
+    advance: () =>
+      c.execute("UPDATE erp_sequences SET next_value=? WHERE document_type=? AND period=?", [
+        String(value + 1n),
+        t.type,
+        period,
+      ]),
+  };
 }
 function effect(
   kind: keyof typeof configs,
@@ -275,31 +277,39 @@ export async function applyTransition(
     request.kind === "sale"
       ? `sales.${request.action}`
       : `stock.${request.action === "receipt_confirm" ? "confirm" : request.action === "receipt_void" || request.action === "void" ? "void" : "adjust"}`;
-  return withErpWrite(ctx, actor, permission, async (c) => {
-    const { actorId, now } = await requireErpTransaction(c);
+  const work = async (c: PoolConnection) => {
+    const { actorId, now, principal } = await requireErpTransaction(c);
     const identity = { action: request.action, targetId: request.documentId, targetType: t.type };
-    const previous = await findOperation(c, actorId, request.key, request.payloadHash, identity);
-    if (previous) {
-      const { requiredPermissions, ...result } = previous.result as TransitionResult & {
-        requiredPermissions?: string[];
-      };
-      if (
-        !Array.isArray(requiredPermissions) ||
-        !requiredPermissions.every((p) => typeof p === "string")
-      )
-        throw new ApiError(
-          409,
-          "OPERATION_AUTHORIZATION_MISSING",
-          "Thao tác thiếu bằng chứng quyền đã dùng",
-        );
-      for (const required of requiredPermissions) await requireErpPermission(c, required);
-      return { ...result, replayed: true };
-    }
+    const replay = async () => {
+      const previous = await findOperation(c, actorId, request.key, request.payloadHash, identity);
+      if (previous) {
+        const { requiredPermissions, ...result } = previous.result as TransitionResult & {
+          requiredPermissions?: string[];
+        };
+        if (
+          !Array.isArray(requiredPermissions) ||
+          !requiredPermissions.every((p) => typeof p === "string")
+        )
+          throw new ApiError(
+            409,
+            "OPERATION_AUTHORIZATION_MISSING",
+            "Thao tác thiếu bằng chứng quyền đã dùng",
+          );
+        for (const required of requiredPermissions) await requireErpPermission(c, required);
+        return { ...result, replayed: true };
+      }
+    };
+    const previous = await replay();
+    if (previous) return previous;
     const [[found]] = await c.execute<RowDataPacket[]>(
       `SELECT * FROM ${t.header} WHERE public_id=? FOR UPDATE`,
       [request.documentId],
     );
     let header = found;
+    if (header) {
+      const committed = await replay();
+      if (committed) return committed;
+    }
     if (String(header?.revision ?? 0) !== String(request.expectedRevision)) throw conflict();
     let old: RowDataPacket | undefined;
     let oldLines: RowDataPacket[] = [];
@@ -518,8 +528,7 @@ export async function applyTransition(
           const quote = quotes.get(input.salesItemId)!;
           const matchesQuote = units === parseDecimal(quote.price, QUANTITY_PRICE);
           if (!stored && !matchesQuote) {
-            const { principal } = await lockAuthorizedUsers(c, actor, permission, ctx.clock);
-            if (!hasPermission(principal, "sales.price_override"))
+            if (!principal || !hasPermission(principal, "sales.price_override"))
               throw new ApiError(
                 403,
                 "PRICE_OVERRIDE_REQUIRED",
@@ -575,14 +584,34 @@ export async function applyTransition(
       if (request.kind === "adjustment") version.direction = direction;
     }
     if (!header) {
-      const id = await insert(c, t.header, {
-        public_id: request.documentId,
-        code: await code(c, request.kind, date),
-        source: 0,
-        created_by: actorId,
-        created_at: now,
-      });
-      header = { id } as RowDataPacket;
+      const sequence = await documentSequence(c, request.kind, date);
+      const committed = await replay();
+      if (committed) return committed;
+      const [[existing]] = await c.execute<RowDataPacket[]>(
+        `SELECT id FROM ${t.header} WHERE public_id=?`,
+        [request.documentId],
+      );
+      if (existing) throw conflict();
+      await sequence.advance();
+      try {
+        const id = await insert(c, t.header, {
+          public_id: request.documentId,
+          code: sequence.code,
+          source: 0,
+          created_by: actorId,
+          created_at: now,
+        });
+        header = { id } as RowDataPacket;
+      } catch (error) {
+        if ((error as { code?: string }).code === "ER_DUP_ENTRY") {
+          const [[winner]] = await c.execute<RowDataPacket[]>(
+            `SELECT id FROM ${t.header} WHERE public_id=?`,
+            [request.documentId],
+          );
+          if (winner) throw conflict();
+        }
+        throw error;
+      }
     }
     const revision = request.expectedRevision + 1;
     const operationId = await commitOperation(c, {
@@ -620,7 +649,7 @@ export async function applyTransition(
         movements.push({ salesItemId: sku as InternalId, qty: formatDecimal(delta, 4) });
     }
     const [[control]] = await c.query<RowDataPacket[]>(
-      "SELECT CAST(data_revision AS CHAR) revision,maintenance_job_id FROM erp_aggregate_control WHERE id=1",
+      "SELECT CAST(data_revision AS CHAR) revision,maintenance_job_id FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
     );
     if (
       !control ||
@@ -670,5 +699,6 @@ export async function applyTransition(
       toRevision: revision,
     });
     return result;
-  });
+  };
+  return withErpWrite(ctx, actor, permission, work, { shared: true });
 }
