@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { fork } from "node:child_process";
+import { execFileSync, fork } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, open, rm, stat, statfs } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -20,6 +20,7 @@ import { applyTransition, transitionPayloadHash } from "../backend/dist/erp/tran
 import { createErpFixture } from "../backend/test/helpers/erp.mjs";
 import { source } from "../backend/test/helpers/erp-import-source.mjs";
 import { assertTestDatabaseTarget } from "./test-database.mjs";
+import { withErpP1RunLock } from "./erp-p1-run-lock.mjs";
 
 const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const to = "2026-01-01";
@@ -291,6 +292,66 @@ function histogram() {
   };
 }
 
+const interactiveConnections = 5;
+const interactiveCaps = { read: 4, write: 2 };
+const admissionQueueLimit = 20;
+
+export function interactiveAdmission(observe = () => {}, timeoutMs = 5000) {
+  const active = { read: 0, write: 0 };
+  const queues = { read: [], write: [] };
+  let total = 0;
+  function dispatch() {
+    for (const kind of ["write", "read"]) {
+      while (
+        total < interactiveConnections &&
+        active[kind] < interactiveCaps[kind] &&
+        queues[kind].length
+      ) {
+        const next = queues[kind].shift();
+        clearTimeout(next.timer);
+        total++;
+        active[kind]++;
+        observe(kind, active[kind], total, queues[kind].length);
+        next.resolve(() => {
+          active[kind]--;
+          total--;
+          dispatch();
+        });
+      }
+    }
+  }
+  return async (kind, work) => {
+    const release = await new Promise((resolve, reject) => {
+      const queue = queues[kind];
+      if (queue.length >= admissionQueueLimit) {
+        reject(
+          Object.assign(new Error("Interactive admission queue full"), { code: "POOL_QUEUE_FULL" }),
+        );
+        return;
+      }
+      const next = {
+        resolve,
+        timer: setTimeout(() => {
+          queue.splice(queue.indexOf(next), 1);
+          reject(
+            Object.assign(new Error("Interactive admission timed out"), {
+              code: "POOL_ACQUIRE_TIMEOUT",
+            }),
+          );
+        }, timeoutMs),
+      };
+      queue.push(next);
+      observe(kind, active[kind], total, queue.length);
+      dispatch();
+    });
+    try {
+      return await work();
+    } finally {
+      release();
+    }
+  };
+}
+
 function instrument(config) {
   const scope = new AsyncLocalStorage(),
     shapes = new Map(),
@@ -300,13 +361,23 @@ function instrument(config) {
     return metrics.get(name);
   };
   let retries = 0;
-  const maxPending = { read: 0, write: 0, import: 0 };
+  const maxPending = { interactive: 0, jobs: 0 };
+  const admission = { read: 0, write: 0, total: 0, queuedRead: 0, queuedWrite: 0 };
+  const admit = interactiveAdmission((kind, active, total, queued) => {
+    admission[kind] = Math.max(admission[kind], active);
+    admission.total = Math.max(admission.total, total);
+    const key = kind === "read" ? "queuedRead" : "queuedWrite";
+    admission[key] = Math.max(admission[key], queued);
+  });
   function lane(name, connectionLimit) {
     let pending = 0;
     const pool = createDbPool(
       { ...config, connectionLimit },
       {
         observer(event) {
+          const request = scope.getStore();
+          if (request && event.kind === "query") request.sqlMs += event.durationMs;
+          if (request && event.kind === "pool") request.acquireMs += event.durationMs;
           if (event.kind === "retry") retries++;
           if (event.kind !== "query") {
             const phase =
@@ -376,15 +447,22 @@ function instrument(config) {
     return pool;
   }
   return {
-    pool: lane("read", 2),
-    writerPool: lane("write", 2),
-    importPool: lane("import", 1),
+    pool: lane("interactive", interactiveConnections),
+    jobPool: lane("jobs", 1),
+    admit(kind, work) {
+      const start = performance.now();
+      return admit(kind, () => {
+        samples(kind + "Admission").add(performance.now() - start);
+        return work();
+      });
+    },
     scope,
     samples,
     summary: () => ({
       metrics: Object.fromEntries([...metrics].map(([name, data]) => [name, data.summary()])),
       retries,
       maxPendingAcquisitions: maxPending,
+      admission,
       fingerprints: Object.fromEntries(shapes),
     }),
   };
@@ -577,6 +655,13 @@ async function run(options, verify) {
     : describeSeed(options.scale, options.years, options.seed);
   if (!verify && (!Number.isSafeInteger(options.seconds) || options.seconds < 1 || !options.output))
     throw new Error("Positive seconds and a private output path are required");
+  const cwd = new URL("../", import.meta.url);
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  if (!verify && git("status", "--porcelain", "--untracked-files=no"))
+    throw new Error("ERP load evidence requires a clean tracked worktree");
+  const measurement = verify
+    ? null
+    : { revision: git("rev-parse", "HEAD"), startedAt: new Date().toISOString() };
   const output = verify ? null : options.output,
     directory = output ? dirname(output) : ".";
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -596,10 +681,9 @@ async function run(options, verify) {
     const collector = createDbPool({ ...fixture.dbConfig, connectionLimit: 1 });
     after(() => collector.end());
     after(() => instrumented.pool.end());
-    after(() => instrumented.writerPool.end());
-    after(() => instrumented.importPool.end());
-    const ctx = { ...fixture, pool: instrumented.pool, writerPool: instrumented.writerPool };
-    return await exercise({
+    after(() => instrumented.jobPool.end());
+    const ctx = { ...fixture, pool: instrumented.pool };
+    const result = await exercise({
       ctx,
       fixture,
       seed,
@@ -611,8 +695,17 @@ async function run(options, verify) {
       output,
       seconds: verify ? 1 : options.seconds,
       verify,
-      receipt,
     });
+    if (measurement) {
+      if (
+        git("rev-parse", "HEAD") !== measurement.revision ||
+        git("status", "--porcelain", "--untracked-files=no")
+      )
+        throw new Error("ERP load worktree changed during measurement");
+      result.measurement = { ...measurement, finishedAt: new Date().toISOString() };
+      await receipt.writeFile(JSON.stringify(result, null, 2) + "\n");
+    }
+    return result;
   } catch (error) {
     const code = /^[A-Z0-9_]+$/.test(error?.code ?? "") ? error.code : "LOAD_FAILED";
     await receipt?.writeFile(
@@ -651,19 +744,20 @@ async function exercise({
   output,
   seconds,
   verify,
-  receipt,
 }) {
   const { scope, samples } = instrumented;
   const monitorBefore = await inspect(collector, directory);
   const backup = await backupMeasurement(fixture, output, monitorBefore.version);
   const mismatchesBefore = await checkedEvidence(collector);
   const plans = await planEvidence(collector, seed.from, to);
-  const read = (fn) => withErpRead(ctx, ctx.actor, ctx.config.jwtSecret, fn);
+  const read = (fn) =>
+    instrumented.admit("read", () => withErpRead(ctx, ctx.actor, ctx.config.jwtSecret, fn));
   const pick = random(shape.seed ^ 0xe9),
     errors = {},
     concurrency = { import: 0, export: 0 };
   const max = { import: 0, export: 0 },
     queryCounts = new Map();
+  let maxConcurrentJobs = 0;
   let requestId = 0,
     importChunks = 0,
     exportBytes = 0,
@@ -692,11 +786,20 @@ async function exercise({
       op,
       id: String(++requestId),
       queries: 0,
+      sqlMs: 0,
+      acquireMs: 0,
       recordWriteTx: (elapsed) => record("writeTx", start, elapsed),
     };
     try {
       const value = await scope.run(request, work);
       const elapsed = performance.now() - start;
+      if (request.sqlMs > 0) {
+        const baseline = windowStart === null;
+        const name = op === "websiteBaseline" ? "website" : op;
+        const phase = baseline ? "Baseline" : "Workload";
+        samples(name + "Sql" + phase).add(request.sqlMs);
+        samples(name + "Acquire" + phase).add(request.acquireMs);
+      }
       record(op, start, elapsed);
       return value;
     } catch (error) {
@@ -772,14 +875,16 @@ async function exercise({
     const result = await track(
       "confirm",
       () =>
-        applyTransition(
-          ctx,
-          ctx.actor,
-          {
-            ...request,
-            payloadHash: transitionPayloadHash(request, next),
-          },
-          next,
+        instrumented.admit("write", () =>
+          applyTransition(
+            ctx,
+            ctx.actor,
+            {
+              ...request,
+              payloadHash: transitionPayloadHash(request, next),
+            },
+            next,
+          ),
         ),
       lines.length,
     );
@@ -795,8 +900,10 @@ async function exercise({
     if (Number(evidence.count) !== 1) mismatch++;
   };
   const job = async (kind, work) => {
-    if (concurrency[kind] !== 0) throw new Error("Concurrent job limit exceeded");
+    if (concurrency.import + concurrency.export !== 0)
+      throw new Error("Concurrent job limit exceeded");
     max[kind] = Math.max(max[kind], ++concurrency[kind]);
+    maxConcurrentJobs = Math.max(maxConcurrentJobs, concurrency.import + concurrency.export);
     try {
       return await track(kind, work);
     } finally {
@@ -806,7 +913,7 @@ async function exercise({
   const importBatch = () =>
     job("import", async () => {
       const workbook = source({ extraOrders: verify ? 20 : 100 });
-      await stageWorkbook({ ...ctx, writerPool: instrumented.importPool }, ctx.actor, workbook, {
+      await stageWorkbook({ ...ctx, pool: instrumented.jobPool }, ctx.actor, workbook, {
         chunkSize: 250,
         onCheckpoint: () => {
           importChunks++;
@@ -839,7 +946,7 @@ async function exercise({
     ["history", doHistory],
     ["monthly", doMonthly],
   ];
-  const publicRead = () => website.listProducts();
+  const publicRead = () => instrumented.admit("read", () => website.listProducts());
   const runLoop = async (work, end, pause) => {
     do {
       await work();
@@ -866,12 +973,12 @@ async function exercise({
     if (withJobs) {
       work.push(
         (async () => {
+          await doExport();
           do {
             await importBatch();
             if (check()) await delay(Math.min(5000, Math.max(0, end - performance.now())));
           } while (check());
         })(),
-        doExport(),
       );
     }
     const settled = await Promise.allSettled(work);
@@ -917,7 +1024,12 @@ async function exercise({
     export: exportTargetMs !== null && exportTargetMs <= 30000 && exportPeak <= 128 * 1024 ** 2,
     aggregates: writeChecks > 0 && mismatches === 0,
     errors: Object.keys(errors).length === 0,
-    jobs: max.import === 1 && max.export === 1 && importChunks > 0 && exported > 0,
+    jobs:
+      maxConcurrentJobs === 1 &&
+      max.import === 1 &&
+      max.export === 1 &&
+      importChunks > 0 &&
+      exported > 0,
     backupEvidence: backup.status === "measured",
     hostCapacity: "blocked",
   };
@@ -942,13 +1054,13 @@ async function exercise({
     websiteRegression,
     maxConcurrentImportWriters: max.import,
     maxConcurrentExports: max.export,
+    maxConcurrentJobs,
     poolLimits: {
-      main: 2,
-      writer: 2,
+      interactive: interactiveConnections,
+      interactiveCaps,
+      jobs: 1,
       collector: 1,
-      import: 1,
-      export: 1,
-      dbQueuePerPool: 20,
+      dbQueuePerPool: admissionQueueLimit,
       verifiedHostQuota: null,
     },
     importChunks,
@@ -957,6 +1069,13 @@ async function exercise({
     exportTargetMs,
     exportProcessPeakBytes: exportPeak,
     exportWorker,
+    hostPlanning: {
+      capacity: "blocked",
+      cpuCores: 1,
+      maxUserConnections: null,
+      backupRestoreDiskHeadroom:
+        shape.lineVersions > 5000000 ? "verification-required" : "not-assessed",
+    },
     resource: {
       cpuMicros: process.cpuUsage(cpu),
       peakRssStart,
@@ -990,12 +1109,11 @@ async function exercise({
         shape.lineVersions > 5000000 || Object.values(gates).some((gate) => gate !== true),
     },
   };
-  await receipt?.writeFile(JSON.stringify(result, null, 2) + "\n");
   return result;
 }
 
 export function runErpLoad(options) {
-  return run(options, false);
+  return withErpP1RunLock(() => run(options, false));
 }
 
 async function main() {
@@ -1019,7 +1137,7 @@ async function main() {
     seed: Number(values.seed),
     output: values.output,
   };
-  const result = await (verify ? run(options, true) : runErpLoad(options));
+  const result = await (verify ? withErpP1RunLock(() => run(options, true)) : runErpLoad(options));
   console.log(result.ok ? (verify ? "ERP_LOAD_HARNESS_OK" : "ERP_LOAD_OK") : "ERP_LOAD_BLOCKED");
   if (verify) console.log(JSON.stringify(result));
   else
