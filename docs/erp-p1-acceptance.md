@@ -8,8 +8,8 @@ API ghi ERP và không đọc workbook thật trong lần diễn tập.
 ## Chạy lại
 
 Checkout đúng commit cần nghiệm thu; giữ hai commit lịch sử được ghim trong
-công cụ. Chuẩn bị DB test MariaDB theo [hướng dẫn build](build-and-deploy.md);
-script cần Docker, Git, Node, `flock` (util-linux) và các dependency build đã cài.
+công cụ. Giữ checkout sạch. Chuẩn bị DB test MariaDB theo [hướng dẫn build](build-and-deploy.md);
+script cần Docker, Git, Node, `flock` (util-linux) và npm để build từ archive đã ghim.
 
 ```bash
 npm --prefix backend run build
@@ -23,12 +23,14 @@ Có thể dùng container MySQL test được hỗ trợ bằng cách đặt
 `BIBI_TEST_DB_PASSWORD` cho DB test đó. Benchmark và diễn tập dùng chung khóa
 trên máy Linux, kể cả khi chạy từ hai checkout. Lượt đến sau dừng với
 `ERP_P1_RUN_BUSY` trước khi tạo receipt hoặc fixture.
+Nếu lần trước bị dừng đột ngột, xem cách xử lý
+[`ERP_P1_RUN_RECOVERY_REQUIRED`](erp-p1-operations.md#khóa-kiểm-thử-tải).
 
 - `BIBI_ERP_P1_ORIGINAL_RECEIPT`: đường dẫn tới biên nhận **preview** đã chạy riêng
   cho file gốc (không cần cấp workbook). Kiểm tra hash, 34 lỗi thiếu giá mặc
   định, không ghi dữ liệu và chưa chứng nhận đối soát.
 - `BIBI_ERP_P1_LOAD_RECEIPTS`: các đường dẫn biên nhận tải phân cách bằng dấu phẩy.
-  Nghiệm thu từ chối nếu commit không khớp hoặc các khoảng đo chồng nhau.
+  Nghiệm thu từ chối nếu commit, hash runtime hoặc seed không khớp, hoặc các khoảng đo chồng nhau.
   Thiếu profile là `blocked`; có SLO không đạt là `failed`.
 
 Biên nhận JSON được tạo mới với quyền `0600`, không ghi đè. Mã thoát `2` và
@@ -45,6 +47,10 @@ phát hành. Mã `1` là lỗi thực thi hoặc bằng chứng đầu vào khô
 | Rollback              | Trở về R0 trên schema9; kho Website vẫn đọc/ghi được và không lộ dòng ERP; release trước R0 bị từ chối.                                      |
 | Khôi phục             | So hash dump khi restore; nạp checkpoint vào một schema riêng; phát lại các thao tác sau checkpoint và so dữ liệu, kho và nhật ký với nguồn. |
 | API, Excel và hosting | Không có route ghi ERP công khai. File gốc, bằng chứng chạy Excel thật và năng lực hosting là các chốt riêng, chưa được duyệt.               |
+
+Hai lượt khôi phục dùng schema riêng: replay các lệnh để so kết quả nghiệp vụ,
+và áp dụng chênh lệch row trước/sau để kiểm tra nguyên trạng ID, receipt, kho
+và audit. Chênh lệch row chỉ dành cho fixture nhỏ, không phải bản sao binlog.
 
 Snapshot câu chữ và phiên bản mẫu trong fixture chỉ chứng minh việc lưu và
 khôi phục nguyên văn, không chứng minh kết quả từ Excel/VBA. Phải có bộ
