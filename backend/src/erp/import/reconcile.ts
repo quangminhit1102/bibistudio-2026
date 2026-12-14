@@ -24,19 +24,16 @@ import type {
 } from "./contracts";
 import { canonical, digest, identityKey, validateManifest, mappedFingerprint } from "./identity";
 import { legacyBarcode } from "./preflight";
+import {
+  importEntry,
+  IMPORT_KINDS as kinds,
+  publishedDataset,
+  requireAppendOnly,
+} from "./reimport";
 
 const BASELINE = "excel-cached-v1",
   RECEIPT = "dual-baseline-v1";
 const SHEETS = { orders: "Lịch Sử Đơn Hàng", stock: "Tồn Kho", receipts: "Nhập Kho" };
-const kinds = [
-  "customer",
-  "sku",
-  "price",
-  "order",
-  "receipt",
-  "order_line",
-  "receipt_line",
-] as const;
 const quantitySpec = { precision: 38, scale: 4 };
 const fail = () =>
   new ApiError(
@@ -101,6 +98,7 @@ type Loaded = {
   rowStateDigest: string;
   lineageDigest: string;
   publicationId: string | null;
+  manifest: IdentityManifest;
 };
 type ScopeTotals = {
   customerIdentities: Map<string, bigint>;
@@ -294,6 +292,7 @@ async function load(
   }
   const lineageHash = createHash("sha256");
   const checkedManifests = new Set<string>();
+  let approvalRef: string | undefined;
   for (let start = 0; start < records.length; start += 200) {
     const rows = records.slice(start, start + 200),
       ids = rows.map((r) => r.identity),
@@ -312,6 +311,8 @@ async function load(
         Number(mapping.entity_type) !== (r.kind > 4 ? 5 : r.kind)
       )
         throw fail();
+      if (approvalRef !== undefined && approvalRef !== mapping.reason) throw fail();
+      approvalRef = mapping.reason;
       const manifestKey = JSON.stringify([mapping.origin_batch, mapping.reason]);
       if (!checkedManifests.has(manifestKey)) {
         const entries: IdentityManifest["rows"] = [];
@@ -322,19 +323,7 @@ async function load(
             [mapping.origin_batch, cursor],
           );
           if (!originRows.length) break;
-          for (const row of originRows)
-            entries.push({
-              kind: kinds[Number(row.kind)],
-              source: {
-                sheet: row.sheet,
-                row: Number(row.row_no),
-                column: row.column_ref ? columnNumber(row.column_ref) : null,
-                tokenOrdinal: Number(row.token_ordinal) || null,
-              },
-              businessId: row.business_identity,
-              fingerprint: row.fingerprint,
-              ...(Number(row.kind) === 3 ? { hidden: String(row.visible) === "false" } : {}),
-            } as IdentityManifest["rows"][number]);
+          for (const row of originRows) entries.push(importEntry(row));
           cursor = String(originRows.at(-1)!.id);
         }
         const original = {
@@ -447,6 +436,24 @@ async function load(
     sourceDigest,
     rowStateDigest: stateHash.update("]").digest("hex"),
     lineageDigest: lineageHash.digest("hex"),
+    manifest: {
+      datasetId: batch.dataset_id,
+      sourceSha256: batch.file_sha256,
+      sourceVersion: batch.source_version,
+      importerVersion: batch.importer_version,
+      mappingVersion: batch.mapping_version,
+      approvalRef: approvalRef ?? "",
+      rows: records.map(
+        (r) =>
+          ({
+            kind: kinds[r.kind],
+            source: r.source,
+            businessId: r.identity,
+            fingerprint: r.fingerprint,
+            ...(r.kind === 3 ? { hidden: !r.payload.visible } : {}),
+          }) as IdentityManifest["rows"][number],
+      ),
+    },
     publicationId: control.publication_id === null ? null : String(control.publication_id),
   };
 }
@@ -947,7 +954,7 @@ async function assessReportKeys(c: PoolConnection, stagedKeys: Set<string>, pend
   return existing;
 }
 
-async function assess(c: PoolConnection, l: Loaded) {
+async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
   const computed = compute(l),
     pending = new Set(computed.result.pending),
     proof: unknown[] = [];
@@ -958,6 +965,15 @@ async function assess(c: PoolConnection, l: Loaded) {
     proof.push([code, key, expected, actual]);
     if (canonical(expected) !== canonical(actual)) pending.add(`${code}:${key}`);
   };
+  const prior =
+    Number(l.batch.state) === 1 ? await publishedDataset(c, l.manifest.datasetId) : null;
+  if (prior) {
+    requireAppendOnly(prior, l.manifest);
+    const baseline = await load(c, prior.batchId);
+    const { computed: checked } = await assess(c, baseline, true);
+    if (!checked.result.ok) pending.add("REIMPORT_PUBLISHED_BASELINE_CHANGED");
+    proof.push(["reimport", prior.id, checked.canonicalDigest]);
+  }
   const totals = new Map<
     string,
     { amount: bigint; operation: string; revision: bigint; movement: string }
@@ -1093,7 +1109,7 @@ async function assess(c: PoolConnection, l: Loaded) {
     } catch {
       pending.add("PUBLICATION_ORIGINAL_RECEIPT");
     }
-    if (Number(l.batch.state) !== 2 || l.publicationId !== String(publication.id))
+    if (Number(l.batch.state) !== 2 || (!asPrior && l.publicationId !== String(publication.id)))
       pending.add("PUBLICATION_BOUNDARY");
     proof.push([
       "publication",
@@ -1106,7 +1122,7 @@ async function assess(c: PoolConnection, l: Loaded) {
       digest(approval),
     ]);
     if (
-      String(publication.data_revision) !== l.revision ||
+      (!asPrior && String(publication.data_revision) !== l.revision) ||
       publication.mapping_version !== l.batch.mapping_version ||
       publication.source_sha256 !== l.batch.file_sha256
     )
@@ -1338,9 +1354,9 @@ async function assess(c: PoolConnection, l: Loaded) {
   computed.result.pending = [...pending].sort();
   computed.result.ok =
     computed.result.pending.length === 0 && computed.result.stockMismatches.length === 0;
-  return { computed: { ...computed, canonicalDigest: digest(proof) }, existingReportKeys };
+  return { computed: { ...computed, canonicalDigest: digest(proof) }, existingReportKeys, prior };
 }
-type Assessment = Awaited<ReturnType<typeof assess>>["computed"];
+type Assessment = ReturnType<typeof compute> & { canonicalDigest: string };
 function evidence(l: Loaded, computed: Assessment) {
   return {
     receiptVersion: RECEIPT,
@@ -1533,11 +1549,17 @@ export async function verifyReconcileForPublication(
   receiptHash: string,
 ) {
   const l = await load(c, batchId),
-    { computed, existingReportKeys } = await assess(c, l);
+    { computed, existingReportKeys, prior } = await assess(c, l);
   return {
     reconciliation: await checkSaved(c, l, receiptHash, computed, true),
     existingReportKeys,
+    prior,
   };
+}
+
+export async function assertIncrementalPublication(c: PoolConnection, batchId: BusinessId) {
+  const result = await assess(c, await load(c, batchId));
+  if (!result.computed.result.ok) throw fail();
 }
 export async function verifyReconcileReceiptInTransaction(
   c: PoolConnection,

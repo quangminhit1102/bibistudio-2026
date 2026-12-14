@@ -26,6 +26,7 @@ import {
   uuid,
   validateManifest,
 } from "./identity";
+import { publishedDataset, requireAppendOnly } from "./reimport";
 
 type Input = {
   approval: MappingApproval;
@@ -88,8 +89,8 @@ export async function previewStagingRetention(c: PoolConnection, now: Date, limi
   );
   return { candidates: rows.length, limited: rows.length === limit };
 }
-function prepare(input: Input) {
-  const { manifest, workbook } = input;
+function verifiedPreflight(input: Input) {
+  const { workbook } = input;
   if (!workbook || !(workbook.rawParts instanceof Map) || !Array.isArray(workbook.cells))
     throw identityInvalid();
   const preflight = preflightWorkbook(workbook);
@@ -99,7 +100,11 @@ function prepare(input: Input) {
       "IMPORT_PREFLIGHT_FAILED",
       "Preflight chưa đạt; không tạo staging kinh doanh",
     );
-  validateManifest(manifest);
+  return preflight;
+}
+
+function prepare(input: Input, manifest: IdentityManifest, preflight: Preflight) {
+  const { workbook } = input;
   if (!input.approval) throw identityInvalid();
   const approval = structuredClone(input.approval),
     mapped = mapWorkbook(workbook, approval);
@@ -237,7 +242,29 @@ export async function stageWorkbook(
   if (!Number.isSafeInteger(target) || target < 200 || target > 500) throw identityInvalid();
   checkCancelled(options.signal);
   const currentActor = structuredClone(actor),
-    { rows, metadata: m } = prepare(input);
+    preflight = verifiedPreflight(input);
+  validateManifest(input.manifest);
+  const manifest = structuredClone(input.manifest);
+  manifest.datasetId = manifest.datasetId.toLowerCase() as BusinessId;
+  if (
+    new Set(manifest.rows.map(identityKey)).size !== manifest.rows.length ||
+    new Set(manifest.rows.map((row) => row.businessId?.toLowerCase())).size !==
+      manifest.rows.length ||
+    manifest.rows.some((row) => !row.businessId)
+  ) {
+    await withErpWrite(ctx, currentActor, "imports.map", async (c) => {
+      const [[owner]] = await c.execute<RowDataPacket[]>(
+        "SELECT owner_id FROM import_batches WHERE dataset_id=? LIMIT 1 LOCK IN SHARE MODE",
+        [manifest.datasetId],
+      );
+      if (owner && owner.owner_id !== currentActor.principal.id) throw forbidden();
+      if (input.jobId) await authorizeErpJob(c, input.jobId);
+      const prior = await publishedDataset(c, manifest.datasetId);
+      if (prior) requireAppendOnly(prior, manifest);
+    });
+    throw identityInvalid();
+  }
+  const { rows, metadata: m } = prepare(input, manifest, preflight);
   let first = true,
     resumed = false;
   for (;;) {
@@ -277,6 +304,17 @@ export async function stageWorkbook(
           [m.datasetId, m.sourceSha256],
         );
         const existed = Boolean(batch);
+        if (first && Number(batch?.state) !== 2) {
+          const prior = await publishedDataset(c, manifest.datasetId);
+          if (prior) {
+            requireAppendOnly(prior, manifest);
+            if (
+              prior.manifest.sourceVersion === m.sourceVersion &&
+              prior.manifest.mappingVersion === m.mappingVersion
+            )
+              throw conflict();
+          }
+        }
         if (!batch) {
           const sql =
             "INSERT INTO import_batches(file_version_id,dataset_id,file_sha256,source_version,importer_version,mapping_version,manifest_sha256,owner_id,job_id,preflight,approval) VALUES(?,?,?,?,?,?,?,?,?,?,?)";
