@@ -33,16 +33,16 @@ test("tiny harness exercises the workload and checks isolation and committed agg
   assert.equal(receipt.mismatches, 0);
   assert.equal(receipt.maxConcurrentImportWriters, 1);
   assert.equal(receipt.maxConcurrentExports, 1);
+  assert.equal(receipt.maxConcurrentJobs, 1);
   assert.equal(receipt.gates.hostCapacity, "blocked");
   assert.equal(
-    receipt.poolLimits.main +
-      receipt.poolLimits.writer +
-      receipt.poolLimits.export +
-      receipt.poolLimits.import +
-      receipt.poolLimits.collector,
+    receipt.poolLimits.interactive + receipt.poolLimits.jobs + receipt.poolLimits.collector,
     7,
   );
-  assert.equal(receipt.poolLimits.writer, 2);
+  assert.deepEqual(receipt.poolLimits.interactiveCaps, { read: 4, write: 2 });
+  assert.ok(receipt.db.admission.total <= 5);
+  assert.ok(receipt.db.admission.read <= 4);
+  assert.ok(receipt.db.admission.write <= 2);
   assert.equal(receipt.exportWorker.pageLimit, 500);
   assert.equal(receipt.exportWorker.count, 600);
   assert.equal(receipt.exportWorker.pages.count, 2);
@@ -50,9 +50,10 @@ test("tiny harness exercises the workload and checks isolation and committed agg
   assert.ok(receipt.exportWorker.peakRssBytes > 0);
   assert.ok(receipt.exportWorker.actualMs > 0);
   for (const phase of [
-    "readAcquire",
-    "writeAcquire",
-    "importAcquire",
+    "interactiveAcquire",
+    "readAdmission",
+    "writeAdmission",
+    "jobsAcquire",
     "lockAcquire",
     "transaction",
   ])
@@ -68,5 +69,38 @@ test("tiny harness exercises the workload and checks isolation and committed agg
     "website",
   ]) {
     assert.ok(receipt.operations[op].count > 0, op);
+  }
+  for (const op of ["search", "price", "history", "monthly", "website", "confirm"])
+    assert.ok(receipt.db.metrics[op + "SqlWorkload"].count > 0, op);
+});
+
+test("interactive reads and confirms reserve capacity for each other", async () => {
+  const { interactiveAdmission } = await import("./erp-p1-load.mjs");
+  for (const [kind, limit, other] of [
+    ["read", 4, "write"],
+    ["write", 2, "read"],
+  ]) {
+    const admit = interactiveAdmission();
+    const entered = [];
+    let release;
+    const hold = new Promise((resolve) => (release = resolve));
+    const saturated = Array.from({ length: limit + 1 }, (_, i) =>
+      admit(kind, async () => {
+        entered.push(i);
+        await hold;
+      }),
+    );
+    try {
+      await admit(other, async () => {
+        assert.equal(entered.length, limit);
+      });
+    } finally {
+      release();
+      await Promise.all(saturated);
+    }
+    assert.deepEqual(
+      entered,
+      Array.from({ length: limit + 1 }, (_, i) => i),
+    );
   }
 });

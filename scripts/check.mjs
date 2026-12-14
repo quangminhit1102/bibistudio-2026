@@ -26,6 +26,7 @@ export const SERIAL_BACKEND_SCRIPTS = [
   "i18n-startup.test.mjs",
   "dev.test.mjs",
   "dev-relay.test.mjs",
+  "erp-p1-run-lock.test.mjs",
 ];
 
 /** `check.mjs` runs everything; `check.mjs <stage>` one stage; `check.mjs e2e <suite>` one browser suite. */
