@@ -30,6 +30,7 @@ import type {
 } from "./contracts";
 import { digest } from "./identity";
 import { assertIncrementalPublication, verifyReconcileForPublication } from "./reconcile";
+import { publishedDataset } from "./reimport";
 
 type Input = {
   batchId: Id;
@@ -859,6 +860,8 @@ export async function publishBatch(
       "UPDATE erp_aggregate_control SET data_revision=?,publication_id=? WHERE id=1",
       [dataRevision, publication],
     );
+    const head = await publishedDataset(c, batch.dataset_id);
+    if (head?.id !== String(publication)) throw conflict();
     if (prior) await assertIncrementalPublication(c, frozen.batchId);
     await writeErpAudit(c, { ...identity, actorId, operationId, fromRevision: 0, toRevision: 1 });
     return { batchId: frozen.batchId, dataRevision, replayed: false };

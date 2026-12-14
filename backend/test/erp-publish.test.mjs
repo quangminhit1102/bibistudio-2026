@@ -17,7 +17,7 @@ import { publishBatch } from "../dist/erp/import/publish.js";
 import { source } from "./helpers/erp-import-source.mjs";
 test("whole-workbook reimport only publishes additions and blocks edits or missing rows", async (t) => {
   const f = await createErpFixture(t);
-  const a = source();
+  const a = source({ extraOrders: 10 });
   const sheet = "Lịch Sử Đơn Hàng";
   const put = (i, sheet, address, value, type = "inlineStr") => {
     const cell = i.workbook.cells.find((c) => c.sheet === sheet && c.address === address);
@@ -32,13 +32,12 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
         rawPartHash: "a".repeat(64),
       });
   };
-  const prepare = (i, letter, version) => {
+  const prepare = (i, letter, version, previous = a) => {
     i.workbook.sha256 = letter.repeat(64);
     i.preflight = preflightWorkbook(i.workbook);
     i.mapped = mapWorkbook(i.workbook, i.approval);
-    assert.deepEqual(i.mapped.issues, []);
     const prior = new Map(
-      a.manifest.rows.map((r) => [JSON.stringify([r.kind, r.source]), r.businessId]),
+      previous.manifest.rows.map((r) => [JSON.stringify([r.kind, r.source]), r.businessId]),
     );
     Object.assign(i.manifest, {
       sourceSha256: i.workbook.sha256,
@@ -142,6 +141,7 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
     return { batch, input };
   };
   const first = await publish(a);
+  assert.ok(Number(await f.scalar("SELECT COUNT(*) FROM sale_movement_allocations")) >= 10);
   const orderIds = await f.rows("SELECT public_id FROM sales_orders ORDER BY id");
   const before = await f.counts();
   assert.equal((await stageWorkbook(f, f.actor, a)).batchId, first.batch.batchId);
@@ -166,14 +166,101 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
     manifest: b.manifest,
   });
   assert.equal(certified.ok, true, JSON.stringify(certified.pending));
-  assert.equal(Number(certified.customerSubtotal), 3060008);
-  const repost = await f.counts();
+  assert.equal(Number(certified.customerSubtotal), 3060068);
+  let repost = await f.counts();
   assert.equal((await stageWorkbook(f, f.actor, b)).batchId, second.batch.batchId);
   assert.equal(
     (await publishBatch(f, f.actor, { ...second.input, operationKey: randomUUID() })).replayed,
     true,
   );
   assert.deepEqual(await f.counts(), repost);
+  await t.test("failed mapping version cannot be reused with a different SHA", async () => {
+    const bad = structuredClone(b);
+    for (const [col, value] of Object.entries({
+      A: "2026-07-04T00:00:00",
+      B: "Customer",
+      C: "2",
+      D: "00123,1,2|",
+      E: "0",
+    }))
+      put(bad, sheet, col + "99", value, { A: "d", C: "n", E: "b" }[col]);
+    for (const key of ["", ":4:1"]) bad.approval.businessRows[sheet + "!99" + key] = randomUUID();
+    put(bad, sheet, "N4", "3000000");
+    prepare(bad, "a", "bad-v3", b);
+    const batch = await stageWorkbook(f, f.actor, bad);
+    assert.equal(
+      (await reconcileBatch(f, f.actor, { batchId: batch.batchId, manifest: bad.manifest })).ok,
+      false,
+    );
+    const corrected = structuredClone(bad);
+    put(corrected, sheet, "N4", "3060066");
+    corrected.manifest.approvalRef = "Corrected approval";
+    corrected.workbook.sha256 = corrected.manifest.sourceSha256 = "d".repeat(64);
+    corrected.preflight = preflightWorkbook(corrected.workbook);
+    corrected.mapped = mapWorkbook(corrected.workbook, corrected.approval);
+    await assert.rejects(stageWorkbook(f, f.actor, corrected), { code: "IMPORT_BATCH_CONFLICT" });
+    corrected.manifest.sourceVersion = "corrected-v3";
+    const fresh = await stageWorkbook(f, f.actor, corrected);
+    assert.equal(
+      (await reconcileBatch(f, f.actor, { batchId: fresh.batchId, manifest: corrected.manifest }))
+        .ok,
+      true,
+    );
+  });
+  for (const [name, edit, coordinate] of [
+    ["hidden referenced order", (i) => put(i, sheet, "E25", "0"), null],
+    ["altered referenced SKU", (i) => put(i, "SP", "C2", "123"), null],
+    [
+      "removed referenced SKU",
+      (i) => {
+        i.workbook.cells = i.workbook.cells.filter(
+          (c) => c.sheet !== "SP" || !/^[A-Z]+2$/.test(c.address),
+        );
+      },
+      null,
+    ],
+    [
+      "case-only customer collision",
+      (i) => {
+        for (const [col, value] of Object.entries({
+          A: "3",
+          B: "c1",
+          C: "Customer",
+          D: "Address",
+          E: "Có",
+        }))
+          put(i, "Khách Hàng", col + "4", value);
+        i.approval.customerRows["Khách Hàng!4"] = randomUUID();
+        for (const row of [2, 25, 24, ...Array.from({ length: 10 }, (_, n) => 100 + n)])
+          i.approval.customerRows[sheet + "!" + row] = i.approval.customerRows["Khách Hàng!2"];
+      },
+      { sheet: "Khách Hàng", row: 4, column: 2, tokenOrdinal: null },
+    ],
+  ]) {
+    await t.test(name, async () => {
+      const changed = structuredClone(b);
+      edit(changed);
+      prepare(changed, "f", "probe", b);
+      assert.equal(changed.preflight.ok, true, JSON.stringify(changed.preflight.issues));
+      const counts = await f.counts();
+      await assert.rejects(stageWorkbook(f, f.actor, changed), (error) => {
+        assert.equal(error.code, "ERP_REIMPORT_REVIEW_REQUIRED");
+        const entries = Object.values(error.details).flat();
+        assert.ok(entries.length);
+        for (const entry of entries)
+          assert.deepEqual(Object.keys(entry).sort(), ["column", "row", "sheet", "tokenOrdinal"]);
+        if (coordinate)
+          assert.deepEqual(
+            entries.find((item) => item.sheet === coordinate.sheet && item.row === coordinate.row),
+            coordinate,
+          );
+        assert.doesNotMatch(JSON.stringify(entries), /Customer|Address|00123/);
+        return true;
+      });
+      assert.deepEqual(await f.counts(), counts);
+    });
+  }
+  repost = await f.counts();
   for (const category of ["edited", "missing", "hidden", "unhidden", "ambiguous"]) {
     const changed = structuredClone(b);
     if (category === "edited") {
