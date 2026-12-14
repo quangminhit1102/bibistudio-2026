@@ -22,12 +22,12 @@ export async function captureRecoveryState(pool, target) {
   const [[current]] = await pool.query("SELECT DATABASE() name");
   assert.equal(current.name, target.database);
   const [metadata] = await pool.query(
-    `SELECT table_name name, column_name col, column_key key_type, extra AS generated
+    `SELECT table_name name, column_name col, column_key key_type, extra AS column_extra
        FROM information_schema.columns WHERE table_schema=DATABASE()
       ORDER BY table_name, ordinal_position`,
   );
   const tables = new Map();
-  for (const { name, col, key_type: role, generated: extra } of metadata) {
+  for (const { name, col, key_type: role, column_extra: extra } of metadata) {
     if (!tables.has(name)) tables.set(name, { columns: [], keys: [] });
     if (/\b(?:VIRTUAL|STORED) GENERATED\b/i.test(extra)) continue;
     const { columns, keys } = tables.get(name);
@@ -95,8 +95,14 @@ export async function recoverRows(pool, target, delta) {
     await connection.commit();
   } finally {
     try {
-      await connection.rollback();
-      await connection.query("SET FOREIGN_KEY_CHECKS=1");
+      try {
+        await connection.rollback();
+      } finally {
+        await connection.query("SET FOREIGN_KEY_CHECKS=1");
+      }
+    } catch (error) {
+      connection.destroy();
+      throw error;
     } finally {
       connection.release();
     }
