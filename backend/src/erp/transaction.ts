@@ -120,10 +120,11 @@ export async function withErpWrite<T>(
   )
     throw new ApiError(403, "FORBIDDEN", "Quyền kinh doanh không hợp lệ");
   const currentActor = structuredClone(actor);
+  const writer = ctx.writerPool ?? ctx.pool;
   for (let attempt = 0; ; attempt++) {
     try {
       return await withRbacWrite(
-        ctx.pool,
+        writer,
         async (c) => {
           const current = await lockAuthorizedUsers(c, currentActor, permission, ctx.clock);
           for (const required of options.permissions ?? [])
@@ -178,7 +179,7 @@ export async function withErpWrite<T>(
         throw error;
       const start = performance.now();
       await delay(10 + Math.floor(Math.random() * 30));
-      observeDatabase(ctx.pool, {
+      observeDatabase(writer, {
         kind: "retry",
         durationMs: performance.now() - start,
         outcome: "ok",

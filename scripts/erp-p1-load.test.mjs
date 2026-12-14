@@ -34,6 +34,13 @@ test("tiny harness exercises the workload and checks isolation and committed agg
   assert.equal(receipt.maxConcurrentImportWriters, 1);
   assert.equal(receipt.maxConcurrentExports, 1);
   assert.equal(receipt.gates.hostCapacity, "blocked");
+  assert.equal(receipt.poolLimits.main + receipt.poolLimits.writer + receipt.poolLimits.export, 5);
+  assert.equal(receipt.exportWorker.pageLimit, 500);
+  assert.equal(receipt.exportWorker.count, 600);
+  assert.ok(receipt.exportWorker.peakRssBytes > 0);
+  assert.ok(receipt.exportWorker.actualMs > 0);
+  for (const phase of ["readAcquire", "writeAcquire", "lockAcquire", "transaction"])
+    assert.ok(receipt.db.metrics[phase].count > 0, phase);
   for (const op of [
     "search",
     "price",

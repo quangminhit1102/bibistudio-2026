@@ -140,31 +140,42 @@ async function insert(
   table: string,
   data: Record<string, unknown>,
 ): Promise<InternalId> {
-  const keys = Object.keys(data);
+  await insertBatch(c, table, [data]);
+  const [[row]] = await c.query<RowDataPacket[]>("SELECT CAST(LAST_INSERT_ID() AS CHAR) id");
+  return row.id as InternalId;
+}
+async function insertBatch(c: PoolConnection, table: string, rows: Record<string, unknown>[]) {
+  if (!rows.length) return;
+  const keys = Object.keys(rows[0]);
   const json = new Set([
     "customer_snapshot",
     "field_provenance",
     "company_header",
     "quote_snapshot",
   ]);
-  await c.execute(
-    `INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map(() => "?").join(",")})`,
-    keys.map((k) => {
-      const value = data[k];
-      if (value !== null && json.has(k) && typeof value === "object") return JSON.stringify(value);
-      if (
-        value === null ||
-        typeof value === "string" ||
-        typeof value === "number" ||
-        typeof value === "boolean" ||
-        value instanceof Date
-      )
-        return value;
-      throw invalid();
-    }),
-  );
-  const [[row]] = await c.query<RowDataPacket[]>("SELECT CAST(LAST_INSERT_ID() AS CHAR) id");
-  return row.id as InternalId;
+  const group = `(${keys.map(() => "?").join(",")})`;
+  for (let offset = 0; offset < rows.length; offset += 50) {
+    const part = rows.slice(offset, offset + 50);
+    await c.execute(
+      `INSERT INTO ${table}(${keys.join(",")}) VALUES ${part.map(() => group).join(",")}`,
+      part.flatMap((data) =>
+        keys.map((k) => {
+          const value = data[k];
+          if (value !== null && json.has(k) && typeof value === "object")
+            return JSON.stringify(value);
+          if (
+            value === null ||
+            typeof value === "string" ||
+            typeof value === "number" ||
+            typeof value === "boolean" ||
+            value instanceof Date
+          )
+            return value;
+          throw invalid();
+        }),
+      ),
+    );
+  }
 }
 async function code(c: PoolConnection, kind: keyof typeof configs, date: Date): Promise<string> {
   const t = configs[kind];
@@ -355,16 +366,18 @@ export async function applyTransition(
       .map(String)
       .sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
     const masters = new Map<string, RowDataPacket>();
-    for (const sku of union) {
-      const [[row]] = await c.execute<RowDataPacket[]>(
-        "SELECT * FROM sales_items WHERE id=? FOR UPDATE",
-        [sku],
+    for (let offset = 0; offset < union.length; offset += 100) {
+      const ids = union.slice(offset, offset + 100);
+      const [rows] = await c.execute<RowDataPacket[]>(
+        `SELECT * FROM sales_items WHERE id IN (${ids.map(() => "?").join(",")}) ORDER BY id FOR UPDATE`,
+        ids,
       );
-      if (!row) throw missing();
-      masters.set(sku, row);
+      if (rows.length !== ids.length) throw missing();
+      for (const row of rows) masters.set(String(row.id), row);
     }
     let customer: RowDataPacket | undefined;
     const quotes = new Map<string, ResolvedPrice>();
+    const reportKeys = new Map<string, string>();
     if (!stateOnly && request.kind === "sale") {
       if (typeof next.customerId !== "string" || !uuid.test(next.customerId)) throw invalid();
       [[customer]] = await c.execute<RowDataPacket[]>(
@@ -373,9 +386,25 @@ export async function applyTransition(
       );
       if (!customer) throw missing();
       if (!next.visible) await requireErpPermission(c, "sales.hide");
-      for (let i = 0; i < newSkuIds.length; i += 100) {
-        for (const quote of await resolvePrices(c, next.customerId, newSkuIds.slice(i, i + 100)))
+      const skuIds = [...new Set(newSkuIds)];
+      for (let i = 0; i < skuIds.length; i += 100) {
+        for (const quote of await resolvePrices(c, next.customerId, skuIds.slice(i, i + 100)))
           quotes.set(quote.salesItemId, quote);
+      }
+      const keys = new Set<InternalId>();
+      for (const input of next.lines) {
+        if (!("reportKeyId" in input)) throw invalid();
+        internal(input.reportKeyId);
+        keys.add(input.reportKeyId);
+      }
+      const ids = [...keys];
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const part = ids.slice(offset, offset + 100);
+        const [rows] = await c.execute<RowDataPacket[]>(
+          `SELECT id,sales_item_id FROM erp_report_keys WHERE id IN (${part.map(() => "?").join(",")}) ORDER BY id LOCK IN SHARE MODE`,
+          part,
+        );
+        for (const row of rows) reportKeys.set(String(row.id), String(row.sales_item_id));
       }
     }
     let version: Record<string, unknown>, lines: Record<string, unknown>[];
@@ -460,11 +489,7 @@ export async function applyTransition(
         if (request.kind === "sale") {
           if (!("reportKeyId" in input)) throw invalid();
           internal(input.reportKeyId);
-          const [[key]] = await c.execute<RowDataPacket[]>(
-            "SELECT id FROM erp_report_keys WHERE id=? AND sales_item_id=? LOCK IN SHARE MODE",
-            [input.reportKeyId, input.salesItemId],
-          );
-          if (!key) throw missing();
+          if (reportKeys.get(input.reportKeyId) !== input.salesItemId) throw missing();
           let sourceLine: RowDataPacket | undefined;
           if (input.sourceLineId !== undefined) {
             if (typeof input.sourceLineId !== "string" || !uuid.test(input.sourceLineId))
@@ -530,7 +555,11 @@ export async function applyTransition(
         );
         Object.assign(version, {
           customer_id: next.customerId,
-          customer_snapshot: { id: customer!.id, name: customer!.name, address: customer!.address },
+          customer_snapshot: {
+            id: customer!.id,
+            name: customer!.name,
+            address: customer!.address,
+          },
           address_snapshot: customer!.address,
           visible: Number(next.visible),
           vat_enabled: Number(Boolean(customer!.vat_enabled)),
@@ -581,7 +610,7 @@ export async function applyTransition(
     const versionId = await insert(c, t.version, version);
     for (const line of lines)
       Object.assign(line, { public_id: randomUUID(), [t.parent]: versionId, [t.doc]: header.id });
-    for (const line of lines) await insert(c, t.line, line);
+    await insertBatch(c, t.line, lines);
     const before = effect(request.kind, old, oldLines),
       after = effect(request.kind, version, lines);
     const movements: Effect[] = [];

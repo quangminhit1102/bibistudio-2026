@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { fork } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, open, rm, stat, statfs } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -11,12 +12,10 @@ import { createContentPublicService } from "../backend/dist/content/public-servi
 import { stageWorkbook } from "../backend/dist/erp/import/staging.js";
 import { resolvePrices } from "../backend/dist/erp/pricing.js";
 import { withErpRead } from "../backend/dist/erp/read/context.js";
-import { captureExport, readExportChunk } from "../backend/dist/erp/read/export.js";
-import { historyFilterHash, listHistory } from "../backend/dist/erp/read/history.js";
+import { listHistory } from "../backend/dist/erp/read/history.js";
 import { readMonthly } from "../backend/dist/erp/read/reports.js";
 import { searchSkus } from "../backend/dist/erp/read/search.js";
 import { scrubErpQuery } from "../backend/dist/erp/telemetry.js";
-import { withErpWrite } from "../backend/dist/erp/transaction.js";
 import { applyTransition, transitionPayloadHash } from "../backend/dist/erp/transitions.js";
 import { createErpFixture } from "../backend/test/helpers/erp.mjs";
 import { source } from "../backend/test/helpers/erp-import-source.mjs";
@@ -300,68 +299,85 @@ function instrument(config) {
     if (!metrics.has(name)) metrics.set(name, histogram());
     return metrics.get(name);
   };
-  let retries = 0,
-    maxPending = 0,
-    pending = 0;
-  const pool = createDbPool(config, {
-    observer(event) {
-      if (event.kind === "retry") retries++;
-      if (event.kind !== "query") samples(event.kind).add(event.durationMs);
-      if (
-        event.kind === "transaction" &&
-        scope.getStore()?.op === "confirm" &&
-        event.outcome === "ok"
-      )
-        scope.getStore().recordWriteTx(event.durationMs);
-    },
-  });
-  const acquire = pool.getConnection.bind(pool),
-    wrapped = new WeakSet();
-  pool.getConnection = async () => {
-    maxPending = Math.max(maxPending, ++pending);
-    try {
-      const conn = await acquire();
-      if (!wrapped.has(conn)) {
-        wrapped.add(conn);
-        for (const method of ["query", "execute"]) {
-          const execute = conn[method].bind(conn);
-          conn[method] = async (sql, args) => {
-            const request = scope.getStore(),
-              start = performance.now();
-            if (!request) return execute(sql, args);
-            request.queries++;
-            let rows = 0;
-            try {
-              const result = await execute(sql, args);
-              rows = Array.isArray(result[0])
-                ? result[0].length
-                : Number(result[0].affectedRows ?? 0);
-              return result;
-            } finally {
-              const event = scrubErpQuery({
-                fingerprint: typeof sql === "string" ? sql : sql.sql,
-                durationMs: performance.now() - start,
-                rows,
-                requestId: request.id,
-              });
-              const entry = shapes.get(event.fingerprint);
-              if (entry) {
-                entry.count++;
-                entry.rows += event.rows;
-                entry.maxMs = Math.max(entry.maxMs, event.durationMs);
-              } else if (shapes.size < 1024)
-                shapes.set(event.fingerprint, { count: 1, rows, maxMs: event.durationMs });
-            }
-          };
+  let retries = 0;
+  const maxPending = { read: 0, write: 0 };
+  function lane(name, connectionLimit) {
+    let pending = 0;
+    const pool = createDbPool(
+      { ...config, connectionLimit },
+      {
+        observer(event) {
+          if (event.kind === "retry") retries++;
+          if (event.kind !== "query") {
+            const phase =
+              event.kind === "pool"
+                ? name + "Acquire"
+                : event.kind === "lock"
+                  ? event.lockPhase === "acquire"
+                    ? "lockAcquire"
+                    : "lockRelease"
+                  : event.kind;
+            samples(phase).add(event.durationMs);
+          }
+          if (
+            event.kind === "transaction" &&
+            scope.getStore()?.op === "confirm" &&
+            event.outcome === "ok"
+          )
+            scope.getStore().recordWriteTx(event.durationMs);
+        },
+      },
+    );
+    const acquire = pool.getConnection.bind(pool),
+      wrapped = new WeakSet();
+    pool.getConnection = async () => {
+      maxPending[name] = Math.max(maxPending[name], ++pending);
+      try {
+        const conn = await acquire();
+        if (!wrapped.has(conn)) {
+          wrapped.add(conn);
+          for (const method of ["query", "execute"]) {
+            const execute = conn[method].bind(conn);
+            conn[method] = async (sql, args) => {
+              const request = scope.getStore(),
+                start = performance.now();
+              if (!request) return execute(sql, args);
+              request.queries++;
+              let rows = 0;
+              try {
+                const result = await execute(sql, args);
+                rows = Array.isArray(result[0])
+                  ? result[0].length
+                  : Number(result[0].affectedRows ?? 0);
+                return result;
+              } finally {
+                const event = scrubErpQuery({
+                  fingerprint: typeof sql === "string" ? sql : sql.sql,
+                  durationMs: performance.now() - start,
+                  rows,
+                  requestId: request.id,
+                });
+                const entry = shapes.get(event.fingerprint);
+                if (entry) {
+                  entry.count++;
+                  entry.rows += event.rows;
+                  entry.maxMs = Math.max(entry.maxMs, event.durationMs);
+                } else if (shapes.size < 1024)
+                  shapes.set(event.fingerprint, { count: 1, rows, maxMs: event.durationMs });
+              }
+            };
+          }
         }
+        return conn;
+      } finally {
+        pending--;
       }
-      return conn;
-    } finally {
-      pending--;
-    }
-  };
+    };
+    return pool;
+  }
   return {
-    pool,
+    pool: lane("read", 3),
+    writerPool: lane("write", 1),
     scope,
     samples,
     summary: () => ({
@@ -371,6 +387,31 @@ function instrument(config) {
       fingerprints: Object.fromEntries(shapes),
     }),
   };
+}
+
+function exportInWorker(input) {
+  return new Promise((resolve, reject) => {
+    const child = fork(new URL("./erp-p1-load-export.mjs", import.meta.url), {
+      env: {},
+      execArgv: ["--max-old-space-size=96"],
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+    });
+    let result;
+    child.once("message", (message) => {
+      result = message;
+    });
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code === 0 && result) resolve(result);
+      else reject(new Error("ERP export worker failed"));
+    });
+    child.send(input, (error) => {
+      if (error) {
+        child.kill();
+        reject(error);
+      }
+    });
+  });
 }
 
 async function inspect(pool, path) {
@@ -531,7 +572,7 @@ async function backupMeasurement(fixture, output, version) {
 async function run(options, verify) {
   beforeDatabase();
   const shape = verify
-    ? seedShape(20, 200, 20, 10, 1, 20261213)
+    ? seedShape(60, 600, 20, 10, 1, 20261213)
     : describeSeed(options.scale, options.years, options.seed);
   if (!verify && (!Number.isSafeInteger(options.seconds) || options.seconds < 1 || !options.output))
     throw new Error("Positive seconds and a private output path are required");
@@ -550,11 +591,12 @@ async function run(options, verify) {
     let setupClosed;
     fixture.pool.end = () => (setupClosed ??= endSetupPool());
     await fixture.pool.end();
-    const instrumented = instrument({ ...fixture.dbConfig, connectionLimit: 5 });
+    const instrumented = instrument(fixture.dbConfig);
     const collector = createDbPool({ ...fixture.dbConfig, connectionLimit: 2 });
     after(() => collector.end());
     after(() => instrumented.pool.end());
-    const ctx = { ...fixture, pool: instrumented.pool };
+    after(() => instrumented.writerPool.end());
+    const ctx = { ...fixture, pool: instrumented.pool, writerPool: instrumented.writerPool };
     return await exercise({
       ctx,
       fixture,
@@ -627,6 +669,7 @@ async function exercise({
     mismatch = 0;
   let exportTargetMs = null,
     exportPeak = 0,
+    exportWorker = null,
     writeChecks = 0;
   const cpu = process.cpuUsage(),
     peakRssStart = process.resourceUsage().maxRSS * 1024;
@@ -771,33 +814,23 @@ async function exercise({
     });
   const doExport = () =>
     job("export", async () => {
-      const jobId = randomUUID(),
-        range = { ...window };
       const start = performance.now();
-      const [{ insertId }] = await ctx.pool.execute(
-        "INSERT INTO erp_jobs(public_id,kind,owner_id,filter_snapshot)VALUES(?,1,?,?)",
-        [jobId, ctx.actor.principal.id, JSON.stringify(range)],
-      );
-      try {
-        await withErpWrite(ctx, ctx.actor, "reports.view", (c) =>
-          captureExport(c, { jobId, filterHash: historyFilterHash(range) }),
-        );
-        let cursor = null,
-          count = 0;
-        do {
-          const page = await read((c) => readExportChunk(c, jobId, cursor));
-          for (const row of page.rows) exportBytes += Buffer.byteLength(JSON.stringify(row)) + 1;
-          count += page.rows.length;
-          exportPeak = Math.max(exportPeak, process.memoryUsage().rss);
-          if (count >= 42160 && exportTargetMs === null) exportTargetMs = performance.now() - start;
-          cursor = page.nextCursor;
-        } while (cursor !== null);
-        if (count !== seed.exportLines) mismatch++;
-        exported += count;
-      } finally {
-        await ctx.pool.execute("DELETE FROM export_order_refs WHERE job_id=?", [insertId]);
-        await ctx.pool.execute("DELETE FROM erp_jobs WHERE id=?", [insertId]);
-      }
+      const result = await exportInWorker({
+        database: fixture.dbConfig,
+        actor: ctx.actor,
+        cursorSecret: ctx.config.jwtSecret,
+        now: +ctx.clock.now(),
+        range: window,
+      });
+      const wallMs = performance.now() - start;
+      if (result.pid === process.pid) throw new Error("ERP export was not isolated");
+      exportWorker = { ...result, wallMs };
+      exportTargetMs =
+        result.targetMs === null ? null : result.targetMs + Math.max(0, wallMs - result.actualMs);
+      exportPeak = result.peakRssBytes;
+      exportBytes = result.bytes;
+      exported = result.count;
+      if (exported !== seed.exportLines) mismatch++;
     });
   const ordinary = [
     ["search", doSearch],
@@ -909,7 +942,8 @@ async function exercise({
     maxConcurrentImportWriters: max.import,
     maxConcurrentExports: max.export,
     poolLimits: {
-      main: 5,
+      main: 3,
+      writer: 1,
       collector: 2,
       import: 1,
       export: 1,
@@ -921,6 +955,7 @@ async function exercise({
     exportBytes,
     exportTargetMs,
     exportProcessPeakBytes: exportPeak,
+    exportWorker,
     resource: {
       cpuMicros: process.cpuUsage(cpu),
       peakRssStart,
