@@ -786,6 +786,9 @@ recovery, approval and guarded activation/rollback procedures are unchanged.
 
 ### ERP P1: R0 rollback floor and frozen 009
 
+See [ERP P1 acceptance](erp-p1-acceptance.md) for the isolated upgrade,
+rollback, verified restore and operation replay receipt.
+
 **Production is still schema8.** The checks below are isolated local packaging
 and restore checks, not a production bootstrap, migration or activation receipt.
 Identity schema stays unchanged. Do not use the old 008-only tools to receive a

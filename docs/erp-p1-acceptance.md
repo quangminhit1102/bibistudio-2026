@@ -1,0 +1,52 @@
+# ERP P1 — nghiệm thu nâng cấp và khôi phục
+
+Đây là diễn tập cục bộ, không phải bằng chứng deploy. Công cụ chỉ dùng container
+DB test đã kiểm tra nhãn và cổng loopback với schema ngẫu nhiên `bibi_test_*`.
+Không dùng kết nối, dữ liệu hoặc thông tin đăng nhập production. Không mở
+API ghi ERP và không đọc workbook thật trong lần diễn tập.
+
+## Chạy lại
+
+Checkout đúng commit cần nghiệm thu; giữ hai commit lịch sử được ghim trong
+công cụ. Chuẩn bị DB test MariaDB theo [hướng dẫn build](build-and-deploy.md);
+script cần Docker, Git, Node và các dependency build đã cài.
+
+```bash
+npm --prefix backend run build
+BIBI_REQUIRE_ERP_P1_ACCEPTANCE=1 node --test backend/test/erp-p1-acceptance.test.mjs
+node scripts/erp-p1-acceptance.mjs --output .superpowers/erp-p1/acceptance.json
+```
+
+Có thể dùng container MySQL test được hỗ trợ bằng cách đặt
+`BIBI_TEST_DB_FLAVOR=mysql`, `BIBI_TEST_DB_PORT=33385`,
+`BIBI_TEST_DB_CONTAINER=bibi-erp-review-mysql8413` và cấp
+`BIBI_TEST_DB_PASSWORD` cho DB test đó. Không chạy rehearsal chung máy đang
+đo tải để tránh làm sai lệch số đo.
+
+- `BIBI_ERP_P1_ORIGINAL_RECEIPT`: đường dẫn tới biên nhận **preview** đã chạy riêng
+  cho file gốc (không cần cấp workbook). Kiểm tra hash, 34 lỗi thiếu giá mặc
+  định, không ghi dữ liệu và chưa chứng nhận đối soát.
+- `BIBI_ERP_P1_LOAD_RECEIPTS`: các đường dẫn biên nhận tải phân cách bằng dấu phẩy.
+  Chỉ dùng biên nhận được xác minh từ đúng bản đang nghiệm thu, chạy riêng
+  từng profile. Thiếu profile là `blocked`; có SLO không đạt là `failed`.
+
+Biên nhận JSON được tạo mới với quyền `0600`, không ghi đè. Mã thoát `2` và
+`ERP_P1_ACCEPTANCE_BLOCKED` nghĩa là diễn tập có kết quả nhưng chưa được phép
+phát hành. Mã `1` là lỗi thực thi hoặc bằng chứng đầu vào không hợp lệ.
+
+## Phạm vi bằng chứng
+
+| Chốt                  | Bằng chứng                                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nâng cấp              | Build R0 từ commit được ghim và ERP9 từ HEAD; ghi hash binary, công cụ và migration; xác nhận R0 ở 8 và không tạo bảng ERP.                  |
+| Backup trước upgrade  | Backup DB và manifest tài sản đi kèm; restore và đối chiếu dump trước khi chạy migration 009.                                                |
+| Ghi ERP               | Đối soát và công bố dữ liệu giả lập; kiểm tra idempotency, các biến động kho và đối chiếu lại số liệu tổng hợp.                              |
+| Rollback              | Trở về R0 trên schema9; kho Website vẫn đọc/ghi được và không lộ dòng ERP; release trước R0 bị từ chối.                                      |
+| Khôi phục             | So hash dump khi restore; nạp checkpoint vào một schema riêng; phát lại các thao tác sau checkpoint và so dữ liệu, kho và nhật ký với nguồn. |
+| API, Excel và hosting | Không có route ghi ERP công khai. File gốc, bằng chứng chạy Excel thật và năng lực hosting là các chốt riêng, chưa được duyệt.               |
+
+Snapshot câu chữ và phiên bản mẫu trong fixture chỉ chứng minh việc lưu và
+khôi phục nguyên văn, không chứng minh kết quả từ Excel/VBA. Phải có bộ
+golden khớp từ Excel thực tế mới xác nhận tương thích kết xuất. Không dùng
+replay fixture này để khôi phục production; cần nhật ký thao tác thật, kiểm
+chứng riêng và người vận hành duyệt cửa sổ mất dữ liệu trước khi restore.
