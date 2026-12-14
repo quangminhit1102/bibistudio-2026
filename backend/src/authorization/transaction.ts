@@ -6,7 +6,7 @@ import { readLoginSecurity } from "../auth/login-security";
 import { PASSWORD_POLICY_VERSION } from "../auth/password-policy";
 import { ApiError } from "../http/errors";
 import { assertPermission } from "./permissions";
-import { measureDatabase } from "../db/pool";
+import { measureDatabase, observeDatabase } from "../db/pool";
 
 async function releaseWriteLocks(connection: PoolConnection, names: string[], reusable: boolean) {
   for (const name of names) {
@@ -47,6 +47,8 @@ export async function withRbacWrite<T>(
   } = {},
 ): Promise<T> {
   const connection = await pool.getConnection();
+  let holdStart: number | undefined;
+  let holdOutcome: "ok" | "error" = "error";
   let locked = false;
   let profileLocked = false;
   let uncertainLock: string | undefined;
@@ -87,7 +89,7 @@ export async function withRbacWrite<T>(
       },
       { lockPhase: "acquire" },
     );
-    return await measureDatabase(connection, "transaction", async () => {
+    try {
       let started = false;
       try {
         if (options.rowLockWaitSeconds !== undefined) {
@@ -108,11 +110,13 @@ export async function withRbacWrite<T>(
             throw new Error("Unsupported transaction isolation");
           await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
         }
+        holdStart = performance.now();
         await connection.beginTransaction();
         started = true;
         const result = await work(connection);
         options.beforeCommit?.();
         await connection.commit();
+        holdOutcome = "ok";
         options.afterCommit?.();
         return result;
       } catch (error) {
@@ -124,7 +128,14 @@ export async function withRbacWrite<T>(
         }
         throw error;
       }
-    });
+    } finally {
+      if (holdStart !== undefined)
+        observeDatabase(connection, {
+          kind: "transaction",
+          durationMs: performance.now() - holdStart,
+          outcome: holdOutcome,
+        });
+    }
   } finally {
     if (rowLockTimeout !== undefined) {
       try {

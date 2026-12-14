@@ -12,4 +12,9 @@ export type Decimal = string;
 
 export type Effect = { salesItemId: InternalId; qty: Decimal };
 export type Money = { subtotal: Decimal; vatAmount: Decimal; total: Decimal };
-export type EngineContext = { pool: Pool; clock: Clock; contentCapability?: ContentCapability };
+export type EngineContext = {
+  pool: Pool;
+  writerPool?: Pool;
+  clock: Clock;
+  contentCapability?: ContentCapability;
+};
