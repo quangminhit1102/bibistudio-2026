@@ -15,6 +15,190 @@ import { stageWorkbook } from "../dist/erp/import/staging.js";
 import { reconcileBatch, verifyReconcileReceipt } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
 import { source } from "./helpers/erp-import-source.mjs";
+test("whole-workbook reimport only publishes additions and blocks edits or missing rows", async (t) => {
+  const f = await createErpFixture(t);
+  const a = source();
+  const sheet = "Lịch Sử Đơn Hàng";
+  const put = (i, sheet, address, value, type = "inlineStr") => {
+    const cell = i.workbook.cells.find((c) => c.sheet === sheet && c.address === address);
+    if (cell) cell.value = value;
+    else
+      i.workbook.cells.push({
+        sheet,
+        address,
+        value,
+        type,
+        formula: null,
+        rawPartHash: "a".repeat(64),
+      });
+  };
+  const prepare = (i, letter, version) => {
+    i.workbook.sha256 = letter.repeat(64);
+    i.preflight = preflightWorkbook(i.workbook);
+    i.mapped = mapWorkbook(i.workbook, i.approval);
+    assert.deepEqual(i.mapped.issues, []);
+    const prior = new Map(
+      a.manifest.rows.map((r) => [JSON.stringify([r.kind, r.source]), r.businessId]),
+    );
+    Object.assign(i.manifest, {
+      sourceSha256: i.workbook.sha256,
+      sourceVersion: version,
+      rows: identityCandidates(i.mapped).map((r) => ({
+        ...r,
+        businessId: r.businessId ?? prior.get(JSON.stringify([r.kind, r.source])) ?? randomUUID(),
+      })),
+    });
+  };
+  for (const [col, value] of Object.entries({
+    A: "2026-07-01T00:00:00",
+    B: "Customer",
+    C: "2",
+    D: "00123,1,2|",
+    E: "0",
+  }))
+    put(a, sheet, col + "24", value, { A: "d", C: "n", E: "b" }[col]);
+  a.approval.businessRows[sheet + "!24"] = randomUUID();
+  a.approval.businessRows[sheet + "!24:4:1"] = randomUUID();
+  prepare(a, "b", "v1");
+  const b = structuredClone(a);
+  for (const [col, value] of Object.entries({
+    A: "2",
+    B: "C2",
+    C: "New customer",
+    D: "New address",
+    E: "Không",
+  }))
+    put(b, "Khách Hàng", col + "3", value);
+  b.approval.customerRows["Khách Hàng!3"] = randomUUID();
+  for (const [col, value] of Object.entries({ A: "3", B: "New SKU", C: "NEW", D: "cái", E: "2" }))
+    put(b, "SP", col + "4", value, col === "E" ? "n" : "inlineStr");
+  b.approval.businessRows["SP!4"] = randomUUID();
+  for (const [col, value] of Object.entries({
+    A: "2026-07-04T00:00:00",
+    B: "New customer",
+    C: "2",
+    D: "NEW,1,2|",
+    E: "1",
+  }))
+    put(b, sheet, col + "26", value, { A: "d", C: "n", E: "b" }[col]);
+  b.approval.businessRows[sheet + "!26"] = randomUUID();
+  b.approval.businessRows[sheet + "!26:4:1"] = randomUUID();
+  put(b, sheet, "G5", "New customer");
+  put(b, sheet, "G6", "Tổng cộng");
+  for (const col of "HIJKLMNOPQRS") put(b, sheet, col + "5", col === "N" ? "2" : "0", "n");
+  for (const [col, value] of Object.entries({ G: "NEW", H: "New SKU", I: "1", J: "2" }))
+    put(b, sheet, col + "39", value, "IJ".includes(col) ? "n" : "inlineStr");
+  for (const [col, value] of Object.entries({ B: "NEW", C: "New SKU", E: "3", F: "1", G: "2" }))
+    put(b, "Tồn Kho", col + "6", value, "EFG".includes(col) ? "n" : "inlineStr");
+  for (const [col, value] of Object.entries({
+    A: "2",
+    B: "2026-07-01T00:00:00",
+    C: "NEW",
+    D: "New SKU",
+    E: "cái",
+    F: "3",
+  }))
+    put(b, "Nhập Kho", col + "5", value, { B: "d", F: "n" }[col]);
+  b.approval.businessRows["Nhập Kho!5"] = randomUUID();
+  b.approval.businessRows["Nhập Kho!5:6"] = randomUUID();
+  prepare(b, "c", "v2");
+  const root = resolve(".superpowers/sdd/2026-12-13-erp-p1");
+  await mkdir(root, { recursive: true });
+  const dir = await mkdtemp(join(root, "reimport-backup-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const assets = join(dir, "assets");
+  await mkdir(assets, { mode: 0o700 });
+  const publish = async (i) => {
+    const batch = await stageWorkbook(f, f.actor, i);
+    const reconciliation = await reconcileBatch(f, f.actor, {
+      batchId: batch.batchId,
+      manifest: i.manifest,
+    });
+    assert.equal(reconciliation.ok, true, JSON.stringify(reconciliation.pending));
+    const verifier = await createDatabaseFixture(t);
+    const backup = await createContentBackup({
+      pool: f.pool,
+      database: f.dbConfig,
+      verifyDatabase: verifier.config.database,
+      directory: join(dir, i.manifest.sourceVersion),
+      assetDirectory: assets,
+      releaseId: "d".repeat(40) + "-14",
+      flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
+      runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
+    });
+    await backup.persist();
+    f.clock.set(new Date());
+    f.actor = await f.auth.authenticate(
+      (await f.auth.login({ username: "admin", password: f.secrets.masterPassword })).accessToken,
+    );
+    const input = {
+      batchId: batch.batchId,
+      expectedMappingVersion: i.manifest.mappingVersion,
+      operationKey: randomUUID(),
+      backupReceiptHash: backup.receiptHash,
+      reconcileReceiptHash: reconciliation.receiptHash,
+    };
+    await publishBatch(f, f.actor, input);
+    return { batch, input };
+  };
+  const first = await publish(a);
+  const orderIds = await f.rows("SELECT public_id FROM sales_orders ORDER BY id");
+  const before = await f.counts();
+  assert.equal((await stageWorkbook(f, f.actor, a)).batchId, first.batch.batchId);
+  assert.equal((await publishBatch(f, f.actor, first.input)).replayed, true);
+  assert.deepEqual(await f.counts(), before);
+  const second = await publish(b);
+  const after = await f.counts();
+  for (const name of [
+    "customers",
+    "sales_items",
+    "sales_orders",
+    "stock_receipts",
+    "sales_order_versions",
+  ])
+    assert.equal(after[name], before[name] + 1, name);
+  assert.deepEqual(
+    (await f.rows("SELECT public_id FROM sales_orders ORDER BY id")).slice(0, orderIds.length),
+    orderIds,
+  );
+  const certified = await reconcileBatch(f, f.actor, {
+    batchId: second.batch.batchId,
+    manifest: b.manifest,
+  });
+  assert.equal(certified.ok, true, JSON.stringify(certified.pending));
+  assert.equal(Number(certified.customerSubtotal), 3060008);
+  const repost = await f.counts();
+  assert.equal((await stageWorkbook(f, f.actor, b)).batchId, second.batch.batchId);
+  assert.equal(
+    (await publishBatch(f, f.actor, { ...second.input, operationKey: randomUUID() })).replayed,
+    true,
+  );
+  assert.deepEqual(await f.counts(), repost);
+  for (const category of ["edited", "missing", "hidden", "unhidden", "ambiguous"]) {
+    const changed = structuredClone(b);
+    if (category === "edited") {
+      put(changed, sheet, "C2", "9");
+      put(changed, sheet, "D2", "00123,3,3|");
+    } else if (category === "missing")
+      changed.workbook.cells = changed.workbook.cells.filter(
+        (c) => c.sheet !== sheet || !/^[A-E]2$/.test(c.address),
+      );
+    else if (category === "hidden") put(changed, sheet, "E2", "0");
+    else if (category === "unhidden") put(changed, sheet, "E24", "1");
+    prepare(changed, "e", "v3");
+    if (category === "ambiguous") {
+      const orders = changed.manifest.rows.filter((row) => row.kind === "order");
+      orders[1].businessId = orders[0].businessId;
+    }
+    await assert.rejects(stageWorkbook(f, f.actor, changed), (error) => {
+      assert.equal(error.code, "ERP_REIMPORT_REVIEW_REQUIRED");
+      assert.ok(error.details[category].length > 0);
+      assert.doesNotMatch(JSON.stringify(error.details), /New customer|New address|00123/);
+      return true;
+    });
+    assert.deepEqual(await f.counts(), repost);
+  }
+});
 test("publication query growth batches operation reads projections and line allocations", async (t) => {
   const results = [];
   for (const [extraOrders, extraLines, extraCustomers, extraReportKeys, zeroReceipts = 0] of [

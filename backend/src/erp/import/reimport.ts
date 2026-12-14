@@ -1,0 +1,107 @@
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { ApiError } from "../../http/errors";
+import type { BusinessId } from "../contracts";
+import type { IdentityManifest } from "./contracts";
+import { diffManifests, digest, identityKey } from "./identity";
+import { SOURCE_SHEETS } from "./preflight";
+
+export const IMPORT_KINDS = [
+  "customer",
+  "sku",
+  "price",
+  "order",
+  "receipt",
+  "order_line",
+  "receipt_line",
+] as const;
+
+export function importEntry(row: RowDataPacket): IdentityManifest["rows"][number] {
+  const column = [...String(row.column_ref)].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+  return {
+    kind: IMPORT_KINDS[Number(row.kind)],
+    businessId: row.business_identity,
+    fingerprint: row.fingerprint,
+    source: {
+      sheet: row.sheet,
+      row: Number(row.row_no),
+      column: column || null,
+      tokenOrdinal: Number(row.token_ordinal) || null,
+    },
+    ...(Number(row.kind) === 3 ? { hidden: String(row.visible) === "false" } : {}),
+  } as IdentityManifest["rows"][number];
+}
+
+export async function publishedDataset(c: PoolConnection, datasetId: BusinessId) {
+  const [[head]] = await c.execute<RowDataPacket[]>(
+    "SELECT b.id batch_id,b.file_version_id,b.dataset_id,b.file_sha256,b.source_version,b.mapping_version,b.importer_version,b.manifest_sha256,p.id publication_id,b.state FROM erp_publications p JOIN import_batches b ON b.id=p.batch_id WHERE b.dataset_id=? ORDER BY p.data_revision DESC LIMIT 1",
+    [datasetId],
+  );
+  if (!head) return null;
+  const [rows] = await c.execute<RowDataPacket[]>(
+    "SELECT r.kind,r.sheet,r.row_no,r.column_ref,r.token_ordinal,r.business_identity,r.fingerprint,JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.visible')) visible,m.business_id,m.fingerprint mapped_fingerprint,m.reason,m.customer_id,m.sales_item_id,m.order_id,m.receipt_id FROM import_rows r LEFT JOIN erp_publication_entities e ON e.dataset_id=? AND e.source_version=? AND e.mapping_version=? AND e.business_id=r.business_identity AND e.publication_id=? LEFT JOIN legacy_mappings m ON m.id=e.mapping_id WHERE r.batch_id=? AND r.kind<7",
+    [datasetId, head.source_version, head.mapping_version, head.publication_id, head.batch_id],
+  );
+  const manifest: IdentityManifest = {
+    datasetId: head.dataset_id,
+    sourceSha256: head.file_sha256,
+    sourceVersion: head.source_version,
+    mappingVersion: head.mapping_version,
+    importerVersion: head.importer_version,
+    approvalRef: rows[0]?.reason,
+    rows: rows.map(importEntry).sort((a, b) => (identityKey(a) < identityKey(b) ? -1 : 1)),
+  };
+  if (
+    Number(head.state) !== 2 ||
+    digest(manifest) !== head.manifest_sha256 ||
+    rows.some(
+      (r) =>
+        r.business_id !== r.business_identity ||
+        r.mapped_fingerprint !== r.fingerprint ||
+        r.reason !== manifest.approvalRef ||
+        (Number(r.kind) === 0 && r.customer_id?.toLowerCase() !== r.business_id) ||
+        (Number(r.kind) === 1 && r.sales_item_id === null) ||
+        (Number(r.kind) === 2 && (r.sales_item_id === null || r.customer_id === null)) ||
+        (Number(r.kind) === 3 && r.order_id === null) ||
+        (Number(r.kind) === 4 && r.receipt_id === null),
+    )
+  )
+    throw new ApiError(
+      409,
+      "REIMPORT_PUBLISHED_BASELINE_STALE",
+      "Bằng chứng của workbook đã công bố không còn nguyên vẹn",
+    );
+  return {
+    id: String(head.publication_id),
+    batchId: head.file_version_id as BusinessId,
+    manifest,
+    mappings: new Map(rows.map((r) => [String(r.business_id), r])),
+  };
+}
+
+export const REIMPORT_REVIEW = "ERP_REIMPORT_REVIEW_REQUIRED";
+const reviewCategories = ["edited", "missing", "hidden", "unhidden", "ambiguous"] as const;
+const sourceSheets: ReadonlySet<string> = new Set(Object.values(SOURCE_SHEETS));
+
+export function requireAppendOnly(
+  prior: NonNullable<Awaited<ReturnType<typeof publishedDataset>>>,
+  next: IdentityManifest,
+) {
+  const diff = diffManifests(prior.manifest, next);
+  if (reviewCategories.some((category) => diff[category].length))
+    throw new ApiError(
+      409,
+      REIMPORT_REVIEW,
+      "Tệp Excel cần được rà soát trước khi nhập lại",
+      Object.fromEntries(
+        reviewCategories.map((category) => [
+          category,
+          diff[category].map((source) => ({
+            sheet: sourceSheets.has(source.sheet) ? source.sheet : null,
+            row: source.row,
+            column: source.column,
+            tokenOrdinal: source.tokenOrdinal,
+          })),
+        ]),
+      ),
+    );
+}
