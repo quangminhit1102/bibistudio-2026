@@ -1,18 +1,25 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import lifecycle from "../ops/content-lifecycle.cjs";
 import metadata from "../ops/content-metadata.cjs";
 import { writeContentProfile } from "./build.mjs";
-import { assertTestDatabaseTarget, TEST_MYSQL_IMAGE } from "./test-database.mjs";
+import { assertTestDatabaseTarget } from "./test-database.mjs";
 import { withErpP1RunLock } from "./erp-p1-run-lock.mjs";
+import { isolatedTarget, inspectIsolatedTarget } from "./erp-p1-run-target.mjs";
+import { describeSeed, loadGates } from "./erp-p1-load-evidence.mjs";
+import { captureRecoveryState, recoverRows, recoveryDelta } from "./erp-p1-recovery-delta.mjs";
+import {
+  archiveSource,
+  buildBackend,
+  cleanRevision,
+  linkFixtureCredential,
+  runtimeDigest,
+} from "./erp-p1-run-source.mjs";
 
-const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "..");
 const r0Sha = "91bff039787dcd5b9a418a360a3875a2b931ff33";
 const originalSha = "1801eddd72f0b6ee50438a34db5023f0b86a4fad";
@@ -21,57 +28,13 @@ const originalWorkbookSha = "292adf7565fccac67d99eb03100249e26205fe85039b6892c42
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const sha256 = /^[a-f0-9]{64}$/;
 
-function isolatedTarget() {
-  const host = process.env.BIBI_TEST_DB_HOST || "127.0.0.1";
-  assertTestDatabaseTarget({ host, database: "bibi_test_0123456789abcdef" });
-  if (process.env.NODE_ENV === "production") throw new Error("Refusing production");
-  const flavor = process.env.BIBI_TEST_DB_FLAVOR || "mariadb";
-  const target = {
-    mariadb: [
-      33384,
-      "bibi-auth-test-mariadb-20261104",
-      "admin-auth-mariadb-20261104",
-      TEST_MYSQL_IMAGE,
-    ],
-    mysql: [33385, "bibi-erp-review-mysql8413", "erp-p1-task3-review", "mysql:8.4.13"],
-  }[flavor];
-  if (
-    !target ||
-    host !== "127.0.0.1" ||
-    Number(process.env.BIBI_TEST_DB_PORT || 33384) !== target[0] ||
-    (process.env.BIBI_TEST_DB_CONTAINER || "bibi-auth-test-mariadb-20261104") !== target[1]
-  )
-    throw new Error("Native rehearsal requires a supported isolated test DB container");
-  return { flavor, target, host };
-}
-
-async function inspectIsolatedTarget({ flavor, target, host }) {
-  const { stdout } = await run("docker", [
-    "inspect",
-    "--format",
-    '{{.State.Running}} {{.Config.Image}} {{index .Config.Labels "bibi.owner"}} {{json .NetworkSettings.Ports}}',
-    target[1],
-  ]);
-  const [running, image, owner, ports] = stdout.trim().split(" ", 4);
-  assert.equal(running, "true");
-  assert.equal(image, target[3]);
-  assert.equal(owner, target[2]);
-  assert.deepEqual(JSON.parse(ports)["3306/tcp"], [{ HostIp: host, HostPort: String(target[0]) }]);
-  return flavor;
-}
-
 async function artifact(base, sha, id, profile, compile = true) {
   const releaseId = `${sha}-${id}`;
   const dir = join(base, "releases", releaseId);
-  const archive = join(base, `${id}.tar`);
-  await mkdir(dir, { mode: 0o700, recursive: true });
-  await run("git", ["archive", "--format=tar", "--output", archive, sha, "backend"], { cwd: root });
-  await run("tar", ["-xf", archive, "-C", dir]);
-  await rm(archive);
+  await archiveSource(dir, sha, profile ? ["backend", "scripts"] : ["backend"]);
   const backend = join(dir, "backend");
   if (compile) {
-    await run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: backend });
-    await run("npm", ["run", "build"], { cwd: backend });
+    await buildBackend(backend);
   }
   if (profile) await writeContentProfile(backend, profile);
   const manifest = {
@@ -84,6 +47,7 @@ async function artifact(base, sha, id, profile, compile = true) {
   const assets = join(backend, "content-migrations");
   const fingerprints = {};
   if (compile) {
+    fingerprints.runtimeSha256 = await runtimeDigest(join(backend, "dist"));
     fingerprints["content-capability.json"] = hash(
       await readFile(join(backend, "content-capability.json")),
     );
@@ -99,7 +63,7 @@ async function evidenceFile(path) {
   return { value: JSON.parse(bytes), sha256: hash(bytes) };
 }
 
-async function externalEvidence(evidence, gates, revision) {
+async function externalEvidence(evidence, gates, revision, runtimeSha256) {
   const original = await evidenceFile(process.env.BIBI_ERP_P1_ORIGINAL_RECEIPT);
   evidence.originalWorkbookPublishAllowed = false;
   if (original) {
@@ -114,33 +78,27 @@ async function externalEvidence(evidence, gates, revision) {
   }
   const paths = (process.env.BIBI_ERP_P1_LOAD_RECEIPTS ?? "").split(",").filter(Boolean);
   const receipts = await Promise.all(paths.map(evidenceFile));
-  const performance = validateP1LoadReceipts(receipts, revision);
+  const performance = validateP1LoadReceipts(receipts, revision, runtimeSha256);
   evidence.performanceReceipts = performance.receipts;
   gates.performance = performance.status;
 }
 
-export function validateP1LoadReceipts(receipts, revision) {
+export function validateP1LoadReceipts(receipts, revision, runtimeSha256) {
   const profiles = new Set();
   const intervals = [];
   let failed = false;
-  const measured = [
-    "duration",
-    "search",
-    "price",
-    "history",
-    "monthly",
-    "confirm",
-    "writeTx",
-    "website",
-    "export",
-    "aggregates",
-    "errors",
-    "jobs",
-    "backupEvidence",
-  ];
   const verified = receipts.map(({ value: load, sha256: digest }) => {
-    const { revision: measuredRevision, startedAt, finishedAt } = load.measurement ?? {};
+    const {
+      revision: measuredRevision,
+      runtimeSha256: measuredRuntime,
+      startedAt,
+      finishedAt,
+    } = load.measurement ?? {};
     assert.equal(measuredRevision, revision, "Load receipt must match the candidate revision");
+    assert(
+      sha256.test(measuredRuntime) && measuredRuntime === runtimeSha256,
+      "Load receipt must match the candidate runtime",
+    );
     const start = Date.parse(startedAt);
     const end = Date.parse(finishedAt);
     assert(
@@ -159,18 +117,17 @@ export function validateP1LoadReceipts(receipts, revision) {
         : load.seed?.orders === 194500 && load.seed?.years === 5
           ? "100x5y"
           : null;
-    assert(
-      engine && profile && load.actualSeconds >= 1800 && sha256.test(load.seed.seedHash),
-      "Invalid capacity profile",
-    );
+    assert(engine && profile, "Invalid capacity profile");
+    const [scale, years] = profile === "10x1y" ? [10, 1] : [100, 5];
+    assert.deepEqual(load.seed, describeSeed(scale, years, 20261213), "Invalid capacity seed");
     const key = `${engine}-${profile}`;
     assert(!profiles.has(key), "Duplicate capacity profile");
     profiles.add(key);
     const result = Object.fromEntries(
-      measured.map((gate) => {
+      Object.entries(loadGates(load)).map(([gate, recomputed]) => {
         const status = load.gates?.[gate];
         assert.equal(typeof status, "boolean");
-        return [gate, status];
+        return [gate, status && recomputed];
       }),
     );
     if (Object.values(result).includes(false)) failed = true;
@@ -197,16 +154,19 @@ const projectBackup = (b) => ({
   assetsSha256: b.manifestSha256,
 });
 
-async function rehearse({ dir, flavor, evidence, after, current }) {
+async function rehearse({ dir, flavor, evidence, gates, after, current }) {
   const t = { after };
-  const { createErpFixture } = await import("../backend/test/helpers/erp.mjs");
-  const { createDatabaseFixture } = await import("../backend/test/helpers/database.mjs");
-  const { bridge } = await import("../backend/test/helpers/native-backup.mjs");
-  const { source } = await import("../backend/test/helpers/erp-import-source.mjs");
   evidence.phase = "artifacts";
   const r0 = await artifact(dir, r0Sha, 1);
   const candidate = await artifact(dir, current, 2, "erp9");
   const original = await artifact(dir, originalSha, 3, undefined, false);
+  await externalEvidence(evidence, gates, current, candidate.fingerprints.runtimeSha256);
+  await linkFixtureCredential(candidate.dir);
+  const helper = (name) => import(pathToFileURL(join(candidate.dir, "backend/test/helpers", name)));
+  const { createErpFixture } = await helper("erp.mjs");
+  const { createDatabaseFixture } = await helper("database.mjs");
+  const { bridge } = await helper("native-backup.mjs");
+  const { source } = await helper("erp-import-source.mjs");
   assert.equal(original.manifest.content.compatibleMax, 8);
   for (const release of [r0, candidate])
     assert.equal(release.manifest.content.migrationChecksums["009_erp_foundation.sql"], schema009);
@@ -233,6 +193,69 @@ async function rehearse({ dir, flavor, evidence, after, current }) {
     (await f.auth.login({ username: "admin", password: f.secrets.masterPassword })).accessToken,
   );
   const { pool } = f;
+  const { createDbPool: createR0Pool } = await r0.load("db/pool.js");
+  const r0Pool = createR0Pool({ ...f.dbConfig, connectionLimit: 5 });
+  after(() => r0Pool.end());
+  const supportingSchemas = [
+    ["profiles", "profile/schema.js", "migrateProfiles", "profile-migrations"],
+    ["visitorHistory", "visitors/schema.js", "migrateVisitorHistory", "visitor-migrations"],
+    [
+      "visitorContext",
+      "visitors/context-schema.js",
+      "migrateVisitorContext",
+      "visitor-context-migrations",
+    ],
+    [
+      "visitorControls",
+      "visitors/controls-schema.js",
+      "migrateVisitorControls",
+      "visitor-controls-migrations",
+    ],
+  ];
+  const schemaOptions = (release) =>
+    Object.fromEntries(
+      supportingSchemas.map(([key, , , directory]) => [
+        key,
+        { schemaDirectory: join(dirname(release.assets), directory) },
+      ]),
+    );
+  for (const [key, module, migrate] of supportingSchemas)
+    await (await r0.load(module))[migrate](r0Pool, schemaOptions(r0)[key].schemaDirectory);
+  const { serve } = await helper("http.mjs");
+  const serveRelease = async (release) => {
+    const appPool = release === r0 ? r0Pool : pool;
+    const { createApp } = await release.load("app.js");
+    const { createCatalogue } = await release.load("visitors/catalogue.js");
+    const options = schemaOptions(release);
+    options.profiles.assetDirectory = join(dir, "profile-assets");
+    return serve(
+      t,
+      createApp(
+        { ...release.manifest, schemaVersion: 8 },
+        {
+          ...options,
+          db: appPool,
+          config: f.config,
+          clock: f.clock,
+          content: { schemaDirectory: release.assets },
+          analytics: {
+            pool: appPool,
+            idSecret: "isolated fixture",
+            relaySecret: "isolated fixture",
+            catalogue: createCatalogue({ version: 1, routes: [], products: [] }),
+            countryLookup: { lookup: () => null },
+            cookieSecure: false,
+          },
+        },
+      ),
+    );
+  };
+  const probeReady = async (base) => {
+    const response = await fetch(`${base}/api/ready`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
+    return response.status;
+  };
   const [[{ version }]] = await pool.query("SELECT VERSION() version");
   assert.equal(/mariadb/i.test(version) ? "mariadb" : "mysql", flavor);
   const { migrateContentForDeployment: migrateR0 } = await r0.load("content/backup-proof.js");
@@ -249,7 +272,7 @@ async function rehearse({ dir, flavor, evidence, after, current }) {
   };
   await seed(r0);
   const { createContentService } = await r0.load("content/service.js");
-  const legacy = createContentService(pool, f.clock);
+  const legacy = createContentService(r0Pool, f.clock);
   const { id: productId } = await first(pool, "SELECT id FROM products ORDER BY id LIMIT 1");
   const legacyWrite = async () => {
     const product = await legacy.getProduct(productId, f.actor);
@@ -313,6 +336,8 @@ async function rehearse({ dir, flavor, evidence, after, current }) {
     "0",
   );
   evidence.r0Before9 = { installedVersion: r0Before.installedVersion, readiness: r0Before.state };
+  const r0Base = await serveRelease(r0);
+  evidence.r0Before9.httpReady = await probeReady(r0Base);
 
   evidence.phase = "schema9";
   const upgraded = await install(r0, candidate);
@@ -321,6 +346,8 @@ async function rehearse({ dir, flavor, evidence, after, current }) {
   assert.equal(evidence.upgradeBackup.verified, true);
   assert.equal((await lifecycle.readRollbackFloor({ root: dir })).releaseId, r0.manifest.releaseId);
   evidence.candidate = { installedVersion: upgraded.installedVersion, readiness: upgraded.state };
+  const candidateBase = await serveRelease(candidate);
+  evidence.candidate.httpReady = await probeReady(candidateBase);
   const { probeErpDatabase } = await candidate.load("erp/capabilities.js");
   evidence.database = await probeErpDatabase(pool);
   assert.equal(evidence.database.checksEnforced, true);
@@ -352,6 +379,8 @@ async function rehearse({ dir, flavor, evidence, after, current }) {
   };
   await publishBatch(ctx, f.actor, publication);
   assert.equal((await publishBatch(ctx, f.actor, publication)).replayed, true);
+  evidence.database = await probeErpDatabase(pool);
+  assert.equal(evidence.database.skuSearchEligibility, "ready");
   evidence.syntheticPublication = {
     sourceSha256: input.workbook.sha256,
     sourceVersion: input.manifest.sourceVersion,
@@ -370,12 +399,15 @@ async function rehearse({ dir, flavor, evidence, after, current }) {
     r0,
     original,
     legacy,
-    legacyWrite,
+    productId,
+    createContentService,
     install,
     f,
     createContentBackup,
     backupOptions,
     createDatabaseFixture,
+    bases: { r0Base, candidateBase },
+    probeReady,
     restoreTool: (args, io) => bridge("restore", args, io, runNativeTool),
   });
 }
@@ -423,12 +455,15 @@ async function rehearseRecovery({
   r0,
   original,
   legacy,
-  legacyWrite,
+  productId,
+  createContentService,
   install,
   f,
   createContentBackup,
   backupOptions,
   createDatabaseFixture,
+  bases,
+  probeReady,
   restoreTool,
 }) {
   const { pool } = f;
@@ -503,12 +538,37 @@ async function rehearseRecovery({
       "SELECT words_rule_version,amount_in_words,template_version FROM sales_order_versions WHERE id=?",
       [wordsId],
     );
+  const websiteSnapshot = async (connection) => ({
+    product: await first(connection, "SELECT stock,reserved,revision FROM products WHERE id=?", [
+      productId,
+    ]),
+    movements: await rows(
+      connection,
+      "SELECT source,delta,stock_before,stock_after,reason,actor_id FROM stock_movements WHERE product_id=? ORDER BY stock_before,stock_after,source,reason,actor_id",
+      [productId],
+    ),
+    auditCount: (
+      await first(
+        connection,
+        "SELECT COUNT(*) n FROM audit_logs WHERE actor_id=? AND target_id=? AND action='product.stock_adjust'",
+        [actorId, productId],
+      )
+    ).n,
+  });
+  const websiteBefore = await websiteSnapshot(pool);
+  const websiteAdjustment = {
+    productId,
+    input: { revision: Number(websiteBefore.product.revision), delta: 1, reason: "fixture" },
+  };
+  const adjustWebsite = (service, { productId, input }) =>
+    service.adjustStock(productId, input, f.actor);
   const recoveryOptions = await backupOptions("recovery", candidate);
   const checkpoint = await createContentBackup(recoveryOptions);
   assert.equal(checkpoint.verified, true);
   assert.equal(checkpoint.schemaVersion, 9);
   evidence.recoveryBackup = projectBackup(checkpoint);
   evidence.restoredAllTableDigests = checkpoint.verified;
+  const checkpointRows = await captureRecoveryState(pool, f.dbConfig);
 
   const operations = ["confirm", "hide", "edit", "unhide", "void"].map((action, i) => ({
     request: { ...request, action, key: randomUUID(), expectedRevision: i },
@@ -519,7 +579,7 @@ async function rehearseRecovery({
       lines: [{ ...next.lines[0], qty: i < 2 ? "4" : "7" }],
     },
   }));
-  const journal = JSON.stringify(operations);
+  const journal = JSON.stringify({ operations, websiteAdjustment });
   const journalPath = join(dir, "recovery-operations.json");
   await writeFile(journalPath, journal, { flag: "wx", mode: 0o600, flush: true });
   const play = async (target, entries) => {
@@ -576,10 +636,11 @@ async function rehearseRecovery({
   assert.equal(back.state, "complete");
   assert.equal(back.installedVersion, 9);
   evidence.r0AfterWrite = { installedVersion: back.installedVersion, readiness: back.state };
+  evidence.r0AfterWrite.httpReady = await probeReady(bases.r0Base);
   await assert.rejects(install(r0, original), /below R0 rollback floor/);
   evidence.originalBinaryRollbackAllowed = false;
   const before = await legacy.listStockMovements({ page: 1, pageSize: 100 }, f.actor);
-  await legacyWrite();
+  await adjustWebsite(legacy, websiteAdjustment);
   const after = await legacy.listStockMovements({ page: 1, pageSize: 100 }, f.actor);
   const owned = await rows(pool, "SELECT id FROM stock_movements WHERE product_id IS NOT NULL");
   assert.equal(after.total, before.total + 1);
@@ -588,6 +649,15 @@ async function rehearseRecovery({
   evidence.legacyErpLeakCount = after.items.filter(({ id }) => !ownedIds.has(id)).length;
   assert.equal(evidence.legacyErpLeakCount, 0);
   assert.deepEqual(await snapshot(pool), final);
+  const websiteAfter = await websiteSnapshot(pool);
+  assert.equal(Number(websiteAfter.product.stock) - Number(websiteBefore.product.stock), 1);
+  assert.equal(websiteAfter.product.reserved, websiteBefore.product.reserved);
+  assert.equal(websiteAfter.movements.length - websiteBefore.movements.length, 1);
+  assert.equal(Number(websiteAfter.auditCount) - Number(websiteBefore.auditCount), 1);
+  const exactDelta = recoveryDelta(checkpointRows, await captureRecoveryState(pool, f.dbConfig));
+  const exactJournal = JSON.stringify(exactDelta);
+  const exactJournalPath = join(dir, "recovery-row-delta.json");
+  await writeFile(exactJournalPath, exactJournal, { flag: "wx", mode: 0o600, flush: true });
 
   evidence.phase = "replay";
   const verifier = await createDatabaseFixture(t);
@@ -597,20 +667,47 @@ async function rehearseRecovery({
   await restoreCheckpoint(verifier.config, recoveryOptions.directory, checkpoint, restoreTool);
   assert.deepEqual(await readWords(restoredPool), words);
   assert.equal((await snapshot(restoredPool)).operations.length, 0);
+  assert.deepEqual(await websiteSnapshot(restoredPool), websiteBefore);
   const recovered = JSON.parse(await readFile(journalPath, "utf8"));
   assert.equal(hash(JSON.stringify(recovered)), hash(journal));
   const restored = { ...ctx, pool: restoredPool, dbConfig: verifier.config };
-  assert.deepEqual(await play(restored, recovered), deltas);
+  assert.deepEqual(await play(restored, recovered.operations), deltas);
+  await adjustWebsite(createContentService(restoredPool, f.clock), recovered.websiteAdjustment);
+  assert.deepEqual(await websiteSnapshot(restoredPool), websiteAfter);
   const replayed = await snapshot(restoredPool);
   assert.deepEqual(replayed, final);
   assert.equal(
     (await rebuildErp(restored, f.actor, { chunkSize: 50, cancelled: () => false })).mismatches,
     0,
   );
-  evidence.recoveryDelta = { sha256: hash(journal), operations: final.operations.length };
+  const exactVerifier = await createDatabaseFixture(t);
+  const exactPool = createDbPool({ ...exactVerifier.config, connectionLimit: 5 });
+  t.after(() => exactPool.end());
+  await restoreCheckpoint(exactVerifier.config, recoveryOptions.directory, checkpoint, restoreTool);
+  const exactReplay = await readFile(exactJournalPath, "utf8");
+  assert.equal(hash(exactReplay), hash(exactJournal));
+  await recoverRows(exactPool, exactVerifier.config, JSON.parse(exactReplay));
+  const exactCtx = { ...ctx, pool: exactPool, dbConfig: exactVerifier.config };
+  const identitySql =
+    "SELECT public_id, result FROM erp_operations WHERE actor_id=? AND client_key=?";
+  for (const entry of operations) {
+    const params = [actorId, entry.request.key];
+    const originalOperation = await first(pool, identitySql, params);
+    assert.deepEqual(await first(exactPool, identitySql, params), originalOperation);
+    const retry = await apply(exactCtx, entry.request, entry.next);
+    assert.equal(retry.replayed, true);
+    assert.equal(retry.operationId, originalOperation.public_id);
+  }
+  evidence.recoveryDelta = {
+    sha256: hash(journal),
+    operations: final.operations.length,
+    websiteAdjustments: websiteAfter.movements.length - websiteBefore.movements.length,
+    rowDeltaSha256: hash(exactReplay),
+    exactIdentityReplay: true,
+    changedTables: exactDelta.changed.length,
+  };
 
   evidence.phase = "http";
-  const { serve } = await import("../backend/test/helpers/http.mjs");
   const grant = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
   const headers = {
     Origin: f.config.allowedOrigins[0],
@@ -618,15 +715,7 @@ async function rehearseRecovery({
     "Content-Type": "application/json",
     "X-Bibi-Request": "1",
   };
-  for (const release of [r0, candidate]) {
-    const { createApp } = await release.load("app.js");
-    const app = createApp(release.manifest, {
-      db: pool,
-      config: f.config,
-      clock: f.clock,
-      content: { schemaDirectory: release.assets },
-    });
-    const base = await serve(t, app);
+  for (const base of [bases.r0Base, bases.candidateBase]) {
     const ids = [];
     for (let page = 1; page <= ownedIds.size; page++) {
       const response = await fetch(`${base}/api/stock-movements?page=${page}&pageSize=1`, {
@@ -659,7 +748,7 @@ export async function runP1Acceptance({ output }) {
 
 async function runAcceptance(output, target) {
   const flavor = await inspectIsolatedTarget(target);
-  const current = (await run("git", ["rev-parse", "HEAD"], { cwd: root })).stdout.trim();
+  const current = await cleanRevision();
   const receiptPath = resolve(output);
   const evidence = { productionChanges: 0 };
   const gates = {
@@ -675,8 +764,8 @@ async function runAcceptance(output, target) {
   try {
     const dir = await mkdtemp(join(tmpdir(), "bibi-erp-p1-"));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
-    await externalEvidence(evidence, gates, current);
-    await rehearse({ dir, flavor, evidence, current, after: (fn) => cleanups.push(fn) });
+    await rehearse({ dir, flavor, evidence, gates, current, after: (fn) => cleanups.push(fn) });
+    assert.equal(await cleanRevision(), current, "ERP P1 candidate changed during rehearsal");
     gates.technicalRehearsal = "passed";
   } finally {
     try {

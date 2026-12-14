@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, unlink } from "node:fs/promises";
 
 const hostLock = "/tmp/bibi-erp-p1-host-v1.lock";
+const activeRun = "/tmp/bibi-erp-p1-host-v1.active";
 
 export async function withErpP1RunLock(work) {
   if (process.platform !== "linux") throw new Error("ERP P1 requires the Linux host run lock");
@@ -27,7 +28,26 @@ export async function withErpP1RunLock(work) {
         else reject(new Error("ERP P1 host lock unavailable"));
       });
     });
-    return await work();
+    const marker = await open(activeRun, "wx", 0o600).catch((error) => {
+      if (error.code === "EEXIST")
+        throw Object.assign(new Error("ERP_P1_RUN_RECOVERY_REQUIRED"), {
+          code: "ERP_P1_RUN_RECOVERY_REQUIRED",
+        });
+      throw error;
+    });
+    try {
+      await marker.writeFile(
+        JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
+      );
+      await marker.sync();
+    } finally {
+      await marker.close();
+    }
+    try {
+      return await work();
+    } finally {
+      await unlink(activeRun);
+    }
   } finally {
     await lock.close();
   }

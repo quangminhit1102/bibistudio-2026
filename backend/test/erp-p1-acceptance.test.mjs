@@ -5,19 +5,39 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateP1LoadReceipts } from "../../scripts/erp-p1-acceptance.mjs";
+import { validateP1LoadReceipts as validate } from "../../scripts/erp-p1-acceptance.mjs";
 import { withErpP1RunLock } from "../../scripts/erp-p1-run-lock.mjs";
+import { describeSeed } from "../../scripts/erp-p1-load-evidence.mjs";
 
 test("capacity evidence requires four distinct profiles from the candidate, with no overlaps", () => {
   const revision = "a".repeat(40);
+  const runtimeSha256 = "e".repeat(64);
+  const validateP1LoadReceipts = (receipts, commit) => validate(receipts, commit, runtimeSha256);
   const profile = (version, years, start, overrides = {}) => ({
     sha256: "b".repeat(64),
     value: {
-      resource: { before: { version } },
-      seed: { orders: years === 1 ? 3890 : 194500, years, seedHash: "c".repeat(64) },
+      resource: { before: { version }, backup: { status: "measured", bytes: 100 } },
+      seed: describeSeed(years === 1 ? 10 : 100, years, 20261213),
+      requestedSeconds: 1800,
       actualSeconds: 1800,
+      operations: Object.fromEntries(
+        "search price history monthly confirm writeTx website websiteBaseline"
+          .split(" ")
+          .map((op) => [op, { count: 100, p95: 100, p99: 105 }]),
+      ),
+      mismatches: 0,
+      writeChecks: 5,
+      errors: {},
+      maxConcurrentJobs: 1,
+      maxConcurrentImportWriters: 1,
+      maxConcurrentExports: 1,
+      importChunks: 1,
+      exported: 42160,
+      exportTargetMs: 1000,
+      exportProcessPeakBytes: 1024,
       measurement: {
         revision,
+        runtimeSha256,
         startedAt: new Date(start).toISOString(),
         finishedAt: new Date(start + 1800000).toISOString(),
       },
@@ -36,6 +56,15 @@ test("capacity evidence requires four distinct profiles from the candidate, with
   ];
   assert.equal(validateP1LoadReceipts([d, a, c, b], revision).status, "passed");
   assert.equal(validateP1LoadReceipts([a, b, c], revision).status, "blocked");
+  const mismatched = structuredClone(d);
+  mismatched.value.mismatches = 1;
+  assert.equal(validateP1LoadReceipts([a, b, c, mismatched], revision).status, "failed");
+  const regression = structuredClone(d);
+  regression.value.operations.website = { count: 100, p95: 200, p99: 200 };
+  assert.equal(validateP1LoadReceipts([a, b, c, regression], revision).status, "failed");
+  const underseeded = structuredClone(d);
+  underseeded.value.seed.lines = 1;
+  assert.throws(() => validateP1LoadReceipts([a, b, c, underseeded], revision), /capacity seed/);
   assert.equal(
     validateP1LoadReceipts([a, b, c, profile("8.4", 5, 5400000, { website: false })], revision)
       .status,
@@ -47,6 +76,9 @@ test("capacity evidence requires four distinct profiles from the candidate, with
     /Overlapping/,
   );
   assert.throws(() => validateP1LoadReceipts([a], "d".repeat(40)), /candidate revision/);
+  const staleRuntime = structuredClone(a);
+  staleRuntime.value.measurement.runtimeSha256 = "f".repeat(64);
+  assert.throws(() => validateP1LoadReceipts([staleRuntime], revision), /candidate runtime/);
   const old = structuredClone(a);
   delete old.value.measurement;
   assert.throws(() => validateP1LoadReceipts([old], revision), /candidate revision/);
@@ -96,9 +128,15 @@ test(
     assert.equal(evidence.r0Before9.installedVersion, 8);
     assert.equal(evidence.candidate.installedVersion, 9);
     assert.equal(evidence.r0AfterWrite.readiness, "complete");
+    assert.equal(evidence.r0Before9.httpReady, 200);
+    assert.equal(evidence.r0AfterWrite.httpReady, 200);
+    assert.equal(evidence.candidate.httpReady, 200);
     assert.equal(evidence.legacyErpLeakCount, 0);
     assert.equal(evidence.originalBinaryRollbackAllowed, false);
     assert.equal(evidence.restoredAllTableDigests, true);
+    assert.equal(evidence.recoveryDelta.websiteAdjustments, 1);
+    assert.equal(evidence.recoveryDelta.exactIdentityReplay, true);
+    assert.equal(evidence.database.skuSearchEligibility, "ready");
     assert.deepEqual(evidence.transitionDeltas, ["-4", "4", "0", "-7", "7"]);
     assert.equal(evidence.aggregateMismatches, 0);
     assert.equal(evidence.originalWorkbookPublishAllowed, false);

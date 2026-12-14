@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
+import * as evidence from "./erp-p1-load-evidence.mjs";
+
+test("SLO percentiles distinguish measurements on either side of the gate", () => {
+  const sample = (early, late) => {
+    const values = evidence.exactSamples();
+    for (let i = 0; i < 100; i++) values.add(i < 95 ? early : late);
+    return values.summary();
+  };
+  assert.equal(sample(199.9, 220).p95, 199.9);
+  assert.equal(sample(199.9, 220).p99, 220);
+  const site = (baseline, workload) =>
+    evidence.loadGates({
+      operations: { website: sample(workload, 200), websiteBaseline: sample(baseline, 200) },
+    }).website;
+  assert.equal(site(90, 99.09), false);
+  assert.equal(site(93, 102.207), true);
+});
 
 test("load seed preserves skew and refuses shared targets", async () => {
   const { describeSeed } = await import("./erp-p1-load.mjs");
@@ -40,6 +57,8 @@ test("tiny harness exercises the workload and checks isolation and committed agg
     7,
   );
   assert.deepEqual(receipt.poolLimits.interactiveCaps, { read: 4, write: 2 });
+  assert.equal(receipt.resource.before.fixtureConnections, 1);
+  assert.ok(receipt.resource.after.fixtureConnections <= 7);
   assert.ok(receipt.db.admission.total <= 5);
   assert.ok(receipt.db.admission.read <= 4);
   assert.ok(receipt.db.admission.write <= 2);
@@ -49,6 +68,8 @@ test("tiny harness exercises the workload and checks isolation and committed agg
   assert.equal(receipt.exportWorker.pages.maxRows, 500);
   assert.ok(receipt.exportWorker.peakRssBytes > 0);
   assert.ok(receipt.exportWorker.actualMs > 0);
+  assert.ok(receipt.exportWorker.databaseWork.queries > 0);
+  assert.equal(receipt.queriesPerRequest.export.max, receipt.exportWorker.databaseWork.queries);
   for (const phase of [
     "interactiveAcquire",
     "readAdmission",
@@ -56,6 +77,8 @@ test("tiny harness exercises the workload and checks isolation and committed agg
     "jobsAcquire",
     "lockAcquire",
     "transaction",
+    "websiteAdmissionWorkload",
+    "websiteBaselineAdmissionBaseline",
   ])
     assert.ok(receipt.db.metrics[phase].count > 0, phase);
   for (const op of [
@@ -75,7 +98,7 @@ test("tiny harness exercises the workload and checks isolation and committed agg
 });
 
 test("interactive reads and confirms reserve capacity for each other", async () => {
-  const { interactiveAdmission } = await import("./erp-p1-load.mjs");
+  const { interactiveAdmission } = await import("./erp-p1-load-runtime.mjs");
   for (const [kind, limit, other] of [
     ["read", 4, "write"],
     ["write", 2, "read"],

@@ -10,7 +10,20 @@ const started = performance.now();
 
 async function run({ database, actor, cursorSecret, now, range }) {
   assertTestDatabaseTarget(database);
-  const pool = createDbPool({ ...database, connectionLimit: 1 });
+  const databaseWork = { queries: 0, sqlMs: 0, acquireMs: 0, retries: 0 };
+  const pool = createDbPool(
+    { ...database, connectionLimit: 1 },
+    {
+      observer(event) {
+        if (event.kind === "query") {
+          databaseWork.queries++;
+          databaseWork.sqlMs += event.durationMs;
+        }
+        if (event.kind === "pool") databaseWork.acquireMs += event.durationMs;
+        if (event.kind === "retry") databaseWork.retries++;
+      },
+    },
+  );
   const ctx = {
     pool,
     clock: { now: () => new Date(now + performance.now() - started) },
@@ -74,6 +87,7 @@ async function run({ database, actor, cursorSecret, now, range }) {
     targetMs,
     actualMs: performance.now() - started,
     peakRssBytes: process.resourceUsage().maxRSS * 1024,
+    databaseWork,
   };
 }
 
