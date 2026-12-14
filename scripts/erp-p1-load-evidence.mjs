@@ -54,8 +54,8 @@ const hasSamples = (sample) =>
 
 export function exportTargetElapsed(worker) {
   if (!within(worker?.targetMs, worker?.actualMs) || !Number.isFinite(worker.actualMs)) return null;
-  if (!within(worker.wallMs, Infinity)) return null;
-  return worker.targetMs + Math.max(0, worker.wallMs - worker.actualMs);
+  if (!Number.isFinite(worker.wallMs) || worker.wallMs < worker.actualMs) return null;
+  return worker.targetMs + (worker.wallMs - worker.actualMs);
 }
 
 export function loadGates(result) {
@@ -87,6 +87,7 @@ export function loadGates(result) {
     export:
       positiveCount(result.exported) &&
       result.exported >= 42160 &&
+      result.exported === result.seed?.lines / result.seed?.years &&
       exportWorker?.count === result.exported &&
       exportWorker.peakRssBytes === result.exportProcessPeakBytes &&
       exportTargetElapsed(exportWorker) === result.exportTargetMs &&
