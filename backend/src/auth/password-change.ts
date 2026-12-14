@@ -1,6 +1,7 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { Clock } from "../config";
 import { withTransaction } from "../db/transaction";
+import { lockRbacGate } from "../authorization/transaction";
 import { writeAudit } from "../audit/repository";
 import { ApiError } from "../http/errors";
 import { assertPasswordPolicy, PASSWORD_POLICY_VERSION } from "./password-policy";
@@ -113,6 +114,7 @@ export function passwordChanges(pool: Pool, clock: Clock) {
         throw new ApiError(400, "PASSWORD_UNCHANGED", "Mật khẩu mới phải khác mật khẩu hiện tại");
       const hash = await hashPassword(password);
       return withTransaction(pool, async (connection) => {
+        await lockRbacGate(connection, "exclusive", false);
         const user = await checked(connection, token);
         if (user.password_hash !== before.password_hash) throw invalidChallenge();
         assertPasswordPolicy(password, user.username, "newPassword");

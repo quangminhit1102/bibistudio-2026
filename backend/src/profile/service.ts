@@ -92,14 +92,18 @@ export function createProfileService({
       if (await verifyPassword(input.newPassword, before.password_hash))
         throw new ApiError(400, "PASSWORD_UNCHANGED", "Mật khẩu mới phải khác mật khẩu hiện tại");
       const hash = await hashPassword(input.newPassword);
-      return withRbacWrite(pool, async (connection) => {
-        const user = await current(connection, actor);
-        if (user.password_hash !== before.password_hash)
-          throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
-        if (user.username !== before.username)
-          assertPasswordPolicy(input.newPassword, user.username, "newPassword");
-        return completePasswordChange(connection, user, hash, clock.now());
-      });
+      return withRbacWrite(
+        pool,
+        async (connection) => {
+          const user = await current(connection, actor);
+          if (user.password_hash !== before.password_hash)
+            throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
+          if (user.username !== before.username)
+            assertPasswordPolicy(input.newPassword, user.username, "newPassword");
+          return completePasswordChange(connection, user, hash, clock.now());
+        },
+        { gate: "exclusive", requireGate: false },
+      );
     },
   };
 }

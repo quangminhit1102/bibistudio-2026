@@ -101,7 +101,11 @@ export function createDbPool(
           let settled = false;
           const timer = setTimeout(() => {
             settled = true;
-            reject(new Error("Database connection acquisition timed out"));
+            reject(
+              Object.assign(new Error("Database connection acquisition timed out"), {
+                code: "POOL_ACQUIRE_TIMEOUT",
+              }),
+            );
           }, acquireTimeoutMs);
           acquire().then(
             (connection) => {
@@ -117,7 +121,11 @@ export function createDbPool(
               clearTimeout(timer);
               if (!settled) {
                 settled = true;
-                reject(error);
+                reject(
+                  error.message === "Queue limit reached."
+                    ? Object.assign(error, { code: "POOL_QUEUE_FULL" })
+                    : error,
+                );
               }
             },
           );

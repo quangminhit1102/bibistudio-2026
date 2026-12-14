@@ -18,6 +18,7 @@ async function run({ database, actor, cursorSecret, now, range }) {
   };
   const jobId = randomUUID();
   const pageLimit = 500;
+  const pages = { count: 0, maxRows: 0, maxHeapGrowthBytes: 0, maxExternalGrowthBytes: 0 };
   let id,
     cursor = null,
     count = 0,
@@ -33,11 +34,23 @@ async function run({ database, actor, cursorSecret, now, range }) {
       captureExport(c, { jobId, filterHash: historyFilterHash(range) }),
     );
     do {
+      const before = process.memoryUsage();
       const page = await withErpRead(ctx, actor, cursorSecret, (c) =>
         readExportChunk(c, jobId, cursor),
       );
       if (page.rows.length > pageLimit) throw new Error("Export page exceeds limit");
       for (const row of page.rows) bytes += Buffer.byteLength(JSON.stringify(row)) + 1;
+      const after = process.memoryUsage();
+      pages.count++;
+      pages.maxRows = Math.max(pages.maxRows, page.rows.length);
+      pages.maxHeapGrowthBytes = Math.max(
+        pages.maxHeapGrowthBytes,
+        after.heapUsed - before.heapUsed,
+      );
+      pages.maxExternalGrowthBytes = Math.max(
+        pages.maxExternalGrowthBytes,
+        after.external - before.external,
+      );
       count += page.rows.length;
       if (count >= 42160 && targetMs === null) targetMs = performance.now() - started;
       cursor = page.nextCursor;
@@ -57,6 +70,7 @@ async function run({ database, actor, cursorSecret, now, range }) {
     bytes,
     pid: process.pid,
     pageLimit,
+    pages,
     targetMs,
     actualMs: performance.now() - started,
     peakRssBytes: process.resourceUsage().maxRSS * 1024,
