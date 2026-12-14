@@ -22,6 +22,7 @@ import {
   budgets,
   describeSeed,
   exactSamples,
+  exportTargetElapsed,
   loadGates,
   seedShape,
 } from "./erp-p1-load-evidence.mjs";
@@ -916,8 +917,7 @@ async function exercise({
       request.sqlMs += result.databaseWork.sqlMs;
       request.acquireMs += result.databaseWork.acquireMs;
       exportWorker = { ...result, wallMs };
-      exportTargetMs =
-        result.targetMs === null ? null : result.targetMs + Math.max(0, wallMs - result.actualMs);
+      exportTargetMs = exportTargetElapsed(exportWorker);
       exportPeak = result.peakRssBytes;
       exportBytes = result.bytes;
       exported = result.count;

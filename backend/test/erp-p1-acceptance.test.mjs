@@ -26,7 +26,8 @@ test("capacity evidence requires four distinct profiles from the candidate, with
           .map((op) => [op, { count: 100, p95: 100, p99: 105 }]),
       ),
       mismatches: 0,
-      writeChecks: 5,
+      baselineOperations: { confirm: { count: 5 } },
+      writeChecks: 105,
       errors: {},
       maxConcurrentJobs: 1,
       maxConcurrentImportWriters: 1,
@@ -35,6 +36,13 @@ test("capacity evidence requires four distinct profiles from the candidate, with
       exported: 42160,
       exportTargetMs: 1000,
       exportProcessPeakBytes: 1024,
+      exportWorker: {
+        count: 42160,
+        targetMs: 980,
+        actualMs: 1300,
+        wallMs: 1320,
+        peakRssBytes: 1024,
+      },
       measurement: {
         revision,
         runtimeSha256,
@@ -62,6 +70,17 @@ test("capacity evidence requires four distinct profiles from the candidate, with
   const regression = structuredClone(d);
   regression.value.operations.website = { count: 100, p95: 200, p99: 200 };
   assert.equal(validateP1LoadReceipts([a, b, c, regression], revision).status, "failed");
+  for (const corrupt of [
+    (load) => (load.exportWorker.count -= 1),
+    (load) => (load.exportWorker.peakRssBytes = 256 * 1024 ** 2),
+    (load) => (load.exportWorker.targetMs = 45000),
+    (load) => (load.exportWorker.wallMs += 500),
+    (load) => (load.writeChecks = 100),
+  ]) {
+    const inconsistent = structuredClone(d);
+    corrupt(inconsistent.value);
+    assert.equal(validateP1LoadReceipts([a, b, c, inconsistent], revision).status, "failed");
+  }
   const underseeded = structuredClone(d);
   underseeded.value.seed.lines = 1;
   assert.throws(() => validateP1LoadReceipts([a, b, c, underseeded], revision), /capacity seed/);
