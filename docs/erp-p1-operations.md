@@ -50,7 +50,7 @@ cleanup --dry-run
 
 ### Nhập lại workbook trong giai đoạn chạy song song
 
-Mã khách được kiểm tra trùng không phân biệt chữ hoa/thường ngay từ lần nhập đầu. Ví dụ, `C1` và `c1` trong cùng danh mục sẽ chặn cả lô; không gộp hai khách hoặc đổi mã đã công bố để xử lý lỗi.
+Ngay từ lần nhập đầu, hai mã khách chỉ khác chữ hoa/thường (ví dụ `C1` và `c1`) sẽ chặn cả lô với lỗi `CUSTOMER_CODE_DUPLICATE`. Kiểm tra lại bảng liên kết; không gộp hai khách hoặc đổi mã đã công bố để xử lý lỗi.
 
 1. Tiếp tục ghi nghiệp vụ trong Excel. Mỗi lần nhập, chọn **nguyên workbook** `.xlsm`/`.xlsx` mới nhất, gồm các sheet nghiệp vụ và báo cáo/tồn kho đã lưu kết quả tính. Không tách từng sheet hoặc chỉ gửi các dòng mới. Excel vẫn là nguồn chuẩn; chưa bật ghi ERP công khai.
 2. Chạy preflight, rồi dùng workflow staging đã duyệt với cùng `datasetId`. Tệp khác SHA cần phiên bản nguồn mới; giữ nguyên ID nghiệp vụ của khách hàng, SKU, đơn, phiếu và các dòng đã công bố, kể cả khi vị trí dòng đổi. Tệp cùng SHA và cùng bằng chứng staging trả về lô cũ, không thêm dòng.
