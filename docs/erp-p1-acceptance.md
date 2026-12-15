@@ -7,6 +7,8 @@ API ghi ERP và không đọc workbook thật trong lần diễn tập.
 
 ## Chạy lại
 
+Khi thay đổi phiên bản nguồn, không ghép biên nhận tải từ commit cũ vào kết quả nghiệm thu mới. Việc chấp nhận rủi ro hiệu năng hoặc hosting không làm thay đổi kết quả đo và không thay thế bằng chứng khôi phục.
+
 Checkout đúng commit cần nghiệm thu; giữ hai commit lịch sử được ghim trong
 công cụ. Giữ checkout sạch. Chuẩn bị DB test MariaDB theo [hướng dẫn build](build-and-deploy.md);
 script cần Docker, Git, Node, `flock` (util-linux) và npm để build từ archive đã ghim.
