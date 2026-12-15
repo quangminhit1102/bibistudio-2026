@@ -105,9 +105,9 @@ Báo cáo sản phẩm đọc bảng tổng hợp theo tháng, sau đó tra UUID
 
 ## Benchmark tải và điều kiện mở rộng (Task 17)
 
-### Thiết kế cấp quyền cho writer khi có hàng chờ
+Nếu bài đo bị gián đoạn, loại bỏ kết quả của lượt đó. Trước khi đo lại, xác nhận worker xuất dữ liệu và truy vấn DB của lượt cũ đều đã dừng. Lấy lại được khóa chưa đủ để kết luận việc này.
 
-Khi dừng đột ngột bài đo, không coi việc lấy lại được khóa là bằng chứng mọi tiến trình đã dừng. Kiểm tra cả worker xuất dữ liệu và truy vấn DB của lượt trước trước khi đo lại; loại bỏ kết quả của lượt bị gián đoạn.
+### Thiết kế cấp quyền cho writer khi có hàng chờ
 
 - Hàng chờ không cấp quyền. Giao dịch confirm lấy khóa chia sẻ trên hàng `roles.id='system-admin'` (hàng hệ thống do seed tạo, được bảo vệ); thay đổi quyền và thu hồi phiên lấy khóa độc quyền trước khi khóa user/session. Không dùng quyền trong token thay cho quyền đọc trong giao dịch. Thiếu hàng khóa thì từ chối ERP. Không chạy writer mới cùng binary quản trị cũ chưa dùng giao thức này.
 - Thứ tự của confirm: RBAC → user/session (chia sẻ) → phiếu → SKU theo ID tăng dần → bộ đếm mã phiếu → khóa revision/projection. Revision toàn cục vẫn cấp theo thứ tự commit; cùng SKU, cùng bộ đếm hoặc cùng revision vẫn có thể chờ nhau. Publish/rebuild giữ độc quyền để không đan xen với confirm. Staging tách lane, giữ tuần tự theo cơ chế cũ để bảo vệ dataset.
