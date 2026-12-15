@@ -107,6 +107,8 @@ Báo cáo sản phẩm đọc bảng tổng hợp theo tháng, sau đó tra UUID
 
 ### Thiết kế cấp quyền cho writer khi có hàng chờ
 
+Khi dừng đột ngột bài đo, không coi việc lấy lại được khóa là bằng chứng mọi tiến trình đã dừng. Kiểm tra cả worker xuất dữ liệu và truy vấn DB của lượt trước trước khi đo lại; loại bỏ kết quả của lượt bị gián đoạn.
+
 - Hàng chờ không cấp quyền. Giao dịch confirm lấy khóa chia sẻ trên hàng `roles.id='system-admin'` (hàng hệ thống do seed tạo, được bảo vệ); thay đổi quyền và thu hồi phiên lấy khóa độc quyền trước khi khóa user/session. Không dùng quyền trong token thay cho quyền đọc trong giao dịch. Thiếu hàng khóa thì từ chối ERP. Không chạy writer mới cùng binary quản trị cũ chưa dùng giao thức này.
 - Thứ tự của confirm: RBAC → user/session (chia sẻ) → phiếu → SKU theo ID tăng dần → bộ đếm mã phiếu → khóa revision/projection. Revision toàn cục vẫn cấp theo thứ tự commit; cùng SKU, cùng bộ đếm hoặc cùng revision vẫn có thể chờ nhau. Publish/rebuild giữ độc quyền để không đan xen với confirm. Staging tách lane, giữ tuần tự theo cơ chế cũ để bảo vệ dataset.
 - Đọc lại user/session/quyền tại ranh giới commit. Thu hồi hoàn tất trước writer hoặc phiên hết hạn trước kiểm tra cuối thì writer không ghi nghiệp vụ hay audit; thu hồi đến sau khi writer đã lấy khóa phải chờ writer kết thúc. Timeout phải fail closed.
