@@ -20,6 +20,7 @@ import { useSiteTranslation, useSiteI18n } from "@/lib/use-site-translation";
 import { site, localeResourceError } from "@/platform/site";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { FloatingContact } from "../components/floating-contact";
+import { FloatingDiscovery } from "../components/floating-discovery";
 import { isAdminPath } from "../lib/admin-boundary";
 import { VisitorTracking } from "../components/visitor-tracking";
 import { notFoundHead } from "@/lib/seo";
@@ -323,6 +324,7 @@ function RootComponent() {
         <Outlet />
         {!admin && <VisitorTracking pathname={pathname} />}
         {!admin && <FloatingContact />}
+        {!admin && <FloatingDiscovery />}
         {!admin && <ImageFade />}
       </QueryClientProvider>
     </CommittedLocale>

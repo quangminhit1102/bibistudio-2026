@@ -260,5 +260,7 @@
   "language.english": "English",
   "language.viShort": "VN",
   "language.enShort": "EN",
-  "language.headerSoon": "Soon"
+  "language.headerSoon": "Soon",
+  "discovery.label": "Vietnam discovery",
+  "discovery.open": "Discover Vietnam, opens in a new tab"
 }

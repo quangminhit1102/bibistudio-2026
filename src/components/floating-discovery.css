@@ -1,0 +1,153 @@
+.floating-discovery {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 39;
+  width: 86px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  color: #343c32;
+}
+.discovery-disc {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ddcba1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 20%, #fff9e7, #f3e6c6 80%);
+  box-shadow: 0 3px 12px #493e2214;
+  animation: discovery-glow 5s ease-in-out infinite;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+    background 0.35s,
+    border-color 0.35s,
+    box-shadow 0.35s;
+}
+.discovery-disc img {
+  display: block;
+  width: 37px;
+  height: 47.8px;
+  object-fit: contain;
+}
+.discovery-disc::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 1px solid #c4a36370;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+.discovery-label {
+  width: 86px;
+  text-align: center;
+  padding: 3px 7px;
+  border-radius: 20px;
+  background: #fffdf5ef;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.5;
+  transition:
+    background 0.35s,
+    color 0.35s,
+    box-shadow 0.35s;
+}
+.floating-discovery:is(:hover, :focus-visible) .discovery-disc {
+  transform: scale(1.06);
+  animation: none;
+  background: radial-gradient(circle at 30% 20%, #fff9e6, #eed59a 90%);
+  border-color: #b79756;
+  box-shadow:
+    inset 0 1px 2px #ffffffc9,
+    0 4px 14px #92713526,
+    0 0 16px #edcf8533;
+}
+.floating-discovery:is(:hover, :focus-visible) .discovery-disc::after {
+  opacity: 1;
+}
+.floating-discovery:is(:hover, :focus-visible) .discovery-label {
+  background: linear-gradient(135deg, #fffdf5, #f8edcf);
+  color: #62502e;
+  box-shadow:
+    inset 0 0 0 1px #d4bb813d,
+    0 3px 9px #6c562015;
+}
+.floating-discovery:focus-visible {
+  outline: 2px solid #087d85;
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+.discovery-flight-window {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.discovery-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 10px;
+  opacity: 0;
+  offset-path: path("M 17 10 C 21 15 30 24 29 31 C 28 36 24 40 21 43");
+  offset-rotate: auto;
+  offset-distance: 0%;
+}
+.discovery-plane svg {
+  display: block;
+  width: 12px;
+  height: 10px;
+  filter: drop-shadow(0 1px 1px #735c2422);
+}
+.floating-discovery:is(:hover, :focus-visible) .discovery-plane {
+  animation: discovery-flight 2.6s cubic-bezier(0.25, 0.4, 0.5, 1) both;
+}
+@keyframes discovery-flight {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  14%,
+  68% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+@keyframes discovery-glow {
+  0%,
+  65%,
+  100% {
+    box-shadow: 0 3px 12px #493e2214;
+  }
+  80% {
+    box-shadow: 0 0 0 5px #d7b86b22;
+  }
+}
+/* Keep the badge clear of the centered contact toolbar on small screens. */
+@media (max-width: 1279px) {
+  .floating-discovery {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-discovery *,
+  .floating-discovery *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .floating-discovery:is(:hover, :focus-visible) .discovery-disc {
+    transform: none;
+  }
+}

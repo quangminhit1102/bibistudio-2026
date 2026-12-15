@@ -43,6 +43,7 @@ export type AdminModuleId =
   | "settings"
   | "components";
 export type SiteConfig = {
+  discovery?: { href: string; icon: string };
   name: string;
   shortName: string;
   tagline?: string;
@@ -381,6 +382,8 @@ export const foundationMessageKeys = [
   "error.text",
   "error.retry",
   "goHome",
+  "discovery.label",
+  "discovery.open",
   "close",
   "privacy.title",
   "privacy.text",

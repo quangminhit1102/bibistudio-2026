@@ -260,5 +260,7 @@
   "language.english": "English",
   "language.viShort": "VN",
   "language.enShort": "EN",
-  "language.headerSoon": "Soon"
+  "language.headerSoon": "Soon",
+  "discovery.label": "Khám phá",
+  "discovery.open": "Khám phá, mở trong tab mới"
 }
