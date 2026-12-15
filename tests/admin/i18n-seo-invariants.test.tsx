@@ -157,6 +157,8 @@ describe("immutable PR2 Vietnamese SEO control", () => {
         ...baseline.site.messages,
         "blog.inVietnamese": "Bằng tiếng Việt",
         "header.comingSoon": "Sắp ra mắt",
+        "discovery.label": "Khám phá Việt Nam",
+        "discovery.open": "Khám phá Việt Nam, mở trong tab mới",
       },
     });
   });
