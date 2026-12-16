@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `fef0dba4c2da287e2513c28d7707cd6a9b7ec0ac`. 1041 rows. **Informational — not a merge gate.**
+Source base SHA: `db01eae5860100d29c3617ce88b0313456009d53`. 1042 rows. **Informational — not a merge gate.**
 
 Minh delegated merge authority on 2026-12-03 21:32: “tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”. This table is informational and does not gate merge. Delegation is not a claim of copy review or production approval; ask Minh before deploying.
 
@@ -996,15 +996,16 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | search.results | {count} kết quả | Results: {count} | translated (unreviewed) |
 | site/site.config.ts | admin/modules/0 | content | content | shared-literal |
 | site/site.config.ts | admin/modules/1 | products | products | shared-literal |
-| site/site.config.ts | admin/modules/10 | components | components | shared-literal |
+| site/site.config.ts | admin/modules/10 | settings | settings | shared-literal |
+| site/site.config.ts | admin/modules/11 | components | components | shared-literal |
 | site/site.config.ts | admin/modules/2 | inventory | inventory | shared-literal |
 | site/site.config.ts | admin/modules/3 | customers | customers | shared-literal |
 | site/site.config.ts | admin/modules/4 | sales | sales | shared-literal |
-| site/site.config.ts | admin/modules/5 | analytics | analytics | shared-literal |
-| site/site.config.ts | admin/modules/6 | accounts | accounts | shared-literal |
-| site/site.config.ts | admin/modules/7 | audit | audit | shared-literal |
-| site/site.config.ts | admin/modules/8 | notifications | notifications | shared-literal |
-| site/site.config.ts | admin/modules/9 | settings | settings | shared-literal |
+| site/site.config.ts | admin/modules/5 | erp | erp | shared-literal |
+| site/site.config.ts | admin/modules/6 | analytics | analytics | shared-literal |
+| site/site.config.ts | admin/modules/7 | accounts | accounts | shared-literal |
+| site/site.config.ts | admin/modules/8 | audit | audit | shared-literal |
+| site/site.config.ts | admin/modules/9 | notifications | notifications | shared-literal |
 | site/site.config.ts | admin/title | BiBi Admin | BiBi Admin | shared-literal |
 | site/site.config.ts | company/address | 984/10 quốc lộ 1A, KP. 5, P. Linh Trung, Thành phố Thủ Đức, Thành phố Hồ Chí Minh |  | intentionally-vi-only (legal document identity) |
 | site/site.config.ts | company/legalName | Công Ty TNHH BI DIARY HANDMADE |  | intentionally-vi-only (legal document identity) |
