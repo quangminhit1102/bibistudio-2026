@@ -811,6 +811,8 @@ source capability file.
 `[skip deploy]` for the merge, and keep automatic promotion paused until the
 tools bootstrap is verified. Bootstrap from the **reviewed merge SHA**, then
 promote the R0 application release manually; merging alone must not deploy it.
+The skip marker applies only to that merge. If automatic deployment is still
+enabled, include it on every subsequent merge until bootstrap is verified.
 
 **Owner-run tools bootstrap before approving the first R0 release:** use that
 exact reviewed merge SHA and the complete generator/checksum/install procedure
