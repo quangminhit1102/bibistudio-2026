@@ -166,7 +166,20 @@ test(
     assert.deepEqual(evidence.transitionDeltas, ["-4", "4", "0", "-7", "7"]);
     assert.equal(evidence.aggregateMismatches, 0);
     assert.equal(evidence.originalWorkbookPublishAllowed, false);
-    assert.equal(evidence.publicErpMutationRoutesMounted, false);
+    assert.deepEqual(evidence.pricing, {
+      available: true,
+      saved: true,
+      replayed: true,
+      staleRejected: true,
+      restored: true,
+      r0Status: 404,
+    });
+    assert.deepEqual(evidence.absentMutationRoutes, [
+      "sales",
+      "imports",
+      "receipts",
+      "adjustments",
+    ]);
     assert.equal(evidence.productionChanges, 0);
     assert.equal(gates.technicalRehearsal, "passed");
     assert.equal(gates.originalWorkbook, "blocked");
