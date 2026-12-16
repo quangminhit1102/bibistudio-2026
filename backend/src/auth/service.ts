@@ -5,7 +5,7 @@ import type { PrincipalDto } from "../http/contracts";
 import { ApiError } from "../http/errors";
 import { withTransaction } from "../db/transaction";
 import { writeAudit } from "../audit/repository";
-import { lockAuthorizedUsers, withRbacWrite } from "../authorization/transaction";
+import { lockAuthorizedUsers, lockRbacGate, withRbacWrite } from "../authorization/transaction";
 import { hashPassword, verifyPassword } from "./password";
 import { hashRefresh, newRefreshToken, signAccess, verifyAccess } from "./tokens";
 import { resolvePrincipal, sqlDate, type UserRow, type SessionRow } from "./repository";
@@ -213,6 +213,7 @@ export function createAuthService({
       const located = await locate(rawToken);
       if (!located) throw unauthorized();
       const result = await withTransaction(pool, async (connection) => {
+        await lockRbacGate(connection, "exclusive", false);
         const user = await lockedUser(connection, located.userId);
         const session = await checkSession(connection, user, located.sid);
         if (!session || !user) return undefined;
@@ -264,6 +265,7 @@ export function createAuthService({
       const located = await locate(rawToken);
       if (!located) return;
       await withTransaction(pool, async (connection) => {
+        await lockRbacGate(connection, "exclusive", false);
         await lockedUser(connection, located.userId);
         const [rows] = await connection.execute<SessionRow[]>(
           "SELECT * FROM refresh_token_sessions WHERE id=? FOR UPDATE",
@@ -285,37 +287,41 @@ export function createAuthService({
     async revoke(actor: AuthPrincipal, command: { all?: boolean; userId?: string }): Promise<void> {
       const targetId = command.userId ?? actor.principal.id;
       const other = targetId !== actor.principal.id;
-      await withRbacWrite(pool, async (connection) => {
-        const { users } = await lockAuthorizedUsers(
-          connection,
-          actor,
-          other ? "account.revoke_session" : undefined,
-          clock,
-          [targetId],
-        );
-        const target = users.get(targetId);
-        if (!target || target.deleted_at)
-          throw new ApiError(404, "NOT_FOUND", "Không tìm thấy tài khoản");
-        if (other && target.is_master)
-          throw new ApiError(
-            403,
-            "PROTECTED_ACCOUNT",
-            "Không thể thay đổi tài khoản quản trị chính",
+      await withRbacWrite(
+        pool,
+        async (connection) => {
+          const { users } = await lockAuthorizedUsers(
+            connection,
+            actor,
+            other ? "account.revoke_session" : undefined,
+            clock,
+            [targetId],
           );
-        const all = other || command.all;
-        const predicate = all ? "user_id=?" : "user_id=? AND id=?";
-        const values = all ? [targetId] : [targetId, actor.sid];
-        await connection.execute(
-          `UPDATE refresh_token_sessions SET revoked_at=?,revoke_reason='revoked' WHERE ${predicate} AND revoked_at IS NULL`,
-          [clock.now(), ...values],
-        );
-        await writeAudit(connection, {
-          actorId: actor.principal.id,
-          action: "auth.revoke",
-          targetType: "account",
-          targetId,
-        });
-      });
+          const target = users.get(targetId);
+          if (!target || target.deleted_at)
+            throw new ApiError(404, "NOT_FOUND", "Không tìm thấy tài khoản");
+          if (other && target.is_master)
+            throw new ApiError(
+              403,
+              "PROTECTED_ACCOUNT",
+              "Không thể thay đổi tài khoản quản trị chính",
+            );
+          const all = other || command.all;
+          const predicate = all ? "user_id=?" : "user_id=? AND id=?";
+          const values = all ? [targetId] : [targetId, actor.sid];
+          await connection.execute(
+            `UPDATE refresh_token_sessions SET revoked_at=?,revoke_reason='revoked' WHERE ${predicate} AND revoked_at IS NULL`,
+            [clock.now(), ...values],
+          );
+          await writeAudit(connection, {
+            actorId: actor.principal.id,
+            action: "auth.revoke",
+            targetType: "account",
+            targetId,
+          });
+        },
+        { gate: "exclusive", requireGate: false },
+      );
     },
   };
 }

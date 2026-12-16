@@ -4,6 +4,7 @@ import { hashPassword } from "../auth/password";
 import { setPolicyVersion } from "../auth/password-change";
 import { assertPasswordPolicy } from "../auth/password-policy";
 import { permissionDefinitions } from "../authorization/registry";
+import { lockRbacGate } from "../authorization/transaction";
 
 export interface SeedSecrets {
   masterPassword: string;
@@ -20,6 +21,7 @@ export async function seedIdentity(pool: Pool, secrets: SeedSecrets): Promise<vo
     if (lock.acquired !== 1 && lock.acquired !== "1") throw new Error("Seed lock unavailable");
     locked = true;
     await connection.beginTransaction();
+    await lockRbacGate(connection, "exclusive", false);
     for (const permission of permissionDefinitions) {
       await connection.execute(
         "INSERT IGNORE INTO permissions(id,code,description) VALUES (?,?,?)",

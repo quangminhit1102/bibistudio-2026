@@ -165,25 +165,28 @@ export async function readExportChunk(
     const last = refs.at(-1)!;
     position = { at: last.occurredAt, id: last.orderId, line: Number.MAX_SAFE_INTEGER };
   }
-  const page = collected.slice(0, 500),
-    last = page.at(-1);
+  const hasNext = collected.length > 500;
+  if (hasNext) collected.pop();
+  const last = collected.at(-1);
   return {
-    rows: page.map(({ ordinal: _ordinal, cursorAt: _at, cursorId: _id, ...row }) =>
-      Object.fromEntries(
-        Object.entries(row).map(([k, v]) => [
-          k,
-          v === null
+    rows: collected.map((row) => {
+      const output: Record<string, string | null> = {};
+      for (const key of Object.keys(row)) {
+        if (key === "ordinal" || key === "cursorAt" || key === "cursorId") continue;
+        const value = row[key];
+        output[key] =
+          value === null
             ? null
-            : Buffer.isBuffer(v)
-              ? v.toString("utf8")
-              : typeof v === "object"
-                ? JSON.stringify(v)
-                : String(v),
-        ]),
-      ),
-    ),
+            : Buffer.isBuffer(value)
+              ? value.toString("utf8")
+              : typeof value === "object"
+                ? JSON.stringify(value)
+                : String(value);
+      }
+      return output;
+    }),
     nextCursor:
-      collected.length > 500 && last
+      hasNext && last
         ? signCursor(c, {
             kind: "export",
             filter: binding,

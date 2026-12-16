@@ -1,7 +1,9 @@
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { permissionDefinitions } from "../authorization/registry";
+import { lockRbacGate } from "../authorization/transaction";
 
 export async function backfillHeroPermissions(connection: PoolConnection): Promise<void> {
+  await lockRbacGate(connection, "exclusive", false);
   const [[ledger]] = await connection.query<RowDataPacket[]>(
     "SELECT ddl_hashes,state FROM content_schema_migrations WHERE version=7 FOR UPDATE",
   );

@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../auth/service";
-import { lockAuthorizedUsers } from "../authorization/transaction";
 import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
 import type { BusinessId, Decimal, Effect, EngineContext, InternalId } from "./contracts";
@@ -140,33 +139,44 @@ async function insert(
   table: string,
   data: Record<string, unknown>,
 ): Promise<InternalId> {
-  const keys = Object.keys(data);
+  await insertBatch(c, table, [data]);
+  const [[row]] = await c.query<RowDataPacket[]>("SELECT CAST(LAST_INSERT_ID() AS CHAR) id");
+  return row.id as InternalId;
+}
+async function insertBatch(c: PoolConnection, table: string, rows: Record<string, unknown>[]) {
+  if (!rows.length) return;
+  const keys = Object.keys(rows[0]);
   const json = new Set([
     "customer_snapshot",
     "field_provenance",
     "company_header",
     "quote_snapshot",
   ]);
-  await c.execute(
-    `INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map(() => "?").join(",")})`,
-    keys.map((k) => {
-      const value = data[k];
-      if (value !== null && json.has(k) && typeof value === "object") return JSON.stringify(value);
-      if (
-        value === null ||
-        typeof value === "string" ||
-        typeof value === "number" ||
-        typeof value === "boolean" ||
-        value instanceof Date
-      )
-        return value;
-      throw invalid();
-    }),
-  );
-  const [[row]] = await c.query<RowDataPacket[]>("SELECT CAST(LAST_INSERT_ID() AS CHAR) id");
-  return row.id as InternalId;
+  const group = `(${keys.map(() => "?").join(",")})`;
+  for (let offset = 0; offset < rows.length; offset += 50) {
+    const part = rows.slice(offset, offset + 50);
+    await c.execute(
+      `INSERT INTO ${table}(${keys.join(",")}) VALUES ${part.map(() => group).join(",")}`,
+      part.flatMap((data) =>
+        keys.map((k) => {
+          const value = data[k];
+          if (value !== null && json.has(k) && typeof value === "object")
+            return JSON.stringify(value);
+          if (
+            value === null ||
+            typeof value === "string" ||
+            typeof value === "number" ||
+            typeof value === "boolean" ||
+            value instanceof Date
+          )
+            return value;
+          throw invalid();
+        }),
+      ),
+    );
+  }
 }
-async function code(c: PoolConnection, kind: keyof typeof configs, date: Date): Promise<string> {
+async function documentSequence(c: PoolConnection, kind: keyof typeof configs, date: Date) {
   const t = configs[kind];
   const period = new Date(+date + 7 * 3600000).toISOString().slice(0, 7).replace("-", "");
   await c.execute(
@@ -179,12 +189,15 @@ async function code(c: PoolConnection, kind: keyof typeof configs, date: Date): 
   );
   const value = BigInt(row.n);
   if (value >= 18446744073709551615n) throw invalid();
-  await c.execute("UPDATE erp_sequences SET next_value=? WHERE document_type=? AND period=?", [
-    String(value + 1n),
-    t.type,
-    period,
-  ]);
-  return `${t.prefix}-${period}-${String(value).padStart(4, "0")}`;
+  return {
+    code: `${t.prefix}-${period}-${String(value).padStart(4, "0")}`,
+    advance: () =>
+      c.execute("UPDATE erp_sequences SET next_value=? WHERE document_type=? AND period=?", [
+        String(value + 1n),
+        t.type,
+        period,
+      ]),
+  };
 }
 function effect(
   kind: keyof typeof configs,
@@ -264,31 +277,39 @@ export async function applyTransition(
     request.kind === "sale"
       ? `sales.${request.action}`
       : `stock.${request.action === "receipt_confirm" ? "confirm" : request.action === "receipt_void" || request.action === "void" ? "void" : "adjust"}`;
-  return withErpWrite(ctx, actor, permission, async (c) => {
-    const { actorId, now } = await requireErpTransaction(c);
+  const work = async (c: PoolConnection) => {
+    const { actorId, now, principal } = await requireErpTransaction(c);
     const identity = { action: request.action, targetId: request.documentId, targetType: t.type };
-    const previous = await findOperation(c, actorId, request.key, request.payloadHash, identity);
-    if (previous) {
-      const { requiredPermissions, ...result } = previous.result as TransitionResult & {
-        requiredPermissions?: string[];
-      };
-      if (
-        !Array.isArray(requiredPermissions) ||
-        !requiredPermissions.every((p) => typeof p === "string")
-      )
-        throw new ApiError(
-          409,
-          "OPERATION_AUTHORIZATION_MISSING",
-          "Thao tác thiếu bằng chứng quyền đã dùng",
-        );
-      for (const required of requiredPermissions) await requireErpPermission(c, required);
-      return { ...result, replayed: true };
-    }
+    const replay = async () => {
+      const previous = await findOperation(c, actorId, request.key, request.payloadHash, identity);
+      if (previous) {
+        const { requiredPermissions, ...result } = previous.result as TransitionResult & {
+          requiredPermissions?: string[];
+        };
+        if (
+          !Array.isArray(requiredPermissions) ||
+          !requiredPermissions.every((p) => typeof p === "string")
+        )
+          throw new ApiError(
+            409,
+            "OPERATION_AUTHORIZATION_MISSING",
+            "Thao tác thiếu bằng chứng quyền đã dùng",
+          );
+        for (const required of requiredPermissions) await requireErpPermission(c, required);
+        return { ...result, replayed: true };
+      }
+    };
+    const previous = await replay();
+    if (previous) return previous;
     const [[found]] = await c.execute<RowDataPacket[]>(
       `SELECT * FROM ${t.header} WHERE public_id=? FOR UPDATE`,
       [request.documentId],
     );
     let header = found;
+    if (header) {
+      const committed = await replay();
+      if (committed) return committed;
+    }
     if (String(header?.revision ?? 0) !== String(request.expectedRevision)) throw conflict();
     let old: RowDataPacket | undefined;
     let oldLines: RowDataPacket[] = [];
@@ -355,16 +376,18 @@ export async function applyTransition(
       .map(String)
       .sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
     const masters = new Map<string, RowDataPacket>();
-    for (const sku of union) {
-      const [[row]] = await c.execute<RowDataPacket[]>(
-        "SELECT * FROM sales_items WHERE id=? FOR UPDATE",
-        [sku],
+    for (let offset = 0; offset < union.length; offset += 100) {
+      const ids = union.slice(offset, offset + 100);
+      const [rows] = await c.execute<RowDataPacket[]>(
+        `SELECT * FROM sales_items WHERE id IN (${ids.map(() => "?").join(",")}) ORDER BY id FOR UPDATE`,
+        ids,
       );
-      if (!row) throw missing();
-      masters.set(sku, row);
+      if (rows.length !== ids.length) throw missing();
+      for (const row of rows) masters.set(String(row.id), row);
     }
     let customer: RowDataPacket | undefined;
     const quotes = new Map<string, ResolvedPrice>();
+    const reportKeys = new Map<string, string>();
     if (!stateOnly && request.kind === "sale") {
       if (typeof next.customerId !== "string" || !uuid.test(next.customerId)) throw invalid();
       [[customer]] = await c.execute<RowDataPacket[]>(
@@ -373,9 +396,25 @@ export async function applyTransition(
       );
       if (!customer) throw missing();
       if (!next.visible) await requireErpPermission(c, "sales.hide");
-      for (let i = 0; i < newSkuIds.length; i += 100) {
-        for (const quote of await resolvePrices(c, next.customerId, newSkuIds.slice(i, i + 100)))
+      const skuIds = [...new Set(newSkuIds)];
+      for (let i = 0; i < skuIds.length; i += 100) {
+        for (const quote of await resolvePrices(c, next.customerId, skuIds.slice(i, i + 100)))
           quotes.set(quote.salesItemId, quote);
+      }
+      const keys = new Set<InternalId>();
+      for (const input of next.lines) {
+        if (!("reportKeyId" in input)) throw invalid();
+        internal(input.reportKeyId);
+        keys.add(input.reportKeyId);
+      }
+      const ids = [...keys];
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const part = ids.slice(offset, offset + 100);
+        const [rows] = await c.execute<RowDataPacket[]>(
+          `SELECT id,sales_item_id FROM erp_report_keys WHERE id IN (${part.map(() => "?").join(",")}) ORDER BY id LOCK IN SHARE MODE`,
+          part,
+        );
+        for (const row of rows) reportKeys.set(String(row.id), String(row.sales_item_id));
       }
     }
     let version: Record<string, unknown>, lines: Record<string, unknown>[];
@@ -460,11 +499,7 @@ export async function applyTransition(
         if (request.kind === "sale") {
           if (!("reportKeyId" in input)) throw invalid();
           internal(input.reportKeyId);
-          const [[key]] = await c.execute<RowDataPacket[]>(
-            "SELECT id FROM erp_report_keys WHERE id=? AND sales_item_id=? LOCK IN SHARE MODE",
-            [input.reportKeyId, input.salesItemId],
-          );
-          if (!key) throw missing();
+          if (reportKeys.get(input.reportKeyId) !== input.salesItemId) throw missing();
           let sourceLine: RowDataPacket | undefined;
           if (input.sourceLineId !== undefined) {
             if (typeof input.sourceLineId !== "string" || !uuid.test(input.sourceLineId))
@@ -493,8 +528,7 @@ export async function applyTransition(
           const quote = quotes.get(input.salesItemId)!;
           const matchesQuote = units === parseDecimal(quote.price, QUANTITY_PRICE);
           if (!stored && !matchesQuote) {
-            const { principal } = await lockAuthorizedUsers(c, actor, permission, ctx.clock);
-            if (!hasPermission(principal, "sales.price_override"))
+            if (!principal || !hasPermission(principal, "sales.price_override"))
               throw new ApiError(
                 403,
                 "PRICE_OVERRIDE_REQUIRED",
@@ -530,7 +564,11 @@ export async function applyTransition(
         );
         Object.assign(version, {
           customer_id: next.customerId,
-          customer_snapshot: { id: customer!.id, name: customer!.name, address: customer!.address },
+          customer_snapshot: {
+            id: customer!.id,
+            name: customer!.name,
+            address: customer!.address,
+          },
           address_snapshot: customer!.address,
           visible: Number(next.visible),
           vat_enabled: Number(Boolean(customer!.vat_enabled)),
@@ -546,14 +584,34 @@ export async function applyTransition(
       if (request.kind === "adjustment") version.direction = direction;
     }
     if (!header) {
-      const id = await insert(c, t.header, {
-        public_id: request.documentId,
-        code: await code(c, request.kind, date),
-        source: 0,
-        created_by: actorId,
-        created_at: now,
-      });
-      header = { id } as RowDataPacket;
+      const sequence = await documentSequence(c, request.kind, date);
+      const committed = await replay();
+      if (committed) return committed;
+      const [[existing]] = await c.execute<RowDataPacket[]>(
+        `SELECT id FROM ${t.header} WHERE public_id=?`,
+        [request.documentId],
+      );
+      if (existing) throw conflict();
+      await sequence.advance();
+      try {
+        const id = await insert(c, t.header, {
+          public_id: request.documentId,
+          code: sequence.code,
+          source: 0,
+          created_by: actorId,
+          created_at: now,
+        });
+        header = { id } as RowDataPacket;
+      } catch (error) {
+        if ((error as { code?: string }).code === "ER_DUP_ENTRY") {
+          const [[winner]] = await c.execute<RowDataPacket[]>(
+            `SELECT id FROM ${t.header} WHERE public_id=?`,
+            [request.documentId],
+          );
+          if (winner) throw conflict();
+        }
+        throw error;
+      }
     }
     const revision = request.expectedRevision + 1;
     const operationId = await commitOperation(c, {
@@ -581,7 +639,7 @@ export async function applyTransition(
     const versionId = await insert(c, t.version, version);
     for (const line of lines)
       Object.assign(line, { public_id: randomUUID(), [t.parent]: versionId, [t.doc]: header.id });
-    for (const line of lines) await insert(c, t.line, line);
+    await insertBatch(c, t.line, lines);
     const before = effect(request.kind, old, oldLines),
       after = effect(request.kind, version, lines);
     const movements: Effect[] = [];
@@ -591,7 +649,7 @@ export async function applyTransition(
         movements.push({ salesItemId: sku as InternalId, qty: formatDecimal(delta, 4) });
     }
     const [[control]] = await c.query<RowDataPacket[]>(
-      "SELECT CAST(data_revision AS CHAR) revision,maintenance_job_id FROM erp_aggregate_control WHERE id=1",
+      "SELECT CAST(data_revision AS CHAR) revision,maintenance_job_id FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
     );
     if (
       !control ||
@@ -641,5 +699,6 @@ export async function applyTransition(
       toRevision: revision,
     });
     return result;
-  });
+  };
+  return withErpWrite(ctx, actor, permission, work, { shared: true });
 }

@@ -1,6 +1,7 @@
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { sqlDate } from "./repository";
 import { withTransaction } from "../db/transaction";
+import { lockRbacGate } from "../authorization/transaction";
 
 /** Keep all family hashes through absolute expiry, including spent/revoked hashes. */
 export async function cleanupAuthSessions(pool: Pool, now: Date, limit = 100) {
@@ -16,6 +17,7 @@ export async function cleanupAuthSessions(pool: Pool, now: Date, limit = 100) {
     const remaining = limit - tokens;
     if (remaining <= 0) break;
     const removed = await withTransaction(pool, async (connection) => {
+      await lockRbacGate(connection, "exclusive", false);
       // Same lock order as refresh/account writes: user -> family -> hashes.
       await connection.execute("SELECT id FROM users WHERE id=? FOR UPDATE", [candidate.user_id]);
       const [[session]] = await connection.execute<RowDataPacket[]>(

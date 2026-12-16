@@ -49,25 +49,35 @@ export function createRoleService({ pool, clock }: { pool: Pool; clock: Clock })
       affectedIds: string[],
     ) => Promise<T>,
   ): Promise<T> {
-    return withRbacWrite(pool, async (connection) => {
-      // Membership cannot change while the shared RBAC writer lock is held.
-      const [members] = await connection.execute<RowDataPacket[]>(
-        "SELECT user_id FROM user_roles WHERE role_id=? ORDER BY user_id",
-        [id],
-      );
-      const affectedIds = members.map((row) => String(row.user_id));
-      const { principal } = await lockAuthorizedUsers(connection, actor, code, clock, affectedIds);
-      const [[role]] = await connection.execute<RowDataPacket[]>(
-        "SELECT * FROM roles WHERE id=? FOR UPDATE",
-        [id],
-      );
-      if (!role) throw new ApiError(404, "NOT_FOUND", "Không tìm thấy vai trò");
-      if (role.full_access || role.id === "system-admin")
-        throw new ApiError(403, "PROTECTED_ROLE", "Không thể thay đổi vai trò quản trị");
-      if (role.revision !== revision)
-        throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
-      return work(connection, principal, role, affectedIds);
-    });
+    return withRbacWrite(
+      pool,
+      async (connection) => {
+        // Membership cannot change while the shared RBAC writer lock is held.
+        const [members] = await connection.execute<RowDataPacket[]>(
+          "SELECT user_id FROM user_roles WHERE role_id=? ORDER BY user_id",
+          [id],
+        );
+        const affectedIds = members.map((row) => String(row.user_id));
+        const { principal } = await lockAuthorizedUsers(
+          connection,
+          actor,
+          code,
+          clock,
+          affectedIds,
+        );
+        const [[role]] = await connection.execute<RowDataPacket[]>(
+          "SELECT * FROM roles WHERE id=? FOR UPDATE",
+          [id],
+        );
+        if (!role) throw new ApiError(404, "NOT_FOUND", "Không tìm thấy vai trò");
+        if (role.full_access || role.id === "system-admin")
+          throw new ApiError(403, "PROTECTED_ROLE", "Không thể thay đổi vai trò quản trị");
+        if (role.revision !== revision)
+          throw new ApiError(409, "REVISION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại");
+        return work(connection, principal, role, affectedIds);
+      },
+      { gate: "exclusive", requireGate: false },
+    );
   }
   async function duplicateSafe<T>(work: () => Promise<T>): Promise<T> {
     try {
@@ -134,29 +144,38 @@ export function createRoleService({ pool, clock }: { pool: Pool; clock: Clock })
       actor: AuthPrincipal,
     ): Promise<RoleDto> =>
       duplicateSafe(() =>
-        withRbacWrite(pool, async (connection) => {
-          const { principal } = await lockAuthorizedUsers(connection, actor, "role.create", clock);
-          if (input.permissionIds.length)
-            await validatePermissions(connection, principal, input.permissionIds);
-          const id = randomUUID();
-          await connection.execute("INSERT INTO roles(id,name,description) VALUES (?,?,?)", [
-            id,
-            input.name,
-            input.description,
-          ]);
-          for (const permission of input.permissionIds)
-            await connection.execute(
-              "INSERT INTO role_permissions(role_id,permission_id) VALUES (?,?)",
-              [id, permission],
+        withRbacWrite(
+          pool,
+          async (connection) => {
+            const { principal } = await lockAuthorizedUsers(
+              connection,
+              actor,
+              "role.create",
+              clock,
             );
-          await writeAudit(connection, {
-            actorId: principal.id,
-            action: "role.create",
-            targetType: "role",
-            targetId: id,
-          });
-          return read(connection, id);
-        }),
+            if (input.permissionIds.length)
+              await validatePermissions(connection, principal, input.permissionIds);
+            const id = randomUUID();
+            await connection.execute("INSERT INTO roles(id,name,description) VALUES (?,?,?)", [
+              id,
+              input.name,
+              input.description,
+            ]);
+            for (const permission of input.permissionIds)
+              await connection.execute(
+                "INSERT INTO role_permissions(role_id,permission_id) VALUES (?,?)",
+                [id, permission],
+              );
+            await writeAudit(connection, {
+              actorId: principal.id,
+              action: "role.create",
+              targetType: "role",
+              targetId: id,
+            });
+            return read(connection, id);
+          },
+          { gate: "exclusive", requireGate: false },
+        ),
       ),
     update: (
       id: string,
