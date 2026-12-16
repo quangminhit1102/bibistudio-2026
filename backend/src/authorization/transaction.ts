@@ -6,6 +6,31 @@ import { readLoginSecurity } from "../auth/login-security";
 import { PASSWORD_POLICY_VERSION } from "../auth/password-policy";
 import { ApiError } from "../http/errors";
 import { assertPermission } from "./permissions";
+import { measureDatabase } from "../db/pool";
+
+async function releaseWriteLocks(connection: PoolConnection, names: string[], reusable: boolean) {
+  for (const name of names) {
+    try {
+      await measureDatabase(
+        connection,
+        "lock",
+        async () => {
+          const [[row]] = await connection.query<RowDataPacket[]>(
+            "SELECT RELEASE_LOCK(CONCAT(?,LEFT(SHA2(DATABASE(),256),32))) released",
+            [name],
+          );
+          if (row.released !== 1 && row.released !== "1")
+            throw new Error("Write lock release failed");
+        },
+        { lockPhase: "release" },
+      );
+    } catch {
+      reusable = false;
+    }
+  }
+  if (reusable) connection.release();
+  else connection.destroy();
+}
 
 /** Serialize RBAC writes before determining the affected users. Login/reads remain concurrent. */
 export async function withRbacWrite<T>(
@@ -15,51 +40,108 @@ export async function withRbacWrite<T>(
     profileAssets?: boolean;
     beforeCommit?: () => void;
     afterCommit?: () => void;
+    isolation?: "READ COMMITTED";
+    lockWaitSeconds?: 2 | 10;
+    rowLockWaitSeconds?: 2;
+    beforeLock?: (connection: PoolConnection) => Promise<void>;
   } = {},
 ): Promise<T> {
   const connection = await pool.getConnection();
   let locked = false;
   let profileLocked = false;
+  let uncertainLock: string | undefined;
+  let reusable = true;
+  let rowLockTimeout: number | undefined;
   try {
+    await options.beforeLock?.(connection);
     if (options.profileAssets) {
-      const [[profileLock]] = await connection.query<RowDataPacket[]>(
-        "SELECT GET_LOCK(CONCAT('bibi-profile-assets:',LEFT(SHA2(DATABASE(),256),32)),5) acquired",
-      );
-      if (profileLock.acquired !== 1 && profileLock.acquired !== "1")
-        throw new ApiError(503, "WRITE_BUSY", "Vui lòng thử lại sau");
-      profileLocked = true;
-    }
-    const [[lock]] = await connection.query<RowDataPacket[]>(
-      "SELECT GET_LOCK(CONCAT('bibi-rbac:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
-    );
-    if (lock.acquired !== 1 && lock.acquired !== "1")
-      throw new ApiError(503, "WRITE_BUSY", "Vui lòng thử lại sau");
-    locked = true;
-    await connection.beginTransaction();
-    const result = await work(connection);
-    options.beforeCommit?.();
-    await connection.commit();
-    options.afterCommit?.();
-    return result;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    try {
-      if (locked)
-        await connection.query(
-          "SELECT RELEASE_LOCK(CONCAT('bibi-rbac:',LEFT(SHA2(DATABASE(),256),32)))",
-        );
-    } finally {
-      try {
-        if (profileLocked)
-          await connection.query(
-            "SELECT RELEASE_LOCK(CONCAT('bibi-profile-assets:',LEFT(SHA2(DATABASE(),256),32)))",
+      uncertainLock = "bibi-profile-assets:";
+      await measureDatabase(
+        connection,
+        "lock",
+        async () => {
+          const [[profileLock]] = await connection.query<RowDataPacket[]>(
+            "SELECT GET_LOCK(CONCAT('bibi-profile-assets:',LEFT(SHA2(DATABASE(),256),32)),5) acquired",
           );
-      } finally {
-        connection.release();
+          uncertainLock = undefined;
+          if (profileLock.acquired !== 1 && profileLock.acquired !== "1")
+            throw new ApiError(503, "WRITE_BUSY", "Vui lòng thử lại sau");
+          profileLocked = true;
+        },
+        { lockPhase: "acquire" },
+      );
+    }
+    uncertainLock = "bibi-rbac:";
+    await measureDatabase(
+      connection,
+      "lock",
+      async () => {
+        const [[lock]] = await connection.query<RowDataPacket[]>(
+          "SELECT GET_LOCK(CONCAT('bibi-rbac:',LEFT(SHA2(DATABASE(),256),32)),?) acquired",
+          [options.lockWaitSeconds ?? 10],
+        );
+        uncertainLock = undefined;
+        if (lock.acquired !== 1 && lock.acquired !== "1")
+          throw new ApiError(503, "WRITE_BUSY", "Vui lòng thử lại sau");
+        locked = true;
+      },
+      { lockPhase: "acquire" },
+    );
+    return await measureDatabase(connection, "transaction", async () => {
+      let started = false;
+      try {
+        if (options.rowLockWaitSeconds !== undefined) {
+          if (options.rowLockWaitSeconds !== 2) throw new Error("Unsupported row lock timeout");
+          const [[previous]] = await connection.query<RowDataPacket[]>(
+            "SELECT @@SESSION.innodb_lock_wait_timeout seconds",
+          );
+          const seconds = Number(previous.seconds);
+          if (!Number.isSafeInteger(seconds) || seconds < 0)
+            throw new Error("Invalid row lock timeout");
+          rowLockTimeout = seconds;
+          await connection.query("SET SESSION innodb_lock_wait_timeout=?", [
+            options.rowLockWaitSeconds,
+          ]);
+        }
+        if (options.isolation !== undefined) {
+          if (options.isolation !== "READ COMMITTED")
+            throw new Error("Unsupported transaction isolation");
+          await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+        }
+        await connection.beginTransaction();
+        started = true;
+        const result = await work(connection);
+        options.beforeCommit?.();
+        await connection.commit();
+        options.afterCommit?.();
+        return result;
+      } catch (error) {
+        if (!started && options.isolation) reusable = false;
+        try {
+          await connection.rollback();
+        } catch {
+          reusable = false;
+        }
+        throw error;
+      }
+    });
+  } finally {
+    if (rowLockTimeout !== undefined) {
+      try {
+        await connection.query("SET SESSION innodb_lock_wait_timeout=?", [rowLockTimeout]);
+      } catch {
+        reusable = false;
       }
     }
+    await releaseWriteLocks(
+      connection,
+      [
+        ...(locked ? ["bibi-rbac:"] : []),
+        ...(profileLocked ? ["bibi-profile-assets:"] : []),
+        ...(uncertainLock ? [uncertainLock] : []),
+      ],
+      reusable,
+    );
   }
 }
 

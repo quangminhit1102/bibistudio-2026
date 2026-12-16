@@ -31,18 +31,19 @@ export async function migrate(
     const [[lock]] = await connection.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-migrate:',LEFT(SHA2(DATABASE(),256),32)),10) acquired",
     );
-    if (lock.acquired !== 1) throw new Error("Migration lock unavailable");
+    if (lock.acquired !== 1 && lock.acquired !== "1") throw new Error("Migration lock unavailable");
     locked = true;
     const [[ledger]] = await connection.query<RowDataPacket[]>(
       "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='schema_migrations'",
     );
-    const existing: RowDataPacket[] = ledger.n
-      ? (
-          await connection.query<RowDataPacket[]>(
-            "SELECT * FROM schema_migrations ORDER BY version",
-          )
-        )[0]
-      : [];
+    const existing: RowDataPacket[] =
+      String(ledger.n) !== "0"
+        ? (
+            await connection.query<RowDataPacket[]>(
+              "SELECT * FROM schema_migrations ORDER BY version",
+            )
+          )[0]
+        : [];
     // Validate the entire known history before any DDL, including metadata-table creation.
     for (const row of existing) {
       const asset = assets.find((item) => item.version === row.version);

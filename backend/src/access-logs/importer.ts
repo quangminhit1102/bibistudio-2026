@@ -165,7 +165,7 @@ export async function syncAccessLogArchives(options: {
     const [[lock]] = await connection.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT('bibi-access-sync:',LEFT(SHA2(DATABASE(),256),32)),0) acquired",
     );
-    if (lock.acquired !== 1) {
+    if (lock.acquired !== 1 && lock.acquired !== "1") {
       receipt.state = "pending";
       return receipt;
     }

@@ -17,7 +17,7 @@ export async function seedIdentity(pool: Pool, secrets: SeedSecrets): Promise<vo
     const [[lock]] = await connection.query<RowDataPacket[]>(
       "SELECT GET_LOCK(CONCAT(DATABASE(),':bibi-seed'),10) acquired",
     );
-    if (lock.acquired !== 1) throw new Error("Seed lock unavailable");
+    if (lock.acquired !== 1 && lock.acquired !== "1") throw new Error("Seed lock unavailable");
     locked = true;
     await connection.beginTransaction();
     for (const permission of permissionDefinitions) {
