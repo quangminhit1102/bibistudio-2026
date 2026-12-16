@@ -14,6 +14,7 @@ import { identityCandidates } from "../dist/erp/import/identity.js";
 import { stageWorkbook } from "../dist/erp/import/staging.js";
 import { reconcileBatch, verifyReconcileReceipt } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
+import { changePrice } from "../dist/erp/workspace.js";
 import { source } from "./helpers/erp-import-source.mjs";
 test("whole-workbook reimport only publishes additions and blocks edits or missing rows", async (t) => {
   const f = await createErpFixture(t);
@@ -147,7 +148,32 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   assert.equal((await stageWorkbook(f, f.actor, a)).batchId, first.batch.batchId);
   assert.equal((await publishBatch(f, f.actor, first.input)).replayed, true);
   assert.deepEqual(await f.counts(), before);
+  const [pair] = await f.rows(
+    "SELECT s.public_id itemId,p.customer_id customerId FROM customer_prices p JOIN sales_items s ON s.id=p.sales_item_id WHERE s.active=1",
+  );
+  for (const customerId of [pair.customerId, null]) {
+    await changePrice(f, f.actor, {
+      key: randomUUID(),
+      itemId: pair.itemId,
+      customerId,
+      price: customerId ? "56" : "45",
+      defaultRevision: 1,
+      generation: customerId ? 1 : 0,
+      reason: "Reviewed change",
+    });
+  }
   const second = await publish(b);
+  assert.equal(
+    await f.scalar("SELECT default_price FROM sales_items WHERE public_id=?", [pair.itemId]),
+    "45.0000",
+  );
+  assert.equal(
+    await f.scalar(
+      "SELECT price FROM customer_prices WHERE customer_id=? AND sales_item_id=(SELECT id FROM sales_items WHERE public_id=?)",
+      [pair.customerId, pair.itemId],
+    ),
+    "56.0000",
+  );
   const after = await f.counts();
   for (const name of [
     "customers",
@@ -167,6 +193,21 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   });
   assert.equal(certified.ok, true, JSON.stringify(certified.pending));
   assert.equal(Number(certified.customerSubtotal), 3060068);
+  const review = () =>
+    reconcileBatch(f, f.actor, { batchId: second.batch.batchId, manifest: b.manifest });
+  await f.pool.execute("UPDATE sales_items SET default_price=999 WHERE public_id=?", [pair.itemId]);
+  assert.equal((await review()).ok, false);
+  await f.pool.execute("UPDATE sales_items SET default_price=45 WHERE public_id=?", [pair.itemId]);
+  await f.pool.execute(
+    "UPDATE customer_price_versions SET reason='unverified' WHERE customer_id=? AND generation=2",
+    [pair.customerId],
+  );
+  assert.equal((await review()).ok, false);
+  await f.pool.execute(
+    "UPDATE customer_price_versions SET reason='Reviewed change' WHERE customer_id=? AND generation=2",
+    [pair.customerId],
+  );
+  assert.equal((await review()).ok, true);
   let repost = await f.counts();
   assert.equal((await stageWorkbook(f, f.actor, b)).batchId, second.batch.batchId);
   assert.equal(

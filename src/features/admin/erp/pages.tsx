@@ -287,7 +287,7 @@ function Editor({ edit: { item, customer, cell }, close }: { edit: Edit; close: 
   const valid =
     /^(0|[1-9][0-9]{0,9})$/.test(value) &&
     Number(value) <= 1000000000 &&
-    (value !== "0" || !!customer);
+    (value !== "0" || !!cell?.price);
   const stale = save.error instanceof AdminHttpError && save.error.status === 409;
   return (
     <Modal
@@ -318,7 +318,7 @@ function Editor({ edit: { item, customer, cell }, close }: { edit: Edit; close: 
               Giá (₫){" "}
               <input inputMode="numeric" value={value} onChange={(e) => set(e.target.value)} />
             </label>
-            {customer && (
+            {cell?.price && (
               <Button onClick={() => set("0")}>Dùng mặc định · {money(item.defaultPrice)}</Button>
             )}
             {!valid && <p role="alert">Nhập số nguyên từ 1 đến 1.000.000.000.</p>}

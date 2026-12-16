@@ -74,6 +74,10 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
   }
   assert.equal((await f.request("/api/accounts", "GET", undefined, user.accessToken)).status, 403);
   assert.equal((await f.request("/api/roles", "GET", undefined, user.accessToken)).status, 403);
+  assert.deepEqual(
+    (await f.request("/api/erp/availability", "GET", undefined, user.accessToken)).body,
+    { ready: false },
+  );
   for (const path of ["/api/erp/customers", "/api/erp/items", "/api/erp/prices"]) {
     assert.equal((await f.request(path, "GET", undefined, user.accessToken)).status, 503);
     assert.equal((await f.request(path, "GET", undefined, null)).status, 401);

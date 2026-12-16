@@ -66,12 +66,31 @@ export function AdminLayout() {
   const [search, setSearch] = useState(false);
   const [systemDark, setSystemDark] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const eligible =
+    !!runtime.http &&
+    (can(session, "erp_customers", "view") || can(session, "sales_items", "view"));
+  const availability = useQuery({
+    queryKey: [
+      "bibi-admin",
+      "erp-availability",
+      session?.userId,
+      session?.kind === "http" ? session.principal.revision : null,
+    ],
+    enabled: eligible,
+    queryFn: ({ signal }) =>
+      runtime.http!.request<{ ready: boolean }>("/api/erp/availability", { signal }),
+    retry: false,
+    gcTime: 0,
+  });
+  const ready = eligible && availability.isSuccess && availability.data.ready;
+  const checking = eligible && availability.isPending;
+  const unavailable = pathname.startsWith("/admin/erp/") && !ready;
   const {
     groups: allowed,
     links,
     current,
     home,
-  } = workspaceNavigation(session, pathname, role.data);
+  } = workspaceNavigation(session, pathname, role.data, ready);
   const business = current === "business";
   const canSearch =
     !business &&
@@ -79,9 +98,11 @@ export function AdminLayout() {
       can(session, resource, "view", role.data),
     );
   useEffect(() => {
+    if (checking) return;
     if (
       session &&
-      (["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname) ||
+      (unavailable ||
+        ["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname) ||
         (pathname.startsWith("/admin/erp/") && !canAccessAdminPath(session, pathname, role.data)))
     ) {
       void navigate({ to: home as "/admin", replace: true });
@@ -93,7 +114,7 @@ export function AdminLayout() {
       ["/admin", "/admin/", "/admin/dashboard"].includes(pathname)
     )
       void navigate({ to: home as "/admin" });
-  }, [session, pathname, navigate, home, role.data]);
+  }, [session, pathname, navigate, home, role.data, checking, unavailable]);
   const navGroups = useNavigationGroups(pathname);
   useEffect(() => {
     const q = matchMedia("(prefers-color-scheme: dark)");
@@ -239,7 +260,8 @@ export function AdminLayout() {
                 <main className="a-main">
                   {["/admin", "/admin/"].includes(pathname) ||
                   (session?.kind !== "http" && role.isPending) ||
-                  account.isPending ? (
+                  account.isPending ||
+                  unavailable ? (
                     <Skeleton />
                   ) : forbidden ? (
                     <ErrorState

@@ -88,6 +88,7 @@ test("sidebar routes only to granted workspace pages, including after revocation
   if (!moduleEnabled("erp")) return;
   const customer = session(["customers.view"]);
   const erp = workspaceNavigation(customer, "/admin");
+  expect(workspaceNavigation(customer, "/admin/erp/customers", undefined, false).links).toEqual([]);
   expect(erp.links.map((l) => l.id)).toEqual(["business"]);
   expect(erp.home).toBe("/admin/erp/customers");
   expect(canAccessAdminPath(customer, "/admin/erp/customers")).toBe(true);

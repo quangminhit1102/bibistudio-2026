@@ -8,6 +8,12 @@ import { workspace, changePrice } from "../dist/erp/workspace.js";
 test("workspace preserves independent SKUs, prices, audit and stale generations", async (t) => {
   const f = await createErpFixture(t);
   await f.seed("masters");
+  await f.pool.query("UPDATE customers SET code_provenance='excel_import'");
+  const legacy = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'LEGACY','Website','individual',1,NOW(3),NOW(3))",
+    [legacy],
+  );
   await f.pool.query("UPDATE sales_items SET barcode='BT28'");
   await f.pool.execute(
     "INSERT INTO sales_items(public_id,name,name_search,default_price) VALUES(?,'Sổ tay','so tay',1)",
@@ -19,7 +25,9 @@ test("workspace preserves independent SKUs, prices, audit and stale generations"
   assert.equal(items.length, 2);
   const sku = items.find((i) => i.barcode === "BT28");
   assert.equal(sku.defaultPrice, "19.0000");
-  assert.equal((await read("customers")).customers[0].vat, 1);
+  const { customers } = await read("customers");
+  assert.equal(customers.length, 1);
+  assert.equal(customers[0].vat, 1);
   const login = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
   const limited = await f.auth.authenticate(login.accessToken);
   await assert.rejects(read("prices", limited), { status: 403 });
@@ -33,6 +41,8 @@ test("workspace preserves independent SKUs, prices, audit and stale generations"
     key: randomUUID(),
   };
   const save = (patch = {}) => changePrice(f, f.actor, { ...input, ...patch });
+  await assert.rejects(save({ customerId: legacy }), { status: 409 });
+  await assert.rejects(save({ price: "0" }), { status: 400 });
   await assert.rejects(changePrice(f, limited, input), { status: 403 });
   await assert.rejects(changePrice({ pool: f.pool, clock: f.clock }, f.actor, input), {
     status: 503,

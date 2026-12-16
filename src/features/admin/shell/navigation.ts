@@ -38,11 +38,16 @@ export function filterNavigation(session: DemoSession | null, role?: Role): Navi
     }))
     .filter((g) => g.items.length > 0);
 }
-export function workspaceNavigation(session: DemoSession | null, pathname: string, role?: Role) {
+export function workspaceNavigation(
+  session: DemoSession | null,
+  pathname: string,
+  role?: Role,
+  ready = true,
+) {
   const all = filterNavigation(session, role);
   const menus = {
     website: all.filter((g) => g.id !== "erp"),
-    business: all.filter((g) => g.id === "erp"),
+    business: ready ? all.filter((g) => g.id === "erp") : [],
   };
   const links = adminWorkspaces.flatMap((w) => {
     const path = menus[w.id][0]?.items[0]?.path;

@@ -47,7 +47,7 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
       ? []
       : await rows(
           `SELECT id,code,name${matrix ? "" : ",address,phone,email,representative,vat_enabled vat,active,deleted_at deleted,revision"} FROM customers
-WHERE CONCAT_WS(' ',code,name${matrix ? "" : ",address,phone"}) LIKE ? ESCAPE '=' ${stateSql("active=1 AND deleted_at IS NULL")} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${matrix ? column : row}`,
+WHERE code_provenance='excel_import' AND CONCAT_WS(' ',code,name${matrix ? "" : ",address,phone"}) LIKE ? ESCAPE '=' ${stateSql("active=1 AND deleted_at IS NULL")} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${matrix ? column : row}`,
           [pattern(matrix ? customer : q)],
         );
   const items =
@@ -75,7 +75,7 @@ WHERE CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' ${stateSql("active=1 AN
         )
       : [];
   const history =
-    await rows(`SELECT s.name,s.barcode,c.code,h.before_price beforePrice,h.after_price afterPrice,h.reason,h.created_at created FROM customer_price_versions h JOIN sales_items s ON s.id=h.sales_item_id JOIN customers c ON c.id=h.customer_id
+    await rows(`SELECT s.name,s.barcode,c.code,h.before_price beforePrice,h.after_price afterPrice,h.reason,h.created_at created FROM customer_price_versions h JOIN sales_items s ON s.id=h.sales_item_id JOIN customers c ON c.id=h.customer_id WHERE c.code_provenance='excel_import'
 UNION ALL SELECT s.name,s.barcode,NULL,JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.defaultPrice')),JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.defaultPrice')),h.reason,h.created_at FROM erp_master_versions h JOIN sales_items s ON s.id=h.sales_item_id WHERE h.before_snapshot IS NOT NULL AND JSON_EXTRACT(h.after_snapshot,'$.defaultPrice') IS NOT NULL ORDER BY created DESC LIMIT 50`);
   return { ...result, cells, history };
 }
@@ -83,8 +83,8 @@ UNION ALL SELECT s.name,s.barcode,NULL,JSON_UNQUOTE(JSON_EXTRACT(h.before_snapsh
 const change = z
   .strictObject({
     key: z.uuid(),
-    itemId: z.uuid(),
-    customerId: z.uuid().nullable(),
+    itemId: z.guid(),
+    customerId: z.guid().nullable(),
     defaultRevision: z
       .number()
       .int()
@@ -101,7 +101,11 @@ const change = z
       .refine((x) => Number(x) <= 1000000000),
     reason: z.string().trim().min(1).max(1000),
   })
-  .refine((x) => x.customerId !== null || (x.price !== "0" && x.generation === 0));
+  .refine((x) =>
+    x.customerId !== null
+      ? x.price !== "0" || x.generation > 0
+      : x.price !== "0" && x.generation === 0,
+  );
 export async function changePrice(ctx: EngineContext, actor: AuthPrincipal, raw: unknown) {
   const input = validate(change, raw);
   const { customerId, itemId, defaultRevision, generation, key, reason, price } = input;
@@ -129,6 +133,18 @@ export async function changePrice(ctx: EngineContext, actor: AuthPrincipal, raw:
       if (!sku || sku.defaultRevision !== String(defaultRevision)) throw staleRead();
       const result = { revision: op.toRevision };
       if (customerId) {
+        const [customers] = await c.execute<RowDataPacket[]>(
+          "SELECT id FROM customers WHERE id=? AND code_provenance='excel_import' LOCK IN SHARE MODE",
+          [customerId],
+        );
+        if (!customers.length) throw staleRead();
+        if (price === "0") {
+          const [current] = await c.execute<RowDataPacket[]>(
+            "SELECT price FROM customer_prices WHERE customer_id=? AND sales_item_id=? FOR UPDATE",
+            [customerId, sku.internalId],
+          );
+          if (!current.length) throw staleRead();
+        }
         await setPrice(
           c,
           { customerId: customerId as BusinessId, salesItemId: sku.internalId },
