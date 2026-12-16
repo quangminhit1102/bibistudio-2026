@@ -84,3 +84,11 @@ Full publish smoke chỉ dùng **synthetic fixture** có default prices đã đi
 - Đề xuất7năm cho nghiệp vụ/version/ledger/lineage,90ngày full operation result rồi tombstone vĩnh viễn,30ngày failed staging sau đóng incident,7ngày export file **chưa phải chính sách được duyệt**. Export/retention phá hủy vẫn tắt; legal hold luôn thắng.
 
 Không dùng CLI này để thực hiện production cleanup, rollback hoặc recovery. Backup/restore được kiểm chứng là điều kiện publish trong fixture; cutover/rollback thật cần các gate và thẩm quyền riêng.
+
+## Điều kiện bật tìm kiếm SKU
+
+Sau khi schema009 có mặt, chỉ nghiệm thu tìm kiếm khi `probeErpDatabase` trả `skuSearchEligibility: "ready"`. Bước kiểm tra dữ liệu SKU chỉ đọc và dùng trước nghiệm thu, không chạy trong mỗi lượt tìm kiếm. `"unverified"` (chưa có schema hoặc không đọc được bảng) và `"inconsistent"` đều chặn nghiệm thu.
+
+Index tìm tên bắt đầu bằng `active`: thao tác lưu trữ/xóa SKU trong tương lai phải đặt `active=0` cùng transaction với timestamp; P1 chưa có thao tác đó. Import P1 chỉ chèn SKU mới không có timestamp lưu trữ/xóa. Nếu dữ liệu lệch, tìm kiếm vẫn loại SKU đó nhưng không bảo đảm ngưỡng đọc; không tự sửa dữ liệu trong probe.
+
+Báo cáo sản phẩm đọc bảng tổng hợp theo tháng, sau đó tra UUID công khai một lần cho mỗi mã báo cáo khác nhau trong cùng snapshot. Mỗi lô tra tối đa 500 mã qua khóa chính; MySQL có thể tạo bảng tạm chỉ cho danh sách đầu vào này, không phải cho dữ liệu báo cáo.
