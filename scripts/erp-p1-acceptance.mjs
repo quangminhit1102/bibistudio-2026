@@ -21,7 +21,7 @@ import {
 } from "./erp-p1-run-source.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const r0Sha = "91bff039787dcd5b9a418a360a3875a2b931ff33";
+const r0Sha = "36723586492312eff9c94ff5de564db2022cdbad";
 const originalSha = "1801eddd72f0b6ee50438a34db5023f0b86a4fad";
 const schema009 = "2803eb9d00557ed1d6900c0f8c0128968c83661d76f0567ee38ef8d2f1d56061";
 const originalWorkbookSha = "292adf7565fccac67d99eb03100249e26205fe85039b6892c4243097ea23f7cc";
@@ -189,9 +189,8 @@ async function rehearse({ dir, flavor, evidence, gates, after, current }) {
   evidence.phase = "schema8";
   const f = await createErpFixture(t, { erp: false, content: false });
   f.clock.set(new Date());
-  f.actor = await f.auth.authenticate(
-    (await f.auth.login({ username: "admin", password: f.secrets.masterPassword })).accessToken,
-  );
+  const grant = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+  f.actor = await f.auth.authenticate(grant.accessToken);
   const { pool } = f;
   const { createDbPool: createR0Pool } = await r0.load("db/pool.js");
   const r0Pool = createR0Pool({ ...f.dbConfig, connectionLimit: 5 });
@@ -389,6 +388,52 @@ async function rehearse({ dir, flavor, evidence, gates, after, current }) {
     backup: projectBackup(publicationBackup),
   };
 
+  evidence.phase = "pricing";
+  const headers = {
+    Origin: f.config.allowedOrigins[0],
+    Authorization: `Bearer ${grant.accessToken}`,
+    "Content-Type": "application/json",
+    "X-Bibi-Request": "1",
+  };
+  const readPage = async (page) => {
+    const response = await fetch(candidateBase + "/api/erp/" + page, { headers });
+    assert.equal(response.status, 200, page);
+    return response.json();
+  };
+  assert.equal((await readPage("availability")).ready, true);
+  const customer = (await readPage("customers")).customers.find((c) => c.code === "C1");
+  const item = (await readPage("items")).items.find((s) => s.barcode === "00123");
+  const readCell = async () =>
+    (await readPage("prices")).cells.find(
+      (c) => c.customerId === customer.id && c.itemId === item.id,
+    );
+  const cell = await readCell();
+  assert.equal(cell.price, "3.0000");
+  const inputPrice = {
+    itemId: item.id,
+    customerId: customer.id,
+    generation: Number(cell.generation),
+    defaultRevision: Number(item.defaultRevision),
+    price: "5",
+    reason: "Synthetic recovery check",
+    key: randomUUID(),
+  };
+  const save = async (base, body, status) => {
+    const response = await fetch(base + "/api/erp/prices", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, status);
+    await response.arrayBuffer();
+  };
+  await save(candidateBase, inputPrice, 200);
+  await save(candidateBase, inputPrice, 200);
+  await save(candidateBase, { ...inputPrice, key: randomUUID() }, 409);
+  const updated = await readCell();
+  assert.equal(updated.price, "5.0000");
+  assert.equal(Number(updated.generation), inputPrice.generation + 1);
+  evidence.pricing = { available: true, saved: true, replayed: true, staleRejected: true };
   evidence.phase = "operationDelta";
   await rehearseRecovery({
     dir,
@@ -407,6 +452,12 @@ async function rehearse({ dir, flavor, evidence, gates, after, current }) {
     backupOptions,
     createDatabaseFixture,
     bases: { r0Base, candidateBase },
+    checkR0: () =>
+      save(
+        r0Base,
+        { ...inputPrice, key: randomUUID(), generation: Number(updated.generation) },
+        404,
+      ),
     probeReady,
     restoreTool: (args, io) => bridge("restore", args, io, runNativeTool),
   });
@@ -463,6 +514,7 @@ async function rehearseRecovery({
   backupOptions,
   createDatabaseFixture,
   bases,
+  checkR0,
   probeReady,
   restoreTool,
 }) {
@@ -637,6 +689,8 @@ async function rehearseRecovery({
   assert.equal(back.installedVersion, 9);
   evidence.r0AfterWrite = { installedVersion: back.installedVersion, readiness: back.state };
   evidence.r0AfterWrite.httpReady = await probeReady(bases.r0Base);
+  await checkR0();
+  evidence.pricing.r0Status = 404;
   await assert.rejects(install(r0, original), /below R0 rollback floor/);
   evidence.originalBinaryRollbackAllowed = false;
   const before = await legacy.listStockMovements({ page: 1, pageSize: 100 }, f.actor);
@@ -665,6 +719,13 @@ async function rehearseRecovery({
   const restoredPool = createDbPool({ ...verifier.config, connectionLimit: 5 });
   t.after(() => restoredPool.end());
   await restoreCheckpoint(verifier.config, recoveryOptions.directory, checkpoint, restoreTool);
+  const restoredPrice = await first(
+    restoredPool,
+    "SELECT price FROM customer_prices WHERE customer_id=? AND sales_item_id=?",
+    [customerId, sku.sku],
+  );
+  assert.equal(restoredPrice.price, "5.0000");
+  evidence.pricing.restored = true;
   assert.deepEqual(await readWords(restoredPool), words);
   assert.equal((await snapshot(restoredPool)).operations.length, 0);
   assert.deepEqual(await websiteSnapshot(restoredPool), websiteBefore);
@@ -715,6 +776,7 @@ async function rehearseRecovery({
     "Content-Type": "application/json",
     "X-Bibi-Request": "1",
   };
+  const absentMutationRoutes = ["sales", "imports", "receipts", "adjustments"];
   for (const base of [bases.r0Base, bases.candidateBase]) {
     const ids = [];
     for (let page = 1; page <= ownedIds.size; page++) {
@@ -727,7 +789,7 @@ async function rehearseRecovery({
       ids.push(...body.items.map(({ id }) => id));
     }
     assert.deepEqual(ids.toSorted(), [...ownedIds].toSorted());
-    for (const resource of ["sales", "imports", "receipts", "adjustments"]) {
+    for (const resource of absentMutationRoutes) {
       const response = await fetch(`${base}/api/erp/${resource}`, {
         method: "POST",
         headers,
@@ -737,7 +799,7 @@ async function rehearseRecovery({
       await response.arrayBuffer();
     }
   }
-  evidence.publicErpMutationRoutesMounted = false;
+  evidence.absentMutationRoutes = absentMutationRoutes;
   evidence.phase = "complete";
 }
 

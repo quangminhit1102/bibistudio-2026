@@ -2,8 +2,8 @@
 
 Đây là diễn tập cục bộ, không phải bằng chứng deploy. Công cụ chỉ dùng container
 DB test đã kiểm tra nhãn và cổng loopback với schema ngẫu nhiên `bibi_test_*`.
-Không dùng kết nối, dữ liệu hoặc thông tin đăng nhập production. Không mở
-API ghi ERP và không đọc workbook thật trong lần diễn tập.
+Không dùng kết nối, dữ liệu hoặc thông tin đăng nhập production. Chỉ thử ghi giá
+trên ERP9 cô lập với dữ liệu mô phỏng, không đọc workbook thật.
 
 ## Chạy lại
 
@@ -50,7 +50,8 @@ phát hành. Mã `1` là lỗi thực thi hoặc bằng chứng đầu vào khô
 | Ghi ERP               | Đối soát và công bố dữ liệu giả lập; kiểm tra idempotency, các biến động kho và đối chiếu lại số liệu tổng hợp.                              |
 | Rollback              | Trở về R0 trên schema9; kho Website vẫn đọc/ghi được và không lộ dòng ERP; release trước R0 bị từ chối.                                      |
 | Khôi phục             | So hash dump khi restore; nạp checkpoint vào một schema riêng; phát lại các thao tác sau checkpoint và so dữ liệu, kho và nhật ký với nguồn. |
-| API, Excel và hosting | Không có route ghi ERP công khai. File gốc, bằng chứng chạy Excel thật và năng lực hosting là các chốt riêng, chưa được duyệt.               |
+| API giá P2 | Đọc khách, SKU và giá qua HTTP; ghi giá, gửi lại, chặn phiên bản cũ và kiểm tra giá sau khôi phục. R0 không có API ghi giá. |
+| API khác, Excel và hosting | Kiểm tra POST sales/imports/receipts/adjustments trả 404. Excel thật và hosting cần bằng chứng riêng. |
 
 Hai lượt khôi phục dùng schema riêng: replay các lệnh để so kết quả nghiệp vụ,
 và áp dụng chênh lệch row trước/sau để kiểm tra nguyên trạng ID, receipt, kho
