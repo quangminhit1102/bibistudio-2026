@@ -21,25 +21,35 @@ export async function createDatabaseFixture(t) {
     database,
   };
   const admin = await mysql.createConnection({ ...config, database: undefined });
-  await admin.query(
-    `CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
-  );
+  try {
+    await admin.query(
+      `CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+  } finally {
+    await admin.end();
+  }
   const pool = mysql.createPool({
     ...config,
     timezone: "Z",
     dateStrings: true,
     connectionLimit: 5,
   });
+  let poolClosed;
+  const closeSetupPool = () => (poolClosed ??= pool.end());
   let closed = false;
   const close = async () => {
     if (closed) return;
     closed = true;
-    await pool.end();
-    assertTestDatabaseTarget({ host, database });
     try {
-      await admin.query(`DROP DATABASE \`${database}\``);
+      await closeSetupPool();
     } finally {
-      await admin.end();
+      assertTestDatabaseTarget({ host, database });
+      const cleanup = await mysql.createConnection({ ...config, database: undefined });
+      try {
+        await cleanup.query(`DROP DATABASE \`${database}\``);
+      } finally {
+        await cleanup.end();
+      }
     }
   };
   t.after(close);
@@ -53,5 +63,5 @@ export async function createDatabaseFixture(t) {
       now = new Date(+now + ms);
     },
   };
-  return { pool, config, clock, close };
+  return { pool, config, clock, close, closeSetupPool };
 }

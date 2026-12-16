@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
+import { unlink } from "node:fs/promises";
 import test from "node:test";
 import { promisify } from "node:util";
 import { withErpP1RunLock } from "./erp-p1-run-lock.mjs";
@@ -31,7 +32,7 @@ test("ERP P1 host lock excludes other processes and releases on failure", async 
   assert.equal(await withErpP1RunLock(() => "entered"), "entered");
 });
 
-test("ERP P1 host lock releases when the holder exits unexpectedly", async (t) => {
+test("ERP P1 refuses another run after an unexpected exit until cleared", async (t) => {
   const child = spawn(
     process.execPath,
     [
@@ -56,5 +57,10 @@ test("ERP P1 host lock releases when the holder exits unexpectedly", async (t) =
   );
   child.kill("SIGKILL");
   await closed;
+  await assert.rejects(
+    withErpP1RunLock(() => assert.fail("Entered before orphaned work was cleared")),
+    { code: "ERP_P1_RUN_RECOVERY_REQUIRED" },
+  );
+  await unlink("/tmp/bibi-erp-p1-host-v1.active");
   assert.equal(await withErpP1RunLock(() => "entered"), "entered");
 });

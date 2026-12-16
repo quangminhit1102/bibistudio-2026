@@ -1,6 +1,6 @@
 import { createDbPool } from "../../dist/db/pool.js";
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createAuthFixture } from "./auth.mjs";
 
 export const erpCapability = {
@@ -18,7 +18,9 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
   });
   t.after(() => pool.end());
   const schema = await import("../../dist/content/schema.js");
-  const assets = await schema.readContentMigrationAssets(resolve("backend/content-migrations"));
+  const assets = await schema.readContentMigrationAssets(
+    fileURLToPath(new URL("../../content-migrations", import.meta.url)),
+  );
   const migrate = (options = {}) =>
     schema.migrateContentAssets(pool, assets, erpCapability, options);
   if (erp) await migrate();

@@ -128,7 +128,11 @@ node scripts/erp-p1-load.mjs --scale 100 --years 5 --seconds 1800 --seed 2026121
 
 Receipt JSON mode 0600 không ghi đè. Dùng đường dẫn khác khi chạy lại. Fixture nạp trực tiếp bằng INSERT chỉ để tạo dữ liệu tải, không phải cách nhập dữ liệu nghiệp vụ. Fixture 10× có 3.890 phiếu, 42.160 dòng hiện hành, 670 SKU và 290 khách; 100×/5 năm có 194.500 phiếu và 6.324.000 phiên bản dòng. Seed tạo nhóm nóng (50% phiếu/khách, 20% dòng/SKU), dữ liệu ẩn/hủy, phiên bản lùi ngày, giá reset và mã chỉ có trên báo cáo.
 
-Chạy bốn profile tuần tự (hai mức tải trên mỗi engine) từ cùng commit sạch trên một máy test Linux dành riêng. Harness dùng `flock` của util-linux; lượt khác đang giữ khóa chung toàn máy thì dừng với `ERP_P1_RUN_BUSY`. Không xóa file khóa và không chạy build, test hoặc tác vụ nặng khác trong lúc đo. Chỉ dùng receipt có commit cùng thời gian bắt đầu/kết thúc không chồng lấn.
+### Khóa kiểm thử tải
+
+Chạy bốn profile tuần tự (hai mức tải trên mỗi engine) từ cùng commit sạch trên một máy test Linux dành riêng. Mỗi lượt đo build lại backend từ archive của commit dưới khóa, không dùng `dist` sẵn có. Chỉ dùng receipt có cùng commit và hash runtime, seed đúng, số đo hợp lệ và các khoảng đo không chồng lấn.
+
+Harness dùng `flock` của util-linux; lượt khác đang giữ khóa chung toàn máy thì dừng với `ERP_P1_RUN_BUSY`. Không xóa file `/tmp/bibi-erp-p1-host-v1.lock` và không chạy build, test hoặc tác vụ nặng khác trong lúc đo. Nếu bị `ERP_P1_RUN_RECOVERY_REQUIRED`, kiểm tra không còn tiến trình benchmark, worker xuất file, tác vụ Docker/DB hay diễn tập mồ côi từ lượt trước, rồi mới chạy `flock -xn /tmp/bibi-erp-p1-host-v1.lock rm -- /tmp/bibi-erp-p1-host-v1.active` để xóa dấu lượt bị gián đoạn. Không dùng receipt của lượt đó.
 
 Máy test có nhiều CPU hơn hosting production (1 core); qua ngưỡng trên máy test không phải xác nhận đủ tải production. Hosting MariaDB 10.11.20 có 2 GiB RAM, 40 entry process, 1.024 IOPS, hạn mức đĩa DB khoảng 6,6 GiB và khoảng 6,5 GiB đĩa trống toàn host theo số liệu cung cấp. Chưa biết `max_user_connections`. Với 100×/5 năm, bản dump khoảng 1,35 GB không chứng minh đủ đĩa: phải kiểm tra phần trống cho cả backup và restore (schema nguồn và đích, index, log và dữ liệu tạm) trước khi duyệt.
 
