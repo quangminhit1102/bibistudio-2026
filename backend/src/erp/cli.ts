@@ -320,6 +320,8 @@ async function executeCommand(
               productSubtotal: r.productSubtotal,
               discrepancy: r.discrepancy,
               pendingCount: r.pending.length,
+              priceDifferenceCount: r.priceDifferences?.length ?? 0,
+              priceDifferences: r.priceDifferences ?? [],
               stockMismatchCount: r.stockMismatches.length,
               customerMonthCellsCompared: r.customerMonthCellsCompared,
               productKeysCompared: r.productKeysCompared,
@@ -442,7 +444,9 @@ async function main() {
     JSON.stringify({
       ...result,
       ...(result.receiptPath
-        ? JSON.parse(await readFile(result.receiptPath, "utf8"))
+        ? JSON.parse(await readFile(result.receiptPath, "utf8"), (key, value) =>
+            key === "priceDifferences" ? undefined : value,
+          )
         : { ok: false }),
     }),
   );

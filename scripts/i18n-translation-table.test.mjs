@@ -128,7 +128,7 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
   assert.equal(rows.filter((row) => row.key.startsWith("productTypes/")).length, 6 * 3);
   assert.equal(rows.filter((row) => row.key.startsWith("productCategories/")).length, 7 * 3);
   assert.equal(rows.filter((row) => row.source === "site/catalogue.config.ts").length, 31);
-  assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 57);
+  assert.equal(rows.filter((row) => row.source === "site/site.config.ts").length, 58);
   for (const key of ["discovery/href", "discovery/icon"]) {
     const row = rows.find((item) => item.key === key);
     assert.equal(row.status, "shared-literal");
@@ -149,7 +149,7 @@ test("reconciles every dictionary key, seed English field and site-owned catalog
     dictionary.filter((row) => row.key.startsWith("hero.")).map((row) => row.key),
     heroKeys,
   );
-  assert.equal(rows.length, 1034 + heroKeys.length);
+  assert.equal(rows.length, 1035 + heroKeys.length);
   assert.ok(
     dictionary.some(
       (row) =>

@@ -954,7 +954,70 @@ async function assessReportKeys(c: PoolConnection, stagedKeys: Set<string>, pend
   return existing;
 }
 
+type RetainedPrice = { identity: string; generation: string; price: string | null };
+const priceText = (price: string | null) =>
+  price === null ? null : formatDecimal(parseDecimal(price, QUANTITY_PRICE), 4);
+
+// Only a contiguous, audited chain from the imported or retained price can explain a live difference.
+async function importedPrice(
+  c: PoolConnection,
+  row: RowDataPacket,
+  custom: boolean,
+  pending: Set<string>,
+  proof: unknown[],
+  retained?: RetainedPrice,
+) {
+  const live = custom ? row.price : row.default_price;
+  if (!retained && String(row.price_revision) === "1") return live;
+  const [versions] = await c.execute<RowDataPacket[]>(
+    custom
+      ? `SELECT v.generation revision,v.before_price oldPrice,v.after_price newPrice,o.public_id operation
+     FROM customer_price_versions v JOIN sales_items s ON s.id=v.sales_item_id
+     LEFT JOIN erp_operations o ON o.id=v.operation_id AND o.action='pricing.customer'
+       AND o.target_identity=s.public_id AND o.actor_id=v.actor_id AND o.reason=v.reason
+       AND o.from_revision=v.generation-1 AND o.to_revision=v.generation AND o.state=1
+     WHERE v.customer_id=? AND v.sales_item_id=? ORDER BY v.generation`
+      : `SELECT v.revision,JSON_UNQUOTE(JSON_EXTRACT(v.before_snapshot,'$.defaultPrice')) oldPrice,
+       JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.defaultPrice')) newPrice,o.public_id operation
+     FROM erp_master_versions v LEFT JOIN erp_operations o ON o.target_identity=v.entity_identity
+       AND o.action='pricing.default' AND o.actor_id=v.actor_id AND o.reason=v.reason
+       AND o.from_revision=v.revision-1 AND o.to_revision=v.revision AND o.state=1
+     WHERE v.sales_item_id=? ORDER BY v.revision`,
+    custom ? [row.customer_id, row.sales_item_id] : [row.sales_item_id],
+  );
+  const units = (value: string | null) =>
+    value === null ? null : parseDecimal(value, QUANTITY_PRICE);
+  proof.push([
+    "price_versions",
+    row.business_id,
+    versions.map((v) => [String(v.revision), v.oldPrice, v.newPrice, v.operation]),
+    live,
+  ]);
+  if (
+    !versions.length ||
+    (retained &&
+      (!versions[0].operation ||
+        versions[0].oldPrice !== null ||
+        !versions.some(
+          (v) =>
+            String(v.revision) === retained.generation && priceText(v.newPrice) === retained.price,
+        ))) ||
+    String(versions.length) !== String(row.price_revision) ||
+    versions.some(
+      (v, i) =>
+        String(v.revision) !== String(i + 1) ||
+        (i > 0 && (!v.operation || units(v.oldPrice) !== units(versions[i - 1].newPrice))),
+    ) ||
+    units(versions.at(-1)!.newPrice) !== units(live)
+  ) {
+    pending.add("PRICE_HISTORY_CHANGED:" + row.business_id);
+    return live;
+  }
+  return retained ? retained.price : versions[0].newPrice;
+}
+
 async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
+  const retainedPrices: RetainedPrice[] = [];
   const computed = compute(l),
     pending = new Set(computed.result.pending),
     proof: unknown[] = [];
@@ -972,6 +1035,40 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
     const baseline = await load(c, prior.batchId);
     const { computed: checked } = await assess(c, baseline, true);
     if (!checked.result.ok) pending.add("REIMPORT_PUBLISHED_BASELINE_CHANGED");
+    for (const saved of checked.retainedPrices ?? []) retainedPrices.push(saved);
+    const [cells] = await c.execute<RowDataPacket[]>(
+      `SELECT r.business_identity business_id,pc.customer_id,CAST(pc.sales_item_id AS CHAR) sales_item_id,
+        pc.generation price_revision,p.price FROM import_rows r
+       JOIN sales_items s ON s.public_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.salesItemId')))
+       JOIN price_cells pc ON pc.sales_item_id=s.id AND pc.customer_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.customerId')))
+       LEFT JOIN customer_prices p ON p.sales_item_id=s.id AND p.customer_id=pc.customer_id
+       WHERE r.batch_id=? AND r.kind=2 ORDER BY r.id`,
+      [l.batch.id],
+    );
+    const prices = new Map(
+      l.records.filter((r) => r.kind === 2).map((r) => [r.identity, r.payload as MappedPrice]),
+    );
+    for (const cell of cells) {
+      if (prior.mappings.has(cell.business_id)) continue;
+      const incoming = prices.get(cell.business_id);
+      if (!incoming) throw fail();
+      const saved = {
+        identity: cell.business_id,
+        generation: String(cell.price_revision),
+        price: priceText(cell.price),
+      };
+      await importedPrice(c, cell, true, pending, proof, saved);
+      retainedPrices.push(saved);
+      const excel = priceText(incoming.price);
+      if (excel !== saved.price) {
+        (computed.result.priceDifferences ??= []).push({
+          row: incoming.source.row,
+          column: incoming.source.column,
+          excel,
+          erp: saved.price,
+        });
+      }
+    }
     proof.push(["reimport", prior.id, checked.canonicalDigest]);
   }
   const totals = new Map<
@@ -1121,8 +1218,17 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       publication.original_receipt,
       digest(approval),
     ]);
+    if (!asPrior && String(publication.data_revision) !== l.revision) {
+      const [changes] = await c.execute<RowDataPacket[]>(
+        `SELECT COUNT(DISTINCT data_revision) n FROM erp_operations
+         WHERE data_revision>? AND data_revision<=? AND state=1
+           AND action IN ('pricing.customer','pricing.default')`,
+        [publication.data_revision, l.revision],
+      );
+      if (BigInt(changes[0].n) !== BigInt(l.revision) - BigInt(publication.data_revision))
+        pending.add("PUBLICATION_REVISION");
+    }
     if (
-      (!asPrior && String(publication.data_revision) !== l.revision) ||
       publication.mapping_version !== l.batch.mapping_version ||
       publication.source_sha256 !== l.batch.file_sha256
     )
@@ -1149,7 +1255,7 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
     for (const record of l.records)
       if (!byId.has(record.identity)) pending.add(`PUBLISHED_MAPPING_MISSING:${record.identity}`);
     const [skuRows] = await c.execute<RowDataPacket[]>(
-        "SELECT m.business_id,s.public_id,s.barcode,s.name,s.unit,s.default_price,s.active FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_items s ON s.id=m.sales_item_id WHERE p.publication_id=? AND m.entity_type=1",
+        "SELECT m.business_id,CAST(s.id AS CHAR) sales_item_id,s.default_revision price_revision,s.public_id,s.barcode,s.name,s.unit,s.default_price,s.active FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN sales_items s ON s.id=m.sales_item_id WHERE p.publication_id=? AND m.entity_type=1",
         [publication.id],
       ),
       skuMap = new Map(skuRows.map((r) => [r.business_id, r]));
@@ -1173,7 +1279,10 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
               a.barcode ?? "",
               a.name,
               a.unit ?? "",
-              formatDecimal(parseDecimal(a.default_price, QUANTITY_PRICE), 4),
+              formatDecimal(
+                parseDecimal(await importedPrice(c, a, false, pending, proof), QUANTITY_PRICE),
+                4,
+              ),
               String(a.active),
             ]
           : [],
@@ -1195,18 +1304,23 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       );
     }
     const [priceRows] = await c.execute<RowDataPacket[]>(
-        "SELECT m.business_id,p.price FROM erp_publication_entities e JOIN legacy_mappings m ON m.id=e.mapping_id LEFT JOIN customer_prices p ON p.customer_id=m.customer_id AND p.sales_item_id=m.sales_item_id WHERE e.publication_id=? AND m.entity_type=2",
+        "SELECT m.business_id,m.customer_id,CAST(m.sales_item_id AS CHAR) sales_item_id,pc.generation price_revision,p.price FROM erp_publication_entities e JOIN legacy_mappings m ON m.id=e.mapping_id LEFT JOIN price_cells pc ON pc.customer_id=m.customer_id AND pc.sales_item_id=m.sales_item_id LEFT JOIN customer_prices p ON p.customer_id=m.customer_id AND p.sales_item_id=m.sales_item_id WHERE e.publication_id=? AND m.entity_type=2",
         [publication.id],
       ),
       priceMap = new Map(priceRows.map((r) => [r.business_id, r]));
+    const retained = new Map((original.retainedPrices ?? []).map((p) => [p.identity, p]));
     for (const record of l.records.filter((r) => r.kind === 2)) {
       const price = record.payload.price,
         a = priceMap.get(record.identity);
+      const saved = retained.get(record.identity);
+      if (saved) retainedPrices.push(saved);
+      if (!a) pending.add("PUBLISHED_PRICE:" + record.identity);
+      const baseline = a ? await importedPrice(c, a, true, pending, proof, saved) : null;
       compare(
         "PUBLISHED_PRICE",
         record.identity,
-        [price === null ? "null" : formatDecimal(parseDecimal(price, QUANTITY_PRICE), 4)],
-        [a?.price == null ? "null" : formatDecimal(parseDecimal(a.price, QUANTITY_PRICE), 4)],
+        [(saved ? saved.price : priceText(price)) ?? "null"],
+        [priceText(baseline) ?? "null"],
       );
     }
     const [orderRows] = await c.execute<RowDataPacket[]>(
@@ -1354,9 +1468,20 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
   computed.result.pending = [...pending].sort();
   computed.result.ok =
     computed.result.pending.length === 0 && computed.result.stockMismatches.length === 0;
-  return { computed: { ...computed, canonicalDigest: digest(proof) }, existingReportKeys, prior };
+  return {
+    computed: {
+      ...computed,
+      canonicalDigest: digest(proof),
+      ...(retainedPrices.length ? { retainedPrices } : {}),
+    },
+    existingReportKeys,
+    prior,
+  };
 }
-type Assessment = ReturnType<typeof compute> & { canonicalDigest: string };
+type Assessment = ReturnType<typeof compute> & {
+  canonicalDigest: string;
+  retainedPrices?: RetainedPrice[];
+};
 function evidence(l: Loaded, computed: Assessment) {
   return {
     receiptVersion: RECEIPT,
@@ -1552,6 +1677,7 @@ export async function verifyReconcileForPublication(
     { computed, existingReportKeys, prior } = await assess(c, l);
   return {
     reconciliation: await checkSaved(c, l, receiptHash, computed, true),
+    retained: new Set(computed.retainedPrices?.map((p) => p.identity)),
     existingReportKeys,
     prior,
   };

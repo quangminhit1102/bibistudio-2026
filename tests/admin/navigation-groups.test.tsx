@@ -1,13 +1,14 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import {
-  navigation,
+  navigation as allNavigation,
   filterNavigation,
   activeNavigationItem,
 } from "../../src/features/admin/shell/navigation";
 import { useNavigationGroups } from "../../src/features/admin/shell/navigation-groups";
 import { SidebarNavigation } from "../../src/features/admin/shell/sidebar-navigation";
 import { defaultPermissions } from "../../src/features/admin/accounts/permissions";
+const navigation = allNavigation.filter((group) => group.id !== "erp");
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...props }: React.PropsWithChildren<{ to: string }>) => (
     <a href={to} {...props}>
@@ -24,7 +25,7 @@ function Demo({ path = "/admin/dashboard" }: { path?: string }) {
   const state = useNavigationGroups(path);
   return <SidebarNavigation groups={navigation} pathname={path} {...state} />;
 }
-it("has exactly five flat groups and each destination has an icon and no nested children", () => {
+it("keeps five flat Website groups with icons and no nested children", () => {
   expect(navigation.map((g) => g.items.length)).toEqual([2, 5, 3, 6, 15]);
   expect(navigation.every((g) => g.items.every((i) => i.icon && !("children" in i)))).toBe(true);
   const role = {

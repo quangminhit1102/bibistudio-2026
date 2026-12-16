@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createErpFixture } from "./helpers/erp.mjs";
+import { withErpRead } from "../dist/erp/read/context.js";
+import { workspace, changePrice } from "../dist/erp/workspace.js";
+
+test("workspace preserves independent SKUs, prices, audit and stale generations", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  await f.pool.query("UPDATE customers SET code_provenance='excel_import'");
+  const legacy = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'LEGACY','Website','individual',1,NOW(3),NOW(3))",
+    [legacy],
+  );
+  await f.pool.query("UPDATE sales_items SET barcode='BT28'");
+  await f.pool.execute(
+    "INSERT INTO sales_items(public_id,name,name_search,default_price) VALUES(?,'Sổ tay','so tay',1)",
+    [randomUUID()],
+  );
+  const read = (page, actor = f.actor) =>
+    withErpRead(f, actor, f.config.jwtSecret, (c) => workspace(c, page, {}));
+  const { items } = await read("items");
+  assert.equal(items.length, 2);
+  for (const page of ["items", "prices"]) {
+    const found = await withErpRead(f, f.actor, f.config.jwtSecret, (c) =>
+      workspace(c, page, { q: "SO  TAY" }),
+    );
+    assert.ok(found.items.some((item) => item.name === "Sổ tay"));
+  }
+  const sku = items.find((i) => i.barcode === "BT28");
+  assert.equal(sku.defaultPrice, "19.0000");
+  const { customers } = await read("customers");
+  assert.equal(customers.length, 1);
+  assert.equal(customers[0].vat, 1);
+  const login = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
+  const limited = await f.auth.authenticate(login.accessToken);
+  await assert.rejects(read("prices", limited), { status: 403 });
+  const input = {
+    itemId: sku.id,
+    customerId: f.ids.customer,
+    price: "15000",
+    generation: 0,
+    defaultRevision: 1,
+    reason: "test price",
+    key: randomUUID(),
+  };
+  const save = (patch = {}) => changePrice(f, f.actor, { ...input, ...patch });
+  await assert.rejects(save({ customerId: legacy }), { status: 409 });
+  await assert.rejects(save({ price: "0" }), { status: 400 });
+  await assert.rejects(changePrice(f, limited, input), { status: 403 });
+  await assert.rejects(changePrice({ pool: f.pool, clock: f.clock }, f.actor, input), {
+    status: 503,
+  });
+  await save();
+  await save();
+  assert.equal((await read("prices")).cells[0].price, "15000.0000");
+  await assert.rejects(save({ key: randomUUID() }), { status: 409 });
+  await save({ key: randomUUID(), price: "0", generation: 1 });
+  const matrix = await read("prices");
+  assert.equal(matrix.cells[0].price, null);
+  assert.equal(matrix.history.length, 2);
+  assert.equal(matrix.history[0].reason, "test price");
+  for (const price of ["", "0", "-1", "1.2", "1e3", "1000000001"])
+    await assert.rejects(save({ key: randomUUID(), customerId: null, price }), { status: 400 });
+  await save({ key: randomUUID(), customerId: null, price: "123" });
+  assert.equal((await read("prices")).items[0].defaultPrice, "123.0000");
+  await assert.rejects(save({ key: randomUUID(), generation: 2 }), { status: 409 });
+});

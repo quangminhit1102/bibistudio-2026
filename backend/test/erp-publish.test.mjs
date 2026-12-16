@@ -14,6 +14,7 @@ import { identityCandidates } from "../dist/erp/import/identity.js";
 import { stageWorkbook } from "../dist/erp/import/staging.js";
 import { reconcileBatch, verifyReconcileReceipt } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
+import { changePrice } from "../dist/erp/workspace.js";
 import { source } from "./helpers/erp-import-source.mjs";
 test("whole-workbook reimport only publishes additions and blocks edits or missing rows", async (t) => {
   const f = await createErpFixture(t);
@@ -147,7 +148,38 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   assert.equal((await stageWorkbook(f, f.actor, a)).batchId, first.batch.batchId);
   assert.equal((await publishBatch(f, f.actor, first.input)).replayed, true);
   assert.deepEqual(await f.counts(), before);
+  const [pair] = await f.rows(
+    "SELECT s.public_id itemId,p.customer_id customerId FROM customer_prices p JOIN sales_items s ON s.id=p.sales_item_id WHERE s.active=1",
+  );
+  for (const customerId of [pair.customerId, null]) {
+    await changePrice(f, f.actor, {
+      key: randomUUID(),
+      itemId: pair.itemId,
+      customerId,
+      price: customerId ? "56" : "45",
+      defaultRevision: 1,
+      generation: customerId ? 1 : 0,
+      reason: "Reviewed change",
+    });
+  }
+  const current = () =>
+    reconcileBatch(f, f.actor, { batchId: first.batch.batchId, manifest: a.manifest });
+  assert.equal((await current()).ok, true);
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
+  assert.ok((await current()).pending.includes("PUBLICATION_REVISION"));
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision-1 WHERE id=1");
   const second = await publish(b);
+  assert.equal(
+    await f.scalar("SELECT default_price FROM sales_items WHERE public_id=?", [pair.itemId]),
+    "45.0000",
+  );
+  assert.equal(
+    await f.scalar(
+      "SELECT price FROM customer_prices WHERE customer_id=? AND sales_item_id=(SELECT id FROM sales_items WHERE public_id=?)",
+      [pair.customerId, pair.itemId],
+    ),
+    "56.0000",
+  );
   const after = await f.counts();
   for (const name of [
     "customers",
@@ -167,6 +199,21 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   });
   assert.equal(certified.ok, true, JSON.stringify(certified.pending));
   assert.equal(Number(certified.customerSubtotal), 3060068);
+  const review = () =>
+    reconcileBatch(f, f.actor, { batchId: second.batch.batchId, manifest: b.manifest });
+  await f.pool.execute("UPDATE sales_items SET default_price=999 WHERE public_id=?", [pair.itemId]);
+  assert.equal((await review()).ok, false);
+  await f.pool.execute("UPDATE sales_items SET default_price=45 WHERE public_id=?", [pair.itemId]);
+  await f.pool.execute(
+    "UPDATE customer_price_versions SET reason='unverified' WHERE customer_id=? AND generation=2",
+    [pair.customerId],
+  );
+  assert.equal((await review()).ok, false);
+  await f.pool.execute(
+    "UPDATE customer_price_versions SET reason='Reviewed change' WHERE customer_id=? AND generation=2",
+    [pair.customerId],
+  );
+  assert.equal((await review()).ok, true);
   let repost = await f.counts();
   assert.equal((await stageWorkbook(f, f.actor, b)).batchId, second.batch.batchId);
   assert.equal(
@@ -285,6 +332,44 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
     });
     assert.deepEqual(await f.counts(), repost);
   }
+  const next = structuredClone(b);
+  const customerId = b.approval.customerRows["Khách Hàng!3"];
+  const edit = (generation, price) =>
+    changePrice(f, f.actor, {
+      key: randomUUID(),
+      customerId,
+      itemId: pair.itemId,
+      defaultRevision: 2,
+      generation,
+      price,
+      reason: "Independent override",
+    });
+  await edit(0, "77");
+  put(next, "SP", "H1", "New customer");
+  put(next, "SP", "H2", "99", "n");
+  next.approval.customerRows["SP!1:8"] = customerId;
+  prepare(next, "e", "price-column", b);
+  const staged = await stageWorkbook(f, f.actor, next);
+  const preview = () =>
+    reconcileBatch(f, f.actor, { batchId: staged.batchId, manifest: next.manifest });
+  const report = await preview();
+  assert.equal(report.ok, true, JSON.stringify(report.pending));
+  assert.deepEqual(report.priceDifferences, [{ row: 2, column: 8, excel: "99", erp: "77" }]);
+  await edit(1, "78");
+  assert.notEqual((await preview()).receiptHash, report.receiptHash);
+  await publish(next);
+  assert.equal(
+    await f.scalar("SELECT price FROM customer_prices WHERE customer_id=?", [customerId]),
+    "78.0000",
+  );
+  assert.equal((await preview()).ok, true);
+  await edit(2, "0");
+  assert.equal((await preview()).ok, true);
+  await f.pool.execute(
+    "UPDATE customer_price_versions SET reason='incorrect' WHERE generation=1 AND customer_id=?",
+    [customerId],
+  );
+  assert.equal((await preview()).ok, false);
 });
 test("publication query growth batches operation reads projections and line allocations", async (t) => {
   const results = [];

@@ -1,4 +1,5 @@
 import type { AdminModule } from "../modules";
+import { Users, Package, Table2 } from "lucide-react";
 
 export const erpActions = [
   "view",
@@ -35,5 +36,28 @@ export const erpModule: AdminModule = {
   additionalResources: erpResources.slice(1),
   paths: ["/admin/erp"],
   browserOnly: false,
-  items: [],
+  items: [
+    {
+      group: "erp",
+      label: "Khách hàng",
+      path: "/admin/erp/customers",
+      resource: "erp_customers",
+      icon: Users,
+    },
+    {
+      group: "erp",
+      label: "Sản phẩm",
+      path: "/admin/erp/items",
+      resource: "sales_items",
+      icon: Package,
+    },
+    {
+      group: "erp",
+      label: "Bảng giá",
+      path: "/admin/erp/prices",
+      resource: "pricing",
+      icon: Table2,
+      permissionCodes: ["pricing.view", "customers.view", "sales_items.view"],
+    },
+  ],
 };

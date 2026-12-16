@@ -6,6 +6,7 @@ import { ApiError, errorHandler } from "./http/errors";
 import { systemClock, type Clock, type AuthConfig } from "./config";
 import { createAuthService } from "./auth/service";
 import { authRoutes } from "./auth/routes";
+import { erpRoutes } from "./erp/routes";
 import { createAccountService } from "./accounts/service";
 import { accountRoutes } from "./accounts/routes";
 import { createRoleService } from "./roles/service";
@@ -262,6 +263,11 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
           }),
         }),
       ),
+    );
+  if (auth && authConfig && options.db)
+    app.use(
+      "/api",
+      erpRoutes({ pool: options.db, clock: options.clock ?? systemClock }, auth, authConfig),
     );
   if (auth && authConfig && options.db && options.profiles) {
     const service = createProfileService({

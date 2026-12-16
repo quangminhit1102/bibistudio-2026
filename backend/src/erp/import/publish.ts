@@ -212,11 +212,8 @@ export async function publishBatch(
       "SELECT * FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
     );
     if (!control || control.maintenance_job_id !== null) throw conflict();
-    const { reconciliation, existingReportKeys, prior } = await verifyReconcileForPublication(
-      c,
-      frozen.batchId,
-      frozen.reconcileReceiptHash,
-    );
+    const { reconciliation, existingReportKeys, prior, retained } =
+      await verifyReconcileForPublication(c, frozen.batchId, frozen.reconcileReceiptHash);
     if (
       !reconciliation.ok ||
       reconciliation.pending.length ||
@@ -267,8 +264,13 @@ export async function publishBatch(
         group.push(row);
         children.set(parent, group);
       }
+    let newPriceMappings = 0;
     for (const row of stored) {
       if (row.kind >= 5 || prior?.mappings.has(row.identity)) continue;
+      if (row.kind === 2) {
+        newPriceMappings++;
+        if (retained.has(row.identity)) continue;
+      }
       const key = (["customers", "skus", "prices", "orders", "receipts"] as const)[
         Number(row.kind)
       ];
@@ -819,12 +821,12 @@ export async function publishBatch(
         reason,
       });
     }
-    if (data.prices.length) {
+    if (newPriceMappings) {
       const [linked] = await c.execute<ResultSetHeader>(
         "UPDATE legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind=2 JOIN customers c ON c.id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.customerId'))) JOIN sales_items s ON s.public_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.salesItemId'))) SET m.customer_id=c.id,m.sales_item_id=s.id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=? AND m.customer_id IS NULL AND m.sales_item_id IS NULL",
         [batch.id, batch.dataset_id, batch.source_version, batch.mapping_version],
       );
-      if (Number(linked.affectedRows) !== data.prices.length) throw conflict();
+      if (Number(linked.affectedRows) !== newPriceMappings) throw conflict();
     }
     await insertRows(c, "price_cells", priceCells);
     await insertRows(c, "customer_prices", customerPrices);

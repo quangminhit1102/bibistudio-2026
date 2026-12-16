@@ -74,6 +74,14 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
   }
   assert.equal((await f.request("/api/accounts", "GET", undefined, user.accessToken)).status, 403);
   assert.equal((await f.request("/api/roles", "GET", undefined, user.accessToken)).status, 403);
+  assert.deepEqual(
+    (await f.request("/api/erp/availability", "GET", undefined, user.accessToken)).body,
+    { ready: false },
+  );
+  for (const path of ["/api/erp/customers", "/api/erp/items", "/api/erp/prices"]) {
+    assert.equal((await f.request(path, "GET", undefined, user.accessToken)).status, 503);
+    assert.equal((await f.request(path, "GET", undefined, null)).status, 401);
+  }
   for (const path of ["/api/erp/sales", "/api/erp/imports"])
     for (const method of ["GET", "POST"])
       assert.equal(
@@ -95,6 +103,8 @@ test("legacy grants do not imply ERP imports", async (t) => {
   const { principal } = await f.auth.authenticate(user.accessToken);
   assert.equal(hasPermission(principal, "sales_slip.view"), true);
   for (const code of codes) assert.equal(hasPermission(principal, code), false, code);
+  for (const path of ["/api/erp/customers", "/api/erp/items", "/api/erp/prices"])
+    assert.equal((await f.request(path, "GET", undefined, user.accessToken)).status, 403);
   assert.throws(
     () => assertPermission(principal, "imports.commit"),
     (e) => e.status === 403,
