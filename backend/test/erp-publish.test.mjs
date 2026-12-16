@@ -332,6 +332,44 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
     });
     assert.deepEqual(await f.counts(), repost);
   }
+  const next = structuredClone(b);
+  const customerId = b.approval.customerRows["Khách Hàng!3"];
+  const edit = (generation, price) =>
+    changePrice(f, f.actor, {
+      key: randomUUID(),
+      customerId,
+      itemId: pair.itemId,
+      defaultRevision: 2,
+      generation,
+      price,
+      reason: "Independent override",
+    });
+  await edit(0, "77");
+  put(next, "SP", "H1", "New customer");
+  put(next, "SP", "H2", "99", "n");
+  next.approval.customerRows["SP!1:8"] = customerId;
+  prepare(next, "e", "price-column", b);
+  const staged = await stageWorkbook(f, f.actor, next);
+  const preview = () =>
+    reconcileBatch(f, f.actor, { batchId: staged.batchId, manifest: next.manifest });
+  const report = await preview();
+  assert.equal(report.ok, true, JSON.stringify(report.pending));
+  assert.deepEqual(report.priceDifferences, [{ row: 2, column: 8, excel: "99", erp: "77" }]);
+  await edit(1, "78");
+  assert.notEqual((await preview()).receiptHash, report.receiptHash);
+  await publish(next);
+  assert.equal(
+    await f.scalar("SELECT price FROM customer_prices WHERE customer_id=?", [customerId]),
+    "78.0000",
+  );
+  assert.equal((await preview()).ok, true);
+  await edit(2, "0");
+  assert.equal((await preview()).ok, true);
+  await f.pool.execute(
+    "UPDATE customer_price_versions SET reason='incorrect' WHERE generation=1 AND customer_id=?",
+    [customerId],
+  );
+  assert.equal((await preview()).ok, false);
 });
 test("publication query growth batches operation reads projections and line allocations", async (t) => {
   const results = [];

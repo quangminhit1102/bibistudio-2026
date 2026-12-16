@@ -40,6 +40,12 @@ export type ReconcileResult = ReconcileScope & {
   discrepancy: string;
   stockMismatches: BusinessId[];
   pending: string[];
+  priceDifferences?: {
+    row: number;
+    column: number | null;
+    excel: string | null;
+    erp: string | null;
+  }[];
   endingOnly: true;
   receiptHash: string;
   dataRevision: string;
