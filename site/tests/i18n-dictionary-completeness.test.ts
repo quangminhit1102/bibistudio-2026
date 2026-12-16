@@ -5,7 +5,7 @@ import { site } from "@/platform/site";
 const vi: Record<string, string> = JSON.parse(readFileSync("site/locales/vi.json", "utf8"));
 const groups = [
   {
-    count: 61,
+    count: 63,
     prefixes: [
       "nav",
       "header",
@@ -16,6 +16,7 @@ const groups = [
       "contactBand",
       "productBar",
       "floating",
+      "discovery",
       "backToTop",
       "language",
       "close",
@@ -72,7 +73,7 @@ describe("completed site dictionaries", () => {
       "Chọn trang chiếu {number}",
     ]);
     const keys = Object.keys(reviewed);
-    expect(keys).toHaveLength(254);
+    expect(keys).toHaveLength(256);
     const owned = groups.map((group) =>
       keys.filter((key) =>
         group.prefixes.some((prefix) => key === prefix || key.startsWith(prefix + ".")),

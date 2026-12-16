@@ -1,6 +1,7 @@
 import { defineSite } from "../src/platform/site-contract.ts";
 
 export default defineSite({
+  discovery: { href: "https://vietnam-discovery.vhplastic.com/", icon: "/vietnam-discovery.svg" },
   name: "BiBi Studio",
   shortName: "BiBi",
   tagline: "Touch your heart",

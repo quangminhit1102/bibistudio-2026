@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sourceSha": "ab5b44d4f272fe15475136e115ee7f55ce88cf7d",
+  "sourceSha": "fef0dba4c2da287e2513c28d7707cd6a9b7ec0ac",
   "approval": "informational; Minh delegated merge authority 2026-12-03 21:32; ask before deploy",
   "mergeAuthority": {
     "delegatedBy": "Minh",
@@ -8,13 +8,13 @@
     "instruction": "tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi",
     "deploymentRequiresConfirmation": true
   },
-  "rows": 1037,
+  "rows": 1041,
   "bySource": {
     "backend/content-seed.json": 39,
     "site/catalogue.config.ts": 31,
     "site/content-translations.en.json": 650,
-    "site/locales/en.json": 262,
-    "site/site.config.ts": 55
+    "site/locales/en.json": 264,
+    "site/site.config.ts": 57
   },
   "byStatus": {
     "derived-seo (EN: descriptionEn; raw EN override empty)": 74,
@@ -25,19 +25,19 @@
     "factual-unknown": 148,
     "intentionally-vi-only (legal document identity)": 2,
     "same-as-vi (verify shared name/text)": 39,
-    "shared-literal": 49,
-    "translated (unreviewed)": 557
+    "shared-literal": 51,
+    "translated (unreviewed)": 559
   },
   "sourceFiles": {
-    "site/locales/vi.json": "dbf6c56c09144c668ded3bc0325879bb9a097b9e00696cd2a4b4b62e170ebed4",
-    "site/locales/en.json": "9190917df61afed862bd99c2e80b8537c21fba2649e56d7a5b28bd2f1350fd17",
+    "site/locales/vi.json": "b4f97ac321d0d52da17e5e908e6d5e05c05dc0b3e2692a332b5e6b774718e02f",
+    "site/locales/en.json": "1dd7f68ff607bfb89c1d5fecac59d622d9850b9f98ad61204d0a341872edf34b",
     "site/catalogue.config.ts": "f04417cb995973cac95365a5e3390c701bb3a390bb41a7d470e910c1d531365a",
-    "site/site.config.ts": "cd6b58975ad44e2c5994d3c7af764d74c2eaf78d630f8a1810d3e271c10a9ec4",
+    "site/site.config.ts": "e9130a50af6cd10aaaa15320d3704f8b66c633e7ae3b30787ec6294418b32c0f",
     "src/data/catalogue.ts": "eda92859b7a2551f27c3fa0648c547d553d3ce68c73b93cc3c93687cb7a32617",
     "src/data/blog.ts": "c93850f63f580f3db1412eb6c67fc277d2aa4d95cf3ea349b827aad8df65c607",
     "backend/content-seed.json": "4e9279c5776ba0877f626d1f6f0ae7b3c89fa31f4702bf123d784b04777b5dd2",
     "src/data/content-seed.generated.json": "4e9279c5776ba0877f626d1f6f0ae7b3c89fa31f4702bf123d784b04777b5dd2",
-    "scripts/i18n-translation-table.mjs": "13939e649d46c4749930e1d993001dc7ea4d8c8533fcf19cdd0a6b286a101fb2",
+    "scripts/i18n-translation-table.mjs": "e0ff23633d503af4b80aa12373231010f9069b0a501c4b1f3133ee768e3874e0",
     "site/content-translations.en.json": "94aa464f57a39d1dad238c51a8c54a12534af5c4d0d3632c17caf565bc47a241",
     "site/content-translations.sources.json": "0696a35bdb685df7f5657c53b80353478ea6eaa2050bc373e64d853622a7c128",
     "backend/content-translations.en.json": "94aa464f57a39d1dad238c51a8c54a12534af5c4d0d3632c17caf565bc47a241",
@@ -47,7 +47,7 @@
     "src/features/admin/content/rich-content.ts": "7a9d403e45b73eea055920f265c2f1bf688ede279d4c332d9949f569d5482140"
   },
   "outputs": {
-    "translations.md": "c0cbf705a8483aa214c34370777b7df1dbeb31e6f8a0bfc521cba01e3c2553d3",
-    "translations.csv": "a9a588ae0d4ce656b1ab4a58e6d04c77cbfc64f4aacbe88cec71ec333bc3afd2"
+    "translations.md": "ba330977b9b19fed79c49456b33f72653fdc6a7560511c134a7d8889878c3f5a",
+    "translations.csv": "7eecd5b245e373d38166252cbd47a0517772afe8a412a6fc3300736f0bd45d41"
   }
 }

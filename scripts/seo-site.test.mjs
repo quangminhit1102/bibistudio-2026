@@ -85,10 +85,14 @@ test("only foundation and locale descriptors extend the unchanged main f629bf6 s
   const {
     "blog.inVietnamese": fallbackLabel,
     "header.comingSoon": comingSoon,
+    "discovery.label": discoveryLabel,
+    "discovery.open": discoveryOpen,
     ...originalMessages
   } = snapshot.messages;
   assert.equal(fallbackLabel, "Bằng tiếng Việt");
   assert.equal(comingSoon, "Sắp ra mắt");
+  assert.equal(discoveryLabel, "Khám phá Việt Nam");
+  assert.equal(discoveryOpen, "Khám phá Việt Nam, mở trong tab mới");
   assert.equal(
     JSON.stringify({ ...snapshot, messages: originalMessages }, null, 2) + "\n",
     await readFile("site/tests/fixtures/seo-main.json", "utf8"),
