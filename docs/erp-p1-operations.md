@@ -1,0 +1,86 @@
+# ERP P1 — thao tác riêng và smoke workbook gốc
+
+> Assume that the Excel VBA system is the source of truth.
+>
+> Do not redesign or rewrite business logic until every VBA module, macro, worksheet event, userform, formula and data flow has been identified, documented and mapped.
+
+## Ranh giới an toàn
+
+- P1 **không có đường chạy ghi production**. Không migrate, deploy, cutover hay tự cấp phiên đăng nhập bằng CLI này. Capability triển khai R0 vẫn `requiredMin:8`, `compatibleMax:9`, `migrateTarget:8`, `erpWrites:false`; migration001–009 không đổi.
+- `preview` chỉ đọc file; không tạo pool, xác thực qua DB, staging hay bản ghi canonical. Không chạy macro hoặc tính lại công thức Excel.
+- Các lệnh còn lại bắt buộc `--target isolated`, cấu hình cố định qua đường dẫn tuyệt đối `BIBI_PRIVATE_ENV_FILE`, DB tên `bibi_test_*`, host IP loopback `127.0.0.1`/`::1`, không socket. `NODE_ENV=production` trong process hoặc file cấu hình bị từ chối trước kết nối. Không suy ra môi trường từ hostname hoặc tên file workbook.
+- Executable dùng profile writer schema9 **chỉ sau guard isolated**, không sửa capability triển khai. Các hệ thống staging khác chưa được cho phép.
+- Pool riêng một connection: một writer, hàng chờ tối đa20, timeout lấy connection5giây; các write dùng khóa RBAC/ERP và kiểm tra schema/phiên/quyền hiện hành tại ranh giới transaction. Chưa có lệnh export; worker export thuộc bước kế tiếp, không được coi là đã triển khai ở đây.
+
+## Phiên và cấu hình
+
+`BIBI_PRIVATE_ENV_FILE` chứa cấu hình DB và `AUTH_*` hiện có, được đọc bằng `readPrivateEnvironment`, `readDbConfig`, `readAuthConfig`. Không truyền mật khẩu/JWT trên argv hoặc biến môi trường. Không có actor mặc định, `--actor-id`, login hay root secret mới.
+
+Người vận hành nhận **access token ngắn hạn đã tồn tại** qua kênh riêng được duyệt, lưu nguyên token vào file tuyệt đối, regular, thuộc UID hiện tại, mode **0600**, không symlink kể cả thư mục cha. `--session-file` chỉ truyền đường dẫn. CLI gọi `AuthService.authenticate`; phiên hết hạn/thu hồi, tài khoản tắt hoặc mất quyền sẽ không được dùng lại. Không in token, raw lỗi SQL, thông tin kết nối, tên khách hàng hoặc dòng workbook vào receipt.
+
+Receipt JSON mode0600 nằm dưới `.superpowers/erp-p1/operator-receipts/` được git-ignore; thư mục riêng0700. API kiểm thử cho phép directory riêng khác **bên trong `.superpowers/`**, cũng phải private; xác minh directory trước khi thao tác DB. Không commit receipt, token, cấu hình hay backup.
+
+Input artifact JSON (kể cả manifest) giới hạn1MiB/file; access token tối đa16KiB. Batch lớn hơn giới hạn file này chưa có đường CLI streaming; không bỏ guard hoặc chia publication thành các commit một phần để vượt giới hạn.
+
+## Lệnh
+
+Chạy từ repo root, sau `npm --prefix backend run build`:
+
+```sh
+node backend/dist/erp/cli.js preview --file /absolute/source/workbook.xlsm
+```
+
+Không cần DB hoặc phiên cho preview. Exit0 nghĩa preflight đạt, **không** có nghĩa đã import hoặc đối soát được chứng nhận. Exit2 là business refusal/đối soát chưa đạt; exit1 là input/auth/guard/lỗi thao tác, nội dung lỗi đã redacted. Giữ receiptPath để truy vết; nếu không tạo được receipt, không xem đó là kết quả thành công. Khi kết quả commit không rõ do lỗi kết nối, kiểm tra trạng thái/replay bằng cùng operation key; không tạo key mới để thử lại mù quáng.
+
+Các lệnh DB đều thêm `--target isolated --session-file /absolute/private/session` và đặt **chỉ đường dẫn cấu hình** vào `BIBI_PRIVATE_ENV_FILE`:
+
+```text
+reconcile --batch <file-version-UUID> --manifest /absolute/private/manifest.json
+publish --batch <file-version-UUID> --operation-key <stable-key> --mapping-version <version> --backup-receipt /absolute/private/backup.json --reconcile-receipt /absolute/private/reconcile.json --approval /absolute/private/approval.json
+rebuild
+cleanup --dry-run
+```
+
+- `reconcile` bắt buộc manifest gốc đã duyệt; chỉ batch ID không đủ để tạo bằng chứng mới. Receipt CLI chỉ giữ hash, revision, tổng và số lượng so sánh, không xuất raw comparison keys có tên khách hàng.
+- `publish` nhận backup JSON chứa `receiptHash` và receipt `reconcile` đã lưu. Backend kiểm tra proof đã persist, hash, DB identity/schema/revision, artifact backup/restore, expiry và ACL; không tin JSON do caller tự khai. Backup phải còn hạn tại verification **và commit**.
+- `approval.json` mode0600 có schema bên dưới. Actor phải trùng phiên hiện hành; batch, source SHA, mapping, cả hai hash và hạn phải khớp trước khi gọi publisher. Hạn operator approval là **hạn admission của lệnh**, không thay thế hạn backup tại commit. Không có dịch vụ ký approval mới.
+- Batch cần được staging bằng workflow nhập riêng đã được duyệt trước; CLI này không có lệnh staging hoặc sửa giá. Chủ workbook phải sửa các giá mặc định thiếu/sai thành giá trị dương trước khi staging; không tự bù giá. Mapping theo dòng đầu/cuối/token phải giữ nguyên manifest/source version: KH từ dòng2, SP từ dòng2, header giá theo cột, LS theo dòng/token, NK từ dòng4. Khi tên trùng, địa chỉ/VAT lấy từ dòng khách hàng khớp đầu tiên; giá lấy từ header giá khớp cuối cùng. Không đổi ID theo vị trí sau khi restage; thay đổi raw evidence cần duyệt lại.
+- `rebuild` dựng và kiểm tra **candidate không activate**; không chuyển aggregate generation đang live.
+- Publish có giới hạn all-or-nothing hiện hành:25.000 staged rows,16MiB JSON,1.000 documents. Retry giữ nguyên key/payload và được kiểm tra quyền lại; không xóa replay key/tombstone.
+
+```json
+{
+  "approvedBy": "current-authenticated-user-UUID",
+  "batchId": "file-version-UUID",
+  "sourceSha256": "64-lowercase-hex",
+  "mappingVersion": "approved-version",
+  "action": "publish",
+  "expiresAt": "ISO-8601-time",
+  "backupReceiptHash": "64-lowercase-hex",
+  "reconcileReceiptHash": "64-lowercase-hex"
+}
+```
+
+## Workbook thật: negative acceptance, không sửa file
+
+```sh
+node backend/dist/erp/cli.js preview --file /home/ubuntu/repos/erp-analysis/workbook.xlsm
+```
+
+Kết quả đúng là **exit2**, chính xác **34 `DEFAULT_PRICE_REQUIRED`**, canonical writes0; SHA256 bằng file trước/sau. Cached baseline C/D phải ghi276 customer-month cells,70 product keys, tổng khách **910383000**, tổng sản phẩm **906583000**. Hai report-only codes `a11` và `8938565196437`:500 units/3060000; không biến thành active SKU hoặc stock movement.
+
+Các con số này là **bằng chứng cached baseline**, `certified:false`, `reconciliationCertified:false`, không chứng nhận full reconciliation, không thay thế đối chiếu mapping/UUID/stock/receipt sau publish. Nếu thiếu cache hoặc báo cáo có khoảng trống làm mất dòng, receipt báo baseline unavailable, không tự thay số0. Q7 giữ nguyên dual totals khác biệt nguồn và chỉ chứng nhận ending stock, không dựng opening balance hoặc lịch sử tồn kho giả. Q8 lưu amount-in-words và phiên bản/quy tắc nguồn (provenance) bất biến; rendering/in ấn được hoãn sang giai đoạn sau. Không tự bù giá vào workbook thật.
+
+Full publish smoke chỉ dùng **synthetic fixture** có default prices đã điền từ lúc tạo fixture (`backend/test/helpers/erp-import-source.mjs`). Test đi qua staging, CLI reconcile, native backup+restore proof, approval, CLI publish, replay và đối soát sau publish. Đây không phải corrected import của workbook thật.
+
+## Retention và legal hold
+
+**Chỉ `cleanup --dry-run`. Không có xóa hoặc compact thật.** Chưa có chính sách owner/legal và authority legal-hold đủ điều kiện để cho phép phá hủy dữ liệu.
+
+- Một lần đọc tối đa500 candidates **tổng cộng**, operation trước rồi phần budget còn lại cho failed/cancelled staging.
+- Operation: state hoàn tất, chưa tombstone, result đã hết hạn. Không xóa/đổi result, replay keys, audit, versions, ledger hay lineage. Hết hạn vẫn trả `OPERATION_RESULT_EXPIRED`, tuyệt đối không chạy lại action.
+- Staging: state3/4, incident đóng quá30ngày, không legal hold ở batch hoặc linked job. Incident chưa đóng, hold và published batch không là candidate.
+- Candidate chỉ để xem xét, **không là quyền xóa**. Operation chưa có authority legal-hold đầy đủ; receipt ghi `not-configured`. Window đủ500 có thể còn dữ liệu khác; không phải inventory toàn bộ, không tự paginate bằng cách xóa.
+- Đề xuất7năm cho nghiệp vụ/version/ledger/lineage,90ngày full operation result rồi tombstone vĩnh viễn,30ngày failed staging sau đóng incident,7ngày export file **chưa phải chính sách được duyệt**. Export/retention phá hủy vẫn tắt; legal hold luôn thắng.
+
+Không dùng CLI này để thực hiện production cleanup, rollback hoặc recovery. Backup/restore được kiểm chứng là điều kiện publish trong fixture; cutover/rollback thật cần các gate và thẩm quyền riêng.

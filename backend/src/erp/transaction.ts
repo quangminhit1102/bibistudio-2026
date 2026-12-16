@@ -6,9 +6,11 @@ import type { AuthPrincipal } from "../auth/service";
 import { writeAudit } from "../audit/repository";
 import { lockAuthorizedUsers, withRbacWrite } from "../authorization/transaction";
 import { permissionDefinitions } from "../authorization/registry";
+import { assertPermission } from "../authorization/permissions";
 import { observeDatabase } from "../db/pool";
 import { ApiError } from "../http/errors";
 import { assertErpReady } from "../content/capability";
+import { projectionRows } from "./projection-batch";
 import type { BusinessId, EngineContext, Id } from "./contracts";
 
 declare const authorizedTransaction: unique symbol;
@@ -20,6 +22,7 @@ type Scope = {
   context: EngineContext;
   permission: string;
   permissions: Set<string>;
+  boundaryPrincipal?: Awaited<ReturnType<typeof lockAuthorizedUsers>>["principal"];
   operations: Map<BusinessId, ErpAuditIdentity & { state: "pending" | "writing" | "complete" }>;
 };
 type ErpAuditIdentity = {
@@ -81,11 +84,13 @@ export async function requireErpTransaction(c: PoolConnection, actorId?: string)
   if (actorId !== undefined && actorId !== value.actor.principal.id)
     throw new ApiError(403, "FORBIDDEN", "Danh tính thao tác không hợp lệ");
   for (const permission of value.permissions)
-    await lockAuthorizedUsers(c, value.actor, permission, value.context.clock);
+    if (value.boundaryPrincipal) assertPermission(value.boundaryPrincipal, permission);
+    else await lockAuthorizedUsers(c, value.actor, permission, value.context.clock);
   return {
     actorId: value.actor.principal.id as BusinessId,
     now: value.context.clock.now(),
     permissions: [...value.permissions],
+    ...(value.boundaryPrincipal ? { principal: value.boundaryPrincipal } : {}),
   };
 }
 
@@ -105,11 +110,13 @@ export async function withErpWrite<T>(
   actor: AuthPrincipal,
   permission: string,
   work: (c: AuthorizedErpTransaction) => Promise<T>,
-  options: { beforeCommit?: () => void } = {},
+  options: { beforeCommit?: () => void; permissions?: readonly string[] } = {},
 ): Promise<T> {
   if (
     !resources.has(permission.split(".")[0]) ||
-    !permissionDefinitions.some((p) => p.code === permission)
+    ![permission, ...(options.permissions ?? [])].every((code) =>
+      permissionDefinitions.some((p) => p.code === code),
+    )
   )
     throw new ApiError(403, "FORBIDDEN", "Quyền kinh doanh không hợp lệ");
   const currentActor = structuredClone(actor);
@@ -118,17 +125,24 @@ export async function withErpWrite<T>(
       return await withRbacWrite(
         ctx.pool,
         async (c) => {
-          await lockAuthorizedUsers(c, currentActor, permission, ctx.clock);
+          const current = await lockAuthorizedUsers(c, currentActor, permission, ctx.clock);
+          for (const required of options.permissions ?? [])
+            assertPermission(current.principal, required);
           scopes.set(c, {
             actor: currentActor,
             context: ctx,
             permission,
-            permissions: new Set([permission]),
+            permissions: new Set([permission, ...(options.permissions ?? [])]),
+            boundaryPrincipal: options.permissions ? current.principal : undefined,
             operations: new Map(),
           });
           try {
             const result = await work(c as AuthorizedErpTransaction);
-            await requireErpTransaction(c);
+            if (scope(c).boundaryPrincipal) {
+              const final = await lockAuthorizedUsers(c, currentActor, undefined, ctx.clock);
+              for (const required of scope(c).permissions)
+                assertPermission(final.principal, required);
+            } else await requireErpTransaction(c);
             if (
               [...scope(c).operations.values()].some((operation) => operation.state !== "complete")
             )
@@ -357,18 +371,16 @@ export async function writeErpAudit(
   )
     throw new ApiError(400, "INVALID_OPERATION", "Phiên bản thao tác không hợp lệ");
   const complete = beginErpAudit(c, input);
-  const [rows] = await c.execute<RowDataPacket[]>(
-    "SELECT actor_identity,target_identity,action,CAST(from_revision AS CHAR) from_revision,CAST(to_revision AS CHAR) to_revision FROM erp_operations WHERE public_id=? AND state=1",
-    [input.operationId],
-  );
+  const rows = await projectionRows(c, "erp_operations", input.operationId);
   const row = rows[0];
   if (
     !row ||
+    String(row.state) !== "1" ||
     row.actor_identity !== input.actorId ||
     row.target_identity !== input.targetId ||
     row.action !== input.action ||
-    row.from_revision !== String(input.fromRevision) ||
-    row.to_revision !== String(input.toRevision)
+    String(row.from_revision) !== String(input.fromRevision) ||
+    String(row.to_revision) !== String(input.toRevision)
   )
     throw new ApiError(409, "OPERATION_AUDIT_CONFLICT", "Nhật ký không khớp thao tác");
   await writeAudit(c, {

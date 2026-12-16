@@ -12,6 +12,8 @@ import { assertContentReady } from "./schema";
 import { legacyMovementScope } from "./ledger-owner";
 import {
   customerExtra,
+  erpCustomerReferences,
+  erpManagedCustomers,
   duplicateKeys,
   validateImportFields,
   type ImportRow,
@@ -828,7 +830,22 @@ export function createContentService(pool: Pool, clock: Clock) {
     id: string,
     input: Partial<CustomerInput>,
     revision: number,
+    managed?: Set<string>,
   ): Promise<CustomerDto> {
+    const erp = managed !== undefined || (await hasErpCustomerColumns(c)),
+      before = erp ? await readRow(c, "customers", id) : null;
+    if (
+      before &&
+      (before.deleted_at !== null ||
+        (managed
+          ? managed.has(String(before.id).toLowerCase())
+          : await erpCustomerReferences(c, id)))
+    )
+      throw new ApiError(
+        409,
+        "ERP_CUSTOMER_MANAGED",
+        "Khách hàng đã liên kết ERP; cần luồng cập nhật có phiên bản và phê duyệt",
+      );
     const sets: string[] = [];
     const values: (string | number | boolean | null | Date)[] = [];
     for (const [key, col] of [
@@ -898,6 +915,16 @@ export function createContentService(pool: Pool, clock: Clock) {
         "SELECT * FROM customers ORDER BY id FOR UPDATE",
       );
       const customers = existing.map(customerDto);
+      const erp = await hasErpCustomerColumns(c);
+      const managed = erp
+        ? await erpManagedCustomers(c, [
+            ...new Set(
+              input.rows
+                .filter((row) => row.action === "update" && row.targetId)
+                .map((row) => row.targetId!),
+            ),
+          ])
+        : undefined;
       const result: ImportResult = {
         rows: [],
         created: 0,
@@ -933,6 +960,13 @@ export function createContentService(pool: Pool, clock: Clock) {
               ]
             : [];
         });
+        if (
+          erp &&
+          row.action === "update" &&
+          row.targetId &&
+          managed?.has(row.targetId.toLowerCase())
+        )
+          errors.push({ field: "targetId", message: "Khách hàng đã liên kết hoặc lưu trữ ERP" });
         const earlier = input.rows
           .slice(0, result.rows.length)
           .find((other) => duplicateKeys(fields, other.fields).length);
@@ -992,7 +1026,7 @@ export function createContentService(pool: Pool, clock: Clock) {
           result.created++;
         } else {
           const target = customers.find((customer) => customer.id === row.targetId)!;
-          const customer = await changeCustomer(c, target.id, fields, row.revision!);
+          const customer = await changeCustomer(c, target.id, fields, row.revision!, managed);
           customerIds.push(customer.id);
           result.updated++;
         }
@@ -1018,6 +1052,24 @@ export function createContentService(pool: Pool, clock: Clock) {
     actor: AuthPrincipal,
   ): Promise<{ id: string }> {
     return authorized(actor, "customer.delete", async (c) => {
+      if ((await hasErpCustomerColumns(c)) && (await erpCustomerReferences(c, id))) {
+        const before = await readRow(c, "customers", id);
+        if (!before) throw notFound();
+        if (String(before.revision) !== String(revision) || before.deleted_at !== null)
+          throw conflict();
+        const [result] = await c.execute<ResultSetHeader>(
+          "UPDATE customers SET active=0,deleted_at=?,deleted_by=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=?",
+          [clock.now(), actor.principal.id, clock.now(), id, revision],
+        );
+        if (result.affectedRows === 0) throw conflict();
+        await writeAudit(c, {
+          actorId: actor.principal.id,
+          action: "customer.archive",
+          targetType: "customer",
+          targetId: id,
+        });
+        return { id };
+      }
       try {
         const [result] = await c.execute<ResultSetHeader>(
           "DELETE FROM customers WHERE id=? AND revision=?",

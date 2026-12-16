@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { RowDataPacket } from "mysql2/promise";
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
 import { writeAudit } from "../../audit/repository";
 import { ApiError } from "../../http/errors";
 import type { BusinessId, EngineContext, Id } from "../contracts";
-import { authorizeErpJob, withErpWrite } from "../transaction";
+import { authorizeErpJob, withErpWrite, requireErpTransaction } from "../transaction";
 import { cellCoordinates } from "./xml-cells";
 import { preflightWorkbook } from "./preflight";
 import { mapWorkbook } from "./mapping";
@@ -77,6 +77,17 @@ const columnName = (n: number): string => {
     result = String.fromCharCode(65 + ((n - 1) % 26)) + result;
   return result;
 };
+export async function previewStagingRetention(c: PoolConnection, now: Date, limit: number) {
+  await requireErpTransaction(c);
+  if (!Number.isSafeInteger(limit) || limit < 0 || limit > 500)
+    throw new Error("Invalid retention limit");
+  if (!limit) return { candidates: 0, limited: false };
+  const [rows] = await c.query<RowDataPacket[]>(
+    "SELECT b.id FROM import_batches b LEFT JOIN erp_jobs j ON j.id=b.job_id WHERE b.state IN (3,4) AND b.legal_hold=0 AND b.incident_closed_at<? AND (j.id IS NULL OR j.legal_hold=0) ORDER BY b.state,b.incident_closed_at,b.id LIMIT ?",
+    [new Date(+now - 30 * 86400000), limit],
+  );
+  return { candidates: rows.length, limited: rows.length === limit };
+}
 function prepare(input: Input) {
   const { manifest, workbook } = input;
   if (!workbook || !(workbook.rawParts instanceof Map) || !Array.isArray(workbook.cells))
@@ -114,6 +125,7 @@ function prepare(input: Input) {
       ...entry,
       source: { ...entry.source },
       businessId: id,
+      ...(entry.kind === "order" ? { hidden: Boolean(entry.hidden) } : {}),
     } as IdentityManifest["rows"][number]);
   }
   const sheetHashes = new Map<string, string>(),
