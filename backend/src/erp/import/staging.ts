@@ -26,6 +26,7 @@ import {
   uuid,
   validateManifest,
 } from "./identity";
+import { publishedDataset, requireAppendOnly } from "./reimport";
 
 type Input = {
   approval: MappingApproval;
@@ -88,8 +89,8 @@ export async function previewStagingRetention(c: PoolConnection, now: Date, limi
   );
   return { candidates: rows.length, limited: rows.length === limit };
 }
-function prepare(input: Input) {
-  const { manifest, workbook } = input;
+function verifiedPreflight(input: Input) {
+  const { workbook } = input;
   if (!workbook || !(workbook.rawParts instanceof Map) || !Array.isArray(workbook.cells))
     throw identityInvalid();
   const preflight = preflightWorkbook(workbook);
@@ -99,13 +100,16 @@ function prepare(input: Input) {
       "IMPORT_PREFLIGHT_FAILED",
       "Preflight chưa đạt; không tạo staging kinh doanh",
     );
-  validateManifest(manifest);
+  return preflight;
+}
+
+function verifiedMapping(input: Input, manifest: IdentityManifest, preflight: Preflight) {
+  const { workbook } = input;
   if (!input.approval) throw identityInvalid();
   const approval = structuredClone(input.approval),
     mapped = mapWorkbook(workbook, approval);
   if (
     !mapped ||
-    mapped.issues.length ||
     ![preflight.sourceSha256, mapped.provenance.sourceSha256, manifest.sourceSha256].every(
       (hash) => hash === workbook.sha256,
     ) ||
@@ -114,6 +118,16 @@ function prepare(input: Input) {
     digest(input.mapped) !== digest(mapped)
   )
     throw identityInvalid();
+  return { approval, mapped };
+}
+
+function prepare(
+  input: Input,
+  manifest: IdentityManifest,
+  preflight: Preflight,
+  { approval, mapped }: ReturnType<typeof verifiedMapping>,
+) {
+  const { workbook } = input;
   const entries = new Map<string, IdentityManifest["rows"][number]>(),
     ids = new Set<string>();
   for (const entry of manifest.rows) {
@@ -237,7 +251,43 @@ export async function stageWorkbook(
   if (!Number.isSafeInteger(target) || target < 200 || target > 500) throw identityInvalid();
   checkCancelled(options.signal);
   const currentActor = structuredClone(actor),
-    { rows, metadata: m } = prepare(input);
+    preflight = verifiedPreflight(input);
+  validateManifest(input.manifest);
+  const manifest = structuredClone(input.manifest);
+  manifest.datasetId = manifest.datasetId.toLowerCase() as BusinessId;
+  const mapping = verifiedMapping(input, manifest, preflight);
+  if (
+    mapping.mapped.issues.length ||
+    new Set(manifest.rows.map(identityKey)).size !== manifest.rows.length ||
+    new Set(manifest.rows.map((row) => row.businessId?.toLowerCase())).size !==
+      manifest.rows.length ||
+    manifest.rows.some((row) => !row.businessId)
+  ) {
+    await withErpWrite(ctx, currentActor, "imports.map", async (c) => {
+      const [[owner]] = await c.execute<RowDataPacket[]>(
+        "SELECT owner_id FROM import_batches WHERE dataset_id=? LIMIT 1 LOCK IN SHARE MODE",
+        [manifest.datasetId],
+      );
+      if (owner && owner.owner_id !== currentActor.principal.id) throw forbidden();
+      if (input.jobId) await authorizeErpJob(c, input.jobId);
+      const prior = await publishedDataset(c, manifest.datasetId);
+      if (
+        prior &&
+        !mapping.mapped.issues.some((issue) => issue.code === "MAPPING_APPROVAL_REQUIRED")
+      )
+        requireAppendOnly(
+          prior,
+          manifest,
+          mapping.mapped.issues.map(({ sheet, cell, tokenOrdinal }) => ({
+            sheet,
+            ...cellCoordinates(cell),
+            tokenOrdinal: tokenOrdinal ?? null,
+          })),
+        );
+    });
+    throw identityInvalid();
+  }
+  const { rows, metadata: m } = prepare(input, manifest, preflight, mapping);
   let first = true,
     resumed = false;
   for (;;) {
@@ -277,6 +327,17 @@ export async function stageWorkbook(
           [m.datasetId, m.sourceSha256],
         );
         const existed = Boolean(batch);
+        if (first && Number(batch?.state) !== 2) {
+          const prior = await publishedDataset(c, manifest.datasetId);
+          if (prior) {
+            requireAppendOnly(prior, manifest);
+            const [[version]] = await c.execute<RowDataPacket[]>(
+              "SELECT id FROM import_batches WHERE dataset_id=? AND source_version=? AND mapping_version=? AND file_sha256<>? LIMIT 1",
+              [m.datasetId, m.sourceVersion, m.mappingVersion, m.sourceSha256],
+            );
+            if (version) throw conflict();
+          }
+        }
         if (!batch) {
           const sql =
             "INSERT INTO import_batches(file_version_id,dataset_id,file_sha256,source_version,importer_version,mapping_version,manifest_sha256,owner_id,job_id,preflight,approval) VALUES(?,?,?,?,?,?,?,?,?,?,?)";
@@ -372,7 +433,7 @@ export async function stageWorkbook(
           for (let start = 0; start < identities.length; start += lookupSize) {
             const ids = identities.slice(start, start + lookupSize),
               lookup =
-                "SELECT business_id,fingerprint,entity_type,evidence FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? AND business_id IN (" +
+                "SELECT business_id,fingerprint,entity_type,evidence,reason FROM legacy_mappings WHERE dataset_id=? AND source_version=? AND mapping_version=? AND business_id IN (" +
                 ids.map(() => "?").join(",") +
                 ") FOR UPDATE",
               params = [m.datasetId, m.sourceVersion, m.mappingVersion, ...ids];
@@ -407,6 +468,7 @@ export async function stageWorkbook(
                   current = JSON.parse(identity.evidence);
                 if (
                   prior.fingerprint !== identity.fingerprint ||
+                  prior.reason !== m.approvalRef ||
                   Number(prior.entity_type) !== identity.kind ||
                   !previous ||
                   Boolean(previous.hidden) !== Boolean(current.hidden)

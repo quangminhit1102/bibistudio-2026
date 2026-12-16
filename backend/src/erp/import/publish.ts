@@ -29,7 +29,8 @@ import type {
   SourceRef,
 } from "./contracts";
 import { digest } from "./identity";
-import { verifyReconcileForPublication } from "./reconcile";
+import { assertIncrementalPublication, verifyReconcileForPublication } from "./reconcile";
+import { publishedDataset } from "./reimport";
 
 type Input = {
   batchId: Id;
@@ -174,6 +175,28 @@ export async function publishBatch(
       for (const permission of saved.permissions) await requireErpPermission(c, permission);
       return { batchId: saved.batchId, dataRevision: saved.dataRevision, replayed: true };
     }
+    if (Number(batch.state) === 2) {
+      const [[published]] = await c.execute<RowDataPacket[]>(
+        "SELECT p.approval,p.data_revision,o.result FROM erp_publications p JOIN erp_operations o ON o.id=p.operation_id WHERE p.batch_id=? AND o.tombstone=0 AND o.result_expires_at>?",
+        [batch.id, now],
+      );
+      const saved = published && readJson<Replay>(published.result);
+      const proof =
+        published &&
+        readJson<Pick<Input, "backupReceiptHash" | "reconcileReceiptHash">>(published.approval);
+      if (
+        !saved ||
+        proof.backupReceiptHash !== frozen.backupReceiptHash ||
+        proof.reconcileReceiptHash !== frozen.reconcileReceiptHash
+      )
+        throw conflict();
+      for (const permission of saved.permissions) await requireErpPermission(c, permission);
+      return {
+        batchId: frozen.batchId,
+        dataRevision: String(published.data_revision) as Id,
+        replayed: true,
+      };
+    }
     if (Number(batch.state) !== 1) throw conflict();
     const [[size]] = await c.execute<RowDataPacket[]>(
       "SELECT COUNT(*) rows_count,COALESCE(SUM(OCTET_LENGTH(payload)),0) bytes,COALESCE(SUM(kind IN(3,4)),0) documents FROM import_rows WHERE batch_id=?",
@@ -189,7 +212,7 @@ export async function publishBatch(
       "SELECT * FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
     );
     if (!control || control.maintenance_job_id !== null) throw conflict();
-    const { reconciliation, existingReportKeys } = await verifyReconcileForPublication(
+    const { reconciliation, existingReportKeys, prior } = await verifyReconcileForPublication(
       c,
       frozen.batchId,
       frozen.reconcileReceiptHash,
@@ -245,7 +268,7 @@ export async function publishBatch(
         children.set(parent, group);
       }
     for (const row of stored) {
-      if (row.kind >= 5) continue;
+      if (row.kind >= 5 || prior?.mappings.has(row.identity)) continue;
       const key = (["customers", "skus", "prices", "orders", "receipts"] as const)[
         Number(row.kind)
       ];
@@ -300,9 +323,33 @@ export async function publishBatch(
       )
     )
       throw conflict();
+    if (prior) {
+      const [linked] = await c.execute<ResultSetHeader>(
+        "UPDATE legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? JOIN erp_publication_entities e ON e.publication_id=? AND e.dataset_id=m.dataset_id AND e.business_id=m.business_id JOIN legacy_mappings old ON old.id=e.mapping_id SET m.customer_id=old.customer_id,m.sales_item_id=old.sales_item_id,m.order_id=old.order_id,m.receipt_id=old.receipt_id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=? AND m.entity_type<5",
+        [batch.id, prior.id, batch.dataset_id, batch.source_version, batch.mapping_version],
+      );
+      if (
+        Number(linked.affectedRows) !==
+        [...prior.mappings.values()].filter((r) => Number(r.kind) < 5).length
+      )
+        throw conflict();
+    }
     const reason = `excel-origin:${batch.file_version_id}; Q7 ending-only; reconcile:${frozen.reconcileReceiptHash}`;
     const customerIds = new Map<string, string>(),
-      skuIds = new Map<string, InternalId>();
+      skuIds = new Map<string, InternalId>(),
+      skuMasters = new Map<string, Pick<MappedSku, "name" | "barcode">>(
+        data.skus.map((sku) => [sku.businessId.toLowerCase(), sku]),
+      );
+    if (prior) {
+      for (const [id, mapping] of prior.mappings) {
+        if (Number(mapping.kind) === 0) customerIds.set(id, mapping.customer_id);
+        if (Number(mapping.kind) === 1) skuIds.set(id, String(mapping.sales_item_id) as InternalId);
+      }
+      for (const { public_id, name, barcode } of await readMany(c, "sales_items", "id", [
+        ...skuIds.values(),
+      ]))
+        skuMasters.set(public_id.toLowerCase(), { name, barcode });
+    }
     const customerBefore = new Map(
         (
           await readMany(
@@ -444,7 +491,7 @@ export async function publishBatch(
     ]) {
       if (!target.count) continue;
       const [linked] = await c.execute<ResultSetHeader>(
-        `UPDATE legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind=? JOIN ${target.table} n ON n.${target.column}=m.business_id SET m.${target.field}=n.id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=?`,
+        `UPDATE legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind=? JOIN ${target.table} n ON n.${target.column}=m.business_id SET m.${target.field}=n.id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=? AND m.${target.field} IS NULL`,
         [batch.id, target.kind, batch.dataset_id, batch.source_version, batch.mapping_version],
       );
       if (Number(linked.affectedRows) !== target.count) throw conflict();
@@ -476,8 +523,8 @@ export async function publishBatch(
     for (const row of existingReportKeys) {
       const key = String(row.raw_identity),
         expected = expectedReportKeys.get(key);
-      if (!expected || String(row.sales_item_id ?? "") !== String(expected.sku ?? ""))
-        throw conflict();
+      if (!expected) continue;
+      if (String(row.sales_item_id ?? "") !== String(expected.sku ?? "")) throw conflict();
       reportKeys.set(key, { id: String(row.id) as InternalId, sku: expected.sku });
     }
     const missingReportKeys = [...expectedReportKeys].filter(([key]) => !reportKeys.has(key));
@@ -643,9 +690,7 @@ export async function publishBatch(
               : null
             : requireSku(line.salesItemId),
           quantity = parseDecimal(line.qty, QUANTITY_PRICE),
-          master = line.salesItemId
-            ? data.skus.find((s) => s.businessId === line.salesItemId)
-            : undefined;
+          master = line.salesItemId ? skuMasters.get(line.salesItemId.toLowerCase()) : undefined;
         const common = {
           public_id: line.businessId,
           [sale ? "order_version_id" : "version_id"]: version,
@@ -776,7 +821,7 @@ export async function publishBatch(
     }
     if (data.prices.length) {
       const [linked] = await c.execute<ResultSetHeader>(
-        "UPDATE legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind=2 JOIN customers c ON c.id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.customerId'))) JOIN sales_items s ON s.public_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.salesItemId'))) SET m.customer_id=c.id,m.sales_item_id=s.id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=?",
+        "UPDATE legacy_mappings m JOIN import_rows r ON r.business_identity=m.business_id AND r.batch_id=? AND r.kind=2 JOIN customers c ON c.id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.customerId'))) JOIN sales_items s ON s.public_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.salesItemId'))) SET m.customer_id=c.id,m.sales_item_id=s.id WHERE m.dataset_id=? AND m.source_version=? AND m.mapping_version=? AND m.customer_id IS NULL AND m.sales_item_id IS NULL",
         [batch.id, batch.dataset_id, batch.source_version, batch.mapping_version],
       );
       if (Number(linked.affectedRows) !== data.prices.length) throw conflict();
@@ -815,6 +860,9 @@ export async function publishBatch(
       "UPDATE erp_aggregate_control SET data_revision=?,publication_id=? WHERE id=1",
       [dataRevision, publication],
     );
+    const head = await publishedDataset(c, batch.dataset_id);
+    if (head?.id !== String(publication)) throw conflict();
+    if (prior) await assertIncrementalPublication(c, frozen.batchId);
     await writeErpAudit(c, { ...identity, actorId, operationId, fromRevision: 0, toRevision: 1 });
     return { batchId: frozen.batchId, dataRevision, replayed: false };
   };

@@ -46,7 +46,17 @@ cleanup --dry-run
 - `approval.json` mode0600 có schema bên dưới. Actor phải trùng phiên hiện hành; batch, source SHA, mapping, cả hai hash và hạn phải khớp trước khi gọi publisher. Hạn operator approval là **hạn admission của lệnh**, không thay thế hạn backup tại commit. Không có dịch vụ ký approval mới.
 - Batch cần được staging bằng workflow nhập riêng đã được duyệt trước; CLI này không có lệnh staging hoặc sửa giá. Chủ workbook phải sửa các giá mặc định thiếu/sai thành giá trị dương trước khi staging; không tự bù giá. Mapping theo dòng đầu/cuối/token phải giữ nguyên manifest/source version: KH từ dòng2, SP từ dòng2, header giá theo cột, LS theo dòng/token, NK từ dòng4. Khi tên trùng, địa chỉ/VAT lấy từ dòng khách hàng khớp đầu tiên; giá lấy từ header giá khớp cuối cùng. Không đổi ID theo vị trí sau khi restage; thay đổi raw evidence cần duyệt lại.
 - `rebuild` dựng và kiểm tra **candidate không activate**; không chuyển aggregate generation đang live.
-- Publish có giới hạn all-or-nothing hiện hành:25.000 staged rows,16MiB JSON,1.000 documents. Retry giữ nguyên key/payload và được kiểm tra quyền lại; không xóa replay key/tombstone.
+- Publish có giới hạn all-or-nothing hiện hành: 25.000 staged rows, 16 MiB JSON, 1.000 chứng từ trong toàn bộ tệp. Retry giữ nguyên key/payload và được kiểm tra quyền lại; không xóa replay key/tombstone.
+
+### Nhập lại workbook trong giai đoạn chạy song song
+
+Ngay từ lần nhập đầu, hai mã khách chỉ khác chữ hoa/thường (ví dụ `C1` và `c1`) sẽ chặn cả lô với lỗi `CUSTOMER_CODE_DUPLICATE`. Kiểm tra lại bảng liên kết; không gộp hai khách hoặc đổi mã đã công bố để xử lý lỗi.
+
+1. Tiếp tục ghi nghiệp vụ trong Excel. Mỗi lần nhập, chọn **nguyên workbook** `.xlsm`/`.xlsx` mới nhất, gồm các sheet nghiệp vụ và báo cáo/tồn kho đã lưu kết quả tính. Không tách từng sheet hoặc chỉ gửi các dòng mới. Excel vẫn là nguồn chuẩn; chưa bật ghi ERP công khai.
+2. Chạy preflight, rồi dùng workflow staging đã duyệt với cùng `datasetId`. Tệp khác SHA cần phiên bản nguồn mới; giữ nguyên ID nghiệp vụ của khách hàng, SKU, đơn, phiếu và các dòng đã công bố, kể cả khi vị trí dòng đổi. Tệp cùng SHA và cùng bằng chứng staging trả về lô cũ, không thêm dòng.
+3. Nếu gặp `ERP_REIMPORT_REVIEW_REQUIRED`, dừng cả lô. Danh sách rà soát chỉ có nhóm lỗi và tọa độ nguồn: đã sửa, bị thiếu, bị ẩn, được bỏ ẩn hoặc không xác định được ID duy nhất. Dòng thiếu trỏ về workbook đã công bố; các nhóm còn lại trỏ về tệp đang nhập. Không có tên khách, mã hàng, số tiền hoặc UUID trong danh sách này. Sửa dữ liệu/mapping ở nguồn rồi chạy lại; nếu thay đổi là có chủ đích, chuyển người có thẩm quyền xử lý, không đổi UUID để lách kiểm tra.
+4. Chạy `reconcile` theo manifest của tệp mới. Đối chiếu toàn bộ tệp mới với số Excel đã lưu trong chính tệp đó, không cộng các tổng của hai phiên bản. Khi đối soát đạt, tạo backup có kiểm chứng và approval mới rồi chạy `publish`. Chỉ bản ghi mới tạo dữ liệu nghiệp vụ; bản ghi giữ nguyên được dùng lại và giữ UUID cũ. Lỗi ở bất kỳ bước kiểm tra trong giao dịch công bố nào sẽ hủy toàn bộ giao dịch, không công bố từng phần.
+5. Gửi lại cùng tệp đã công bố không nhân bản dữ liệu. Ưu tiên dùng lại đúng operation key và bằng chứng công bố còn hiệu lực; việc hết hạn hoặc mất quyền không cho phép thực hiện lại thao tác.
 
 ```json
 {

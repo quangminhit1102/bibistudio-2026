@@ -12,6 +12,8 @@ import { formatDecimal, parseDecimal, SUBTOTAL } from "./decimal";
 import { withErpWrite } from "./transaction";
 import { previewOperationRetention } from "./operations";
 import { previewStagingRetention } from "./import/staging";
+import { REIMPORT_REVIEW } from "./import/reimport";
+import { ApiError } from "../http/errors";
 import { indexWorkbook, preflightWorkbook, SOURCE_SHEETS } from "./import/preflight";
 import { readWorkbook } from "./import/workbook";
 import { reconcileBatch } from "./import/reconcile";
@@ -372,9 +374,12 @@ async function executeCommand(
         }
       }
     }
-  } catch {
+  } catch (error) {
     exitCode = 1;
-    receipt = { ok: false, error: { code: "ERP_OPERATOR_REJECTED" } };
+    receipt =
+      error instanceof ApiError && error.code === REIMPORT_REVIEW
+        ? { ok: false, error: { code: error.code, review: error.details } }
+        : { ok: false, error: { code: "ERP_OPERATOR_REJECTED" } };
   }
   try {
     return { exitCode, receiptPath: await writeReceipt(reservation, receipt) };
