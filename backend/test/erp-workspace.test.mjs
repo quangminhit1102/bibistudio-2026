@@ -23,6 +23,12 @@ test("workspace preserves independent SKUs, prices, audit and stale generations"
     withErpRead(f, actor, f.config.jwtSecret, (c) => workspace(c, page, {}));
   const { items } = await read("items");
   assert.equal(items.length, 2);
+  for (const page of ["items", "prices"]) {
+    const found = await withErpRead(f, f.actor, f.config.jwtSecret, (c) =>
+      workspace(c, page, { q: "SO  TAY" }),
+    );
+    assert.ok(found.items.some((item) => item.name === "Sổ tay"));
+  }
   const sku = items.find((i) => i.barcode === "BT28");
   assert.equal(sku.defaultPrice, "19.0000");
   const { customers } = await read("customers");

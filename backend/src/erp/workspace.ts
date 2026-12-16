@@ -5,7 +5,7 @@ import type { AuthPrincipal } from "../auth/service";
 import { validate } from "../http/validation";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, filterDigest, staleRead } from "./read/context";
-import { setPrice } from "./pricing";
+import { normalizeSearchName, setPrice } from "./pricing";
 import {
   withErpWrite,
   requireErpTransaction,
@@ -55,8 +55,8 @@ WHERE code_provenance='excel_import' AND CONCAT_WS(' ',code,name${matrix ? "" : 
       ? []
       : await rows(
           `SELECT public_id id,code,name,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,active,archived_at archived,deleted_at deleted,CAST(revision AS CHAR) revision FROM sales_items
-WHERE CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")} ORDER BY name_search,id LIMIT 51 OFFSET ${row}`,
-          [pattern(q)],
+WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")} ORDER BY name_search,id LIMIT 51 OFFSET ${row}`,
+          [pattern(q), pattern(normalizeSearchName(q))],
         );
   const result = {
     moreCustomers: customers.length > customerLimit,
