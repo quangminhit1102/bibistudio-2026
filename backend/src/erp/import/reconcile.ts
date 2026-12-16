@@ -1171,8 +1171,17 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       publication.original_receipt,
       digest(approval),
     ]);
+    if (!asPrior && String(publication.data_revision) !== l.revision) {
+      const [changes] = await c.execute<RowDataPacket[]>(
+        `SELECT COUNT(DISTINCT data_revision) n FROM erp_operations
+         WHERE data_revision>? AND data_revision<=? AND state=1
+           AND action IN ('pricing.customer','pricing.default')`,
+        [publication.data_revision, l.revision],
+      );
+      if (BigInt(changes[0].n) !== BigInt(l.revision) - BigInt(publication.data_revision))
+        pending.add("PUBLICATION_REVISION");
+    }
     if (
-      (!asPrior && String(publication.data_revision) !== l.revision) ||
       publication.mapping_version !== l.batch.mapping_version ||
       publication.source_sha256 !== l.batch.file_sha256
     )

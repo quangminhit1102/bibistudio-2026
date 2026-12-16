@@ -162,6 +162,12 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
       reason: "Reviewed change",
     });
   }
+  const current = () =>
+    reconcileBatch(f, f.actor, { batchId: first.batch.batchId, manifest: a.manifest });
+  assert.equal((await current()).ok, true);
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
+  assert.ok((await current()).pending.includes("PUBLICATION_REVISION"));
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision-1 WHERE id=1");
   const second = await publish(b);
   assert.equal(
     await f.scalar("SELECT default_price FROM sales_items WHERE public_id=?", [pair.itemId]),
