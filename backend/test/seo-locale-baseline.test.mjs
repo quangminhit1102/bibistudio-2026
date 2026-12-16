@@ -92,6 +92,8 @@ before(async (t) => {
     ...baseline.site.messages,
     "blog.inVietnamese": "Bằng tiếng Việt",
     "header.comingSoon": "Sắp ra mắt",
+    "discovery.label": "Khám phá Việt Nam",
+    "discovery.open": "Khám phá Việt Nam, mở trong tab mới",
   };
   assert.deepEqual(
     legacy,
@@ -99,7 +101,7 @@ before(async (t) => {
       ...baseline.site,
       messages: expectedMessages,
     },
-    "Current built VI SEO snapshot changed beyond the blog and header fallback labels",
+    "Current built VI SEO snapshot changed beyond the blog, header and discovery labels",
   );
   assert.deepEqual(localeVariants.vi.staticPages, baseline.site.staticPages);
   assert.deepEqual(localeVariants.vi.notFound, baseline.site.notFound);

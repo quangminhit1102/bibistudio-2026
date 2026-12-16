@@ -155,7 +155,7 @@ export function collectRows({ vi, en, catalogue, site, seed, english, translatio
           /^(?:name|shortName|tagline|url|defaultLocale|admin\/title|i18n\/autoDetect\/fallbackLocale)$/.test(
             path,
           ) ||
-          /(?:^|\/)(?:href|url|logo|query|phone|phoneDisplay|phoneInternational|email|id|label|display|titleSuffix)$/.test(
+          /(?:^|\/)(?:href|url|logo|icon|query|phone|phoneDisplay|phoneInternational|email|id|label|display|titleSuffix)$/.test(
             path,
           );
         add(

@@ -1,6 +1,6 @@
 # VI | EN translation review — Minh
 
-Source base SHA: `ab5b44d4f272fe15475136e115ee7f55ce88cf7d`. 1037 rows. **Informational — not a merge gate.**
+Source base SHA: `fef0dba4c2da287e2513c28d7707cd6a9b7ec0ac`. 1041 rows. **Informational — not a merge gate.**
 
 Minh delegated merge authority on 2026-12-03 21:32: “tôi cho bạn toàn quyền, tới khi deploy thì hay hỏi tôi”. This table is informational and does not gate merge. Delegation is not a claim of copy review or production approval; ask Minh before deploying.
 
@@ -844,6 +844,8 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/locales/en.json | contactPage.map.eyebrow | Bản đồ | Map | translated (unreviewed) |
 | site/locales/en.json | contactPage.map.heading | Ghé BiBi ở Đường sách. | Visit BiBi on Book Street. | translated (unreviewed) |
 | site/locales/en.json | contactPage.map.title | Bản đồ {name}, {address} | Map of {name}, {address} | translated (unreviewed) |
+| site/locales/en.json | discovery.label | Khám phá Việt Nam | Vietnam discovery | translated (unreviewed) |
+| site/locales/en.json | discovery.open | Khám phá Việt Nam, mở trong tab mới | Discover Vietnam, opens in a new tab | translated (unreviewed) |
 | site/locales/en.json | error.retry | Try again | Try again | same-as-vi (verify shared name/text) |
 | site/locales/en.json | error.text | Something went wrong on our end. You can try refreshing or head back home. | Something went wrong on our end. Try refreshing the page or heading back home. | translated (unreviewed) |
 | site/locales/en.json | error.title | This page didn't load | This page didn't load | same-as-vi (verify shared name/text) |
@@ -1026,6 +1028,8 @@ The receipt binds every input and both output digests. Source base SHA records H
 | site/site.config.ts | contact/social/zalo/id | zalo | zalo | shared-literal |
 | site/site.config.ts | contact/social/zalo/label | Zalo | Zalo | shared-literal |
 | site/site.config.ts | defaultLocale | vi | vi | shared-literal |
+| site/site.config.ts | discovery/href | https://vietnam-discovery.vhplastic.com/ | https://vietnam-discovery.vhplastic.com/ | shared-literal |
+| site/site.config.ts | discovery/icon | /vietnam-discovery.svg | /vietnam-discovery.svg | shared-literal |
 | site/site.config.ts | fonts/0/href | https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap | https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap | shared-literal |
 | site/site.config.ts | i18n/autoDetect/fallbackLocale | en | en | shared-literal |
 | site/site.config.ts | locales/0 | vi | vi | shared-literal |
