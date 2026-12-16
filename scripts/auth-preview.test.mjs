@@ -32,7 +32,12 @@ test("auth release preview uses supplied private runtime env and closes pools/de
     "content-migrations",
   ])
     await cp(join(root, "backend", name), join(directory, "backend", name), { recursive: true });
-  for (const name of ["package.json", "package-lock.json", "analytics-catalogue.json"])
+  for (const name of [
+    "package.json",
+    "package-lock.json",
+    "analytics-catalogue.json",
+    "content-capability.json",
+  ])
     await cp(join(root, "backend", name), join(directory, "backend", name));
   let unexpected;
   try {

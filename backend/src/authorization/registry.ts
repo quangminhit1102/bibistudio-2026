@@ -3,6 +3,17 @@ const resources: Record<
   string,
   { label: string; actions: string[]; actionLabels?: Record<string, string> }
 > = {
+  sales_items: { label: "SKU kinh doanh", actions: ["view", "import"] },
+  customers: { label: "khách hàng ERP", actions: ["view", "import"] },
+  pricing: { label: "giá bán ERP", actions: ["view", "update"] },
+  sales: {
+    label: "phiếu bán ERP",
+    actions: ["view", "confirm", "edit", "hide", "unhide", "void", "history"],
+  },
+  stock: { label: "kho ERP", actions: ["view", "confirm", "void", "adjust", "override"] },
+  reports: { label: "báo cáo ERP", actions: ["view"] },
+  imports: { label: "dữ liệu ERP", actions: ["preview", "map", "commit", "reconcile"] },
+  catalogue_erp: { label: "liên kết catalogue ERP", actions: ["read"] },
   customer_access: {
     label: "khách truy cập",
     actions: ["view", "delete", "manage_exclusions"],
@@ -55,6 +66,20 @@ const resources: Record<
   components: { label: "thành phần giao diện", actions: ["view"] },
 };
 const actions: Record<string, string> = {
+  confirm: "Xác nhận",
+  edit: "Chỉnh sửa",
+  hide: "Ẩn",
+  unhide: "Hiện lại",
+  void: "Hủy",
+  history: "Xem lịch sử",
+  adjust: "Điều chỉnh",
+  override: "Cho phép vượt tồn",
+  import: "Nhập",
+  preview: "Xem trước",
+  map: "Ánh xạ",
+  commit: "Công bố",
+  reconcile: "Đối soát",
+  read: "Đọc",
   manage_exclusions: "Quản lý loại trừ IP",
   view: "Xem",
   create: "Tạo",

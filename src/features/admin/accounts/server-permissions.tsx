@@ -4,6 +4,7 @@ import type { PermissionDto, RoleDto } from "../../../../backend/src/http/contra
 import { useAdmin } from "../services/context";
 import { useAccountApi } from "./server-hooks";
 import { canCode } from "./permissions";
+import { moduleEnabled } from "../modules";
 import {
   Button,
   Card,
@@ -16,6 +17,14 @@ import {
 } from "../shared/ui/primitives";
 import { UnsavedDialog } from "../shared/forms/preference-form";
 const resourceNames: Record<string, string> = {
+  sales_items: "SKU kinh doanh",
+  customers: "Khách hàng ERP",
+  pricing: "Giá bán ERP",
+  sales: "Phiếu bán ERP",
+  stock: "Kho ERP",
+  reports: "Báo cáo ERP",
+  imports: "Nhập dữ liệu ERP",
+  catalogue_erp: "Đọc liên kết catalogue ERP",
   account: "Tài khoản",
   role: "Vai trò",
   permission: "Phân quyền",
@@ -32,6 +41,16 @@ const resourceNames: Record<string, string> = {
   settings: "Cài đặt",
   components: "Thành phần giao diện",
 };
+const erpPermissionResources = new Set([
+  "sales_items",
+  "customers",
+  "pricing",
+  "sales",
+  "stock",
+  "reports",
+  "imports",
+  "catalogue_erp",
+]);
 
 function PermissionEditor({
   role,
@@ -71,6 +90,7 @@ function PermissionEditor({
   const groups = new Map<string, PermissionDto[]>();
   for (const permission of permissions) {
     const key = permission.code.split(".")[0];
+    if (!moduleEnabled("erp") && erpPermissionResources.has(key)) continue;
     groups.set(key, [...(groups.get(key) ?? []), permission]);
   }
   return (

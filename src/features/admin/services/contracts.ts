@@ -121,8 +121,37 @@ export interface Publisher extends NamedRecord {
   email?: string;
 }
 export type Action =
-  "view" | "create" | "update" | "design" | "publish" | "delete" | "export" | "settings";
+  | "view"
+  | "create"
+  | "update"
+  | "design"
+  | "publish"
+  | "delete"
+  | "export"
+  | "settings"
+  | "confirm"
+  | "edit"
+  | "hide"
+  | "unhide"
+  | "void"
+  | "history"
+  | "adjust"
+  | "override"
+  | "import"
+  | "preview"
+  | "map"
+  | "commit"
+  | "reconcile"
+  | "read";
 export type Resource =
+  | "sales_items"
+  | "erp_customers"
+  | "pricing"
+  | "erp_sales"
+  | "stock"
+  | "reports"
+  | "imports"
+  | "catalogue_erp"
   | "dashboard"
   | "analytics"
   | "products"

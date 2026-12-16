@@ -20,7 +20,7 @@ const { prepareProfileLifecycle } = require("./profile-lifecycle.cjs");
 const { prepareVisitorLifecycle } = require("./visitor-lifecycle.cjs");
 const { prepareVisitorContext } = require("./visitor-context-lifecycle.cjs");
 const { prepareVisitorControls } = require("./visitor-controls-lifecycle.cjs");
-const { prepareContent } = require("./content-lifecycle.cjs");
+const { prepareContent, readRollbackFloor } = require("./content-lifecycle.cjs");
 const {
   validateRelayConfiguration,
   installRelayRouting,
@@ -638,6 +638,13 @@ async function assertStorage(config, expandedBytes, { availableBytes } = {}) {
 async function pruneReleases(config, { activeId }) {
   const base = path.join(config.root, "releases");
   const keep = new Set([activeId, "baseline"]);
+  const floor = await readRollbackFloor(config);
+  if (floor) {
+    const directory = await fs.lstat(path.join(config.root, "releases", floor.releaseId));
+    if (!directory.isDirectory() || directory.isSymbolicLink())
+      throw new Error("Invalid retained R0 rollback floor");
+    keep.add(floor.releaseId);
+  }
   try {
     keep.add((await fs.readFile(path.join(config.root, "previous"), "utf8")).trim());
   } catch (e) {

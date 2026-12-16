@@ -29,6 +29,13 @@ export async function validateEnglishBundleAsset(backend, content) {
   if (data !== undefined) return validateEnglishContentAsset(data);
 }
 
+export async function validateContentBundleAssets(backend, content) {
+  await contentMetadata.verifyContentAssets(backend, content);
+  await validateEnglishBundleAsset(backend, content);
+  await stat(join(backend, "dist/content/cli.js"));
+  if (content.compatibleMax === 9) await stat(join(backend, "dist/content/backup-proof.js"));
+}
+
 export async function validateBundle(dir) {
   for (const name of [
     "manifest.json",
@@ -77,9 +84,7 @@ export async function validateBundle(dir) {
     await stat(join(dir, "backend/dist/visitors/controls-cli.js"));
   }
   if (manifest.content) {
-    await contentMetadata.verifyContentAssets(join(dir, "backend"), manifest.content);
-    await validateEnglishBundleAsset(join(dir, "backend"), manifest.content);
-    await stat(join(dir, "backend/dist/content/cli.js"));
+    await validateContentBundleAssets(join(dir, "backend"), manifest.content);
   }
   async function scan(path) {
     for (const entry of await readdir(path, { withFileTypes: true })) {
@@ -101,7 +106,9 @@ export async function buildRelease({
   sourceSha,
   ciRunId = null,
   outputDir = join(root, ".releases"),
+  contentProfile = "r0",
 } = {}) {
+  const capability = contentMetadata.contentCapability(contentProfile);
   sourceSha ??= execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   await writeAnalyticsCatalogue(root);
   await writeContentSeed(root);
@@ -116,7 +123,7 @@ export async function buildRelease({
     await visitorMetadata.createVisitorMetadata(join(root, "backend")),
     await contextMetadata.createVisitorContextMetadata(join(root, "backend")),
     await controlsMetadata.createVisitorControlsMetadata(join(root, "backend")),
-    await contentMetadata.createContentMetadata(join(root, "backend")),
+    await contentMetadata.createContentMetadata(join(root, "backend"), capability),
   );
   const base = resolve(outputDir);
   const bundleDir = join(base, manifest.releaseId);
@@ -154,6 +161,7 @@ export async function buildRelease({
     "backend/tsconfig.build.json",
   ]);
   await mkdir(join(bundleDir, "backend"), { recursive: true });
+  await writeContentProfile(join(bundleDir, "backend"), contentProfile);
   await writeSeoSite({ outputFile: join(bundleDir, "backend/seo-site.json") });
   await cp(join(root, "dist-cpanel"), join(bundleDir, "frontend"), { recursive: true });
   await validateResponsiveAssets(join(bundleDir, "frontend"));
@@ -240,11 +248,32 @@ export async function buildRelease({
   );
   return { archive, checksumFile, manifest, bundleDir };
 }
+export async function writeContentProfile(backend, profile) {
+  await writeFile(
+    join(backend, "content-capability.json"),
+    JSON.stringify(contentMetadata.contentCapability(profile), null, 2) + "\n",
+  );
+}
+
+export function contentProfileFromArgs(args) {
+  let profile = "r0";
+  let selected = false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--preview") continue;
+    if (args[i] !== "--content-profile" || selected) throw new Error("Invalid build arguments");
+    profile = args[++i];
+    contentMetadata.contentCapability(profile);
+    selected = true;
+  }
+  return profile;
+}
+
 if (isMain(import.meta.url)) {
   try {
     const bundle = await buildRelease({
       sourceSha: process.env.GITHUB_SHA,
       ciRunId: process.env.GITHUB_RUN_ID ?? null,
+      contentProfile: contentProfileFromArgs(process.argv.slice(2)),
     });
     if (process.argv.includes("--preview")) {
       const { previewRelease } = await import("./preview.mjs");

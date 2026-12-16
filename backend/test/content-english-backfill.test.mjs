@@ -459,7 +459,9 @@ test("read-only preview works before migration 006 and agrees with the post-migr
     "ALTER TABLE posts DROP COLUMN title_en,DROP COLUMN excerpt_en,DROP COLUMN content_en,DROP COLUMN seo_title_en,DROP COLUMN seo_description_en",
   );
   await f.pool.query("ALTER TABLE content_categories DROP COLUMN name_en");
-  await f.pool.query("DELETE FROM content_schema_migrations WHERE version=6");
+  await f.pool.query("DROP TABLE hero_slides");
+  await f.pool.query("DROP TABLE page_blocks");
+  await f.pool.query("DELETE FROM content_schema_migrations WHERE version>=6");
   await seedContent(f.pool, original);
   const { previewEnglishContent, seedContentWithReport } = await import("../dist/content/seed.js");
   const before = await snapshot(f.pool);
@@ -570,17 +572,18 @@ test("a concurrent English editor is serialized and preserved; the fill advances
     [slug],
   );
   const [[{ thread }]] = await editor.query("SELECT CONNECTION_ID() AS thread");
+  const [[{ version }]] = await f.pool.query("SELECT VERSION() AS version");
+  const waiting = String(version).includes("MariaDB")
+    ? "SELECT COUNT(*) n FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX t ON t.trx_id=w.blocking_trx_id WHERE t.trx_mysql_thread_id=?"
+    : "SELECT COUNT(*) n FROM performance_schema.data_lock_waits w JOIN performance_schema.threads t ON t.THREAD_ID=w.BLOCKING_THREAD_ID WHERE t.PROCESSLIST_ID=?";
   const fill = Promise.allSettled([seedContentWithReport(f.pool, original, english)]);
   let blocked = false;
   try {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
       await delay(250);
-      const [[{ n }]] = await f.pool.query(
-        "SELECT COUNT(*) n FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX t ON t.trx_id=w.blocking_trx_id WHERE t.trx_mysql_thread_id=?",
-        [thread],
-      );
-      if (n) {
+      const [[{ n }]] = await f.pool.query(waiting, [thread]);
+      if (String(n) !== "0") {
         blocked = true;
         break;
       }
@@ -617,7 +620,7 @@ test("real prepareContent invokes the shipped CLI and logs the committed product
   await cp(resolve("backend/content-migrations"), join(backend, "content-migrations"), {
     recursive: true,
   });
-  for (const name of ["content-seed.json", "content-translations.en.json"])
+  for (const name of ["content-seed.json", "content-translations.en.json", "content-capability.json"])
     await cp(resolve("backend", name), join(backend, name));
   await symlink(resolve("backend/node_modules"), join(backend, "node_modules"), "dir");
   const file = join(dir, "private/config.env");

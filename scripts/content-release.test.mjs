@@ -15,6 +15,271 @@ import context from "../ops/visitor-context-metadata.cjs";
 import controls from "../ops/visitor-controls-metadata.cjs";
 import deploy from "../ops/deploy.cjs";
 import seo from "../ops/seo-routing.cjs";
+import receiver from "../ops/receiver.cjs";
+import * as tar from "tar";
+import { prepareCountryDataset } from "./prepare-geoip.mjs";
+
+test("receiver stages both frozen009 profiles and rejects missing backup code or rehashed009", async (t) => {
+  await prepareCountryDataset();
+  const f = await nineFileFixture(t);
+  const backend = join(f.dir, "backend");
+  for (const name of [
+    "access-log-migrations",
+    "profile-migrations",
+    "visitor-migrations",
+    "visitor-context-migrations",
+    "visitor-controls-migrations",
+    "relay",
+    "geoip",
+  ])
+    await cp(join("backend", name), join(backend, name), { recursive: true });
+  for (const name of [
+    "server.js",
+    "access-logs/cli.js",
+    "access-logs/probe-cli.js",
+    "visitors/cli.js",
+    "visitors/context-cli.js",
+    "visitors/controls-cli.js",
+    "content/cli.js",
+    "content/backup-proof.js",
+  ]) {
+    await mkdir(join(backend, "dist", name, ".."), { recursive: true });
+    await writeFile(join(backend, "dist", name), "// compiled fixture");
+  }
+  for (const name of ["package.json", "package-lock.json"])
+    await writeFile(join(backend, name), "{}");
+  await cp("backend/dist/profile", join(backend, "dist/profile"), { recursive: true });
+  await writeFile(
+    join(backend, "profile-runtime.json"),
+    JSON.stringify(await profiles.createProfileRuntimeMetadata(backend)),
+  );
+  await mkdir(join(f.dir, "frontend/assets"), { recursive: true });
+  await writeFile(join(f.dir, "frontend/index.html"), "<html></html>");
+  const parts = await Promise.all([
+    database.createDatabaseMetadata(resolve("backend")),
+    accessLogs.createAccessLogMetadata(backend),
+    profiles.createProfileMetadata(backend),
+    visitors.createVisitorMetadata(backend),
+    context.createVisitorContextMetadata(backend),
+    controls.createVisitorControlsMetadata(backend),
+  ]);
+  const { writeContentProfile } = await import("./build.mjs");
+  for (const [index, profile] of ["r0", "erp9"].entries()) {
+    await writeContentProfile(backend, profile);
+    const manifest = release.makeManifest(
+      "e".repeat(40),
+      String(index + 1),
+      ...parts,
+      await metadata.createContentMetadata(backend),
+    );
+    await writeFile(join(f.dir, "manifest.json"), JSON.stringify(manifest));
+    await writeFile(join(f.dir, "frontend/version.json"), JSON.stringify(manifest));
+    const root = await mkdtemp(join(tmpdir(), "receiver-nine-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const file = join(root, "release.tgz");
+    const pack = async () => {
+      await tar.c({ cwd: f.dir, file, gzip: true }, ["manifest.json", "frontend", "backend"]);
+      return createHash("sha256")
+        .update(await readFile(file))
+        .digest("hex");
+    };
+    await receiver.acceptArchive(
+      { root, site: join(f.dir, "frontend"), maxManagedBytes: 2e9 },
+      manifest.releaseId,
+      await pack(),
+      file,
+    );
+    await rm(join(root, "releases", manifest.releaseId), { recursive: true });
+    await rm(join(backend, "dist/content/backup-proof.js"));
+    await assert.rejects(
+      receiver.acceptArchive(
+        { root, site: join(f.dir, "frontend"), maxManagedBytes: 2e9 },
+        manifest.releaseId,
+        await pack(),
+        file,
+      ),
+    );
+    await writeFile(join(backend, "dist/content/backup-proof.js"), "// compiled fixture");
+    const ninth = join(backend, "content-migrations/009_erp_foundation.sql");
+    const bytes = await readFile(ninth);
+    await writeFile(ninth, Buffer.concat([bytes, Buffer.from("\n")]));
+    manifest.content.migrationChecksums["009_erp_foundation.sql"] = createHash("sha256")
+      .update(await readFile(ninth))
+      .digest("hex");
+    await writeFile(join(f.dir, "manifest.json"), JSON.stringify(manifest));
+    await assert.rejects(
+      receiver.acceptArchive(
+        { root, site: join(f.dir, "frontend"), maxManagedBytes: 2e9 },
+        manifest.releaseId,
+        await pack(),
+        file,
+      ),
+      /Frozen/,
+    );
+    await writeFile(ninth, bytes);
+  }
+});
+
+test("content profiles retain schema8 host metadata and reject premature ERP artifacts", async (t) => {
+  const { buildRelease, contentProfileFromArgs, writeContentProfile } = await import("./build.mjs");
+  assert.equal(contentProfileFromArgs([]), "r0");
+  assert.equal(contentProfileFromArgs(["--content-profile", "erp9"]), "erp9");
+  for (const args of [
+    ["--content-profile"],
+    ["--content-profile", "unknown"],
+    ["--content-profile", "r0", "--content-profile", "erp9"],
+  ])
+    assert.throws(() => contentProfileFromArgs(args));
+  await assert.rejects(buildRelease({ contentProfile: "unknown" }));
+  const f = await capabilityFixture(t);
+  const original = await readFile("backend/content-capability.json", "utf8");
+  await writeContentProfile(join(f.dir, "backend"), "r0");
+  assert.deepEqual(
+    JSON.parse(await readFile(join(f.dir, "backend/content-capability.json"), "utf8")),
+    { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: false },
+  );
+  await assert.rejects(metadata.createContentMetadata(join(f.dir, "backend")), /009|capability/);
+  await rm(join(f.dir, "backend/content-capability.json"));
+  const actual = await metadata.createContentMetadata(join(f.dir, "backend"));
+  assert.equal(actual.compatibleMax, 8);
+  assert.equal(Object.keys(actual.migrationChecksums).length, 8);
+  await metadata.verifyContentAssets(join(f.dir, "backend"), actual);
+  await writeContentProfile(join(f.dir, "backend"), "erp9");
+  await assert.rejects(metadata.createContentMetadata(join(f.dir, "backend")));
+  await assert.rejects(metadata.verifyContentAssets(join(f.dir, "backend"), actual));
+  await writeFile(
+    join(f.dir, "backend/content-capability.json"),
+    JSON.stringify({
+      requiredMin: 8,
+      compatibleMax: 9,
+      migrateTarget: 8,
+      erpWrites: true,
+    }),
+  );
+  await assert.rejects(metadata.verifyContentAssets(join(f.dir, "backend"), actual));
+  assert.equal(await readFile("backend/content-capability.json", "utf8"), original);
+});
+
+test("pinned nine-file metadata validates exact profiles and compares only the installed prefix", () => {
+  const names = [
+    "001_content.sql",
+    "002_content_v9.sql",
+    "003_content_catalogue.sql",
+    "004_customers_inventory.sql",
+    "005_product_seo_en.sql",
+    "006_blog_en.sql",
+    "007_homepage_hero.sql",
+    "008_hero_design.sql",
+    "009_erp_foundation.sql",
+  ];
+  const hashes = Object.fromEntries(names.map((name, i) => [name, String(i + 1).repeat(64)]));
+  hashes[names[8]] = metadata.ERP_009_SHA256;
+  const content = { requiredMin: 8, compatibleMax: 9, migrationChecksums: hashes };
+  const eight = Object.fromEntries(Object.entries(hashes).slice(0, 8));
+  assert.doesNotThrow(() => metadata.validateContentMetadata(content));
+  assert.doesNotThrow(() =>
+    metadata.checkContentCompatibility(content, {
+      version: 8,
+      installedVersion: 8,
+      state: "complete",
+      migrationChecksums: eight,
+    }),
+  );
+  assert.doesNotThrow(() =>
+    metadata.checkContentCompatibility(content, {
+      version: 9,
+      installedVersion: 9,
+      state: "complete",
+      migrationChecksums: hashes,
+    }),
+  );
+  for (const status of [
+    { version: 10, state: "complete", migrationChecksums: hashes },
+    { version: 9, state: "dirty", migrationChecksums: hashes },
+    { version: 9, state: "complete", migrationChecksums: eight },
+    {
+      version: 9,
+      state: "complete",
+      migrationChecksums: { ...hashes, "009_erp_foundation.sql": "0".repeat(64) },
+    },
+  ])
+    assert.throws(() => metadata.checkContentCompatibility(content, status));
+  assert.throws(() =>
+    metadata.checkContentCompatibility(
+      { ...content, requiredMin: 9 },
+      { version: 8, state: "complete", migrationChecksums: eight },
+    ),
+  );
+});
+
+test("frozen009 artifacts pin identical bytes for R0 and ERP and reject asset/profile drift", async (t) => {
+  const { writeContentProfile } = await import("./build.mjs");
+  const f = await capabilityFixture(t);
+  const backend = join(f.dir, "backend");
+  const ninth = join(backend, "content-migrations/009_erp_foundation.sql");
+  await writeFile(ninth, "SELECT 9;\n");
+  await assert.rejects(metadata.createContentMetadata(backend));
+  await writeContentProfile(backend, "r0");
+  await assert.rejects(metadata.createContentMetadata(backend), /Frozen/);
+  await cp("backend/content-migrations/009_erp_foundation.sql", ninth);
+  const r0 = await metadata.createContentMetadata(backend);
+  assert.equal(r0.requiredMin, 8);
+  assert.equal(r0.compatibleMax, 9);
+  await metadata.verifyContentAssets(backend, r0);
+  await writeContentProfile(backend, "erp9");
+  const erp = await metadata.createContentMetadata(backend);
+  assert.equal(erp.requiredMin, 9);
+  assert.deepEqual(erp.migrationChecksums, r0.migrationChecksums);
+  await metadata.verifyContentAssets(backend, erp);
+  await assert.rejects(metadata.verifyContentAssets(backend, r0));
+  await writeFile(ninth, "SELECT 10;\n");
+  await assert.rejects(metadata.verifyContentAssets(backend, erp));
+  await assert.rejects(metadata.createContentMetadata(backend), /Frozen/);
+  await rm(ninth);
+  await assert.rejects(metadata.verifyContentAssets(backend, erp));
+});
+
+async function capabilityFixture(t) {
+  const f = await fixture(t);
+  await cp("backend/content-migrations", join(f.dir, "backend/content-migrations"), {
+    recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
+  });
+  await cp(
+    "backend/content-translations.en.json",
+    join(f.dir, "backend/content-translations.en.json"),
+  );
+  return f;
+}
+
+test("frozen009 metadata carries both profiles without enabling R0 ERP writes", async () => {
+  const backend = resolve("backend");
+  const r0 = await metadata.createContentMetadata(backend);
+  assert.equal(r0.requiredMin, 8);
+  assert.equal(r0.compatibleMax, 9);
+  assert.equal(Object.keys(r0.migrationChecksums).length, 9);
+  assert.equal(
+    r0.migrationChecksums["009_erp_foundation.sql"],
+    createHash("sha256")
+      .update(await readFile(join(backend, "content-migrations/009_erp_foundation.sql")))
+      .digest("hex"),
+  );
+  await metadata.verifyContentAssets(backend, r0);
+  const erp = await metadata.createContentMetadata(backend, {
+    requiredMin: 9,
+    compatibleMax: 9,
+    migrateTarget: 9,
+    erpWrites: true,
+  });
+  assert.equal(erp.requiredMin, 9);
+  assert.deepEqual(erp.migrationChecksums, r0.migrationChecksums);
+  assert.deepEqual(JSON.parse(await readFile(join(backend, "content-capability.json"), "utf8")), {
+    requiredMin: 8,
+    compatibleMax: 9,
+    migrateTarget: 8,
+    erpWrites: false,
+  });
+});
 
 test("manifest8 requires content and keeps prior manifest compatibility", async () => {
   const backend = resolve("backend");
@@ -38,9 +303,10 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
     "006_blog_en.sql",
     "007_homepage_hero.sql",
     "008_hero_design.sql",
+    "009_erp_foundation.sql",
   ]);
   assert.equal(manifest.content.requiredMin, 8);
-  assert.equal(manifest.content.compatibleMax, 8);
+  assert.equal(manifest.content.compatibleMax, 9);
   assert.equal(
     manifest.content.migrationChecksums["005_product_seo_en.sql"],
     createHash("sha256")
@@ -52,8 +318,9 @@ test("manifest8 requires content and keeps prior manifest compatibility", async 
   assert.throws(() => release.validateManifest({ ...manifest, schemaVersion: 7 }));
 });
 
-test("007 inventory rejects a stale six-file host and retains capability eight", async () => {
-  const content = await metadata.createContentMetadata(resolve("backend"));
+test("007 inventory rejects a stale six-file host and retains capability eight", async (t) => {
+  const f = await capabilityFixture(t);
+  const content = await metadata.createContentMetadata(join(f.dir, "backend"));
   assert.equal(Object.keys(content.migrationChecksums).length, 8);
   assert.equal(content.requiredMin, 8);
   const { execFileSync } = await import("node:child_process");
@@ -95,8 +362,156 @@ async function fixture(t) {
 }
 const backupReceipt = { verified: true, profiles: true, sha256: "a".repeat(64), bytes: 100 };
 
+async function nineFileFixture(t, profile = "r0") {
+  const f = await capabilityFixture(t);
+  const backend = join(f.dir, "backend");
+  await cp(
+    "backend/content-migrations/009_erp_foundation.sql",
+    join(backend, "content-migrations/009_erp_foundation.sql"),
+  );
+  const { writeContentProfile } = await import("./build.mjs");
+  await writeContentProfile(backend, profile);
+  f.manifest.content = await metadata.createContentMetadata(backend);
+  return f;
+}
+
+test("R0 stays at8 then accepts pinned9 rollback after ERP write with verified backup", async (t) => {
+  const r0 = await nineFileFixture(t);
+  const writer = await nineFileFixture(t, "erp9");
+  const root = await mkdtemp(join(tmpdir(), "erp-floor-lifecycle-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  r0.manifest.releaseId = "e".repeat(40) + "-1";
+  const floorDir = join(root, "releases", r0.manifest.releaseId);
+  await cp(r0.dir, floorDir, { recursive: true });
+  r0.dir = floorDir;
+  await writeFile(join(r0.dir, "manifest.json"), JSON.stringify(r0.manifest));
+  const config = { root };
+  const original = await capabilityFixture(t);
+  original.manifest.content = await metadata.createContentMetadata(join(original.dir, "backend"));
+  let installed = 8;
+  const calls = [];
+  const run = async (_config, _dir, action) => {
+    if (_dir === original.dir && installed === 9)
+      assert.fail("Historical original8 must not run against schema9");
+    calls.push(action);
+    if (action === "content-status")
+      return {
+        state: "complete",
+        version: installed,
+        installedVersion: installed,
+        migrationChecksums: Object.fromEntries(
+          Object.entries(r0.manifest.content.migrationChecksums).slice(0, installed),
+        ),
+      };
+    if (action === "content-migrate") {
+      installed = 9;
+      return {
+        contentBackup: {
+          verified: true,
+          profiles: true,
+          receiptHash: "b".repeat(64),
+          schemaVersion: 8,
+        },
+      };
+    }
+    return {
+      ok: true,
+      english: Object.fromEntries(
+        ["products", "posts", "categories"].map((key) => [
+          key,
+          {
+            applied: 0,
+            alreadyFilled: 0,
+            skippedForDrift: 0,
+            notFound: 0,
+            driftSlugs: [],
+            notFoundSlugs: [],
+          },
+        ]),
+      ),
+    };
+  };
+  await writeFile(
+    join(r0.dir, "backend/content-translations.en.json"),
+    JSON.stringify({ products: [], posts: [], categories: [] }),
+  );
+  await writeFile(
+    join(writer.dir, "backend/content-translations.en.json"),
+    JSON.stringify({ products: [], posts: [], categories: [] }),
+  );
+  await lifecycle.prepareContent(config, original, r0, { backupReceipt, run });
+  assert.equal(installed, 8);
+  assert.ok(!calls.includes("content-migrate"));
+  await writeFile(
+    join(original.dir, "backend/content-translations.en.json"),
+    JSON.stringify({ products: [], posts: [], categories: [] }),
+  );
+  await lifecycle.prepareContent(config, r0, original, { backupReceipt, run });
+  assert.equal(installed, 8);
+  await lifecycle.prepareContent(config, original, r0, { backupReceipt, run });
+  assert.equal(installed, 8);
+  assert.ok(!calls.includes("content-migrate"));
+  await assert.rejects(
+    lifecycle.prepareContent(config, original, writer, { backupReceipt, run }),
+    /R0/,
+  );
+  assert.equal(installed, 8);
+  await lifecycle.prepareContent(config, r0, writer, { backupReceipt, run });
+  assert.equal(installed, 9);
+  await lifecycle.prepareContent(config, writer, r0, { backupReceipt, run });
+  await assert.rejects(
+    lifecycle.prepareContent(config, r0, original, { backupReceipt, run }),
+    /Incompatible/,
+  );
+  const before = calls.length;
+  await assert.rejects(
+    lifecycle.prepareContent(config, r0, writer, {
+      backupReceipt: { ...backupReceipt, verified: false },
+      run,
+    }),
+    /backup/,
+  );
+  assert.equal(calls.length, before);
+});
+
+test("schema9 refuses pre-content targets and observes transitive rollback through pinned R0", async (t) => {
+  const r0 = await nineFileFixture(t),
+    original = await capabilityFixture(t);
+  original.manifest.content = await metadata.createContentMetadata(join(original.dir, "backend"));
+  const root = await mkdtemp(join(tmpdir(), "erp-floor-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const id = "f".repeat(40) + "-1";
+  await cp(r0.dir, join(root, "releases", id), { recursive: true });
+  r0.dir = join(root, "releases", id);
+  r0.manifest.releaseId = id;
+  await writeFile(join(r0.dir, "manifest.json"), JSON.stringify(r0.manifest));
+  await writeFile(
+    join(root, "erp-rollback-floor.json"),
+    JSON.stringify({ version: 1, releaseId: id }),
+  );
+  const legacy = { dir: original.dir, manifest: {} };
+  const run = async (_config, dir) => ({
+    state: "complete",
+    version: dir === r0.dir ? 9 : 8,
+    installedVersion: dir === r0.dir ? 9 : 8,
+    migrationChecksums: Object.fromEntries(
+      Object.entries(r0.manifest.content.migrationChecksums).slice(0, dir === r0.dir ? 9 : 8),
+    ),
+  });
+  for (const [current, target] of [
+    [r0, legacy],
+    [legacy, original],
+    [legacy, legacy],
+  ])
+    await assert.rejects(
+      lifecycle.prepareContent({ root }, current, target, { backupReceipt, run }),
+      /R0|floor|Incompatible|nine/i,
+    );
+});
+
 test("008 inventory uses existing capability eight and requires updated host tools while retaining old manifests", async (t) => {
-  const actual = await metadata.createContentMetadata(resolve("backend"));
+  const f = await capabilityFixture(t);
+  const actual = await metadata.createContentMetadata(join(f.dir, "backend"));
   const { execFileSync } = await import("node:child_process");
   const { createRequire } = await import("node:module");
   const dir = await mkdtemp(join(tmpdir(), "designer-metadata-"));
@@ -120,7 +535,8 @@ test("008 inventory uses existing capability eight and requires updated host too
 });
 
 test("eighth metadata pins all ordered checksums and remains capability eight", async (t) => {
-  const actual = await metadata.createContentMetadata(resolve("backend"));
+  const f = await capabilityFixture(t);
+  const actual = await metadata.createContentMetadata(join(f.dir, "backend"));
   const entries = Object.entries(actual.migrationChecksums);
   assert.equal(entries.length, 8);
   assert.equal(entries[6][0], "007_homepage_hero.sql");
@@ -152,6 +568,7 @@ test("eighth metadata pins all ordered checksums and remains capability eight", 
   t.after(() => rm(dir, { recursive: true, force: true }));
   await cp(resolve("backend/content-migrations"), join(dir, "content-migrations"), {
     recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
   });
   await cp(
     resolve("backend/content-translations.en.json"),
@@ -474,6 +891,7 @@ async function fiveFileFixture(t) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   await cp(resolve("backend/content-migrations"), join(dir, "backend/content-migrations"), {
     recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
   });
   await rm(join(dir, "backend/content-migrations/006_blog_en.sql"), { force: true });
   await rm(join(dir, "backend/content-migrations/007_homepage_hero.sql"), { force: true });
@@ -582,6 +1000,7 @@ async function sixFileFixture(t) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   await cp(resolve("backend/content-migrations"), join(dir, "backend/content-migrations"), {
     recursive: true,
+    filter: (source) => !source.endsWith("009_erp_foundation.sql"),
   });
   await rm(join(dir, "backend/content-migrations/007_homepage_hero.sql"), { force: true });
   await rm(join(dir, "backend/content-migrations/008_hero_design.sql"), { force: true });
@@ -760,6 +1179,66 @@ test("content prepare requires backup, migrates, seeds and verifies before activ
   assert.equal(calls.length, 0);
   await lifecycle.prepareContent({}, null, f, { run, backupReceipt });
   assert.deepEqual(calls, ["content-status", "content-migrate", "content-status", "content-seed"]);
+});
+
+test("schema8 permits retained six and seven file prefixes after R0 observation but rejects drift", async (t) => {
+  const r0 = await nineFileFixture(t);
+  const root = await mkdtemp(join(tmpdir(), "schema8-prefix-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  r0.manifest.releaseId = "f".repeat(40) + "-1";
+  const floor = join(root, "releases", r0.manifest.releaseId);
+  await cp(r0.dir, floor, { recursive: true });
+  r0.dir = floor;
+  await writeFile(join(floor, "manifest.json"), JSON.stringify(r0.manifest));
+  const installedHashes = Object.fromEntries(
+    Object.entries(r0.manifest.content.migrationChecksums).slice(0, 8),
+  );
+  for (const length of [6, 7]) {
+    const target = await capabilityFixture(t);
+    const backend = join(target.dir, "backend");
+    for (const name of Object.keys(installedHashes).slice(length))
+      await rm(join(backend, "content-migrations", name));
+    target.manifest.content = await metadata.createContentMetadata(backend);
+    await writeFile(
+      join(backend, "content-translations.en.json"),
+      JSON.stringify({ products: [], posts: [], categories: [] }),
+    );
+    const run = async (_config, _dir, action) =>
+      action === "content-seed"
+        ? {
+            ok: true,
+            english: Object.fromEntries(
+              ["products", "posts", "categories"].map((key) => [
+                key,
+                {
+                  applied: 0,
+                  alreadyFilled: 0,
+                  skippedForDrift: 0,
+                  notFound: 0,
+                  driftSlugs: [],
+                  notFoundSlugs: [],
+                },
+              ]),
+            ),
+          }
+        : {
+            version: 8,
+            installedVersion: 8,
+            state: "complete",
+            migrationChecksums: installedHashes,
+          };
+    await lifecycle.prepareContent({ root }, r0, target, { backupReceipt, run, log: () => {} });
+    assert.equal(
+      JSON.parse(await readFile(join(root, "erp-rollback-floor.json"), "utf8")).releaseId,
+      r0.manifest.releaseId,
+    );
+    await writeFile(join(backend, "content-migrations/001_content.sql"), "SELECT 'drift';");
+    target.manifest.content = await metadata.createContentMetadata(backend);
+    await assert.rejects(
+      lifecycle.prepareContent({ root }, r0, target, { backupReceipt, run }),
+      /Incompatible/,
+    );
+  }
 });
 
 test("rollback verifies content with current tool without re-seeding", async (t) => {

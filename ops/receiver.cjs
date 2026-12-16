@@ -135,6 +135,8 @@ async function acceptArchive(config, id, checksum, file) {
     if (manifest.content) {
       await verifyContentAssets(path.join(staging, "backend"), manifest.content);
       await fs.access(path.join(staging, "backend/dist/content/cli.js"));
+      if (manifest.content.compatibleMax === 9)
+        await fs.access(path.join(staging, "backend/dist/content/backup-proof.js"));
     }
     await fs.rename(staging, dest);
   } catch (e) {

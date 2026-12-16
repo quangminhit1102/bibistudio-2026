@@ -783,3 +783,145 @@ ordered migration inventory becomes 001–008. Bootstrap reviewed merge-SHA host
 tools (notably the metadata allowlist) before deploying: the seven-file receiver
 correctly rejects the new archive. Identity remains 5. Existing backup, dirty-DDL
 recovery, approval and guarded activation/rollback procedures are unchanged.
+
+### ERP P1: R0 rollback floor and frozen 009
+
+**Production is still schema8.** The checks below are isolated local packaging
+and restore checks, not a production bootstrap, migration or activation receipt.
+Identity schema stays unchanged. Do not use the old 008-only tools to receive a
+nine-file artifact, and do not migrate9 before installing/rehearsing R0.
+
+| Artifact | Required / compatible | Default target | ERP writes |
+| --- | --- | --- | --- |
+| R0 (default build) | 8 / 9 | 8 | off |
+| Explicit `--content-profile erp9` build | 9 / 9 | 9 | private operator only; no public ERP routes |
+
+Both artifacts contain `backend/content-capability.json`, **all nine** ordered
+SQL assets and their checksums in `manifest.content`. Files001–008 are unchanged.
+The frozen009 SHA-256 is
+`2803eb9d00557ed1d6900c0f8c0128968c83661d76f0567ee38ef8d2f1d56061`.
+Backend and host tools pin this hash independently: editing009 and regenerating
+a manifest does not make it deployable. Any approved009 change before release
+requires recomputing both pins; after release it requires a new migration.
+Bundles/receiver also require compiled `dist/content/cli.js` and
+`dist/content/backup-proof.js`. Changing the build profile never edits the
+source capability file.
+
+**Pause auto-deploy before merging:** set `AUTO_DEPLOY=false` or use
+`[skip deploy]` for the merge, and keep automatic promotion paused until the
+tools bootstrap is verified. Bootstrap from the **reviewed merge SHA**, then
+promote the R0 application release manually; merging alone must not deploy it.
+The skip marker applies only to that merge. If automatic deployment is still
+enabled, include it on every subsequent merge until bootstrap is verified.
+
+**Owner-run tools bootstrap before approving the first R0 release:** use that
+exact reviewed merge SHA and the complete generator/checksum/install procedure
+above. `/home/vhplasti/bibi-deploy/tools` is a separate installed copy, not
+updated by an application upload. Required inventory is **every tracked `ops/`
+file from `git ls-tree -r --name-only "$MERGE_SHA" ops`**, including dependency
+locks, templates, PHP, Passenger, metadata, lifecycle, release and receiver
+helpers, plus exactly these external proof/generator dependencies:
+`scripts/seo-host-proof.mjs`, `scripts/runtime.mjs`,
+`scripts/seo-bootstrap.mjs`. In particular do not omit the new
+`content-metadata.cjs` (001–009 allowlist, frozen hash, R0/ERP9 rules),
+`content-lifecycle.cjs` (installed-version rollback floor), `receiver.cjs`
+(profile/assets/compiled-proof checks), or `database-lifecycle.cjs` (bounded
+five-minute content migration/backup execution).
+
+Retain `SOURCE_SHA`, generated `SHA256SUMS` and independently supplied
+`checksumsSha256`; verify every entry before installation and the installed
+bytes afterward. Installer must reject missing/extra inventory entries and
+symlinks before any installation write, and copy only verified entries. It must
+syntax-check the CJS tools, back up the old tools and Passenger, atomically replace tools, copy
+Passenger **last**, and print `BOOTSTRAP_VERIFIED <reviewed SHA>`. Bootstrap
+does **not** restart, activate, migrate, deploy, or switch release pointers.
+No future merge SHA or installer checksum is prescribed here.
+
+**Schema8 deployment / rollback rehearsal:** retain the exact current production
+release ID/archive and paired backup in the operator receipt. After tools
+bootstrap, deploy R0 through the existing guarded workflow: paired DB/private
+profile-assets backup and empty-verifier restore proof → status → migrate only
+if needed → status → Website seed → probes → activation. R0 status reports
+`installedVersion:8`, capability `8/9/8`, `erpWrites:false`, `ready:true`.
+The ninth packaged asset is not executed. While the database is8, supported
+tooling still permits returning to the retained original8 release (normal
+checksum/probe gates apply); rehearse that round trip before any9 migration.
+Reinstall R0 and retain its exact release identity as the new rollback floor.
+Supported tooling pins the verified release ID in `erp-rollback-floor.json` under
+the deploy root before leaving R0 or upgrading to9. Retention never removes this
+release, even after five newer successful releases. Do not remove the pin or its
+release directory; later status/rollback checks use that R0 as the nine-aware
+observer even if the current release has no content metadata.
+
+**Explicit9 upgrade:** use only the reviewed explicit writer artifact in the
+existing maintenance deployment path. `content-status` reports installed schema
+integrity separately from writer readiness: clean8 is `state:complete` but
+`ready:false` for ERP9. Lifecycle refuses8→9 unless the current floor is a
+verified R0 artifact compatible with both8 and9. Its existing paired backup
+gate remains mandatory; the writer `content-migrate` additionally invokes the
+native paired backup/restore adapter itself (caller JSON is not a backup).
+Maintenance config must have the measured `DB_BACKUP_FLAVOR`, native tools,
+`DB_VERIFY_NAME` naming a **distinct empty** verification database, private
+profile-assets directory and quota for the paired dump/assets/verifier. It reads
+release identity from the packaged manifest, never from a caller-supplied proof.
+The adapter binds its connection, dump and inventory to the same checked source.
+Dump → isolated restore → exact source schema, table inventory/checksum and
+revision comparison → profile verification → re-dump digest must succeed
+**before**009 DDL. Under the migration lock it flushes the private source8 proof
+and records its hash in the existing schema8 migration metadata
+(`ddl_hashes.erp_upgrade_backup`) before advancing. After009 completes it persists
+the proof in `erp_backup_receipts`; failure to persist forbids activation.
+Every writer activation, including a clean9 retry, requires this durable source8
+evidence. A failed receipt INSERT can recover the matching private proof and
+persist it; absent, altered or unbound evidence stops activation rather than
+silently succeeding on9. Retain the private backup directory across retries.
+Preflight runs before pinning evidence and repeats under the migration lock.
+To replace evidence left by an older failed attempt, the private adapter accepts
+`migrateContentForDeployment(pool, migrations, backupOptions, { replaceUnstartedEvidence: true })`.
+Replacement requires complete8 with no009 migration row or009-created tables;
+it re-verifies a fresh backup and is never automatic after009 starts.
+Status must then be complete9, ERP9-ready, with every checksum exact. Website seed must not create
+ERP masters, documents, operations, or balances.
+
+**PF09 handoff to Tasks13/14:** `createContentBackup` produces private paired
+evidence and a closure-owned `persist()`; only a successful native restore can
+produce it. Source8 proof is saved privately before DDL and persisted once009
+creates the receipt table, **not** accepted as publication proof. On complete9,
+the writer's private `content/cli.js backup` creates/persists a fresh source9
+proof (same `BIBI_PRIVATE_ENV_FILE` maintenance configuration and packaged
+manifest). `verifyContentBackupReceipt(connection, receiptHash)` takes a hash,
+not a caller object, and validates the stored canonical evidence, database
+identity, source schema/checksums, release and dump/asset hashes, actual retained
+backup files/assets, one-hour expiry and current ERP data revision. The publisher
+must call it on its own locked publication connection/transaction; it locks the
+aggregate control before the receipt. A source8, absent, stale, foreign,
+expired or tampered receipt fails closed. Keep these proofs/paths private.
+
+**Application rollback after ERP writes:** supported tooling uses a nine-aware
+observer and permits R0 against the exact complete9 prefix, keeping ERP writes
+off without undoing ERP tables/data. It rejects installing/activating an
+original8 artifact or any pre-content release on9 _before invoking that old
+artifact's seed/migrate path_. Intermediate legacy releases cannot bypass the
+pinned observer or lower the R0 floor.
+This is a tooling refusal, not a claim that the historical binary gained new
+behavior. Once9 is installed, returning to original8 requires an owner-approved
+full paired restore to8, not an application-only rollback. Rolling back to R0
+does not restore the database or roll back post-backup writes.
+
+**Failure / restore:** stop on any dirty step, fingerprint, singleton seed,
+asset, backup or probe failure; keep maintenance/write freeze and retain the
+failed artifact, checkpoints, hashes and private logs. Do not edit ledger step
+counts, adopt unrecorded DDL, down-migrate, or retry automatically with original8.
+For lossless recovery, first restore the selected matched DB dump **and** its
+profile-assets snapshot into a fresh isolated verification target; check native
+digests, FK cycles, exact decimals/JSON, generations, and the corresponding
+release's status/probes. Compare with **backup-time** state, not post-backup
+state. Capture any later business delta separately before replacing production;
+the durable delta/replay acceptance belongs to Task18. An owner must approve
+the data-loss window or verified replay and the production restore/write freeze.
+Never mix a DB dump and assets from different receipts. Only after complete8 is
+restored/probed may tooling activate the retained original8 release; after a9
+restore use R0/ERP9 as appropriate. Keep the stable nine-aware tools installed.
+Failed bootstrap itself uses the installer backups described above, without
+switching application pointers. No live-host engine/grants/quota/native-tool or
+restore acceptance is claimed by this documentation.

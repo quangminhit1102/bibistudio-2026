@@ -11,6 +11,9 @@ await localeCache.get(site.defaultLocale);
 const ctx = seoContextFor({ locale: site.defaultLocale, localeCache });
 
 describe("site config", () => {
+  it("keeps ERP disabled for the BiBi site", () => {
+    expect(site.admin.modules).not.toContain("erp");
+  });
   it("keeps static client share tags consistent with the configured canonical images", () => {
     for (const [path, url, width, height] of [
       ["/", "/share-home.jpg", 1920, 1152],

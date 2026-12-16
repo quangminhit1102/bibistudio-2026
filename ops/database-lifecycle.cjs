@@ -125,7 +125,7 @@ async function runDatabaseTool(config, dir, command, manifest) {
           ? "BIBI_MAINTENANCE_ENV_FILE"
           : "BIBI_PRIVATE_ENV_FILE"]: privateFile,
       },
-      timeout: backup ? 300000 : 120000,
+      timeout: backup || command === "content-migrate" ? 300000 : 120000,
       maxBuffer: 65536,
       windowsHide: true,
     });

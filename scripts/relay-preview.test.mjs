@@ -39,7 +39,12 @@ test("compiled local preview includes real PHP proxy and closes relay, pools and
       "relay",
     ])
       await cp(join(root, "backend", name), join(dir, "backend", name), { recursive: true });
-    for (const name of ["package.json", "package-lock.json", "analytics-catalogue.json"])
+    for (const name of [
+      "package.json",
+      "package-lock.json",
+      "analytics-catalogue.json",
+      "content-capability.json",
+    ])
       await cp(join(root, "backend", name), join(dir, "backend", name));
     const env = {
       DB_HOST: f.dbConfig.host,

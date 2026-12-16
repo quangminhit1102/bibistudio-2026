@@ -779,12 +779,19 @@ export function createContentService(pool: Pool, clock: Clock) {
       return customerDto(row);
     });
   }
+  async function hasErpCustomerColumns(c: PoolConnection): Promise<boolean> {
+    const [columns] = await c.query<RowDataPacket[]>(
+      "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='customers' AND column_name='code'",
+    );
+    return columns.length === 1;
+  }
   async function insertCustomer(c: PoolConnection, input: CustomerInput): Promise<CustomerDto> {
     const id = randomUUID();
     const t = clock.now();
+    const erp = await hasErpCustomerColumns(c);
     await c.execute(
-      `INSERT INTO customers (id,name,kind,address,phone,email,vat_rate,notes,active,representative,extra,created_at,updated_at,revision)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+      `INSERT INTO customers (id,name,kind,address,phone,email,vat_rate,notes,active,representative,extra,created_at,updated_at,revision${erp ? ",code,vat_enabled" : ""})
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1${erp ? ",?,?" : ""})`,
       [
         id,
         input.name,
@@ -799,6 +806,7 @@ export function createContentService(pool: Pool, clock: Clock) {
         input.extra === undefined ? null : JSON.stringify(input.extra),
         t,
         t,
+        ...(erp ? [`LEGACY-${id}`, 0] : []),
       ],
     );
     return customerDto((await readRow(c, "customers", id))!);

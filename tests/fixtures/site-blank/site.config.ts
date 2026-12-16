@@ -25,6 +25,7 @@ export default defineSite({
     title: "Northwind Admin",
     // Every module is on so the whole admin test suite runs against this site.
     modules: [
+      "erp",
       "content",
       "products",
       "inventory",

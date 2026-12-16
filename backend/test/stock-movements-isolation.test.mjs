@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createAuthFixture } from "./helpers/auth.mjs";
 import { serve } from "./helpers/http.mjs";
+import { contentSchemaStatus } from "../dist/content/schema.js";
 
 async function fixture(t, { legacy = true } = {}) {
   const f = await createAuthFixture(t, { visitorHistory: false, content: true });
@@ -51,6 +52,13 @@ async function fixture(t, { legacy = true } = {}) {
   await f.pool.query(
     "ALTER TABLE stock_movements MODIFY product_id VARCHAR(36) NULL, ADD sales_item_id BIGINT UNSIGNED NULL, MODIFY delta DECIMAL(38,4) NOT NULL, MODIFY stock_before DECIMAL(38,4) NOT NULL, MODIFY stock_after DECIMAL(38,4) NOT NULL",
   );
+  assert.equal((await contentSchemaStatus(f.pool, resolve("backend/content-migrations"))).state, "dirty");
+  const [[syntheticDdl]] = await f.pool.query("SHOW CREATE TABLE stock_movements");
+  await f.pool.execute(
+    "UPDATE content_schema_migrations SET ddl_hashes=JSON_SET(ddl_hashes,'$.stock_movements',?) WHERE version=4",
+    [createHash("sha256").update(syntheticDdl["Create Table"]).digest("hex")],
+  );
+  assert.equal((await contentSchemaStatus(f.pool, resolve("backend/content-migrations"))).state, "complete");
   const erpIds = [];
   for (const [index, delta] of ["0.5000", "2147483648.0000", "-0.5000"].entries()) {
     const id = randomUUID();

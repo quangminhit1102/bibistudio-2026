@@ -45,7 +45,7 @@ test("native paired restore verifies durable visitor metadata, frozen log rows a
     directory,
     assetDirectory: f.assetDirectory,
     releaseId: "a".repeat(40) + "-123",
-    flavor: "mariadb",
+    flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
     runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
     verifyRestored: async (c, db) => {
       const [[ledger]] = await c.query(

@@ -203,19 +203,19 @@ async function migratedWithNewerRow(t, state) {
   const schema = await import("../dist/content/schema.js");
   await schema.migrateContent(f.pool, directory);
   await f.pool.query(
-    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(9,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
+    "INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes,applied_at) VALUES(10,REPEAT('a',64),?,1,'{}',UTC_TIMESTAMP(3))",
     [state],
   );
   await f.pool.query("ALTER TABLE products ADD COLUMN later_column VARCHAR(10) NULL");
   return { pool: f.pool, ...schema };
 }
 
-test("a newer complete schema version keeps the packaged release ready", async (t) => {
+test("an unpinned newer complete schema version is incompatible", async (t) => {
   const f = await migratedWithNewerRow(t, "complete");
-  await assert.doesNotReject(f.assertContentReady(f.pool));
+  await assert.rejects(f.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
   const status = await f.contentSchemaStatus(f.pool, directory);
-  assert.equal(status.state, "complete");
-  assert.equal(status.version, 8);
+  assert.equal(status.state, "incompatible");
+  assert.equal(status.installedVersion, 10);
   assert.deepEqual(Object.keys(status.migrationChecksums).sort(), [
     "001_content.sql",
     "002_content_v9.sql",
@@ -239,7 +239,7 @@ test("a newer complete version does not hide a dirty packaged version", async (t
   const f = await migratedWithNewerRow(t, "complete");
   await f.pool.query("UPDATE content_schema_migrations SET state='dirty' WHERE version=2");
   await assert.rejects(f.assertContentReady(f.pool), { status: 503, code: "CONTENT_NOT_READY" });
-  assert.equal((await f.contentSchemaStatus(f.pool, directory)).state, "dirty");
+  assert.equal((await f.contentSchemaStatus(f.pool, directory)).state, "incompatible");
 });
 
 test("a database at version 2 upgrades to version 6 and keeps its rows", async (t) => {
@@ -312,7 +312,7 @@ test("version 4 stopped after its first step resumes only on request", async (t)
   const f = await createAuthFixture(t, { visitorHistory: false });
   const { migrateContent, contentSchemaStatus, assertContentReady } =
     await import("../dist/content/schema.js");
-  await migrateContent(f.pool, directory);
+  await applyFour(f.pool);
   await f.pool.query("DROP TABLE stock_movements");
   await f.pool.query(
     "UPDATE content_schema_migrations SET state='dirty',completed_steps=1,ddl_hashes=JSON_REMOVE(ddl_hashes,'$.stock_movements') WHERE version=4",
@@ -437,20 +437,25 @@ test("migration 5 cannot adopt pre-existing products DDL drift as its new finger
 });
 
 test("a dirty fifth migration resumes only by explicit request before or after its ALTER", async (t) => {
-  const f = await createAuthFixture(t, { visitorHistory: false });
-  const schema = await import("../dist/content/schema.js");
-  await applyFour(f.pool);
-  const sql = await readFile(resolve(directory, "005_product_seo_en.sql"), "utf8");
-  await f.pool.execute("INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(5,?,'dirty',0,'{}')", [digest(sql)]);
-  for (const steps of [0, 1]) {
-    await f.pool.execute("UPDATE content_schema_migrations SET state='dirty',completed_steps=? WHERE version=5", [steps]);
+  for (const steps of [0, 1]) await t.test(String(steps), async (t) => {
+    const f = await createAuthFixture(t, { visitorHistory: false });
+    const schema = await import("../dist/content/schema.js");
+    await applyFour(f.pool);
+    const sql = await readFile(resolve(directory, "005_product_seo_en.sql"), "utf8");
+    const hashes = {};
+    if (steps === 1) {
+      await f.pool.query(sql);
+      const [[ddl]] = await f.pool.query("SHOW CREATE TABLE products");
+      hashes.products = digest(ddl["Create Table"]);
+    }
+    await f.pool.execute("INSERT INTO content_schema_migrations(version,checksum,state,completed_steps,ddl_hashes) VALUES(5,?,'dirty',?,?)", [digest(sql), steps, JSON.stringify(hashes)]);
     assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "dirty");
     await assert.rejects(schema.assertContentReady(f.pool), { code: "CONTENT_NOT_READY" });
     await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content schema/);
     await schema.migrateContent(f.pool, directory, { resumeDirty: true });
     assert.equal((await schema.contentSchemaStatus(f.pool, directory)).state, "complete");
     await assert.doesNotReject(schema.assertContentReady(f.pool));
-  }
+  });
 });
 
 test("a partially applied fifth ALTER is never silently repaired or replayed", async (t) => {
@@ -570,7 +575,7 @@ test("sixth migration never adopts drift in either prior owner", async (t) => {
     await applyFive(f.pool);
     await f.pool.query(`ALTER TABLE ${table} ADD COLUMN unexpected INT NULL`);
     await assert.rejects(schema.migrateContent(f.pool, directory), /Dirty content DDL drift/);
-    assert.equal((await columnsOf(f.pool, "posts")).includes("title_en"), table === "content_categories");
+    assert.equal((await columnsOf(f.pool, "posts")).includes("title_en"), false);
     assert.equal((await columnsOf(f.pool, "content_categories")).includes("name_en"), false);
   });
 });
