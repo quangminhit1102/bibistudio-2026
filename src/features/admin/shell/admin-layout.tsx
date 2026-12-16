@@ -9,7 +9,8 @@ import { can } from "../accounts/permissions";
 import { Login } from "../accounts/pages/login";
 import { AccountMenu } from "./account-menu";
 import { AdminThemeContext } from "../shared/ui/admin-theme";
-import { filterNavigation, activeNavigationItem, canAccessAdminPath } from "./navigation";
+import { workspaceNavigation, activeNavigationItem, canAccessAdminPath } from "./navigation";
+import { BriefcaseBusiness, Globe } from "lucide-react";
 import { useNavigationGroups } from "./navigation-groups";
 import { SidebarNavigation } from "./sidebar-navigation";
 import { HeaderNotifications } from "../notifications/header-menu";
@@ -65,13 +66,24 @@ export function AdminLayout() {
   const [search, setSearch] = useState(false);
   const [systemDark, setSystemDark] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const allowed = filterNavigation(runtime.session, role.data);
-  const canSearch = (["products", "bookstore", "sales", "content", "accounts"] as const).some(
-    (resource) => can(session, resource, "view", role.data),
-  );
-  const home = allowed[0]?.items[0]?.path ?? "/admin/settings/profile";
+  const {
+    groups: allowed,
+    links,
+    current,
+    home,
+  } = workspaceNavigation(session, pathname, role.data);
+  const business = current === "business";
+  const canSearch =
+    !business &&
+    (["products", "bookstore", "sales", "content", "accounts"] as const).some((resource) =>
+      can(session, resource, "view", role.data),
+    );
   useEffect(() => {
-    if (session && ["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname)) {
+    if (
+      session &&
+      (["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname) ||
+        (pathname.startsWith("/admin/erp/") && !canAccessAdminPath(session, pathname, role.data)))
+    ) {
       void navigate({ to: home as "/admin", replace: true });
       return;
     }
@@ -81,7 +93,7 @@ export function AdminLayout() {
       ["/admin", "/admin/", "/admin/dashboard"].includes(pathname)
     )
       void navigate({ to: home as "/admin" });
-  }, [session, pathname, navigate, home]);
+  }, [session, pathname, navigate, home, role.data]);
   const navGroups = useNavigationGroups(pathname);
   useEffect(() => {
     const q = matchMedia("(prefers-color-scheme: dark)");
@@ -119,6 +131,26 @@ export function AdminLayout() {
           <small>KHÔNG GIAN QUẢN TRỊ</small>
         </span>
       </Link>
+      {links.some((l) => l.id === "business") && (
+        <div className="a-workspaces" role="group" aria-label="Không gian làm việc">
+          {links.map((link) => {
+            const Icon = link.id === "business" ? BriefcaseBusiness : Globe;
+            const label = link.id === "business" ? "Kinh doanh (ERP)" : link.label;
+            return (
+              <Link
+                key={link.id}
+                to={link.path as "/admin"}
+                className={current === link.id ? "selected" : ""}
+                aria-label={label}
+                title={label}
+              >
+                <Icon size={17} aria-hidden />
+                {(!(collapsed || responsiveRail) || drawer) && <span>{label}</span>}
+              </Link>
+            );
+          })}
+        </div>
+      )}
       <SidebarNavigation
         groups={allowed}
         pathname={pathname}
@@ -170,7 +202,7 @@ export function AdminLayout() {
                     {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
                   </Button>
                   <div className="a-breadcrumb">
-                    <span>Quản trị</span>
+                    <span>{business ? "Kinh doanh" : "Quản trị"}</span>
                     <span>/</span>
                     <strong>{active?.label ?? site.admin.title}</strong>
                   </div>
@@ -186,7 +218,7 @@ export function AdminLayout() {
                         <kbd>⌘ K</kbd>
                       </Button>
                     )}
-                    {can(runtime.session, "notifications", "view", role.data) && (
+                    {!business && can(runtime.session, "notifications", "view", role.data) && (
                       <HeaderNotifications />
                     )}
                     {can(session, "settings", "view", role.data) && (
@@ -218,7 +250,7 @@ export function AdminLayout() {
                   )}
                 </main>
                 <footer className="a-app-footer">
-                  {site.name} <span>Quản trị nội dung</span>
+                  {site.name} <span>{business ? "Kinh doanh" : "Quản trị nội dung"}</span>
                 </footer>
               </div>
               <Modal

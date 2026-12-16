@@ -1,0 +1,94 @@
+.erp-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.erp-panel h1 {
+  font-size: 24px;
+  font-weight: 650;
+  margin-right: auto;
+}
+.erp-panel p,
+.erp-panel small {
+  display: block;
+  color: var(--a-muted);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.erp-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.erp-panel input,
+.erp-panel select {
+  padding: 9px 12px;
+  max-width: 100%;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  background: var(--a-surface);
+}
+.erp-scroll {
+  max-height: 62vh;
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid var(--a-border);
+}
+.erp-scroll table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 13px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.erp-scroll td,
+.erp-scroll th {
+  padding: 12px;
+  min-width: 115px;
+  max-width: 260px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--a-border);
+}
+.erp-scroll th {
+  position: sticky;
+  left: 0;
+  background: var(--a-surface);
+  font-weight: 600;
+  min-width: 160px;
+  box-shadow: 1px 0 var(--a-border);
+}
+.erp-scroll thead th {
+  left: auto;
+  top: 0;
+  background: var(--a-hover);
+  z-index: 1;
+}
+.erp-scroll thead th:first-child {
+  left: 0;
+  z-index: 2;
+}
+.erp-scroll .erp-custom,
+.erp-scroll .erp-fallback {
+  white-space: nowrap;
+  text-align: right;
+  color: var(--a-muted);
+}
+.erp-scroll .erp-custom {
+  color: #09835e;
+  background: #10b9810d;
+  font-weight: 650;
+}
+.dark .erp-scroll .erp-custom {
+  color: #6ee7b7;
+}
+.erp-scroll button {
+  padding: 6px;
+  cursor: pointer;
+}
+.erp-scroll button:hover {
+  background: var(--a-hover);
+  text-decoration: underline;
+}

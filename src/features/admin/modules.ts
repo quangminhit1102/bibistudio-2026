@@ -17,7 +17,8 @@ import { preferencesModule, settingsModule } from "./settings/module";
 import { erpModule } from "./erp/module";
 import type { AdminWorkspaceId } from "./erp/workspaces";
 
-export type NavigationGroupId = "overview" | "products" | "business" | "content" | "management";
+export type NavigationGroupId =
+  "overview" | "products" | "business" | "erp" | "content" | "management";
 export type NavigationItem = {
   label: string;
   path: string;

@@ -1,4 +1,5 @@
 import type { DemoSession, Role } from "../services/contracts";
+import { adminWorkspaces } from "../erp/workspaces";
 import { can, canCode } from "../accounts/permissions";
 import {
   disabledAdminPath,
@@ -13,6 +14,7 @@ const groups: { id: NavigationGroupId; label: string }[] = [
   { id: "overview", label: "Tổng quan" },
   { id: "products", label: "Quản lý sản phẩm" },
   { id: "business", label: "Kinh doanh" },
+  { id: "erp", label: "Danh mục kinh doanh" },
   { id: "content", label: "Nội dung" },
   { id: "management", label: "Quản trị" },
 ];
@@ -36,6 +38,25 @@ export function filterNavigation(session: DemoSession | null, role?: Role): Navi
     }))
     .filter((g) => g.items.length > 0);
 }
+export function workspaceNavigation(session: DemoSession | null, pathname: string, role?: Role) {
+  const all = filterNavigation(session, role);
+  const menus = {
+    website: all.filter((g) => g.id !== "erp"),
+    business: all.filter((g) => g.id === "erp"),
+  };
+  const links = adminWorkspaces.flatMap((w) => {
+    const path = menus[w.id][0]?.items[0]?.path;
+    return path ? [{ ...w, path }] : [];
+  });
+  const requested = pathname.startsWith("/admin/erp/") ? "business" : "website";
+  const current = links.find((w) => w.id === requested) ?? links[0];
+  return {
+    links,
+    groups: current ? menus[current.id] : [],
+    current: current?.id,
+    home: current?.path ?? "/admin/settings/profile",
+  };
+}
 function navigationItemAllowed(
   session: DemoSession | null,
   item: NavigationItem,
@@ -55,6 +76,12 @@ export function canAccessAdminPath(
 ): boolean {
   if (["/admin", "/admin/"].includes(pathname)) return !!session;
   if (disabledAdminPath(pathname)) return false;
+  if (pathname === "/admin/erp" || pathname.startsWith("/admin/erp/")) {
+    const item = navigation
+      .find((g) => g.id === "erp")
+      ?.items.find((i) => i.path === pathname.replace(/\/$/, ""));
+    return !!item && navigationItemAllowed(session, item, role);
+  }
   const items = navigation.flatMap((group) => group.items);
   const direct = items
     .filter((item) => pathname === item.path || pathname.startsWith(item.path + "/"))

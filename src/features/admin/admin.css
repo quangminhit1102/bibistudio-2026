@@ -21,6 +21,33 @@
   color-scheme: light;
 }
 
+.admin-root .a-workspaces {
+  display: grid;
+  gap: 3px;
+  margin: 4px 9px 12px;
+  padding: 4px;
+  background: var(--a-hover);
+  border-radius: 10px;
+}
+.admin-root .a-workspaces a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border-radius: 7px;
+  color: var(--a-muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+.admin-root .a-workspaces a:has(svg:only-child) {
+  justify-content: center;
+}
+.admin-root .a-workspaces a.selected,
+.admin-root .a-workspaces a:hover {
+  background: var(--a-surface);
+  color: var(--a-text);
+  box-shadow: 0 1px 4px #0001;
+}
 /* Article/product workspaces. Editor runtime is only loaded by edit routes. */
 .admin-root .a-compose-layout {
   display: grid;

@@ -81,6 +81,7 @@ describe("admin modules", () => {
         "products/inventory",
       ],
       ["business", "customers", "sales/slips", "sales/reports"],
+      ["erp", "erp/customers", "erp/items", "erp/prices"],
       [
         "content",
         "homepage/hero",

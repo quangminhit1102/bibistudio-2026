@@ -52,6 +52,9 @@ import { Route as AdminContentMediaRouteImport } from './routes/admin.content.me
 import { Route as AdminContentPostsRouteImport } from './routes/admin.content.posts'
 import { Route as AdminCustomersIdRouteImport } from './routes/admin.customers.$id'
 import { Route as AdminCustomersCreateRouteImport } from './routes/admin.customers.create'
+import { Route as AdminErpCustomersRouteImport } from './routes/admin.erp.customers'
+import { Route as AdminErpItemsRouteImport } from './routes/admin.erp.items'
+import { Route as AdminErpPricesRouteImport } from './routes/admin.erp.prices'
 import { Route as AdminHomepagePreviewRouteImport } from './routes/admin.homepage.preview'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
 import { Route as AdminProductsIdRouteImport } from './routes/admin.products.$id'
@@ -319,6 +322,21 @@ const AdminCustomersCreateRoute = AdminCustomersCreateRouteImport.update({
   path: '/create',
   getParentRoute: () => AdminCustomersRoute,
 } as any)
+const AdminErpCustomersRoute = AdminErpCustomersRouteImport.update({
+  id: '/erp/customers',
+  path: '/erp/customers',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminErpItemsRoute = AdminErpItemsRouteImport.update({
+  id: '/erp/items',
+  path: '/erp/items',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminErpPricesRoute = AdminErpPricesRouteImport.update({
+  id: '/erp/prices',
+  path: '/erp/prices',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminHomepagePreviewRoute = AdminHomepagePreviewRouteImport.update({
   id: '/homepage/preview',
   path: '/homepage/preview',
@@ -583,6 +601,9 @@ export interface FileRoutesByFullPath {
   '/admin/content/posts': typeof AdminContentPostsRouteWithChildren
   '/admin/customers/$id': typeof AdminCustomersIdRouteWithChildren
   '/admin/customers/create': typeof AdminCustomersCreateRoute
+  '/admin/erp/customers': typeof AdminErpCustomersRoute
+  '/admin/erp/items': typeof AdminErpItemsRoute
+  '/admin/erp/prices': typeof AdminErpPricesRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
@@ -669,6 +690,9 @@ export interface FileRoutesByTo {
   '/admin/content/posts': typeof AdminContentPostsRouteWithChildren
   '/admin/customers/$id': typeof AdminCustomersIdRouteWithChildren
   '/admin/customers/create': typeof AdminCustomersCreateRoute
+  '/admin/erp/customers': typeof AdminErpCustomersRoute
+  '/admin/erp/items': typeof AdminErpItemsRoute
+  '/admin/erp/prices': typeof AdminErpPricesRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
@@ -758,6 +782,9 @@ export interface FileRoutesById {
   '/admin/content/posts': typeof AdminContentPostsRouteWithChildren
   '/admin/customers/$id': typeof AdminCustomersIdRouteWithChildren
   '/admin/customers/create': typeof AdminCustomersCreateRoute
+  '/admin/erp/customers': typeof AdminErpCustomersRoute
+  '/admin/erp/items': typeof AdminErpItemsRoute
+  '/admin/erp/prices': typeof AdminErpPricesRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
@@ -848,6 +875,9 @@ export interface FileRouteTypes {
     | '/admin/content/posts'
     | '/admin/customers/$id'
     | '/admin/customers/create'
+    | '/admin/erp/customers'
+    | '/admin/erp/items'
+    | '/admin/erp/prices'
     | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
@@ -934,6 +964,9 @@ export interface FileRouteTypes {
     | '/admin/content/posts'
     | '/admin/customers/$id'
     | '/admin/customers/create'
+    | '/admin/erp/customers'
+    | '/admin/erp/items'
+    | '/admin/erp/prices'
     | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
@@ -1022,6 +1055,9 @@ export interface FileRouteTypes {
     | '/admin/content/posts'
     | '/admin/customers/$id'
     | '/admin/customers/create'
+    | '/admin/erp/customers'
+    | '/admin/erp/items'
+    | '/admin/erp/prices'
     | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
@@ -1380,6 +1416,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/customers/create'
       preLoaderRoute: typeof AdminCustomersCreateRouteImport
       parentRoute: typeof AdminCustomersRoute
+    }
+    '/admin/erp/customers': {
+      id: '/admin/erp/customers'
+      path: '/erp/customers'
+      fullPath: '/admin/erp/customers'
+      preLoaderRoute: typeof AdminErpCustomersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/erp/items': {
+      id: '/admin/erp/items'
+      path: '/erp/items'
+      fullPath: '/admin/erp/items'
+      preLoaderRoute: typeof AdminErpItemsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/erp/prices': {
+      id: '/admin/erp/prices'
+      path: '/erp/prices'
+      fullPath: '/admin/erp/prices'
+      preLoaderRoute: typeof AdminErpPricesRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/homepage/preview': {
       id: '/admin/homepage/preview'
@@ -1864,6 +1921,9 @@ interface AdminRouteChildren {
   AdminContentCategoriesRoute: typeof AdminContentCategoriesRoute
   AdminContentMediaRoute: typeof AdminContentMediaRoute
   AdminContentPostsRoute: typeof AdminContentPostsRouteWithChildren
+  AdminErpCustomersRoute: typeof AdminErpCustomersRoute
+  AdminErpItemsRoute: typeof AdminErpItemsRoute
+  AdminErpPricesRoute: typeof AdminErpPricesRoute
   AdminHomepagePreviewRoute: typeof AdminHomepagePreviewRoute
   AdminProductsIdRoute: typeof AdminProductsIdRouteWithChildren
   AdminProductsCategoriesRoute: typeof AdminProductsCategoriesRoute
@@ -1925,6 +1985,9 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminContentCategoriesRoute: AdminContentCategoriesRoute,
   AdminContentMediaRoute: AdminContentMediaRoute,
   AdminContentPostsRoute: AdminContentPostsRouteWithChildren,
+  AdminErpCustomersRoute: AdminErpCustomersRoute,
+  AdminErpItemsRoute: AdminErpItemsRoute,
+  AdminErpPricesRoute: AdminErpPricesRoute,
   AdminHomepagePreviewRoute: AdminHomepagePreviewRoute,
   AdminProductsIdRoute: AdminProductsIdRouteWithChildren,
   AdminProductsCategoriesRoute: AdminProductsCategoriesRoute,

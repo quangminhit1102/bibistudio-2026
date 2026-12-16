@@ -14,7 +14,7 @@ import {
   resources,
   actions,
 } from "../../src/features/admin/accounts/permissions";
-import { canAccessAdminPath } from "../../src/features/admin/shell/navigation";
+import { canAccessAdminPath, workspaceNavigation } from "../../src/features/admin/shell/navigation";
 import type { DemoSession } from "../../src/features/admin/services/contracts";
 
 const enabled = new Set(blankSite.admin.modules);
@@ -54,7 +54,11 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
     workspace: "business",
     browserOnly: false,
     paths: ["/admin/erp"],
-    items: [],
+    items: [
+      { path: "/admin/erp/customers" },
+      { path: "/admin/erp/items" },
+      { path: "/admin/erp/prices" },
+    ],
   });
   for (const id of ["accounts", "audit", "settings", "content", "products", "sales", "customers"])
     expect(workspaceForModule(id)).toBe("website");
@@ -77,7 +81,27 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
   expect(can(erpOnly, "imports", "commit", undefined, disabled)).toBe(false);
   expect(moduleForAdminPath("/admin/erp/sales")).toBe("erp");
   expect(canAccessAdminPath(erpOnly, "/admin/erp")).toBe(false);
-  expect(Object.keys(import.meta.glob("../../src/routes/admin*erp*.tsx"))).toEqual([]);
+  expect(Object.keys(import.meta.glob("../../src/routes/admin*erp*.tsx"))).toHaveLength(3);
+});
+
+test("sidebar routes only to granted workspace pages, including after revocation", () => {
+  if (!moduleEnabled("erp")) return;
+  const customer = session(["customers.view"]);
+  const erp = workspaceNavigation(customer, "/admin");
+  expect(erp.links.map((l) => l.id)).toEqual(["business"]);
+  expect(erp.home).toBe("/admin/erp/customers");
+  expect(canAccessAdminPath(customer, "/admin/erp/customers")).toBe(true);
+  expect(canAccessAdminPath(customer, "/admin/erp/items")).toBe(false);
+  expect(canAccessAdminPath(customer, "/admin/erp/prices")).toBe(false);
+  const both = workspaceNavigation(
+    session(["customers.view", "post.view"]),
+    "/admin/erp/customers",
+  );
+  expect(both.links.map((l) => l.id)).toEqual(["website", "business"]);
+  expect(both.groups.flatMap((g) => g.items.map((i) => i.path))).toEqual(["/admin/erp/customers"]);
+  expect(
+    workspaceNavigation(session(["post.view"]), "/admin/erp/customers").links.map((l) => l.id),
+  ).toEqual(["website"]);
 });
 
 test("legacy grants do not imply ERP imports", () => {
