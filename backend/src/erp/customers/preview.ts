@@ -7,12 +7,12 @@ import { normalizeEmail, normalizeName, phoneDigits } from "../../content/custom
 import { ApiError } from "../../http/errors";
 import type { BusinessId } from "../contracts";
 import { canonical } from "../import/identity";
-import type { Fields, Intent, Source, State } from "./contracts";
+import type { Fields, Intent, State } from "./contracts";
 import { excelOrigin } from "./read";
+import { blockerMessages, checkLifecycle, identity, loadProfile, type Profile } from "./lifecycle";
 import { erpCustomerScope } from "./scope";
 
 type Duplicate = { id: BusinessId; code: string; name: string; state: State };
-type Profile = Duplicate & Omit<Fields, "extra"> & { revision: number; source: Source };
 type Change = {
   field: Exclude<keyof Fields, "extra"> | "state";
   before: string | boolean | null;
@@ -26,25 +26,6 @@ export type Preview = {
   token: string;
   expiresAt: string;
 };
-
-const identity = `id,code,name,phone,email,
-  CASE WHEN deleted_at IS NOT NULL THEN 'deleted' WHEN active=1 THEN 'active' ELSE 'inactive' END state`;
-
-async function loadProfile(
-  c: PoolConnection,
-  scope: string,
-  intent: Exclude<Intent, { action: "create" }>,
-) {
-  const [[row]] = await c.execute<(RowDataPacket & Profile)[]>(
-    `SELECT ${identity},kind,vat_enabled vat,address,notes,representative,revision,code_provenance source
-     FROM customers WHERE id=? AND ${scope}`,
-    [intent.id],
-  );
-  if (!row) throw new ApiError(404, "CUSTOMER_NOT_FOUND", "Không tìm thấy khách hàng.");
-  if (row.revision !== intent.expectedRevision)
-    throw new ApiError(409, "CUSTOMER_REVISION", "Khách đã được cập nhật.");
-  return { ...row, vat: Boolean(row.vat) };
-}
 
 type Match = Pick<Profile, "name" | "phone" | "email">;
 function normalized(row: Partial<Match>) {
@@ -99,77 +80,6 @@ async function checkExcelFields(
   if (fields.length) throw new ApiError(409, code, message, { fields });
 }
 
-async function hasDraft(c: PoolConnection, id: BusinessId) {
-  const [rows] = await c.execute<RowDataPacket[]>(
-    `SELECT 1 FROM sales_order_versions v JOIN sales_orders o ON o.current_version_id=v.id
-     WHERE v.customer_id=? AND v.status=0 LIMIT 1`,
-    [id],
-  );
-  return rows.length > 0;
-}
-
-async function activationBlocker(c: PoolConnection, row: Profile): Promise<Blocker | null> {
-  if (
-    !row.code?.trim() ||
-    !row.name.trim() ||
-    (row.source === "erp_native" && !["individual", "company", "bookstore"].includes(row.kind))
-  ) {
-    return {
-      code: "CUSTOMER_INCOMPLETE",
-      message: "Cần bổ sung thông tin khách hàng trước khi mở lại.",
-    };
-  }
-  if (row.source === "erp_native") return null;
-  const original = await excelOrigin(c, row);
-  const [published] = await c.execute<RowDataPacket[]>(
-    `SELECT 1 FROM erp_aggregate_control a
-     JOIN erp_publication_entities e ON e.publication_id=a.publication_id
-     JOIN legacy_mappings m ON m.id=e.mapping_id AND m.business_id=e.business_id
-     WHERE a.id=1 AND m.entity_type=0 AND m.customer_id=? AND m.business_id=? LIMIT 1`,
-    [row.id, row.id],
-  );
-  if (
-    !published.length ||
-    !original ||
-    original.code !== row.code ||
-    original.name !== row.name ||
-    original.address !== row.address ||
-    original.vat_enabled !== Number(row.vat)
-  ) {
-    return { code: "CUSTOMER_SOURCE", message: "Không thể mở lại. Cần đối soát hồ sơ Excel." };
-  }
-  return null;
-}
-
-async function hasDependencies(c: PoolConnection, id: BusinessId) {
-  const references = [
-    "price_cells WHERE customer_id=?",
-    "sales_orders WHERE customer_id=?",
-    "sales_order_versions WHERE customer_id=?",
-    "sales_line_versions WHERE price_customer_id=?",
-    "legacy_mappings WHERE customer_id=?",
-    "legacy_mappings WHERE entity_type=0 AND business_id=?",
-    "erp_publication_entities WHERE business_id=?",
-    "erp_order_current WHERE customer_id=?",
-    "erp_customer_month WHERE customer_id=?",
-    "erp_rebuild_rows WHERE customer_id=?",
-  ];
-  const [[row]] = await c.execute<RowDataPacket[]>(
-    "SELECT " +
-      references.map((ref) => "EXISTS(SELECT 1 FROM " + ref + ")").join(" OR ") +
-      " AS linked",
-    references.map(() => id),
-  );
-  return Number(row.linked) === 1;
-}
-
-const transitions = {
-  deactivate: ["active", "inactive"],
-  activate: ["inactive", "active"],
-  delete: ["inactive", "deleted"],
-  restore: ["deleted", "inactive"],
-} as const;
-
 export async function evaluateCustomer(
   c: PoolConnection,
   actor: AuthPrincipal,
@@ -178,17 +88,16 @@ export async function evaluateCustomer(
   const { principal } = actor;
   assertPermission(principal, "customers.view");
   assertPermission(principal, "customers." + intent.action);
-  const scope = erpCustomerScope("customers", hasPermission(principal, "customers.restore"));
-  const row = intent.action === "create" ? null : await loadProfile(c, scope, intent);
+  const includeDeleted = hasPermission(principal, "customers.restore");
+  const scope = erpCustomerScope("customers", includeDeleted);
+  const row = intent.action === "create" ? null : await loadProfile(c, includeDeleted, intent);
   const changes: Change[] = [];
-  const blockers: Blocker[] = [];
-  const stateBlocked = {
-    code: "CUSTOMER_STATE",
-    message: "Trạng thái khách hàng không cho phép thao tác này.",
-  };
+  const lifecycle = row ? await checkLifecycle(c, row.id, intent, row) : null;
+  const blockers: Blocker[] =
+    lifecycle?.blockers.map((code) => ({ code, message: blockerMessages[code] })) ?? [];
   let matches: Duplicate[] = [];
   if (intent.action === "create" || intent.action === "update") {
-    if (row?.state === "deleted") return { changes, duplicates: [], blockers: [stateBlocked] };
+    if (row?.state === "deleted") return { changes, duplicates: [], blockers };
     if (row?.source === "excel_import") await checkExcelFields(c, row, intent.changes);
     for (const field of Object.keys(intent.changes)) {
       if (field === "extra") continue;
@@ -200,34 +109,9 @@ export async function evaluateCustomer(
     if (!changes.length)
       blockers.push({ code: "CUSTOMER_UNCHANGED", message: "Nhập thông tin cần thay đổi." });
     matches = await duplicates(c, scope, { ...row, ...intent.changes }, row?.id);
-  } else if (row) {
-    const [from, to] = transitions[intent.action];
-    if (row.state !== from) blockers.push(stateBlocked);
-    changes.push({ field: "state", before: row.state, after: to });
-    if (
-      intent.action === "delete" &&
-      (row.source === "excel_import" || (await hasDependencies(c, row.id)))
-    )
-      blockers.push({
-        code: "CUSTOMER_DEPENDENCIES",
-        message: "Khách có dữ liệu liên quan. Giữ ở trạng thái ngừng.",
-      });
-    if (intent.action === "activate") {
-      const blocker = await activationBlocker(c, row);
-      if (blocker) blockers.push(blocker);
-    }
+  } else if (row && lifecycle) {
+    changes.push({ field: "state", before: row.state, after: lifecycle.state });
   }
-  if (
-    row &&
-    (intent.action === "deactivate" ||
-      intent.action === "delete" ||
-      changes.some((change) => change.field === "vat")) &&
-    (await hasDraft(c, row.id))
-  )
-    blockers.push({
-      code: "CUSTOMER_DRAFT",
-      message: "Khách đang có phiếu nháp. Xử lý phiếu trước khi tiếp tục.",
-    });
   return { changes, duplicates: matches, blockers };
 }
 

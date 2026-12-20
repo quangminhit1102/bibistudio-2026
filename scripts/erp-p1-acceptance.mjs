@@ -473,9 +473,13 @@ async function rehearseRecovery({
     pool,
     "SELECT CAST(s.id AS CHAR) sku, CAST(k.id AS CHAR) reportKey FROM sales_items s JOIN erp_report_keys k ON k.sales_item_id=s.id WHERE s.barcode='00123'",
   );
-  const { id: customerId } = await first(pool, "SELECT id FROM customers WHERE code='C1'");
+  const { id: customerId, revision: expectedCustomerRevision } = await first(
+    pool,
+    "SELECT id,revision FROM customers WHERE code='C1'",
+  );
   const next = {
     customerId,
+    expectedCustomerRevision,
     occurredAt: "2026-11-04T00:00:00.000Z",
     visible: true,
     status: "confirmed",

@@ -18,7 +18,6 @@ import { previewCustomer, verifyPreview } from "./preview";
 import { erpCustomerScope } from "./scope";
 
 type Result = { id: BusinessId; code: string; revision: number; state: State };
-type WriteIntent = Extract<Intent, { action: "create" | "update" }>;
 const command = z.strictObject({
   key: z.string().regex(uuid).toLowerCase(),
   intent: z.unknown(),
@@ -46,7 +45,7 @@ async function snapshot(c: PoolConnection, id: BusinessId, includeDeleted: boole
   return row;
 }
 
-async function persist(c: PoolConnection, id: BusinessId, intent: WriteIntent) {
+async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorId: BusinessId) {
   if (intent.action === "create") {
     const fields = intent.changes;
     try {
@@ -74,31 +73,42 @@ async function persist(c: PoolConnection, id: BusinessId, intent: WriteIntent) {
     }
     return;
   }
-  const fields = intent.changes;
   const assignments: string[] = [];
   const values: (string | number | null)[] = [];
-  for (const field of [
-    "name",
-    "kind",
-    "phone",
-    "email",
-    "address",
-    "representative",
-    "notes",
-  ] as const) {
-    const value = fields[field];
-    if (value !== undefined) {
-      assignments.push(field + "=?");
-      values.push(value);
+  if (intent.action === "update") {
+    const fields = intent.changes;
+    for (const field of [
+      "name",
+      "kind",
+      "phone",
+      "email",
+      "address",
+      "representative",
+      "notes",
+    ] as const) {
+      const value = fields[field];
+      if (value !== undefined) {
+        assignments.push(field + "=?");
+        values.push(value);
+      }
     }
-  }
-  if (fields.vat !== undefined) {
-    assignments.push("vat_enabled=?", "vat_rate=?");
-    values.push(Number(fields.vat), fields.vat ? 8 : 0);
+    if (fields.vat !== undefined) {
+      assignments.push("vat_enabled=?", "vat_rate=?");
+      values.push(Number(fields.vat), fields.vat ? 8 : 0);
+    }
+  } else {
+    assignments.push("active=?");
+    values.push(Number(intent.action === "activate"));
+    if (intent.action === "delete") {
+      assignments.push("deleted_at=NOW(3)", "deleted_by=?");
+      values.push(actorId);
+    } else if (intent.action === "restore") {
+      assignments.push("deleted_at=NULL", "deleted_by=NULL");
+    }
   }
   const [updated] = await c.execute<ResultSetHeader>(
     `UPDATE customers SET ${assignments.join(",")},revision=revision+1,updated_at=NOW(3)
-     WHERE id=? AND revision=? AND ${erpCustomerScope("customers", false)}`,
+     WHERE id=? AND revision=? AND ${erpCustomerScope("customers", intent.action === "restore")}`,
     [...values, id, intent.expectedRevision],
   );
   if (updated.affectedRows !== 1)
@@ -116,8 +126,6 @@ export async function saveCustomer(
     throw new ApiError(400, "INVALID_CUSTOMER_COMMAND", "Lệnh lưu khách hàng không hợp lệ.");
   const { key, token } = parsed.data;
   const intent = parseIntent(parsed.data.intent);
-  if (intent.action !== "create" && intent.action !== "update")
-    throw new ApiError(400, "INVALID_CUSTOMER_ACTION", "Thao tác không hợp lệ.");
   const action = "customers." + intent.action;
   const payloadHash = digest(intent);
   const fromRevision = intent.action === "create" ? 0 : intent.expectedRevision;
@@ -149,16 +157,16 @@ export async function saveCustomer(
       verifyPreview(token, current);
       const [blocker] = current.blockers;
       if (blocker) throw new ApiError(409, blocker.code, blocker.message);
-      if (current.duplicates.length && !intent.keepSeparate)
+      if (current.duplicates.length && !("keepSeparate" in intent && intent.keepSeparate))
         throw new ApiError(409, "CUSTOMER_DUPLICATE", "Xác nhận lưu riêng khách hàng.");
 
-      await persist(c, targetId, intent);
-      const after = await snapshot(c, targetId, false);
+      await persist(c, targetId, intent, actorId);
+      const after = await snapshot(c, targetId, intent.action === "delete");
       const result: Result = {
         id: targetId,
         code: after.code,
         revision: after.revision,
-        state: after.active ? "active" : "inactive",
+        state: after.deleted_at ? "deleted" : after.active ? "active" : "inactive",
       };
       await c.execute(
         `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,before_snapshot,after_snapshot,actor_id,reason)

@@ -14,6 +14,7 @@ async function fixture(t) {
   const report = await f.scalar("SELECT id FROM erp_report_keys WHERE sales_item_id=1");
   const next = {
     customerId: f.ids.customer,
+    expectedCustomerRevision: 1,
     occurredAt: "2026-11-04T00:00:00.000Z",
     visible: true,
     status: "confirmed",

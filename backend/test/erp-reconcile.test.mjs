@@ -726,6 +726,7 @@ test("existing native ledger and monthly projections are checked independently w
   const key = await f.scalar("SELECT id FROM erp_report_keys"),
     next = {
       customerId: f.ids.customer,
+      expectedCustomerRevision: 1,
       occurredAt: "2026-11-04T00:00:00Z",
       visible: true,
       status: "confirmed",

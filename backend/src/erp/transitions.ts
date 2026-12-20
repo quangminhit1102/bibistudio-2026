@@ -44,6 +44,7 @@ type Line = {
 type AdjustmentLine = { salesItemId: InternalId; delta: Decimal };
 export type NextDocument = {
   customerId: BusinessId | null;
+  expectedCustomerRevision?: number;
   occurredAt: string;
   visible: boolean;
   status: "draft" | "confirmed" | "void";
@@ -396,6 +397,12 @@ export async function applyTransition(
         [next.customerId],
       );
       if (!customer || !isSelectableCustomer(customer)) throw missing();
+      if (next.expectedCustomerRevision !== customer.revision)
+        throw new ApiError(
+          409,
+          "CUSTOMER_REVISION",
+          "Khách đã được cập nhật. Tải lại và xác nhận số tiền.",
+        );
       if (!next.visible) await requireErpPermission(c, "sales.hide");
       const skuIds = [...new Set(newSkuIds)];
       for (let i = 0; i < skuIds.length; i += 100) {
@@ -517,7 +524,8 @@ export async function applyTransition(
           }
           const price =
             old &&
-            String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase() &&
+            (Number(old.status) === 0 ||
+              String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase()) &&
             sourceLine
               ? sourceLine.unit_price
               : input.unitPrice;

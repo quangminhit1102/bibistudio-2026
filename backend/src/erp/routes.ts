@@ -95,11 +95,19 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       );
     },
   );
-  for (const method of ["post", "patch"] as const) {
-    const create = method === "post";
-    const action = create ? "create" : "update";
+  for (const action of [
+    "create",
+    "update",
+    "deactivate",
+    "activate",
+    "delete",
+    "restore",
+  ] as const) {
+    const create = action === "create";
+    const method = action === "update" ? "patch" : "post";
+    const path = create ? "" : action === "update" ? "/:id" : "/:id/" + action;
     r[method](
-      create ? "/erp/customers" : "/erp/customers/:id",
+      "/erp/customers" + path,
       authenticate(auth),
       requirePermission("customers.view"),
       requirePermission("customers." + action),

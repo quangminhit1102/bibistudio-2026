@@ -67,13 +67,14 @@ async function seedDatabase(pool, shape) {
   await insert(
     pool,
     "customers",
-    "id,code,name,kind,vat_enabled,created_at,updated_at",
+    "id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at",
     customerIds.map((customer, n) => [
       customer,
       `LOAD-${n}`,
       `Synthetic customer ${n}`,
       "individual",
       0,
+      "erp_native",
       from,
       from,
     ]),
@@ -839,6 +840,7 @@ async function exercise({
     });
     const next = {
       customerId: seed.customerIds[pick(2) ? 0 : pick(shape.customers)],
+      expectedCustomerRevision: 1,
       occurredAt: "2026-01-02T08:00:00.000Z",
       status: "confirmed",
       visible: true,
