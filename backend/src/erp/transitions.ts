@@ -679,7 +679,7 @@ function transitionReplay(
 
   return replay;
 }
-// The exclusive ERP gate waits for an in-flight sale before reporting a missing key.
+// A missing result is provisional: a delayed writer may not have entered the gate yet.
 export function reconcileSale(ctx: EngineContext, actor: AuthPrincipal, key: string) {
   return withErpWrite(ctx, actor, "sales.view", async (c) => {
     const { actorId } = await requireErpTransaction(c);

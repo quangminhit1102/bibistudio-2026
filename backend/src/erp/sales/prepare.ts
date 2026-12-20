@@ -347,9 +347,10 @@ export async function prepare(
   }
   if (form) {
     const fields = json(version.field_provenance);
-    if (fields.address && form.address !== (old?.address_snapshot ?? ""))
+    const switched = customerId !== old?.customer_id;
+    if (fields.address && (switched || form.address !== (old?.address_snapshot ?? "")))
       fields.address = { value: form.address, inferred: false };
-    if (fields.vatEnabled && Number(form.vat) !== Number(old?.vat_enabled))
+    if (fields.vatEnabled && (switched || Number(form.vat) !== Number(old?.vat_enabled)))
       fields.vatEnabled = { value: form.vat, inferred: false };
     if (!retainCustomer && customer) {
       version.customer_snapshot = {

@@ -917,8 +917,8 @@ test("approved dual and zero evidence: line print, VAT-only metadata, explicit c
   await approve(f, "order_id", await f.scalar("SELECT id FROM sales_orders"));
   const inferred = { inferred: true };
   await f.pool.execute(
-    "UPDATE sales_order_versions SET field_provenance=JSON_SET(field_provenance,'$.companyHeader',JSON_EXTRACT(?,'$'),'$.template',JSON_EXTRACT(?,'$'),'$.vatEnabled',JSON_EXTRACT(?,'$'))",
-    Array(3).fill(JSON.stringify(inferred)),
+    "UPDATE sales_order_versions SET field_provenance=JSON_SET(field_provenance,'$.companyHeader',JSON_EXTRACT(?,'$'),'$.template',JSON_EXTRACT(?,'$'),'$.vatEnabled',JSON_EXTRACT(?,'$'),'$.address',JSON_EXTRACT(?,'$'))",
+    Array(4).fill(JSON.stringify(inferred)),
   );
   await f.pool.execute(
     "UPDATE sales_line_versions SET field_provenance=?,barcode_snapshot='SKU',raw_key='SKU' WHERE line_no=1",
@@ -977,6 +977,24 @@ test("approved dual and zero evidence: line print, VAT-only metadata, explicit c
     assert.deepEqual(repriced.lines[0].inferred, ["Tên", "Đơn vị tính"]);
     assert.equal(repriced.lines[0].price, "30");
   }
+  const other = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,address,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,'OTHER','Khách B',?,'individual','erp_native',1,NOW(3),NOW(3))",
+    [other, historical.address],
+  );
+  const switched = {
+    ...edit,
+    form: {
+      ...edit.form,
+      customerId: other,
+      vat: true,
+      address: historical.address,
+      lines: edit.form.lines.slice(0, 1),
+    },
+  };
+  const switchPreview = await admin(path + "/preview", { body: switched });
+  assert.deepEqual(switchPreview.inferred, ["Đơn vị", "Mẫu in"]);
+  assert.equal(switchPreview.name, "Khách B");
   const barcodeEdit = structuredClone(edit);
   barcodeEdit.form.lines[0].barcode = "Mới";
   assert.deepEqual((await admin(path + "/preview", { body: barcodeEdit })).lines[0].inferred, [
