@@ -32,21 +32,28 @@ export function reportRoutes(ctx: EngineContext, auth: AuthService, config: Auth
       await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => currentReport(c, req.query)),
     );
   });
-  r.get("/reports/export", requirePermission("reports.view"), async (req, res) => {
-    const { revision, ...input } = req.query;
-    const report = await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
-      currentReport(c, input),
-    );
-    if (revision !== report.revision) throw staleRead();
-    const bytes = exportReport(report);
-    await withErpRead(ctx, req.auth!, config.jwtSecret, async (c) => {
-      readScope(c, "reports.view");
-    });
-    res
-      .type(excelMime)
-      .attachment("bao-cao-" + report.from + "-" + report.to + ".xlsx")
-      .send(bytes);
-  });
+  r.get(
+    "/reports/export",
+    requirePermission("reports.view"),
+    requirePermission("reports.export"),
+    async (req, res) => {
+      const { revision, ...input } = req.query;
+      const report = await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => {
+        readScope(c, "reports.export");
+        return currentReport(c, input);
+      });
+      if (revision !== report.revision) throw staleRead();
+      const bytes = exportReport(report);
+      await withErpRead(ctx, req.auth!, config.jwtSecret, async (c) => {
+        readScope(c, "reports.view");
+        readScope(c, "reports.export");
+      });
+      res
+        .type(excelMime)
+        .attachment("bao-cao-" + report.from + "-" + report.to + ".xlsx")
+        .send(bytes);
+    },
+  );
   r.use("/reconciliation", requirePermission("imports.reconcile"));
   r.get("/reconciliation", async (req, res) => {
     res.json(await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => batches(c, req.query)));

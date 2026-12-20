@@ -50,7 +50,7 @@ const resources: Record<
     ],
     actionLabels: { receive: "Lập phiếu nhập", update_receipt: "Sửa phiếu nhập nháp" },
   },
-  reports: { label: "báo cáo ERP", actions: ["view"] },
+  reports: { label: "báo cáo ERP", actions: ["view", "export"] },
   imports: { label: "dữ liệu ERP", actions: ["preview", "map", "commit", "reconcile"] },
   catalogue_erp: { label: "liên kết catalogue ERP", actions: ["read"] },
   customer_access: {

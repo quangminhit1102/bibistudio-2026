@@ -264,3 +264,17 @@ test("stock comparison labels missing sides and ambiguous keys without fabricati
   await user.click(screen.getByRole("checkbox", { name: "Chỉ xem tồn chưa khớp" }));
   expect(screen.getByRole("table", { name: "Tồn cuối theo dòng" })).not.toHaveTextContent("Khớp");
 });
+
+test("Excel requires reports.export and genuine native-looking Excel keys remain intact", async () => {
+  const user = userEvent.setup();
+  const key = "native:11111111-2222-3333-4444-555555555555";
+  request.mockResolvedValue({ ...report, products: [{ ...report.products[0], key }] });
+  const first = render(<Reports />);
+  await user.click(await screen.findByRole("button", { name: "Sản phẩm" }));
+  expect(screen.queryByRole("button", { name: "Xuất Excel" })).toBeNull();
+  expect(screen.getByText(key)).toBeVisible();
+  first.unmount();
+  permissions.push("reports.export");
+  render(<Reports />);
+  expect(await screen.findByRole("button", { name: "Xuất Excel" })).toBeVisible();
+});

@@ -70,4 +70,3 @@ export function usePrivate<T>() {
   }, []);
   return { ...state, reset, run };
 }
-export const labelKey = (key: string) => (/^native:[0-9a-f-]{36}$/i.test(key) ? "Mã ERP" : key);

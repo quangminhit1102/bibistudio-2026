@@ -35,7 +35,7 @@ const contracts = {
     "restore",
     "history",
   ],
-  reports: ["view"],
+  reports: ["view", "export"],
   imports: ["preview", "map", "commit", "reconcile"],
   catalogue_erp: ["read"],
 };

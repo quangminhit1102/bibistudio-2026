@@ -48,11 +48,18 @@ test("reports-only: current revisions, exact amounts, no repeated C, safe workbo
   assert.equal(data.customers[0].months.length, 12);
   assert.equal(data.customers[0].months[0], "19");
   assert.equal(data.products[0].key, "00123");
+  const download = path + "/export" + query + "&revision=" + data.revision;
+  await user(download, { status: 403 });
+  await f.pool.query("INSERT INTO role_permissions VALUES('system-user','reports.export')");
   const x = await user(path + "/export" + query + "&revision=" + data.revision, { binary: true });
   const w = await readWorkbook([x], { extension: ".xlsx", contentType });
   assert.ok(w.cells.some((c) => c.value === "00123"));
   assert.ok(w.cells.some((c) => c.value === "=2+2"));
   assert.ok(w.cells.every((c) => !c.formula));
+  await f.pool.query("DELETE FROM role_permissions WHERE permission_id='reports.export'");
+  await user(download, { status: 403 });
+  assert.equal((await user(path + query)).c, "19");
+  await f.pool.query("INSERT INTO role_permissions VALUES('system-user','reports.export')");
   await write("hide", confirmed);
   assert.equal((await user(path + query)).products.length, 0);
   await user(path + "/export" + query + "&revision=" + data.revision, { status: 409 });
@@ -254,4 +261,52 @@ test("preview reconciles every ERP and Excel SKU including untouched, missing an
   assert.deepEqual((await upload(["P"], user)).stock, []);
   await f.pool.query("DELETE FROM erp_stock_balances WHERE sales_item_id=1");
   await upload(["Q"], admin, 409);
+});
+
+test("only native generated identities get collision-free local labels across Admin and all Excel sheets", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const { admin } = await f.http();
+  const itemId = await f.scalar("SELECT public_id FROM sales_items"),
+    customerId = f.ids.customer;
+  await f.pool.query("DELETE FROM erp_report_keys");
+  const sale = "/api/erp/sales-orders";
+  const [quote] = (await admin(sale + "/quotes", { body: { customerId, itemIds: [itemId] } })).rows;
+  const line = { itemId, qty: "1", quote: quote.token };
+  const form = {
+    customerId,
+    customerRevision: 1,
+    day: "2026-01-01",
+    address: "A",
+    notes: "",
+    vat: true,
+    lines: [line, line],
+  };
+  const write = (action, fields) =>
+    admin(sale, { body: { action, ...fields, key: randomUUID(), reason: "Test" } });
+  await write("confirm", await write("create", { form }));
+  const generated = "native:" + itemId;
+  assert.equal(await f.scalar("SELECT raw_identity FROM erp_report_keys"), generated);
+  async function check(expected) {
+    const report = await admin(path + query);
+    assert.equal(report.products[0].key, expected);
+    assert.deepEqual(
+      report.orders[0].lines.map((l) => l.key),
+      [expected, expected],
+    );
+    const bytes = await admin(path + "/export" + query + "&revision=" + report.revision, {
+      binary: true,
+    });
+    const workbook = await readWorkbook([bytes], { extension: ".xlsx", contentType });
+    for (const sheet of ["Sản phẩm D", "Số lượng", "Dòng"])
+      assert.ok(
+        workbook.cells.some((c) => c.sheet === sheet && c.value === expected),
+        sheet,
+      );
+    assert.ok(!workbook.cells.some((c) => c.value === generated));
+  }
+  await check("Mã ERP 1");
+  const original = "native:" + randomUUID();
+  await f.pool.query("UPDATE erp_report_keys SET raw_identity=?", [original]);
+  await check(original);
 });

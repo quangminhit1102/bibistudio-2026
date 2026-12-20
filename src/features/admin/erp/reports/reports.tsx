@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useAdmin } from "../../services/context";
+import { can } from "../../accounts/permissions";
 import { Download, RefreshCw } from "lucide-react";
 import { Button, Modal } from "../../shared/ui/primitives";
 import { money, num } from "../sales/model";
 import type { AdminHttpClient } from "@/lib/admin-http";
 import { Gate, Grid, Status, Totals, Orders, OrderDetail, Raw } from "./shared";
-import { date, vnDay, labelKey, usePrivate, type Order, type Report } from "./model";
+import { date, vnDay, usePrivate, type Order, type Report } from "./model";
 
 const periods = ["Năm", "Tháng", "Tuần", "Ngày", "Tùy chọn"];
 function range(mode: string, day: string, end: string) {
@@ -32,6 +34,7 @@ export function Reports() {
   return <Gate>{(http) => <Dashboard http={http} />}</Gate>;
 }
 function Dashboard({ http }: { http: AdminHttpClient }) {
+  const { session } = useAdmin();
   const [mode, setMode] = useState(periods[0]),
     [day, setDay] = useState(vnDay),
     [end, setEnd] = useState(vnDay);
@@ -69,7 +72,7 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
     <>
       <div className="erp-tools">
         <h1>Báo cáo kinh doanh</h1>
-        {r && (
+        {r && can(session, "reports", "export") && (
           <Button loading={download.loading} onClick={save}>
             <Download size={16} /> Xuất Excel
           </Button>
@@ -219,7 +222,7 @@ function Charts({ r }: { r: Report }) {
             <ol>
               {top.map((x, i) => (
                 <li key={i}>
-                  <span>{"key" in x ? x.name + " · " + labelKey(String(x.key)) : x.name}</span>
+                  <span>{"key" in x ? x.name + " · " + String(x.key) : x.name}</span>
                   <strong>{money(x.amount)}</strong>
                   <i
                     style={{
