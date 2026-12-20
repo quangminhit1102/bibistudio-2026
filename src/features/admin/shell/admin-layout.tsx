@@ -2,7 +2,7 @@ import { useEffect, useState, lazy, Suspense, type CSSProperties } from "react";
 import { useSidebarResize } from "./sidebar-resize";
 import { CustomerEditorPaused } from "./editor-gate";
 import { allowRefresh, lookupError, AdminHttpError } from "@/lib/admin-http";
-import { useQuery } from "@tanstack/react-query";
+import { onlineManager, useQuery } from "@tanstack/react-query";
 import { getProfile } from "../accounts/profile-service";
 import { Outlet, Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon, Search } from "lucide-react";
@@ -76,6 +76,12 @@ export function AdminLayout() {
   const eligible =
     !!runtime.http &&
     (can(session, "erp_customers", "view") || can(session, "sales_items", "view"));
+  const editingCustomer = useRouterState({
+    select: (s) => {
+      const route = s.matches?.at(-1)?.routeId;
+      return route === "/admin/erp/customers/new" || route === "/admin/erp/customers/$id/edit";
+    },
+  });
   const availability = useQuery<{ ready: boolean }>({
     queryKey: [
       "bibi-admin",
@@ -85,11 +91,19 @@ export function AdminLayout() {
     ],
     enabled: (q) => eligible && allowRefresh(q.state.error),
     networkMode: "offlineFirst",
-    queryFn: ({ signal }) =>
-      runtime.http!.request<{ ready: boolean }>("/api/erp/availability", {
+    queryFn: ({ signal, queryKey, client }) => {
+      // Avoid an expired-token refresh while offline: failure would clear the session.
+      if (
+        editingCustomer &&
+        !onlineManager.isOnline() &&
+        client.getQueryData<{ ready: boolean }>(queryKey)?.ready
+      )
+        throw new Error("Offline");
+      return runtime.http!.request<{ ready: boolean }>("/api/erp/availability", {
         signal,
         retryOnUnauthorized: false,
-      }),
+      });
+    },
     retry: false,
     gcTime: 0,
   });
@@ -97,12 +111,6 @@ export function AdminLayout() {
   const checking = eligible && availability.isPending;
   const unavailable = pathname.startsWith("/admin/erp/") && !ready;
   const gateError = eligible && unavailable ? availability.error : null;
-  const editingCustomer = useRouterState({
-    select: (s) => {
-      const route = s.matches?.at(-1)?.routeId;
-      return route === "/admin/erp/customers/new" || route === "/admin/erp/customers/$id/edit";
-    },
-  });
   // Only retain an already-authorized editor on transient revalidation errors.
   const paused = !!(
     editingCustomer &&

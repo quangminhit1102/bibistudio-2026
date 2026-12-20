@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { focusManager, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { AdminLayout } from "@/features/admin/shell/admin-layout";
 import { createMemoryHistory, Outlet, RouterProvider } from "@tanstack/react-router";
 import { getRouter } from "@/router";
@@ -9,7 +9,7 @@ import { createHttpAuthService } from "@/features/admin/accounts/auth/http-servi
 import { NoticeProvider } from "@/features/admin/shared/ui/primitives";
 import { canAccessAdminPath } from "@/features/admin/shell/navigation";
 import { AdminHttpError, createAdminHttp } from "@/lib/admin-http";
-import { profile } from "./helpers/http-client";
+import { grant, immediateLock, json, profile } from "./helpers/http-client";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const list = "/admin/erp/customers",
@@ -99,6 +99,7 @@ function setup(
   };
 }
 afterEach(() => {
+  onlineManager.setOnline(true);
   focusManager.setFocused(undefined);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -396,6 +397,50 @@ test("field feedback received during outage focuses the invalid control after re
   await screen.findByRole("link", { name: /Email không hợp lệ/ });
   expect(field(/Email/)).toHaveFocus();
 });
+test("offline editor refocus pauses before expired-token refresh and resumes on reconnect", async () => {
+  const { request } = setup(edit, undefined, true);
+  await screen.findByLabelText(/Tên khách/);
+  fill(/Tên khách/, "Tên mới");
+  const calls: string[] = [];
+  const expired = vi.fn();
+  let now = 0;
+  const client = createAdminHttp({
+    origin: "http://localhost",
+    clock: () => now,
+    refreshLock: immediateLock,
+    onUnauthorized: expired,
+    fetch: async (input) => {
+      const path = new URL(String(input)).pathname;
+      calls.push(path);
+      if (!onlineManager.isOnline()) throw new Error("offline");
+      return json(
+        path === "/api/erp/availability"
+          ? { ready: true }
+          : { ...grant("test"), expiresAt: new Date(now + 60000).toISOString() },
+      );
+    },
+  });
+  await client.login({ username: "fixture", password: "fixture" });
+  calls.length = 0;
+  request.mockImplementation(client.request);
+  now = Date.parse("2099-01-01");
+  act(() => {
+    onlineManager.setOnline(false);
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await screen.findByText(/NETWORK_ERROR/);
+  expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
+  expect(calls).toEqual([]);
+  click("Thử lại");
+  await act(async () => {});
+  expect(expired).not.toHaveBeenCalled();
+  expect(calls).toEqual([]);
+  await act(async () => onlineManager.setOnline(true));
+  expect(await screen.findByLabelText(/Tên khách/)).toHaveValue("Tên mới");
+  expect(calls).toEqual(["/api/auth/refresh", "/api/erp/availability"]);
+});
+
 test("shell refocus outage hides draft then restores original edit revision", async () => {
   const { request } = setup(edit, undefined, true);
   await screen.findByLabelText(/Tên khách/);
