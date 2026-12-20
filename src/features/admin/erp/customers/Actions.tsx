@@ -164,7 +164,6 @@ export function CustomerConfirmation({
   trigger,
   api,
   onDenied,
-  onSaved,
   close,
   refresh,
   begin,
@@ -254,9 +253,7 @@ export function CustomerConfirmation({
         result.revision !== customer.revision + 1
       )
         throw new Error();
-      if (!settle(command, mounted.current) || !mounted.current) return;
-      notify(success(result.code)[action]);
-      onSaved(action);
+      if (settle(command, mounted.current) === "saved") notify(success(result.code)[action]);
     } catch (e) {
       const error = e instanceof Error ? e : new Error();
       const outcome = command && settle(command, mounted.current, error, step.kind === "uncertain");

@@ -1,7 +1,8 @@
 import { allowRefresh, AdminHttpError, lookupError } from "@/lib/admin-http";
 export { allowRefresh, lookupError } from "@/lib/admin-http";
-import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { skipToken, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
 
@@ -378,6 +379,16 @@ export function useCustomerActions({
 }) {
   const client = useQueryClient();
   const key = [...customerKeys(api.scope!), "lifecycle"];
+  const router = useRouter({ warn: false });
+  const pathname = router?.state.location.pathname;
+  // The page owns successful writes even when a read error unmounts its dialog.
+  const owner = useRef<typeof onSaved | null>(null);
+  useLayoutEffect(() => {
+    owner.current = onSaved;
+    return () => {
+      owner.current = null;
+    };
+  }, [onSaved]);
   const { pending } = api;
   const [selected, setSelected] = useState<Selection>();
   function recovery(): Selection | undefined {
@@ -431,7 +442,12 @@ export function useCustomerActions({
         predicate,
         refetchType: "none",
       });
-    if (!mounted) {
+    if (!error && owner.current && router?.history.location.pathname === pathname) {
+      close();
+      owner.current(command.intent.action);
+      return "saved";
+    }
+    if (!mounted || !error) {
       void client.cancelQueries({ queryKey, predicate });
       void client.invalidateQueries({ queryKey, predicate });
     }
@@ -455,10 +471,6 @@ export function useCustomerActions({
       begin,
       settle,
       close,
-      onSaved: (action: LifecycleIntent["action"]) => {
-        close();
-        onSaved(action);
-      },
     },
   };
 }

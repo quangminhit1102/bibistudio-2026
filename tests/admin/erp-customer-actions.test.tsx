@@ -799,54 +799,79 @@ test("missing A during a slow list load cannot restore its stale row", async () 
   expect(writes()).toHaveLength(2);
 });
 
+async function failedRefetch(
+  state: Detail["state"],
+  label: string,
+  fromList = false,
+  inFlight = true,
+) {
+  const fixture = setup(state, Object.keys(target), fromList);
+  const { request, router, controls } = fixture;
+  await screen.findByRole("button", { name: "Thao tác 001" });
+  let failRead!: (error: Error) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        failRead = reject;
+      }),
+  );
+  act(() => {
+    void router.options.context.queryClient.invalidateQueries({
+      queryKey: ["bibi-admin", "erp", "customers"],
+    });
+  });
+  await open(label);
+  const confirm = await review();
+  let rejectWrite!: (error: Error) => void;
+  let finishWrite!: (result: unknown) => void;
+  if (inFlight)
+    request.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          finishWrite = resolve;
+          rejectWrite = reject;
+        }),
+    );
+  else controls.errors = [new Error("lost")];
+  fireEvent.click(confirm);
+  if (!inFlight) {
+    await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+    await user().keyboard("{Escape}");
+  }
+  await act(async () => failRead(new AdminHttpError(503, "OLD_READ", "Slow read")));
+  const readError = await screen.findByText(/OLD_READ/);
+  async function retryRead() {
+    // The busy list dialog keeps the underlying retry button inert.
+    if (fromList && inFlight)
+      await act(() =>
+        router.options.context.queryClient.refetchQueries({
+          queryKey: ["bibi-admin", "erp", "customers"],
+          type: "active",
+        }),
+      );
+    else
+      fireEvent.click(
+        within(readError.closest<HTMLElement>('[role="alert"]')!).getByRole("button", {
+          name: "Thử lại",
+        }),
+      );
+    await waitFor(() => expect(readError).not.toBeInTheDocument());
+  }
+  return { ...fixture, retryRead, finishWrite, rejectWrite };
+}
+
 test.each(["profile", "list", "in-flight", "late success"])(
   "older GET failure cannot mask or replay lifecycle recovery: %s",
   async (scenario) => {
     const fromList = scenario === "list";
     const inFlight = scenario === "in-flight" || scenario === "late success";
-    const { request, router, controls, customer, writes } = setup(
+    const { request, customer, writes, retryRead, finishWrite, rejectWrite } = await failedRefetch(
       "active",
-      ["deactivate"],
+      "Ngừng sử dụng",
       fromList,
+      inFlight,
     );
-    await screen.findByRole("button", { name: "Thao tác 001" });
-    let failRead!: (error: Error) => void;
-    request.mockImplementationOnce(
-      () =>
-        new Promise((_, reject) => {
-          failRead = reject;
-        }),
-    );
-    act(() => {
-      void router.options.context.queryClient.invalidateQueries({
-        queryKey: ["bibi-admin", "erp", "customers"],
-      });
-    });
-    await open("Ngừng sử dụng");
-    const confirm = await review();
-    let rejectWrite!: (error: Error) => void;
-    let finishWrite!: (result: unknown) => void;
-    if (inFlight)
-      request.mockImplementationOnce(
-        () =>
-          new Promise((resolve, reject) => {
-            finishWrite = resolve;
-            rejectWrite = reject;
-          }),
-      );
-    else controls.errors = [new Error("lost")];
-    fireEvent.click(confirm);
-    if (!inFlight) {
-      await screen.findByText(/Chưa xác nhận được kết quả lưu/);
-      await user().keyboard("{Escape}");
-    }
-    await act(async () => failRead(new AdminHttpError(503, "OLD_READ", "Slow read")));
-    const readError = await screen.findByText(/OLD_READ/);
-    fireEvent.click(
-      within(readError.closest<HTMLElement>('[role="alert"]')!).getByRole("button", {
-        name: "Thử lại",
-      }),
-    );
+    await retryRead();
     await screen.findByRole("button", { name: "Thao tác 001" });
     expect(writes()).toHaveLength(1);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -873,3 +898,60 @@ test.each(["profile", "list", "in-flight", "late success"])(
     expect(request.mock.calls.filter(([path]) => path === preview)).toHaveLength(2);
   },
 );
+
+for (const timing of ["before", "after"]) {
+  test.each([
+    ["inactive", "Xóa", "delete", "Đã xóa 001.", false],
+    ["inactive", "Mở lại", "activate", "Đã mở lại 001.", false],
+    ["deleted", "Khôi phục", "restore", "Đã khôi phục 001 ở trạng thái ngừng.", false],
+    ["active", "Ngừng sử dụng", "deactivate", "Đã ngừng sử dụng 001.", false],
+    ["active", "Ngừng sử dụng", "deactivate", "Đã ngừng sử dụng 001.", true],
+  ] as const)(
+    "late success " + timing + " read retry: %s %s (%s, %s, list=%s)",
+    async (state, label, action, notice, fromList) => {
+      const { router, request, customer, writes, retryRead, finishWrite } = await failedRefetch(
+        state,
+        label,
+        fromList,
+      );
+      if (timing === "after") await retryRead();
+      const reads = () =>
+        request.mock.calls.filter(([path]) =>
+          fromList || action === "delete" ? path.startsWith(base + "?") : path === detail,
+        ).length;
+      const previous = reads();
+      customer.state = target[action];
+      await act(async () =>
+        finishWrite({ id, code: customer.code, state: customer.state, revision: 5 }),
+      );
+      const expected = action === "delete" || fromList ? list : list + "/" + id;
+      await waitFor(() => expect(router.state.location.pathname).toBe(expected));
+      await waitFor(() => expect(reads()).toBe(previous + 1));
+      expect(await screen.findAllByText(notice)).toHaveLength(1);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(writes()).toHaveLength(1);
+    },
+  );
+}
+
+test.each(["route", "session"])("late delete cannot redirect another %s", async (change) => {
+  const { router, request, admin, customer, retryRead, finishWrite, writes } = await failedRefetch(
+    "inactive",
+    "Xóa",
+  );
+  await retryRead();
+  if (change === "route") {
+    request.mockResolvedValueOnce({ ...customer, id: otherId, code: "002" });
+    await act(() => router.navigate({ to: "/admin/erp/customers/$id", params: { id: otherId } }));
+    await screen.findByRole("button", { name: "Thao tác 002" });
+  } else {
+    await act(() => admin().logout());
+    await act(() => admin().login({ username: "next", password: "" }));
+    await screen.findByRole("button", { name: "Thao tác 001" });
+  }
+  const path = router.state.location.pathname;
+  await act(async () => finishWrite({ id, code: customer.code, state: "deleted", revision: 5 }));
+  expect(router.state.location.pathname).toBe(path);
+  expect(screen.queryByText("Đã xóa 001.")).toBeNull();
+  expect(writes()).toHaveLength(1);
+});
