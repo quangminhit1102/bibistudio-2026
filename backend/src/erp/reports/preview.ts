@@ -168,9 +168,13 @@ export async function comparison(c: PoolConnection, data: ReturnType<typeof prev
   const scope = readScope(c, "reports.view");
   const { orders, stock, year, hash, issues } = data;
   if (issues.length) return { issues, year, hash };
-  const current = await currentReport(c, { from: year + "-01-01", to: year + "-12-31" });
-  const excel = summarize(orders),
-    erp = summarize(current.orders);
+  const excel = summarize(orders);
+  const current = await currentReport(
+    c,
+    { from: year + "-01-01", to: year + "-12-31" },
+    excel.products.map((p) => p.key),
+  );
+  const erp = summarize(current.orders);
   const canStock = hasPermission(scope.principal, "stock.view");
   return {
     issues,

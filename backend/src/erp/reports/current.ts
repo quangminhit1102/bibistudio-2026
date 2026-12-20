@@ -127,7 +127,11 @@ export function summarize(source: ReportOrder[], customerIds?: string[]) {
   };
 }
 
-export async function currentReport(c: PoolConnection, input: Record<string, unknown>) {
+export async function currentReport(
+  c: PoolConnection,
+  input: Record<string, unknown>,
+  comparisonKeys: string[] = [],
+) {
   const scope = readScope(c, "reports.view"),
     { from, to } = period(input);
   const stamp = (day: string, offset: number) =>
@@ -152,12 +156,29 @@ export async function currentReport(c: PoolConnection, input: Record<string, unk
     );
   if (headers.length > 10000) throw tooLarge();
   const [lines] = await c.execute<RowDataPacket[]>(
-    `SELECT o.order_id,k.raw_identity,l.name_snapshot,l.sales_item_id,l.stock_policy,l.qty,l.line_total
+    `SELECT o.order_id,k.raw_identity,s.public_id sku_public_id,l.raw_key,l.name_snapshot,l.sales_item_id,l.stock_policy,l.qty,l.line_total
  FROM erp_order_current o JOIN sales_line_versions l ON l.order_version_id=o.current_version_id
- JOIN erp_report_keys k ON k.id=l.report_key_id WHERE ${range} ORDER BY o.order_id,l.line_no LIMIT 50001`,
+ JOIN erp_report_keys k ON k.id=l.report_key_id LEFT JOIN sales_items s ON s.id=l.sales_item_id WHERE ${range} ORDER BY o.order_id,l.line_no LIMIT 50001`,
     bounds,
   );
   if (lines.length > 50000) throw tooLarge();
+  // Match the generator in sales/prepare, not a prefix: genuine Excel keys can also start with native:.
+  const reserved = new Set<string>();
+  for (const l of lines) {
+    if (l.raw_key !== null || !l.sku_public_id || l.raw_identity !== "native:" + l.sku_public_id)
+      reserved.add(l.raw_identity);
+  }
+  const occupied = new Set([...reserved, ...comparisonKeys]);
+  const labels = new Map<string, string>();
+  let next = 1;
+  for (const l of lines) {
+    if (reserved.has(l.raw_identity) || labels.has(l.raw_identity)) continue;
+    let label: string;
+    do {
+      label = "Mã ERP " + next++;
+    } while (occupied.has(label));
+    labels.set(l.raw_identity, label);
+  }
   const grouped = new Map<string, ReportLine[]>(),
     skuLabels = new Map<string, string>();
   for (const l of lines) {
@@ -166,7 +187,7 @@ export async function currentReport(c: PoolConnection, input: Record<string, unk
     if (l.sales_item_id && !skuLabels.has(l.sales_item_id))
       skuLabels.set(l.sales_item_id, "SKU " + (skuLabels.size + 1));
     group.push({
-      key: l.raw_identity,
+      key: labels.get(l.raw_identity) ?? l.raw_identity,
       name: l.name_snapshot,
       sku: skuLabels.get(l.sales_item_id) ?? null,
       policy: Number(l.stock_policy) === 0 ? "mapped" : "only",

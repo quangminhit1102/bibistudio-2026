@@ -4,7 +4,7 @@ import { type AdminHttpClient } from "@/lib/admin-http";
 import { useAdmin } from "../../services/context";
 import { can } from "../../accounts/permissions";
 import { num } from "../sales/model";
-import { date, labelKey, type Summary, type Order } from "./model";
+import { date, type Summary, type Order } from "./model";
 import "../workspace.css";
 import "./reports.css";
 
@@ -162,9 +162,7 @@ export function Totals({ data }: { data: Summary }) {
     </dl>
   );
 }
-export const Raw = ({ text: key }: { text: string }) => (
-  <span className="rp-key">{labelKey(key)}</span>
-);
+export const Raw = ({ text: key }: { text: string }) => <span className="rp-key">{key}</span>;
 export function Orders({ orders, select }: { orders: Order[]; select: (o: Order) => void }) {
   return (
     <Grid
