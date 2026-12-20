@@ -95,10 +95,7 @@ export async function requireErpTransaction(c: PoolConnection, actorId?: string)
 }
 
 export async function requireErpPermission(c: PoolConnection, permission: string): Promise<void> {
-  if (
-    permission !== "sales.price_override" &&
-    !permissionDefinitions.some((p) => p.code === permission)
-  )
+  if (!permissionDefinitions.some((p) => p.code === permission))
     throw new ApiError(403, "FORBIDDEN", "Quyền kinh doanh không hợp lệ");
   scope(c).permissions.add(permission);
   await requireErpTransaction(c);

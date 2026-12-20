@@ -7,7 +7,20 @@ import { permissionDefinitions } from "../dist/authorization/registry.js";
 import { hasPermission, assertPermission } from "../dist/authorization/permissions.js";
 
 const contracts = {
-  sales: ["view", "confirm", "edit", "hide", "unhide", "void", "history"],
+  sales: [
+    "view",
+    "create",
+    "clone",
+    "print",
+    "price_override",
+    "vat_toggle",
+    "confirm",
+    "edit",
+    "hide",
+    "unhide",
+    "void",
+    "history",
+  ],
   stock: ["view", "confirm", "void", "adjust", "override"],
   pricing: ["view", "update", "history"],
   sales_items: ["view", "import"],

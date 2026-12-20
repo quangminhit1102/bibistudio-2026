@@ -1,3 +1,4 @@
+import { salesRoutes } from "./sales/routes";
 import { Router, json } from "express";
 import type { AuthService } from "../auth/service";
 import type { AuthConfig } from "../config";
@@ -17,13 +18,16 @@ import { ApiError } from "../http/errors";
 
 const customerEditorLimit = "64kb";
 
-export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig) {
+export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig, company = "") {
   const r = Router();
+  r.use("/erp/sales-orders", salesRoutes(ctx, auth, config, company));
   r.get("/erp/availability", authenticate(auth), async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const allowed = Object.values(views).some((codes) =>
-      codes.every((code) => hasPermission(req.auth!.principal, code)),
-    );
+    const allowed =
+      hasPermission(req.auth!.principal, "sales.view") ||
+      Object.values(views).some((codes) =>
+        codes.every((code) => hasPermission(req.auth!.principal, code)),
+      );
     res.json({ ready: allowed && (await erpReady(ctx.pool, ctx.contentCapability)) });
   });
   r.use("/erp/customers", (_req, res, next) => {

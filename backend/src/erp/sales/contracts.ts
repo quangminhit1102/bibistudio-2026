@@ -1,0 +1,73 @@
+import { z } from "zod/v4";
+import { parseDecimal, QUANTITY_PRICE } from "../decimal";
+export const id = z.string().uuid().toLowerCase();
+const revision = z.number().int().positive();
+const positive = z
+  .string()
+  .regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,4})?$/)
+  .refine((v) => {
+    if (!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,4})?$/.test(v)) return false;
+    const n = parseDecimal(v, QUANTITY_PRICE);
+    return n > 0n && n <= 10000000000000n;
+  });
+const line = {
+  itemId: id,
+  qty: positive,
+  name: z.string().trim().min(1).max(255).optional(),
+  barcode: z.string().trim().max(128).optional(),
+  unit: z.string().trim().max(64).optional(),
+};
+const form = z.strictObject({
+  customerId: id.nullable(),
+  customerRevision: revision.nullable(),
+  day: z.iso.date().refine((d) => d >= "1000-01-02"),
+  address: z.string().max(2000),
+  notes: z.string().max(4000),
+  vat: z.boolean(),
+  lines: z
+    .array(
+      z.union([
+        z.strictObject({ ...line, quote: z.string().max(1500) }),
+        z.strictObject({ ...line, price: positive }),
+        z.strictObject({ ...line, itemId: id.nullable(), source: id }),
+      ]),
+    )
+    .min(1)
+    .max(1000),
+});
+const common = {
+  key: id,
+  reason: z.string().trim().min(1).max(500),
+  allowNegative: z.boolean().default(false),
+};
+const fields = {
+  form,
+  keepPrices: z.boolean().default(false),
+  acceptBasis: z.boolean().default(false),
+};
+export const command = z.discriminatedUnion("action", [
+  z.strictObject({ ...common, action: z.literal("create"), ...fields }),
+  z.strictObject({ ...common, action: z.enum(["clone", "edit"]), id, revision, ...fields }),
+  z.strictObject({
+    ...common,
+    action: z.literal("confirm"),
+    id,
+    revision,
+    keepPrices: z.boolean().default(false),
+  }),
+  z.strictObject({ ...common, action: z.enum(["hide", "unhide", "void"]), id, revision }),
+]);
+export type Command = z.infer<typeof command>;
+export type SaleForm = z.infer<typeof form>;
+export const quoteRequest = z.strictObject({
+  customerId: id,
+  itemIds: z.array(id).min(1).max(1000),
+});
+export const search = z.strictObject({
+  q: z.string().trim().max(100).default(""),
+  offset: z.coerce.number().int().min(0).max(10000000).default(0),
+});
+export const filters = search.extend({
+  status: z.enum(["all", "draft", "confirmed", "hidden", "void"]).default("all"),
+});
+export const versionQuery = z.strictObject({ revision: z.coerce.number().int().positive() });

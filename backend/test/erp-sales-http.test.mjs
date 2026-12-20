@@ -1,0 +1,219 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createErpFixture } from "./helpers/erp.mjs";
+
+const path = "/api/erp/sales-orders";
+const post = (client, endpoint, body, status = 200) => client(path + endpoint, { body, status });
+const cmd = (action, extra = {}) => ({
+  key: randomUUID(),
+  reason: "Khách đặt hàng",
+  action,
+  ...extra,
+});
+async function setup(t) {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const { admin, user, anonymous } = await f.http();
+  const customerId = f.ids.customer;
+  const [{ id: itemId }] = (await admin(path + "/items")).rows;
+  const [quote] = (await post(admin, "/quotes", { customerId, itemIds: [itemId] })).rows;
+  const line = { itemId, qty: "1", quote: quote.token };
+  const form = {
+    customerId,
+    customerRevision: 1,
+    day: "2026-12-20",
+    address: "Hà Nội",
+    notes: "Gửi sáng",
+    vat: true,
+    lines: [line],
+  };
+  const write = (body, status) => post(admin, "", body, status);
+  return { f, admin, user, anonymous, customerId, itemId, line, form, write };
+}
+
+test("VBA literals including skipped groups, truncation and extended range", async () => {
+  const { words } = await import("../dist/erp/sales/words.js");
+  for (const [total, expected] of Object.entries({
+    0: "không đồng",
+    "-0.9": "không đồng",
+    15: "Mười lăm đồng",
+    21: "Hai mười mốt đồng",
+    105: "Một trăm lẻ năm đồng",
+    1000001: "Một triệu không nghìn không trăm một đồng",
+    "-15.99": "âm Mười lăm đồng",
+    2147483647:
+      "Hai tỷ một trăm bốn mười bảy triệu bốn trăm tám mười ba nghìn sáu trăm bốn mười bảy đồng",
+    2147483648:
+      "Hai tỷ một trăm bốn mười bảy triệu bốn trăm tám mười ba nghìn sáu trăm bốn mười tám đồng",
+    "1000000000000000000000": "Một nghìn tỷ tỷ đồng",
+  }))
+    assert.equal(words(total).amount_in_words, expected);
+  assert.equal(words("2147483648").words_rule_version, "extended_v2");
+});
+
+test("ephemeral preview, sale-only access, strict DTO, exact VAT, pinned reprint, net stock and replay", async (t) => {
+  const { f, admin, user, anonymous, form, line, write } = await setup(t);
+  await anonymous(path, { status: 401 });
+  await user(path, { status: 403 });
+  const create = cmd("create", { form });
+  const count = () => f.scalar("SELECT COUNT(*) FROM sales_orders");
+  const stock = () => f.scalar("SELECT on_hand FROM erp_stock_balances");
+  const preview = await post(admin, "/preview", create);
+  assert.equal(preview.total, "20.52");
+  assert.equal(preview.words, "Hai mười đồng");
+  assert.equal(await count(), "0");
+  const many = {
+    ...create,
+    form: { ...form, lines: Array(1000).fill({ ...line, qty: "0.0001" }) },
+  };
+  assert.equal((await post(admin, "/preview", many)).subtotal, "1.9");
+  for (const endpoint of ["/preview", "/quotes", ""])
+    await post(admin, endpoint, { ...many, pad: "a".repeat(3 * 1024 * 1024) }, 413);
+  await write({ ...many, form: { ...many.form, lines: [...many.form.lines, line] } }, 400);
+  const huge = await post(admin, "/preview", {
+    ...create,
+    form: {
+      ...form,
+      lines: Array(1000).fill({ itemId: line.itemId, qty: "1000000000", price: "1000000000" }),
+    },
+  });
+  assert.equal(huge.total, "1080000000000000000000");
+  assert.equal(huge.wordsRule, "extended_v2");
+  assert.equal(await count(), "0");
+  for (const qty of ["1e2", 0, "0", "1.00001", "1000000001"])
+    await write({ ...create, form: { ...form, lines: [{ ...line, qty }] } }, 400);
+  await write({ ...create, form: { ...form, total: "10" } }, 400);
+  await write({ ...create, form: { ...form, lines: [{ ...line, quote: line.quote + "X" }] } }, 400);
+  const { id, revision } = await write(create);
+  assert.equal(revision, 1);
+  assert.equal(await stock(), "10.0000");
+  assert.equal((await write(create)).id, id);
+  await write({ ...create, reason: "khác" }, 409);
+  const confirm = cmd("confirm", { id, revision });
+  assert.equal((await write(confirm)).revision, 2);
+  await write(confirm);
+  await write({ ...confirm, key: randomUUID() }, 409);
+  assert.equal(await stock(), "9.0000");
+  const pinned = () => admin(path + "/" + id + "/print?revision=2");
+  const copy = await pinned();
+  assert.equal(copy.words, preview.words);
+  await f.pool.query("UPDATE sales_items SET name='Mới',default_price=20,default_revision=2");
+  await write(cmd("hide", { id, revision: 2 }));
+  assert.equal(await stock(), "10.0000");
+  const hidden = await admin(path + "/" + id);
+  const edit = { ...form, lines: [{ itemId: line.itemId, qty: "11", source: hidden.lines[0].id }] };
+  await write(cmd("edit", { id, revision: 3, form: edit }), 409);
+  await write(cmd("edit", { id, revision: 3, form: edit, keepPrices: true }));
+  const show = cmd("unhide", { id, revision: 4 });
+  await write(show, 409);
+  await write({ ...show, allowNegative: true });
+  assert.equal(await stock(), "-1.0000");
+  await write(cmd("void", { id, revision: 5 }));
+  assert.equal(await stock(), "10.0000");
+  await write(cmd("void", { id, revision: 6 }), 409);
+  assert.deepEqual(await pinned(), copy);
+  assert.equal((await admin(path + "/" + id + "/versions")).rows.length, 6);
+  await write(
+    cmd("clone", {
+      id,
+      revision: 2,
+      form: { ...edit, lines: [{ ...edit.lines[0], source: copy.lines[0].id }] },
+    }),
+    409,
+  );
+  const clone = await write(
+    cmd("clone", {
+      id,
+      revision: 2,
+      keepPrices: true,
+      form: { ...edit, lines: [{ ...edit.lines[0], source: copy.lines[0].id }] },
+    }),
+  );
+  assert.notEqual(clone.id, id);
+  assert.equal((await admin(path + "/" + clone.id)).subtotal, "209");
+  assert.equal(await stock(), "10.0000");
+});
+
+test("quote bound to actor, SKU and original customer across switch; stale retention explicit; replay rechecks grants", async (t) => {
+  const { f, user, admin, customerId, itemId, line, form, write } = await setup(t);
+  const other = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at) VALUES(?,'ALT','Khách B','individual',0,'erp_native',NOW(3),NOW(3))",
+    [other],
+  );
+  await f.pool.query("UPDATE sales_items SET default_price=20,default_revision=2");
+  const switched = cmd("create", { form: { ...form, customerId: other, vat: false } });
+  await write(switched, 409);
+  const saved = await write({ ...switched, keepPrices: true });
+  const order = await admin(path + "/" + saved.id);
+  assert.equal(order.lines[0].priceCustomerId, customerId);
+  assert.equal(order.total, "19");
+  for (const p of ["sales.view", "sales.create", "sales.price_override"])
+    await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [p]);
+  assert.equal((await user("/api/erp/availability")).ready, true);
+  await post(user, "", cmd("create", { form }), 400);
+  const create = cmd("create", {
+    form: { ...form, lines: [{ itemId, qty: "1", price: "1.2345" }] },
+  });
+  await post(user, "/preview?print=1", create, 403);
+  const { id } = await post(user, "", create);
+  assert.equal((await user(path + "/" + id)).vatAmount, "0.09876");
+  await user(path + "/" + id + "/print?revision=1", { status: 403 });
+  await f.pool.query("DELETE FROM role_permissions WHERE permission_id='sales.price_override'");
+  await post(user, "", create, 403);
+  await post(
+    user,
+    "",
+    cmd("create", { form: { ...form, lines: [{ itemId, qty: "1", price: "0" }] } }),
+    400,
+  );
+});
+
+test("cashier: native report key, exact search, explicit VAT, current quote and negative stock permissions", async (t) => {
+  const { f, user, customerId, itemId, form } = await setup(t);
+  await f.pool.query("DELETE FROM erp_report_keys");
+  const grant = async (code) =>
+    f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [code]);
+  for (const code of ["sales.view", "sales.create", "sales.confirm"]) await grant(code);
+  const customer = (await user(path + "/customers")).rows.find((r) => r.id === customerId);
+  assert.equal(customer.revision, 1);
+  assert.equal((await user(path + "/items?q=so%20tay")).rows[0].id, itemId);
+  const [q] = (await post(user, "/quotes", { customerId, itemIds: [itemId] })).rows;
+  assert.equal(q.salesItemId, undefined);
+  const entry = { itemId, qty: "6", quote: q.token };
+  const staged = cmd("create", { form: { ...form, vat: false, lines: [entry, entry] } });
+  await post(user, "", staged, 403);
+  await grant("sales.vat_toggle");
+  const preview = await post(user, "/preview", staged);
+  assert.equal(preview.stock.length, 1);
+  assert.equal(preview.stock[0].short, true);
+  assert.equal(preview.stock[0].delta, "0");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_report_keys"), "0");
+  const [saved, replayed] = await Promise.all([post(user, "", staged), post(user, "", staged)]);
+  assert.deepEqual(saved, replayed);
+  const { id } = saved;
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_report_keys"), "1");
+  assert.equal((await user(path + "?status=draft&q=PGH-")).rows[0].id, id);
+  await user(path + "/" + id + "/versions", { status: 403 });
+  const confirm = cmd("confirm", saved);
+  const review = await post(user, "/preview", confirm);
+  assert.equal(review.stock[0].after, "-2");
+  assert.equal(review.stock[0].requiresOverride, true);
+  assert.equal(review.total, "228");
+  await f.pool.query("UPDATE sales_items SET default_price=23,default_revision=2");
+  assert.equal((await post(user, "", confirm, 409)).error.code, "PRICE_CHANGED");
+  const kept = { ...confirm, keepPrices: true, allowNegative: true };
+  await post(user, "", kept, 403);
+  await grant("stock.override");
+  await post(user, "", { ...kept, reason: " " }, 400);
+  await post(user, "", kept);
+  assert.equal(
+    (await user(path + "?status=confirmed&q=" + encodeURIComponent(customer.name))).rows[0].total,
+    "228",
+  );
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "-2.0000");
+  await user(path + "/" + id + "?revision=1", { status: 403 });
+  await f.pool.query("DELETE FROM role_permissions WHERE permission_id='stock.override'");
+  await post(user, "", kept, 403);
+});

@@ -1096,6 +1096,33 @@ for (const scenario of [
       }
       assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_publications"), "1");
     });
+    if (scenario === false)
+      await t.test("published report-only sales reverse revenue without moving a SKU", async () => {
+        const { admin } = await f.http();
+        const id = await f.scalar(
+          "SELECT o.public_id FROM sales_orders o JOIN sales_line_versions l ON l.order_version_id=o.current_version_id WHERE stock_policy=1 LIMIT 1",
+        );
+        const path = "/api/erp/sales-orders";
+        const copy = await admin(path + "/" + id + "/print?revision=1");
+        assert.equal(copy.legacy, true);
+        assert.equal(
+          copy.lines.every((l) => l.reportOnly),
+          true,
+        );
+        for (const [action, revision] of [
+          ["hide", 1],
+          ["unhide", 2],
+        ]) {
+          await admin(path, {
+            body: { action, revision, id, key: randomUUID(), reason: "Kiểm tra đối soát" },
+          });
+          assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "2.0000");
+          assert.equal(
+            await f.scalar("SELECT customer_subtotal FROM erp_customer_month"),
+            action === "hide" ? "6.00000000" : "3060006.00000000",
+          );
+        }
+      });
     await t.test("changed replay payload and revoked sessions cannot return results", async () => {
       await assert.rejects(
         publishBatch(f, f.actor, { ...input, expectedMappingVersion: "changed" }),

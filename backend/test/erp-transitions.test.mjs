@@ -902,3 +902,58 @@ test("state-only snapshots keep unsafe JSON numbers numeric and lossless", async
     lines,
   );
 });
+
+test("approved dual and zero evidence: line print, VAT-only metadata, explicit conversion", async (t) => {
+  const f = await fixture(t);
+  await f.run({ ...f.request, action: "edit" }, { ...f.next, status: "draft" });
+  await f.pool.query("UPDATE sales_orders SET source=1,business_identity=public_id");
+  await f.pool.query(
+    "UPDATE sales_order_versions SET status=1,visible=0,customer_subtotal=77,legacy_stored_subtotal=77,discrepancy=1,calc_mode=1,legacy_resolution='approved',approval_ref='reviewed'",
+  );
+  await f.pool.execute(
+    "INSERT INTO sales_line_versions(public_id,order_version_id,order_id,line_no,sales_item_id,report_key_id,stock_policy,qty,unit_price,line_total,name_snapshot,field_provenance,price_source) SELECT ?,order_version_id,order_id,2,sales_item_id,report_key_id,0,2,0,0,'Legacy','{}',2 FROM sales_line_versions LIMIT 1",
+    [randomUUID()],
+  );
+  await approve(f, "order_id", await f.scalar("SELECT id FROM sales_orders"));
+  const { admin } = await f.http(),
+    path = "/api/erp/sales-orders",
+    id = f.request.documentId;
+  const get = () => admin(path + "/" + id);
+  const historical = await get();
+  assert.equal(historical.total, "82.08");
+  assert.equal(historical.customerSubtotal, "77");
+  const form = (v) => ({
+    customerId: f.ids.customer,
+    customerRevision: 1,
+    day: "2026-11-05",
+    vat: false,
+    address: "Địa chỉ",
+    notes: "Ghi chú",
+    lines: v.lines.map((l) => ({ itemId: l.itemId, source: l.id, qty: l.qty })),
+  });
+  const edit = {
+    key: randomUUID(),
+    id,
+    revision: 1,
+    action: "edit",
+    reason: "Sửa địa chỉ",
+    form: form(historical),
+  };
+  await admin(path, { body: edit });
+  const modified = await get();
+  assert.equal(modified.total, "76");
+  assert.equal(modified.customerSubtotal, "77");
+  const financial = { ...edit, revision: 2, key: randomUUID(), form: form(modified) };
+  await admin(path, { body: { ...financial, action: "clone" }, status: 422 });
+  financial.form.lines[0].qty = "3";
+  await admin(path, { body: financial, status: 409 });
+  await admin(path, { body: { ...financial, acceptBasis: true }, status: 422 });
+  financial.form.lines.pop();
+  const preview = await admin(path + "/preview", { body: financial });
+  assert.equal(preview.changeBasis, true);
+  await admin(path, { body: { ...financial, acceptBasis: true } });
+  const native = await get();
+  assert.equal(native.total, "57");
+  assert.equal(native.customerSubtotal, "57");
+  assert.equal((await admin(path + "/" + id + "/print?revision=1")).total, "82.08");
+});
