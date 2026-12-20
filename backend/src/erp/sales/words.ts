@@ -1,4 +1,11 @@
-import { parseDecimal, TOTAL } from "../decimal";
+import { parseDecimal, formatDecimal, SUBTOTAL, TOTAL } from "../decimal";
+
+export function totals(subtotal: string, vat: boolean) {
+  const n = parseDecimal(subtotal, SUBTOTAL),
+    tax = vat ? n * 8n : 0n;
+  const grand_total = formatDecimal(n * 100n + tax, 10);
+  return { vat_amount: formatDecimal(tax, 10), grand_total, ...words(grand_total) };
+}
 
 const digit = ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
 function group(n: number) {

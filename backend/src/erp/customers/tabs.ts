@@ -132,7 +132,8 @@ export async function customerTab(
   } else if (range) {
     [rows] = await c.execute<RowDataPacket[]>(
       `SELECT o.occurred_at atKey,CAST(o.order_id AS CHAR) cursorId,
-      h.code,v.status,v.visible,v.grand_total grandTotal FROM erp_order_current o
+      h.code,v.status,v.visible,v.customer_subtotal customerSubtotal,v.line_subtotal lineSubtotal,
+      CAST(IF(v.words_rule_version IS NULL,v.line_subtotal*IF(v.vat_enabled=1,1.08,1),v.grand_total) AS DECIMAL(46,10)) grandTotal FROM erp_order_current o
       JOIN sales_orders h ON h.id=o.order_id AND h.current_version_id=o.current_version_id
       JOIN sales_order_versions v ON v.id=o.current_version_id AND v.customer_id=o.customer_id
       WHERE o.customer_id=? AND o.occurred_at>=? AND o.occurred_at<?
@@ -168,6 +169,8 @@ export async function customerTab(
         status: row.status,
         visible: Boolean(row.visible),
         grandTotal: row.grandTotal,
+        customerSubtotal: row.customerSubtotal,
+        lineSubtotal: row.lineSubtotal,
       };
     return {
       code: row.code,

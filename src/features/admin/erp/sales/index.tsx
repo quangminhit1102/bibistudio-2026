@@ -2,7 +2,8 @@ import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "../../shared/ui/primitives";
+import { useUnsavedChanges } from "../../shared/forms/unsaved-guard";
+import { Button, Modal } from "../../shared/ui/primitives";
 import { AdminHttpError } from "../../../../lib/admin-http";
 import {
   actions,
@@ -35,7 +36,15 @@ const reads = {
   refetchOnReconnect: false,
   gcTime: 0,
 } as const;
-function Orders({ history, select }: { history?: string; select: (s: Order) => void }) {
+function Orders({
+  history,
+  select,
+  active = true,
+}: {
+  active?: boolean;
+  history?: string;
+  select: (s: Order) => void;
+}) {
   const { key, api } = useSales();
   const [q, search] = useState(""),
     [status, filter] = useState("all"),
@@ -45,6 +54,7 @@ function Orders({ history, select }: { history?: string; select: (s: Order) => v
     "?" +
     new URLSearchParams({ q, status, offset: String(offset) });
   const result = useQuery({
+    enabled: active,
     queryKey: [...key, path],
     queryFn: ({ signal }) => api<Page<Order>>(path, undefined, signal),
     ...reads,
@@ -108,7 +118,13 @@ function Orders({ history, select }: { history?: string; select: (s: Order) => v
             <button className="sale-order" key={s.id + ":" + s.revision} onClick={() => select(s)}>
               <span>
                 <b>{history ? "Lần " + s.revision : s.code}</b>
-                <small>{day(s.day)}</small>
+                <small>
+                  {history && s.createdAt
+                    ? new Date(s.createdAt.replace(" ", "T") + "Z").toLocaleString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                      })
+                    : day(s.day)}
+                </small>
               </span>
               <span>
                 {s.name}
@@ -175,7 +191,16 @@ export function Sales() {
 }
 function SalesWorkspace() {
   const paused = useContext(CustomerEditorPaused);
-  const { key, can, api, override } = useSales();
+  const { key, can, api, override, recoveryKey } = useSales();
+  const [marker, mark] = useState(() => {
+    try {
+      return sessionStorage.getItem(recoveryKey);
+    } catch {
+      return null;
+    }
+  });
+  const [dirty, setDirty] = useState(false);
+  const [discard, askDiscard] = useState(false);
   const cache = useQueryClient(),
     recovery = [...key, "pending"];
   const { data: pending } = useQuery<Pending | null>({
@@ -200,20 +225,29 @@ function SalesWorkspace() {
     alert = useRef<HTMLDivElement>(null);
   const detail = useQuery({
     queryKey: [...key, "detail", pin],
-    queryFn: pin
-      ? ({ signal }) =>
-          api<Slip>(
-            "/" + pin.id + (pin.revision ? "?revision=" + pin.revision : ""),
-            undefined,
-            signal,
-          )
-      : skipToken,
+    queryFn:
+      pin && !marker
+        ? ({ signal }) =>
+            api<Slip>(
+              "/" + pin.id + (pin.revision ? "?revision=" + pin.revision : ""),
+              undefined,
+              signal,
+            )
+        : skipToken,
     ...reads,
   });
   const order = detail.data;
   const current = order && order.currentRevision === order.revision;
   const shortage = review?.data.stock.some((s) => s.requiresOverride);
-  const blocked = paused || busy || !!pending;
+  const unresolved = !!marker || !!pending;
+  const blocked = paused || busy || unresolved;
+  const guard = useUnsavedChanges(dirty || !!reason || unresolved);
+  function leaveEditor() {
+    askDiscard(false);
+    setDirty(false);
+    clear();
+    edit(undefined);
+  }
   const alertText = error ? errorText(error) : "";
   useEffect(() => {
     title.current?.focus();
@@ -229,6 +263,7 @@ function SalesWorkspace() {
     return () => window.removeEventListener("afterprint", done);
   }, []);
   function clear() {
+    note("");
     show(undefined);
     fail(undefined);
     retain(undefined);
@@ -239,14 +274,13 @@ function SalesWorkspace() {
     render(undefined);
   }
   function go(next?: { id: string; revision?: number }) {
-    clear();
-    note("");
-    edit(undefined);
+    leaveEditor();
     open(next);
     versions(false);
   }
   async function preview(command: Command) {
     clear();
+    if (command === retry) note(reason);
     wait(true);
     try {
       const data = await api<Preview>("/preview", command);
@@ -266,22 +300,63 @@ function SalesWorkspace() {
       ...(order && action !== "create" ? { id: order.id, revision: order.revision } : {}),
     };
   }
+  function forget() {
+    sessionStorage.removeItem(recoveryKey);
+    mark(null);
+    cache.setQueryData(recovery, null);
+  }
+  function saved(pin: Pin) {
+    forget();
+    void cache.invalidateQueries({ queryKey: ["bibi-admin"], refetchType: "none" });
+    go(pin);
+    notify("Đã lưu · Lần " + pin.revision);
+  }
+  async function reconcile() {
+    if (!marker || busy) return;
+    wait(true);
+    fail(undefined);
+    try {
+      const result = await api<{ saved: Pin | null }>("/reconcile", { key: marker });
+      if (result.saved) saved(result.saved);
+      else {
+        forget();
+        notify("Chưa ghi nhận lệnh trên máy chủ. Kiểm tra danh sách trước khi lập lại.");
+      }
+    } catch (e) {
+      fail(e);
+    } finally {
+      wait(false);
+    }
+  }
   async function submit(cmd: Command) {
     if (cache.getQueryData<Pending>(recovery)?.busy) return;
+    try {
+      const prior = sessionStorage.getItem(recoveryKey);
+      if (prior && prior !== cmd.key) {
+        mark(prior);
+        return;
+      }
+      sessionStorage.setItem(recoveryKey, cmd.key);
+    } catch {
+      notify("Không thể lưu mã tra cứu. Cho phép lưu trữ trong thẻ này trước khi gửi.");
+      return;
+    }
+    mark(cmd.key);
     cache.setQueryData(recovery, { command: cmd, busy: true });
     fail(undefined);
     try {
-      const saved = await api<Pin>("", cmd);
-      cache.setQueryData(recovery, null);
-      await cache.invalidateQueries({ queryKey: ["bibi-admin"], refetchType: "none" });
-      go(saved);
-      notify("Đã lưu · Lần " + saved.revision);
+      saved(await api<Pin>("", cmd));
     } catch (e) {
+      if (e instanceof AdminHttpError && (e.status === 401 || (pending && e.status === 403))) {
+        cache.setQueryData(recovery, null);
+        fail(e);
+        return;
+      }
       if (!(e instanceof AdminHttpError) || e.status >= 500 || e.status === 408) {
         cache.setQueryData(recovery, { command: cmd, busy: false });
         return;
       }
-      cache.setQueryData(recovery, null);
+      forget();
       clear();
       fail(e);
       retain(cmd);
@@ -327,7 +402,7 @@ function SalesWorkspace() {
         <h1 ref={title} tabIndex={-1}>
           {heading}
         </h1>
-        {!pin && !mode && !pending && can("create") && (
+        {!pin && !mode && !unresolved && can("create") && (
           <Button
             variant="primary"
             disabled={paused}
@@ -339,12 +414,49 @@ function SalesWorkspace() {
             Lập phiếu
           </Button>
         )}
-        {pin && !mode && !review && !pending && (
+        {pin && !mode && !review && !unresolved && (
           <Button variant="outline" disabled={busy || paused} onClick={() => go()}>
             Danh sách
           </Button>
         )}
       </div>
+      {(discard || guard.status === "blocked") && (
+        <Modal
+          open
+          title={unresolved ? "Chưa xác nhận kết quả lưu" : "Bỏ thay đổi chưa lưu?"}
+          description={
+            unresolved
+              ? "Mã tra cứu được giữ trong thẻ này. Kiểm tra kết quả trước khi lập lại."
+              : "Nội dung đang chỉnh sửa sẽ không được lưu."
+          }
+          onOpenChange={(open) => {
+            if (!open) {
+              askDiscard(false);
+              if (guard.status === "blocked") guard.reset();
+            }
+          }}
+        >
+          <div className="a-dialog-body erp-tools">
+            <Button
+              onClick={() => {
+                askDiscard(false);
+                if (guard.status === "blocked") guard.reset();
+              }}
+            >
+              Ở lại
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (guard.status === "blocked") guard.proceed();
+                else leaveEditor();
+              }}
+            >
+              {unresolved ? "Vẫn rời trang" : "Bỏ thay đổi"}
+            </Button>
+          </div>
+        </Modal>
+      )}
       {notice && <p role="status">{notice}</p>}
       {pending && (
         <div className="sale-card" role="alert" ref={alert} tabIndex={-1}>
@@ -359,6 +471,14 @@ function SalesWorkspace() {
               Thử lại lệnh cũ
             </Button>
           )}
+        </div>
+      )}
+      {marker && !pending && (
+        <div role="alert" className="sale-card" ref={alert} tabIndex={-1}>
+          Chưa rõ kết quả lệnh trước. Kiểm tra trên máy chủ trước khi tiếp tục.
+          <Button disabled={paused || busy} onClick={reconcile}>
+            Kiểm tra kết quả
+          </Button>
         </div>
       )}
       {!!error && (
@@ -376,6 +496,19 @@ function SalesWorkspace() {
             >
               Giữ giá đã chụp
             </Button>
+          )}
+          {retry && issue?.code === "STOCK_CONFLICT" && (
+            <>
+              {Array.isArray(issue.details) &&
+                issue.details.map((row) => (
+                  <p key={row.itemId}>
+                    {row.name}: tồn {num(row.before)} → {num(row.after)}
+                  </p>
+                ))}
+              <Button disabled={busy || paused} onClick={() => preview(retry)}>
+                Cập nhật tồn và xem lại
+              </Button>
+            </>
           )}
           {retry && !issue && (
             <Button disabled={busy || paused} onClick={() => preview(retry)}>
@@ -396,8 +529,10 @@ function SalesWorkspace() {
           )}
         </div>
       )}
-      <fieldset disabled={blocked} hidden={!!pending}>
-        {!pin && !mode && <Orders select={(s) => go({ id: s.id })} />}
+      <fieldset disabled={blocked} hidden={unresolved}>
+        <div hidden={!!pin || !!mode}>
+          <Orders active={!pin && !mode && !unresolved} select={(s) => go({ id: s.id })} />
+        </div>
         {pin && detail.isPending && <p role="status">Đang tải chi tiết…</p>}
         {pin && detail.error && (
           <p role="alert">
@@ -479,14 +614,12 @@ function SalesWorkspace() {
             <Editor
               mode={mode}
               onChange={() => {
+                setDirty(true);
                 fail(undefined);
                 retain(undefined);
               }}
               order={order}
-              back={() => {
-                clear();
-                edit(undefined);
-              }}
+              back={() => (dirty ? askDiscard(true) : leaveEditor())}
               review={(form) => preview({ ...command(mode), form: payload(form) })}
             />
           </div>

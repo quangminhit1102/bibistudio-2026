@@ -158,10 +158,15 @@ test("quote bound to actor, SKU and original customer across switch; stale reten
   });
   await post(user, "/preview?print=1", create, 403);
   const { id } = await post(user, "", create);
+  const recovery = { key: create.key };
+  assert.deepEqual(await post(user, "/reconcile", recovery), { saved: { id, revision: 1 } });
+  assert.deepEqual(await post(admin, "/reconcile", recovery), { saved: null });
+  await post(user, "/reconcile", { ...recovery, id }, 400);
   assert.equal((await user(path + "/" + id)).vatAmount, "0.09876");
   await user(path + "/" + id + "/print?revision=1", { status: 403 });
   await f.pool.query("DELETE FROM role_permissions WHERE permission_id='sales.price_override'");
   await post(user, "", create, 403);
+  await post(user, "/reconcile", recovery, 403);
   await post(
     user,
     "",
@@ -216,4 +221,31 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
   await user(path + "/" + id + "?revision=1", { status: 403 });
   await f.pool.query("DELETE FROM role_permissions WHERE permission_id='stock.override'");
   await post(user, "", kept, 403);
+});
+
+test("reselected customer snapshots the reviewed name, revision and address together", async (t) => {
+  const { f, admin, form, write, itemId } = await setup(t);
+  const { id, revision } = await write(cmd("create", { form }));
+  const print = (n) => admin(path + "/" + id + "/print?revision=" + n);
+  const original = await print(1);
+  await f.pool.query("UPDATE customers SET name='Đã đổi tên', address='Huế', revision=2");
+  const edit = cmd("edit", {
+    id,
+    revision,
+    form: {
+      ...form,
+      address: "Huế",
+      lines: [{ source: original.lines[0].id, itemId, qty: "1" }],
+    },
+  });
+  await write(edit, 409);
+  edit.form.customerRevision = 2;
+  const check = (s) =>
+    assert.deepEqual([s.name, s.customerRevision, s.address], ["Đã đổi tên", 2, "Huế"]);
+  check(await post(admin, "/preview", edit));
+  await write(edit);
+  await f.pool.query("UPDATE customers SET name='Khác', address='Hà Nội', revision=3");
+  check(await admin(path + "/" + id));
+  check(await print(2));
+  assert.deepEqual(await print(1), original);
 });

@@ -561,7 +561,7 @@ for (const scenario of [
       reservedCode =
         typeof scenario === "string" && scenario.startsWith("reserved-") ? scenario.slice(9) : null;
     const f = await createErpFixture(t),
-      i = source({ negative, reservedCode });
+      i = source({ negative, reservedCode, dual: negative });
     const reorder = async () => {
       if (scenario === "reordered") {
         await stageWorkbook(f, f.actor, i);
@@ -989,7 +989,7 @@ for (const scenario of [
     assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "2.0000");
     assert.equal(
       await f.scalar("SELECT customer_subtotal FROM erp_customer_month"),
-      "3060006.00000000",
+      negative ? "3060007.00000000" : "3060006.00000000",
     );
     assert.equal(
       await f.scalar("SELECT SUM(vat_amount) FROM sales_order_versions"),
@@ -999,6 +999,30 @@ for (const scenario of [
       await f.scalar("SELECT SUM(grand_total) FROM sales_order_versions"),
       negative ? "3304806.4800000000" : "3060006.0000000000",
     );
+    assert.equal(
+      await f.scalar(
+        "SELECT COUNT(*) FROM sales_order_versions WHERE amount_in_words IS NOT NULL AND words_rule_version='excel_compat_v1'",
+      ),
+      "2",
+    );
+    if (negative) {
+      const { admin } = await f.http();
+      const orders = await admin(
+        "/api/erp/customers/" +
+          i.mapped.customers[0].businessId +
+          "/orders?from=2026-07-01&to=2026-07-31",
+      );
+      const imported = orders.items.find((o) => o.customerSubtotal === "3060001.00000000");
+      assert.equal(imported.grandTotal, "3304800.0000000000");
+      const pinned = await admin(
+        "/api/erp/sales-orders/" + i.mapped.orders[1].businessId + "/print?revision=1",
+      );
+      assert.equal(pinned.total, "3304800");
+      assert.equal(
+        pinned.words,
+        await f.scalar("SELECT amount_in_words FROM sales_order_versions WHERE discrepancy<>0"),
+      );
+    }
     const retry = await publishBatch(f, f.actor, input);
     assert.equal(retry.replayed, true);
     assert.equal(retry.dataRevision, result.dataRevision);
@@ -1123,6 +1147,57 @@ for (const scenario of [
           );
         }
       });
+    if (negative)
+      await t.test(
+        "notes-only edit preserves frozen print, inferred fields and separate customer basis",
+        async () => {
+          const { admin } = await f.http();
+          const path = "/api/erp/sales-orders";
+          const id = i.mapped.orders[1].businessId;
+          const print = (n) => admin(path + "/" + id + "/print?revision=" + n);
+          const v1 = await print(1);
+          const form = {
+            customerId: v1.customerId,
+            customerRevision: v1.customerRevision,
+            day: v1.day,
+            address: v1.address,
+            vat: v1.vat,
+            notes: "Giao sáng",
+            lines: v1.lines.map((l) => ({ source: l.id, qty: l.qty, itemId: l.itemId })),
+          };
+          const body = {
+            id,
+            key: randomUUID(),
+            action: "edit",
+            revision: 1,
+            reason: "Cập nhật ghi chú",
+            form,
+          };
+          for (const v of [
+            await admin(path + "/preview", { body }),
+            await admin(path, { body }).then(() => print(2)),
+          ]) {
+            for (const field of [
+              "name",
+              "customerRevision",
+              "address",
+              "total",
+              "vatAmount",
+              "words",
+              "wordsRule",
+              "inferred",
+              "subtotal",
+              "customerSubtotal",
+            ])
+              assert.deepEqual(v[field], v1[field], field);
+          }
+          assert.deepEqual(await print(1), v1);
+          assert.equal(
+            await f.scalar("SELECT customer_subtotal FROM erp_customer_month"),
+            "3060007.00000000",
+          );
+        },
+      );
     await t.test("changed replay payload and revoked sessions cannot return results", async () => {
       await assert.rejects(
         publishBatch(f, f.actor, { ...input, expectedMappingVersion: "changed" }),

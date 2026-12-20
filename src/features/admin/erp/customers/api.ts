@@ -70,6 +70,8 @@ type Order = {
   status: 0 | 1 | 2;
   visible: boolean;
   grandTotal: string;
+  customerSubtotal: string;
+  lineSubtotal: string;
 };
 type Version = {
   createdAt: string;

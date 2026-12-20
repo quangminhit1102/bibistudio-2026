@@ -4,6 +4,7 @@ import { AdminHttpError, lookupError } from "../../../../lib/admin-http";
 
 export type Line = {
   id?: string;
+  copiedFrom?: string;
   itemId: string | null;
   name: string;
   barcode: string;
@@ -36,6 +37,7 @@ export type Order = Pin & {
   status: "draft" | "confirmed" | "void";
   total: string;
   actor?: string;
+  createdAt?: string;
   reason?: string;
 };
 export type Slip = Order &
@@ -132,12 +134,13 @@ export function cart(form: Form) {
 export function payload({ name: _, lines, ...fields }: Form) {
   return {
     ...fields,
-    lines: lines.map(({ id, itemId, name, barcode, unit, qty, price, quote }) => ({
+    lines: lines.map(({ id, copiedFrom, itemId, name, barcode, unit, qty, price, quote }) => ({
       itemId,
       qty,
       name,
       barcode,
       unit,
+      ...(copiedFrom ? { copiedFrom } : {}),
       ...(id ? { source: id } : quote ? { quote } : { price }),
     })),
   };
@@ -151,6 +154,7 @@ export function useSales() {
   const { session, http } = useAdmin();
   const principal = session?.kind === "http" ? session.principal : null;
   return {
+    recoveryKey: "erp:sale:pending:" + session?.userId,
     key: [
       "bibi-admin",
       "sales",

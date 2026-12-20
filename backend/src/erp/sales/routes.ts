@@ -6,7 +6,8 @@ import { requireBrowserOrigin } from "../../http/security";
 import { validate } from "../../http/validation";
 import type { EngineContext } from "../contracts";
 import { readScope, withErpRead } from "../read/context";
-import { command, id, quoteRequest, versionQuery } from "./contracts";
+import { reconcileSale } from "../transitions";
+import { command, id, recoveryRequest, quoteRequest, versionQuery } from "./contracts";
 import { customers, items, quotes, sign } from "./quotes";
 import { list, detail } from "./read";
 import { prepare, save } from "./prepare";
@@ -49,6 +50,10 @@ export function salesRoutes(
         ),
       );
     });
+  r.post("/reconcile", ...body, async (req, res) => {
+    const { key } = validate(recoveryRequest, req.body);
+    res.json(await reconcileSale(ctx, req.auth!, key));
+  });
   r.post("/quotes", ...body, async (req, res) => {
     const { customerId, itemIds } = validate(quoteRequest, req.body);
     res.json(

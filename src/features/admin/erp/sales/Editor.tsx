@@ -238,9 +238,10 @@ export function Editor({
     fail("");
     try {
       const data = await api<Page<Quote>>("/quotes", { customerId, itemIds: targets });
-      function from(q: Quote) {
+      function from(q: Quote, previous?: Line) {
         return {
           id: undefined,
+          copiedFrom: previous?.id ?? previous?.copiedFrom,
           price: q.price,
           quote: q.token,
           priceSource: q.source,
@@ -264,8 +265,8 @@ export function Editor({
         select(undefined);
         count("1");
         requestAnimationFrame(() => itemInput.current?.focus());
-      } else if (typeof index === "number") edit(index, from(data.rows[0]));
-      else update({ lines: lines.map((l, i) => ({ ...l, ...from(data.rows[i]) })) });
+      } else if (typeof index === "number") edit(index, from(data.rows[0], lines[index]));
+      else update({ lines: lines.map((l, i) => ({ ...l, ...from(data.rows[i], l) })) });
     } catch (e) {
       fail(errorText(e));
     } finally {
@@ -452,6 +453,7 @@ export function Editor({
                   onChange={(e) =>
                     edit(i, {
                       id: undefined,
+                      copiedFrom: l.id ?? l.copiedFrom,
                       quote: undefined,
                       price: e.target.value.replace(",", "."),
                       priceSource: "manual",

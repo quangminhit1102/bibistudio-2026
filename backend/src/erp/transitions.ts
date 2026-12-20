@@ -654,7 +654,7 @@ export async function checkLineage(
 function transitionReplay(
   c: PoolConnection,
   actorId: BusinessId,
-  request: PostingRequest,
+  request: Pick<PostingRequest, "key" | "payloadHash">,
   identity: { action: string; targetId: BusinessId; targetType: 0 | 1 | 2 },
 ) {
   const replay = async () => {
@@ -679,6 +679,26 @@ function transitionReplay(
 
   return replay;
 }
+// The exclusive ERP gate waits for an in-flight sale before reporting a missing key.
+export function reconcileSale(ctx: EngineContext, actor: AuthPrincipal, key: string) {
+  return withErpWrite(ctx, actor, "sales.view", async (c) => {
+    const { actorId } = await requireErpTransaction(c);
+    const [[op]] = await c.execute<RowDataPacket[]>(
+      "SELECT action,target_identity,payload_hash FROM erp_operations WHERE actor_identity=? AND client_key=? AND target_type=0 AND action IN ('create','edit','clone','confirm','hide','unhide','void') FOR UPDATE",
+      [actorId, key],
+    );
+    if (!op) return { saved: null };
+    const result = await transitionReplay(
+      c,
+      actorId,
+      { key, payloadHash: op.payload_hash },
+      { action: op.action, targetId: op.target_identity, targetType: 0 },
+    )();
+    if (!result) throw conflict();
+    return { saved: { id: op.target_identity, revision: result.revision } };
+  });
+}
+
 export async function applySaleCommand(
   ctx: EngineContext,
   actor: AuthPrincipal,

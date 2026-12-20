@@ -1,3 +1,4 @@
+import { totals } from "./words";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
@@ -25,7 +26,7 @@ import {
   type Quote,
 } from "./quotes";
 import { type Command } from "./contracts";
-import { load, conflict, json, snapshot, totals, type RecordData } from "./read";
+import { load, conflict, json, snapshot, type RecordData } from "./read";
 import type { BusinessId, EngineContext } from "../contracts";
 import type { AuthPrincipal } from "../../auth/service";
 
@@ -153,14 +154,17 @@ export async function prepare(
   const original = old && json(old.customer_snapshot);
   const keep = new Set<string>();
   const inputs = form?.lines.map((l, i) => {
-    const source = "source" in l ? sourceById.get(l.source) : undefined;
-    if ("source" in l) {
-      if (!source || source.itemId !== l.itemId || keep.has(l.source)) throw invalid();
-      keep.add(l.source);
+    const priorId = "source" in l ? l.source : l.copiedFrom;
+    const copied = priorId ? sourceById.get(priorId) : undefined;
+    if (priorId) {
+      if (!copied || copied.itemId !== l.itemId || keep.has(priorId)) throw invalid();
+      keep.add(priorId);
     }
+    // Repricing keeps the copied description, never the prior price evidence.
+    const source = "source" in l ? copied : undefined;
     const proof = "quote" in l ? verify(settings, l.quote, l.itemId) : undefined;
     const price = proof?.price ?? ("price" in l ? l.price : source?.unit_price);
-    return { l, source, proof, price, index: i };
+    return { l, copied, source, proof, price, index: i };
   });
   const same =
     !!old &&
@@ -198,7 +202,8 @@ export async function prepare(
   }
   const people = await customers(c, uniq([customerId, ...checked.map((q) => q.customerId)]), write);
   const customer = people.get(customerId);
-  if ((form && !(same && legacy)) || action === "confirm") {
+  const retainCustomer = same && legacy && form?.customerRevision == null;
+  if ((form && !retainCustomer) || action === "confirm") {
     if (!customer) throw missing();
     if ((form ? form.customerRevision : original?.revision) !== customer.revision)
       throw new ApiError(
@@ -280,24 +285,32 @@ export async function prepare(
       inputs!.map(({ l, price }) => ({ qty: l.qty, unitPrice: price })),
       form.vat,
     );
-    lines = inputs!.map(({ l, source, proof, price, index }) => {
+    lines = inputs!.map(({ l, copied, source, proof, price, index }) => {
       const item = catalog.get(l.itemId!)!;
       active(item);
+      const evidence = json(copied?.field_provenance);
       return {
         line_no: index + 1,
         sales_item_id: item.id,
-        report_key_id: source?.report_key_id ?? keys.get(item.id),
+        report_key_id: copied?.report_key_id ?? keys.get(item.id),
         stock_policy: 0,
         qty: l.qty,
         unit_price: price,
         line_total: multiplyDecimal(l.qty, price, QUANTITY_PRICE, LINE_AMOUNT),
-        name_snapshot: source?.name_snapshot ?? item.name,
-        barcode_snapshot: source ? source.barcode_snapshot : item.barcode,
-        unit_snapshot: source ? source.unit_snapshot : item.unit,
+        name_snapshot: copied?.name_snapshot ?? item.name,
+        barcode_snapshot: copied ? copied.barcode_snapshot : item.barcode,
+        unit_snapshot: copied ? copied.unit_snapshot : item.unit,
         field_provenance: {
-          source: source ? "snapshot" : "native",
+          source: copied ? "snapshot" : "native",
           revision: item.revision,
-          sourceLine: source?.public_id ?? null,
+          sourceLine: copied?.public_id ?? null,
+          name: evidence?.name,
+          unit: evidence?.unit,
+          barcode:
+            evidence?.barcode ??
+            (copied?.raw_key && copied.barcode_snapshot
+              ? { value: copied.barcode_snapshot, inferred: true }
+              : undefined),
         },
         price_source: source?.price_source ?? (proof ? (proof.source === "default" ? 0 : 1) : 3),
         price_customer_id: source ? source.price_customer_id : (proof?.customerId ?? customerId),
@@ -308,9 +321,9 @@ export async function prepare(
         quote_snapshot: source ? source.quote_snapshot : { ...proof, actor: settings.actor },
       };
     });
+    const evidence = json(old?.field_provenance);
     version = {
       customer_id: customerId,
-      customer_snapshot: { name: customer.name, code: customer.code, revision: customer.revision },
       line_subtotal: money.subtotal,
       customer_subtotal: money.subtotal,
       discrepancy: "0",
@@ -319,6 +332,10 @@ export async function prepare(
       field_provenance: {
         source: "native",
         sourceVersion: old?.public_id ?? null,
+        address: evidence?.address,
+        vatEnabled: evidence?.vatEnabled,
+        companyHeader: evidence?.companyHeader,
+        template: evidence?.template,
         oldCustomerSubtotal: old?.customer_subtotal ?? null,
         oldLineSubtotal: old?.line_subtotal ?? null,
         approval: old?.approval_ref ?? null,
@@ -329,15 +346,20 @@ export async function prepare(
     };
   }
   if (form) {
-    if (same && legacy) {
-      const fields = json(version.field_provenance);
-      if (form.address !== (version.address_snapshot ?? ""))
-        fields.address = { value: form.address, inferred: false };
-      if (Number(form.vat) !== Number(version.vat_enabled))
-        fields.vatEnabled = { value: form.vat, inferred: false };
-      version.field_provenance = fields;
+    const fields = json(version.field_provenance);
+    if (fields.address && form.address !== (old?.address_snapshot ?? ""))
+      fields.address = { value: form.address, inferred: false };
+    if (fields.vatEnabled && Number(form.vat) !== Number(old?.vat_enabled))
+      fields.vatEnabled = { value: form.vat, inferred: false };
+    if (!retainCustomer && customer) {
+      version.customer_snapshot = {
+        name: customer.name,
+        code: customer.code,
+        revision: customer.revision,
+      };
+      if (fields.customerName) fields.customerName = { value: customer.name, inferred: false };
     }
-    if (same && customer) version.customer_snapshot = { ...original, revision: customer.revision };
+    version.field_provenance = fields;
     Object.assign(version, {
       address_snapshot: form.address,
       notes: form.notes,
@@ -345,21 +367,24 @@ export async function prepare(
       occurred_at: date,
     });
     form.lines.forEach((l, i) => {
-      if (same && legacy) {
-        const fields = json(lines[i].field_provenance);
-        if (l.name !== undefined && l.name !== lines[i].name_snapshot)
-          fields.name = { value: l.name, inferred: false };
-        if (l.unit !== undefined && l.unit !== lines[i].unit_snapshot)
-          fields.unit = { value: l.unit, inferred: false };
-        lines[i].field_provenance = fields;
+      const line = lines[i];
+      const fields = json(line.field_provenance);
+      for (const key of ["name", "unit", "barcode"] as const) {
+        const value = l[key];
+        const column = key + "_snapshot";
+        if (value === undefined || value === (line[column] ?? "")) continue;
+        fields[key] = { value, inferred: false };
+        line[column] = value;
       }
-      if (l.name !== undefined) lines[i].name_snapshot = l.name;
-      if (l.barcode !== undefined) lines[i].barcode_snapshot = l.barcode;
-      if (l.unit !== undefined) lines[i].unit_snapshot = l.unit;
+      line.field_provenance = fields;
     });
   }
   Object.assign(version, { status, visible });
-  if (form || !version.amount_in_words)
+  if (
+    (form && (!same || Number(form.vat) !== Number(old?.vat_enabled))) ||
+    !version.amount_in_words ||
+    !version.words_rule_version
+  )
     Object.assign(
       version,
       totals(String(version.line_subtotal), Number(version.vat_enabled) === 1),
