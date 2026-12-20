@@ -352,6 +352,20 @@ test("append-only reimport preserves HTTP contacts, stop state and immutable ord
   const path = base + "/" + id;
   const initial = await admin(path);
   assert.equal(initial.source, "excel_import");
+  const provenance = () =>
+    f.scalar(
+      "SELECT reason FROM erp_master_versions WHERE customer_id=? ORDER BY revision LIMIT 1",
+      [id],
+    );
+  const stored = await provenance();
+  const [, batch, digest] = stored.match(
+    /^excel-origin:([a-f0-9-]+); Q7 ending-only; reconcile:([a-f0-9]{64})$/,
+  );
+  const history = await admin(path + "/history");
+  assert.equal(history.items[0].reason, "Nhập từ Excel");
+  for (const privatePart of [batch, digest, "excel-origin:", "reconcile:"])
+    assert.ok(!JSON.stringify(history).includes(privatePart));
+  assert.equal(await provenance(), stored);
   assert.ok(initial.lockedFields.includes("name"));
   await admin(website + "/" + id, { status: 404 });
   const locked = await admin(base + "/preview", {
@@ -382,7 +396,12 @@ test("append-only reimport preserves HTTP contacts, stop state and immutable ord
     f.rows("SELECT id,customer_snapshot,grand_total FROM sales_order_versions ORDER BY id");
   const original = await snapshots();
   const edit = change(initial, "update", { phone: "001234" });
+  edit.reason = "excel-origin: kiểm tra liên hệ";
   const updated = await admin(path, { method: "PATCH", body: await command(admin, edit) });
+  assert.deepEqual(
+    (await admin(path + "/history")).items.map((v) => v.reason),
+    [edit.reason, "Nhập từ Excel"],
+  );
   await admin(path + "/deactivate", { body: await command(admin, change(updated, "deactivate")) });
   await publish(t, f, appendCustomer(input));
   const stopped = await admin(path);

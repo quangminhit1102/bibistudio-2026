@@ -145,12 +145,18 @@ export async function customerTab(
       `SELECT h.created_at atKey,CAST(h.id AS CHAR) cursorId,
       CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.code_provenance')) IN ('excel_import','erp_native')
         THEN h.before_snapshot ELSE NULL END before_snapshot,
-      h.after_snapshot,h.reason,u.display_name actor
+      h.after_snapshot,
+      CASE WHEN h.revision=(
+        SELECT v.revision FROM erp_master_versions v
+        WHERE v.entity_type=0 AND v.customer_id=?
+          AND JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.code_provenance'))='excel_import'
+        ORDER BY v.revision LIMIT 1
+      ) THEN 'Nhập từ Excel' ELSE h.reason END reason,u.display_name actor
       FROM erp_master_versions h LEFT JOIN users u ON u.id=h.actor_id
       WHERE h.entity_type=0 AND h.customer_id=? AND JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.code_provenance')) IN ('excel_import','erp_native')
       ${cursor ? "AND (h.created_at<? OR (h.created_at=? AND h.id<?))" : ""}
       ORDER BY h.created_at DESC,h.id DESC LIMIT 21`,
-      [id, ...tail],
+      [id, id, ...tail],
     );
   }
   const items = rows.slice(0, 20).map((row) => {
