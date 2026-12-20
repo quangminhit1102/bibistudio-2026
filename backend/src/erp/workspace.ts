@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod/v4";
 import type { AuthPrincipal } from "../auth/service";
+import { hasPermission } from "../authorization/permissions";
+import { parseNativePrice } from "./decimal";
 import { validate } from "../http/validation";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, filterDigest, staleRead } from "./read/context";
@@ -71,125 +73,165 @@ WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? 
   const cells =
     ids.length && skus.length
       ? await rows(
-          `SELECT p.customer_id customerId,s.public_id itemId,CAST(p.generation AS CHAR) generation,v.price FROM price_cells p JOIN sales_items s ON s.id=p.sales_item_id LEFT JOIN customer_prices v ON v.customer_id=p.customer_id AND v.sales_item_id=p.sales_item_id WHERE p.customer_id IN (${ids.map(() => "?")}) AND s.public_id IN (${skus.map(() => "?")})`,
+          `SELECT c.id customerId,s.public_id itemId,CAST(p.generation AS CHAR) generation,v.price FROM price_cells p JOIN customers c ON c.id=p.customer_id JOIN sales_items s ON s.id=p.sales_item_id LEFT JOIN customer_prices v ON v.customer_id=p.customer_id AND v.sales_item_id=p.sales_item_id WHERE p.customer_id IN (${ids.map(() => "?")}) AND s.public_id IN (${skus.map(() => "?")})`,
           [...ids, ...skus],
         )
       : [];
-  const history =
-    await rows(`SELECT s.name,s.barcode,c.code,h.before_price beforePrice,h.after_price afterPrice,h.reason,h.created_at created FROM customer_price_versions h JOIN sales_items s ON s.id=h.sales_item_id JOIN customers c ON c.id=h.customer_id WHERE ${erpCustomerScope("c", false)}
-UNION ALL SELECT s.name,s.barcode,NULL,JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.defaultPrice')),JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.defaultPrice')),h.reason,h.created_at FROM erp_master_versions h JOIN sales_items s ON s.id=h.sales_item_id WHERE h.before_snapshot IS NOT NULL AND JSON_EXTRACT(h.after_snapshot,'$.defaultPrice') IS NOT NULL ORDER BY created DESC LIMIT 50`);
+  if (!hasPermission(readScope(c, "pricing.view").principal, "pricing.history"))
+    return { ...result, cells };
+  const history = await rows(`
+    SELECT s.name,s.barcode,s.code skuCode,c.code,c.name customerName,h.before_price beforePrice,
+      h.after_price afterPrice,CASE WHEN o.action='imports.publish' OR h.reason LIKE 'excel-origin:%'
+      THEN 'Nhập từ Excel' ELSE h.reason END reason,h.created_at created,u.display_name actor
+    FROM customer_price_versions h JOIN sales_items s ON s.id=h.sales_item_id
+    JOIN customers c ON c.id=h.customer_id LEFT JOIN users u ON u.id=h.actor_id
+    LEFT JOIN erp_operations o ON o.id=h.operation_id WHERE ${erpCustomerScope("c", false)}
+    UNION ALL
+    SELECT s.name,s.barcode,s.code,NULL,NULL,JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.defaultPrice')),
+      JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.defaultPrice')),
+      CASE WHEN h.reason LIKE 'excel-origin:%' THEN 'Nhập từ Excel' ELSE h.reason END,h.created_at,u.display_name
+    FROM erp_master_versions h JOIN sales_items s ON s.id=h.sales_item_id LEFT JOIN users u ON u.id=h.actor_id
+    WHERE h.entity_type=1 AND JSON_EXTRACT(h.before_snapshot,'$.defaultPrice') IS NOT NULL
+      AND JSON_EXTRACT(h.after_snapshot,'$.defaultPrice') IS NOT NULL
+    ORDER BY created DESC LIMIT 50`);
   return { ...result, cells, history };
 }
 
-const change = z
-  .strictObject({
-    key: z.uuid(),
-    itemId: z.guid(),
-    customerId: z.guid().nullable(),
-    defaultRevision: z
-      .number()
-      .int()
-      .positive()
-      .max(Number.MAX_SAFE_INTEGER - 1),
-    generation: z
-      .number()
-      .int()
-      .nonnegative()
-      .max(Number.MAX_SAFE_INTEGER - 1),
-    price: z
-      .string()
-      .regex(/^(0|[1-9][0-9]{0,9})$/)
-      .refine((x) => Number(x) <= 1000000000),
-    reason: z.string().trim().min(1).max(1000),
-  })
-  .refine((x) =>
-    x.customerId !== null
-      ? x.price !== "0" || x.generation > 0
-      : x.price !== "0" && x.generation === 0,
-  );
+const fields = {
+  itemId: z.guid(),
+  customerId: z.guid().nullable(),
+  defaultRevision: z
+    .number()
+    .int()
+    .positive()
+    .max(Number.MAX_SAFE_INTEGER - 1),
+  generation: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(Number.MAX_SAFE_INTEGER - 1),
+  price: z.string().regex(/^(0|[1-9][0-9]{0,9})(?:\.[0-9]{1,4})?$/),
+};
+const reset = (price: string) => /^0(?:\.0+)?$/.test(price);
+function validCell(x: z.infer<typeof rawCell>) {
+  return x.customerId !== null
+    ? !reset(x.price) || x.generation > 0
+    : !reset(x.price) && x.generation === 0;
+}
+const rawCell = z.strictObject(fields);
+const key = z.uuid(),
+  reason = z.string().trim().min(1).max(1000);
+const change = z.union([
+  z.strictObject({ key, ...fields, reason }).refine(validCell),
+  z
+    .strictObject({ key, reason, changes: z.array(rawCell.refine(validCell)).min(1).max(50) })
+    .refine(
+      ({ changes }) =>
+        new Set(changes.map((x) => (x.itemId + ":" + x.customerId).toLowerCase())).size ===
+        changes.length,
+    ),
+]);
+
 export async function changePrice(ctx: EngineContext, actor: AuthPrincipal, raw: unknown) {
   const input = validate(change, raw);
-  const { customerId, itemId, defaultRevision, generation, key, reason, price } = input;
-  const fromRevision = customerId ? generation : defaultRevision;
-  const op = {
-    action: customerId ? "pricing.customer" : "pricing.default",
-    targetId: itemId as BusinessId,
-    key,
-    payloadHash: filterDigest(input),
-    fromRevision,
-    toRevision: fromRevision + 1,
-  };
+  const { key, reason } = input;
+  const payloadHash = filterDigest(input);
+  const cells = "changes" in input ? input.changes : [input];
+  const entries = cells.map((cell, index) => {
+    const { customerId, itemId, defaultRevision, generation } = cell;
+    const fromRevision = customerId ? generation : defaultRevision;
+    const price = reset(cell.price) ? "0" : cell.price;
+    if (price !== "0") parseNativePrice(price);
+    // Each version needs its own operation for Excel reconciliation. The first
+    // key binds the whole transaction, including order, reason and all revisions.
+    const op = {
+      action: customerId ? "pricing.customer" : "pricing.default",
+      targetId: itemId as BusinessId,
+      key: index === 0 ? key : key + ":" + index,
+      payloadHash,
+      fromRevision,
+      toRevision: fromRevision + 1,
+    };
+    return { ...cell, price, op };
+  });
   return withErpWrite(
     ctx,
     actor,
     "pricing.update",
     async (c) => {
       const { actorId } = await requireErpTransaction(c);
-      const previous = await findOperation(c, actorId, key, op.payloadHash, op);
+      const previous = await findOperation(c, actorId, key, payloadHash, entries[0].op);
       if (previous) return previous.result;
-      const [[sku]] = await c.execute<RowDataPacket[]>(
-        "SELECT CAST(id AS CHAR) internalId,public_id id,name,code,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,CAST(revision AS CHAR) revision FROM sales_items WHERE public_id=? AND active=1 AND archived_at IS NULL AND deleted_at IS NULL FOR UPDATE",
-        [itemId],
+      const ids = [...new Set(entries.map((x) => x.itemId))];
+      const [locked] = await c.execute<RowDataPacket[]>(
+        `SELECT CAST(id AS CHAR) internalId,public_id id,name,code,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,CAST(revision AS CHAR) revision FROM sales_items WHERE public_id IN (${ids.map(() => "?")}) AND active=1 AND archived_at IS NULL AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
+        ids,
       );
-      if (!sku || sku.defaultRevision !== String(defaultRevision)) throw staleRead();
-      const result = { revision: op.toRevision };
-      if (customerId) {
-        const [[customer]] = await c.execute<RowDataPacket[]>(
-          `SELECT code_provenance,active,deleted_at FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
-          [customerId],
-        );
-        if (!customer || !isSelectableCustomer(customer)) throw staleRead();
-        if (price === "0") {
-          const [current] = await c.execute<RowDataPacket[]>(
-            "SELECT price FROM customer_prices WHERE customer_id=? AND sales_item_id=? FOR UPDATE",
-            [customerId, sku.internalId],
-          );
-          if (!current.length) throw staleRead();
-        }
-        await setPrice(
-          c,
-          { customerId: customerId as BusinessId, salesItemId: sku.internalId },
-          price === "0" ? null : price,
-          generation,
-        );
-      } else {
-        await c.execute(
-          "UPDATE sales_items SET default_price=?,default_revision=default_revision+1,revision=revision+1,updated_at=NOW(3) WHERE id=?",
-          [price, sku.internalId],
-        );
-        const { internalId, ...before } = sku;
-        const revision = String(BigInt(sku.revision) + 1n);
-        await c.execute(
-          "INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,sales_item_id,revision,before_snapshot,after_snapshot,actor_id,reason) VALUES(?,1,?,?,?,?,?,?,?)",
-          [
-            randomUUID(),
-            itemId,
-            internalId,
-            revision,
-            JSON.stringify(before),
-            JSON.stringify({
-              ...before,
-              revision,
-              defaultPrice: price,
-              defaultRevision: String(op.toRevision),
-            }),
-            actorId,
-            reason,
-          ],
-        );
-      }
-      const operationId = await commitOperation(c, { ...op, actorId, result });
+      const skus = new Map(locked.map((s) => [s.id, s]));
+      const result =
+        "changes" in input ? { count: entries.length } : { revision: entries[0].op.toRevision };
       await c.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
-      await c.execute(
-        "UPDATE erp_operations SET reason=?,data_revision=(SELECT data_revision FROM erp_aggregate_control WHERE id=1) WHERE public_id=?",
-        [reason, operationId],
-      );
-      if (customerId)
+      for (const { itemId, customerId, price, generation, defaultRevision, op } of entries) {
+        const sku = skus.get(itemId);
+        if (!sku || sku.defaultRevision !== String(defaultRevision)) throw staleRead();
+        if (customerId) {
+          const [[customer]] = await c.execute<RowDataPacket[]>(
+            `SELECT id,code_provenance,active,deleted_at FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
+            [customerId],
+          );
+          if (!customer || !isSelectableCustomer(customer)) throw staleRead();
+          if (price === "0") {
+            const [current] = await c.execute<RowDataPacket[]>(
+              "SELECT price FROM customer_prices WHERE customer_id=? AND sales_item_id=? FOR UPDATE",
+              [customerId, sku.internalId],
+            );
+            if (!current.length) throw staleRead();
+          }
+          await setPrice(
+            c,
+            { customerId: customer.id as BusinessId, salesItemId: sku.internalId },
+            price === "0" ? null : price,
+            generation,
+          );
+        } else {
+          await c.execute(
+            "UPDATE sales_items SET default_price=?,default_revision=default_revision+1,revision=revision+1,updated_at=NOW(3) WHERE id=?",
+            [price, sku.internalId],
+          );
+          const { internalId, ...before } = sku;
+          const revision = String(BigInt(sku.revision) + 1n);
+          await c.execute(
+            "INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,sales_item_id,revision,before_snapshot,after_snapshot,actor_id,reason) VALUES(?,1,?,?,?,?,?,?,?)",
+            [
+              randomUUID(),
+              itemId,
+              internalId,
+              revision,
+              JSON.stringify(before),
+              JSON.stringify({
+                ...before,
+                revision,
+                defaultPrice: price,
+                defaultRevision: String(op.toRevision),
+              }),
+              actorId,
+              reason,
+            ],
+          );
+        }
+        const operationId = await commitOperation(c, { ...op, actorId, result });
+
         await c.execute(
-          "UPDATE customer_price_versions SET actor_id=?,reason=?,operation_id=(SELECT id FROM erp_operations WHERE public_id=?) WHERE customer_id=? AND sales_item_id=? AND generation=?",
-          [actorId, reason, operationId, customerId, sku.internalId, op.toRevision],
+          "UPDATE erp_operations SET reason=?,data_revision=(SELECT data_revision FROM erp_aggregate_control WHERE id=1) WHERE public_id=?",
+          [reason, operationId],
         );
-      await writeErpAudit(c, { ...op, actorId, operationId });
+        if (customerId)
+          await c.execute(
+            "UPDATE customer_price_versions SET actor_id=?,reason=?,operation_id=(SELECT id FROM erp_operations WHERE public_id=?) WHERE customer_id=? AND sales_item_id=? AND generation=?",
+            [actorId, reason, operationId, customerId, sku.internalId, op.toRevision],
+          );
+        await writeErpAudit(c, { ...op, actorId, operationId });
+      }
       return result;
     },
     { permissions: views.prices },

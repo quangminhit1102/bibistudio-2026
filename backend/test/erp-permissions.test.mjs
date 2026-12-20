@@ -9,7 +9,7 @@ import { hasPermission, assertPermission } from "../dist/authorization/permissio
 const contracts = {
   sales: ["view", "confirm", "edit", "hide", "unhide", "void", "history"],
   stock: ["view", "confirm", "void", "adjust", "override"],
-  pricing: ["view", "update"],
+  pricing: ["view", "update", "history"],
   sales_items: ["view", "import"],
   customers: [
     "view",

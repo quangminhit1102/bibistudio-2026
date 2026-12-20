@@ -94,7 +94,7 @@ test("workspace preserves independent SKUs, prices, audit and stale generations"
   assert.equal(matrix.cells[0].price, null);
   assert.equal(matrix.history.length, 2);
   assert.equal(matrix.history[0].reason, "test price");
-  for (const price of ["", "0", "-1", "1.2", "1e3", "1000000001"])
+  for (const price of ["", "0", "-1", "1.23456", "1e3", "1000000001"])
     await assert.rejects(save({ key: randomUUID(), customerId: null, price }), { status: 400 });
   await save({ key: randomUUID(), customerId: null, price: "123" });
   assert.equal((await read("prices")).items[0].defaultPrice, "123.0000");

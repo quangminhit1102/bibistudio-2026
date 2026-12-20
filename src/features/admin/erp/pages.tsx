@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useId, useRef, useState } from "react";
+import { useQuery, skipToken, useQueryClient } from "@tanstack/react-query";
 import { useAdmin } from "../services/context";
 import { canCode } from "../accounts/permissions";
 import { Modal, ErrorState, Skeleton, Button } from "../shared/ui/primitives";
-import { AdminHttpError } from "../../../lib/admin-http";
+import { AdminHttpError, allowRefresh, lookupError } from "../../../lib/admin-http";
 import "./workspace.css";
 
 type Master = {
@@ -30,6 +30,9 @@ type Item = Master & {
 type Cell = { itemId: string; customerId: string; price: string | null; generation: string };
 type Entry = Pick<Item, "name" | "barcode" | "code"> & {
   created: string;
+  skuCode: string | null;
+  customerName: string | null;
+  actor: string | null;
   reason: string;
   beforePrice: string | null;
   afterPrice: string | null;
@@ -45,9 +48,29 @@ type Result = {
 type Edit = { item: Item; customer?: Customer; cell?: Cell };
 const titles = { items: "Sản phẩm", prices: "Bảng giá" };
 export const Items = () => <Workspace page="items" />;
-export const Prices = () => <Workspace page="prices" />;
+export function Prices() {
+  const { session, http } = useAdmin();
+  if (
+    !http ||
+    session?.kind !== "http" ||
+    !["pricing.view", "sales_items.view", "customers.view"].every((code) => canCode(session, code))
+  )
+    return <p role="alert">Bạn không có quyền xem bảng giá.</p>;
+  return (
+    <Workspace
+      key={JSON.stringify([
+        session.userId,
+        session.principal.revision,
+        session.principal.permissions,
+        session.principal.fullAccess,
+      ])}
+      page="prices"
+    />
+  );
+}
 function money(value: string | null) {
   if (value === null) return "Mặc định";
+  if (!/^\d{1,14}(?:\.\d{1,4})?$/.test(value)) return "Không xác định";
   const [whole, part] = value.split(".");
   const fraction = part?.replace(/0+$/, "");
   return BigInt(whole).toLocaleString("vi-VN") + (fraction ? "," + fraction : "") + " ₫";
@@ -59,7 +82,7 @@ function Workspace({ page }: { page: keyof typeof titles }) {
   const { http, session } = useAdmin();
   const matrix = page === "prices";
   const [filters, set] = useState({ row: 0, column: 0, q: "", customer: "", status: "all" });
-  const [edit, select] = useState<Edit>();
+
   const [history, show] = useState(false);
   const params = new URLSearchParams({
     ...filters,
@@ -75,22 +98,54 @@ function Workspace({ page }: { page: keyof typeof titles }) {
       page,
       params.toString(),
     ],
-    queryFn: ({ signal }) => http!.request<Result>("/api/erp/" + page + "?" + params, { signal }),
+    queryFn: ({ signal }) =>
+      http!.request<Result>("/api/erp/" + page + "?" + params, {
+        signal,
+        retryOnUnauthorized: false,
+      }),
     enabled: !!http,
     retry: false,
     gcTime: 0,
   });
   const { items = [], customers = [], cells = [] } = data.data ?? {};
+  const draft = usePriceDraft(
+    matrix && !data.isPending && canCode(session, "pricing.update") && allowRefresh(data.error),
+  );
   const prices = new Map(cells.map((c) => [c.itemId + ":" + c.customerId, c]));
   function price(item: Item, customer?: Customer) {
     const cell = customer ? prices.get(item.id + ":" + customer.id) : undefined;
+    const edit = { item, customer, cell };
+    const pending = draft.find(edit);
+    const source = cell?.price ? "Giá riêng" : "Mặc định";
     const label = money(cell?.price ?? item.defaultPrice);
+    const content = (
+      <>
+        {customer && <span className="erp-price-customer">{customerLabel(customer)}</span>}
+        {label}
+        <small>
+          {source}
+          {pending ? " · Có nháp" : ""}
+        </small>
+      </>
+    );
     return (
       <td key={customer?.id ?? "default"} className={cell?.price ? "erp-custom" : "erp-fallback"}>
-        {canCode(session, "pricing.update") ? (
-          <button onClick={() => select({ item, customer, cell })}>{label}</button>
+        {draft.enabled ? (
+          <button
+            disabled={draft.locked || (!pending && draft.full)}
+            aria-label={[
+              sku(item),
+              customerLabel(customer),
+              source,
+              label,
+              pending ? "Có nháp" : "",
+            ].join(" · ")}
+            onClick={() => draft.select(edit)}
+          >
+            {content}
+          </button>
         ) : (
-          label
+          content
         )}
       </td>
     );
@@ -100,7 +155,11 @@ function Workspace({ page }: { page: keyof typeof titles }) {
       step = field === "row" ? 50 : 10;
     if (!offset && !more) return null;
     return (
-      <div className="erp-tools">
+      <div
+        className="erp-tools"
+        role="group"
+        aria-label={field === "column" ? "Phân trang khách hàng" : "Phân trang sản phẩm"}
+      >
         <Button disabled={!offset} onClick={() => set({ ...filters, [field]: offset - step })}>
           Trước
         </Button>
@@ -115,17 +174,20 @@ function Workspace({ page }: { page: keyof typeof titles }) {
     ? ["Sản phẩm", "Mặc định"]
     : ["Sản phẩm", "Mã SKU", "Mã vạch", "Đơn vị", "Giá mặc định", "Trạng thái"];
   return (
-    <section className="erp-panel">
+    <section className={matrix ? "erp-panel erp-prices" : "erp-panel"}>
       <div className="erp-tools">
         <h1>{titles[page]}</h1>
-        {matrix && <Button onClick={() => show(true)}>Lịch sử thay đổi</Button>}
+        {matrix && canCode(session, "pricing.history") && !!data.data?.history && !data.error && (
+          <Button onClick={() => show(true)}>Lịch sử thay đổi</Button>
+        )}
         <Button onClick={() => void data.refetch()}>Tải lại</Button>
       </div>
       <p>
         {matrix
-          ? "Giá riêng màu xanh · Ô còn lại dùng giá mặc định. Chỉ hiển thị khách và sản phẩm đang hoạt động."
+          ? "Chỉ hiển thị khách và sản phẩm đang hoạt động. Giá mới không thay đổi phiếu đã lập."
           : "Dữ liệu kinh doanh · Chỉ xem"}
       </p>
+      {matrix && draft.panel}
       <form
         className="erp-tools"
         onSubmit={(e) => {
@@ -160,11 +222,11 @@ function Workspace({ page }: { page: keyof typeof titles }) {
       {data.isPending ? (
         <Skeleton />
       ) : data.error ? (
-        <ErrorState error={data.error} onRetry={() => void data.refetch()} />
+        <ErrorState error={lookupError(data.error)} onRetry={() => void data.refetch()} />
       ) : (
         <>
           {matrix && pager("column", data.data.moreCustomers)}
-          <div className="erp-scroll">
+          <div className="erp-scroll" role="region" tabIndex={0} aria-label={titles[page]}>
             <table>
               <thead>
                 <tr>
@@ -185,7 +247,7 @@ function Workspace({ page }: { page: keyof typeof titles }) {
                   <tr key={i.id}>
                     <th>
                       {i.name}
-                      <small>{i.barcode ?? i.code ?? i.id}</small>
+                      <small>{i.barcode ?? i.code ?? "—"}</small>
                     </th>
                     {matrix ? (
                       <>
@@ -210,114 +272,388 @@ function Workspace({ page }: { page: keyof typeof titles }) {
           {matrix && !customers.length && <p>Không có khách hàng phù hợp.</p>}
           {pager("row", data.data.moreItems)}
           <Modal
-            open={history}
+            open={history && !!data.data.history && canCode(session, "pricing.history")}
             onOpenChange={show}
+            className="erp-price-history"
             title="Lịch sử thay đổi"
-            description="50 lần thay đổi giá gần nhất · UTC"
+            description="Tối đa 50 thay đổi gần nhất trên toàn bảng · UTC"
           >
             {data.data.history?.length
               ? data.data.history.map((h, i) => (
                   <p key={i}>
-                    {h.created} · {h.name} ({h.barcode}) · {h.code ?? "Giá mặc định"}
+                    {h.created} · {h.actor ?? "Không rõ người sửa"} · {h.name}{" "}
+                    {h.barcode ?? h.skuCode} ·{" "}
+                    {h.customerName
+                      ? [h.code, h.customerName].filter(Boolean).join(" · ")
+                      : "Giá mặc định"}
                     <br />
                     {money(h.beforePrice)} → {money(h.afterPrice)} · {h.reason}
                   </p>
                 ))
               : "Chưa có thay đổi."}
           </Modal>
-          {edit && <Editor edit={edit} close={() => select(undefined)} />}
         </>
       )}
     </section>
   );
 }
 
-function Editor({ edit: { item, customer, cell }, close }: { edit: Edit; close: () => void }) {
-  const { http } = useAdmin(),
-    cache = useQueryClient();
-  const [value, set] = useState((cell?.price ?? item.defaultPrice).replace(/\.0+$/, ""));
-  const [reason, explain] = useState("");
-  const [key, review] = useState("");
-  const save = useMutation({
-    mutationFn: () =>
-      http!.request("/api/erp/prices", {
-        method: "POST",
-        body: {
-          key,
-          itemId: item.id,
-          customerId: customer?.id ?? null,
-          price: value,
-          defaultRevision: Number(item.defaultRevision),
-          generation: Number(cell?.generation ?? 0),
-          reason,
-        },
-      }),
-    onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] });
-      close();
-    },
+type Draft = Edit & { price: string };
+type Review = { rows: Draft[]; key: string; reason: string };
+type Pending = Review & { busy: boolean };
+const sku = (item: Item) => [item.name, item.barcode ?? item.code].filter(Boolean).join(" · ");
+const customerLabel = (customer?: Customer) =>
+  customer ? [customer.code, customer.name].filter(Boolean).join(" · ") : "Giá mặc định";
+const same = (a: Edit, b: Edit) => a.item.id === b.item.id && a.customer?.id === b.customer?.id;
+function body({ rows, key, reason }: Review) {
+  const changes = rows.map(({ item, customer, cell, price }) => ({
+    itemId: item.id,
+    customerId: customer?.id ?? null,
+    price,
+    defaultRevision: Number(item.defaultRevision),
+    generation: Number(cell?.generation ?? 0),
+  }));
+  return { key, reason, ...(changes.length === 1 ? changes[0] : { changes }) };
+}
+
+function usePriceDraft(enabled: boolean) {
+  const { http, session } = useAdmin();
+  const cache = useQueryClient();
+  const principal = session?.kind === "http" ? session.principal : null;
+  const queryKey = [
+    "bibi-admin",
+    "price-recovery",
+    session?.userId,
+    principal?.revision,
+    principal?.permissions,
+    principal?.fullAccess,
+  ];
+  // Keep a submitted command in this login's cache across route changes, never in local storage.
+  const { data: pending } = useQuery<Pending | null>({
+    queryKey,
+    queryFn: skipToken,
+    gcTime: Infinity,
   });
-  const valid =
-    /^(0|[1-9][0-9]{0,9})$/.test(value) &&
-    Number(value) <= 1000000000 &&
-    (value !== "0" || !!cell?.price);
-  const stale = save.error instanceof AdminHttpError && save.error.status === 409;
+  const opener = useRef<HTMLElement | null>(null);
+  const [rows, stage] = useState<Draft[]>([]);
+  const [reason, explain] = useState("");
+  const [edit, select] = useState<Edit>();
+  const [review, confirm] = useState<Review>();
+  const [error, fail] = useState<Error>();
+  const [saved, notify] = useState(0);
+  const [collapsed, collapse] = useState(false);
+  const current = pending ?? review;
+  const find = (edit: Edit) => rows.find((row) => same(row, edit));
+  const stale = error instanceof AdminHttpError && error.status === 409;
+  function check(next: Draft[], note = reason) {
+    if (!edit && document.activeElement instanceof HTMLElement)
+      opener.current = document.activeElement;
+    fail(undefined);
+    confirm({ rows: next, reason: note.trim(), key: crypto.randomUUID() });
+  }
+  async function save(command: Review) {
+    const live = () => cache.getQueryData<Pending | null>(queryKey);
+    const previous = live();
+    if (!enabled || previous?.busy || previous?.key !== pending?.key || stale) return;
+    cache.setQueryData(queryKey, { ...command, busy: true });
+    fail(undefined);
+    try {
+      const result = await http!.request<{ revision?: number; count?: number }>("/api/erp/prices", {
+        method: "POST",
+        body: body(command),
+        retryOnUnauthorized: false,
+      });
+      const n = command.rows.length;
+      const first = command.rows[0];
+      const revision =
+        Number(first.customer ? (first.cell?.generation ?? 0) : first.item.defaultRevision) + 1;
+      if (!result || (n === 1 ? result.revision !== revision : result.count !== n))
+        throw new Error("INVALID_RESPONSE");
+      if (live()?.key !== command.key) return;
+      cache.setQueryData(queryKey, null);
+      confirm(undefined);
+      stage([]);
+      explain("");
+      notify(n);
+      void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] });
+    } catch (e) {
+      if (live()?.key !== command.key) return;
+      if (
+        e instanceof AdminHttpError &&
+        e.status < 500 &&
+        ![408, 429].includes(e.status) &&
+        (!previous || e.status === 409 || !allowRefresh(e))
+      ) {
+        cache.setQueryData(queryKey, null);
+        if (!allowRefresh(e)) {
+          stage([]);
+          explain("");
+          confirm(undefined);
+          if (e.status !== 401) void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] });
+        } else {
+          stage(command.rows);
+          explain(command.reason);
+          confirm(command);
+        }
+        fail(e);
+      } else {
+        cache.setQueryData(queryKey, { ...command, busy: false });
+      }
+    }
+  }
+  const message = error && (
+    <p role="alert">
+      {stale
+        ? error instanceof AdminHttpError && error.code.startsWith("OPERATION_")
+          ? "Không thể xác minh kết quả. Kiểm tra lịch sử trước khi sửa tiếp."
+          : "Dữ liệu đã thay đổi. Tải lại và kiểm tra các ô trước khi sửa tiếp."
+        : lookupError(error, "Không thể lưu bảng giá. Kiểm tra dữ liệu và quyền truy cập.").message}
+    </p>
+  );
+  const panel = enabled && (
+    <>
+      {!!saved && <p role="status">Đã lưu {saved} thay đổi giá.</p>}
+      {!current && message}
+      {pending && collapsed && (
+        <Button onClick={() => collapse(false)}>Kiểm tra yêu cầu đang chờ</Button>
+      )}
+      {!current && rows.length > 0 && (
+        <div className="erp-tools">
+          <Button onClick={() => check(rows)}>Xem bản nháp ({rows.length}/50)</Button>
+          <Button
+            onClick={() => {
+              stage([]);
+              explain("");
+              fail(undefined);
+            }}
+          >
+            Bỏ bản nháp
+          </Button>
+        </div>
+      )}
+      {edit && (
+        <PriceInput
+          edit={edit}
+          initial={find(edit)?.price}
+          reason={reason}
+          fallback={find({ item: edit.item })?.price ?? edit.item.defaultPrice}
+          close={() => select(undefined)}
+          apply={(price, review, note) => {
+            explain(note);
+            const next = [...rows.filter((r) => !same(r, edit)), { ...edit, price }];
+            stage(next);
+            select(undefined);
+            fail(undefined);
+            if (review) check(next, note);
+          }}
+        />
+      )}
+      {current && !collapsed && (
+        <Modal
+          open
+          returnFocus={opener}
+          title="Xác nhận thay đổi"
+          description="Lưu tất cả cùng lúc. Nếu một ô đã thay đổi, không ô nào được lưu."
+          onOpenChange={(v) => {
+            if (!v) {
+              if (pending) collapse(true);
+              else confirm(undefined);
+            }
+          }}
+        >
+          <div className="erp-panel erp-prices">
+            {current.rows.map((row) => {
+              const { item, customer, cell, price } = row;
+              const fallback =
+                current.rows.find((r) => r.item.id === item.id && !r.customer)?.price ??
+                item.defaultPrice;
+              return (
+                <div key={item.id + ":" + customer?.id}>
+                  <strong>
+                    {sku(item)} · {customerLabel(customer)}
+                  </strong>
+                  <p>
+                    {cell?.price ? "Giá riêng" : "Mặc định"}{" "}
+                    {money(cell?.price ?? item.defaultPrice)} →{" "}
+                    {customer && price !== "0" ? "Giá riêng" : "Mặc định"}{" "}
+                    {money(price === "0" ? fallback : price)}
+                  </p>
+                  {!pending && (
+                    <Button
+                      onClick={() => {
+                        const next = current.rows.filter((r) => r !== row);
+                        stage(next);
+                        confirm(undefined);
+                        fail(undefined);
+                        if (!next.length) explain("");
+                      }}
+                    >
+                      Bỏ ô này
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+            {pending ? (
+              <p>Lý do: {pending.reason}</p>
+            ) : (
+              <Reason
+                value={reason}
+                onChange={(value) => {
+                  explain(value);
+                  confirm({ ...current, reason: value.trim() });
+                }}
+              />
+            )}
+            {pending && !pending.busy && (
+              <p role="alert">Chưa rõ kết quả. Thử lại cùng yêu cầu để tránh lưu trùng.</p>
+            )}
+            {message}
+            <div className="erp-tools">
+              {!pending && (
+                <Button
+                  onClick={() => {
+                    confirm(undefined);
+                    if (stale) void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] });
+                  }}
+                >
+                  {stale ? "Tải lại và giữ bản nháp" : "Tiếp tục sửa"}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                disabled={!current.reason || stale}
+                loading={pending?.busy}
+                onClick={() => void save(current)}
+              >
+                {pending ? (pending.busy ? "Đang lưu…" : "Thử lại cùng yêu cầu") : "Lưu"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+  return {
+    find,
+    enabled,
+    full: rows.length >= 50,
+    locked: !!pending,
+    panel,
+    select: (row: Edit) => {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      notify(0);
+      select(row);
+      collapse(false);
+    },
+  };
+}
+
+function Reason({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const hint = useId();
+  const invalid = value.length > 0 && !value.trim();
+  return (
+    <>
+      <label>
+        Lý do
+        <input
+          aria-describedby={hint}
+          aria-invalid={invalid}
+          maxLength={1000}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
+      <small id={hint} role={invalid ? "alert" : undefined}>
+        {invalid
+          ? "Nhập lý do, không chỉ dùng khoảng trắng."
+          : "Cần lý do chung cho tất cả các ô trước khi lưu."}
+      </small>
+    </>
+  );
+}
+
+function PriceInput({
+  edit: { item, customer, cell },
+  initial,
+  reason: initialReason,
+  fallback,
+  apply,
+  close,
+}: {
+  edit: Edit;
+  initial?: string;
+  reason: string;
+  fallback: string;
+  apply: (price: string, review: boolean, reason: string) => void;
+  close: () => void;
+}) {
+  const [reason, explain] = useState(initialReason);
+  const hint = useId();
+  const focus = useRef<HTMLInputElement>(null);
+  const [value, set] = useState(initial ?? (cell?.price ?? item.defaultPrice).replace(/\.0+$/, ""));
+  const price = value.replace(",", ".");
+  const valid = /^(?:(?:0|[1-9]\d{0,8})(?:\.\d{1,4})?|1000000000(?:\.0{1,4})?)$/.test(price);
+  const reset = /^0(?:\.0+)?$/.test(price);
+  const allowed = valid && (!reset || !!cell?.price);
   return (
     <Modal
       open
-      onOpenChange={(v) => {
-        if (!v && !save.isPending) close();
+      title={customer ? "Giá riêng" : "Giá mặc định"}
+      initialFocus={focus}
+      description={sku(item)}
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
-      title={key ? "Xác nhận thay đổi" : customer ? "Giá riêng" : "Giá mặc định"}
-      description={item.name + " · " + (item.barcode ?? item.code ?? item.id)}
     >
-      <div className="erp-panel">
+      <form
+        className="erp-panel erp-prices"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (allowed && reason.trim()) apply(reset ? "0" : price, true, reason);
+        }}
+      >
         <strong>
-          {customer
-            ? customer.code + " · " + customer.name
-            : "Áp dụng cho mọi khách không có giá riêng"}
+          {customer ? customerLabel(customer) : "Áp dụng cho mọi khách không có giá riêng"}
         </strong>
-        <p>Hiện tại: {money(cell?.price ?? item.defaultPrice)}</p>
-        {key ? (
-          <>
-            <p>
-              Giá mới: {value === "0" ? "Mặc định · " + money(item.defaultPrice) : money(value)}
-            </p>
-            <p>{reason}</p>
-          </>
-        ) : (
-          <>
-            <label>
-              Giá (₫){" "}
-              <input inputMode="numeric" value={value} onChange={(e) => set(e.target.value)} />
-            </label>
-            {cell?.price && (
-              <Button onClick={() => set("0")}>Dùng mặc định · {money(item.defaultPrice)}</Button>
-            )}
-            {!valid && <p role="alert">Nhập số nguyên từ 1 đến 1.000.000.000.</p>}
-            <label>
-              Lý do{" "}
-              <input maxLength={1000} value={reason} onChange={(e) => explain(e.target.value)} />
-            </label>
-          </>
-        )}
-        {save.error && (
-          <p role="alert">
-            {stale ? "Dữ liệu đã thay đổi. Đóng và tải lại trước khi sửa." : save.error.message}
-          </p>
-        )}
+        <p>
+          Hiện tại: {cell?.price ? "Giá riêng" : "Mặc định"} ·{" "}
+          {money(cell?.price ?? item.defaultPrice)}
+        </p>
+        <label>
+          Giá (₫)
+          <input
+            ref={focus}
+            inputMode="decimal"
+            value={value}
+            aria-describedby={hint}
+            aria-invalid={!allowed}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        <p id={hint} role={allowed ? undefined : "alert"}>
+          {!value
+            ? "Nhập giá bán."
+            : reset && !allowed
+              ? customer
+                ? "Ô này đã dùng giá mặc định. Nhập giá dương để đặt giá riêng."
+                : "Giá mặc định phải lớn hơn 0."
+              : "Nhập giá dương đến 1.000.000.000 ₫, tối đa 4 chữ số thập phân, không phân cách hàng nghìn."}
+          {cell?.price ? " Nhập 0 để bỏ giá riêng." : ""}
+        </p>
+        {cell?.price && <Button onClick={() => set("0")}>Dùng mặc định · {money(fallback)}</Button>}
+        <Reason value={reason} onChange={explain} />
         <div className="erp-tools">
-          <Button disabled={save.isPending} onClick={close}>
-            Hủy
+          <Button onClick={close}>Hủy</Button>
+          <Button disabled={!allowed} onClick={() => apply(reset ? "0" : price, false, reason)}>
+            Thêm vào bản nháp
           </Button>
-          <Button
-            disabled={!valid || !reason.trim() || save.isPending || stale}
-            onClick={() => (key ? save.mutate() : review(crypto.randomUUID()))}
-          >
-            {key ? "Lưu" : "Xem và lưu"}
+          <Button variant="primary" disabled={!allowed || !reason.trim()} type="submit">
+            Xem và lưu
           </Button>
         </div>
-      </div>
+      </form>
     </Modal>
   );
 }

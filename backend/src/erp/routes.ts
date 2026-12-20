@@ -125,7 +125,7 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
     requirePermission("pricing.update"),
     ...views.prices.map((p) => requirePermission(p)),
     requireBrowserOrigin(config),
-    json({ limit: "8kb" }),
+    json({ limit: "32kb" }),
     async (req, res) => {
       res.json(await changePrice(ctx, req.auth!, req.body));
     },

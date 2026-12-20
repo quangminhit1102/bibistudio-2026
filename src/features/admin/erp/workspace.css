@@ -330,3 +330,76 @@
   font-size: 14px;
   color: var(--a-text);
 }
+
+.erp-prices,
+.erp-price-history,
+.a-modal:has(.erp-prices) {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.erp-prices :is(input, button) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.erp-prices input {
+  display: block;
+  width: 100%;
+}
+.erp-prices form input {
+  flex: 1 1 220px;
+}
+.erp-prices :focus-visible {
+  outline: 2px solid var(--a-text);
+  outline-offset: 2px;
+}
+.erp-prices [role="alert"],
+.erp-prices [aria-invalid="true"] {
+  color: var(--a-red);
+}
+.erp-prices .erp-scroll button {
+  width: 100%;
+  text-align: inherit;
+  scroll-margin: 80px 0 0 170px;
+}
+.erp-prices .erp-scroll td small {
+  color: inherit;
+}
+.erp-price-history p {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--a-border);
+}
+.erp-price-customer {
+  display: none;
+}
+@media (max-width: 767px) {
+  .erp-prices .erp-scroll {
+    max-height: none;
+    border: 0;
+  }
+  .erp-prices :is(table, tbody, .erp-price-customer) {
+    display: block;
+  }
+  .erp-prices thead {
+    display: none;
+  }
+  .erp-prices tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid var(--a-border);
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  .erp-prices tbody :is(th, td) {
+    position: static;
+    max-width: none;
+    min-width: 0;
+    padding: 8px 12px;
+    white-space: normal;
+    box-shadow: none;
+  }
+  .erp-prices .erp-price-customer {
+    text-align: left;
+    color: var(--a-text);
+  }
+}
