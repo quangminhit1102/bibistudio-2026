@@ -161,3 +161,68 @@ test("late opted-out 401 cannot expire a replacement session", async () => {
   expect(expired).toBe(0);
   await expect(client.request("/api/accounts")).resolves.toEqual({ ok: true });
 });
+
+test.each(["pending", "failed", "already refreshed", "replacement login"])(
+  "availability 401 never replays or interferes with Website refresh: %s",
+  async (scenario) => {
+    const availability = Promise.withResolvers<Response>();
+    const refresh = Promise.withResolvers<Response>();
+    const started = Promise.withResolvers<void>();
+    const accounts: (string | null)[] = [];
+    let expired = 0,
+      reads = 0,
+      refreshes = 0;
+    const client = createAdminHttp({
+      origin: "http://localhost",
+      refreshLock: immediateLock,
+      onUnauthorized: () => expired++,
+      fetch: async (input, options) => {
+        const path = new URL(String(input)).pathname;
+        if (path === "/api/auth/login") return json(grant("old"));
+        if (path === "/api/erp/availability") {
+          reads++;
+          return availability.promise;
+        }
+        if (path === "/api/auth/refresh") {
+          refreshes++;
+          started.resolve();
+          return refresh.promise;
+        }
+        if (path === "/api/accounts") {
+          accounts.push(new Headers(options?.headers).get("Authorization"));
+          if (accounts.length === 1) return json({}, 401);
+        }
+        return json({ ok: true });
+      },
+    });
+    await client.login({ username: "test", password: "" });
+    const erp = client.request("/api/erp/availability", { retryOnUnauthorized: false });
+    const website = client.request("/api/accounts");
+    await started.promise;
+    if (scenario === "already refreshed") {
+      refresh.resolve(json(grant("fresh")));
+      await website;
+    }
+    availability.resolve(json({}, 401));
+    await expect(erp).rejects.toMatchObject({ status: 401 });
+    if (scenario !== "pending") expect(expired).toBe(0);
+    if (scenario === "replacement login") {
+      await client.login({ username: "next", password: "" });
+      refresh.resolve(json(grant("fresh")));
+      await expect(website).rejects.toMatchObject({ name: "AbortError" });
+    } else if (scenario === "failed") {
+      refresh.resolve(json({}, 401));
+      await expect(website).rejects.toMatchObject({ status: 401 });
+      await expect(client.request("/api/profile")).rejects.toMatchObject({ status: 401 });
+    } else {
+      if (scenario === "pending") refresh.resolve(json(grant("fresh")));
+      await expect(website).resolves.toEqual({ ok: true });
+      expect(accounts).toEqual(["Bearer old", "Bearer fresh"]);
+    }
+    if (scenario !== "failed")
+      await expect(client.request("/api/profile")).resolves.toEqual({ ok: true });
+    expect(expired).toBe(scenario === "failed" ? 1 : 0);
+    expect(refreshes).toBe(1);
+    expect(reads).toBe(1);
+  },
+);

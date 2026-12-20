@@ -207,7 +207,9 @@ export function createAdminHttp(options: Options = {}) {
       }
       input.signal?.throwIfAborted();
       if (input.retryOnUnauthorized === false) {
-        if (token === sentToken) failSession(ticket, unauthenticated());
+        // A pending refresh owns the session outcome, including expiry on failure.
+        if (token === sentToken && refreshing?.epoch !== ticket)
+          failSession(ticket, unauthenticated());
         throw error;
       }
       if (token === sentToken) await refresh();
