@@ -533,7 +533,13 @@ function Records({ page }: { page: Page }) {
               <div className="erp-tools">
                 <Badge>{["Nháp", "Đã xác nhận", "Đã hủy"][item.status]}</Badge>
                 <Badge>{item.visible ? "Hiện" : "Ẩn"}</Badge>
-                <strong>{money(item.grandTotal)}</strong>
+                <strong>Tổng in: {money(item.grandTotal)}</strong>
+                {item.customerSubtotal !== item.lineSubtotal && (
+                  <span>
+                    Doanh thu khách (C): {money(item.customerSubtotal)} · Tổng dòng trước VAT (D):{" "}
+                    {money(item.lineSubtotal)}
+                  </span>
+                )}
               </div>
             </li>
           );

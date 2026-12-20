@@ -4,6 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sales } from "../../src/features/admin/erp/sales";
 import { AdminHttpError } from "../../src/lib/admin-http";
+const guard = vi.fn((_dirty: boolean) => ({ status: "idle" }));
+vi.mock("../../src/features/admin/shared/forms/unsaved-guard", () => ({
+  useUnsavedChanges: (dirty: boolean) => guard(dirty),
+}));
 const request = vi.fn();
 const grants = ["sales.view"];
 vi.mock("../../src/features/admin/services/context", () => ({
@@ -14,6 +18,7 @@ vi.mock("../../src/features/admin/services/context", () => ({
 }));
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   request.mockReset();
   grants.splice(1);
   vi.restoreAllMocks();
@@ -124,6 +129,7 @@ test("keyboard entry, customer switch retains quote, preview, frozen retry acros
   expect(screen.getByText(/giữ giá/i)).toBeTruthy();
   await user.click(screen.getByText("Xem lại phiếu"));
   expect(await screen.findByText(/Hai mười đồng/)).toBeTruthy();
+  expect(guard).toHaveBeenLastCalledWith(true);
   expect(attempts).toHaveLength(0);
   await user.type(screen.getByLabelText("Lý do"), "Khách đặt");
   fireEvent.click(screen.getByRole("button", { name: "Lưu nháp" }));
@@ -270,6 +276,109 @@ test("historical selection is read-only, clone reuses the pinned line, reprice i
   await user.click(screen.getByText("Áp lại giá"));
   await screen.findByText(/Giá riêng/);
   await user.click(screen.getByText("Xem lại phiếu"));
-  expect(request.mock.calls.at(-1)?.[1].body.form.lines[0]).toMatchObject({ quote: "new-proof" });
+  expect(request.mock.calls.at(-1)?.[1].body.form.lines[0]).toMatchObject({
+    quote: "new-proof",
+    copiedFrom: "private-line",
+  });
   expect(request.mock.calls.at(-1)?.[1].body.form.lines[0]).not.toHaveProperty("source");
+});
+
+test("back from hide clears the reason before void; list filter survives detail", async () => {
+  grants.push("sales.hide", "sales.void");
+  request.mockImplementation(async (path) => (path.includes("?") ? { rows: [slip] } : slip));
+  open();
+  fireEvent.change(screen.getByLabelText("Tìm phiếu"), { target: { value: "PGH" } });
+  fireEvent.click(await screen.findByText(slip.code));
+  fireEvent.click(await screen.findByText("Ẩn phiếu"));
+  fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Tạm ẩn" } });
+  fireEvent.click(screen.getByText("Quay lại"));
+  fireEvent.click(await screen.findByText("Hủy phiếu"));
+  expect(await screen.findByLabelText("Lý do")).toHaveValue("");
+  expect(screen.getByRole("button", { name: "Hủy phiếu" })).toBeDisabled();
+  fireEvent.click(screen.getByText("Quay lại"));
+  fireEvent.click(await screen.findByText("Danh sách"));
+  expect(screen.getByLabelText("Tìm phiếu")).toHaveValue("PGH");
+});
+
+test("after 401 and reload only the opaque key survives; reconcile never resubmits", async () => {
+  grants.push("sales.hide", "sales.create");
+  let writes = 0,
+    key = "";
+  request.mockImplementation(async (path, opts) => {
+    if (path === root) {
+      writes++;
+      key = opts.body.key;
+      throw new AdminHttpError(401, "UNAUTHENTICATED", "");
+    }
+    if (path === root + "/reconcile") {
+      expect(opts.body).toEqual({ key });
+      return { saved: { id: slip.id, revision: 2 } };
+    }
+    if (path.startsWith(root + "?")) return { rows: [slip] };
+    return slip;
+  });
+  const page = open();
+  fireEvent.click(await screen.findByText(slip.code));
+  fireEvent.click(await screen.findByText("Ẩn phiếu"));
+  fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Không lưu lý do" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn phiếu" }));
+  await waitFor(() => expect(writes).toBe(1));
+  page.unmount();
+  expect(sessionStorage.length).toBe(1);
+  expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe(key);
+  open();
+  expect(screen.queryByText("Lập phiếu")).toBeNull();
+  fireEvent.click(await screen.findByText("Kiểm tra kết quả"));
+  expect(await screen.findByText("Đã lưu · Lần 2")).toBeTruthy();
+  expect(sessionStorage.length).toBe(0);
+  expect(writes).toBe(1);
+});
+
+test("dirty cart asks before local back and can stay", async () => {
+  grants.push("sales.create");
+  request.mockResolvedValue({ rows: [] });
+  open();
+  fireEvent.click(screen.getByText("Lập phiếu"));
+  fireEvent.change(screen.getByLabelText("Ghi chú"), { target: { value: "Đang soạn" } });
+  fireEvent.click(screen.getByText("Quay lại"));
+  fireEvent.click(await screen.findByText("Ở lại"));
+  expect(screen.getByLabelText("Ghi chú")).toHaveValue("Đang soạn");
+  fireEvent.click(screen.getByText("Quay lại"));
+  fireEvent.click(await screen.findByText("Bỏ thay đổi"));
+  expect(screen.getByText("Lập phiếu")).toBeTruthy();
+});
+
+test("stock conflict shows affected item and refreshes preview without resubmitting", async () => {
+  grants.push("sales.confirm");
+  let previews = 0,
+    writes = 0;
+  const stock = [
+    {
+      name: "Bút đỏ",
+      itemId: "sku",
+      before: "1",
+      after: "-1",
+      demand: "2",
+      requiresOverride: true,
+      short: true,
+    },
+  ];
+  request.mockImplementation(async (path) => {
+    if (path === root + "/preview") return { ...slip, stock: ++previews > 1 ? stock : [] };
+    if (path === root) {
+      writes++;
+      throw new AdminHttpError(409, "STOCK_CONFLICT", "Thiếu hàng", stock);
+    }
+    if (path.startsWith(root + "?")) return { rows: [slip] };
+    return { ...slip, status: "draft" };
+  });
+  open();
+  fireEvent.click(await screen.findByText(slip.code));
+  fireEvent.click(await screen.findByText("Xác nhận bán"));
+  fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Kiểm tra" } });
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận bán" }));
+  expect(await screen.findByText(/Bút đỏ: tồn/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Cập nhật tồn và xem lại"));
+  expect(await screen.findByText(/Cần quyền cho phép tồn âm/)).toBeTruthy();
+  expect(writes).toBe(1);
 });
