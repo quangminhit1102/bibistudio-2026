@@ -26,7 +26,7 @@ import { canonical, digest, identityKey, validateManifest, mappedFingerprint } f
 import { verifyCustomerSources } from "../customers/source";
 import { legacyBarcode } from "./preflight";
 import {
-  importEntry,
+  verifyStoredManifest,
   matchesMappingSource,
   storedSource,
   IMPORT_KINDS as kinds,
@@ -312,31 +312,21 @@ async function load(
         throw fail();
       if (approvalRef !== undefined && approvalRef !== mapping.reason) throw fail();
       approvalRef = mapping.reason;
-      const manifestKey = JSON.stringify([mapping.origin_batch, mapping.reason]);
-      if (!checkedManifests.has(manifestKey)) {
-        const entries: IdentityManifest["rows"] = [];
-        let cursor = "0";
-        for (;;) {
-          const [originRows] = await c.execute<RowDataPacket[]>(
-            "SELECT id,kind,sheet,row_no,column_ref,token_ordinal,business_identity,fingerprint,JSON_UNQUOTE(JSON_EXTRACT(payload,'$.visible')) visible FROM import_rows WHERE batch_id=? AND kind<7 AND id>? ORDER BY id LIMIT 200",
-            [mapping.origin_batch, cursor],
-          );
-          if (!originRows.length) break;
-          for (const row of originRows) entries.push(importEntry(row, fail));
-          cursor = String(originRows.at(-1)!.id);
-        }
-        const original = {
+      await verifyStoredManifest(
+        c,
+        checkedManifests,
+        mapping.origin_batch,
+        mapping.origin_manifest,
+        {
           datasetId: mapping.origin_dataset,
           sourceSha256: mapping.origin_sha,
           sourceVersion: mapping.origin_version,
           mappingVersion: mapping.origin_mapping,
           importerVersion: mapping.origin_importer,
           approvalRef: mapping.reason,
-          rows: entries.sort((a, b) => (identityKey(a) < identityKey(b) ? -1 : 1)),
-        };
-        if (digest(original) !== mapping.origin_manifest) throw fail();
-        checkedManifests.add(manifestKey);
-      }
+        },
+        fail,
+      );
       const entry = json<{
           kind: string;
           source: Stored["source"];

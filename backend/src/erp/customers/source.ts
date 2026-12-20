@@ -2,7 +2,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import type { BusinessId } from "../contracts";
 import { canonical, mappedFingerprint, uuid } from "../import/identity";
-import { matchesMappingSource, storedSource } from "../import/reimport";
+import { matchesMappingSource, storedSource, verifyStoredManifest } from "../import/reimport";
 import { contactFields, originalSnapshot, readSnapshot } from "./read";
 
 const invalid = () =>
@@ -101,6 +101,7 @@ function checkHistory(
 }
 
 export async function verifyCustomerSources(c: PoolConnection, ids: string[]): Promise<void> {
+  const checkedManifests = new Set<string>();
   for (let start = 0; start < ids.length; start += 200) {
     const part = ids.slice(start, start + 200);
     const marks = part.map(() => "?").join(",");
@@ -126,10 +127,14 @@ export async function verifyCustomerSources(c: PoolConnection, ids: string[]): P
     if (broken.length) throw invalid();
     const [published] = await c.execute<RowDataPacket[]>(
       `SELECT r.business_identity,r.payload,r.fingerprint,r.sheet,r.row_no,r.column_ref,r.token_ordinal,
-              b.dataset_id,m.evidence,m.raw_identity,s.payload mapped_payload,s.sheet source_sheet,
+              b.id batch_id,b.dataset_id,b.file_sha256,b.source_version,b.mapping_version,b.importer_version,b.manifest_sha256,
+              origin.id origin_batch,origin.file_sha256 origin_sha,origin.importer_version origin_importer,origin.manifest_sha256 origin_manifest,
+              m.reason approval_ref,m.evidence,m.raw_identity,s.payload mapped_payload,s.sheet source_sheet,
               s.row_no source_row,s.column_ref source_column,s.token_ordinal source_token,p.actor_id,o.reason,o.created_at
        FROM import_rows r JOIN import_batches b ON b.id=r.batch_id
        JOIN erp_publications p ON p.batch_id=b.id
+       LEFT JOIN reconciliation_runs run ON run.id=p.reconciliation_run_id AND run.batch_id=b.id
+         AND JSON_UNQUOTE(JSON_EXTRACT(run.evidence,'$.manifestHash'))=b.manifest_sha256
        LEFT JOIN erp_operations o ON o.id=p.operation_id AND o.action='imports.publish' AND o.state=1
          AND o.target_identity=b.file_version_id AND o.actor_id=p.actor_id
        LEFT JOIN erp_publication_entities e ON e.publication_id=p.id AND e.business_id=r.business_identity
@@ -139,12 +144,12 @@ export async function verifyCustomerSources(c: PoolConnection, ids: string[]): P
          AND m.customer_id=r.business_identity AND m.fingerprint=r.fingerprint
          AND m.approved_at IS NOT NULL AND r.state=0
          AND b.state=2 AND p.source_sha256=b.file_sha256 AND p.mapping_version=b.mapping_version
-         AND o.id IS NOT NULL
+         AND o.id IS NOT NULL AND run.id IS NOT NULL
        LEFT JOIN import_rows s ON s.id=m.source_row_id AND s.kind=0 AND s.business_identity=m.business_id
-         AND s.fingerprint=m.fingerprint AND EXISTS(
-           SELECT 1 FROM import_batches origin WHERE origin.id=s.batch_id AND origin.dataset_id=m.dataset_id
-           AND origin.mapping_version=m.mapping_version AND origin.source_version=m.source_version
-           AND origin.owner_id=m.approved_by)
+         AND s.fingerprint=m.fingerprint
+       LEFT JOIN import_batches origin ON origin.id=s.batch_id AND origin.dataset_id=m.dataset_id
+         AND origin.mapping_version=m.mapping_version AND origin.source_version=m.source_version
+         AND origin.owner_id=m.approved_by
        WHERE r.kind=0 AND r.business_identity IN (${marks}) ORDER BY p.data_revision`,
       part,
     );
@@ -153,6 +158,38 @@ export async function verifyCustomerSources(c: PoolConnection, ids: string[]): P
       versions.some((v) => v.customer_id !== v.entity_identity)
     )
       throw invalid();
+    for (const row of published) {
+      const header = {
+        datasetId: row.dataset_id,
+        sourceVersion: row.source_version,
+        mappingVersion: row.mapping_version,
+        approvalRef: row.approval_ref,
+      };
+      await verifyStoredManifest(
+        c,
+        checkedManifests,
+        row.batch_id,
+        row.manifest_sha256,
+        {
+          ...header,
+          sourceSha256: row.file_sha256,
+          importerVersion: row.importer_version,
+        },
+        invalid,
+      );
+      await verifyStoredManifest(
+        c,
+        checkedManifests,
+        row.origin_batch,
+        row.origin_manifest,
+        {
+          ...header,
+          sourceSha256: row.origin_sha,
+          importerVersion: row.origin_importer,
+        },
+        invalid,
+      );
+    }
     for (const customer of customers)
       checkHistory(
         customer,

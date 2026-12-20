@@ -48,7 +48,7 @@ export function matchesMappingSource(
   );
 }
 
-export function importEntry(
+function importEntry(
   row: RowDataPacket,
   invalid: () => ApiError,
 ): IdentityManifest["rows"][number] {
@@ -61,6 +61,34 @@ export function importEntry(
     source,
     ...(Number(row.kind) === 3 ? { hidden: String(row.visible) === "false" } : {}),
   } as IdentityManifest["rows"][number];
+}
+
+export async function verifyStoredManifest(
+  c: PoolConnection,
+  checked: Set<string>,
+  batchId: string,
+  expectedHash: string,
+  header: Omit<IdentityManifest, "rows">,
+  invalid: () => ApiError,
+) {
+  if (!batchId || !expectedHash || !header.approvalRef?.trim()) throw invalid();
+  const key = JSON.stringify([batchId, expectedHash, header]);
+  if (checked.has(key)) return;
+  const entries: IdentityManifest["rows"] = [];
+  let cursor = "0";
+  for (;;) {
+    const [originRows] = await c.execute<RowDataPacket[]>(
+      "SELECT id,kind,sheet,row_no,column_ref,token_ordinal,business_identity,fingerprint,JSON_UNQUOTE(JSON_EXTRACT(payload,'$.visible')) visible FROM import_rows WHERE batch_id=? AND kind<7 AND id>? ORDER BY id LIMIT 200",
+      [batchId, cursor],
+    );
+    if (!originRows.length) break;
+    for (const row of originRows) entries.push(importEntry(row, invalid));
+    cursor = String(originRows.at(-1)!.id);
+  }
+
+  entries.sort((a, b) => (identityKey(a) < identityKey(b) ? -1 : 1));
+  if (digest({ ...header, rows: entries }) !== expectedHash) throw invalid();
+  checked.add(key);
 }
 
 export async function publishedDataset(c: PoolConnection, datasetId: BusinessId) {

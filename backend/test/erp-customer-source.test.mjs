@@ -79,7 +79,7 @@ function next(a, order = false) {
   return b;
 }
 
-async function setup(t, existing = false) {
+async function setup(t, existing = false, reorder = false) {
   const f = await createErpFixture(t),
     a = source(),
     id = a.mapped.customers[0].businessId;
@@ -135,6 +135,18 @@ async function setup(t, existing = false) {
       staged.manifest.sourceSha256 =
       staged.mapped.provenance.sourceSha256 =
         "a".repeat(64);
+    if (reorder) {
+      for (const cell of staged.workbook.cells)
+        if (cell.sheet === "Khách Hàng") cell.address = cell.address.replace(/2$/, "3");
+      staged.approval.customerRows["Khách Hàng!3"] = id;
+      delete staged.approval.customerRows["Khách Hàng!2"];
+      staged.preflight = preflightWorkbook(staged.workbook);
+      staged.mapped = mapWorkbook(staged.workbook, staged.approval);
+      const customer = identityCandidates(staged.mapped).find((r) => r.kind === "customer");
+      staged.manifest.rows = staged.manifest.rows.map((r) =>
+        r.kind === "customer" ? customer : r,
+      );
+    }
     await stageWorkbook(f, f.actor, staged);
   }
   const first = await prepare(a);
@@ -280,6 +292,40 @@ test("malformed Excel columns cannot alias an empty customer column", async (t) 
       await f.pool.execute("UPDATE import_rows SET column_ref='' WHERE id=?", [row]);
     }
   }
+  assert.equal((await act("activate", 3)).state, "active");
+});
+
+test("activation verifies each publication's own manifest after customer reorder", async (t) => {
+  const { f, a, id, act, prepare } = await setup(t, true, true);
+  await act("deactivate", 2);
+  const [row] = await f.rows(
+    `SELECT r.id,r.row_no,s.row_no mapped_row FROM erp_publications p
+    JOIN erp_publication_entities e ON e.publication_id=p.id
+    JOIN legacy_mappings m ON m.id=e.mapping_id JOIN import_rows s ON s.id=m.source_row_id
+    JOIN import_rows r ON r.batch_id=p.batch_id AND r.business_identity=e.business_id
+    WHERE e.business_id=? AND r.id<>s.id`,
+    [id],
+  );
+  assert.notEqual(row.row_no, row.mapped_row);
+  const intent = parseIntent({ id, action: "activate", expectedRevision: 3, reason: "fixture" });
+  const assertDriftBlocked = async () => {
+    const c = await f.pool.getConnection();
+    try {
+      await c.beginTransaction();
+      await c.execute(
+        "UPDATE import_rows SET row_no=99,payload=JSON_SET(payload,'$.source.row',99) WHERE id=?",
+        [row.id],
+      );
+      const preview = await previewCustomer(c, f.actor, intent, f.config.jwtSecret);
+      assert.equal(preview.blockers[0]?.code, "CUSTOMER_SOURCE");
+    } finally {
+      await c.rollback();
+      c.release();
+    }
+  };
+  await t.test("latest publication drift", assertDriftBlocked);
+  await publishBatch(f, f.actor, await prepare(next(a)));
+  await t.test("earlier publication drift", assertDriftBlocked);
   assert.equal((await act("activate", 3)).state, "active");
 });
 
