@@ -131,15 +131,17 @@ test("history returns only safe customer differences, tied dates page stably and
   for (let i = 1; i <= 22; i++) {
     const id = i === 22 ? other : f.id;
     await f.pool.execute(
-      `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,before_snapshot,after_snapshot,actor_id,reason,created_at)
-    VALUES(?,0,?,?,?,?,?,?,?,'2026-01-01')`,
+      `INSERT INTO erp_master_versions(id,public_id,entity_type,entity_identity,customer_id,revision,before_snapshot,after_snapshot,actor_id,reason,created_at)
+    VALUES(?,?,0,?,?,?,?,?,?,?,'2026-01-01')`,
       [
+        912345677 + i,
         randomUUID(),
         id,
         id,
         i,
-        JSON.stringify({ phone: "01", name: "Same" }),
+        JSON.stringify({ phone: "01", name: "Same", code_provenance: "erp_native" }),
         JSON.stringify({
+          code_provenance: "erp_native",
           phone: "02",
           name: "Same",
           deleted_by: "private",
@@ -160,8 +162,23 @@ test("history returns only safe customer differences, tied dates page stably and
   assert.equal(latest.action, "update");
   assert.deepEqual(latest.changes, [{ field: "phone", before: "01", after: "02" }]);
   assert.ok(latest.actor);
-  assert.doesNotMatch(JSON.stringify(history.items), /private|_snapshot|actor_id/);
+  const response = JSON.stringify(history);
+  const decoded = history.nextCursor
+    .split(".")
+    .map((part) => Buffer.from(part, "base64url").toString())
+    .join("");
+  for (const value of [response, decoded]) {
+    assert.doesNotMatch(value, /private|_snapshot|actor_id|9123456|"owner"/);
+    assert.ok(!value.includes(f.actor.principal.id));
+  }
   const suffix = "?cursor=" + history.nextCursor;
+  await f.pool.query("DELETE FROM role_permissions WHERE role_id='system-user'");
+  await f.pool.query(
+    "INSERT INTO role_permissions VALUES('system-user','customers.view'),('system-user','customers.history')",
+  );
+  const user = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
+  assert.equal((await f.get(path, user.accessToken)).status, 200);
+  assert.equal((await f.get(path + suffix, user.accessToken)).status, 400);
   const second = (await f.get(path + suffix)).body;
   assert.deepEqual(
     second.items.map((x) => x.reason),
@@ -259,4 +276,57 @@ test("Excel adoption never exposes the previous Website profile in customer hist
   assert.equal(result.status, 200);
   assert.equal(result.body.items.length, 1);
   assert.deepEqual(result.body.items[0].changes, [{ field: "name", before: null, after: "ERP" }]);
+});
+
+test("history excludes unverified after snapshots and redacts unverified before snapshots", async (t) => {
+  const f = await setup(t);
+  const unknown = { name: "unverified" };
+  for (const [revision, before, after] of [
+    [1, null, unknown],
+    [2, unknown, { name: "published", code_provenance: "erp_native" }],
+    [3, null, { ...unknown, code_provenance: null }],
+    [4, null, { ...unknown, code_provenance: "other" }],
+  ]) {
+    await f.pool.execute(
+      `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,before_snapshot,after_snapshot,reason)
+    VALUES(?,0,?,?,?,?,?,'edit')`,
+      [randomUUID(), f.id, f.id, revision, JSON.stringify(before), JSON.stringify(after)],
+    );
+  }
+  const result = await f.get("/" + f.id + "/history");
+  assert.equal(result.status, 200);
+  assert.equal(result.body.items.length, 1);
+  assert.deepEqual(result.body.items[0].changes, [
+    { field: "name", before: null, after: "published" },
+  ]);
+});
+
+test("Excel contacts unlock only with explicit evidence from the original import", async (t) => {
+  const f = await setup(t);
+  await f.pool.query("UPDATE customers SET code_provenance='excel_import'");
+  const fields = ["phone", "email", "representative", "notes"];
+  const locked = async () => {
+    const { body } = await f.get("/" + f.id);
+    return fields.filter((field) => body.lockedFields.includes(field));
+  };
+  assert.deepEqual(await locked(), fields);
+  const insert = async (revision, snapshot) =>
+    f.pool.execute(
+      `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,after_snapshot,reason)
+  VALUES(?,0,?,?,?,?,'import')`,
+      [randomUUID(), f.id, f.id, revision, JSON.stringify(snapshot)],
+    );
+  const empty = { phone: null, email: null, representative: null, notes: null };
+  await insert(1, empty);
+  assert.deepEqual(await locked(), fields);
+  await insert(2, { ...empty, code_provenance: "excel_import" });
+  assert.deepEqual(await locked(), fields);
+  await f.pool.query(
+    "UPDATE erp_master_versions SET after_snapshot=JSON_OBJECT('code_provenance','legacy_internal') WHERE revision=1",
+  );
+  assert.deepEqual(await locked(), []);
+  await f.pool.query(
+    "UPDATE erp_master_versions SET after_snapshot=JSON_OBJECT('code_provenance','excel_import','phone','001','email',NULL) WHERE revision=2",
+  );
+  assert.deepEqual(await locked(), ["phone", "representative", "notes"]);
 });

@@ -1,8 +1,14 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
 import type { BusinessId } from "../contracts";
-import { filterDigest, parseCursor, readScope, signCursor, staleRead } from "../read/context";
-import { erpVersion, invalidFilter, visibleCustomer } from "./read";
+import {
+  filterDigest,
+  openCustomerCursor,
+  readScope,
+  sealCustomerCursor,
+  staleRead,
+} from "../read/context";
+import { invalidFilter, visibleCustomer } from "./read";
 import type { Action } from "./contracts";
 
 export const tabGrants = {
@@ -92,7 +98,7 @@ export async function customerTab(
   let cursor = null;
   if (parsed.data.cursor) {
     try {
-      cursor = parseCursor(c, parsed.data.cursor);
+      cursor = openCustomerCursor(c, parsed.data.cursor);
     } catch {
       throw invalidFilter("cursor");
     }
@@ -137,11 +143,11 @@ export async function customerTab(
   } else {
     [rows] = await c.execute<RowDataPacket[]>(
       `SELECT h.created_at atKey,CAST(h.id AS CHAR) cursorId,
-      CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.code_provenance')) NOT IN ('excel_import','erp_native')
-        THEN NULL ELSE h.before_snapshot END before_snapshot,
+      CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.code_provenance')) IN ('excel_import','erp_native')
+        THEN h.before_snapshot ELSE NULL END before_snapshot,
       h.after_snapshot,h.reason,u.display_name actor
       FROM erp_master_versions h LEFT JOIN users u ON u.id=h.actor_id
-      WHERE h.entity_type=0 AND h.customer_id=? AND ${erpVersion}
+      WHERE h.entity_type=0 AND h.customer_id=? AND JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.code_provenance')) IN ('excel_import','erp_native')
       ${cursor ? "AND (h.created_at<? OR (h.created_at=? AND h.id<?))" : ""}
       ORDER BY h.created_at DESC,h.id DESC LIMIT 21`,
       [id, ...tail],
@@ -170,6 +176,8 @@ export async function customerTab(
   return {
     items,
     nextCursor:
-      rows.length > 20 ? signCursor(c, { ...binding, at: last.atKey, id: last.cursorId }) : null,
+      rows.length > 20
+        ? sealCustomerCursor(c, { ...binding, at: last.atKey, id: last.cursorId })
+        : null,
   };
 }

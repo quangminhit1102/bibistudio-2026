@@ -94,9 +94,6 @@ export async function visibleCustomer(c: PoolConnection, id: BusinessId) {
   return row;
 }
 
-// Adoption may leave a Website version immediately before the first ERP snapshot.
-export const erpVersion = `COALESCE(JSON_UNQUOTE(JSON_EXTRACT(after_snapshot,'$.code_provenance')),'erp_native') IN ('excel_import','erp_native')`;
-
 export async function customerDetail(c: PoolConnection, id: BusinessId): Promise<Detail> {
   const row = await visibleCustomer(c, id);
   const { principal } = readScope(c, "customers.view");
@@ -108,14 +105,18 @@ export async function customerDetail(c: PoolConnection, id: BusinessId): Promise
   const lockedFields = ["code", "source"];
   if (row.source === "excel_import") {
     lockedFields.push("name", "kind", "address", "vat");
+    // Only known Website versions may precede the original Excel snapshot.
     const [[initial]] = await c.execute<RowDataPacket[]>(
-      `SELECT after_snapshot snapshot FROM erp_master_versions WHERE entity_type=0 AND customer_id=? AND ${erpVersion} ORDER BY revision LIMIT 1`,
+      `SELECT after_snapshot snapshot FROM erp_master_versions WHERE entity_type=0 AND customer_id=?
+       AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(after_snapshot,'$.code_provenance')),'') <> 'legacy_internal'
+       ORDER BY revision LIMIT 1`,
       [id],
     );
     const original =
       typeof initial?.snapshot === "string" ? JSON.parse(initial.snapshot) : initial?.snapshot;
     for (const field of ["phone", "email", "representative", "notes"] as const)
-      if ((original ?? row)[field]) lockedFields.push(field);
+      if (original?.code_provenance !== "excel_import" || original[field] !== null)
+        lockedFields.push(field);
   }
   return {
     ...row,
