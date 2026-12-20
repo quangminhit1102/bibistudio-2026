@@ -1,0 +1,344 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createErpFixture } from "./helpers/erp.mjs";
+
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { createDatabaseFixture } from "./helpers/database.mjs";
+import { bridge } from "./helpers/native-backup.mjs";
+import { runNativeTool } from "../dist/db/backup.js";
+import { createContentBackup } from "../dist/content/backup-proof.js";
+import { mapWorkbook } from "../dist/erp/import/mapping.js";
+import { preflightWorkbook } from "../dist/erp/import/preflight.js";
+import { identityCandidates } from "../dist/erp/import/identity.js";
+import { stageWorkbook } from "../dist/erp/import/staging.js";
+import { reconcileBatch } from "../dist/erp/import/reconcile.js";
+import { publishBatch } from "../dist/erp/import/publish.js";
+import { source } from "./helpers/erp-import-source.mjs";
+
+const base = "/api/erp/customers";
+const website = "/api/customers";
+const availability = "/api/erp/availability";
+const create = {
+  action: "create",
+  changes: { name: "Nhà sách thử", kind: "bookstore", vat: false, phone: "00123" },
+};
+const change = ({ id, revision }, action, changes) => ({
+  id,
+  expectedRevision: revision,
+  action,
+  reason: "Kiểm tra",
+  ...(changes && { changes }),
+});
+
+async function command(client, intent) {
+  const { token, expiresAt, blockers, duplicates } = await client(base + "/preview", {
+    body: intent,
+  });
+  assert.ok(token && Number.isFinite(Date.parse(expiresAt)));
+  assert.deepEqual(blockers, []);
+  assert.deepEqual(duplicates, []);
+  return { intent, token, key: randomUUID() };
+}
+
+test("customer lifecycle from HTTP to immutable history", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin, user, anonymous } = await f.http();
+  const { admin: r0 } = await f.http({ erp: false });
+  const { ready: r0Ready } = await r0(availability);
+  assert.equal(r0Ready, false);
+  await r0(base, { status: 503 });
+  await r0(base + "/preview", { body: create, status: 503 });
+  assert.equal((await admin(availability)).ready, true);
+  await anonymous(base, { status: 401 });
+  await user(base, { status: 403 });
+
+  const body = await command(admin, create);
+  const first = await admin(base, { body, status: 201 });
+  const { id, code } = first;
+  assert.deepEqual(first, { id, code: "ERP-" + id, revision: 1, state: "active" });
+  const path = base + "/" + id;
+  const websiteCanReadNative = (await admin(website + "/" + id, { status: 404 })).id === id;
+  assert.equal(websiteCanReadNative, false);
+  assert.equal((await admin(website)).total, 0);
+
+  const summary = {
+    id,
+    code,
+    ...create.changes,
+    source: "erp_native",
+    address: null,
+    email: null,
+    representative: null,
+    active: 1,
+    deleted: null,
+    revision: 1,
+    state: "active",
+    vat: 0,
+  };
+  const { kind, ...row } = summary;
+  assert.deepEqual(await admin(base + "?q=00123"), {
+    customers: [row],
+    moreCustomers: false,
+    items: [],
+    moreItems: false,
+  });
+  const detail = await admin(path);
+  assert.equal(typeof detail.updatedAt, "string");
+  assert.deepEqual(detail, {
+    ...row,
+    kind,
+    vat: false,
+    notes: null,
+    extra: null,
+    updatedAt: detail.updatedAt,
+    lockedFields: ["code", "source"],
+    allowedActions: ["update", "deactivate"],
+  });
+  for (const tab of ["orders", "prices"])
+    assert.deepEqual(await admin(path + "/" + tab), { items: [], nextCursor: null });
+
+  const results = [first];
+  const actions = ["update", "deactivate", "delete", "restore", "activate"];
+  for (const action of actions) {
+    const update = action === "update";
+    const intent = change(results.at(-1), action, update ? { vat: true } : undefined);
+    const result = await admin(update ? path : path + "/" + action, {
+      method: update ? "PATCH" : "POST",
+      body: await command(admin, intent),
+    });
+    const saved = await admin(path);
+    assert.deepEqual(result, { id, code, revision: saved.revision, state: saved.state });
+    results.push(result);
+  }
+  const states = results.map((r) => r.state);
+  const revisions = results.map((r) => r.revision);
+  assert.deepEqual(states, ["active", "active", "inactive", "deleted", "inactive", "active"]);
+  assert.deepEqual(revisions, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(await admin(base, { body, status: 201 }), first);
+  const history = await admin(path + "/history");
+  assert.equal(history.nextCursor, null);
+  assert.deepEqual(
+    history.items.map((v) => v.action),
+    ["create", ...actions].reverse(),
+  );
+  assert.deepEqual(history.items[4].changes, [{ field: "vat", before: false, after: true }]);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE target_id=?", [id]), "6");
+});
+
+test("Website customers cannot enter ERP or receive direct price writes", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const { admin } = await f.http();
+  const fields = { name: create.changes.name, kind: "individual", vatRate: 0 };
+  const { id } = await admin(website, { body: fields, status: 201 });
+  assert.equal((await admin(website + "/" + id)).name, fields.name);
+  await admin(base + "/" + id, { status: 404 });
+  const { customers, items } = await admin("/api/erp/prices");
+  assert.deepEqual(
+    customers.map((c) => c.id),
+    [f.ids.customer],
+  );
+  const price = {
+    itemId: items[0].id,
+    customerId: id,
+    price: "20",
+    generation: 0,
+    defaultRevision: 1,
+    reason: "Kiểm tra",
+    key: randomUUID(),
+  };
+  assert.equal(
+    (await admin("/api/erp/prices", { body: price, status: 409 })).error.code,
+    "ERP_READ_CHANGED",
+  );
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM price_cells"), "0");
+  await admin("/api/erp/prices", {
+    body: { ...price, customerId: f.ids.customer, key: randomUUID() },
+  });
+  assert.equal((await admin(base + "/" + f.ids.customer + "/prices")).items[0].price, "20.0000");
+  const native = await admin(base, { body: await command(admin, create), status: 201 });
+  await admin(website + "/" + native.id, {
+    method: "PUT",
+    body: { revision: 1, active: false },
+    status: 404,
+  });
+  assert.equal((await admin(website)).total, 1);
+  const preview = await admin(website + "/import", {
+    body: {
+      dryRun: true,
+      rows: [{ row: 1, action: "create", fields: { ...fields, name: "ERP customer" } }],
+    },
+  });
+  assert.deepEqual(preview.rows[0].matches, []);
+});
+
+test("two different keys race one preview; failed audit rolls back before retry", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin } = await f.http();
+  const body = await command(admin, create);
+  const revision = () => f.scalar("SELECT data_revision FROM erp_aggregate_control WHERE id=1");
+  const before = await revision();
+  await admin(base, { body, status: 403, origin: "https://invalid.example" });
+  await f.pool.query(
+    "CREATE TRIGGER fail_audit BEFORE INSERT ON audit_logs FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture'",
+  );
+  const failed = await admin(base, { body, status: 503 });
+  assert.equal(failed.error.code, "SERVICE_UNAVAILABLE");
+  assert.equal(await revision(), before);
+  for (const table of ["customers", "erp_master_versions", "erp_operations"])
+    assert.equal(await f.scalar("SELECT COUNT(*) FROM " + table), "0");
+  await f.pool.query("DROP TRIGGER fail_audit");
+  const commands = [body, { ...body, key: randomUUID() }];
+  const responses = await Promise.all(commands.map((body) => admin(base, { body, status: null })));
+  assert.deepEqual(responses.map((r) => r.status).sort(), [201, 409]);
+  const winner = responses.findIndex((r) => r.status === 201);
+  assert.equal(responses[1 - winner].data.error.code, "CUSTOMER_PREVIEW_CHANGED");
+  const saved = responses[winner].data;
+  assert.deepEqual(await admin(base, { body: commands[winner], status: 201 }), saved);
+  for (const table of ["customers", "erp_master_versions", "erp_operations"])
+    assert.equal(await f.scalar("SELECT COUNT(*) FROM " + table), "1");
+  assert.equal(
+    await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE target_id=?", [saved.id]),
+    "1",
+  );
+  assert.equal(Number(await revision()), Number(before) + 1);
+});
+
+test("separate editors cannot overwrite each other or commit after revocation", async (t) => {
+  const f = await createErpFixture(t);
+  await f.pool.query("DELETE FROM role_permissions WHERE role_id='system-user'");
+  await f.pool.query(
+    "INSERT INTO role_permissions VALUES('system-user','customers.view'),('system-user','customers.update')",
+  );
+  const { admin, user } = await f.http();
+  const first = await admin(base, { body: await command(admin, create), status: 201 });
+  const path = base + "/" + first.id;
+  assert.deepEqual((await user(path)).allowedActions, ["update"]);
+  for (const tab of ["orders", "prices", "history"]) await user(path + "/" + tab, { status: 403 });
+  await user(base + "/preview", { body: create, status: 403 });
+  const edits = await Promise.all(
+    [admin, user].map(async (client, i) => {
+      const intent = change(first, "update", { notes: "Edit " + i });
+      return { client, body: await command(client, intent) };
+    }),
+  );
+  const responses = await Promise.all(
+    edits.map(({ client, body }) => client(path, { method: "PATCH", body, status: null })),
+  );
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+  const current = await user(path);
+  assert.equal(current.revision, 2);
+  assert.equal(
+    current.notes,
+    edits[responses.findIndex((r) => r.status === 200)].body.intent.changes.notes,
+  );
+  const body = await command(user, change(current, "update", { notes: "Not allowed" }));
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id='customers.update'",
+  );
+  await user(path, { method: "PATCH", body, status: 403 });
+  assert.equal((await admin(path)).revision, 2);
+  assert.equal((await admin(path + "/history")).items.length, 2);
+});
+
+async function publish(t, f, input) {
+  const { manifest } = input;
+  const { batchId } = await stageWorkbook(f, f.actor, input);
+  const proof = await reconcileBatch(f, f.actor, { batchId, manifest });
+  assert.equal(proof.ok, true);
+  const root = resolve(".superpowers/sdd/2026-12-13-erp-p1");
+  await mkdir(root, { recursive: true });
+  const dir = await mkdtemp(join(root, "customer-http-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const assetDirectory = join(dir, "assets");
+  await mkdir(assetDirectory, { mode: 0o700 });
+  const verifier = await createDatabaseFixture(t);
+  const backup = await createContentBackup({
+    pool: f.pool,
+    database: f.dbConfig,
+    verifyDatabase: verifier.config.database,
+    directory: join(dir, "backup"),
+    assetDirectory,
+    releaseId: "d".repeat(40) + "-14",
+    flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
+    runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
+  });
+  await backup.persist();
+  f.clock.set(new Date());
+  const request = {
+    batchId,
+    expectedMappingVersion: manifest.mappingVersion,
+    operationKey: randomUUID(),
+    backupReceiptHash: backup.receiptHash,
+    reconcileReceiptHash: proof.receiptHash,
+  };
+  await publishBatch(f, f.actor, request);
+  assert.equal((await publishBatch(f, f.actor, request)).replayed, true);
+}
+
+function appendCustomer(original) {
+  const { workbook, approval, manifest } = structuredClone(original);
+  const extra = source({ extraCustomers: 1 });
+  const row = "Khách Hàng!3";
+  approval.customerRows[row] = extra.approval.customerRows[row];
+  workbook.cells.push(
+    ...extra.workbook.cells.filter((c) => c.sheet === "Khách Hàng" && c.address.endsWith("3")),
+  );
+  workbook.sha256 = "c".repeat(64);
+  const mapped = mapWorkbook(workbook, approval);
+  const key = (r) => JSON.stringify([r.kind, r.source]);
+  const prior = new Map(manifest.rows.map((r) => [key(r), r.businessId]));
+  manifest.sourceVersion = "v2";
+  manifest.sourceSha256 = workbook.sha256;
+  manifest.rows = identityCandidates(mapped).map((r) => ({
+    ...r,
+    businessId: r.businessId ?? prior.get(key(r)) ?? randomUUID(),
+  }));
+  return { workbook, approval, manifest, mapped, preflight: preflightWorkbook(workbook) };
+}
+
+test("append-only reimport preserves HTTP contacts, stop state and immutable order and price history", async (t) => {
+  const f = await createErpFixture(t);
+  f.clock.set(new Date());
+  f.actor = await f.auth.authenticate(
+    (await f.auth.login({ username: "admin", password: f.secrets.masterPassword })).accessToken,
+  );
+  const input = source();
+  await publish(t, f, input);
+  const { admin } = await f.http();
+  const id = input.mapped.customers[0].businessId;
+  const path = base + "/" + id;
+  const initial = await admin(path);
+  assert.equal(initial.source, "excel_import");
+  assert.ok(initial.lockedFields.includes("name"));
+  await admin(website + "/" + id, { status: 404 });
+  const locked = await admin(base + "/preview", {
+    body: change(initial, "update", { name: "Rejected" }),
+    status: 409,
+  });
+  assert.equal(locked.error.code, "CUSTOMER_FIELD_LOCKED");
+  const orders = path + "/orders?from=2026-07-01&to=2026-07-31";
+  const before = await admin(orders);
+  assert.ok(before.items.length > 0);
+  const prices = await admin(path + "/prices");
+  assert.ok(prices.items.length > 0);
+  const snapshots = () =>
+    f.rows("SELECT id,customer_snapshot,grand_total FROM sales_order_versions ORDER BY id");
+  const original = await snapshots();
+  const edit = change(initial, "update", { phone: "001234" });
+  const updated = await admin(path, { method: "PATCH", body: await command(admin, edit) });
+  await admin(path + "/deactivate", { body: await command(admin, change(updated, "deactivate")) });
+  await publish(t, f, appendCustomer(input));
+  const stopped = await admin(path);
+  assert.deepEqual([stopped.phone, stopped.state, stopped.revision], ["001234", "inactive", 3]);
+  assert.equal((await admin(base + "?source=excel_import&status=all")).customers.length, 2);
+  assert.deepEqual(await admin(orders), before);
+  assert.deepEqual(await admin(path + "/prices"), prices);
+  assert.deepEqual(await snapshots(), original);
+  const result = await admin(path + "/activate", {
+    body: await command(admin, change(stopped, "activate")),
+  });
+  assert.equal(result.state, "active");
+});

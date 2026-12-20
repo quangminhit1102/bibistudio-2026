@@ -1,6 +1,10 @@
 import { createDbPool } from "../../dist/db/pool.js";
 import { randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { serve } from "./http.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createAuthFixture } from "./auth.mjs";
 
 export const erpCapability = {
@@ -57,8 +61,74 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
       result[name] = Number(await scalar(`SELECT COUNT(*) FROM \`${name}\``));
     return result;
   }
+  async function http({ erp = true } = {}) {
+    // createApp reads its packaged capability. Never switch the checkout or another test to ERP9.
+    const root = fileURLToPath(new URL("../../", import.meta.url));
+    const dir = await mkdtemp(join(root, ".customer-http-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    for (const name of ["dist", "content-migrations"])
+      await cp(join(root, name), join(dir, name), { recursive: true });
+    const capability = join(dir, "content-capability.json");
+    if (erp) await writeFile(capability, JSON.stringify(erpCapability));
+    else await cp(join(root, "content-capability.json"), capability);
+    const { createApp } = await import(pathToFileURL(join(dir, "dist/app.js")));
+    const app = createApp(
+      { releaseId: "test", sourceSha: "test" },
+      {
+        db: pool,
+        clock: f.clock,
+        config: f.config,
+        content: { schemaDirectory: join(dir, "content-migrations") },
+      },
+    );
+    const url = await serve(t, app);
+    const client =
+      (token) =>
+      async (
+        path,
+        {
+          body,
+          method = body ? "POST" : "GET",
+          status = 200,
+          origin = f.config.allowedOrigins[0],
+        } = {},
+      ) => {
+        const response = await fetch(url + path, {
+          method,
+          headers: {
+            Origin: origin,
+            "Content-Type": "application/json",
+            "X-Bibi-Request": "1",
+            ...(token && { Authorization: "Bearer " + token }),
+          },
+          body: JSON.stringify(body),
+        });
+        if (path.startsWith("/api/erp/customers"))
+          assert.match(response.headers.get("cache-control"), /private, no-store/);
+        const data = await response.json();
+        if (status === null) return { status: response.status, data };
+        assert.equal(
+          response.status,
+          status,
+          method + " " + path.split("?")[0] + ": " + (data.error?.code ?? response.status),
+        );
+        return data;
+      };
+    const anonymous = client();
+    async function login(username, password) {
+      const grant = await anonymous("/api/auth/login", { body: { username, password } });
+      assert.ok(grant.accessToken);
+      return client(grant.accessToken);
+    }
+    return {
+      anonymous,
+      admin: await login("admin", f.secrets.masterPassword),
+      user: await login("user01", f.secrets.userPassword),
+    };
+  }
   return {
     ...f,
+    http,
     pool,
     actor,
     assets,
