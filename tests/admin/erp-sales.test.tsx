@@ -100,6 +100,7 @@ test("keyboard entry, customer switch retains quote, preview, frozen retry acros
           },
         ],
       };
+    if (path === root + "/reconcile") return { saved: null };
     if (path === root + "/preview") return slip;
     if (path === root && opts.body) {
       attempts.push(opts.body);
@@ -124,6 +125,7 @@ test("keyboard entry, customer switch retains quote, preview, frozen retry acros
   await user.clear(quantity);
   await user.type(quantity, "1{Enter}");
   await screen.findAllByText("19 ₫");
+  expect(screen.getByLabelText("Tìm sản phẩm")).toHaveFocus();
   await user.click(screen.getByLabelText("Tìm khách hàng"));
   await user.click(await screen.findByRole("button", { name: /Khách B/ }));
   expect(screen.getByText(/giữ giá/i)).toBeTruthy();
@@ -144,6 +146,9 @@ test("keyboard entry, customer switch retains quote, preview, frozen retry acros
   });
   page.unmount();
   open(client);
+  expect(screen.queryByText("Thử lại lệnh cũ")).toBeNull();
+  await user.click(await screen.findByText("Kiểm tra kết quả"));
+  expect(attempts).toHaveLength(1);
   await user.click(await screen.findByText("Thử lại lệnh cũ"));
   await screen.findByRole("heading", { name: "PGH-01" });
   expect(attempts[1]).toEqual(attempts[0]);
@@ -303,6 +308,7 @@ test("back from hide clears the reason before void; list filter survives detail"
 test("after 401 and reload only the opaque key survives; reconcile never resubmits", async () => {
   grants.push("sales.hide", "sales.create");
   let writes = 0,
+    checks = 0,
     key = "";
   request.mockImplementation(async (path, opts) => {
     if (path === root) {
@@ -312,6 +318,7 @@ test("after 401 and reload only the opaque key survives; reconcile never resubmi
     }
     if (path === root + "/reconcile") {
       expect(opts.body).toEqual({ key });
+      if (++checks === 1) return { saved: null };
       return { saved: { id: slip.id, revision: 2 } };
     }
     if (path.startsWith(root + "?")) return { rows: [slip] };
@@ -329,6 +336,10 @@ test("after 401 and reload only the opaque key survives; reconcile never resubmi
   open();
   expect(screen.queryByText("Lập phiếu")).toBeNull();
   fireEvent.click(await screen.findByText("Kiểm tra kết quả"));
+  expect(await screen.findByText(/Lệnh có thể vẫn đang xử lý/)).toBeTruthy();
+  expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe(key);
+  expect(screen.queryByText("Lập phiếu")).toBeNull();
+  fireEvent.click(screen.getByText("Kiểm tra kết quả"));
   expect(await screen.findByText("Đã lưu · Lần 2")).toBeTruthy();
   expect(sessionStorage.length).toBe(0);
   expect(writes).toBe(1);
@@ -382,3 +393,80 @@ test("stock conflict shows affected item and refreshes preview without resubmitt
   expect(await screen.findByText(/Cần quyền cho phép tồn âm/)).toBeTruthy();
   expect(writes).toBe(1);
 });
+
+test("conflicting edit remains on its original base across a detail cache refresh", async () => {
+  grants.push("sales.edit");
+  const client = new QueryClient();
+  const previews: number[] = [];
+  let latest = 2;
+  request.mockImplementation(async (path, opts) => {
+    if (path === root + "/preview") {
+      previews.push(opts.body.revision);
+      return slip;
+    }
+    if (path === root) {
+      latest = 3;
+      throw new AdminHttpError(409, "REVISION_CONFLICT", "Xung đột");
+    }
+    if (path.startsWith(root + "?")) return { rows: [slip] };
+    return { ...slip, revision: latest, currentRevision: latest };
+  });
+  open(client);
+  fireEvent.click(await screen.findByText(slip.code));
+  fireEvent.click(await screen.findByText("Chỉnh sửa"));
+  fireEvent.click(screen.getByText("Xem lại phiếu"));
+  fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Sửa" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+  await screen.findByText("Bỏ thay đổi và tải lại");
+  await client.refetchQueries({ predicate: (q) => q.queryKey.includes("detail") });
+  await waitFor(() =>
+    expect(
+      client.getQueriesData<typeof slip>({ predicate: (q) => q.queryKey.includes("detail") })[0][1]
+        ?.revision,
+    ).toBe(3),
+  );
+  await userEvent.click(screen.getByText("Xem lại phiếu"));
+  expect(previews).toEqual([2, 2]);
+});
+
+test.each([403, 409, 200])(
+  "unresolved response %i allows lookup but blocks writes until acknowledged",
+  async (status) => {
+    grants.push("sales.create", "sales.edit", "sales.hide", "sales.void", "sales.clone");
+    sessionStorage.setItem("erp:sale:pending:seller", "opaque");
+    let checks = 0;
+    request.mockImplementation(async (path) => {
+      if (path === root + "/reconcile") {
+        checks++;
+        if (status !== 200)
+          throw new AdminHttpError(
+            status,
+            status === 403 ? "FORBIDDEN" : "OPERATION_RESULT_EXPIRED",
+            "Lỗi",
+          );
+        return { saved: null };
+      }
+      if (path.startsWith(root + "?")) return { rows: [slip] };
+      return slip;
+    });
+    open();
+    fireEvent.click(await screen.findByText("Kiểm tra kết quả"));
+    await waitFor(() => expect(checks).toBe(1));
+    expect(sessionStorage.length).toBe(1);
+    expect(screen.queryByText("Lập phiếu")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /PGH-01/ }));
+    expect(await screen.findByRole("heading", { name: slip.code })).toBeTruthy();
+    for (const action of ["Chỉnh sửa", "Ẩn phiếu", "Nhân bản", "Hủy phiếu"])
+      expect(screen.queryByText(action)).toBeNull();
+    fireEvent.click(screen.getByText("Danh sách"));
+    fireEvent.click(screen.getByText("Đối soát thủ công"));
+    expect(sessionStorage.length).toBe(1);
+    const resolve = screen.getByRole("button", { name: "Kết thúc đối soát" });
+    expect(resolve).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/Tôi đã kiểm tra/));
+    fireEvent.click(resolve);
+    expect(sessionStorage.length).toBe(0);
+    expect(screen.getByText("Lập phiếu")).toBeTruthy();
+    expect(request.mock.calls.some(([path]) => path === root)).toBe(false);
+  },
+);

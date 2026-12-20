@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "../../shared/ui/primitives";
 import {
@@ -201,6 +201,13 @@ export function Editor({
     [qty, count] = useState("1"),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
+  const focusAfterAdd = useRef(false);
+  useLayoutEffect(() => {
+    if (!busy && focusAfterAdd.current) {
+      focusAfterAdd.current = false;
+      itemInput.current?.focus();
+    }
+  }, [busy, selected]);
   const qtyInput = useRef<HTMLInputElement>(null),
     itemInput = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLFieldSetElement>(null);
@@ -264,7 +271,7 @@ export function Editor({
         });
         select(undefined);
         count("1");
-        requestAnimationFrame(() => itemInput.current?.focus());
+        focusAfterAdd.current = true;
       } else if (typeof index === "number") edit(index, from(data.rows[0], lines[index]));
       else update({ lines: lines.map((l, i) => ({ ...l, ...from(data.rows[i], l) })) });
     } catch (e) {

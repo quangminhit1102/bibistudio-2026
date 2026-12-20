@@ -199,6 +199,9 @@ function SalesWorkspace() {
       return null;
     }
   });
+  const [checked, setChecked] = useState<"missing" | "restricted">();
+  const [manual, setManual] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [discard, askDiscard] = useState(false);
   const cache = useQueryClient(),
@@ -209,8 +212,9 @@ function SalesWorkspace() {
     gcTime: Infinity,
   });
   const [pin, open] = useState<{ id: string; revision?: number }>(),
-    [mode, edit] = useState<Mode>(),
+    [editor, edit] = useState<{ mode: Mode; base?: Slip }>(),
     [history, versions] = useState(false);
+  const mode = editor?.mode;
   const [review, show] = useState<Review>(),
     [reason, note] = useState(""),
     [negative, allow] = useState(false),
@@ -225,22 +229,21 @@ function SalesWorkspace() {
     alert = useRef<HTMLDivElement>(null);
   const detail = useQuery({
     queryKey: [...key, "detail", pin],
-    queryFn:
-      pin && !marker
-        ? ({ signal }) =>
-            api<Slip>(
-              "/" + pin.id + (pin.revision ? "?revision=" + pin.revision : ""),
-              undefined,
-              signal,
-            )
-        : skipToken,
+    queryFn: pin
+      ? ({ signal }) =>
+          api<Slip>(
+            "/" + pin.id + (pin.revision ? "?revision=" + pin.revision : ""),
+            undefined,
+            signal,
+          )
+      : skipToken,
     ...reads,
   });
-  const order = detail.data;
+  const order = editor?.base ?? detail.data;
   const current = order && order.currentRevision === order.revision;
   const shortage = review?.data.stock.some((s) => s.requiresOverride);
   const unresolved = !!marker || !!pending;
-  const blocked = paused || busy || unresolved;
+  const blocked = paused || busy || !!pending?.busy;
   const guard = useUnsavedChanges(dirty || !!reason || unresolved);
   function leaveEditor() {
     askDiscard(false);
@@ -302,6 +305,9 @@ function SalesWorkspace() {
   }
   function forget() {
     sessionStorage.removeItem(recoveryKey);
+    setChecked(undefined);
+    setManual(false);
+    setVerified(false);
     mark(null);
     cache.setQueryData(recovery, null);
   }
@@ -312,17 +318,20 @@ function SalesWorkspace() {
     notify("Đã lưu · Lần " + pin.revision);
   }
   async function reconcile() {
-    if (!marker || busy) return;
+    if (!marker || busy || pending?.busy) return;
+    setChecked(undefined);
     wait(true);
     fail(undefined);
     try {
       const result = await api<{ saved: Pin | null }>("/reconcile", { key: marker });
       if (result.saved) saved(result.saved);
-      else {
-        forget();
-        notify("Chưa ghi nhận lệnh trên máy chủ. Kiểm tra danh sách trước khi lập lại.");
-      }
+      else setChecked("missing");
     } catch (e) {
+      if (
+        e instanceof AdminHttpError &&
+        (e.status === 403 || e.code === "OPERATION_RESULT_EXPIRED")
+      )
+        setChecked("restricted");
       fail(e);
     } finally {
       wait(false);
@@ -330,6 +339,9 @@ function SalesWorkspace() {
   }
   async function submit(cmd: Command) {
     if (cache.getQueryData<Pending>(recovery)?.busy) return;
+    if (unresolved && (checked !== "missing" || pending?.command !== cmd || marker !== cmd.key))
+      return;
+    setChecked(undefined);
     try {
       const prior = sessionStorage.getItem(recoveryKey);
       if (prior && prior !== cmd.key) {
@@ -347,13 +359,20 @@ function SalesWorkspace() {
     try {
       saved(await api<Pin>("", cmd));
     } catch (e) {
-      if (e instanceof AdminHttpError && (e.status === 401 || (pending && e.status === 403))) {
-        cache.setQueryData(recovery, null);
-        fail(e);
-        return;
-      }
-      if (!(e instanceof AdminHttpError) || e.status >= 500 || e.status === 408) {
-        cache.setQueryData(recovery, { command: cmd, busy: false });
+      if (
+        !(e instanceof AdminHttpError) ||
+        e.status >= 500 ||
+        e.status === 408 ||
+        e.status === 401 ||
+        pending ||
+        ["OPERATION_RESULT_EXPIRED", "OPERATION_INCOMPLETE", "IDEMPOTENCY_CONFLICT"].includes(
+          e.code,
+        )
+      ) {
+        go();
+        const denied = e instanceof AdminHttpError && [401, 403].includes(e.status);
+        cache.setQueryData(recovery, denied ? null : { command: cmd, busy: false });
+        if (e instanceof AdminHttpError) fail(e);
         return;
       }
       forget();
@@ -408,13 +427,13 @@ function SalesWorkspace() {
             disabled={paused}
             onClick={() => {
               clear();
-              edit("create");
+              edit({ mode: "create" });
             }}
           >
             Lập phiếu
           </Button>
         )}
-        {pin && !mode && !review && !unresolved && (
+        {pin && !mode && !review && (
           <Button variant="outline" disabled={busy || paused} onClick={() => go()}>
             Danh sách
           </Button>
@@ -458,28 +477,90 @@ function SalesWorkspace() {
         </Modal>
       )}
       {notice && <p role="status">{notice}</p>}
-      {pending && (
+      {unresolved && (
         <div className="sale-card" role="alert" ref={alert} tabIndex={-1}>
-          {pending.busy
-            ? "Đang lưu…"
-            : "Chưa rõ kết quả. Không tạo phiếu mới. Thử lại để kiểm tra lệnh đã gửi."}
-          <b>
-            {actions[pending.command.action]} · {pending.command.reason}
-          </b>
-          {!pending.busy && (
-            <Button disabled={paused} onClick={() => submit(pending.command)}>
-              Thử lại lệnh cũ
-            </Button>
+          {pending?.busy ? (
+            "Đang lưu…"
+          ) : (
+            <>
+              <b>Chưa rõ kết quả. Chỉ tra cứu, không lập lại phiếu.</b>
+              {pending && (
+                <p>
+                  {actions[pending.command.action]} · {pending.command.reason}
+                </p>
+              )}
+              {checked === "missing" && (
+                <p>Máy chủ chưa ghi nhận lệnh. Lệnh có thể vẫn đang xử lý.</p>
+              )}
+              {checked === "restricted" && (
+                <p>Không thể lấy kết quả. Tra cứu danh sách và đối chiếu với quản lý.</p>
+              )}
+              <div className="erp-tools">
+                <Button disabled={paused || busy} onClick={reconcile}>
+                  Kiểm tra kết quả
+                </Button>
+                {pending && checked === "missing" && (
+                  <Button disabled={paused || busy} onClick={() => submit(pending.command)}>
+                    Thử lại lệnh cũ
+                  </Button>
+                )}
+                {checked && (
+                  <Button
+                    variant="outline"
+                    disabled={paused || busy}
+                    onClick={() => setManual(true)}
+                  >
+                    Đối soát thủ công
+                  </Button>
+                )}
+              </div>
+            </>
           )}
         </div>
       )}
-      {marker && !pending && (
-        <div role="alert" className="sale-card" ref={alert} tabIndex={-1}>
-          Chưa rõ kết quả lệnh trước. Kiểm tra trên máy chủ trước khi tiếp tục.
-          <Button disabled={paused || busy} onClick={reconcile}>
-            Kiểm tra kết quả
-          </Button>
-        </div>
+      {manual && (
+        <Modal
+          open
+          title="Kết thúc đối soát thủ công?"
+          description="Lệnh ban đầu vẫn có thể hoàn tất. Chỉ bỏ mã tra cứu khi đã xác minh kết quả với quản lý. Không gửi lại lệnh."
+          onOpenChange={(open) => {
+            setManual(open);
+            setVerified(false);
+          }}
+        >
+          <div className="a-dialog-body sale-card">
+            <label>
+              <input
+                type="checkbox"
+                checked={verified}
+                onChange={(e) => setVerified(e.target.checked)}
+              />{" "}
+              Tôi đã kiểm tra và xác minh kết quả, không cần gửi lại.
+            </label>
+            <div className="erp-tools">
+              <Button
+                onClick={() => {
+                  setManual(false);
+                  setVerified(false);
+                }}
+              >
+                Tiếp tục tra cứu
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={!verified}
+                onClick={() => {
+                  forget();
+                  go();
+                  void cache.invalidateQueries({ queryKey: key });
+                  notify("Đã kết thúc đối soát. Không gửi lại lệnh.");
+                }}
+              >
+                Kết thúc đối soát
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
       {!!error && (
         <div className="sale-warning" ref={alert} role="alert" tabIndex={-1}>
@@ -529,9 +610,9 @@ function SalesWorkspace() {
           )}
         </div>
       )}
-      <fieldset disabled={blocked} hidden={unresolved}>
+      <fieldset disabled={blocked} hidden={!!pending?.busy}>
         <div hidden={!!pin || !!mode}>
-          <Orders active={!pin && !mode && !unresolved} select={(s) => go({ id: s.id })} />
+          <Orders active={!pin && !mode} select={(s) => go({ id: s.id })} />
         </div>
         {pin && detail.isPending && <p role="status">Đang tải chi tiết…</p>}
         {pin && detail.error && (
@@ -548,7 +629,7 @@ function SalesWorkspace() {
                   Mở bản hiện tại
                 </Button>
               )}
-              {current && order.status !== "void" && (
+              {!unresolved && current && order.status !== "void" && (
                 <>
                   {order.status === "draft" && can("confirm") && (
                     <Button variant="primary" onClick={() => preview(command("confirm"))}>
@@ -560,7 +641,7 @@ function SalesWorkspace() {
                       variant="outline"
                       onClick={() => {
                         clear();
-                        edit("edit");
+                        edit({ mode: "edit", base: order });
                       }}
                     >
                       Chỉnh sửa
@@ -581,12 +662,12 @@ function SalesWorkspace() {
                   )}
                 </>
               )}
-              {can("clone") && (
+              {!unresolved && can("clone") && (
                 <Button
                   variant="outline"
                   onClick={() => {
                     clear();
-                    edit("clone");
+                    edit({ mode: "clone", base: order });
                   }}
                 >
                   Nhân bản
