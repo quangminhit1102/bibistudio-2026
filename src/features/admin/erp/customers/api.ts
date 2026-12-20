@@ -1,6 +1,6 @@
 import { allowRefresh, AdminHttpError, lookupError } from "@/lib/admin-http";
 export { allowRefresh, lookupError } from "@/lib/admin-http";
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
@@ -325,13 +325,12 @@ export function useCustomerActions({
     client.removeQueries({ queryKey: customerKeys(api.scope!) });
     onDenied(error);
   }
-  function close() {
-    setSelected(undefined);
-  }
+  const close = useCallback(() => setSelected(undefined), []);
   function track(value: Recovery | null) {
     client.setQueryData(key, value);
   }
   return {
+    close,
     active: !!selected,
     menu: { api, onDenied: deny, refresh, disabled: !!pending || !!selected, select: setSelected },
     dialog: selected && {

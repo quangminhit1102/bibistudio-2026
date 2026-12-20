@@ -165,7 +165,7 @@ function GuardedProfile(props: ProfileProps) {
   const { scope, id } = props;
   useLayoutEffect(() => {
     if (!denial && !reset) return;
-    client.removeQueries({ queryKey: customerKeys(scope, id) });
+    client.removeQueries({ queryKey: customerKeys(scope, denial ? undefined : id) });
     if (reset) {
       setRevoked((previous) => [...previous, reset]);
       setReset(undefined);
@@ -205,6 +205,7 @@ function Profile({
     client.removeQueries({ queryKey: [...customerKeys(scope, id), "saved"] });
   }, [client, scope, id]);
   function refresh() {
+    void client.cancelQueries({ queryKey: keys, exact: true });
     void result.refetch();
   }
   const actionsMenu = useCustomerActions({

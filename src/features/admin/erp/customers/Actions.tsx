@@ -178,6 +178,7 @@ export function CustomerConfirmation({
         ? { kind: "stop", error: new Error(blocked) }
         : { kind: "reason" },
   );
+  const inline = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(!!recovery);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -189,8 +190,10 @@ export function CustomerConfirmation({
     };
   }, []);
   useLayoutEffect(() => {
-    if (!busy) back.current?.focus();
-  }, [step, busy]);
+    if (busy) return;
+    if (collapsed) inline.current?.querySelector("button")?.focus();
+    else back.current?.focus();
+  }, [step, busy, collapsed]);
   async function submit() {
     if (running.current || step.kind === "stop") return;
     const command = step.kind === "reason" ? undefined : step.command;
@@ -275,7 +278,7 @@ export function CustomerConfirmation({
   }
   if (collapsed && step.kind === "uncertain")
     return (
-      <section className="erp-lifecycle" aria-busy={busy}>
+      <section ref={inline} className="erp-lifecycle" aria-busy={busy}>
         <strong>
           {labels[action]} · {customer.code}
         </strong>

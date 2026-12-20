@@ -400,3 +400,71 @@ test("deleted profile returns to read-only retry if reloading the list fails", a
   await screen.findByText("Chưa có khách hàng");
   expect(writes()).toHaveLength(1);
 });
+
+async function collapsedRecovery() {
+  const fixture = setup("active");
+  fixture.controls.errors = [new Error("lost")];
+  await open("Ngừng sử dụng");
+  fireEvent.click(await review());
+  await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+  await user().keyboard("{Escape}");
+  await screen.findByText("Ngừng sử dụng · 001");
+  return fixture;
+}
+
+test("Escape after a lost reply focuses inline recovery", async () => {
+  await collapsedRecovery();
+  await waitFor(() => expect(button("Thử lại")).toHaveFocus());
+});
+
+test("successful recovery supersedes an unfinished first list read", async () => {
+  const { request, router, writes } = await collapsedRecovery();
+  const read = request.getMockImplementation()!;
+  let release!: () => void;
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let old: AbortSignal | undefined;
+  request.mockImplementation(async (path, options) => {
+    const response = await read(path, options);
+    if (!old && path.startsWith(base + "?")) {
+      old = options?.signal;
+      await delay;
+    }
+    return response;
+  });
+  await act(() => router.navigate({ to: list }));
+  await waitFor(() => expect(old).toBeDefined());
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Đã ngừng sử dụng 001.");
+  await act(async () => release());
+  await screen.findByText("Chưa có khách hàng");
+  expect(old?.aborted).toBe(true);
+  expect(writes()).toEqual([writes()[0], writes()[0]]);
+});
+
+test.each(["list", "profile"])("%s denial purges recovery before another filter", async (page) => {
+  const { request, router, writes } = await collapsedRecovery();
+  const client = router.options.context.queryClient;
+  const deny = () =>
+    request.mockRejectedValueOnce(new AdminHttpError(403, "DENIED", "Không có quyền"));
+  if (page === "profile") {
+    deny();
+    await act(() => client.invalidateQueries({ queryKey: ["bibi-admin", "erp", "customers"] }));
+    await screen.findByText("Không có quyền");
+    expect(JSON.stringify(client.getQueriesData({}))).not.toMatch(/Kiểm tra|Nhà sách thử/);
+  }
+  await act(() => router.navigate({ to: list }));
+  await screen.findByText("Nhà sách thử");
+  if (page === "list") {
+    deny();
+    fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+    await screen.findByText(/DENIED/);
+    expect(JSON.stringify(client.getQueriesData({}))).not.toMatch(/Kiểm tra|Nhà sách thử/);
+  }
+  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "excel_import" } });
+  await screen.findByText("Nhà sách thử");
+  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(button("Thao tác 001")).toBeEnabled();
+  expect(writes()).toHaveLength(1);
+});

@@ -53,6 +53,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
   const { create, restore, getCustomers } = api;
   const client = useQueryClient();
   const [denial, setDenial] = useState<Error>();
+  const [readDenial, setReadDenial] = useState<Error>();
   const keys = customerKeys(scope);
   const [afterSave, setAfterSave] = useState(
     () => client.getQueryData([...keys, "listSaved"]) === true,
@@ -76,6 +77,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
   const q = draft.trim();
   const pending = q !== filter.q;
   function refresh() {
+    void client.cancelQueries({ queryKey: [...keys, "list"] });
     void result.refetch();
   }
   const actions = useCustomerActions({
@@ -92,16 +94,27 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
     refetchOnWindowFocus: !actions.active,
     queryKey: [...keys, "list", filter],
     queryFn: ({ signal }) => getCustomers(filter, signal),
-    enabled: (query) => !denial && !pending && allowRefresh(query.state.error),
+    enabled: (query) => !denial && !readDenial && !pending && allowRefresh(query.state.error),
     networkMode: "offlineFirst",
     retry: false,
     gcTime: 0,
   });
+  const { close } = actions;
+  useLayoutEffect(() => {
+    if (!result.error || allowRefresh(result.error)) return;
+    setReadDenial(result.error);
+    close();
+    focused.current = undefined;
+  }, [result.error, close]);
+  useLayoutEffect(() => {
+    if (readDenial) client.removeQueries({ queryKey: customerKeys(scope) });
+  }, [client, scope, readDenial]);
   useEffect(() => {
     if (result.isSuccess && !result.isFetching) setAfterSave(false);
   }, [result.isSuccess, result.isFetching, result.dataUpdatedAt]);
   function change(next: Filter) {
     setAfterSave(false);
+    setReadDenial(undefined);
     returning.current = false;
     focused.current = undefined;
     setFilter(next);
@@ -166,7 +179,9 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
           )
         }
       />
-      {actions.dialog && allowRefresh(result.error) && <CustomerConfirmation {...actions.dialog} />}
+      {actions.dialog && !readDenial && allowRefresh(result.error) && (
+        <CustomerConfirmation {...actions.dialog} />
+      )}
       <Card>
         <form
           className="erp-tools"
@@ -221,7 +236,9 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
             Tìm kiếm
           </Button>
         </form>
-        {pending || result.isPending ? (
+        {readDenial && !pending ? (
+          <ErrorState error={lookupError(readDenial)} onRetry={() => setReadDenial(undefined)} />
+        ) : pending || result.isPending ? (
           <Skeleton />
         ) : result.error ? (
           <ErrorState
