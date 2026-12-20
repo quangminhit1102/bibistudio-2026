@@ -92,6 +92,15 @@ test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledge
   assert.equal((await balance()).onHand, "-20");
   await f.pool.query("DELETE FROM role_permissions WHERE permission_id='stock.override'");
   await write(allowed, 403);
+  const lookup = stock + "/operations/" + allowed.key;
+  await user(lookup, { status: 403 });
+  await grant("override");
+  assert.deepEqual(await user(lookup), { kind: "receipt", ...gone });
+  await f.pool.execute(
+    "UPDATE erp_operations SET result_expires_at='2001-01-01' WHERE client_key=?",
+    [allowed.key],
+  );
+  assert.equal((await user(lookup, { status: 409 })).error.code, "OPERATION_RESULT_EXPIRED");
   await adjust(cmd("reverse", change));
   assert.equal((await balance()).adjusted, "0");
   assert.equal((await balance()).onHand, "0");

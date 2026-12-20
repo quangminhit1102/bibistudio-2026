@@ -183,14 +183,17 @@ export function payload(d: Draft, allowNegative: boolean) {
   return { ...base, allowNegative, expectedNegatives };
 }
 
-const drafts = new Map<string, Draft>();
-export function draftCache(actor: string, receipts: boolean) {
+const drafts = new Map<string, { draft: Draft; error?: Error }>();
+export function useDraft(actor: string, receipts: boolean) {
   const key = JSON.stringify([actor, receipts]);
+  const current = () => drafts.get(key);
+  const value = useSyncExternalStore(subscribe, current, current);
   return {
-    get: () => drafts.get(key),
-    set: (d?: Draft) => {
-      if (d) drafts.set(key, d);
+    value,
+    set: (draft?: Draft, error?: Error) => {
+      if (draft) drafts.set(key, { draft, error });
       else drafts.delete(key);
+      listeners.forEach((fn) => fn());
     },
   };
 }
@@ -206,7 +209,14 @@ export function mayWrite(can: (action: string) => boolean, d: Draft) {
   return can(grant) && (d.action !== "reverse" || can("adjust"));
 }
 // Only the operation key survives a reload. A missing body permits lookup, never reconstruction.
-type Pending = { key: string; body?: Command; draft?: Draft; busy: boolean; error?: Error };
+type Pending = {
+  key: string;
+  body?: Command;
+  receipts?: boolean;
+  draft?: Draft;
+  busy: boolean;
+  error?: Error;
+};
 const pending = new Map<string, Pending>();
 const listeners = new Set<() => void>();
 function subscribe(fn: () => void) {

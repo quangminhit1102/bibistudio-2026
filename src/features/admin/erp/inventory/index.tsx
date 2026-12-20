@@ -6,7 +6,7 @@ import { useUnsavedChanges } from "../../shared/forms/unsaved-guard";
 import { Button, Modal } from "../../shared/ui/primitives";
 import { num } from "../sales/model";
 import {
-  draftCache,
+  useDraft,
   mayWrite,
   actions,
   endpoint,
@@ -53,13 +53,13 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
   const [adjustments, showAdjustments] = useState(false),
     [ledger, showLedger] = useState<Sku>(),
     [pin, open] = useState<Pin>();
-  const memory = draftCache(actor, receipts);
-  const [savedDraft, edit] = useState<Draft | undefined>(memory.get);
+  const memory = useDraft(actor, receipts);
+  const savedDraft = memory.value?.draft;
   const draft = !pending && savedDraft && mayWrite(can, savedDraft) ? savedDraft : undefined;
-  const [lookup, setLookup] = useState<"checking" | "missing" | Error>();
+  const [lookup, setLookup] = useState<"checking" | "missing" | "matched" | Error>();
   const [review, preview] = useState(false);
-  const [failure, fail] = useState<Error>(),
-    [notice, notify] = useState("");
+  const failure = draft ? memory.value?.error : undefined;
+  const [notice, notify] = useState("");
   const [discard, ask] = useState(false);
   const guard = useUnsavedChanges(!!draft || !!pending);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -88,22 +88,20 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
     if (failure || pending?.error) alert.current?.focus();
   }, [failure, pending]);
   function change(d?: Draft) {
-    fail(undefined);
     notify("");
     memory.set(d);
-    edit(d);
     preview(false);
   }
   function go(p?: Pin) {
-    change();
+    if (!pending) change();
     open(p);
   }
   function leave() {
     ask(false);
     if (guard.status === "blocked") {
-      memory.set();
+      if (!pending) memory.set();
       guard.proceed();
-    } else change();
+    } else if (!pending) change();
   }
   async function checkResult() {
     if (!pending || pending.busy || paused || lookup === "checking") return;
@@ -113,11 +111,9 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
       if (recovery.current() !== pending) return;
       if (!found?.id || !found.revision || !["receipt", "adjustment"].includes(found.kind))
         throw new Error();
-      recovery.set();
-      setLookup(undefined);
+      setLookup("matched");
       void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"], refetchType: "none" });
       go(can("history") ? found : { id: found.id, kind: found.kind });
-      notify("Đã ghi · Lần " + found.revision);
     } catch (e) {
       setLookup(
         e instanceof AdminHttpError && e.status === 404 && e.code === "STOCK_OPERATION_NOT_FOUND"
@@ -134,7 +130,8 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
     setLookup(undefined);
     const retry = !!recovery.current();
     if (!recovery.set({ key: body.key, draft: d, body, busy: true })) {
-      fail(
+      memory.set(
+        d,
         new AdminHttpError(
           400,
           "STORAGE_UNAVAILABLE",
@@ -144,9 +141,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
       return;
     }
     memory.set();
-    edit(undefined);
     preview(false);
-    fail(undefined);
     const kind = d.action === "adjust" || d.action === "reverse" ? "adjustment" : "receipt";
     try {
       const saved = await api<{ id: string; revision: number }>(endpoint(kind), body);
@@ -166,13 +161,12 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
         ) ||
         (retry && e.status === 403)
       ) {
-        recovery.set({ key: body.key, body, draft: d, busy: false, error: e });
+        recovery.set({ key: body.key, body, draft: d, receipts, busy: false, error: e });
         return;
       }
-      recovery.set();
       const details =
         e.code === "STOCK_CONFLICT" ? (e.details as { itemId: string; before: string }) : undefined;
-      change(
+      memory.set(
         details
           ? {
               ...d,
@@ -181,8 +175,9 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               ),
             }
           : d,
+        e,
       );
-      fail(e);
+      recovery.set();
     }
   }
   const conflict =
@@ -195,6 +190,8 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
           barcode: string;
         })
       : undefined;
+  const mismatch =
+    pending?.error instanceof AdminHttpError && pending.error.code === "IDEMPOTENCY_CONFLICT";
   const terminal =
     pending?.error instanceof AdminHttpError &&
     ["OPERATION_RESULT_EXPIRED", "IDEMPOTENCY_CONFLICT"].includes(pending.error.code);
@@ -254,7 +251,27 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               <p>
                 Chỉ xem để đối soát. Không lập lại phiếu. Sau khi tải lại trang chỉ còn mã tra cứu.
               </p>
-              {lookup instanceof Error && <p>{errorText(lookup)}</p>}
+              {lookup instanceof Error && (
+                <p>
+                  {lookup instanceof AdminHttpError && lookup.code === "OPERATION_RESULT_EXPIRED"
+                    ? "Kết quả đã hết hạn. Vui lòng đối soát thủ công."
+                    : lookup instanceof AdminHttpError && lookup.status === 403
+                      ? "Không còn đủ quyền tra cứu. Liên hệ quản trị viên để đối soát."
+                      : errorText(lookup)}
+                </p>
+              )}
+              {lookup === "matched" && (
+                <p>
+                  Tìm thấy giao dịch cùng mã. Chưa xác minh nội dung yêu cầu. Hãy đối chiếu phiếu
+                  trước khi đóng.
+                </p>
+              )}
+              {mismatch && (
+                <p>Mã này đã dùng cho yêu cầu khác. Không thể xác nhận phiếu đang gửi.</p>
+              )}
+              {pending.body && pending.receipts !== receipts && (
+                <p>Trở lại {pending.receipts ? "Nhập kho" : "Tồn kho"} để xử lý yêu cầu ban đầu.</p>
+              )}
               {lookup === "missing" && <p>Chưa tìm thấy kết quả. Giao dịch có thể đang xử lý.</p>}
               <div className="erp-tools">
                 <Button
@@ -266,6 +283,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                 </Button>
                 {lookup === "missing" &&
                   !terminal &&
+                  pending.receipts === receipts &&
                   pending.body &&
                   pending.draft &&
                   mayWrite(can, pending.draft) &&
@@ -275,7 +293,10 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                       Thử lại cùng yêu cầu
                     </Button>
                   )}
-                <Button disabled={lookup === "checking"} onClick={() => ask(true)}>
+                <Button
+                  disabled={lookup === "checking" || (mismatch && pending.receipts !== receipts)}
+                  onClick={() => ask(true)}
+                >
                   Đã đối soát kết quả
                 </Button>
               </div>
@@ -329,7 +350,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                   draft={draft}
                   change={change}
                   review={() => {
-                    fail(undefined);
+                    memory.set(draft);
                     preview(true);
                   }}
                 />
@@ -410,7 +431,9 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
           description={
             pending
               ? discard
-                ? "Chỉ đóng nếu đã kiểm tra kết quả. Lập phiếu khác có thể ghi trùng."
+                ? mismatch
+                  ? "Sau khi đối soát, quay lại bản đang sửa. Không tự gửi lại."
+                  : "Chỉ đóng nếu đã kiểm tra kết quả. Lập phiếu khác có thể ghi trùng."
                 : "Quay lại kho bằng cùng tài khoản trong thẻ này để tra cứu kết quả."
               : "Thay đổi chưa lưu sẽ bị mất."
           }
@@ -425,6 +448,10 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               disabled={pending?.busy}
               onClick={() => {
                 if (discard && pending) {
+                  if (mismatch && pending.draft) {
+                    memory.set(pending.draft, pending.error);
+                    open(pending.draft.doc);
+                  }
                   recovery.set();
                   setLookup(undefined);
                 }
