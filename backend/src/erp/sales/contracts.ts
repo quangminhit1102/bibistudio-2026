@@ -1,6 +1,8 @@
 import { z } from "zod/v4";
 import { parseDecimal, QUANTITY_PRICE } from "../decimal";
-export const id = z.string().uuid().toLowerCase();
+import { uuid } from "../import/identity";
+export const id = z.string().regex(uuid).toLowerCase();
+const retryKey = z.string().uuid().toLowerCase();
 const revision = z.number().int().positive();
 const positive = z
   .string()
@@ -36,7 +38,7 @@ const form = z.strictObject({
     .max(1000),
 });
 const common = {
-  key: id,
+  key: retryKey,
   reason: z.string().trim().min(1).max(500),
   allowNegative: z.boolean().default(false),
   negativeReview: z
@@ -63,7 +65,7 @@ export const command = z.discriminatedUnion("action", [
 ]);
 export type Command = z.infer<typeof command>;
 export type SaleForm = z.infer<typeof form>;
-export const recoveryRequest = z.strictObject({ key: id });
+export const recoveryRequest = z.strictObject({ key: retryKey });
 export const quoteRequest = z.strictObject({
   customerId: id,
   itemIds: z.array(id).min(1).max(1000),

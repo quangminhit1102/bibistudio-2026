@@ -121,7 +121,21 @@ export function AdminLayout() {
   const unavailable = pathname.startsWith("/admin/erp/") && !ready;
   const gateError = eligible && unavailable ? availability.error : null;
   // Only retain an already-authorized editor on transient revalidation errors.
-  const paused = !!(editingErp && gateError && availability.data?.ready && allowRefresh(gateError));
+  const salesUser =
+    pathname === "/admin/erp/sales-orders" && can(session, "erp_sales", "view")
+      ? session?.userId
+      : undefined;
+  const [authorizedSales, rememberSales] = useState<string>();
+  const recheckingSales =
+    !!salesUser &&
+    authorizedSales === salesUser &&
+    (checking || (!!gateError && allowRefresh(gateError)));
+  useEffect(() => {
+    if (!recheckingSales) rememberSales(ready ? salesUser : undefined);
+  }, [ready, salesUser, recheckingSales]);
+  const paused =
+    recheckingSales ||
+    !!(editingErp && gateError && availability.data?.ready && allowRefresh(gateError));
   const {
     groups: allowed,
     links,

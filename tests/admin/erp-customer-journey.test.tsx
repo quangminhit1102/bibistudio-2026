@@ -5,7 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, Outlet, RouterProvider } from "@tanstack/react-router";
 import { getRouter } from "@/router";
 import { AdminLayout } from "@/features/admin/shell/admin-layout";
-import { AdminProvider } from "@/features/admin/services/context";
+import { AdminProvider, useAdmin } from "@/features/admin/services/context";
 import { createHttpAuthService } from "@/features/admin/accounts/auth/http-service";
 import { enabledModules } from "@/features/admin/modules";
 import { buildNavigation, navigation } from "@/features/admin/shell/navigation";
@@ -61,6 +61,14 @@ function setup(ready: boolean, entry = path, erpEnabled = true) {
       "history",
     ].map((action) => "customers." + action),
   };
+  const sales = entry === "/admin/erp/sales-orders";
+  if (sales) account.permissions = ["sales.view", "sales.create"];
+  function Refresh() {
+    const { applyProfile } = useAdmin();
+    return (
+      <button onClick={() => applyProfile({ ...account, revision: 2 })}>Refresh principal</button>
+    );
+  }
   vi.spyOn(client, "restore").mockResolvedValue(account);
   const customer: Detail = {
     id,
@@ -92,6 +100,7 @@ function setup(ready: boolean, entry = path, erpEnabled = true) {
     activate: "active",
   } as const;
   const request = vi.spyOn(client, "request").mockImplementation(async (url, options) => {
+    if (url.startsWith("/api/erp/sales-orders?")) return { rows: [] };
     if (url === "/api/profile") return { ...account, phone: null, avatar: null };
     if (url === "/api/erp/availability") return { ready };
     if (url.startsWith(base + "?")) {
@@ -151,6 +160,7 @@ function setup(ready: boolean, entry = path, erpEnabled = true) {
   router.routesById["/admin"].update({
     component: () => (
       <AdminProvider authFactory={() => createHttpAuthService({ client })}>
+        {sales && <Refresh />}
         <AdminLayout />
       </AdminProvider>
     ),
@@ -254,4 +264,28 @@ test("customer lifecycle from HTTP to immutable history", async () => {
       body: { intent: { action: "update", expectedRevision: 1, changes: { phone: "00123" } } },
     },
   ]);
+});
+
+test("sales-only editor retains unsubmitted notes while rechecking a new principal revision", async () => {
+  const { request } = setup(true, "/admin/erp/sales-orders");
+  const user = userEvent.setup();
+  await user.click(await screen.findByText("Lập phiếu"));
+  const notes = screen.getByLabelText("Ghi chú");
+  await user.type(notes, "Chưa lưu");
+  let finish!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  request.mockImplementation(async (url) => {
+    if (url === "/api/erp/availability") {
+      await ready;
+      return { ready: true };
+    }
+    return { rows: [] };
+  });
+  await user.click(screen.getByText("Refresh principal"));
+  await waitFor(() => expect(notes).toBeDisabled());
+  finish();
+  await waitFor(() => expect(screen.getByLabelText("Ghi chú")).toBeEnabled());
+  expect(screen.getByLabelText("Ghi chú")).toHaveValue("Chưa lưu");
 });
