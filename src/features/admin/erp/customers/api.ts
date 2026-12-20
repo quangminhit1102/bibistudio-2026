@@ -1,7 +1,7 @@
-import { AdminHttpError, lookupError } from "@/lib/admin-http";
+import { allowRefresh, AdminHttpError, lookupError } from "@/lib/admin-http";
 export { allowRefresh, lookupError } from "@/lib/admin-http";
-import { useLayoutEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect, useState } from "react";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
 
@@ -108,7 +108,13 @@ export type Preview = {
   token: string;
   expiresAt: string;
 };
-export type Command = { key: string; token: string; intent: Intent };
+export type LifecycleIntent = {
+  action: Exclude<Action, "create" | "update">;
+  id: string;
+  expectedRevision: number;
+  reason: string;
+};
+export type Command<T = Intent> = { key: string; token: string; intent: T };
 export type Result = Pick<Detail, "id" | "code" | "revision" | "state">;
 
 export const labels = {
@@ -146,6 +152,32 @@ export function failure(error: Error) {
     if (error.status === 404) return new Error("Không tìm thấy khách");
   }
   return lookupError(error);
+}
+
+// Only known operation lookup or subsequent business conflicts settle a lost response.
+const lookupConflicts = new Set([
+  "IDEMPOTENCY_CONFLICT",
+  "OPERATION_RESULT_EXPIRED",
+  "OPERATION_INCOMPLETE",
+  "OPERATION_AUDIT_CONFLICT",
+  "CUSTOMER_REVISION",
+  "CUSTOMER_PREVIEW_CHANGED",
+  "CUSTOMER_CODE_CONFLICT",
+  "CUSTOMER_FIELD_LOCKED",
+  "CUSTOMER_DUPLICATE",
+  "CUSTOMER_UNCHANGED",
+  "CUSTOMER_STATE",
+  "CUSTOMER_SOURCE",
+  "CUSTOMER_DRAFT",
+  "CUSTOMER_DEPENDENCIES",
+  "CUSTOMER_INCOMPLETE",
+]);
+
+export function definitiveFailure(error: unknown, recovering: boolean): error is AdminHttpError {
+  if (!(error instanceof AdminHttpError)) return false;
+  if (!allowRefresh(error)) return true;
+  if (recovering) return error.status === 409 && lookupConflicts.has(error.code);
+  return error.status < 500 && ![408, 429].includes(error.status);
 }
 
 const customerRoot = ["bibi-admin", "erp", "customers"];
@@ -204,29 +236,33 @@ export function useCustomerApi() {
       { signal, retryOnUnauthorized: false },
     );
   }
-  function preview(intent: Intent) {
+  function preview(intent: Intent | LifecycleIntent, signal?: AbortSignal) {
     return http!.request<Preview>("/api/erp/customers/preview", {
       method: "POST",
       body: intent,
+      signal,
       retryOnUnauthorized: false,
     });
   }
-  function save(command: Command) {
+  function save(command: Command<Intent | LifecycleIntent>) {
     const { intent } = command;
-    const update = intent.action === "update";
-    return http!.request<Result>(
-      "/api/erp/customers" + (update ? "/" + encodeURIComponent(intent.id) : ""),
-      {
-        method: update ? "PATCH" : "POST",
-        body: command,
-        retryOnUnauthorized: false,
-      },
-    );
+    const path =
+      intent.action === "create"
+        ? ""
+        : "/" +
+          encodeURIComponent(intent.id) +
+          (intent.action === "update" ? "" : "/" + intent.action);
+    return http!.request<Result>("/api/erp/customers" + path, {
+      method: intent.action === "update" ? "PATCH" : "POST",
+      body: command,
+      retryOnUnauthorized: false,
+    });
   }
   return {
     scope,
     preview,
     save,
+    permitted: (action: LifecycleIntent["action"]) => can(session, "erp_customers", action),
     create: can(session, "erp_customers", "create"),
     update: can(session, "erp_customers", "update"),
     access,
@@ -234,5 +270,81 @@ export function useCustomerApi() {
     tab,
     restore: can(session, "erp_customers", "restore"),
     getCustomers,
+  };
+}
+
+export type LifecycleOption = {
+  customer: Pick<Detail, "id" | "code" | "revision" | "name">;
+  action: LifecycleIntent["action"];
+  blocked: string;
+};
+type Recovery = { command: Command<LifecycleIntent>; code: string };
+type Selection = {
+  option: LifecycleOption;
+  trigger: React.RefObject<HTMLButtonElement | null>;
+  recovery?: Command<LifecycleIntent>;
+};
+
+export function useCustomerActions({
+  api,
+  onDenied,
+  onSaved,
+  refresh,
+  id,
+}: {
+  api: ReturnType<typeof useCustomerApi>;
+  onDenied: (error: Error) => void;
+  onSaved: (action: LifecycleIntent["action"]) => void;
+  refresh: () => void;
+  id?: string;
+}) {
+  const client = useQueryClient();
+  const key = [...customerKeys(api.scope!), "lifecycle"];
+  // Keep only the exact pending command in this login's in-memory cache.
+  const { data: pending } = useQuery<Recovery | null>({
+    queryKey: key,
+    queryFn: skipToken,
+    gcTime: Infinity,
+    initialData: null,
+  });
+  const [selected, setSelected] = useState<Selection | undefined>(() => {
+    if (!pending || (id && id.toLowerCase() !== pending.command.intent.id)) return;
+    const { action, id: customerId, expectedRevision } = pending.command.intent;
+    return {
+      option: {
+        action,
+        customer: { id: customerId, code: pending.code, name: "", revision: expectedRevision },
+        blocked: "",
+      },
+      trigger: { current: null },
+      recovery: pending.command,
+    };
+  });
+  function deny(error: Error) {
+    setSelected(undefined);
+    client.removeQueries({ queryKey: customerKeys(api.scope!) });
+    onDenied(error);
+  }
+  function close() {
+    setSelected(undefined);
+  }
+  function track(value: Recovery | null) {
+    client.setQueryData(key, value);
+  }
+  return {
+    active: !!selected,
+    menu: { api, onDenied: deny, refresh, disabled: !!pending || !!selected, select: setSelected },
+    dialog: selected && {
+      ...selected,
+      api,
+      onDenied: deny,
+      refresh,
+      track,
+      close,
+      onSaved: (action: LifecycleIntent["action"]) => {
+        close();
+        onSaved(action);
+      },
+    },
   };
 }

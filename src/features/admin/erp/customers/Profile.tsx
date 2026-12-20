@@ -21,11 +21,13 @@ import {
   failure,
   states,
   useCustomerApi,
+  useCustomerActions,
   type Detail,
   type Page,
   type Range,
   type Tab,
 } from "./api";
+import { CustomerActions, CustomerConfirmation } from "./Actions";
 import "../workspace.css";
 
 const labels = { info: "Thông tin", prices: "Giá riêng", orders: "Phiếu bán", history: "Thay đổi" };
@@ -196,16 +198,41 @@ function Profile({
 }: ProfileProps & DenialHandler & { revoked: Tab[] }) {
   const keys = customerKeys(scope, id);
   const client = useQueryClient();
-  const [afterSave] = useState(() => client.getQueryData([...keys, "saved"]) === true);
+  const [afterSave, setAfterSave] = useState(
+    () => client.getQueryData([...keys, "saved"]) === true,
+  );
   useLayoutEffect(() => {
     client.removeQueries({ queryKey: [...customerKeys(scope, id), "saved"] });
   }, [client, scope, id]);
+  function refresh() {
+    void result.refetch();
+  }
+  const actionsMenu = useCustomerActions({
+    id,
+    api,
+    onDenied,
+    refresh,
+    onSaved: (action) => {
+      if (action === "delete") {
+        client.setQueryData([...customerKeys(scope), "listSaved"], true);
+        void navigate({ to: "/admin/erp/customers", replace: true });
+      } else {
+        setAfterSave(true);
+        refresh();
+      }
+    },
+  });
   const result = useQuery({
+    refetchOnReconnect: !actionsMenu.active,
+    refetchOnWindowFocus: !actionsMenu.active,
     ...readOptions,
     queryKey: keys,
     queryFn: ({ signal }) => api.detail(id, signal),
     enabled: (q) => allowRefresh(q.state.error),
   });
+  useLayoutEffect(() => {
+    if (result.isSuccess && !result.isFetching) setAfterSave(false);
+  }, [result.isSuccess, result.isFetching, result.dataUpdatedAt]);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const tabs: ("info" | Tab)[] = [
@@ -223,7 +250,7 @@ function Profile({
     return (
       <ErrorState
         error={
-          afterSave && !result.data && allowRefresh(error)
+          afterSave && allowRefresh(error)
             ? new Error("Đã lưu, chưa tải được hồ sơ mới. " + failure(error).message)
             : failure(error)
         }
@@ -246,6 +273,7 @@ function Profile({
         actions={
           <>
             <Badge tone={tone}>{state}</Badge>
+            <CustomerActions customer={c} {...actionsMenu.menu} />
             {api.update && c.state !== "deleted" && c.allowedActions.includes("update") && (
               <Link
                 className="a-btn a-btn-outline a-btn-md"
@@ -258,6 +286,7 @@ function Profile({
           </>
         }
       />
+      {actionsMenu.dialog && <CustomerConfirmation {...actionsMenu.dialog} />}
       <div role="tablist" aria-label="Hồ sơ khách hàng" className="erp-tools">
         {tabs.map((t, i) => (
           <Button

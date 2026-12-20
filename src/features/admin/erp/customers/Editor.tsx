@@ -20,6 +20,7 @@ import {
 } from "../../shared/ui/primitives";
 import {
   allowRefresh,
+  definitiveFailure,
   failure,
   fields,
   labels,
@@ -168,30 +169,6 @@ type Step =
   | { kind: "denied"; error: Error }
   | { kind: "saved"; result: Result };
 type Work = "preview" | "save" | "compare";
-
-// Only known operation lookup or subsequent business conflicts settle a lost response.
-const lookupConflicts = new Set([
-  "IDEMPOTENCY_CONFLICT",
-  "OPERATION_RESULT_EXPIRED",
-  "OPERATION_INCOMPLETE",
-  "OPERATION_AUDIT_CONFLICT",
-  "CUSTOMER_REVISION",
-  "CUSTOMER_PREVIEW_CHANGED",
-  "CUSTOMER_CODE_CONFLICT",
-  "CUSTOMER_FIELD_LOCKED",
-  "CUSTOMER_DUPLICATE",
-  "CUSTOMER_UNCHANGED",
-  "CUSTOMER_STATE",
-  "CUSTOMER_SOURCE",
-  "CUSTOMER_DRAFT",
-]);
-
-function definitiveFailure(error: unknown, recovering: boolean): error is AdminHttpError {
-  if (!(error instanceof AdminHttpError)) return false;
-  if (!allowRefresh(error)) return true;
-  if (recovering) return error.status === 409 && lookupConflicts.has(error.code);
-  return error.status < 500 && ![408, 429].includes(error.status);
-}
 
 function Editor({ api, customer }: { api: Api; customer?: Detail }) {
   const paused = useContext(CustomerEditorPaused);

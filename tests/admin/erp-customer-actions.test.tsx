@@ -1,0 +1,402 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, Outlet, RouterProvider } from "@tanstack/react-router";
+import { getRouter } from "@/router";
+import { AdminProvider, useAdmin } from "@/features/admin/services/context";
+import { createHttpAuthService } from "@/features/admin/accounts/auth/http-service";
+import { NoticeProvider } from "@/features/admin/shared/ui/primitives";
+import { AdminHttpError, createAdminHttp } from "@/lib/admin-http";
+import type { Detail, LifecycleIntent } from "@/features/admin/erp/customers/api";
+import { profile } from "./helpers/http-client";
+
+const id = "00000000-0000-4000-8000-000000000001";
+const list = "/admin/erp/customers";
+const base = "/api/erp/customers";
+const detail = base + "/" + id;
+const preview = base + "/preview";
+const draft = "Khách đang có phiếu nháp. Xử lý phiếu trước khi tiếp tục.";
+const privateDraftNumber = "DRAFT-PRIVATE";
+const target = {
+  restore: "inactive",
+  activate: "active",
+  deactivate: "inactive",
+  delete: "deleted",
+} as const;
+
+function setup(state: Detail["state"], permissions = Object.keys(target), fromList = false) {
+  const customer: Detail = {
+    id,
+    state,
+    name: "Nhà sách thử",
+    code: "001",
+    revision: 4,
+    source: "erp_native",
+    kind: "company",
+    vat: true,
+    phone: null,
+    address: null,
+    email: null,
+    representative: null,
+    notes: null,
+    extra: null,
+    updatedAt: "2026-12-20 01:02:03",
+    active: Number(state === "active"),
+    deleted: state === "deleted" ? "2026-12-20" : null,
+    lockedFields: ["code", "source"],
+    allowedActions: [],
+  };
+  const client = createAdminHttp({ origin: "http://localhost" });
+  vi.spyOn(client, "restore").mockResolvedValue({
+    ...profile,
+    permissions: ["customers.view", ...permissions.map((p) => "customers." + p)],
+  });
+  const controls = {
+    blockers: [] as { code: string; message: string }[],
+    errors: [] as Error[],
+    failRead: false,
+    expiresAt: "2099-01-01",
+  };
+  const request = vi.spyOn(client, "request").mockImplementation(async (endpoint, options) => {
+    if (endpoint === "/api/erp/availability") return { ready: true };
+    if (endpoint.startsWith(base + "?") && controls.failRead) throw new Error("network");
+    if (endpoint.startsWith(base + "?"))
+      return {
+        customers:
+          customer.state === "active"
+            ? [
+                {
+                  id,
+                  name: customer.name,
+                  code: customer.code,
+                  source: customer.source,
+                  state: customer.state,
+                  active: 1,
+                  deleted: null,
+                  address: null,
+                  phone: null,
+                  email: null,
+                  representative: null,
+                  vat: 1,
+                  revision: 3,
+                },
+              ]
+            : [],
+        moreCustomers: false,
+      };
+    if (endpoint === detail) {
+      if (controls.failRead) throw new Error("network");
+      return { ...customer };
+    }
+    if (endpoint === preview) {
+      const intent = options?.body as LifecycleIntent;
+      return {
+        token: "token:" + intent.reason,
+        expiresAt: controls.expiresAt,
+        duplicates: [],
+        blockers: controls.blockers,
+        changes: [{ field: "state", before: customer.state, after: target[intent.action] }],
+      };
+    }
+    const error = controls.errors.shift();
+    if (error) throw error;
+    const { intent } = options?.body as { intent: LifecycleIntent };
+    if (intent.expectedRevision !== customer.revision)
+      throw new AdminHttpError(409, "CUSTOMER_REVISION", "Khách đã được cập nhật.");
+    customer.state = target[intent.action];
+    return { id, code: customer.code, state: customer.state, revision: ++customer.revision };
+  });
+  const router = getRouter({
+    history: createMemoryHistory({ initialEntries: [fromList ? list : list + "/" + id] }),
+  });
+  function Session() {
+    return useAdmin().session ? (
+      <NoticeProvider>
+        <Outlet />
+      </NoticeProvider>
+    ) : null;
+  }
+  router.routeTree.update({ component: Outlet, shellComponent: undefined });
+  router.routesById["/admin"].update({
+    component: () => (
+      <AdminProvider authFactory={() => createHttpAuthService({ client })}>
+        <Session />
+      </AdminProvider>
+    ),
+  });
+  render(
+    <QueryClientProvider client={router.options.context.queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return {
+    controls,
+    customer,
+    request,
+    router,
+    writes: () => request.mock.calls.filter(([path, opt]) => opt?.method && path !== preview),
+  };
+}
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+const user = () => userEvent.setup();
+const button = (name: string) => screen.getByRole("button", { name });
+async function menu() {
+  const trigger = await screen.findByRole("button", { name: "Thao tác 001" });
+  trigger.focus();
+  await user().keyboard("{Enter}");
+  return trigger;
+}
+async function open(name: string) {
+  const trigger = await menu();
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+  await screen.findByRole("dialog");
+  await waitFor(() => expect(button("Quay lại")).toHaveFocus());
+  return trigger;
+}
+async function review() {
+  fireEvent.change(screen.getByLabelText(/Lý do thay đổi/), { target: { value: "  Kiểm tra  " } });
+  fireEvent.click(button("Xem lại"));
+  return screen.findByRole("button", { name: "Xác nhận" });
+}
+
+test("restore stays inactive and destructive confirm never takes default focus", async () => {
+  const { customer, writes } = setup("deleted");
+  const trigger = await open("Khôi phục");
+  expect(
+    screen.getByText("Khôi phục 001? Khách vẫn ngừng hoạt động cho đến khi mở lại."),
+  ).toBeVisible();
+  expect(within(screen.getByRole("dialog")).getByText(/Nhà sách thử/)).toHaveTextContent(
+    "Đã ngừng",
+  );
+  await user().keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(writes()).toHaveLength(0);
+  await open("Khôi phục");
+  fireEvent.click(button("Xem lại"));
+  expect(screen.getByText("Nhập lý do thay đổi.")).toBeVisible();
+  const confirm = await review();
+  expect(button("Quay lại")).toHaveFocus();
+  fireEvent.click(confirm);
+  expect(await screen.findByText("Đã khôi phục 001 ở trạng thái ngừng.")).toBeVisible();
+  expect(customer.state).toBe("inactive");
+  expect(await screen.findByText("Đã ngừng")).toBeVisible();
+  expect(writes()).toHaveLength(1);
+});
+test("list loads detail on demand and sends only the confirmed intent once", async () => {
+  const { request, writes } = setup("active", ["deactivate"], true);
+  await screen.findByText("Nhà sách thử");
+  expect(request.mock.calls.some(([p]) => p === detail)).toBe(false);
+  await open("Ngừng sử dụng");
+  expect(
+    screen.getByText(
+      "Ngừng sử dụng 001? Không thể chọn khách này cho phiếu mới. Giá và phiếu cũ được giữ lại.",
+    ),
+  ).toBeVisible();
+  const confirm = await review();
+  fireEvent.dblClick(confirm);
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  expect(await screen.findByText("Đã ngừng sử dụng 001.")).toBeVisible();
+  expect(await screen.findByText("Chưa có khách hàng")).toBeVisible();
+  expect(writes()).toEqual([
+    [
+      detail + "/deactivate",
+      {
+        method: "POST",
+        retryOnUnauthorized: false,
+        body: {
+          key: expect.stringMatching(/^[a-f0-9-]{36}$/),
+          token: "token:Kiểm tra",
+          intent: { action: "deactivate", id, expectedRevision: 4, reason: "Kiểm tra" },
+        },
+      },
+    ],
+  ]);
+  expect(request.mock.calls.filter(([p]) => p === detail)).toHaveLength(1);
+});
+test("delete cancels safely and returns to the list after commit", async () => {
+  const { router, writes } = setup("inactive", ["delete"]);
+  const trigger = await open("Xóa");
+  expect(screen.getByText("Xóa 001 khỏi danh sách sử dụng? Có thể khôi phục.")).toBeVisible();
+  await review();
+  await user().keyboard("{Enter}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(writes()).toHaveLength(0);
+  await open("Xóa");
+  fireEvent.click(await review());
+  expect(await screen.findByText("Đã xóa 001.")).toBeVisible();
+  await waitFor(() => expect(router.state.location.pathname).toBe(list));
+});
+test("permission absence hides menu even if server allowedActions includes it", async () => {
+  const { customer, request } = setup("active", []);
+  customer.allowedActions = ["deactivate"];
+  await screen.findByRole("heading", { name: customer.name });
+  expect(screen.queryByRole("button", { name: /Thao tác/ })).toBeNull();
+  expect(request.mock.calls.some(([p]) => p === preview)).toBe(false);
+});
+test("draft blocker appears in menu and confirmation without private fields", async () => {
+  const { controls, writes } = setup("active");
+  controls.blockers = [
+    {
+      code: "CUSTOMER_DRAFT",
+      message: draft,
+      number: privateDraftNumber,
+    } as (typeof controls.blockers)[number],
+  ];
+  await open("Ngừng sử dụng — " + draft);
+  expect(await screen.findByText(draft)).toBeVisible();
+  expect(screen.queryByText(new RegExp(privateDraftNumber))).toBeNull();
+  expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
+  expect(writes()).toHaveLength(0);
+});
+test("Excel dependencies explain why deletion is blocked; absent activation permission is hidden", async () => {
+  const { customer, controls } = setup("inactive", ["delete"]);
+  customer.source = "excel_import";
+  const message = "Khách có dữ liệu liên quan. Giữ ở trạng thái ngừng.";
+  controls.blockers = [{ code: "CUSTOMER_DEPENDENCIES", message }];
+  await menu();
+  expect(await screen.findByRole("menuitem", { name: "Xóa — " + message })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Mở lại" })).toBeNull();
+});
+test("recover uncertain activation only by manually replaying the identical command", async () => {
+  const { controls, writes } = setup("inactive");
+  controls.errors = [new Error("SQL"), new AdminHttpError(429, "LIMIT", "Thử sau")];
+  await open("Mở lại");
+  expect(screen.getByText(/Giá riêng cũ sẽ có hiệu lực trở lại/)).toBeVisible();
+  fireEvent.click(await review());
+  await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+  expect(screen.queryByText(/SQL/)).toBeNull();
+  await user().keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(writes()).toHaveLength(1);
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText(/LIMIT/);
+  expect(writes()).toHaveLength(2);
+  fireEvent.click(button("Thử lại"));
+  expect(await screen.findByText("Đã mở lại 001.")).toBeVisible();
+  expect(writes()).toEqual(Array(3).fill(writes()[0]));
+});
+test.each([
+  ["CUSTOMER_REVISION", "Khách đã được cập nhật."],
+  ["CUSTOMER_PREVIEW_CHANGED", "Vui lòng xem lại thay đổi."],
+])("second tab or changed dependencies invalidate confirmation: %s", async (code, message) => {
+  const { controls, writes } = setup("active");
+  controls.errors = [new AdminHttpError(409, code, message)];
+  await open("Ngừng sử dụng");
+  const confirm = await review();
+  controls.blockers = [{ code: "CUSTOMER_DRAFT", message: draft }];
+  fireEvent.click(confirm);
+  expect(await screen.findByText(new RegExp(message))).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
+  expect(writes()).toHaveLength(1);
+  fireEvent.click(button("Quay lại"));
+  await open("Ngừng sử dụng — " + draft);
+  expect(writes()).toHaveLength(1);
+});
+test.each([true, false])(
+  "revocation at commit clears personal data without retry (list=%s)",
+  async (fromList) => {
+    const { controls, writes } = setup("active", ["deactivate"], fromList);
+    controls.errors = [new AdminHttpError(403, "FORBIDDEN", "private")];
+    await open("Ngừng sử dụng");
+    fireEvent.click(await review());
+    expect(await screen.findByText("Không có quyền")).toBeVisible();
+    expect(screen.queryByText("Nhà sách thử")).toBeNull();
+    expect(writes()).toHaveLength(1);
+  },
+);
+test("failed post-commit reload retries only reads", async () => {
+  const { controls, writes } = setup("active");
+  await open("Ngừng sử dụng");
+  controls.failRead = true;
+  fireEvent.click(await review());
+  await screen.findByText(/Đã lưu, chưa tải được hồ sơ mới/);
+  controls.failRead = false;
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Đã ngừng");
+  expect(writes()).toHaveLength(1);
+});
+
+test("stale tab must load the newer revision before another review", async () => {
+  const { customer, writes } = setup("active");
+  await open("Ngừng sử dụng");
+  const confirm = await review();
+  customer.revision++;
+  customer.name = "Bản mới";
+  fireEvent.click(confirm);
+  await screen.findByText(/Khách đã được cập nhật/);
+  fireEvent.click(button("Quay lại"));
+  await screen.findByRole("heading", { name: "Bản mới" });
+  expect(writes()).toHaveLength(1);
+});
+test("expired preview keeps the reason but cannot be submitted", async () => {
+  const { controls, writes } = setup("active");
+  await open("Ngừng sử dụng");
+  controls.expiresAt = "2000-01-01";
+  fireEvent.click(await review());
+  await screen.findByText(/đã hết hạn/);
+  expect(screen.getByLabelText(/Lý do thay đổi/)).toHaveValue("  Kiểm tra  ");
+  expect(writes()).toHaveLength(0);
+});
+test("reason review catches a new draft and never enables a write", async () => {
+  const { controls, writes } = setup("active");
+  await open("Ngừng sử dụng");
+  const reason = screen.getByLabelText(/Lý do thay đổi/);
+  fireEvent.change(reason, { target: { value: "a".repeat(501) } });
+  fireEvent.click(button("Xem lại"));
+  expect(screen.getByText(/không quá 500/)).toBeVisible();
+  expect(reason).toHaveFocus();
+  controls.blockers = [{ code: "CUSTOMER_DRAFT", message: draft }];
+  fireEvent.change(reason, { target: { value: "a".repeat(500) } });
+  fireEvent.click(button("Xem lại"));
+  await screen.findByText(draft);
+  expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
+  expect(writes()).toHaveLength(0);
+});
+
+test("a lost reply remains recoverable from the list after leaving the profile", async () => {
+  const { controls, router, writes } = setup("active");
+  controls.errors = [new Error("lost")];
+  await open("Ngừng sử dụng");
+  fireEvent.click(await review());
+  await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+  await user().keyboard("{Escape}");
+  await act(() => router.navigate({ to: "/admin/erp/customers" }));
+  await screen.findByRole("heading", { name: "Khách hàng" });
+  expect(writes()).toHaveLength(1);
+  fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+  await screen.findByText("Đã ngừng sử dụng 001.");
+  expect(writes()).toEqual([writes()[0], writes()[0]]);
+});
+test("the menu works from the keyboard after asynchronous preflight", async () => {
+  setup("active");
+  const trigger = await menu();
+  await screen.findByRole("menuitem", { name: "Ngừng sử dụng" });
+  await user().keyboard("{ArrowDown}{Enter}");
+  await screen.findByRole("dialog");
+  await waitFor(() => expect(button("Quay lại")).toHaveFocus());
+  await user().keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
+test("a double click on review cannot also confirm a destructive command", async () => {
+  const { writes } = setup("inactive");
+  await open("Xóa");
+  fireEvent.change(screen.getByLabelText(/Lý do thay đổi/), { target: { value: "Kiểm tra" } });
+  await user().dblClick(button("Xem lại"));
+  expect(writes()).toHaveLength(0);
+  expect(button("Quay lại")).toHaveFocus();
+});
+test("deleted profile returns to read-only retry if reloading the list fails", async () => {
+  const { controls, writes } = setup("inactive");
+  await open("Xóa");
+  controls.failRead = true;
+  fireEvent.click(await review());
+  await screen.findByText(/Đã lưu, chưa tải được hồ sơ mới/);
+  controls.failRead = false;
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Chưa có khách hàng");
+  expect(writes()).toHaveLength(1);
+});

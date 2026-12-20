@@ -292,3 +292,41 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.erp-customer-menu.a-menu {
+  max-width: min(22rem, calc(100vw - 24px));
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow: auto;
+}
+.erp-customer-menu.a-menu [role="menuitem"] {
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.erp-customer-menu.a-menu [data-highlighted] {
+  outline: 2px solid var(--a-text);
+  outline-offset: -2px;
+}
+.erp-customer-menu.a-menu [data-disabled] {
+  opacity: 1;
+}
+.erp-lifecycle {
+  display: grid;
+  gap: 16px;
+}
+.a-modal:has(.erp-lifecycle),
+.erp-lifecycle {
+  overflow-wrap: anywhere;
+}
+:is(.erp-lifecycle, .a-modal:has(.erp-lifecycle)) :is(.a-btn, textarea),
+:is(.erp-profile, .erp-customers) .a-btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+}
+.a-modal:has(.erp-lifecycle) > header p {
+  font-size: 14px;
+  color: var(--a-text);
+}

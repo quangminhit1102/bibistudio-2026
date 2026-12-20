@@ -12,23 +12,24 @@ import {
 } from "../../shared/ui/primitives";
 import {
   allowRefresh,
+  failure,
   lookupError,
   customerKeys,
   states,
   useCustomerApi,
+  useCustomerActions,
   type Filter,
   type Summary,
 } from "./api";
+import { CustomerActions, CustomerConfirmation } from "./Actions";
 import "../workspace.css";
 
 const defaults: Filter = { q: "", row: 0, source: "all", status: "active" };
 const pageSize = 50;
 
 export function CustomerList() {
-  const { scope, restore, getCustomers, create } = useCustomerApi();
-  return scope ? (
-    <List create={create} key={scope} scope={scope} restore={restore} getCustomers={getCustomers} />
-  ) : null;
+  const api = useCustomerApi();
+  return api.scope ? <List key={api.scope} scope={api.scope} api={api} /> : null;
 }
 
 type Position = {
@@ -48,19 +49,17 @@ const initialPosition: Position = {
   windowY: 0,
 };
 
-function List({
-  create,
-  scope,
-  restore,
-  getCustomers,
-}: {
-  scope: string;
-  create: boolean;
-  restore: boolean;
-  getCustomers: ReturnType<typeof useCustomerApi>["getCustomers"];
-}) {
+function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustomerApi> }) {
+  const { create, restore, getCustomers } = api;
   const client = useQueryClient();
+  const [denial, setDenial] = useState<Error>();
   const keys = customerKeys(scope);
+  const [afterSave, setAfterSave] = useState(
+    () => client.getQueryData([...keys, "listSaved"]) === true,
+  );
+  useLayoutEffect(() => {
+    client.removeQueries({ queryKey: [...customerKeys(scope), "listSaved"] });
+  }, [scope, client]);
   const { data: position } = useQuery<Position>({
     queryKey: [...keys, "position"],
     queryFn: skipToken,
@@ -76,15 +75,33 @@ function List({
   const returning = useRef(true);
   const q = draft.trim();
   const pending = q !== filter.q;
+  function refresh() {
+    void result.refetch();
+  }
+  const actions = useCustomerActions({
+    api,
+    onDenied: setDenial,
+    refresh,
+    onSaved: () => {
+      setAfterSave(true);
+      refresh();
+    },
+  });
   const result = useQuery({
+    refetchOnReconnect: !actions.active,
+    refetchOnWindowFocus: !actions.active,
     queryKey: [...keys, "list", filter],
     queryFn: ({ signal }) => getCustomers(filter, signal),
-    enabled: (query) => !pending && allowRefresh(query.state.error),
+    enabled: (query) => !denial && !pending && allowRefresh(query.state.error),
     networkMode: "offlineFirst",
     retry: false,
     gcTime: 0,
   });
+  useEffect(() => {
+    if (result.isSuccess && !result.isFetching) setAfterSave(false);
+  }, [result.isSuccess, result.isFetching, result.dataUpdatedAt]);
   function change(next: Filter) {
+    setAfterSave(false);
     returning.current = false;
     focused.current = undefined;
     setFilter(next);
@@ -134,6 +151,7 @@ function List({
     };
   }, [client, scope, filter, expanded, saved, pending, result.isSuccess]);
 
+  if (denial) return <ErrorState error={failure(denial)} />;
   const filtered =
     filter.q || filter.status !== defaults.status || filter.source !== defaults.source;
   return (
@@ -148,6 +166,7 @@ function List({
           )
         }
       />
+      {actions.dialog && allowRefresh(result.error) && <CustomerConfirmation {...actions.dialog} />}
       <Card>
         <form
           className="erp-tools"
@@ -205,7 +224,14 @@ function List({
         {pending || result.isPending ? (
           <Skeleton />
         ) : result.error ? (
-          <ErrorState error={lookupError(result.error)} onRetry={() => void result.refetch()} />
+          <ErrorState
+            error={
+              afterSave && allowRefresh(result.error)
+                ? new Error("Đã lưu, chưa tải được hồ sơ mới. " + failure(result.error).message)
+                : lookupError(result.error)
+            }
+            onRetry={() => void result.refetch()}
+          />
         ) : result.data.customers.length ? (
           <>
             <div
@@ -217,13 +243,19 @@ function List({
               <table>
                 <thead>
                   <tr>
-                    {["Mã", "Tên và nguồn", "Điện thoại", "Địa chỉ", "VAT", "Trạng thái"].map(
-                      (h) => (
-                        <th key={h} scope="col">
-                          {h}
-                        </th>
-                      ),
-                    )}
+                    {[
+                      "Mã",
+                      "Tên và nguồn",
+                      "Điện thoại",
+                      "Địa chỉ",
+                      "VAT",
+                      "Trạng thái",
+                      "Thao tác",
+                    ].map((h) => (
+                      <th key={h} scope="col">
+                        {h}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
@@ -231,6 +263,7 @@ function List({
                     <CustomerRow
                       key={customer.id}
                       customer={customer}
+                      actions={<CustomerActions customer={customer} {...actions.menu} />}
                       onFocus={() => {
                         focused.current = customer.id;
                       }}
@@ -271,7 +304,15 @@ function List({
   );
 }
 
-function CustomerRow({ customer: c, onFocus }: { customer: Summary; onFocus: () => void }) {
+function CustomerRow({
+  customer: c,
+  onFocus,
+  actions,
+}: {
+  actions: React.ReactNode;
+  customer: Summary;
+  onFocus: () => void;
+}) {
   const [label, tone] = states[c.state];
   const router = useRouter({ warn: false });
   const link = (text: string) =>
@@ -298,6 +339,7 @@ function CustomerRow({ customer: c, onFocus }: { customer: Summary; onFocus: () 
       <td>
         <Badge tone={tone}>{label}</Badge>
       </td>
+      <td>{actions}</td>
     </tr>
   );
 }
