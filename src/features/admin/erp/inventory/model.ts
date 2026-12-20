@@ -33,6 +33,7 @@ export type Summary = Pin & {
   posted: string;
   reason: string;
   actor: string;
+  actorIsLive?: boolean;
   imported: boolean;
   nonPosting: boolean;
   direction: number;
@@ -165,6 +166,11 @@ export function payload(d: Draft, allowNegative: boolean) {
   };
   if (action === "create" || action === "edit")
     return { ...base, day, notes, lines: lines.map(({ itemId, qty }) => ({ itemId, qty })) };
+  const expectedNegatives = allowNegative
+    ? effects(d)
+        .filter((r) => r.after < 0n && r.after !== r.before)
+        .map((r) => ({ itemId: r.line.itemId, before: decimal(r.before), after: decimal(r.after) }))
+    : [];
   if (action === "adjust")
     return {
       ...base,
@@ -172,13 +178,35 @@ export function payload(d: Draft, allowNegative: boolean) {
       itemId: lines[0].itemId,
       delta: (d.direction === 1 ? "" : "-") + lines[0].qty,
       allowNegative,
+      expectedNegatives,
     };
-  return { ...base, allowNegative };
+  return { ...base, allowNegative, expectedNegatives };
 }
 
-// In memory only: keep an uncertain request across logout/cache resets in this tab.
-// Never replay automatically, or show another operator's command.
-type Pending = { body: Command; draft: Draft; busy: boolean; error?: Error };
+const drafts = new Map<string, Draft>();
+export function draftCache(actor: string, receipts: boolean) {
+  const key = JSON.stringify([actor, receipts]);
+  return {
+    get: () => drafts.get(key),
+    set: (d?: Draft) => {
+      if (d) drafts.set(key, d);
+      else drafts.delete(key);
+    },
+  };
+}
+export function mayWrite(can: (action: string) => boolean, d: Draft) {
+  const grant = {
+    create: "receive",
+    edit: "update_receipt",
+    void: "void",
+    confirm: "confirm",
+    adjust: "adjust",
+    reverse: "void",
+  }[d.action];
+  return can(grant) && (d.action !== "reverse" || can("adjust"));
+}
+// Only the operation key survives a reload. A missing body permits lookup, never reconstruction.
+type Pending = { key: string; body?: Command; draft?: Draft; busy: boolean; error?: Error };
 const pending = new Map<string, Pending>();
 const listeners = new Set<() => void>();
 function subscribe(fn: () => void) {
@@ -188,15 +216,42 @@ function subscribe(fn: () => void) {
   };
 }
 export function useRecovery(actor: string) {
-  const current = () => pending.get(actor);
+  const storageKey = "erp.stock.pending:" + actor;
+  const current = () => {
+    if (!pending.has(actor)) {
+      try {
+        const key = sessionStorage.getItem(storageKey);
+        if (key) pending.set(actor, { key, busy: false });
+      } catch {
+        /* Writes fail closed if session storage is unavailable. */
+      }
+    }
+    return pending.get(actor);
+  };
   const value = useSyncExternalStore(subscribe, current, current);
   return {
     value,
     current,
     set: (next?: Pending) => {
-      if (next) pending.set(actor, next);
-      else pending.delete(actor);
+      if (next) {
+        if (!pending.has(actor)) {
+          try {
+            sessionStorage.setItem(storageKey, next.key);
+          } catch {
+            return false;
+          }
+        }
+        pending.set(actor, next);
+      } else {
+        try {
+          sessionStorage.removeItem(storageKey);
+        } catch {
+          /* A leftover marker permits lookup only. */
+        }
+        pending.delete(actor);
+      }
       listeners.forEach((fn) => fn());
+      return true;
     },
   };
 }

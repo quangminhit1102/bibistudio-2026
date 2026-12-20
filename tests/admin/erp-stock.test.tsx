@@ -12,7 +12,7 @@ const grants = ["stock.view"];
 const session = {
   kind: "http" as const,
   userId: "employee",
-  principal: { permissions: grants, fullAccess: false },
+  principal: { revision: 1, permissions: grants, fullAccess: false },
 };
 vi.mock("@/features/admin/services/context", () => ({
   useAdmin: () => ({ session, http: { request } }),
@@ -22,6 +22,8 @@ vi.mock("@/features/admin/shared/forms/unsaved-guard", () => ({
 }));
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
+  session.userId = "employee";
   request.mockReset();
   grants.splice(1);
   vi.restoreAllMocks();
@@ -84,7 +86,7 @@ test("stock-only menu, decimal thresholds and read-only", async () => {
 test("keyboard receipt entry, validation and same-key recovery even after reauthentication with a fresh cache", async () => {
   grants.push("stock.receive");
   const user = userEvent.setup(),
-    attempts: unknown[] = [];
+    attempts: { key: string; expectedNegatives?: unknown }[] = [];
   request.mockImplementation(async (path, opts) => {
     expect(opts.retryOnUnauthorized).toBe(false);
     if (opts.body) {
@@ -93,6 +95,8 @@ test("keyboard receipt entry, validation and same-key recovery even after reauth
       if (attempts.length === 2) throw new AdminHttpError(401, "UNAUTHENTICATED", "expired");
       return { id: doc.id, revision: 1 };
     }
+    if (path.includes("/operations/"))
+      throw new AdminHttpError(404, "STOCK_OPERATION_NOT_FOUND", "Chưa thấy");
     if (path.startsWith(root + "?")) return { rows: [sku] };
     if (path.startsWith(root + "-receipts/")) return doc;
     return { rows: [] };
@@ -115,12 +119,18 @@ test("keyboard receipt entry, validation and same-key recovery even after reauth
   expect(guard).toHaveBeenLastCalledWith(true);
   await user.click(await button("Xem lại"));
   await user.click(await button("Lưu nháp"));
+  expect(Object.values(sessionStorage)).toEqual([attempts[0].key]);
+  expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
+  await user.click(await button("Tra cứu kết quả"));
   await user.click(await button("Thử lại cùng yêu cầu"));
   await screen.findByText(/Đăng nhập lại/i);
   cleanup();
   mount();
+  expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
+  await user.click(await button("Tra cứu kết quả"));
   await user.click(await button("Thử lại cùng yêu cầu"));
   await screen.findByText(/Đã lưu/);
+  expect(sessionStorage.length).toBe(0);
   expect(attempts).toHaveLength(3);
   expect(attempts[0]).toMatchObject({ lines: [{ itemId: sku.id, qty: "0.5" }] });
   expect(attempts[2]).toEqual(attempts[0]);
@@ -128,7 +138,7 @@ test("keyboard receipt entry, validation and same-key recovery even after reauth
 test("filter survives drill-down; changing direction clears reason, conflict refreshes the right SKU, override requires fresh consent", async () => {
   grants.push("stock.adjust", "stock.override");
   const user = userEvent.setup(),
-    attempts: unknown[] = [];
+    attempts: { key: string; expectedNegatives?: unknown }[] = [];
   request.mockImplementation(async (path, opts) => {
     if (opts.body) {
       attempts.push(opts.body);
@@ -169,6 +179,9 @@ test("filter survives drill-down; changing direction clears reason, conflict ref
   await user.click(screen.getByRole("checkbox"));
   await user.click(await button("Ghi điều chỉnh"));
   await screen.findByText(/Đã lưu/);
+  expect(attempts[1].expectedNegatives).toEqual([
+    { itemId: sku.id, before: "0.5000", after: "-0.5000" },
+  ]);
   expect(attempts).toMatchObject([
     { delta: "-1", allowNegative: false },
     { delta: "-1", allowNegative: true },
@@ -189,4 +202,110 @@ test("opening another action discards its predecessor's reason only on explicit 
   await user.click(await button("Bỏ thay đổi"));
   await user.click(await button("Hủy phiếu"));
   expect(screen.getByLabelText("Lý do")).toHaveValue("");
+});
+test("same actor keeps unsent lines across gate remount but not another operator or revoked grant", async () => {
+  session.userId = "drafter";
+  grants.push("stock.receive");
+  const user = userEvent.setup();
+  request.mockImplementation(async (path) => ({ rows: path.startsWith(root + "?") ? [sku] : [] }));
+  mount();
+  await user.click(await button("Lập phiếu nhập"));
+  await user.click(await button("Thêm Sổ tay · ST1"));
+  await user.type(screen.getByLabelText("Lý do"), "Riêng");
+  cleanup();
+  session.userId = "another";
+  mount();
+  expect(screen.queryByDisplayValue("Riêng")).toBeNull();
+  cleanup();
+  session.userId = "drafter";
+  session.principal.revision = 2;
+  mount();
+  expect(screen.getByLabelText("Lý do")).toHaveValue("Riêng");
+  expect(screen.getByLabelText("Số lượng dòng 1")).toHaveValue("1");
+  cleanup();
+  grants.splice(1);
+  mount();
+  expect(screen.queryByDisplayValue("Riêng")).toBeNull();
+  expect(screen.queryByText("Xem lại")).toBeNull();
+});
+test("only the owner can look up a reload marker, never retry without the body", async () => {
+  const key = crypto.randomUUID();
+  sessionStorage.setItem("erp.stock.pending:reloaded", key);
+  grants.push("stock.receive");
+  request.mockImplementation(async (path, opts) => {
+    expect(opts.body).toBeUndefined();
+    if (path === root + "/operations/" + key) return { kind: "receipt", id: doc.id, revision: 1 };
+    if (path.includes("receipts/")) return doc;
+    return { rows: [] };
+  });
+  mount();
+  expect(screen.queryByText("Tra cứu kết quả")).toBeNull();
+  cleanup();
+  session.userId = "reloaded";
+  mount();
+  expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
+  expect(screen.queryByText("Lập phiếu nhập")).toBeNull();
+  await userEvent.click(await button("Tra cứu kết quả"));
+  await screen.findByText(/Đã ghi/);
+  expect(sessionStorage.length).toBe(0);
+});
+test.each([false, true])("ledger pins posting only with history grant %s", async (history) => {
+  if (history) grants.push("stock.history");
+  request.mockImplementation(async (path) => {
+    if (path.includes("movements"))
+      return {
+        rows: [
+          {
+            id: "m",
+            kind: "receipt",
+            documentId: doc.id,
+            revision: 2,
+            posted: doc.day,
+            occurred: doc.day,
+            delta: "1",
+            before: "0",
+            after: "1",
+          },
+        ],
+      };
+    if (path.includes("receipts/")) return doc;
+    return { rows: [sku] };
+  });
+  mount(Stock);
+  await userEvent.click(await button("Sổ kho"));
+  await userEvent.click(await button(history ? "Xem lần 2" : "Xem phiếu hiện tại"));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      root + "-receipts/" + doc.id + (history ? "?revision=2" : ""),
+      expect.anything(),
+    ),
+  );
+});
+test("an unresolved reload marker keeps documents browseable and requires explicit manual resolution", async () => {
+  session.userId = "manual";
+  const key = crypto.randomUUID();
+  sessionStorage.setItem("erp.stock.pending:manual", key);
+  grants.push("stock.receive", "stock.confirm");
+  const user = userEvent.setup();
+  request.mockImplementation(async (path) => {
+    if (path.includes("/operations/"))
+      throw new AdminHttpError(404, "STOCK_OPERATION_NOT_FOUND", "Chưa thấy");
+    if (path.includes("receipts/")) return doc;
+    return { rows: [doc] };
+  });
+  mount();
+  await user.click(await button("Tra cứu kết quả"));
+  await screen.findByText(/Chưa tìm thấy kết quả/);
+  expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
+  await user.click(await button("Xem phiếu"));
+  await button("Về danh sách");
+  expect(screen.queryByText("Xác nhận nhập")).toBeNull();
+  await user.click(await button("Đã đối soát kết quả"));
+  await user.click(await button("Ở lại"));
+  expect(Object.values(sessionStorage)).toEqual([key]);
+  await user.click(await button("Đã đối soát kết quả"));
+  await user.click(await button("Đóng yêu cầu"));
+  await button("Xác nhận nhập");
+  expect(sessionStorage.length).toBe(0);
+  expect(request.mock.calls.every(([, opts]) => !opts.body)).toBe(true);
 });

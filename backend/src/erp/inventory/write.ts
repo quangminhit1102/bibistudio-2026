@@ -13,15 +13,31 @@ import {
   type OperationRequest,
 } from "../transitions";
 
-export const id = z.string().uuid().toLowerCase();
+export const id = z
+  .string()
+  .regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i)
+  .toLowerCase();
+export const retryKey = z.string().uuid().toLowerCase();
+const balance = z.string().regex(/^-?(?:0|[1-9]\d{0,33})(?:\.\d{1,4})?$/);
+const expectedNegatives = z
+  .array(
+    z.strictObject({
+      itemId: id,
+      before: balance,
+      after: balance.refine((v) => parseDecimal(v, { precision: 38, scale: 4 }) < 0n),
+    }),
+  )
+  .max(1000)
+  .refine((rows) => new Set(rows.map((r) => r.itemId)).size === rows.length)
+  .default([]);
 const quantity = (signed = false) =>
   z.string().refine((v) => {
     if (!/^-?(?:0|[1-9]\d{0,9})(?:\.\d{1,4})?$/.test(v)) return false;
     const n = parseDecimal(v, QUANTITY_PRICE);
     return n !== 0n && n <= 10000000000000n && n >= (signed ? -10000000000000n : 1n);
   }, "Số lượng phải khác 0, tối đa một tỷ và 4 chữ số thập phân.");
-const common = { key: id, reason: z.string().trim().min(1).max(500) };
-const posting = { ...common, allowNegative: z.boolean().default(false) };
+const common = { key: retryKey, reason: z.string().trim().min(1).max(500) };
+const posting = { ...common, expectedNegatives, allowNegative: z.boolean().default(false) };
 const pin = { id, revision: z.number().int().positive() };
 const day = z.iso.date().refine((v) => v >= "1000-01-02");
 const form = {
@@ -56,6 +72,8 @@ export async function save(
   isReceipt: boolean,
 ) {
   const cmd = isReceipt ? validate(receipt, raw) : validate(adjustment, raw);
+  if ("allowNegative" in cmd && cmd.allowNegative !== !!cmd.expectedNegatives.length)
+    throw new ApiError(400, "INVALID_INPUT", "Cần xác nhận từng số dư âm.");
   const digest = filterDigest(["inventory/v1", actor.principal.id, cmd.key]);
   const documentId = (
     "id" in cmd
@@ -91,6 +109,7 @@ export async function save(
     // State transitions copy occurred_at from the pinned version.
     occurredAt: "day" in cmd ? cmd.day + "T00:00:00+07:00" : "1970-01-01T00:00:00Z",
     notes: "notes" in cmd ? cmd.notes : undefined,
+    expectedNegatives: "expectedNegatives" in cmd ? cmd.expectedNegatives : [],
     allowNegative: "allowNegative" in cmd && cmd.allowNegative,
   };
   if ("day" in cmd) {

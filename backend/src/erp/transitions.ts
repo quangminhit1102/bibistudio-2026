@@ -15,7 +15,7 @@ import {
 import { findOperation, commitOperation } from "./operations";
 import { writeErpAudit } from "./audit";
 import { requireErpPermission, requireErpTransaction, withErpWrite } from "./transaction";
-import { applyStockDelta } from "./stock";
+import { applyStockDelta, type ExpectedNegative } from "./stock";
 import { applyRevenueChange } from "./revenue";
 import { resolvePrices, type ResolvedPrice } from "./pricing";
 import { erpCustomerScope, isSelectableCustomer } from "./customers/scope";
@@ -55,6 +55,7 @@ export type NextDocument = {
   lines: (Line | AdjustmentLine | Pick<Line, "salesItemId" | "qty" | "stockPolicy">)[];
   notes?: string;
   allowNegative?: boolean;
+  expectedNegatives?: readonly ExpectedNegative[];
 };
 export type TransitionResult = {
   operationId: BusinessId;
@@ -616,7 +617,10 @@ export async function applyTransition(
         version,
         lines,
         date,
-        allowNegative: request.kind === "sale" || next.allowNegative === true,
+        expectedNegatives:
+          request.kind === "sale" ? next.expectedNegatives : (next.expectedNegatives ?? []),
+        allowNegative:
+          next.allowNegative ?? (request.kind === "sale" && next.expectedNegatives === undefined),
       },
       replay,
     );
@@ -633,6 +637,7 @@ type Posting = {
   date: Date;
   cloneFrom?: string;
   allowNegative?: boolean;
+  expectedNegatives?: readonly ExpectedNegative[];
 };
 type PostingRequest = BaseRequest & { kind: keyof typeof configs; action: string };
 export async function checkLineage(
@@ -817,7 +822,17 @@ export async function applySaleCommand(
 async function persistTransition(
   c: PoolConnection,
   request: PostingRequest,
-  { header, old, oldLines, version, lines, date, cloneFrom, allowNegative }: Posting,
+  {
+    header,
+    old,
+    oldLines,
+    version,
+    lines,
+    date,
+    cloneFrom,
+    allowNegative,
+    expectedNegatives,
+  }: Posting,
   replay: ReturnType<typeof transitionReplay>,
 ) {
   const { actorId, now } = await requireErpTransaction(c);
@@ -911,7 +926,7 @@ async function persistTransition(
     `UPDATE erp_operations SET ${t.doc}=?,${t.from}=?,${t.to}=?,data_revision=?,reason=? WHERE id=?`,
     [header.id, old?.id ?? null, versionId, dataRevision, request.reason, op.id],
   );
-  await applyStockDelta(c, operationId, movements, allowNegative);
+  await applyStockDelta(c, operationId, movements, allowNegative, expectedNegatives);
   await applyRevenueChange(c, {
     operationId,
     oldVersionId: old?.id ?? null,
