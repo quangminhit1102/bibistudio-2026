@@ -23,7 +23,7 @@ export function inventoryRoutes(ctx: EngineContext, auth: AuthService, config: A
   r.get("/stock/operations/:key", async (req, res) => {
     res.json(
       await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
-        lookupOperation(c, validate(retryKey, req.params.key)),
+        lookupOperation(c, validate(retryKey, req.params.key), ctx.clock.now()),
       ),
     );
   });

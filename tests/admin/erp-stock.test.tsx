@@ -246,8 +246,10 @@ test("only the owner can look up a reload marker, never retry without the body",
   expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
   expect(screen.queryByText("Lập phiếu nhập")).toBeNull();
   await userEvent.click(await button("Tra cứu kết quả"));
-  await screen.findByText(/Đã ghi/);
-  expect(sessionStorage.length).toBe(0);
+  await screen.findByText(/Tìm thấy giao dịch cùng mã/);
+  expect(screen.queryByText(/Đã ghi/)).toBeNull();
+  expect(Object.values(sessionStorage)).toEqual([key]);
+  expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
 });
 test.each([false, true])("ledger pins posting only with history grant %s", async (history) => {
   if (history) grants.push("stock.history");
@@ -308,4 +310,81 @@ test("an unresolved reload marker keeps documents browseable and requires explic
   await button("Xác nhận nhập");
   expect(sessionStorage.length).toBe(0);
   expect(request.mock.calls.every(([, opts]) => !opts.body)).toBe(true);
+});
+test.each(["REVISION_CONFLICT", "IDEMPOTENCY_CONFLICT"])(
+  "delayed edit after revalidation: %s",
+  async (code) => {
+    session.userId = code;
+    grants.push("stock.update_receipt");
+    const user = userEvent.setup();
+    let rejectPost!: (e: Error) => void;
+    const post = new Promise((_, reject) => {
+      rejectPost = reject;
+    });
+    request.mockImplementation(async (path, opts) => {
+      if (opts.body) return post;
+      if (path.startsWith(root + "?")) return { rows: [sku] };
+      if (path.includes("/operations/")) return { id: "another", kind: "receipt", revision: 1 };
+      if (path.includes("receipts/")) return doc;
+      return { rows: [doc] };
+    });
+    mount();
+    await user.click(await button("Xem phiếu"));
+    await user.click(await button("Sửa nháp"));
+    await user.type(screen.getByLabelText("Lý do"), "Bản B");
+    await user.click(await button("Xem lại"));
+    await user.click(await button("Lưu thay đổi"));
+    await screen.findByText("Đang lưu…");
+    cleanup();
+    session.principal.revision++;
+    mount();
+    await screen.findByText("Đang lưu…");
+    rejectPost(new AdminHttpError(409, code, "Xung đột"));
+    if (code === "REVISION_CONFLICT") {
+      await screen.findByText(/Đóng bản đang sửa/);
+      expect(screen.getByLabelText("Lý do")).toHaveValue("Bản B");
+      expect(screen.queryByText("Lập phiếu nhập")).toBeNull();
+      expect(sessionStorage.length).toBe(0);
+    } else {
+      await user.click(await button("Tra cứu kết quả"));
+      await screen.findByText(/Tìm thấy giao dịch cùng mã/);
+      expect(screen.queryByText(/Đã ghi/)).toBeNull();
+      expect(screen.getByText(/Bản B/)).toBeVisible();
+      expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
+      expect(sessionStorage.length).toBe(1);
+      await user.click(await button("Đã đối soát kết quả"));
+      await user.click(await button("Đóng yêu cầu"));
+      expect(screen.getByLabelText("Lý do")).toHaveValue("Bản B");
+      expect(sessionStorage.length).toBe(0);
+    }
+    expect(request.mock.calls.filter(([, opts]) => opts.body)).toHaveLength(1);
+  },
+);
+
+test.each([403, 409])("lookup %s never clears or retries an uncertain write", async (status) => {
+  session.userId = "denied-" + status;
+  grants.push("stock.confirm");
+  const user = userEvent.setup();
+  request.mockImplementation(async (path, opts) => {
+    if (opts.body) throw new Error("network");
+    if (path.includes("/operations/"))
+      throw new AdminHttpError(
+        status,
+        status === 409 ? "OPERATION_RESULT_EXPIRED" : "FORBIDDEN",
+        "Không thể xem",
+      );
+    if (path.includes("receipts/")) return doc;
+    return { rows: [doc] };
+  });
+  mount();
+  await user.click(await button("Xem phiếu"));
+  await user.click(await button("Xác nhận nhập"));
+  await user.type(screen.getByLabelText("Lý do"), "Duyệt");
+  await user.click(await button("Xem lại"));
+  await user.click(await button("Xác nhận nhập"));
+  await user.click(await button("Tra cứu kết quả"));
+  await screen.findByText(status === 409 ? /Kết quả đã hết hạn/ : /Không còn đủ quyền/);
+  expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
+  expect(sessionStorage.length).toBe(1);
+  expect(request.mock.calls.filter(([, opts]) => opts.body)).toHaveLength(1);
 });

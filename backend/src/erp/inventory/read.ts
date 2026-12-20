@@ -181,14 +181,15 @@ export async function detail(c: PoolConnection, raw: unknown, kind: Kind, docume
   };
 }
 
-export async function lookupOperation(c: PoolConnection, key: string) {
+export async function lookupOperation(c: PoolConnection, key: string, now: Date) {
   const { principal } = readScope(c, "stock.view");
   const [[row]] = await c.execute<RowDataPacket[]>(
     `
- SELECT target_type,target_identity,to_revision FROM erp_operations
+ SELECT target_type,target_identity,to_revision,tombstone,result_expires_at<=? expired,
+ CAST(result AS CHAR) result_json FROM erp_operations
  WHERE actor_identity=? AND client_key=? AND state=1
  AND ((target_type=1 AND receipt_id IS NOT NULL) OR (target_type=2 AND adjustment_id IS NOT NULL))`,
-    [principal.id, key],
+    [now, principal.id, key],
   );
   if (!row)
     throw new ApiError(
@@ -196,6 +197,20 @@ export async function lookupOperation(c: PoolConnection, key: string) {
       "STOCK_OPERATION_NOT_FOUND",
       "Chưa thấy giao dịch đã ghi. Yêu cầu có thể còn đang xử lý.",
     );
+  if (Number(row.tombstone) || Number(row.expired) || !row.result_json)
+    throw new ApiError(
+      409,
+      "OPERATION_RESULT_EXPIRED",
+      "Kết quả đã hết hạn. Vui lòng đối soát thủ công.",
+    );
+  const required = JSON.parse(row.result_json)?.requiredPermissions;
+  if (!Array.isArray(required) || !required.length || !required.every((p) => typeof p === "string"))
+    throw new ApiError(
+      409,
+      "OPERATION_AUTHORIZATION_MISSING",
+      "Thao tác thiếu bằng chứng quyền đã dùng",
+    );
+  for (const permission of required) readScope(c, permission);
   return {
     id: row.target_identity,
     revision: Number(row.to_revision),
