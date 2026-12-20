@@ -100,3 +100,25 @@ test("workspace preserves independent SKUs, prices, audit and stale generations"
   assert.equal((await read("prices")).items[0].defaultPrice, "123.0000");
   await assert.rejects(save({ key: randomUUID(), generation: 2 }), { status: 409 });
 });
+
+test("customer filters retain legacy parameters and escape search metacharacters", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const read = (raw) =>
+    withErpRead(f, f.actor, f.config.jwtSecret, (c) => workspace(c, "customers", raw));
+  await f.pool.query("UPDATE customers SET active=0,address='A%_='");
+  assert.equal((await read({})).customers.length, 0);
+  const page = await read({ column: "0", customer: "", status: "hidden", q: "  %_=  " });
+  assert.equal(page.customers[0].state, "inactive");
+  assert.equal(page.customers[0].source, "erp_native");
+  assert.equal((await read({ status: "inactive", source: "erp_native" })).customers.length, 1);
+  assert.equal((await read({ status: "all", source: "excel_import" })).customers.length, 0);
+  assert.equal((await read({ status: "inactive", q: "A%=" })).customers.length, 0);
+  for (const raw of [
+    { row: -1 },
+    { row: 10000001 },
+    { source: "legacy_internal" },
+    { q: "x".repeat(101) },
+  ])
+    await assert.rejects(read(raw), { status: 400 });
+});

@@ -6,6 +6,7 @@ import { validate } from "../http/validation";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, filterDigest, staleRead } from "./read/context";
 import { normalizeSearchName, setPrice } from "./pricing";
+import { listCustomers } from "./customers/read";
 import { erpCustomerScope, isSelectableCustomer } from "./customers/scope";
 import {
   withErpWrite,
@@ -30,6 +31,8 @@ const query = z.strictObject({
 });
 const pattern = (s: string) => "%" + s.replace(/[=%_]/g, "=$&") + "%";
 export async function workspace(c: PoolConnection, page: keyof typeof views, raw: unknown) {
+  if (page === "customers")
+    return { ...(await listCustomers(c, raw)), items: [], moreItems: false };
   for (const permission of views[page]) readScope(c, permission);
   const { row, column, q, customer, status } = validate(query, raw);
   const matrix = page === "prices";
@@ -42,23 +45,20 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
         : " AND NOT (" + active + ")";
   const rows = async (sql: string, args: string[] = []) =>
     (await c.execute<RowDataPacket[]>(sql, args))[0];
-  const customerLimit = matrix ? 10 : 50;
+  const customerLimit = 10;
   const customers =
     page === "items"
       ? []
       : await rows(
-          `SELECT id,code,name${matrix ? "" : ",address,phone,email,representative,vat_enabled vat,active,deleted_at deleted,revision"} FROM customers
-WHERE ${erpCustomerScope("customers", false)} AND CONCAT_WS(' ',code,name${matrix ? "" : ",address,phone"}) LIKE ? ESCAPE '=' ${stateSql("active=1")} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${matrix ? column : row}`,
-          [pattern(matrix ? customer : q)],
+          `SELECT id,code,name FROM customers
+WHERE ${erpCustomerScope("customers", false)} AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ${stateSql("active=1")} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${column}`,
+          [pattern(customer)],
         );
-  const items =
-    page === "customers"
-      ? []
-      : await rows(
-          `SELECT public_id id,code,name,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,active,archived_at archived,deleted_at deleted,CAST(revision AS CHAR) revision FROM sales_items
+  const items = await rows(
+    `SELECT public_id id,code,name,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,active,archived_at archived,deleted_at deleted,CAST(revision AS CHAR) revision FROM sales_items
 WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")} ORDER BY name_search,id LIMIT 51 OFFSET ${row}`,
-          [pattern(q), pattern(normalizeSearchName(q))],
-        );
+    [pattern(q), pattern(normalizeSearchName(q))],
+  );
   const result = {
     moreCustomers: customers.length > customerLimit,
     moreItems: items.length > 50,

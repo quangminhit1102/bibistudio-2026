@@ -3,7 +3,9 @@ import type { AuthService } from "../auth/service";
 import type { AuthConfig } from "../config";
 import { authenticate, requirePermission } from "../authorization/middleware";
 import { requireBrowserOrigin } from "../http/security";
-import type { EngineContext } from "./contracts";
+import { customerDetail } from "./customers/read";
+import { customerTab, tabGrants, type Tab } from "./customers/tabs";
+import type { BusinessId, EngineContext } from "./contracts";
 import { withErpRead } from "./read/context";
 import { views, workspace, changePrice } from "./workspace";
 import { assertErpReady } from "../content/capability";
@@ -27,19 +29,47 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
     }
     res.json({ ready: false });
   });
+  r.use("/erp/customers", (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  });
   for (const page of Object.keys(views) as (keyof typeof views)[]) {
     r.get(
       "/erp/" + page,
       authenticate(auth),
       ...views[page].map((p) => requirePermission(p)),
       async (req, res) => {
-        res
-          .set("Cache-Control", "no-store")
-          .json(
-            await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
-              workspace(c, page, req.query),
-            ),
-          );
+        if (page !== "customers") res.set("Cache-Control", "no-store");
+        res.json(
+          await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => workspace(c, page, req.query)),
+        );
+      },
+    );
+  }
+  r.get(
+    "/erp/customers/:id",
+    authenticate(auth),
+    requirePermission("customers.view"),
+    async (req, res) => {
+      res.json(
+        await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
+          customerDetail(c, req.params.id as BusinessId),
+        ),
+      );
+    },
+  );
+  for (const tab of Object.keys(tabGrants) as Tab[]) {
+    r.get(
+      "/erp/customers/:id/" + tab,
+      authenticate(auth),
+      requirePermission("customers.view"),
+      ...tabGrants[tab].map((p) => requirePermission(p)),
+      async (req, res) => {
+        res.json(
+          await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
+            customerTab(c, req.params.id as BusinessId, tab, req.query, ctx.clock.now()),
+          ),
+        );
       },
     );
   }
