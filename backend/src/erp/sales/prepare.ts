@@ -26,7 +26,7 @@ import {
   type Quote,
 } from "./quotes";
 import { type Command } from "./contracts";
-import { load, conflict, json, snapshot, type RecordData } from "./read";
+import { businessDay, load, conflict, json, snapshot, type RecordData } from "./read";
 import type { BusinessId, EngineContext } from "../contracts";
 import type { AuthPrincipal } from "../../auth/service";
 
@@ -137,9 +137,10 @@ export async function prepare(
     await checkLineage(c, "sale", header!, old!, previous);
   }
   const form = "form" in command ? command.form : undefined;
-  const date = form
-    ? new Date(form.day + "T00:00:00+07:00")
-    : new Date(old!.occurred_at.replace(" ", "T") + "Z");
+  const date =
+    form && (action !== "edit" || businessDay(old!.occurred_at) !== form.day)
+      ? new Date(form.day + "T00:00:00+07:00")
+      : new Date(old!.occurred_at.replace(" ", "T") + "Z");
   const catalog = await items(
     c,
     uniq([...previous.map((l) => l.itemId), ...(form?.lines.map((l) => l.itemId) ?? [])]),
