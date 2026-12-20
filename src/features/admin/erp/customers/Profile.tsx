@@ -139,7 +139,7 @@ type Api = ReturnType<typeof useCustomerApi>;
 export function CustomerProfile() {
   const { id } = Route.useParams();
   const api = useCustomerApi(id);
-  if (api.denial) return <ErrorState error={api.denial} />;
+  if (api.denial && !api.missingProfile) return <ErrorState error={api.denial} />;
   if (!api.scope) return null;
   return (
     <section className="erp-panel erp-profile">
@@ -207,8 +207,9 @@ function GuardedProfile(props: ProfileProps) {
   }, [client, scope, id, reset, resetRead]);
   function deny(error: Error, tab?: Tab) {
     if (tab && error instanceof AdminHttpError && error.status === 403) setReset(tab);
-    else props.api.denyAccess(error, id);
+    else actionsMenu.denyRead(error);
   }
+  if (api.denial) return <ErrorState error={api.denial} />;
   if (reset) return <Skeleton />;
   return (
     <Profile

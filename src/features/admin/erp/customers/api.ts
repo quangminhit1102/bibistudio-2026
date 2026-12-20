@@ -325,6 +325,7 @@ export function useCustomerApi(currentId?: string) {
   return {
     scope,
     denial: !blocked?.id || blocked.id === currentId?.toLowerCase() ? blocked?.error : undefined,
+    missingProfile: !!blocked?.id && blocked.id === currentId?.toLowerCase(),
     missing: notice?.id ? notice : undefined,
     denyAccess,
     availability: ["bibi-admin", "erp-availability", principal?.id, principal?.revision] as const,
@@ -413,13 +414,15 @@ export function useCustomerActions({
   }, []);
   // A tab denial remounts the read view. Wait for access before announcing the write.
   useLayoutEffect(() => {
-    if (!saved || rechecking) return;
+    if (!saved) return;
+    if (rechecking && !api.missingProfile) return;
     setSaved(undefined);
+    if (api.missingProfile && (saved.action !== "delete" || api.restore)) return;
     if (router?.parseLocation(router.history.location).pathname !== saved.pathname) return;
     const { action } = saved;
     notify(success(saved.code)[action]);
     onSaved(action);
-  }, [saved, rechecking, router, notify, onSaved]);
+  }, [saved, rechecking, router, notify, onSaved, api.missingProfile, api.restore]);
   const { pending } = api;
   const [selected, setSelected] = useState<Selection>();
   function recovery(): Selection | undefined {
@@ -443,6 +446,9 @@ export function useCustomerActions({
     focusId.current = null;
     setSelected(undefined);
   }, []);
+  useLayoutEffect(() => {
+    if (api.missingProfile) close();
+  }, [api.missingProfile, close]);
   const resetRead = useCallback(
     (rows?: (Detail | Summary)[]) => {
       if (!selected || selected.rejected) return;
@@ -487,14 +493,35 @@ export function useCustomerActions({
     client.setQueryData<Recovery>(key, { command, code, busy: true });
     return true;
   }
-  function settle(command: Command<LifecycleIntent>, error?: Error, retry = false) {
+  // Deletion can hide the profile before the POST resolves. Keep only its correlation key.
+  const missingDelete = useRef<string | null>(null);
+  function denyRead(error: Error) {
     const live = client.getQueryData<Recovery>(key);
-    if (!live || live.command.key !== command.key || !live.busy) return;
+    if (
+      missingCustomer(error) &&
+      !api.restore &&
+      live?.busy &&
+      live.command.intent.action === "delete" &&
+      live.command.intent.id === id?.toLowerCase()
+    ) {
+      missingDelete.current = live.command.key;
+    }
+    api.denyAccess(error, id);
+  }
+  function settle(command: Command<LifecycleIntent>, result: string | Error, retry = false) {
+    const error = result instanceof Error ? result : undefined;
+    const live = client.getQueryData<Recovery>(key);
+    const currentPage =
+      mounted.current && router?.parseLocation(router.history.location).pathname === pathname;
+    const removedDelete = !live && currentPage && missingDelete.current === command.key;
+    if (removedDelete) missingDelete.current = null;
+    else if (!live || live.command.key !== command.key || !live.busy) return;
     const queryKey = customerKeys(api.scope!);
     if (error && !allowRefresh(error)) {
       api.denyAccess(error, command.intent.id);
       return;
     }
+    if (removedDelete && error) return;
     if (error && !definitiveFailure(error, retry)) {
       client.setQueryData(key, { ...live, busy: false });
       return "uncertain";
@@ -508,12 +535,12 @@ export function useCustomerActions({
         predicate,
         refetchType: "none",
       });
-    if (mounted.current && router?.parseLocation(router.history.location).pathname === pathname) {
+    if (currentPage) {
       if (error instanceof AdminHttpError && current) {
         setSelected({ ...current, recovery: undefined, rejected: error });
-      } else if (!error) {
+      } else if (typeof result === "string") {
         close();
-        setSaved({ action: command.intent.action, code: live.code, pathname });
+        setSaved({ action: command.intent.action, code: result, pathname });
       }
       return;
     }
@@ -523,6 +550,7 @@ export function useCustomerActions({
   return {
     close,
     active: !!current,
+    denyRead,
     resetRead,
     menu: {
       api,

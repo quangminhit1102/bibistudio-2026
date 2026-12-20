@@ -251,7 +251,7 @@ export function CustomerConfirmation({
         result.revision !== customer.revision + 1
       )
         throw new Error();
-      settle(command);
+      settle(command, result.code);
     } catch (e) {
       const error = e instanceof Error ? e : new Error();
       const outcome = command && settle(command, error, step.kind === "uncertain");

@@ -983,25 +983,32 @@ test.each([true, false])(
   },
 );
 
+async function deleteDuringHistory() {
+  const fixture = setup("inactive", ["delete", "history"]);
+  const { request } = fixture;
+  const tab = await screen.findByRole("tab", { name: "Thay đổi" });
+  const history = Promise.withResolvers<never>();
+  request.mockReturnValueOnce(history.promise);
+  fireEvent.click(tab);
+  await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail + "/history"));
+  await open("Xóa");
+  const confirm = await review();
+  const write = Promise.withResolvers<unknown>();
+  request.mockReturnValueOnce(write.promise);
+  fireEvent.click(confirm);
+  const succeed = () => write.resolve({ id, code: "001", state: "deleted", revision: 5 });
+  return { ...fixture, history, write, succeed };
+}
+
 test.each(["success", "conflict", "denied", "pending"])(
   "tab denial resets reads without losing or exposing outcome: %s",
   async (outcome) => {
-    const { request, customer, router, writes } = setup("inactive", ["delete", "history"]);
-    const tab = await screen.findByRole("tab", { name: "Thay đổi" });
-    const history = Promise.withResolvers<never>();
-    request.mockReturnValueOnce(history.promise);
-    fireEvent.click(tab);
-    await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail + "/history"));
-    await open("Xóa");
-    const confirm = await review();
-    const write = Promise.withResolvers<unknown>();
-    request.mockReturnValueOnce(write.promise);
-    fireEvent.click(confirm);
+    const { request, customer, router, writes, history, write, succeed } =
+      await deleteDuringHistory();
     const recheck = Promise.withResolvers<Detail>();
     request.mockReturnValueOnce(recheck.promise);
     await act(async () => history.reject(new AdminHttpError(403, "DENIED", "Không có quyền")));
     await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail));
-    const succeed = () => write.resolve({ id, code: customer.code, state: "deleted", revision: 5 });
     if (outcome === "pending" || outcome === "denied") {
       await act(async () => succeed());
       expect(screen.queryByText("Đã xóa 001.")).toBeNull();
@@ -1198,5 +1205,80 @@ test.each([true, false])(
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(writes()).toHaveLength(0);
+  },
+);
+
+test.each(["history", "detail first", "write first", "retry"])(
+  "verified delete survives CUSTOMER_NOT_FOUND: %s",
+  async (order) => {
+    const { router, request, writes, history, succeed } = await deleteDuringHistory();
+    if (order === "history") await act(async () => history.reject(missingCustomer()));
+    else {
+      const read = Promise.withResolvers<Detail>();
+      request.mockReturnValueOnce(read.promise);
+      await act(async () => history.reject(new AdminHttpError(403, "TAB_DENIED", "Denied")));
+      await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail));
+      if (order !== "detail first") await act(async () => succeed());
+      if (order === "retry") {
+        await act(async () => read.reject(new AdminHttpError(503, "TRY_AGAIN", "later")));
+        await screen.findByText(/TRY_AGAIN/);
+        request.mockRejectedValueOnce(missingCustomer());
+        fireEvent.click(button("Thử lại"));
+      } else await act(async () => read.reject(missingCustomer()));
+    }
+    if (order === "history" || order === "detail first") {
+      await screen.findByText("Không tìm thấy khách");
+      expect(JSON.stringify(router.options.context.queryClient.getQueriesData({}))).not.toMatch(
+        /Kiểm tra|Nhà sách thử/,
+      );
+      expect(screen.queryByText(/001/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+      await act(async () => succeed());
+    }
+    await waitFor(() => expect(router.state.location.pathname).toBe(list));
+    await screen.findByText("Chưa có khách hàng");
+    expect(screen.getAllByText("Đã xóa 001.")).toHaveLength(1);
+    expect(request.mock.calls.filter(([p]) => p.startsWith(base + "?"))).toHaveLength(1);
+    expect(writes()).toHaveLength(1);
+  },
+);
+
+test.each(["404", "invalid", "lost", "navigation", "session", "403", "401"])(
+  "missing profile is not delete success: %s",
+  async (outcome) => {
+    const { admin, router, writes, request, customer, history, write, succeed } =
+      await deleteDuringHistory();
+    await act(async () => history.reject(missingCustomer()));
+    await screen.findByText("Không tìm thấy khách");
+    if (outcome === "navigation") {
+      request.mockResolvedValueOnce({ ...customer, id: otherId, code: "002" });
+      await act(() => router.navigate({ to: "/admin/erp/customers/$id", params: { id: otherId } }));
+      await screen.findByRole("button", { name: "Thao tác 002" });
+    } else if (outcome === "session") {
+      await act(() => admin().logout());
+      const original = request.getMockImplementation()!;
+      request.mockImplementation((path, options) =>
+        path === detail + "/history"
+          ? Promise.resolve({ items: [], nextCursor: null })
+          : original(path, options),
+      );
+      await act(() => admin().login({ username: "next", password: "" }));
+      await screen.findByRole("button", { name: "Thao tác 001" });
+    }
+    const path = router.state.location.pathname;
+    await act(async () => {
+      if (outcome === "invalid") write.resolve({ id, code: "001", state: "deleted", revision: 7 });
+      else if (outcome === "404") write.reject(missingCustomer());
+      else if (outcome === "lost") write.reject(new Error("lost"));
+      else if (outcome === "403" || outcome === "401")
+        write.reject(new AdminHttpError(Number(outcome), "DENIED", "Denied"));
+      else succeed();
+    });
+    if (outcome === "403" || outcome === "401")
+      await screen.findByText(outcome === "403" ? "Không có quyền" : "Đăng nhập lại");
+    expect(router.state.location.pathname).toBe(path);
+    expect(screen.queryByText(/Đã xóa 001/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    expect(writes()).toHaveLength(1);
   },
 );
