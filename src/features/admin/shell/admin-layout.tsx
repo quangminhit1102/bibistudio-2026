@@ -1,5 +1,6 @@
 import { useEffect, useState, lazy, Suspense, type CSSProperties } from "react";
 import { useSidebarResize } from "./sidebar-resize";
+import { CustomerEditorPaused } from "./editor-gate";
 import { allowRefresh, lookupError, AdminHttpError } from "@/lib/admin-http";
 import { useQuery } from "@tanstack/react-query";
 import { getProfile } from "../accounts/profile-service";
@@ -96,6 +97,19 @@ export function AdminLayout() {
   const checking = eligible && availability.isPending;
   const unavailable = pathname.startsWith("/admin/erp/") && !ready;
   const gateError = eligible && unavailable ? availability.error : null;
+  const editingCustomer = useRouterState({
+    select: (s) => {
+      const route = s.matches?.at(-1)?.routeId;
+      return route === "/admin/erp/customers/new" || route === "/admin/erp/customers/$id/edit";
+    },
+  });
+  // Only retain an already-authorized editor on transient revalidation errors.
+  const paused = !!(
+    editingCustomer &&
+    gateError &&
+    availability.data?.ready &&
+    allowRefresh(gateError)
+  );
   const {
     groups: allowed,
     links,
@@ -269,7 +283,7 @@ export function AdminLayout() {
                   </div>
                 </header>
                 <main className="a-main">
-                  {gateError ? (
+                  {gateError && (
                     <ErrorState
                       error={lookupError(
                         gateError,
@@ -283,17 +297,20 @@ export function AdminLayout() {
                         allowRefresh(gateError) ? () => void availability.refetch() : undefined
                       }
                     />
-                  ) : ["/admin", "/admin/"].includes(pathname) ||
+                  )}
+                  {gateError && !paused ? null : ["/admin", "/admin/"].includes(pathname) ||
                     (session?.kind !== "http" && role.isPending) ||
                     account.isPending ||
-                    unavailable ? (
+                    (unavailable && !paused) ? (
                     <Skeleton />
                   ) : forbidden ? (
                     <ErrorState
                       error={new Error("Vai trò hiện tại không có quyền truy cập module này.")}
                     />
                   ) : (
-                    <Outlet />
+                    <CustomerEditorPaused.Provider value={paused}>
+                      <Outlet />
+                    </CustomerEditorPaused.Provider>
                   )}
                 </main>
                 <footer className="a-app-footer">

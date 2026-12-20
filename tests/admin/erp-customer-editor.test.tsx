@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
+import { AdminLayout } from "@/features/admin/shell/admin-layout";
 import { createMemoryHistory, Outlet, RouterProvider } from "@tanstack/react-router";
 import { getRouter } from "@/router";
 import { AdminProvider, useAdmin } from "@/features/admin/services/context";
@@ -40,12 +41,22 @@ const reviewed = {
 function setup(
   url = create,
   permissions = ["customers.view", "customers.create", "customers.update"],
+  layout = false,
 ) {
+  if (layout) {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    permissions = [...permissions, "dashboard.view"];
+  }
   const client = createAdminHttp({ origin: "http://localhost" });
   vi.spyOn(client, "restore").mockResolvedValue({ ...profile, permissions });
   vi.spyOn(client, "login").mockResolvedValue({ ...profile, permissions, id: "next" });
   vi.spyOn(client, "logout").mockResolvedValue(undefined);
   const request = vi.spyOn(client, "request").mockImplementation(async (endpoint, options) => {
+    if (endpoint === "/api/erp/availability") return { ready: true };
     if (endpoint === preview) return reviewed;
     if (options?.method) return { ...customer, revision: 5 };
     if (endpoint.startsWith(base + "?")) return { customers: [], moreCustomers: false };
@@ -56,7 +67,9 @@ function setup(
   let admin!: ReturnType<typeof useAdmin>;
   function Session() {
     admin = useAdmin();
-    return admin.session ? (
+    return layout ? (
+      <AdminLayout />
+    ) : admin.session ? (
       <NoticeProvider>
         <Outlet />
       </NoticeProvider>
@@ -85,7 +98,11 @@ function setup(
       request.mock.calls.filter(([endpoint, opt]) => opt?.method && endpoint !== preview),
   };
 }
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  focusManager.setFocused(undefined);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 const button = (name: string) => screen.getByRole("button", { name });
 const click = (name: string) => fireEvent.click(button(name));
 const field = (label: RegExp) => screen.getByLabelText(label);
@@ -319,6 +336,11 @@ test("413, preview outage and blockers never write", async () => {
   request.mockRejectedValueOnce(new AdminHttpError(413, "BODY_LIMIT", "hidden"));
   click("Xem lại");
   await screen.findByText(/32 KiB/);
+  fill(/Tên khách/, "Tên mới  ");
+  expect(button("Xem lại")).toBeDisabled();
+  fill(/Tên khách/, "Khác");
+  fill(/Tên khách/, "Tên mới");
+  expect(button("Xem lại")).toBeDisabled();
   fill(/Tên khách/, "Sửa");
   request.mockRejectedValueOnce(new Error("SQL"));
   click("Xem lại");
@@ -331,6 +353,154 @@ test("413, preview outage and blockers never write", async () => {
   await screen.findByText("Đang có nháp");
   expect(screen.queryByRole("button", { name: "Lưu khách hàng" })).toBeNull();
   expect(writes()).toHaveLength(0);
+});
+async function loseGate(request: ReturnType<typeof setup>["request"], status = 503) {
+  request.mockRejectedValueOnce(new AdminHttpError(status, "GATE_FAILURE", "private"));
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await screen.findByText(/GATE_FAILURE/);
+  expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
+  expect(document.body.textContent).not.toContain("Tên mới");
+}
+test("shell refocus outage hides draft then restores original edit revision", async () => {
+  const { request } = setup(edit, undefined, true);
+  await screen.findByLabelText(/Tên khách/);
+  fill(/Tên khách/, "Tên mới");
+  fill(/Lý do/, "Điều chỉnh");
+  await loseGate(request);
+  click("Thử lại");
+  expect(await screen.findByLabelText(/Tên khách/)).toHaveValue("Tên mới");
+  expect(field(/Lý do/)).toHaveValue("Điều chỉnh");
+  expect(request.mock.calls.filter(([p]) => p === base + "/" + id)).toHaveLength(1);
+  await review();
+  expect(request).toHaveBeenCalledWith(
+    preview,
+    expect.objectContaining({
+      body: expect.objectContaining({ expectedRevision: 4 }),
+    }),
+  );
+});
+test.each([true, false])(
+  "shell restores only explicit exact retry (pending=%s)",
+  async (pending) => {
+    const { request, writes } = setup(create, undefined, true);
+    await start();
+    await review();
+    let fail!: () => void;
+    request.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = () => reject(new Error());
+        }),
+    );
+    click("Lưu khách hàng");
+    if (!pending) await act(async () => fail());
+    await loseGate(request);
+    if (pending) await act(async () => fail());
+    expect(screen.queryByText(/Chưa xác nhận/)).toBeNull();
+    click("Thử lại");
+    await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+    expect(writes()).toHaveLength(1);
+    click("Thử lại");
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes()[1]).toEqual(writes()[0]);
+  },
+);
+test("shell defers a confirmed save while gated without replay", async () => {
+  const { request, writes, router } = setup(create, undefined, true);
+  await start();
+  await review();
+  let finish!: (data: unknown) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  click("Lưu khách hàng");
+  await loseGate(request);
+  await act(async () => finish(customer));
+  expect(router.state.location.pathname).toBe(create);
+  expect(screen.queryByText(/Đã tạo khách hàng/)).toBeNull();
+  click("Thử lại");
+  await screen.findByText("Đã tạo khách hàng 01.");
+  await waitFor(() => expect(router.state.location.pathname).toBe(path));
+  expect(writes()).toHaveLength(1);
+});
+test.each([401, 403, 404])("shell denial %i purges pending recovery", async (status) => {
+  const { request, query, writes } = setup(create, undefined, true);
+  await start();
+  await review();
+  request.mockRejectedValueOnce(new Error());
+  click("Lưu khách hàng");
+  await screen.findByText(/Chưa xác nhận/);
+  await loseGate(request, status);
+  expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  await act(async () => {
+    query.setQueriesData({ queryKey: ["bibi-admin", "erp-availability"] }, { ready: true });
+  });
+  expect(await screen.findByLabelText(/Tên khách/)).toHaveValue("");
+  expect(writes()).toHaveLength(1);
+});
+test("ready=false after outage discards the guarded draft and redirects", async () => {
+  const { request, router } = setup(create, undefined, true);
+  await start();
+  await loseGate(request);
+  request.mockResolvedValueOnce({ ready: false });
+  click("Thử lại");
+  await waitFor(() => expect(router.state.location.pathname).not.toBe(create));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+test("discard after loss cannot restore the command on return", async () => {
+  const { request, router, writes } = setup(create, undefined, true);
+  await start();
+  await review();
+  request.mockRejectedValueOnce(new Error());
+  click("Lưu khách hàng");
+  await screen.findByText(/Chưa xác nhận/);
+  fireEvent.click(screen.getByRole("link", { name: "Website" }));
+  await screen.findByRole("dialog");
+  expect(screen.getByText(/có thể đã được lưu/)).toBeVisible();
+  click("Vẫn rời trang");
+  await waitFor(() => expect(router.state.location.pathname).not.toBe(create));
+  await waitFor(() => expect(document.querySelector(".erp-editor")).toBeNull());
+  await act(async () => {
+    await router.navigate({ to: create });
+  });
+  expect(await screen.findByLabelText(/Tên khách/)).toHaveValue("");
+  expect(writes()).toHaveLength(1);
+});
+test("a new session cannot recover a gated draft", async () => {
+  const { request, admin } = setup(create, undefined, true);
+  await start();
+  await loseGate(request);
+  await act(() => admin().logout());
+  await act(() => admin().login({ username: "next", password: "" }));
+  expect(await screen.findByLabelText(/Tên khách/)).toHaveValue("");
+});
+test("workspace leave warns during save and offers same-command recovery after loss", async () => {
+  const { request, writes } = setup(create, undefined, true);
+  await start();
+  await review();
+  let fail!: () => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = () => reject(new Error());
+      }),
+  );
+  click("Lưu khách hàng");
+  fireEvent.click(screen.getByRole("link", { name: "Website" }));
+  await screen.findByRole("dialog");
+  expect(screen.getByText(/có thể đã được lưu/)).toBeVisible();
+  expect(button("Vẫn rời trang")).toBeDisabled();
+  await act(async () => fail());
+  expect(button("Vẫn rời trang")).toBeEnabled();
+  click("Thử lại cùng yêu cầu");
+  await waitFor(() => expect(writes()).toHaveLength(2));
+  expect(writes()[1]).toEqual(writes()[0]);
 });
 test("dirty navigation including workspace switch can be cancelled", async () => {
   const { router } = setup();

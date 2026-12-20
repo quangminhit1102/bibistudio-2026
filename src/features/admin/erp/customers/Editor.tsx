@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod/v4";
@@ -31,6 +32,7 @@ import {
   type Editable,
   type Intent,
   type Preview,
+  type Result,
 } from "./api";
 import { CompareEdits, CustomerReview } from "./Review";
 import "../workspace.css";
@@ -125,6 +127,7 @@ export function CustomerEditor({ id }: { id?: string }) {
   );
 }
 function LoadEditor({ id, api }: { id: string; api: Api }) {
+  const paused = useContext(CustomerEditorPaused);
   const result = useQuery({
     queryKey: [...customerKeys(api.scope!, id), "edit"],
     queryFn: ({ signal }) => api.detail(id, signal),
@@ -132,8 +135,9 @@ function LoadEditor({ id, api }: { id: string; api: Api }) {
     retry: false,
     gcTime: 0,
     staleTime: Infinity,
-    enabled: (q) => allowRefresh(q.state.error),
+    enabled: (q) => !paused && allowRefresh(q.state.error),
   });
+  if (paused && (result.error || !result.data || !editable(result.data, id))) return null;
   if (result.error)
     return (
       <ErrorState
@@ -154,7 +158,7 @@ function LoadEditor({ id, api }: { id: string; api: Api }) {
 
 type Review = { preview: Preview; intent: Intent };
 type Step =
-  | { kind: "form"; error?: Error; requireChange?: boolean }
+  | { kind: "form"; error?: Error }
   | { kind: "review"; review: Review }
   | { kind: "retryPreview"; intent: Intent; error: Error; previous?: Preview }
   | { kind: "uncertain"; command: Command; error: Error }
@@ -162,9 +166,10 @@ type Step =
   | { kind: "compare"; latest: Detail }
   | { kind: "stop"; error: Error }
   | { kind: "denied"; error: Error }
-  | { kind: "saved" };
+  | { kind: "saved"; result: Result };
 type Work = "preview" | "save" | "compare";
 function Editor({ api, customer }: { api: Api; customer?: Detail }) {
+  const paused = useContext(CustomerEditorPaused);
   const navigate = useNavigate();
   const notify = useNotice();
   const client = useQueryClient();
@@ -174,6 +179,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
   const [submitted, setSubmitted] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "form" });
   const [busy, setBusy] = useState<Work>();
+  const [tooLarge, setTooLarge] = useState<{ intent: string; error: Error }>();
   const running = useRef(false);
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -184,6 +190,24 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
   }, []);
   const changes = patch(draft, base);
   const changed = Object.keys(changes).length > 0;
+  const intent: Intent = base
+    ? {
+        action: "update",
+        id: base.id,
+        expectedRevision: base.revision,
+        changes,
+        reason: draft.reason.trim(),
+      }
+    : {
+        action: "create",
+        changes: {
+          ...changes,
+          name: draft.name.trim(),
+          kind: draft.kind as Detail["kind"],
+          vat: draft.vat === "true",
+        },
+      };
+  const requireChange = tooLarge !== undefined && tooLarge.intent === JSON.stringify(intent);
   const original = initial(base);
   const dirty = keys.some((k) => draft[k] !== original[k]);
   const guard = useUnsavedChanges(dirty && step.kind !== "saved" && step.kind !== "denied");
@@ -218,29 +242,15 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
     }
     if (Object.keys(next).length) return report(next);
     if (!changed) return;
-    void preview(
-      base
-        ? {
-            action: "update",
-            id: base.id,
-            expectedRevision: base.revision,
-            changes,
-            reason: draft.reason.trim(),
-          }
-        : {
-            action: "create",
-            changes: {
-              ...changes,
-              name: draft.name.trim(),
-              kind: draft.kind as Detail["kind"],
-              vat: draft.vat === "true",
-            },
-          },
-    );
+    void preview(intent);
   }
 
   function failed(error: AdminHttpError) {
     if (!allowRefresh(error)) {
+      setBase(undefined);
+      setDraft(initial());
+      setTooLarge(undefined);
+      setErrors({});
       setStep({ kind: "denied", error: failure(error) });
       client.removeQueries({ queryKey: customerKeys(api.scope!) });
       return;
@@ -259,14 +269,17 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       return setStep({ kind: "conflict", error: lookupError(error) });
     if (error.code === "IDEMPOTENCY_CONFLICT" || error.code.startsWith("OPERATION_"))
       return setStep({ kind: "stop", error: lookupError(error) });
-    const large = error.status === 413;
+    if (error.status === 413) {
+      setTooLarge({
+        intent: JSON.stringify(intent),
+        error: lookupError(error, "Yêu cầu vượt giới hạn 32 KiB. Hãy rút ngắn nội dung."),
+      });
+      setStep({ kind: "form" });
+      return;
+    }
     setStep({
       kind: "form",
-      error: lookupError(
-        error,
-        large ? "Yêu cầu vượt giới hạn 32 KiB. Hãy rút ngắn nội dung." : undefined,
-      ),
-      requireChange: large,
+      error: lookupError(error),
     });
   }
   async function perform<T>(
@@ -275,7 +288,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
     success: (data: T) => void,
     retry: (error: Error) => Step,
   ) {
-    if (running.current) return;
+    if (paused || running.current) return;
     running.current = true;
     setBusy(work);
     try {
@@ -330,16 +343,8 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       () => api.save(command),
       (result) => {
         if (!result || !isCustomerId(result.id) || !result.code) throw new Error();
-        setStep({ kind: "saved" });
-        notify((base ? "Đã cập nhật" : "Đã tạo") + " khách hàng " + result.code + ".");
-        client.setQueryData([...customerKeys(api.scope!, result.id), "saved"], true);
         void client.invalidateQueries({ queryKey: ["bibi-admin", "erp"], refetchType: "none" });
-        void navigate({
-          to: "/admin/erp/customers/$id",
-          params: { id: result.id },
-          replace: true,
-          ignoreBlocker: true,
-        });
+        setStep({ kind: "saved", result });
       },
       (error) => ({
         kind: "uncertain",
@@ -348,6 +353,20 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       }),
     );
   }
+  const announced = useRef(false);
+  useEffect(() => {
+    if (paused || step.kind !== "saved" || announced.current) return;
+    announced.current = true;
+    const { result } = step;
+    notify((base ? "Đã cập nhật" : "Đã tạo") + " khách hàng " + result.code + ".");
+    client.setQueryData([...customerKeys(api.scope!, result.id), "saved"], true);
+    void navigate({
+      to: "/admin/erp/customers/$id",
+      params: { id: result.id },
+      replace: true,
+      ignoreBlocker: true,
+    });
+  }, [paused, step, notify, base, client, api.scope, navigate]);
   function content() {
     switch (step.kind) {
       case "saved":
@@ -488,7 +507,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         autoComplete="off"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && !current.requireChange && !(submitted && invalid.length)) submit();
+          if (!busy && !requireChange && !(submitted && invalid.length)) submit();
         }}
       >
         <PageTitle
@@ -502,6 +521,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
           }
         />
         {current.error && <ErrorState error={current.error} />}
+        {requireChange && <ErrorState error={tooLarge.error} />}
         {submitted && !!invalid.length && (
           <Card>
             <h2>Kiểm tra thông tin</h2>
@@ -544,9 +564,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
             variant="primary"
             type="submit"
             loading={!!busy}
-            disabled={
-              current.requireChange || !!(submitted && invalid.length) || !!(base && !changed)
-            }
+            disabled={requireChange || !!(submitted && invalid.length) || !!(base && !changed)}
           >
             Xem lại
           </Button>
@@ -559,25 +577,41 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       document
         .querySelector<HTMLElement>(".erp-editor :is(input,select,textarea):enabled")
         ?.focus();
-  }, [step.kind, submitted]);
+  }, [step.kind, submitted, paused]);
+  const mayHaveSaved = busy === "save" || step.kind === "uncertain";
   return (
     <div className="erp-panel" aria-busy={!!busy}>
-      {content()}
-      {busy === "save" && step.kind !== "review" && <p role="status">Đang lưu…</p>}
-      {guard.status === "blocked" && (
+      {!paused && content()}
+      {!paused && busy === "save" && step.kind !== "review" && <p role="status">Đang lưu…</p>}
+      {guard.status === "blocked" && step.kind !== "saved" && step.kind !== "denied" && (
         <Modal
           open
           className="erp-edit-confirm"
-          title="Bỏ thay đổi chưa lưu?"
-          description="Nội dung đang chỉnh sửa sẽ không được lưu."
+          title={mayHaveSaved ? "Chưa xác nhận kết quả lưu" : "Bỏ thay đổi chưa lưu?"}
+          description={
+            mayHaveSaved
+              ? "Thay đổi có thể đã được lưu. Rời trang sẽ mất khả năng thử lại cùng yêu cầu. Không tạo yêu cầu mới khi chưa kiểm tra kết quả."
+              : "Nội dung đang chỉnh sửa sẽ không được lưu."
+          }
           onOpenChange={(open) => {
             if (!open) guard.reset();
           }}
         >
           <div className="a-dialog-body erp-tools">
             <Button onClick={guard.reset}>Ở lại</Button>
+            {step.kind === "uncertain" && !paused && (
+              <Button
+                disabled={!!busy}
+                onClick={() => {
+                  guard.reset();
+                  save(step.command);
+                }}
+              >
+                Thử lại cùng yêu cầu
+              </Button>
+            )}
             <Button variant="primary" disabled={busy === "save"} onClick={guard.proceed}>
-              Bỏ thay đổi
+              {mayHaveSaved ? "Vẫn rời trang" : "Bỏ thay đổi"}
             </Button>
           </div>
         </Modal>
