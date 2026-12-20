@@ -30,7 +30,10 @@ type BaseRequest = {
 export type OperationRequest = BaseRequest &
   (
     | { kind: "sale"; action: "confirm" | "edit" | "hide" | "unhide" | "void" }
-    | { kind: "receipt"; action: "receipt_confirm" | "receipt_void" }
+    | {
+        kind: "receipt";
+        action: "receipt_create" | "receipt_edit" | "receipt_confirm" | "receipt_void";
+      }
     | { kind: "adjustment"; action: "adjust" | "void" }
   );
 type Line = {
@@ -49,7 +52,9 @@ export type NextDocument = {
   occurredAt: string;
   visible: boolean;
   status: "draft" | "confirmed" | "void";
-  lines: (Line | AdjustmentLine)[];
+  lines: (Line | AdjustmentLine | Pick<Line, "salesItemId" | "qty" | "stockPolicy">)[];
+  notes?: string;
+  allowNegative?: boolean;
 };
 export type TransitionResult = {
   operationId: BusinessId;
@@ -282,13 +287,27 @@ export async function applyTransition(
     request.kind === "sale"
       ? ["confirm", "edit", "hide", "unhide", "void"]
       : request.kind === "receipt"
-        ? ["receipt_confirm", "receipt_void"]
+        ? ["receipt_create", "receipt_edit", "receipt_confirm", "receipt_void"]
         : ["adjust", "void"];
   if (!allowed.includes(request.action)) throw invalid();
   const permission =
     request.kind === "sale"
       ? `sales.${request.action}`
-      : `stock.${request.action === "receipt_confirm" ? "confirm" : request.action === "receipt_void" || request.action === "void" ? "void" : "adjust"}`;
+      : {
+          receipt_create: "stock.receive",
+          receipt_edit: "stock.update_receipt",
+          receipt_confirm: "stock.confirm",
+          receipt_void: "stock.void",
+          adjust: "stock.adjust",
+          void: "stock.void",
+        }[request.action];
+  const permissions: string[] = [];
+  if (request.kind !== "sale") {
+    permissions.push("stock.view");
+    if (next.allowNegative) permissions.push("stock.override");
+    if (request.kind === "adjustment" && request.action === "void")
+      permissions.push("stock.adjust");
+  }
   const work = async (c: PoolConnection) => {
     const { actorId, principal } = await requireErpTransaction(c);
     const identity = { action: request.action, targetId: request.documentId, targetType: t.type };
@@ -328,6 +347,13 @@ export async function applyTransition(
       (request.action === "receipt_confirm" && !!old);
     if (stateOnly && !old) throw conflict();
     const status = next.status === "confirmed" ? 1 : next.status === "void" ? 2 : 0;
+    if (request.kind !== "sale" && old && Number(old.status) === 2) throw conflict();
+    if (request.action === "receipt_create" && (header || status !== 0)) throw conflict();
+    if (
+      request.action === "receipt_edit" &&
+      (!old || Number(old.status) !== 0 || Number(header.source) !== 0 || status !== 0)
+    )
+      throw conflict();
     if (request.action === "confirm" && (status !== 1 || (old && String(old.status) !== "0")))
       throw conflict();
     if (
@@ -379,6 +405,15 @@ export async function applyTransition(
       if (rows.length !== ids.length) throw missing();
       for (const row of rows) masters.set(String(row.id), row);
     }
+    if (
+      request.action === "receipt_confirm" &&
+      old &&
+      oldLines.some((line) => {
+        const master = masters.get(String(line.sales_item_id));
+        return !master || !Number(master.active) || master.deleted_at || master.archived_at;
+      })
+    )
+      throw missing();
     let customer: RowDataPacket | undefined;
     const quotes = new Map<string, ResolvedPrice>();
     const reportKeys = new Map<string, string>();
@@ -568,11 +603,25 @@ export async function applyTransition(
           calculation_version: "exact-v1",
         });
       }
+      if (request.kind !== "sale") version.notes = next.notes ?? null;
       if (request.kind === "adjustment") version.direction = direction;
     }
-    return persistTransition(c, request, { header, old, oldLines, version, lines, date }, replay);
+    return persistTransition(
+      c,
+      request,
+      {
+        header,
+        old,
+        oldLines,
+        version,
+        lines,
+        date,
+        allowNegative: request.kind === "sale" || next.allowNegative === true,
+      },
+      replay,
+    );
   };
-  return withErpWrite(ctx, actor, permission, work, { shared: true });
+  return withErpWrite(ctx, actor, permission, work, { shared: true, permissions });
 }
 
 type Posting = {
@@ -583,6 +632,7 @@ type Posting = {
   lines: Record<string, unknown>[];
   date: Date;
   cloneFrom?: string;
+  allowNegative?: boolean;
 };
 type PostingRequest = BaseRequest & { kind: keyof typeof configs; action: string };
 export async function checkLineage(
@@ -629,6 +679,37 @@ export async function checkLineage(
               WHERE l.order_version_id=current_v.id AND original.id IS NULL
             ) LIMIT 1`,
         [old.id, header.id, header.business_identity, oldLines.length],
+      );
+      if (published) return;
+    }
+    // Published receipts are immutable until void; bind zero evidence to the
+    // original approved publication and its exact document operation.
+    if (
+      kind === "receipt" &&
+      Number(header.source) === 1 &&
+      Number(old.revision) === 1 &&
+      oldLines.length &&
+      old.approval_ref?.trim() &&
+      oldLines.every(
+        (l) =>
+          l.approval_ref === old.approval_ref &&
+          (Number(l.non_posting) === 1) === (parseDecimal(l.qty, QUANTITY_PRICE) === 0n),
+      ) &&
+      Boolean(Number(old.non_posting)) === oldLines.every((l) => Number(l.non_posting) === 1)
+    ) {
+      const [[published]] = await c.execute<RowDataPacket[]>(
+        `
+        SELECT m.id FROM legacy_mappings m
+        JOIN erp_publication_entities e ON e.mapping_id=m.id AND e.business_id=m.business_id AND e.dataset_id=m.dataset_id
+        JOIN erp_publications p ON p.id=e.publication_id
+        JOIN import_batches b ON b.id=p.batch_id AND b.dataset_id=m.dataset_id AND b.mapping_version=m.mapping_version AND b.source_version=m.source_version
+        JOIN import_rows r ON r.id=m.source_row_id AND r.batch_id=b.id AND r.business_identity=m.business_id
+        JOIN receipt_versions v ON v.id=? AND v.receipt_id=m.receipt_id AND v.revision=1
+        JOIN erp_operations op ON op.id=v.operation_id AND op.receipt_id=m.receipt_id AND op.to_receipt_version_id=v.id
+        WHERE m.receipt_id=? AND m.business_id=? AND m.entity_type=4 AND m.approved_at IS NOT NULL AND m.approved_by IS NOT NULL
+        AND b.published_at IS NOT NULL AND b.approval IS NOT NULL AND op.action='imports.document' AND op.target_identity=m.business_id
+        AND v.approval_ref=JSON_UNQUOTE(JSON_EXTRACT(v.field_provenance,'$.exceptionRefs[0]')) LIMIT 1`,
+        [old.id, header.id, header.business_identity],
       );
       if (published) return;
     }
@@ -736,7 +817,7 @@ export async function applySaleCommand(
 async function persistTransition(
   c: PoolConnection,
   request: PostingRequest,
-  { header, old, oldLines, version, lines, date, cloneFrom }: Posting,
+  { header, old, oldLines, version, lines, date, cloneFrom, allowNegative }: Posting,
   replay: ReturnType<typeof transitionReplay>,
 ) {
   const { actorId, now } = await requireErpTransaction(c);
@@ -830,7 +911,7 @@ async function persistTransition(
     `UPDATE erp_operations SET ${t.doc}=?,${t.from}=?,${t.to}=?,data_revision=?,reason=? WHERE id=?`,
     [header.id, old?.id ?? null, versionId, dataRevision, request.reason, op.id],
   );
-  await applyStockDelta(c, operationId, movements);
+  await applyStockDelta(c, operationId, movements, allowNegative);
   await applyRevenueChange(c, {
     operationId,
     oldVersionId: old?.id ?? null,

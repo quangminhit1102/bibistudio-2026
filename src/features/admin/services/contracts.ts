@@ -142,6 +142,8 @@ export type Action =
   | "unhide"
   | "void"
   | "history"
+  | "receive"
+  | "update_receipt"
   | "adjust"
   | "override"
   | "import"

@@ -92,6 +92,7 @@ export default defineSite({
     { href: "https://fonts.gstatic.com", crossOrigin: true },
   ],
   admin: {
+    stockThresholds: [20, 100],
     title: "BiBi Admin",
     modules: [
       "content",

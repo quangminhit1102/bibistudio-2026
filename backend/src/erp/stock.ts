@@ -30,6 +30,7 @@ export async function applyStockDelta(
   c: PoolConnection,
   operationId: BusinessId,
   deltas: Effect[],
+  allowNegative = true,
 ): Promise<void> {
   const { actorId, now, principal: authorizedPrincipal } = await requireErpTransaction(c);
   const [op] = await projectionRows(c, "erp_operations", operationId, true);
@@ -173,8 +174,26 @@ export async function applyStockDelta(
     const after = before + delta;
     const afterText = formatDecimal(after, 4);
     parseDecimal(afterText, stockSpec);
-    if (after < 0n && (!hasPermission(principal, "stock.override") || !op.reason?.trim()))
-      throw new ApiError(409, "STOCK_CONFLICT", "Không đủ tồn kho; cần quyền cho phép âm và lý do");
+    if (
+      after < 0n &&
+      (!allowNegative || !hasPermission(principal, "stock.override") || !op.reason?.trim())
+    ) {
+      const [[item]] = await c.execute<RowDataPacket[]>(
+        "SELECT public_id itemId,name,barcode,code FROM sales_items WHERE id=?",
+        [sku],
+      );
+      throw new ApiError(
+        409,
+        "STOCK_CONFLICT",
+        "Không đủ tồn kho; cần quyền cho phép âm và lý do",
+        {
+          ...item,
+          before: formatDecimal(before, 4),
+          delta: formatDecimal(delta, 4),
+          after: afterText,
+        },
+      );
+    }
     if (after < 0n) await requireErpPermission(c, "stock.override");
     const movement = randomUUID();
     const perSku = allocations.filter((a) => a.sku === sku);

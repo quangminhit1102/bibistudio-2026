@@ -1,5 +1,5 @@
 import type { AdminModule } from "../modules";
-import { Users, Package, Table2, ReceiptText } from "lucide-react";
+import { Users, Package, Table2, ReceiptText, PackagePlus, Warehouse } from "lucide-react";
 
 export const erpActions = [
   "view",
@@ -19,6 +19,8 @@ export const erpActions = [
   "unhide",
   "void",
   "history",
+  "receive",
+  "update_receipt",
   "adjust",
   "override",
   "import",
@@ -74,6 +76,20 @@ export const erpModule: AdminModule = {
       path: "/admin/erp/sales-orders",
       resource: "erp_sales",
       icon: ReceiptText,
+    },
+    {
+      group: "erp",
+      label: "Nhập kho",
+      path: "/admin/erp/receipts",
+      resource: "stock",
+      icon: PackagePlus,
+    },
+    {
+      group: "erp",
+      label: "Tồn kho",
+      path: "/admin/erp/stock",
+      resource: "stock",
+      icon: Warehouse,
     },
   ],
 };

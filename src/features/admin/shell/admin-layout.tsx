@@ -77,11 +77,14 @@ export function AdminLayout() {
     !!runtime.http &&
     (can(session, "erp_customers", "view") ||
       can(session, "sales_items", "view") ||
+      can(session, "stock", "view") ||
       can(session, "erp_sales", "view"));
   const editingErp = useRouterState({
     select: (s) => {
       const route = s.matches?.at(-1)?.routeId;
       return (
+        route === "/admin/erp/receipts" ||
+        route === "/admin/erp/stock" ||
         route === "/admin/erp/sales-orders" ||
         route === "/admin/erp/customers/new" ||
         route === "/admin/erp/customers/$id/edit"

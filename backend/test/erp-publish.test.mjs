@@ -381,6 +381,7 @@ test("publication query growth batches operation reads projections and line allo
     [0, 20, 0, 0],
     [0, 0, 20, 20],
     [0, 0, 0, 0, 3],
+    [0, 0, 0, 0, 1],
   ])
     await t.test(
       `${extraOrders} extra orders and ${extraLines} extra lines; ${zeroReceipts} non-posting receipts`,
@@ -493,7 +494,27 @@ test("publication query growth batches operation reads projections and line allo
           manifest: i.manifest,
         });
         assert.equal(post.ok, true);
-        if (zeroReceipts) {
+        if (zeroReceipts === 1) {
+          const { admin } = await f.http();
+          const path = "/api/erp/stock-receipts";
+          const { id, revision } = (await admin(path)).rows.find((r) => r.nonPosting);
+          const before = await f.scalar("SELECT COUNT(*) FROM stock_movements");
+          const body = {
+            action: "void",
+            id,
+            revision,
+            key: randomUUID(),
+            reason: "Hủy chứng từ không ghi kho",
+          };
+          const detail = await admin(path + "/" + id);
+          assert.equal(detail.lines[0].qty, "0");
+          assert.ok(detail.lines[0].rawKey);
+          await admin(path, { body });
+          const after = await admin(path + "/" + id);
+          assert.equal(after.status, "void");
+          assert.deepEqual(after.lines, detail.lines);
+          assert.equal(await f.scalar("SELECT COUNT(*) FROM stock_movements"), before);
+        } else if (zeroReceipts) {
           assert.equal(
             await f.scalar("SELECT COUNT(*) FROM receipt_line_versions WHERE non_posting=1"),
             "3",

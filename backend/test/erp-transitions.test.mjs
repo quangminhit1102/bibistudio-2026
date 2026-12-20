@@ -644,6 +644,7 @@ test("receipt void applies the same aggregate negative-stock guard and visibilit
   await f.pool.execute("INSERT INTO roles(id,name) VALUES(?,'void only')", [role]);
   await f.pool.execute("INSERT INTO user_roles VALUES(?,?)", [user, role]);
   await f.pool.execute("INSERT INTO role_permissions VALUES(?,'stock.void')", [role]);
+  await f.pool.execute("INSERT INTO role_permissions VALUES(?,'stock.view')", [role]);
   const login = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
   const actor = await f.auth.authenticate(login.accessToken);
   const before = await f.counts();
