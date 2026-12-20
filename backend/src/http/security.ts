@@ -50,6 +50,7 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
       (req.method === "PUT" &&
         /^\/api\/(?:profile|accounts\/[a-f0-9-]{36})\/avatar\/?$/i.test(req.path)) ||
       (req.method === "POST" && /^\/api\/(?:media|customers\/import)\/?$/i.test(req.path)) ||
+      (req.method === "POST" && /^\/api\/erp\/customers\/preview\/?$/i.test(req.path)) ||
       (req.method === "POST" && /^\/api\/posts\/?$/i.test(req.path)) ||
       (req.method === "PUT" && /^\/api\/posts\/[^/]+\/?$/i.test(req.path)) ||
       (req.method === "POST" &&

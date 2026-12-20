@@ -13,6 +13,9 @@ import { views, workspace, changePrice } from "./workspace";
 import { assertErpReady } from "../content/capability";
 import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
+
+export const customerBodyLimit = "32kb";
+
 export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig) {
   const r = Router();
   r.get("/erp/availability", authenticate(auth), async (req, res) => {
@@ -80,7 +83,7 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
     authenticate(auth),
     requirePermission("customers.view"),
     requireBrowserOrigin(config),
-    json({ limit: "16kb" }),
+    json({ limit: customerBodyLimit }),
     async (req, res) => {
       const intent = parseIntent(req.body);
       res.json(

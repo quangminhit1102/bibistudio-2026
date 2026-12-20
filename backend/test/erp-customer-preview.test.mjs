@@ -6,6 +6,7 @@ import { createErpFixture } from "./helpers/erp.mjs";
 import { serve } from "./helpers/http.mjs";
 import { erpRoutes } from "../dist/erp/routes.js";
 import { errorHandler } from "../dist/http/errors.js";
+import { installSecurity } from "../dist/http/security.js";
 import { parseIntent } from "../dist/erp/customers/contracts.js";
 
 const create = {
@@ -21,12 +22,9 @@ const create = {
 async function setup(t) {
   const f = await createErpFixture(t);
   await f.seed("masters");
-  const base = await serve(
-    t,
-    express()
-      .use("/api", erpRoutes(f, f.auth, f.config))
-      .use(errorHandler),
-  );
+  const app = express();
+  installSecurity(app, f.config);
+  const base = await serve(t, app.use("/api", erpRoutes(f, f.auth, f.config)).use(errorHandler));
   const login = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
   const post = async (intent, status = 200, token = login.accessToken, headers = {}) => {
     const res = await fetch(base + "/api/erp/customers/preview", {
@@ -38,9 +36,13 @@ async function setup(t) {
         Authorization: "Bearer " + token,
         ...headers,
       },
-      body: JSON.stringify(intent),
+      body: typeof intent === "string" ? intent : JSON.stringify(intent),
     });
-    assert.equal(res.status, status);
+    assert.equal(
+      res.status,
+      status,
+      "HTTP " + res.status + " Cache-Control: " + res.headers.get("cache-control"),
+    );
     assert.match(res.headers.get("cache-control"), /private, no-store/);
     return res.json();
   };
@@ -60,8 +62,41 @@ async function setup(t) {
     return id;
   };
   const existing = { id: f.ids.customer, expectedRevision: 1, reason: "review" };
-  return { ...f, post, add, existing };
+  return { ...f, base, post, add, existing };
 }
+
+test("preview accepts maximum Unicode fields through 32 KiB and rejects one more byte", async (t) => {
+  const f = await setup(t);
+  const label = "a".repeat(60);
+  const text = "𠀀";
+  const changes = {
+    name: text.repeat(255),
+    representative: text.repeat(255),
+    address: text.repeat(1000),
+    notes: text.repeat(2000),
+    email: label + "@" + (label + ".").repeat(3) + "studio",
+  };
+  const body = JSON.stringify({
+    ...f.existing,
+    action: "update",
+    changes,
+    reason: text.repeat(500),
+  });
+  const bytes = Buffer.byteLength(body);
+  assert.ok(bytes > 16 * 1024);
+  const other = await fetch(f.base + "/api/erp/prices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+  });
+  assert.equal(other.status, 413);
+  const result = await f.post(body);
+  assert.equal(result.changes.find((x) => x.field === "notes").after, changes.notes);
+  const atLimit = body + " ".repeat(32 * 1024 - bytes);
+  await f.post(atLimit);
+  await f.post(atLimit + " ", 401, "");
+  assert.equal((await f.post(atLimit + " ", 413)).error.code, "PAYLOAD_TOO_LARGE");
+});
 
 test("hidden duplicates never affect visible preview", async (t) => {
   const f = await setup(t);
