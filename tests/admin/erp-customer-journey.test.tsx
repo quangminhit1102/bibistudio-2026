@@ -8,6 +8,7 @@ import { AdminLayout } from "@/features/admin/shell/admin-layout";
 import { AdminProvider } from "@/features/admin/services/context";
 import { createHttpAuthService } from "@/features/admin/accounts/auth/http-service";
 import { enabledModules } from "@/features/admin/modules";
+import { buildNavigation, navigation } from "@/features/admin/shell/navigation";
 import { createAdminHttp } from "@/lib/admin-http";
 import type {
   Command,
@@ -24,7 +25,21 @@ const path = list + "/" + id;
 const base = "/api/erp/customers";
 const code = "ERP-" + id;
 
-function setup(ready: boolean, entry = path) {
+function setup(ready: boolean, entry = path, erpEnabled = true) {
+  const modules = enabledModules as Set<string>;
+  const initial = modules.has("erp");
+  const setErp = (enabled: boolean) => {
+    if (enabled) modules.add("erp");
+    else modules.delete("erp");
+  };
+  // The shell builds its menu once at module import, before this fixture runs.
+  const originalMenu = [...navigation];
+  onTestFinished(() => {
+    setErp(initial);
+    navigation.splice(0, navigation.length, ...originalMenu);
+  });
+  setErp(erpEnabled);
+  navigation.splice(0, navigation.length, ...buildNavigation(modules));
   localStorage.clear();
   vi.stubGlobal("scrollTo", () => {});
   vi.stubGlobal("matchMedia", () => ({
@@ -156,14 +171,7 @@ afterEach(() => {
 test.each(["module off", "R0"])(
   "%s hides the ERP workspace on direct profile navigation",
   async (gate) => {
-    if (gate === "module off") {
-      const modules = enabledModules as Set<string>;
-      expect(modules.delete("erp")).toBe(true);
-      onTestFinished(() => {
-        modules.add("erp");
-      });
-    }
-    const { request, router } = setup(gate !== "R0");
+    const { request, router } = setup(gate !== "R0", path, gate !== "module off");
     await waitFor(() => expect(router.state.location.pathname).toBe("/admin/settings/profile"));
     expect(
       request.mock.calls.filter(([url]) => url.startsWith("/api/erp/")).map(([url]) => url),

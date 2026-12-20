@@ -322,6 +322,20 @@ test("append-only reimport preserves HTTP contacts, stop state and immutable ord
   const orders = path + "/orders?from=2026-07-01&to=2026-07-31";
   const before = await admin(orders);
   assert.ok(before.items.length > 0);
+  for (const order of before.items) {
+    assert.deepEqual(Object.keys(order).sort(), [
+      "code",
+      "grandTotal",
+      "occurredAt",
+      "status",
+      "visible",
+    ]);
+    assert.match(order.code, /\S/);
+    assert.match(order.occurredAt, /^2026-07-\d{2}[ T]\d{2}:\d{2}:\d{2}/);
+    assert.ok([0, 1, 2].includes(order.status));
+    assert.equal(typeof order.visible, "boolean");
+    assert.match(order.grandTotal, /^-?\d+(\.\d+)?$/);
+  }
   const prices = await admin(path + "/prices");
   assert.ok(prices.items.length > 0);
   const snapshots = () =>
