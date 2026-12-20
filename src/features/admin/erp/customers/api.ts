@@ -1,7 +1,7 @@
 import { allowRefresh, AdminHttpError, lookupError } from "@/lib/admin-http";
 export { allowRefresh, lookupError } from "@/lib/admin-http";
 import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from "react";
-import { skipToken, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { skipToken, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
 
@@ -397,11 +397,17 @@ export function useCustomerActions({
       return "uncertain";
     }
     client.removeQueries({ queryKey: key });
+    // A background editor read can replace a dirty form with an error.
+    const predicate = (query: Query) => query.queryKey.at(-1) !== "edit";
     if (!error)
-      void client.invalidateQueries({ queryKey: ["bibi-admin", "erp"], refetchType: "none" });
+      void client.invalidateQueries({
+        queryKey: ["bibi-admin", "erp"],
+        predicate,
+        refetchType: "none",
+      });
     if (!mounted) {
-      void client.cancelQueries({ queryKey });
-      void client.invalidateQueries({ queryKey });
+      void client.cancelQueries({ queryKey, predicate });
+      void client.invalidateQueries({ queryKey, predicate });
     }
     return "settled";
   }

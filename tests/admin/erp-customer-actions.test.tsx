@@ -476,8 +476,8 @@ test.each(["list", "profile"])("%s denial purges recovery before another filter"
   expect(writes()).toHaveLength(1);
 });
 
-async function navigatingRetry() {
-  const fixture = await collapsedRecovery();
+async function navigatingRetry(edit = false) {
+  const fixture = await collapsedRecovery(edit);
   const { request, router } = fixture;
   let resolve!: (result: unknown) => void;
   let reject!: (error: Error) => void;
@@ -596,3 +596,64 @@ test("a denied ERP availability check retires pending lifecycle data while away"
   expect(JSON.stringify(client.getQueriesData({}))).not.toContain("Kiểm tra");
   expect(writes()).toHaveLength(1);
 });
+
+test.each(["success", "conflict", "denial"])(
+  "late %s while another customer has a dirty editor",
+  async (outcome) => {
+    const { router, request, resolve, reject, customer } = await navigatingRetry(true);
+    const otherId = id.slice(0, -1) + "2";
+    request.mockResolvedValueOnce({ ...customer, id: otherId, code: "002", name: "Other" });
+    await act(() =>
+      router.navigate({ to: "/admin/erp/customers/$id/edit", params: { id: otherId } }),
+    );
+    fireEvent.change(await screen.findByLabelText(/Tên khách/), {
+      target: { value: "Unsaved change" },
+    });
+    request.mockClear();
+    request.mockRejectedValueOnce(new Error("network"));
+    await act(async () => {
+      if (outcome === "success")
+        resolve({ id, code: customer.code, revision: 5, state: "inactive" });
+      else if (outcome === "conflict")
+        reject(new AdminHttpError(409, "CUSTOMER_REVISION", "Changed"));
+      else reject(new AdminHttpError(403, "DENIED", "Denied"));
+    });
+    if (outcome === "denial") {
+      await screen.findByText("Không có quyền");
+      expect(screen.queryByDisplayValue("Unsaved change")).toBeNull();
+    } else {
+      expect(screen.getByLabelText(/Tên khách/)).toHaveValue("Unsaved change");
+    }
+    expect(request).not.toHaveBeenCalled();
+  },
+);
+
+test.each([true, false])(
+  "menu preflight denial after first transient failure (current=%s)",
+  async (current) => {
+    const { request, writes } = setup("inactive");
+    await screen.findByRole("button", { name: "Thao tác 001" });
+    let deny!: (error: Error) => void;
+    request
+      .mockRejectedValueOnce(new AdminHttpError(503, "UNAVAILABLE", "Offline"))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            deny = reject;
+          }),
+      );
+    await menu();
+    await screen.findByRole("menuitem", { name: /Tải lại/ });
+    if (!current) {
+      await user().keyboard("{Escape}");
+      await menu();
+      await screen.findByRole("menuitem", { name: "Xóa" });
+    }
+    await act(async () => deny(new AdminHttpError(403, "DENIED", "Denied")));
+    if (current) {
+      await screen.findByText("Không có quyền");
+      expect(screen.queryByText("Nhà sách thử")).toBeNull();
+    } else expect(screen.getByRole("menuitem", { name: "Xóa" })).toBeVisible();
+    expect(writes()).toHaveLength(0);
+  },
+);

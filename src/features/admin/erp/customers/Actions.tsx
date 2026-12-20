@@ -99,7 +99,16 @@ export function CustomerActions({
       const next = await Promise.all(
         actions.map(async (action) => {
           // Preflight requires a reason. Never reuse its token for a write.
-          const preview = await api.preview(intentFor(detail, action, labels[action]), signal);
+          const preview = await api
+            .preview(intentFor(detail, action, labels[action]), signal)
+            .catch((error: unknown) => {
+              // Promise.all may already have rejected on a sibling's transient error.
+              if (!signal.aborted && error instanceof Error && !allowRefresh(error)) {
+                controller.abort();
+                onDenied(error);
+              }
+              throw error;
+            });
           return {
             action,
             customer: detail,
