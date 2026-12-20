@@ -1,3 +1,4 @@
+import { AdminHttpError, lookupError } from "@/lib/admin-http";
 export { allowRefresh, lookupError } from "@/lib/admin-http";
 import { useLayoutEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -82,6 +83,71 @@ type Version = {
 };
 export type Page = { items: (Price | Order | Version)[]; nextCursor: string | null };
 
+export type Editable = Pick<
+  Detail,
+  "name" | "kind" | "vat" | "phone" | "email" | "address" | "representative" | "notes"
+>;
+export type Intent = { keepSeparate?: boolean } & (
+  | {
+      action: "create";
+      changes: Partial<Editable> & Pick<Editable, "name" | "kind" | "vat">;
+      reason?: string;
+    }
+  | {
+      action: "update";
+      id: string;
+      expectedRevision: number;
+      changes: Partial<Editable>;
+      reason: string;
+    }
+);
+export type Preview = {
+  changes: (Omit<Version["changes"][number], "field"> & { field: keyof Editable | "state" })[];
+  duplicates: Pick<Detail, "id" | "code" | "name" | "state">[];
+  blockers: { code: string; message: string }[];
+  token: string;
+  expiresAt: string;
+};
+export type Command = { key: string; token: string; intent: Intent };
+export type Result = Pick<Detail, "id" | "code" | "revision" | "state">;
+
+export const labels = {
+  name: "Tên khách hàng",
+  kind: "Loại khách hàng",
+  vat: "VAT",
+  representative: "Người đại diện",
+  phone: "Điện thoại",
+  email: "Email",
+  address: "Địa chỉ",
+  notes: "Ghi chú",
+  reason: "Lý do thay đổi",
+  state: "Trạng thái",
+};
+export const fields = [
+  "name",
+  "kind",
+  "vat",
+  "representative",
+  "phone",
+  "email",
+  "address",
+  "notes",
+] as const;
+
+export function reasonError(reason: string) {
+  if (!reason.trim()) return "Nhập lý do thay đổi.";
+  if (Array.from(reason.trim()).length > 500) return "Lý do không quá 500 ký tự.";
+}
+
+export function failure(error: Error) {
+  if (error instanceof AdminHttpError) {
+    if (error.status === 401) return new Error("Đăng nhập lại");
+    if (error.status === 403) return new Error("Không có quyền");
+    if (error.status === 404) return new Error("Không tìm thấy khách");
+  }
+  return lookupError(error);
+}
+
 const customerRoot = ["bibi-admin", "erp", "customers"];
 
 export function customerKeys(sessionId: string, id?: string): readonly string[] {
@@ -138,8 +204,31 @@ export function useCustomerApi() {
       { signal, retryOnUnauthorized: false },
     );
   }
+  function preview(intent: Intent) {
+    return http!.request<Preview>("/api/erp/customers/preview", {
+      method: "POST",
+      body: intent,
+      retryOnUnauthorized: false,
+    });
+  }
+  function save(command: Command) {
+    const { intent } = command;
+    const update = intent.action === "update";
+    return http!.request<Result>(
+      "/api/erp/customers" + (update ? "/" + encodeURIComponent(intent.id) : ""),
+      {
+        method: update ? "PATCH" : "POST",
+        body: command,
+        retryOnUnauthorized: false,
+      },
+    );
+  }
   return {
     scope,
+    preview,
+    save,
+    create: can(session, "erp_customers", "create"),
+    update: can(session, "erp_customers", "update"),
     access,
     detail,
     tab,

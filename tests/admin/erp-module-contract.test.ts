@@ -108,9 +108,11 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
   expect(moduleForAdminPath("/admin/erp/sales")).toBe("erp");
   expect(canAccessAdminPath(erpOnly, "/admin/erp")).toBe(false);
   expect(Object.keys(import.meta.glob("../../src/routes/admin*erp*.tsx")).sort()).toEqual([
+    "../../src/routes/admin.erp.customers.$id.edit.tsx",
     "../../src/routes/admin.erp.customers.$id.index.tsx",
     "../../src/routes/admin.erp.customers.$id.tsx",
     "../../src/routes/admin.erp.customers.index.tsx",
+    "../../src/routes/admin.erp.customers.new.tsx",
     "../../src/routes/admin.erp.customers.tsx",
     "../../src/routes/admin.erp.items.tsx",
     "../../src/routes/admin.erp.prices.tsx",

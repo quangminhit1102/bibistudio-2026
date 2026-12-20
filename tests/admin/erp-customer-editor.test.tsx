@@ -1,0 +1,486 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, Outlet, RouterProvider } from "@tanstack/react-router";
+import { getRouter } from "@/router";
+import { AdminProvider, useAdmin } from "@/features/admin/services/context";
+import { createHttpAuthService } from "@/features/admin/accounts/auth/http-service";
+import { NoticeProvider } from "@/features/admin/shared/ui/primitives";
+import { canAccessAdminPath } from "@/features/admin/shell/navigation";
+import { AdminHttpError, createAdminHttp } from "@/lib/admin-http";
+import { profile } from "./helpers/http-client";
+
+const id = "00000000-0000-4000-8000-000000000001";
+const list = "/admin/erp/customers",
+  path = list + "/" + id,
+  edit = path + "/edit",
+  create = list + "/new";
+const base = "/api/erp/customers",
+  preview = base + "/preview";
+const customer = {
+  id,
+  name: "Tên cũ",
+  code: "01",
+  source: "erp_native",
+  kind: "company",
+  vat: true,
+  phone: "0123",
+  revision: 4,
+  state: "active",
+  lockedFields: ["code", "source"],
+  allowedActions: ["update"],
+};
+const reviewed = {
+  token: "first",
+  expiresAt: "2099-01-01",
+  duplicates: [],
+  blockers: [],
+  changes: [{ field: "name", before: "Tên cũ", after: "Tên mới" }],
+};
+function setup(
+  url = create,
+  permissions = ["customers.view", "customers.create", "customers.update"],
+) {
+  const client = createAdminHttp({ origin: "http://localhost" });
+  vi.spyOn(client, "restore").mockResolvedValue({ ...profile, permissions });
+  vi.spyOn(client, "login").mockResolvedValue({ ...profile, permissions, id: "next" });
+  vi.spyOn(client, "logout").mockResolvedValue(undefined);
+  const request = vi.spyOn(client, "request").mockImplementation(async (endpoint, options) => {
+    if (endpoint === preview) return reviewed;
+    if (options?.method) return { ...customer, revision: 5 };
+    if (endpoint.startsWith(base + "?")) return { customers: [], moreCustomers: false };
+    return customer;
+  });
+  const router = getRouter({ history: createMemoryHistory({ initialEntries: [url] }) });
+  const query = router.options.context.queryClient;
+  let admin!: ReturnType<typeof useAdmin>;
+  function Session() {
+    admin = useAdmin();
+    return admin.session ? (
+      <NoticeProvider>
+        <Outlet />
+      </NoticeProvider>
+    ) : null;
+  }
+  router.routeTree.update({ component: Outlet, shellComponent: undefined });
+  router.routesById["/admin"].update({
+    component: () => (
+      <AdminProvider authFactory={() => createHttpAuthService({ client })}>
+        <Session />
+      </AdminProvider>
+    ),
+  });
+  render(
+    <QueryClientProvider client={query}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return {
+    request,
+    router,
+    query,
+    session: () => admin.session,
+    admin: () => admin,
+    writes: () =>
+      request.mock.calls.filter(([endpoint, opt]) => opt?.method && endpoint !== preview),
+  };
+}
+afterEach(() => vi.restoreAllMocks());
+const button = (name: string) => screen.getByRole("button", { name });
+const click = (name: string) => fireEvent.click(button(name));
+const field = (label: RegExp) => screen.getByLabelText(label);
+const fill = (label: RegExp, value: string) =>
+  fireEvent.change(field(label), { target: { value } });
+async function start() {
+  await screen.findByLabelText(/Tên khách/);
+  fill(/Tên khách/, " Tên mới ");
+  fill(/Loại khách/, "company");
+  fill(/VAT/, "false");
+}
+async function review() {
+  click("Xem lại");
+  await screen.findByRole("button", { name: "Quay lại" });
+}
+test("review changes before any write and preserve failed edits", async () => {
+  const { request, writes, router } = setup();
+  expect(await screen.findByLabelText(/Tên khách/)).toHaveFocus();
+  expect(field(/Loại khách/)).toHaveValue("");
+  expect(field(/VAT/)).toHaveValue("");
+  await start();
+  fill(/Điện thoại/, " 012.34 ");
+  await review();
+  expect(writes()).toHaveLength(0);
+  expect(request).toHaveBeenCalledWith(
+    preview,
+    expect.objectContaining({
+      method: "POST",
+      retryOnUnauthorized: false,
+      body: {
+        action: "create",
+        changes: { name: "Tên mới", kind: "company", vat: false, phone: "012.34" },
+      },
+    }),
+  );
+  click("Quay lại");
+  expect(field(/Điện thoại/)).toHaveValue(" 012.34 ");
+  await review();
+  request.mockRejectedValueOnce(new Error("SQL"));
+  click("Lưu khách hàng");
+  await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+  expect(screen.queryByText(/SQL/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+  request.mockRejectedValueOnce(new AdminHttpError(503, "UNAVAILABLE", "SQL"));
+  click("Thử lại");
+  await screen.findByText(/UNAVAILABLE/);
+  request.mockResolvedValueOnce(customer).mockRejectedValueOnce(new Error("SQL"));
+  click("Thử lại");
+  await screen.findByText(/Đã lưu, chưa tải được hồ sơ mới/);
+  expect(router.state.location.pathname).toBe(path);
+  expect(await screen.findByText("Đã tạo khách hàng 01.")).toBeVisible();
+  click("Thử lại");
+  await screen.findByRole("tab", { name: "Thông tin" });
+  expect(writes()).toHaveLength(3);
+  const first = writes()[0];
+  expect(first).toEqual([
+    base,
+    expect.objectContaining({
+      method: "POST",
+      retryOnUnauthorized: false,
+      body: expect.objectContaining({
+        key: expect.stringMatching(/^[a-f0-9-]{36}$/),
+        token: "first",
+      }),
+    }),
+  ]);
+  expect(writes().slice(1)).toEqual([first, first]);
+});
+test("revision conflict requires selecting edits against fresh data", async () => {
+  const { request } = setup(edit);
+  await screen.findByLabelText(/Tên khách/);
+  expect(button("Xem lại")).toBeDisabled();
+  fill(/Tên khách/, "Tên mới");
+  fill(/Điện thoại/, "");
+  fill(/Lý do/, " Sửa ");
+  await review();
+  request.mockRejectedValueOnce(
+    new AdminHttpError(409, "CUSTOMER_REVISION", "Khách đã được cập nhật."),
+  );
+  click("Lưu thay đổi");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Khách đã được cập nhật");
+  request.mockResolvedValueOnce({ ...customer, name: "Bản mới", revision: 5 });
+  click("So sánh bản mới");
+  await screen.findByText("Bản mới", { selector: "dd" });
+  fireEvent.click(screen.getByRole("checkbox", { name: /Tên khách/ }));
+  click("Áp dụng lựa chọn");
+  expect(field(/Tên khách/)).toHaveValue("Tên mới");
+  expect(field(/Điện thoại/)).toHaveValue("0123");
+  await review();
+  expect(request).toHaveBeenLastCalledWith(
+    preview,
+    expect.objectContaining({
+      body: {
+        action: "update",
+        id,
+        expectedRevision: 5,
+        changes: { name: "Tên mới" },
+        reason: "Sửa",
+      },
+    }),
+  );
+});
+test("exact routes require both view and action", async () => {
+  const { session, request } = setup(create, ["customers.view", "customers.update"]);
+  await waitFor(() => expect(session()).toBeTruthy());
+  expect(canAccessAdminPath(session(), edit)).toBe(true);
+  for (const url of [create, edit + "/other", list + "/bad/edit", create + "/edit"])
+    expect(canAccessAdminPath(session(), url)).toBe(false);
+  expect(canAccessAdminPath(session(), edit, undefined, false)).toBe(false);
+  expect(request).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
+});
+test("inline validation, linked summary, Unicode limits and server fields", async () => {
+  const { request } = setup();
+  const name = await screen.findByLabelText(/Tên khách/);
+  fireEvent.blur(name);
+  expect(screen.getByText("Nhập tên khách hàng.")).toBeVisible();
+  fill(/Tên khách/, "🌿".repeat(256));
+  fill(/Điện thoại/, "+...");
+  fill(/Email/, "bad");
+  fill(/Địa chỉ/, "a".repeat(1001));
+  fill(/Ghi chú/, "a".repeat(2001));
+  fill(/Người đại diện/, "a".repeat(256));
+  click("Xem lại");
+  expect(name).toHaveFocus();
+  expect(screen.getAllByRole("link")).toHaveLength(8);
+  expect(request).not.toHaveBeenCalled();
+  await start();
+  fill(/Tên khách/, "🌿".repeat(255));
+  fill(/Điện thoại/, "+84 (0) 123-4");
+  fill(/Email/, "test@example.org");
+  fill(/Địa chỉ/, "a".repeat(1000));
+  fill(/Ghi chú/, "a".repeat(2000));
+  fill(/Người đại diện/, "a".repeat(255));
+  request.mockRejectedValueOnce(
+    new AdminHttpError(400, "INVALID_CUSTOMER_INTENT", "invalid", {
+      fields: [{ field: "email", code: "invalid", message: "Email không hợp lệ." }],
+    }),
+  );
+  click("Xem lại");
+  expect(await screen.findByRole("link", { name: /Email không hợp lệ/ })).toHaveAttribute(
+    "href",
+    "#customer-email",
+  );
+  expect(field(/Email/)).toHaveFocus();
+  expect(button("Xem lại")).toBeDisabled();
+  fill(/Email/, "");
+  await review();
+});
+test("duplicate acknowledgement requires reason and second preview; stale tokens require another review", async () => {
+  const { request, writes } = setup();
+  await start();
+  const duplicate = { ...reviewed, duplicates: [customer] };
+  request.mockResolvedValueOnce(duplicate);
+  await review();
+  expect(screen.getByRole("link", { name: /Tên cũ/ })).toHaveAttribute("target", "_blank");
+  expect(screen.queryByRole("button", { name: "Lưu khách hàng" })).toBeNull();
+  fireEvent.click(field(/Vẫn lưu riêng/));
+  fill(/Lý do/, "Khác người");
+  request.mockResolvedValueOnce({ ...duplicate, token: "second" });
+  click("Xem lại");
+  await screen.findByRole("button", { name: "Lưu khách hàng" });
+  expect(writes()).toHaveLength(0);
+  request.mockRejectedValueOnce(
+    new AdminHttpError(409, "CUSTOMER_PREVIEW_CHANGED", "Vui lòng xem lại thay đổi."),
+  );
+  click("Lưu khách hàng");
+  await screen.findByText(/Vui lòng xem lại thay đổi/);
+  expect(writes()[0][1]?.body).toMatchObject({
+    token: "second",
+    intent: { keepSeparate: true, reason: "Khác người" },
+  });
+  await review();
+  expect(writes()).toHaveLength(1);
+});
+test("Excel locks, only changed fields, one PATCH while busy", async () => {
+  const { request, writes } = setup(edit);
+  request.mockResolvedValueOnce({
+    ...customer,
+    source: "excel_import",
+    lockedFields: ["name", "kind", "vat", "address", "phone"],
+  });
+  expect(await screen.findByLabelText(/Tên khách/)).toBeDisabled();
+  for (const key of [/Loại khách/, /VAT/, /Địa chỉ/, /Điện thoại/])
+    expect(field(key)).toBeDisabled();
+  fill(/Ghi chú/, "n");
+  fill(/Lý do/, "r");
+  await review();
+  request.mockImplementationOnce(() => new Promise(() => {}));
+  const save = button("Lưu thay đổi");
+  fireEvent.click(save);
+  fireEvent.click(save);
+  expect(screen.getByText("Đang lưu…")).toBeVisible();
+  expect(writes()).toEqual([
+    [
+      base + "/" + id,
+      expect.objectContaining({
+        method: "PATCH",
+        retryOnUnauthorized: false,
+        body: expect.objectContaining({
+          intent: {
+            action: "update",
+            id,
+            expectedRevision: 4,
+            reason: "r",
+            changes: { notes: "n" },
+          },
+        }),
+      }),
+    ],
+  ]);
+});
+test.each([
+  [401, "Đăng nhập lại"],
+  [403, "Không có quyền"],
+  [404, "Không tìm thấy khách"],
+] as const)("save denial %i drops private data", async (status, message) => {
+  const { request, writes } = setup();
+  await start();
+  await review();
+  request.mockRejectedValueOnce(new AdminHttpError(status, "DENIED", "hidden"));
+  click("Lưu khách hàng");
+  await screen.findByText(message);
+  expect(screen.queryByText(/Tên mới/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  expect(writes()).toHaveLength(1);
+});
+test("413, preview outage and blockers never write", async () => {
+  const { request, writes } = setup();
+  await start();
+  request.mockRejectedValueOnce(new AdminHttpError(413, "BODY_LIMIT", "hidden"));
+  click("Xem lại");
+  await screen.findByText(/32 KiB/);
+  fill(/Tên khách/, "Sửa");
+  request.mockRejectedValueOnce(new Error("SQL"));
+  click("Xem lại");
+  await screen.findByText(/NETWORK_ERROR/);
+  request.mockResolvedValueOnce({
+    ...reviewed,
+    blockers: [{ code: "CUSTOMER_DRAFT", message: "Đang có nháp" }],
+  });
+  click("Thử lại");
+  await screen.findByText("Đang có nháp");
+  expect(screen.queryByRole("button", { name: "Lưu khách hàng" })).toBeNull();
+  expect(writes()).toHaveLength(0);
+});
+test("dirty navigation including workspace switch can be cancelled", async () => {
+  const { router } = setup();
+  await start();
+  act(() => {
+    void router.navigate({ to: "/admin/dashboard" });
+  });
+  await screen.findByRole("dialog", { name: "Bỏ thay đổi chưa lưu?" });
+  click("Ở lại");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(field(/Tên khách/)).toHaveValue(" Tên mới ");
+  click("Hủy");
+  await screen.findByRole("dialog");
+  click("Bỏ thay đổi");
+  await waitFor(() => expect(router.state.location.pathname).toBe(list));
+});
+test("revocation while editing clears draft and prevents another read", async () => {
+  const { request, query } = setup(edit);
+  await screen.findByLabelText(/Tên khách/);
+  fill(/Ghi chú/, "private");
+  fill(/Lý do/, "test");
+  request.mockRejectedValueOnce(new AdminHttpError(403, "FORBIDDEN", "No"));
+  click("Xem lại");
+  await screen.findByText("Không có quyền");
+  expect(screen.queryByDisplayValue("private")).toBeNull();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(
+    query
+      .getQueriesData({ queryKey: ["bibi-admin", "erp", "customers"] })
+      .some(([, data]) => !!data),
+  ).toBe(false);
+});
+test("late successful save cannot notify, cache or navigate after account switch", async () => {
+  const { admin, router, request, query } = setup();
+  await start();
+  await review();
+  let finish!: (value: unknown) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  click("Lưu khách hàng");
+  await act(() => admin().logout());
+  await act(() => admin().login({ username: "next", password: "" }));
+  await act(async () => finish(customer));
+  expect(await screen.findByLabelText(/Tên khách/)).toHaveValue("");
+  expect(screen.queryByText(/Đã tạo khách hàng/)).toBeNull();
+  expect(router.state.location.pathname).toBe(create);
+  expect(query.getQueriesData({ queryKey: ["bibi-admin", "erp", "customers"] })).toHaveLength(0);
+});
+test("expired local preview cannot save; expired operation cannot resubmit", async () => {
+  const { request, writes } = setup();
+  await start();
+  request.mockResolvedValueOnce({ ...reviewed, expiresAt: "2000-01-01" });
+  await review();
+  click("Lưu khách hàng");
+  await screen.findByText(/hết hạn/);
+  expect(writes()).toHaveLength(0);
+  await review();
+  request.mockRejectedValueOnce(
+    new AdminHttpError(409, "OPERATION_RESULT_EXPIRED", "Kết quả thao tác đã hết hạn"),
+  );
+  click("Lưu khách hàng");
+  await screen.findByText(/OPERATION_RESULT_EXPIRED/);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(writes()).toHaveLength(1);
+});
+test("duplicate reason survives Back but consent does not follow a different match", async () => {
+  const { request, writes } = setup();
+  await start();
+  const duplicate = { ...reviewed, duplicates: [customer] };
+  request.mockResolvedValueOnce(duplicate);
+  await review();
+  fireEvent.click(field(/Vẫn lưu riêng/));
+  fill(/Lý do/, "Không gộp");
+  click("Quay lại");
+  request.mockResolvedValueOnce(duplicate);
+  await review();
+  fireEvent.click(field(/Vẫn lưu riêng/));
+  expect(field(/Lý do/)).toHaveValue("Không gộp");
+  request.mockResolvedValueOnce({ ...reviewed, duplicates: [{ ...customer, code: "02" }] });
+  click("Xem lại");
+  await screen.findByText(/Danh sách trùng đã đổi/);
+  expect(writes()).toHaveLength(0);
+});
+test("list and profile link to new and edit only for granted actions", async () => {
+  const { router, session } = setup(list);
+  expect(await screen.findByRole("link", { name: "Thêm khách hàng" })).toHaveAttribute(
+    "href",
+    create,
+  );
+  expect(canAccessAdminPath(session(), create)).toBe(true);
+  expect(canAccessAdminPath(session(), create, undefined, false)).toBe(false);
+  await act(() => router.navigate({ to: "/admin/erp/customers/$id", params: { id } }));
+  expect(await screen.findByRole("link", { name: "Chỉnh sửa" })).toHaveAttribute("href", edit);
+});
+test("deleted profile cannot be edited directly", async () => {
+  const { request } = setup(edit);
+  request.mockResolvedValueOnce({ ...customer, state: "deleted", allowedActions: ["restore"] });
+  await screen.findByText(/Không thể chỉnh sửa/);
+  expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
+});
+test("blank contact clears to null, reason required and bounded on edit", async () => {
+  const { request } = setup(edit);
+  await screen.findByLabelText(/Tên khách/);
+  fill(/Điện thoại/, "   ");
+  click("Xem lại");
+  await screen.findByRole("link", { name: /Nhập lý do/ });
+  fill(/Lý do/, "x".repeat(501));
+  expect(button("Xem lại")).toBeDisabled();
+  fill(/Lý do/, "x".repeat(500));
+  await review();
+  expect(request).toHaveBeenLastCalledWith(
+    preview,
+    expect.objectContaining({ body: expect.objectContaining({ changes: { phone: null } }) }),
+  );
+});
+test("a rate-limited retry of an unknown save keeps the original key", async () => {
+  const { request, writes } = setup();
+  await start();
+  await review();
+  request.mockRejectedValueOnce(new Error("network"));
+  click("Lưu khách hàng");
+  await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+  request.mockRejectedValueOnce(new AdminHttpError(429, "TOO_MANY_REQUESTS", "Thử lại sau."));
+  click("Thử lại");
+  await screen.findByText(/TOO_MANY_REQUESTS/);
+  expect(screen.queryByRole("button", { name: "Xem lại" })).toBeNull();
+  click("Thử lại");
+  await screen.findByRole("tab", { name: "Thông tin" });
+  expect(writes().slice(1)).toEqual([writes()[0], writes()[0]]);
+});
+test("edit commit invalidates other ERP reads and opens the returned profile without resending", async () => {
+  const { query, request, writes, router } = setup(edit);
+  await screen.findByLabelText(/Tên khách/);
+  const key = ["bibi-admin", "erp", "prices"];
+  query.setQueryData(key, []);
+  fill(/Tên khách/, "Tên mới");
+  fill(/Lý do/, "Đổi tên");
+  await review();
+  expect(screen.getByText("Tên cũ → Tên mới")).toBeVisible();
+  request
+    .mockResolvedValueOnce({ ...customer, revision: 5 })
+    .mockResolvedValueOnce({ ...customer, name: "Tên mới", revision: 5 });
+  click("Lưu thay đổi");
+  await screen.findByRole("tab", { name: "Thông tin" });
+  expect(router.state.location.pathname).toBe(path);
+  expect(screen.getByText("Đã cập nhật khách hàng 01.")).toBeVisible();
+  expect(query.getQueryState(key)?.isInvalidated).toBe(true);
+  expect(writes()).toHaveLength(1);
+});

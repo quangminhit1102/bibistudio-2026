@@ -89,6 +89,13 @@ export function canAccessAdminPath(
     if (!ready) return false;
     const path = pathname.replace(/\/$/, "");
     const customers = "/admin/erp/customers";
+    if (path === customers + "/new") return can(session, "erp_customers", "create");
+    if (
+      path.startsWith(customers + "/") &&
+      path.endsWith("/edit") &&
+      isCustomerId(path.slice(customers.length + 1, -5))
+    )
+      return can(session, "erp_customers", "update");
     const profile =
       path.startsWith(customers + "/") && isCustomerId(path.slice(customers.length + 1));
     const item = navigation

@@ -18,7 +18,7 @@ import {
 import {
   allowRefresh,
   customerKeys,
-  lookupError,
+  failure,
   states,
   useCustomerApi,
   type Detail,
@@ -134,15 +134,6 @@ function Information({ customer: c }: { customer: Detail }) {
 }
 const readOptions = { networkMode: "offlineFirst", retry: false, gcTime: 0 } as const;
 type Api = ReturnType<typeof useCustomerApi>;
-function failure(error: Error) {
-  if (error instanceof AdminHttpError) {
-    if (error.status === 401) return new Error("Đăng nhập lại");
-    if (error.status === 403) return new Error("Không có quyền");
-    if (error.status === 404) return new Error("Không tìm thấy khách");
-  }
-  return lookupError(error);
-}
-
 export function CustomerProfile() {
   const api = useCustomerApi();
   const { id } = Route.useParams();
@@ -204,6 +195,11 @@ function Profile({
   revoked,
 }: ProfileProps & DenialHandler & { revoked: Tab[] }) {
   const keys = customerKeys(scope, id);
+  const client = useQueryClient();
+  const [afterSave] = useState(() => client.getQueryData([...keys, "saved"]) === true);
+  useLayoutEffect(() => {
+    client.removeQueries({ queryKey: [...customerKeys(scope, id), "saved"] });
+  }, [client, scope, id]);
   const result = useQuery({
     ...readOptions,
     queryKey: keys,
@@ -226,7 +222,11 @@ function Profile({
   if (error)
     return (
       <ErrorState
-        error={failure(error)}
+        error={
+          afterSave && !result.data && allowRefresh(error)
+            ? new Error("Đã lưu, chưa tải được hồ sơ mới. " + failure(error).message)
+            : failure(error)
+        }
         onRetry={allowRefresh(error) ? () => void result.refetch() : undefined}
       />
     );
@@ -243,7 +243,20 @@ function Profile({
       <PageTitle
         title={c.name}
         description={c.code + " · " + display("source", c.source)}
-        actions={<Badge tone={tone}>{state}</Badge>}
+        actions={
+          <>
+            <Badge tone={tone}>{state}</Badge>
+            {api.update && c.state !== "deleted" && c.allowedActions.includes("update") && (
+              <Link
+                className="a-btn a-btn-outline a-btn-md"
+                to="/admin/erp/customers/$id/edit"
+                params={{ id: c.id }}
+              >
+                Chỉnh sửa
+              </Link>
+            )}
+          </>
+        }
       />
       <div role="tablist" aria-label="Hồ sơ khách hàng" className="erp-tools">
         {tabs.map((t, i) => (

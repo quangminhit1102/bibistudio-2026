@@ -89,6 +89,7 @@ import { Route as AdminContentPostsCreateRouteImport } from './routes/admin.cont
 import { Route as AdminCustomersIdEditRouteImport } from './routes/admin.customers.$id.edit'
 import { Route as AdminErpCustomersIndexRouteImport } from './routes/admin.erp.customers.index'
 import { Route as AdminErpCustomersIdRouteImport } from './routes/admin.erp.customers.$id'
+import { Route as AdminErpCustomersNewRouteImport } from './routes/admin.erp.customers.new'
 import { Route as AdminHomepageHeroIndexRouteImport } from './routes/admin.homepage.hero.index'
 import { Route as AdminHomepageHeroCreateRouteImport } from './routes/admin.homepage.hero.create'
 import { Route as AdminHomepageHeroLayoutRouteImport } from './routes/admin.homepage.hero.layout'
@@ -99,6 +100,7 @@ import { Route as AdminSalesSlipsCreateRouteImport } from './routes/admin.sales.
 import { Route as AdminBookstoreBooksIdEditRouteImport } from './routes/admin.bookstore.books.$id.edit'
 import { Route as AdminContentPostsIdEditRouteImport } from './routes/admin.content.posts.$id.edit'
 import { Route as AdminErpCustomersIdIndexRouteImport } from './routes/admin.erp.customers.$id.index'
+import { Route as AdminErpCustomersIdEditRouteImport } from './routes/admin.erp.customers.$id.edit'
 import { Route as AdminHomepageHeroIdEditRouteImport } from './routes/admin.homepage.hero.$id.edit'
 import { Route as AdminSalesSlipsIdEditRouteImport } from './routes/admin.sales.slips.$id.edit'
 
@@ -518,6 +520,11 @@ const AdminErpCustomersIdRoute = AdminErpCustomersIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AdminErpCustomersRoute,
 } as any)
+const AdminErpCustomersNewRoute = AdminErpCustomersNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminErpCustomersRoute,
+} as any)
 const AdminHomepageHeroIndexRoute = AdminHomepageHeroIndexRouteImport.update({
   id: '/homepage/hero/',
   path: '/homepage/hero/',
@@ -570,6 +577,11 @@ const AdminErpCustomersIdIndexRoute =
     path: '/',
     getParentRoute: () => AdminErpCustomersIdRoute,
   } as any)
+const AdminErpCustomersIdEditRoute = AdminErpCustomersIdEditRouteImport.update({
+  id: '/edit',
+  path: '/edit',
+  getParentRoute: () => AdminErpCustomersIdRoute,
+} as any)
 const AdminHomepageHeroIdEditRoute = AdminHomepageHeroIdEditRouteImport.update({
   id: '/homepage/hero/$id/edit',
   path: '/homepage/hero/$id/edit',
@@ -661,6 +673,7 @@ export interface FileRoutesByFullPath {
   '/admin/content/posts/create': typeof AdminContentPostsCreateRoute
   '/admin/customers/$id/edit': typeof AdminCustomersIdEditRoute
   '/admin/erp/customers/$id': typeof AdminErpCustomersIdRouteWithChildren
+  '/admin/erp/customers/new': typeof AdminErpCustomersNewRoute
   '/admin/homepage/hero/create': typeof AdminHomepageHeroCreateRoute
   '/admin/homepage/hero/layout': typeof AdminHomepageHeroLayoutRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
@@ -671,6 +684,7 @@ export interface FileRoutesByFullPath {
   '/admin/homepage/hero/': typeof AdminHomepageHeroIndexRoute
   '/admin/bookstore/books/$id/edit': typeof AdminBookstoreBooksIdEditRoute
   '/admin/content/posts/$id/edit': typeof AdminContentPostsIdEditRoute
+  '/admin/erp/customers/$id/edit': typeof AdminErpCustomersIdEditRoute
   '/admin/homepage/hero/$id/edit': typeof AdminHomepageHeroIdEditRoute
   '/admin/sales/slips/$id/edit': typeof AdminSalesSlipsIdEditRoute
   '/admin/erp/customers/$id/': typeof AdminErpCustomersIdIndexRoute
@@ -751,6 +765,7 @@ export interface FileRoutesByTo {
   '/admin/content/posts/$id': typeof AdminContentPostsIdRouteWithChildren
   '/admin/content/posts/create': typeof AdminContentPostsCreateRoute
   '/admin/customers/$id/edit': typeof AdminCustomersIdEditRoute
+  '/admin/erp/customers/new': typeof AdminErpCustomersNewRoute
   '/admin/homepage/hero/create': typeof AdminHomepageHeroCreateRoute
   '/admin/homepage/hero/layout': typeof AdminHomepageHeroLayoutRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
@@ -761,6 +776,7 @@ export interface FileRoutesByTo {
   '/admin/homepage/hero': typeof AdminHomepageHeroIndexRoute
   '/admin/bookstore/books/$id/edit': typeof AdminBookstoreBooksIdEditRoute
   '/admin/content/posts/$id/edit': typeof AdminContentPostsIdEditRoute
+  '/admin/erp/customers/$id/edit': typeof AdminErpCustomersIdEditRoute
   '/admin/homepage/hero/$id/edit': typeof AdminHomepageHeroIdEditRoute
   '/admin/sales/slips/$id/edit': typeof AdminSalesSlipsIdEditRoute
   '/admin/erp/customers/$id': typeof AdminErpCustomersIdIndexRoute
@@ -846,6 +862,7 @@ export interface FileRoutesById {
   '/admin/content/posts/create': typeof AdminContentPostsCreateRoute
   '/admin/customers/$id/edit': typeof AdminCustomersIdEditRoute
   '/admin/erp/customers/$id': typeof AdminErpCustomersIdRouteWithChildren
+  '/admin/erp/customers/new': typeof AdminErpCustomersNewRoute
   '/admin/homepage/hero/create': typeof AdminHomepageHeroCreateRoute
   '/admin/homepage/hero/layout': typeof AdminHomepageHeroLayoutRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
@@ -856,6 +873,7 @@ export interface FileRoutesById {
   '/admin/homepage/hero/': typeof AdminHomepageHeroIndexRoute
   '/admin/bookstore/books/$id/edit': typeof AdminBookstoreBooksIdEditRoute
   '/admin/content/posts/$id/edit': typeof AdminContentPostsIdEditRoute
+  '/admin/erp/customers/$id/edit': typeof AdminErpCustomersIdEditRoute
   '/admin/homepage/hero/$id/edit': typeof AdminHomepageHeroIdEditRoute
   '/admin/sales/slips/$id/edit': typeof AdminSalesSlipsIdEditRoute
   '/admin/erp/customers/$id/': typeof AdminErpCustomersIdIndexRoute
@@ -942,6 +960,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts/create'
     | '/admin/customers/$id/edit'
     | '/admin/erp/customers/$id'
+    | '/admin/erp/customers/new'
     | '/admin/homepage/hero/create'
     | '/admin/homepage/hero/layout'
     | '/admin/products/$id/edit'
@@ -952,6 +971,7 @@ export interface FileRouteTypes {
     | '/admin/homepage/hero/'
     | '/admin/bookstore/books/$id/edit'
     | '/admin/content/posts/$id/edit'
+    | '/admin/erp/customers/$id/edit'
     | '/admin/homepage/hero/$id/edit'
     | '/admin/sales/slips/$id/edit'
     | '/admin/erp/customers/$id/'
@@ -1032,6 +1052,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts/$id'
     | '/admin/content/posts/create'
     | '/admin/customers/$id/edit'
+    | '/admin/erp/customers/new'
     | '/admin/homepage/hero/create'
     | '/admin/homepage/hero/layout'
     | '/admin/products/$id/edit'
@@ -1042,6 +1063,7 @@ export interface FileRouteTypes {
     | '/admin/homepage/hero'
     | '/admin/bookstore/books/$id/edit'
     | '/admin/content/posts/$id/edit'
+    | '/admin/erp/customers/$id/edit'
     | '/admin/homepage/hero/$id/edit'
     | '/admin/sales/slips/$id/edit'
     | '/admin/erp/customers/$id'
@@ -1126,6 +1148,7 @@ export interface FileRouteTypes {
     | '/admin/content/posts/create'
     | '/admin/customers/$id/edit'
     | '/admin/erp/customers/$id'
+    | '/admin/erp/customers/new'
     | '/admin/homepage/hero/create'
     | '/admin/homepage/hero/layout'
     | '/admin/products/$id/edit'
@@ -1136,6 +1159,7 @@ export interface FileRouteTypes {
     | '/admin/homepage/hero/'
     | '/admin/bookstore/books/$id/edit'
     | '/admin/content/posts/$id/edit'
+    | '/admin/erp/customers/$id/edit'
     | '/admin/homepage/hero/$id/edit'
     | '/admin/sales/slips/$id/edit'
     | '/admin/erp/customers/$id/'
@@ -1709,6 +1733,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminErpCustomersIdRouteImport
       parentRoute: typeof AdminErpCustomersRoute
     }
+    '/admin/erp/customers/new': {
+      id: '/admin/erp/customers/new'
+      path: '/new'
+      fullPath: '/admin/erp/customers/new'
+      preLoaderRoute: typeof AdminErpCustomersNewRouteImport
+      parentRoute: typeof AdminErpCustomersRoute
+    }
     '/admin/homepage/hero/': {
       id: '/admin/homepage/hero/'
       path: '/homepage/hero'
@@ -1777,6 +1808,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/erp/customers/$id/'
       preLoaderRoute: typeof AdminErpCustomersIdIndexRouteImport
+      parentRoute: typeof AdminErpCustomersIdRoute
+    }
+    '/admin/erp/customers/$id/edit': {
+      id: '/admin/erp/customers/$id/edit'
+      path: '/edit'
+      fullPath: '/admin/erp/customers/$id/edit'
+      preLoaderRoute: typeof AdminErpCustomersIdEditRouteImport
       parentRoute: typeof AdminErpCustomersIdRoute
     }
     '/admin/homepage/hero/$id/edit': {
@@ -1897,10 +1935,12 @@ const AdminContentPostsRouteWithChildren =
   AdminContentPostsRoute._addFileChildren(AdminContentPostsRouteChildren)
 
 interface AdminErpCustomersIdRouteChildren {
+  AdminErpCustomersIdEditRoute: typeof AdminErpCustomersIdEditRoute
   AdminErpCustomersIdIndexRoute: typeof AdminErpCustomersIdIndexRoute
 }
 
 const AdminErpCustomersIdRouteChildren: AdminErpCustomersIdRouteChildren = {
+  AdminErpCustomersIdEditRoute: AdminErpCustomersIdEditRoute,
   AdminErpCustomersIdIndexRoute: AdminErpCustomersIdIndexRoute,
 }
 
@@ -1909,11 +1949,13 @@ const AdminErpCustomersIdRouteWithChildren =
 
 interface AdminErpCustomersRouteChildren {
   AdminErpCustomersIdRoute: typeof AdminErpCustomersIdRouteWithChildren
+  AdminErpCustomersNewRoute: typeof AdminErpCustomersNewRoute
   AdminErpCustomersIndexRoute: typeof AdminErpCustomersIndexRoute
 }
 
 const AdminErpCustomersRouteChildren: AdminErpCustomersRouteChildren = {
   AdminErpCustomersIdRoute: AdminErpCustomersIdRouteWithChildren,
+  AdminErpCustomersNewRoute: AdminErpCustomersNewRoute,
   AdminErpCustomersIndexRoute: AdminErpCustomersIndexRoute,
 }
 

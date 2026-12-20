@@ -25,9 +25,9 @@ const defaults: Filter = { q: "", row: 0, source: "all", status: "active" };
 const pageSize = 50;
 
 export function CustomerList() {
-  const { scope, restore, getCustomers } = useCustomerApi();
+  const { scope, restore, getCustomers, create } = useCustomerApi();
   return scope ? (
-    <List key={scope} scope={scope} restore={restore} getCustomers={getCustomers} />
+    <List create={create} key={scope} scope={scope} restore={restore} getCustomers={getCustomers} />
   ) : null;
 }
 
@@ -49,11 +49,13 @@ const initialPosition: Position = {
 };
 
 function List({
+  create,
   scope,
   restore,
   getCustomers,
 }: {
   scope: string;
+  create: boolean;
   restore: boolean;
   getCustomers: ReturnType<typeof useCustomerApi>["getCustomers"];
 }) {
@@ -136,7 +138,16 @@ function List({
     filter.q || filter.status !== defaults.status || filter.source !== defaults.source;
   return (
     <section className="erp-panel erp-customers">
-      <PageTitle title="Khách hàng" />
+      <PageTitle
+        title="Khách hàng"
+        actions={
+          create && (
+            <Link className="a-btn a-btn-primary a-btn-md" to="/admin/erp/customers/new">
+              Thêm khách hàng
+            </Link>
+          )
+        }
+      />
       <Card>
         <form
           className="erp-tools"
