@@ -89,6 +89,8 @@ describe("admin modules", () => {
         "erp/sales-orders",
         "erp/receipts",
         "erp/stock",
+        "erp/reports",
+        "erp/reconciliation",
       ],
       [
         "content",

@@ -43,7 +43,7 @@ interface RequestOptions {
 }
 interface WireOptions extends RequestOptions {
   rawBody?: Blob;
-  readBlob?: boolean;
+  readBlob?: boolean | "xlsx";
 }
 interface Grant {
   accessToken: string;
@@ -114,6 +114,14 @@ export function createAdminHttp(options: Options = {}) {
           : { body: JSON.stringify(input.body) }),
     });
     if (response.status === 204) return undefined as T;
+    if (response.ok && input.readBlob === "xlsx") {
+      if (
+        response.headers.get("content-type") !==
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      )
+        throw new AdminHttpError(503, "INVALID_RESPONSE", "Tệp Excel không hợp lệ");
+      return (await response.blob()) as T;
+    }
     if (response.ok && input.readBlob) {
       if (!/^image\/(png|jpeg|webp)$/.test(response.headers.get("content-type") ?? ""))
         throw new AdminHttpError(503, "INVALID_RESPONSE", "Invalid image response");
@@ -309,6 +317,20 @@ export function createAdminHttp(options: Options = {}) {
         signal,
       });
     },
+    previewWorkbook: <T>(year: string, file: File, signal: AbortSignal) =>
+      authorizedRequest<T>("/api/erp/reconciliation/preview?year=" + encodeURIComponent(year), {
+        method: "POST",
+        signal,
+        rawBody: file.slice(
+          0,
+          file.size,
+          /\.xlsm$/i.test(file.name)
+            ? "application/vnd.ms-excel.sheet.macroEnabled.12"
+            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+      }),
+    downloadReport: (query: URLSearchParams, signal: AbortSignal) =>
+      authorizedRequest<Blob>("/api/erp/reports/export?" + query, { signal, readBlob: "xlsx" }),
     requestBlob: (path: string, options: { signal?: AbortSignal } = {}) =>
       authorizedRequest<Blob>(path, { ...options, readBlob: true }),
     async logout(): Promise<void> {

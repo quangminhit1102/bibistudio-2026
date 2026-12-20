@@ -56,6 +56,8 @@ import { Route as AdminErpCustomersRouteImport } from './routes/admin.erp.custom
 import { Route as AdminErpItemsRouteImport } from './routes/admin.erp.items'
 import { Route as AdminErpPricesRouteImport } from './routes/admin.erp.prices'
 import { Route as AdminErpReceiptsRouteImport } from './routes/admin.erp.receipts'
+import { Route as AdminErpReconciliationRouteImport } from './routes/admin.erp.reconciliation'
+import { Route as AdminErpReportsRouteImport } from './routes/admin.erp.reports'
 import { Route as AdminErpSalesOrdersRouteImport } from './routes/admin.erp.sales-orders'
 import { Route as AdminErpStockRouteImport } from './routes/admin.erp.stock'
 import { Route as AdminHomepagePreviewRouteImport } from './routes/admin.homepage.preview'
@@ -348,6 +350,16 @@ const AdminErpPricesRoute = AdminErpPricesRouteImport.update({
 const AdminErpReceiptsRoute = AdminErpReceiptsRouteImport.update({
   id: '/erp/receipts',
   path: '/erp/receipts',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminErpReconciliationRoute = AdminErpReconciliationRouteImport.update({
+  id: '/erp/reconciliation',
+  path: '/erp/reconciliation',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminErpReportsRoute = AdminErpReportsRouteImport.update({
+  id: '/erp/reports',
+  path: '/erp/reports',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminErpSalesOrdersRoute = AdminErpSalesOrdersRouteImport.update({
@@ -654,6 +666,8 @@ export interface FileRoutesByFullPath {
   '/admin/erp/items': typeof AdminErpItemsRoute
   '/admin/erp/prices': typeof AdminErpPricesRoute
   '/admin/erp/receipts': typeof AdminErpReceiptsRoute
+  '/admin/erp/reconciliation': typeof AdminErpReconciliationRoute
+  '/admin/erp/reports': typeof AdminErpReportsRoute
   '/admin/erp/sales-orders': typeof AdminErpSalesOrdersRoute
   '/admin/erp/stock': typeof AdminErpStockRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
@@ -750,6 +764,8 @@ export interface FileRoutesByTo {
   '/admin/erp/items': typeof AdminErpItemsRoute
   '/admin/erp/prices': typeof AdminErpPricesRoute
   '/admin/erp/receipts': typeof AdminErpReceiptsRoute
+  '/admin/erp/reconciliation': typeof AdminErpReconciliationRoute
+  '/admin/erp/reports': typeof AdminErpReportsRoute
   '/admin/erp/sales-orders': typeof AdminErpSalesOrdersRoute
   '/admin/erp/stock': typeof AdminErpStockRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
@@ -849,6 +865,8 @@ export interface FileRoutesById {
   '/admin/erp/items': typeof AdminErpItemsRoute
   '/admin/erp/prices': typeof AdminErpPricesRoute
   '/admin/erp/receipts': typeof AdminErpReceiptsRoute
+  '/admin/erp/reconciliation': typeof AdminErpReconciliationRoute
+  '/admin/erp/reports': typeof AdminErpReportsRoute
   '/admin/erp/sales-orders': typeof AdminErpSalesOrdersRoute
   '/admin/erp/stock': typeof AdminErpStockRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
@@ -950,6 +968,8 @@ export interface FileRouteTypes {
     | '/admin/erp/items'
     | '/admin/erp/prices'
     | '/admin/erp/receipts'
+    | '/admin/erp/reconciliation'
+    | '/admin/erp/reports'
     | '/admin/erp/sales-orders'
     | '/admin/erp/stock'
     | '/admin/homepage/preview'
@@ -1046,6 +1066,8 @@ export interface FileRouteTypes {
     | '/admin/erp/items'
     | '/admin/erp/prices'
     | '/admin/erp/receipts'
+    | '/admin/erp/reconciliation'
+    | '/admin/erp/reports'
     | '/admin/erp/sales-orders'
     | '/admin/erp/stock'
     | '/admin/homepage/preview'
@@ -1144,6 +1166,8 @@ export interface FileRouteTypes {
     | '/admin/erp/items'
     | '/admin/erp/prices'
     | '/admin/erp/receipts'
+    | '/admin/erp/reconciliation'
+    | '/admin/erp/reports'
     | '/admin/erp/sales-orders'
     | '/admin/erp/stock'
     | '/admin/homepage/preview'
@@ -1536,6 +1560,20 @@ declare module '@tanstack/react-router' {
       path: '/erp/receipts'
       fullPath: '/admin/erp/receipts'
       preLoaderRoute: typeof AdminErpReceiptsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/erp/reconciliation': {
+      id: '/admin/erp/reconciliation'
+      path: '/erp/reconciliation'
+      fullPath: '/admin/erp/reconciliation'
+      preLoaderRoute: typeof AdminErpReconciliationRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/erp/reports': {
+      id: '/admin/erp/reports'
+      path: '/erp/reports'
+      fullPath: '/admin/erp/reports'
+      preLoaderRoute: typeof AdminErpReportsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/erp/sales-orders': {
@@ -2102,6 +2140,8 @@ interface AdminRouteChildren {
   AdminErpItemsRoute: typeof AdminErpItemsRoute
   AdminErpPricesRoute: typeof AdminErpPricesRoute
   AdminErpReceiptsRoute: typeof AdminErpReceiptsRoute
+  AdminErpReconciliationRoute: typeof AdminErpReconciliationRoute
+  AdminErpReportsRoute: typeof AdminErpReportsRoute
   AdminErpSalesOrdersRoute: typeof AdminErpSalesOrdersRoute
   AdminErpStockRoute: typeof AdminErpStockRoute
   AdminHomepagePreviewRoute: typeof AdminHomepagePreviewRoute
@@ -2169,6 +2209,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminErpItemsRoute: AdminErpItemsRoute,
   AdminErpPricesRoute: AdminErpPricesRoute,
   AdminErpReceiptsRoute: AdminErpReceiptsRoute,
+  AdminErpReconciliationRoute: AdminErpReconciliationRoute,
+  AdminErpReportsRoute: AdminErpReportsRoute,
   AdminErpSalesOrdersRoute: AdminErpSalesOrdersRoute,
   AdminErpStockRoute: AdminErpStockRoute,
   AdminHomepagePreviewRoute: AdminHomepagePreviewRoute,

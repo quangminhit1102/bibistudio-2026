@@ -1,0 +1,174 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createErpFixture } from "./helpers/erp.mjs";
+import { readWorkbook } from "../dist/erp/import/workbook.js";
+import { makeWorkbook } from "./fixtures/erp-workbooks.mjs";
+
+const path = "/api/erp/reports",
+  query = "?from=2026-01-01&to=2026-12-31",
+  rec = "/api/erp/reconciliation";
+const contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+test("reports-only: current revisions, exact amounts, no repeated C, safe workbook and reauthorization", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const { admin, user, anonymous } = await f.http();
+  await anonymous(path + query, { status: 401 });
+  await user(path + query, { status: 403 });
+  await f.pool.query("INSERT INTO role_permissions VALUES('system-user','reports.view')");
+  assert.equal((await user("/api/erp/availability")).ready, true);
+  await user(rec, { status: 403 });
+  await user(path + query + "&from=bad", { status: 400 });
+  await user(path + "?from=2026-02-29&to=2026-03-01", { status: 400 });
+  const customerId = f.ids.customer,
+    itemId = await f.scalar("SELECT public_id FROM sales_items");
+  await f.pool.query("UPDATE customers SET name='=2+2'");
+  await f.pool.query("UPDATE erp_report_keys SET raw_identity='00123'");
+  const sale = "/api/erp/sales-orders";
+  const [quote] = (await admin(sale + "/quotes", { body: { customerId, itemIds: [itemId] } })).rows;
+  const line = { itemId, qty: "0.5", quote: quote.token };
+  const form = {
+    customerId,
+    customerRevision: 1,
+    day: "2026-01-01",
+    address: "A",
+    notes: "",
+    vat: true,
+    lines: [line, line],
+  };
+  const write = (action, fields) =>
+    admin(sale, { body: { action, ...fields, key: randomUUID(), reason: "Test" } });
+  const pin = await write("create", { form });
+  assert.equal((await user(path + query)).orders.length, 0);
+  const confirmed = await write("confirm", pin);
+  const data = await user(path + query);
+  assert.equal(data.c, "19");
+  assert.equal(data.d, "19");
+  assert.equal(data.qty, "1");
+  assert.equal(data.customers[0].months.length, 12);
+  assert.equal(data.customers[0].months[0], "19");
+  assert.equal(data.products[0].key, "00123");
+  const x = await user(path + "/export" + query + "&revision=" + data.revision, { binary: true });
+  const w = await readWorkbook([x], { extension: ".xlsx", contentType });
+  assert.ok(w.cells.some((c) => c.value === "00123"));
+  assert.ok(w.cells.some((c) => c.value === "=2+2"));
+  assert.ok(w.cells.every((c) => !c.formula));
+  await write("hide", confirmed);
+  assert.equal((await user(path + query)).products.length, 0);
+  await user(path + "/export" + query + "&revision=" + data.revision, { status: 409 });
+  await f.pool.query("DELETE FROM role_permissions WHERE permission_id='reports.view'");
+  await user(path + "/export" + query + "&revision=" + data.revision, { status: 403 });
+  for (const options of [{ erp: false }, { marker: null }]) {
+    const closed = (await f.http(options)).admin;
+    await closed(path + query, { status: 503 });
+    await closed(rec, { status: 503 });
+  }
+});
+test("preview: synthetic history beyond template limits, hidden, two years, no import or approval", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin, user } = await f.http();
+  const upload = (client, rawBody, status = 200, year = 2026) =>
+    client(rec + "/preview?year=" + year, { rawBody, method: "POST", contentType, status });
+  await upload(user, makeWorkbook(), 403);
+  await upload(admin, Buffer.from("bad"), 400);
+  const { xlsx } = await import("../dist/erp/reports/excel.js");
+  const book = (bad = false) =>
+    xlsx({
+      "Khách Hàng": [["KH"]],
+      SP: [["SP"], ["1", "A", "001", "cái", bad ? "" : "1"]],
+      "Nhập Kho": [["NK"]],
+      "Tồn Kho": [["TK"], [], [], ["", "001", "A", "", "2", "1", "1"]],
+      "Lịch Sử Đơn Hàng": [
+        ["LS"],
+        ...Array.from({ length: 32 }, (_, i) => [
+          "2026-01-01T00:00:00",
+          "KH" + i,
+          "15",
+          Array.from({ length: 15 }, (_, j) => "00" + (i * 15 + j) + ",1,1|").join(""),
+          "True",
+        ]),
+        ["2026-01-03T00:00:00", "Ẩn", "100", "Hidden,1,100|", "False"],
+        ["2025-01-01T00:00:00", "Cũ", "7", "007,2,3|", "1"],
+      ],
+    });
+  const data = await upload(admin, book());
+  assert.equal(data.excel.c, "480");
+  assert.equal(data.excel.products.length, 480);
+  assert.equal(data.excel.customers.length, 32);
+  assert.equal(data.excel.qty, "480");
+  assert.equal(data.excel.orders.length, 32);
+  assert.equal(data.stock[0].ending, "1");
+  assert.equal((await upload(admin, book(), 200, 2025)).excel.difference, "1");
+  assert.equal((await upload(admin, book(), 200, 2024)).excel.c, "0");
+  assert.equal((await upload(admin, book(true))).issues[0].cell, "E2");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM import_batches"), "0");
+});
+test("private reconciliation: P1 exception evidence, no staged revenue, deny another owner and tampered receipt", async (t) => {
+  const { source } = await import("./helpers/erp-import-source.mjs");
+  const { stageWorkbook } = await import("../dist/erp/import/staging.js");
+  const { reconcileBatch } = await import("../dist/erp/import/reconcile.js");
+  const f = await createErpFixture(t),
+    input = source({ dual: true });
+  const { batchId } = await stageWorkbook(f, f.actor, input);
+  const receipt = await reconcileBatch(f, f.actor, { batchId, manifest: input.manifest });
+  assert.ok(receipt.ok);
+  const { admin, user } = await f.http();
+  assert.equal((await admin(path + query)).orders.length, 0);
+  const [batch] = (await admin(rec)).rows;
+  assert.equal(batch.hash, receipt.receiptHash);
+  const body = { batchId, hash: batch.hash };
+  const result = await admin(rec + "/verify", { body });
+  assert.equal(result.exceptions.length, 3);
+  assert.equal(result.result.reportOnlyQty, "500");
+  assert.equal(result.result.discrepancy, "1");
+  await f.pool.query("INSERT INTO role_permissions VALUES('system-user','imports.reconcile')");
+  assert.deepEqual((await user(rec)).rows, []);
+  await user(rec + "/verify", { body, status: 403 });
+  await f.pool.query("UPDATE reconciliation_exceptions SET reason='changed'");
+  await admin(rec + "/verify", { body, status: 409 });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_publications"), "0");
+});
+
+test("synthetic baseline shape: 23 × 12, 70 distinct keys, 67 endings and separate C/D", async () => {
+  const { xlsx } = await import("../dist/erp/reports/excel.js");
+  const { preview } = await import("../dist/erp/reports/preview.js");
+  const { summarize } = await import("../dist/erp/reports/current.js");
+  const stock = Array.from({ length: 67 }, (_, i) => ["", "00" + i, "SP" + i, "", "1", "1", "0"]);
+  const lines = Array.from({ length: 1640 }, (_, i) => "K" + (i % 68) + ",1,1|");
+  lines[0] = "K0,70580,1|";
+  lines[1] = "K1,1,903450784|";
+  lines[2] = "Only1,300,2200|";
+  lines[3] = "Only2,200,12000|";
+  const history = Array.from({ length: 151 }, (_, i) => {
+    const tokens = lines.slice(Math.floor((i * 1640) / 151), Math.floor(((i + 1) * 1640) / 151));
+    const d = tokens.reduce((sum, t) => {
+      const [, q, p] = t.slice(0, -1).split(",");
+      return sum + Number(q) * Number(p);
+    }, 0);
+    return [
+      "2026-" + String((i % 12) + 1).padStart(2, "0") + "-01T00:00:00",
+      "KH" + (i % 23),
+      String(d + (i === 0 ? -200000 : i === 1 ? 4000000 : 0)),
+      tokens.join(""),
+      "True",
+    ];
+  });
+  const bytes = xlsx({
+    "Khách Hàng": [["KH"]],
+    SP: [["SP"], ...stock.map(([, code, name]) => ["1", name, code, "cái", "1"])],
+    "Nhập Kho": [["NK"]],
+    "Tồn Kho": [["TK"], [], [], ...stock],
+    "Lịch Sử Đơn Hàng": [["LS"], ...history],
+  });
+  const source = preview(await readWorkbook([bytes], { extension: ".xlsx", contentType }), "2026");
+  assert.deepEqual(source.issues, []);
+  const r = summarize(source.orders);
+  assert.equal(r.customers.length, 23);
+  assert.ok(r.customers.every((c) => c.months.length === 12));
+  assert.equal(r.products.length, 70);
+  assert.equal(source.stock.filter((x) => x.ending === "0").length, 67);
+  assert.equal(r.qty, "72717");
+  assert.equal(r.d, "906583000");
+  assert.equal(r.c, "910383000");
+  assert.equal(r.difference, "3800000");
+});

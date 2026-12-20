@@ -1,0 +1,216 @@
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { ApiError } from "../../http/errors";
+import { formatDecimal, parseDecimal } from "../decimal";
+import { badRead, dateValue, onlyKeys, readScope, staleRead } from "../read/context";
+
+export const units = (value: string, scale = 8) => parseDecimal(value, { precision: 65, scale });
+export const money = (v: bigint) => formatDecimal(v, 8);
+export const quantity = (v: bigint) => formatDecimal(v, 4);
+export type ReportLine = {
+  key: string;
+  name: string;
+  sku: string | null;
+  policy: "mapped" | "only" | "unknown";
+  qty: string;
+  amount: string;
+};
+export type ReportOrder = {
+  code: string;
+  day: string;
+  version: string;
+  origin: string;
+  customer: string;
+  c: string;
+  lines: ReportLine[];
+};
+export function period(input: Record<string, unknown>) {
+  onlyKeys(input, ["from", "to"]);
+  const { from, to } = input;
+  if (
+    typeof from !== "string" ||
+    typeof to !== "string" ||
+    from.length !== 10 ||
+    to.length !== 10 ||
+    from > to ||
+    from < "1001-01-01" ||
+    to > "9998-12-31"
+  )
+    throw badRead();
+  dateValue(from);
+  dateValue(to);
+  if ((Date.parse(to) - Date.parse(from)) / 86400000 >= 366)
+    throw new ApiError(400, "REPORT_RANGE", "Chọn tối đa 366 ngày cho mỗi báo cáo.");
+  return { from, to };
+}
+const empty = () => Array<bigint>(12).fill(0n);
+function bucket(key: string, name: string) {
+  return { key, name, months: empty(), quantities: empty(), amount: 0n, qty: 0n };
+}
+type Product = ReturnType<typeof bucket> & Pick<ReportLine, "sku" | "policy">;
+function finish(row: ReturnType<typeof bucket>) {
+  return {
+    ...row,
+    months: row.months.map(money),
+    quantities: row.quantities.map(quantity),
+    amount: money(row.amount),
+    qty: quantity(row.qty),
+  };
+}
+const byAmount = (a: ReturnType<typeof bucket>, b: ReturnType<typeof bucket>) =>
+  a.amount === b.amount ? a.key.localeCompare(b.key, "vi") : a.amount > b.amount ? -1 : 1;
+
+// One header per current order, not per line. Excel comparison groups by the
+// historical name, whereas the live customer matrix keeps distinct customers.
+export function summarize(source: ReportOrder[], customerIds?: string[]) {
+  const customers = new Map<string, ReturnType<typeof bucket>>(),
+    products = new Map<string, Product>();
+  const monthlyC = empty(),
+    monthlyD = empty(),
+    monthlyQty = empty();
+  let c = 0n,
+    d = 0n,
+    qty = 0n,
+    onlyQty = 0n,
+    onlyAmount = 0n;
+  const orders = source.map((order, index) => {
+    const month = Number(order.day.slice(5, 7)) - 1,
+      value = units(order.c);
+    const id = customerIds?.[index] ?? order.customer.trim();
+    const customer = customers.get(id) ?? bucket(order.customer, order.customer);
+    customers.set(id, customer);
+    customer.months[month] += value;
+    customer.amount += value;
+    monthlyC[month] += value;
+    c += value;
+    let subtotal = 0n;
+    for (const line of order.lines) {
+      const product = products.get(line.key) ?? {
+        ...bucket(line.key, line.name),
+        sku: line.sku,
+        policy: line.policy,
+      };
+      if (product.sku !== line.sku || product.policy !== line.policy) throw staleRead();
+      products.set(line.key, product);
+      const amount = units(line.amount),
+        q = units(line.qty, 4);
+      product.months[month] += amount;
+      product.quantities[month] += q;
+      product.qty += q;
+      product.amount += amount;
+      monthlyD[month] += amount;
+      monthlyQty[month] += q;
+      subtotal += amount;
+      qty += q;
+      if (line.policy === "only") {
+        onlyQty += q;
+        onlyAmount += amount;
+      }
+    }
+    d += subtotal;
+    return { ...order, d: money(subtotal), difference: money(value - subtotal) };
+  });
+  return {
+    c: money(c),
+    d: money(d),
+    difference: money(c - d),
+    qty: quantity(qty),
+    onlyQty: quantity(onlyQty),
+    onlyAmount: money(onlyAmount),
+    monthlyC: monthlyC.map(money),
+    monthlyD: monthlyD.map(money),
+    monthlyQty: monthlyQty.map(quantity),
+    customers: [...customers.values()].sort(byAmount).map(finish),
+    products: [...products.values()]
+      .sort(byAmount)
+      .map((row) => ({ ...finish(row), sku: row.sku, policy: row.policy })),
+    orders,
+  };
+}
+
+export async function currentReport(c: PoolConnection, input: Record<string, unknown>) {
+  const scope = readScope(c, "reports.view"),
+    { from, to } = period(input);
+  const stamp = (day: string, offset: number) =>
+    new Date(Date.parse(day) + (offset * 24 - 7) * 3600000)
+      .toISOString()
+      .slice(0, 23)
+      .replace("T", " ");
+  const bounds = [stamp(from, 0), stamp(to, 1)];
+  const range = "o.status=1 AND o.visible=1 AND o.occurred_at>=? AND o.occurred_at<?";
+  const [headers] = await c.execute<RowDataPacket[]>(
+    `SELECT o.order_id,h.code,h.source,o.revision,o.customer_id,v.customer_snapshot,o.occurred_at,o.customer_subtotal,o.line_subtotal,v.legacy_stored_subtotal
+ FROM erp_order_current o JOIN sales_orders h ON h.id=o.order_id
+ JOIN sales_order_versions v ON v.id=o.current_version_id
+ WHERE ${range} ORDER BY o.occurred_at DESC,o.order_id DESC LIMIT 10001`,
+    bounds,
+  );
+  const tooLarge = () =>
+    new ApiError(
+      413,
+      "REPORT_LIMIT",
+      "Báo cáo vượt 10.000 phiếu hoặc 50.000 dòng. Hãy chia kỳ nhỏ hơn.",
+    );
+  if (headers.length > 10000) throw tooLarge();
+  const [lines] = await c.execute<RowDataPacket[]>(
+    `SELECT o.order_id,k.raw_identity,l.name_snapshot,l.sales_item_id,l.stock_policy,l.qty,l.line_total
+ FROM erp_order_current o JOIN sales_line_versions l ON l.order_version_id=o.current_version_id
+ JOIN erp_report_keys k ON k.id=l.report_key_id WHERE ${range} ORDER BY o.order_id,l.line_no LIMIT 50001`,
+    bounds,
+  );
+  if (lines.length > 50000) throw tooLarge();
+  const grouped = new Map<string, ReportLine[]>(),
+    skuLabels = new Map<string, string>();
+  for (const l of lines) {
+    const group = grouped.get(l.order_id) ?? [];
+    grouped.set(l.order_id, group);
+    if (l.sales_item_id && !skuLabels.has(l.sales_item_id))
+      skuLabels.set(l.sales_item_id, "SKU " + (skuLabels.size + 1));
+    group.push({
+      key: l.raw_identity,
+      name: l.name_snapshot,
+      sku: skuLabels.get(l.sales_item_id) ?? null,
+      policy: Number(l.stock_policy) === 0 ? "mapped" : "only",
+      qty: quantity(units(l.qty, 4)),
+      amount: money(units(l.line_total)),
+    });
+  }
+  const orders = headers.map((h) => {
+    const snap =
+      typeof h.customer_snapshot === "string"
+        ? JSON.parse(h.customer_snapshot)
+        : h.customer_snapshot;
+    const lines = grouped.get(h.order_id);
+    if (
+      !lines?.length ||
+      lines.reduce((v, l) => v + units(l.amount), 0n) !== units(h.line_subtotal)
+    )
+      throw staleRead();
+    return {
+      code: h.code,
+      day: new Date(Date.parse(h.occurred_at.replace(" ", "T") + "Z") + 7 * 3600000)
+        .toISOString()
+        .slice(0, 10),
+      version: String(h.revision),
+      origin:
+        Number(h.source) === 0
+          ? "ERP"
+          : h.legacy_stored_subtotal !== null
+            ? "Excel"
+            : "Excel → ERP",
+      customer: snap?.name ?? snap?.value ?? "Chưa xác định",
+      c: money(units(h.customer_subtotal)),
+      lines,
+    };
+  });
+  return {
+    from,
+    to,
+    basis: { customer: "legacy_customer_C", product: "product_D", versions: "current_versions" },
+    revision: scope.revision,
+    timezone: "Asia/Ho_Chi_Minh",
+    ...summarize(
+      orders,
+      headers.map((h) => h.customer_id),
+    ),
+  };
+}
