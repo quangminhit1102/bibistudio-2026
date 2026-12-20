@@ -85,6 +85,8 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
       { path: "/admin/erp/items" },
       { path: "/admin/erp/prices" },
       { path: "/admin/erp/sales-orders" },
+      { path: "/admin/erp/receipts" },
+      { path: "/admin/erp/stock" },
     ],
   });
   for (const id of ["accounts", "audit", "settings", "content", "products", "sales", "customers"])
@@ -117,7 +119,9 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
     "../../src/routes/admin.erp.customers.tsx",
     "../../src/routes/admin.erp.items.tsx",
     "../../src/routes/admin.erp.prices.tsx",
+    "../../src/routes/admin.erp.receipts.tsx",
     "../../src/routes/admin.erp.sales-orders.tsx",
+    "../../src/routes/admin.erp.stock.tsx",
   ]);
 });
 

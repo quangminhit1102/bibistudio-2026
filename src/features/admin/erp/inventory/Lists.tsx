@@ -1,0 +1,351 @@
+import { useState, type ReactNode } from "react";
+import { Button } from "../../shared/ui/primitives";
+import { day, num } from "../sales/model";
+import {
+  band,
+  states,
+  identity,
+  useInventory,
+  useRead,
+  endpoint,
+  errorText,
+  thresholds,
+  type Page,
+  type Filter,
+  type Sku,
+  type Pin,
+  type Kind,
+  type Movement,
+  type Slip,
+  type Summary,
+} from "./model";
+
+export function Failure({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <div role="alert">
+      {errorText(error)} <Button onClick={retry}>Thử lại</Button>
+    </div>
+  );
+}
+export function Results<T>({
+  path,
+  offset,
+  change,
+  render,
+}: {
+  path: string;
+  offset: number;
+  change: (n: number) => void;
+  render: (rows: T[]) => ReactNode;
+}) {
+  const query = useRead<Page<T>>(path);
+  if (query.isPending) return <p role="status">Đang tải…</p>;
+  if (query.isError) return <Failure error={query.error} retry={() => query.refetch()} />;
+  const { rows, more } = query.data;
+  return (
+    <>
+      {rows.length ? render(rows) : <p role="status">Không có kết quả phù hợp.</p>}
+      {(offset > 0 || more) && (
+        <div className="erp-tools">
+          <Button disabled={!offset} onClick={() => change(offset - 25)}>
+            Trang trước
+          </Button>
+          <span>Trang {offset / 25 + 1}</span>
+          <Button disabled={!more} onClick={() => change(offset + 25)}>
+            Trang sau
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+type ListProps = { filter: Filter; set: (f: Filter) => void; open: (p: Pin) => void };
+export function Search({
+  filter,
+  set,
+  kind,
+}: {
+  filter: Filter;
+  set: (f: Filter) => void;
+  kind?: "receipt" | "adjustment";
+}) {
+  return (
+    <div className="erp-tools">
+      <label>
+        {kind ? "Tìm phiếu" : "Tìm sản phẩm"}
+        <input
+          type="search"
+          maxLength={191}
+          placeholder={kind ? "Mã phiếu, ghi chú, lý do" : "Tên, mã vạch, mã gốc"}
+          value={filter.q}
+          onChange={(e) => set({ ...filter, q: e.target.value, offset: 0 })}
+        />
+      </label>
+      {kind && (
+        <label>
+          Trạng thái
+          <select
+            value={filter.status ?? ""}
+            onChange={(e) => set({ ...filter, status: e.target.value, offset: 0 })}
+          >
+            <option value="">Tất cả</option>
+            {Object.entries(states).map(
+              ([key, label]) =>
+                (kind === "receipt" || key !== "draft") && (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ),
+            )}
+          </select>
+        </label>
+      )}
+      {(filter.q || filter.status) && (
+        <Button onClick={() => set({ q: "", offset: 0 })}>Xóa bộ lọc</Button>
+      )}
+    </div>
+  );
+}
+function params(f: Filter) {
+  return new URLSearchParams({
+    q: f.q,
+    offset: String(f.offset),
+    ...(f.status ? { status: f.status } : {}),
+  });
+}
+export function Documents({
+  filter,
+  set,
+  open,
+  kind,
+  history,
+}: { kind: Kind; history?: string } & ListProps) {
+  const path = endpoint(kind) + (history ? "/" + history + "/versions" : "") + "?" + params(filter);
+  return (
+    <div className="stock-card">
+      {history ? <h2>Lịch sử phiên bản</h2> : <Search filter={filter} set={set} kind={kind} />}
+      <Results<Summary>
+        path={path}
+        offset={filter.offset}
+        change={(offset) => set({ ...filter, offset })}
+        render={(rows) =>
+          rows.map((r) => (
+            <div className="stock-row" key={r.id + ":" + r.revision}>
+              <div>
+                <strong>{r.code}</strong>
+                <small>
+                  {day(r.day)} · Lần {r.revision}
+                  {r.imported ? " · Excel" : ""}
+                </small>
+              </div>
+              <div>
+                {states[r.status]}
+                {r.nonPosting ? " · Không ghi kho" : ""}
+                <small>
+                  {r.actor} · {r.reason}
+                </small>
+                {history && <small>{dateTime(r.posted)}</small>}
+              </div>
+              <Button
+                onClick={() =>
+                  open({ id: r.id, kind, ...(history ? { revision: r.revision } : {}) })
+                }
+              >
+                {history ? "Xem lần " + r.revision : "Xem phiếu"}
+              </Button>
+            </div>
+          ))
+        }
+      />
+    </div>
+  );
+}
+const labels = { empty: "Hết", low: "Sắp hết", medium: "Vừa", high: "Nhiều" };
+export function Balance({ value }: { value: string }) {
+  const level = band(value);
+  return (
+    <span className={"stock-band " + level}>
+      <b>{num(value)}</b> {value.startsWith("-") ? "Âm" : labels[level]}
+    </span>
+  );
+}
+export function Inventory({
+  filter,
+  set,
+  ledger,
+  adjust,
+}: Omit<ListProps, "open"> & { ledger: (s: Sku) => void; adjust: (s: Sku) => void }) {
+  const { can } = useInventory();
+  return (
+    <div className="stock-card">
+      <Search filter={filter} set={set} />
+      <small>
+        Nhập − Bán + Điều chỉnh = Tồn ERP. Không tính mã chỉ báo cáo. Hết ≤ 0 · Sắp hết ≤{" "}
+        {num(String(thresholds[0]))} · Vừa ≤ {num(String(thresholds[1]))} · Nhiều trên mức này.
+      </small>
+      <Results<Sku>
+        path={"/stock?" + params(filter)}
+        offset={filter.offset}
+        change={(offset) => set({ ...filter, offset })}
+        render={(rows) =>
+          rows.map((s) => (
+            <div className="stock-row" key={s.id}>
+              <div>
+                <strong>{identity(s)}</strong> {s.unit}
+                <small>
+                  {s.code} {!s.active ? "Ngừng dùng" : ""}
+                </small>
+                {!!s.aliases.length && <small>Mã gốc: {s.aliases.join(", ")}</small>}
+              </div>
+              <div>
+                <Balance value={s.onHand} />
+                <small>
+                  Nhập {num(s.received)} · Bán {num(s.sold)} · Điều chỉnh {num(s.adjusted)}
+                </small>
+              </div>
+              <div className="erp-tools">
+                <Button onClick={() => ledger(s)}>Sổ kho</Button>
+                {s.active && can("adjust") && <Button onClick={() => adjust(s)}>Điều chỉnh</Button>}
+              </div>
+            </div>
+          ))
+        }
+      />
+    </div>
+  );
+}
+function dateTime(v: string) {
+  return day(v.slice(0, 10)) + " " + v.slice(11);
+}
+export function Ledger({ sku, open }: { sku: Sku; open: ListProps["open"] }) {
+  const [offset, set] = useState(0);
+  return (
+    <div className="stock-card">
+      <h2>{identity(sku)}</h2>
+      <small>
+        Theo thứ tự ghi sổ · Giờ Việt Nam · Dữ liệu Excel chỉ đối soát tồn cuối, không xác nhận tồn
+        quá khứ.
+      </small>
+      <Results<Movement>
+        path={`/stock-movements?itemId=${sku.id}&offset=${offset}`}
+        offset={offset}
+        change={set}
+        render={(rows) =>
+          rows.map((r) => (
+            <div key={r.id} className="stock-row">
+              <div>
+                <strong>
+                  {{ receipt: "Nhập", adjustment: "Điều chỉnh", sale: "Bán" }[r.kind]} · {r.code}
+                </strong>
+                <small>Ghi sổ {dateTime(r.posted)}</small>
+                <small>Ngày nghiệp vụ {day(r.occurred.slice(0, 10))}</small>
+              </div>
+              <div>
+                {num(r.before)} → <strong>{num(r.after)}</strong> (
+                {r.delta.startsWith("-") ? "" : "+"}
+                {num(r.delta)})
+                <small>
+                  {r.reason} · {r.actor}
+                </small>
+              </div>
+              {r.kind !== "sale" && (
+                <Button
+                  onClick={() => {
+                    if (r.kind !== "sale") open({ kind: r.kind, id: r.documentId });
+                  }}
+                >
+                  Xem phiếu
+                </Button>
+              )}
+            </div>
+          ))
+        }
+      />
+    </div>
+  );
+}
+export function Detail({
+  pin,
+  open,
+  start,
+}: {
+  pin: Pin;
+  open: ListProps["open"];
+  start: (s: Slip, action: "edit" | "confirm" | "void" | "reverse") => void;
+}) {
+  const { can } = useInventory();
+  const [history, set] = useState<Filter>();
+  const q = useRead<Slip>(
+    endpoint(pin.kind) + "/" + pin.id + (pin.revision ? "?revision=" + pin.revision : ""),
+  );
+  if (q.isPending) return <p role="status">Đang tải…</p>;
+  if (q.isError) return <Failure error={q.error} retry={() => q.refetch()} />;
+  const d = q.data,
+    receipt = d.kind === "receipt";
+  return (
+    <>
+      <div className="stock-card">
+        <div className="erp-tools">
+          <h2>{d.code}</h2>
+          <b>
+            {states[d.status]} · Lần {d.revision}
+          </b>
+        </div>
+        <p>
+          {day(d.day)} · {d.actor} · {d.reason}
+        </p>
+        {d.notes && <p>{d.notes}</p>}
+        {d.imported && <p>Chứng từ Excel · Chỉ đối soát tồn cuối.</p>}
+        {d.lines.map((l, i) => (
+          <div className="stock-row" key={i}>
+            <strong>
+              {i + 1}. {identity(l)}
+            </strong>
+            <span>
+              {!receipt && d.direction === -1 ? "−" : ""}
+              {num(l.qty)} {l.unit}
+            </span>
+            {l.rawKey && <small>Mã gốc: {l.rawKey}</small>}
+            {l.nonPosting && <strong>Chỉ làm bằng chứng · Không ghi kho</strong>}
+          </div>
+        ))}
+        <div className="erp-tools">
+          {pin.revision ? (
+            <Button onClick={() => open({ id: d.id, kind: d.kind })}>Về bản hiện tại</Button>
+          ) : (
+            <>
+              {receipt && d.status === "draft" && (
+                <>
+                  {!d.imported && can("update_receipt") && (
+                    <Button onClick={() => start(d, "edit")}>Sửa nháp</Button>
+                  )}
+                  {can("confirm") && (
+                    <Button variant="primary" onClick={() => start(d, "confirm")}>
+                      Xác nhận nhập
+                    </Button>
+                  )}
+                </>
+              )}
+              {d.status !== "void" && can("void") && (receipt || can("adjust")) && (
+                <Button
+                  variant="destructive"
+                  onClick={() => start(d, receipt ? "void" : "reverse")}
+                >
+                  {receipt ? "Hủy phiếu" : "Đảo điều chỉnh"}
+                </Button>
+              )}
+            </>
+          )}
+          {can("history") && (
+            <Button onClick={() => set(history ? undefined : { q: "", offset: 0 })}>
+              {history ? "Đóng lịch sử" : "Lịch sử"}
+            </Button>
+          )}
+        </div>
+      </div>
+      {history && (
+        <Documents history={pin.id} kind={pin.kind} filter={history} set={set} open={open} />
+      )}
+    </>
+  );
+}

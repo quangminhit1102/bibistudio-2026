@@ -22,6 +22,7 @@ export default defineSite({
   },
   fonts: [],
   admin: {
+    stockThresholds: [20, 100],
     title: "Northwind Admin",
     // Every module is on so the whole admin test suite runs against this site.
     modules: [
