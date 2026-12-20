@@ -239,6 +239,7 @@ test("stock comparison labels missing sides and ambiguous keys without fabricati
     erp: report,
     differences: [],
     canStock: true,
+    stockAvailable: true,
     stock: [
       { row: null, name: "Q", erp: "17", ending: null, status: "missing_excel" },
       { row: 4, name: "X", erp: null, ending: "0", status: "missing_erp" },

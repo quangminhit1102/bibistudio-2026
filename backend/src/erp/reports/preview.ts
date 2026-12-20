@@ -122,6 +122,7 @@ export function preview(workbook: Workbook, year: string) {
     hash: workbook.sha256,
     issues: issues.slice(0, 500) as ImportIssue[],
     orders,
+    stockAvailable: grid.has(tk),
     stock,
   };
 }
@@ -185,7 +186,8 @@ export async function comparison(c: PoolConnection, data: ReturnType<typeof prev
     erp: { c: erp.c, d: erp.d, qty: erp.qty, difference: erp.difference },
     differences: compare(excel, erp),
     canStock,
-    stock: canStock ? await compareStock(c, stock, scope.generation) : [],
+    stockAvailable: data.stockAvailable,
+    stock: canStock && data.stockAvailable ? await compareStock(c, stock, scope.generation) : [],
   };
 }
 

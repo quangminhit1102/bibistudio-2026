@@ -33,6 +33,7 @@ type Preview = {
   erp: Summary;
   differences: (Pair & { key: string; field: string })[];
   canStock: boolean;
+  stockAvailable: boolean;
   stock: {
     row: number | null;
     status: keyof typeof stockLabel;
@@ -247,6 +248,8 @@ function ComparisonView({ data: x }: { data: Preview }) {
       </p>
       {!x.canStock ? (
         <p>Cần quyền xem kho để đối chiếu.</p>
+      ) : !x.stockAvailable ? (
+        <p role="alert">Không thể đối chiếu tồn cuối. Trang tính “Tồn Kho” bị thiếu hoặc trống.</p>
       ) : (
         <>
           <label className="erp-tools">

@@ -201,7 +201,9 @@ test("preview reconciles every ERP and Excel SKU including untouched, missing an
       "Khách Hàng": [["KH"]],
       SP: [["SP"], ["1", "P", "001", "cái", "1"]],
       "Nhập Kho": [["NK"]],
-      "Tồn Kho": [["TK"], [], [], ...names.map((n) => ["", "", n, "", "0", "0", "0"])],
+      ...(names && {
+        "Tồn Kho": [["TK"], [], [], ...names.map((n) => ["", "", n, "", "0", "0", "0"])],
+      }),
       "Lịch Sử Đơn Hàng": [["LS"], ["2026-01-01T00:00:00", "A", "19", "fixture-sku,1,19|", "True"]],
     });
   const upload = (names, client = admin, status = 200) =>
@@ -255,6 +257,10 @@ test("preview reconciles every ERP and Excel SKU including untouched, missing an
     assert.ok(rows(name).every((r) => r.status === status && r.difference === null));
   assert.deepEqual(data.differences, []);
   assert.equal((await upload([])).stock.length, 5);
+  const missing = await upload(null);
+  assert.equal(missing.stockAvailable, false);
+  assert.deepEqual(missing.stock, []);
+  assert.deepEqual(missing.issues, []);
   await f.pool.query(
     "INSERT INTO role_permissions VALUES('system-user','imports.preview'),('system-user','imports.reconcile'),('system-user','reports.view')",
   );
