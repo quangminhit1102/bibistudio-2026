@@ -983,8 +983,7 @@ test.each([true, false])(
   },
 );
 
-async function deleteDuringHistory() {
-  const fixture = setup("inactive", ["delete", "history"]);
+async function deleteDuringHistory(fixture = setup("inactive", ["delete", "history"])) {
   const { request } = fixture;
   const tab = await screen.findByRole("tab", { name: "Thay đổi" });
   const history = Promise.withResolvers<never>();
@@ -1280,5 +1279,109 @@ test.each(["404", "invalid", "lost", "navigation", "session", "403", "401"])(
     expect(screen.queryByText(/Đã xóa 001/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
     expect(writes()).toHaveLength(1);
+  },
+);
+
+async function fromInactiveList(focusOther = false) {
+  const fixture = setup("inactive", ["delete", "history"], true);
+  const { request, customer, router } = fixture;
+  await screen.findByText("Chưa có khách hàng");
+  const other = { ...customer, id: otherId, code: "002", name: "Other" };
+  const page = { customers: [other, customer], moreCustomers: true };
+  const original = request.getMockImplementation()!;
+  const listReads = () => request.mock.calls.filter(([p]) => p.startsWith(base + "?"));
+  request.mockImplementation((path, opts) =>
+    path.startsWith(base + "?") ? Promise.resolve(page) : original(path, opts),
+  );
+  fireEvent.click(button("Bộ lọc"));
+  fireEvent.change(screen.getByLabelText("Từ khóa"), { target: { value: "search-term" } });
+  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Tiếp theo" }));
+  await screen.findByText(/Trang 2/);
+  const region = await screen.findByRole("region", { name: "Danh sách khách hàng" });
+  region.scrollTop = 175;
+  region.scrollLeft = 12;
+  if (focusOther) {
+    screen.getByRole("row", { name: /Other/ }).focus();
+    await act(() => router.navigate({ to: "/admin/erp/customers/$id", params: { id } }));
+  } else fireEvent.click(screen.getByRole("link", { name: "001" }));
+  await screen.findByRole("tab", { name: "Thay đổi" });
+  const position = () =>
+    router.options.context.queryClient.getQueriesData({
+      predicate: (q) => q.queryKey.at(-1) === "position",
+    })[0]?.[1];
+  expect(position()).toMatchObject({
+    focused: focusOther ? otherId : id,
+    top: 175,
+    left: 12,
+    expanded: true,
+  });
+  page.customers = [other];
+  return { fixture, position, listReads };
+}
+
+test.each(["normal", "missing", "other focus"])(
+  "delete restores inactive list navigation: %s",
+  async (mode) => {
+    const { fixture, position, listReads } = await fromInactiveList(mode === "other focus");
+    const { history, succeed, writes, router } = await deleteDuringHistory(fixture);
+    if (mode !== "normal") {
+      await act(async () => history.reject(missingCustomer()));
+      await screen.findByText("Không tìm thấy khách");
+      expect(JSON.stringify(router.options.context.queryClient.getQueriesData({}))).not.toMatch(
+        /Nhà sách thử|Kiểm tra/,
+      );
+    }
+    if (mode === "missing") expect(position()).not.toHaveProperty("focused", id);
+    if (mode === "other focus") expect(position()).toMatchObject({ focused: otherId });
+    const before = listReads().length;
+    await act(async () => succeed());
+    const row = await screen.findByRole("row", { name: /Other/ });
+    expect(listReads()).toHaveLength(before + 1);
+    const params = new URL(listReads().at(-1)![0], "https://example.test").searchParams;
+    expect(Object.fromEntries(params)).toMatchObject({
+      status: "inactive",
+      source: "erp_native",
+      q: "search-term",
+      row: "50",
+    });
+    expect(screen.getByLabelText("Từ khóa")).toHaveValue("search-term");
+    expect(button("Bộ lọc")).toHaveAttribute("aria-expanded", "true");
+    const region = screen.getByRole("region", { name: "Danh sách khách hàng" });
+    expect(region.scrollTop).toBe(175);
+    expect(region.scrollLeft).toBe(12);
+    if (mode === "other focus") expect(row).toHaveFocus();
+    else if (mode === "missing") expect(position()).not.toHaveProperty("focused", id);
+    expect(writes()).toHaveLength(1);
+  },
+);
+
+test.each([401, 403, "logout"] as const)(
+  "inactive list navigation purged on %s",
+  async (reason) => {
+    const { fixture, position } = await fromInactiveList();
+    const { router, admin, request } = fixture;
+    if (reason === "logout") {
+      await act(() => admin().logout());
+      expect(position()).toBeUndefined();
+      await act(() => admin().login({ username: "next", password: "" }));
+      await act(() => router.navigate({ to: list }));
+      await screen.findByRole("heading", { name: "Khách hàng" });
+      expect(screen.getByLabelText("Từ khóa")).toHaveValue("");
+      expect(screen.getByLabelText("Trạng thái")).toHaveValue("active");
+    } else {
+      request.mockRejectedValueOnce(new AdminHttpError(reason, "DENIED", "Denied"));
+      await act(() =>
+        router.options.context.queryClient.invalidateQueries({
+          queryKey: ["bibi-admin", "erp", "customers"],
+        }),
+      );
+      await screen.findByText(reason === 403 ? "Không có quyền" : "Đăng nhập lại");
+      expect(position()).toBeUndefined();
+    }
+    expect(JSON.stringify(router.options.context.queryClient.getQueriesData({}))).not.toContain(
+      "search-term",
+    );
   },
 );

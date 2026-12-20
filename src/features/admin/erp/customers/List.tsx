@@ -21,6 +21,7 @@ import {
   useCustomerApi,
   useCustomerActions,
   type Filter,
+  type Position,
   type Summary,
 } from "./api";
 import { CustomerActions, CustomerConfirmation } from "./Actions";
@@ -34,15 +35,6 @@ export function CustomerList() {
   if (api.denial) return <ErrorState error={api.denial} />;
   return api.scope ? <List key={api.scope} scope={api.scope} api={api} /> : null;
 }
-
-type Position = {
-  filter: Filter;
-  expanded: boolean;
-  focused?: string;
-  top: number;
-  left: number;
-  windowY: number;
-};
 
 const initialPosition: Position = {
   filter: defaults,

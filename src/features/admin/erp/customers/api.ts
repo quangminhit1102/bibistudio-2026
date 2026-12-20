@@ -29,6 +29,15 @@ export type Filter = {
   status: Summary["state"] | "all" | "hidden";
 };
 
+export type Position = {
+  filter: Filter;
+  expanded: boolean;
+  focused?: string;
+  top: number;
+  left: number;
+  windowY: number;
+};
+
 export const states = {
   active: ["Đang hoạt động", "success"],
   inactive: ["Đã ngừng", "warning"],
@@ -199,6 +208,11 @@ export function missingCustomer(error: Error) {
 
 function purge(client: QueryClient, scope: string, id?: string, inactiveOnly = false) {
   const queryKey = customerKeys(scope);
+  // A missing customer invalidates row focus, not the session's list navigation.
+  if (id)
+    client.setQueryData<Position>([...queryKey, "position"], (position) =>
+      position?.focused?.toLowerCase() === id ? { ...position, focused: undefined } : undefined,
+    );
   client.removeQueries({
     queryKey,
     predicate: (query) => {
@@ -209,7 +223,7 @@ function purge(client: QueryClient, scope: string, id?: string, inactiveOnly = f
       if (kind === "lifecycle")
         return (query.state.data as Recovery | undefined)?.command.intent.id.toLowerCase() === id;
       // The active list drops just the missing row, keeping other rows usable.
-      if (kind === "list" || kind === "position") return !query.getObserversCount();
+      if (kind === "list") return !query.getObserversCount();
       return kind === "denial";
     },
   });
