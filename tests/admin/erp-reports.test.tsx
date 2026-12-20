@@ -1,0 +1,230 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { render, cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Reports } from "@/features/admin/erp/reports/reports";
+import { Reconciliation } from "@/features/admin/erp/reports/reconciliation";
+import { AdminHttpError } from "@/lib/admin-http";
+const request = vi.fn(),
+  previewWorkbook = vi.fn(),
+  permissions = ["reports.view"];
+const session = { kind: "http", userId: "staff", principal: { permissions } };
+vi.mock("@/features/admin/services/context", () => ({
+  useAdmin: () => ({ session, http: { request, previewWorkbook } }),
+}));
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  permissions.splice(1);
+});
+const months = Array(12).fill("0");
+const report = {
+  from: "2026-01-01",
+  to: "2026-12-31",
+  c: "7",
+  d: "6",
+  qty: "2",
+  difference: "1",
+  revision: "20",
+  onlyQty: "2",
+  onlyAmount: "6",
+  monthlyC: months,
+  monthlyD: months,
+  monthlyQty: months,
+  customers: [{ name: "Lan", amount: "7", months }],
+  products: [
+    {
+      name: "Sổ",
+      key: "00123",
+      amount: "6",
+      qty: "2",
+      months,
+      quantities: months,
+      policy: "only",
+      sku: null,
+    },
+  ],
+  orders: [
+    {
+      code: "Đơn 1",
+      day: "2026-02-01",
+      customer: "Lan",
+      version: "1",
+      origin: "Excel",
+      c: "7",
+      d: "6",
+      difference: "1",
+      lines: [{ name: "Sổ", key: "00123", amount: "6", qty: "2", policy: "only" }],
+    },
+  ],
+};
+test("reports load from server, retry and drill down by raw key without local data", async () => {
+  const user = userEvent.setup();
+  request.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(report);
+  render(<Reports />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("kết nối");
+  await user.click(screen.getByRole("button", { name: "Thử lại" }));
+  await user.click(await screen.findByRole("button", { name: "Sản phẩm" }));
+  expect(screen.getByText("00123")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Chênh lệch" }));
+  await user.click(screen.getByRole("button", { name: "Đơn 1" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("00123");
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+test("receipt denial and source errors are actionable, never offer approval", async () => {
+  const user = userEvent.setup();
+  permissions.push("imports.reconcile", "imports.preview");
+  request
+    .mockResolvedValueOnce({
+      revision: "2",
+      rows: [
+        {
+          batchId: "private-id",
+          state: 1,
+          file: "abc",
+          date: "2026",
+          hash: "hash",
+          revision: "1",
+          source: "v1",
+          mapping: "m1",
+        },
+      ],
+    })
+    .mockRejectedValueOnce(new AdminHttpError(409, "RECONCILIATION_STALE", "Đối soát đã thay đổi"));
+  render(<Reconciliation />);
+  await user.click(await screen.findByRole("button", { name: "Xác minh" }));
+  expect(await screen.findByText(/Đối soát đã thay đổi/)).toBeVisible();
+  expect(document.body).not.toHaveTextContent("private-id");
+  previewWorkbook.mockResolvedValue({
+    issues: [{ sheet: "SP", cell: "E4", message: "Giá mặc định phải dương" }],
+  });
+  await user.upload(
+    screen.getByLabelText("Tệp Excel"),
+    new File(["test"], "test.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "So sánh" }));
+  expect(await screen.findByText("SP!E4")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /duyệt|công bố/i })).toBeNull();
+});
+test("no import grant, no request", () => {
+  render(<Reconciliation />);
+  expect(request).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toBeVisible();
+});
+
+test("strict effects restart safely; empty year and changed period don't retain stale rows", async () => {
+  const { StrictMode } = await import("react");
+  const user = userEvent.setup();
+  request.mockResolvedValue({
+    ...report,
+    orders: [],
+    c: "0",
+    d: "0",
+    qty: "0",
+    difference: "0",
+    onlyQty: "0",
+  });
+  render(
+    <StrictMode>
+      <Reports />
+    </StrictMode>,
+  );
+  expect(await screen.findByText(/Chưa có phiếu/)).toBeVisible();
+  const year = screen.getByLabelText("Năm");
+  await user.clear(year);
+  await user.type(year, "2024");
+  await user.click(screen.getByRole("button", { name: "Xem báo cáo" }));
+  expect(request.mock.lastCall?.[0]).toBe("/api/erp/reports?from=2024-01-01&to=2024-12-31");
+});
+
+test("verified historical receipt stays separate from live values", async () => {
+  const user = userEvent.setup();
+  permissions.push("imports.reconcile");
+  request
+    .mockResolvedValueOnce({
+      revision: "10",
+      rows: [
+        {
+          batchId: "private-id",
+          state: 2,
+          file: "abcdef",
+          date: "2026",
+          hash: "hash",
+          revision: "1",
+          publication: "8",
+          source: "v1",
+          mapping: "m1",
+        },
+      ],
+    })
+    .mockResolvedValueOnce({
+      live: false,
+      revision: "10",
+      published: "8",
+      year: "2026",
+      exceptions: [{ sheet: "LS", row: 25, kind: 1, key: "0012", qty: "2", actual: "6" }],
+      result: {
+        ok: true,
+        customerSubtotal: "7",
+        productSubtotal: "6",
+        discrepancy: "1",
+        revenueQty: "2",
+        stockSoldQty: "0",
+        reportOnlyQty: "2",
+        reportOnlyAmount: "6",
+        comparisons: {
+          customerMonths: [],
+          products: [],
+          stock: [{ key: "SP!B8:ending", expected: "0", actual: "0", source: "0" }],
+        },
+      },
+    });
+  render(<Reconciliation />);
+  expect(screen.queryByLabelText("Tệp Excel")).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Xác minh" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("không xác nhận số liệu hiện tại");
+  expect(dialog).toHaveTextContent("Công bố ở phiên 8");
+  expect(dialog).toHaveTextContent("LS!25");
+  expect(dialog).toHaveTextContent("0012");
+  expect(dialog).toHaveTextContent("SP!B8 · Tồn cuối");
+  await user.click(screen.getByRole("checkbox", { name: "Chỉ xem dòng chưa khớp" }));
+  expect(dialog).not.toHaveTextContent("SP!B8 · Tồn cuối");
+});
+
+test("authenticated preview posts raw workbook instead of JSON; export rejects other content", async () => {
+  const { createAdminHttp } = await import("@/lib/admin-http");
+  const { json, grant, immediateLock } = await import("./helpers/http-client");
+  const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  let valid = false;
+  const client = createAdminHttp({
+    origin: "http://localhost",
+    refreshLock: immediateLock,
+    fetch: async (input, init) => {
+      if (String(input).endsWith("/login")) return json(grant("first"));
+      expect(init?.headers).toMatchObject({ Authorization: "Bearer first", "X-Bibi-Request": "1" });
+      if (String(input).endsWith("preview?year=2026")) {
+        expect(init?.method).toBe("POST");
+        expect(init?.body).toBeInstanceOf(Blob);
+        expect(init?.headers).toMatchObject({ "Content-Type": mime });
+        return json({ issues: [] });
+      }
+      return new Response(new Uint8Array([1]), {
+        headers: { "Content-Type": valid ? mime : "text/html" },
+      });
+    },
+  });
+  await client.login({ username: "user", password: "test" });
+  const signal = new AbortController().signal;
+  expect(await client.previewWorkbook("2026", new File(["test"], "a.xlsx"), signal)).toEqual({
+    issues: [],
+  });
+  const query = new URLSearchParams({ revision: "2" });
+  await expect(client.downloadReport(query, signal)).rejects.toMatchObject({
+    code: "INVALID_RESPONSE",
+  });
+  valid = true;
+  expect((await client.downloadReport(query, signal)).type).toBe(mime);
+});

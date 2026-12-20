@@ -90,6 +90,8 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
         {
           body,
           rawBody,
+          contentType = "application/json",
+          binary = false,
           method = body ? "POST" : "GET",
           status = 200,
           origin = f.config.allowedOrigins[0],
@@ -99,7 +101,7 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
           method,
           headers: {
             Origin: origin,
-            "Content-Type": "application/json",
+            "Content-Type": contentType,
             "X-Bibi-Request": "1",
             ...(token && { Authorization: "Bearer " + token }),
           },
@@ -107,6 +109,14 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
         });
         if (path.startsWith("/api/erp/customers"))
           assert.match(response.headers.get("cache-control"), /private, no-store/);
+        if (binary && response.ok) {
+          assert.equal(response.status, status);
+          assert.equal(
+            response.headers.get("content-type"),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          );
+          return Buffer.from(await response.arrayBuffer());
+        }
         const data = await response.json();
         if (status === null) return { status: response.status, data };
         assert.equal(

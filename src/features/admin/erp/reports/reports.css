@@ -1,0 +1,191 @@
+.rp {
+  --rp-0: #0b9987;
+  --rp-1: #5581ce;
+  --rp-2: #c97a29;
+  --rp-3: #9770cc;
+  --rp-4: #ca5875;
+  font-variant-numeric: tabular-nums;
+}
+.rp h2,
+.rp h3 {
+  font-weight: 650;
+}
+.rp h2 {
+  font-size: 18px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-right: auto;
+}
+.rp h3 {
+  margin-right: auto;
+}
+.rp-box,
+.rp-stats > div {
+  background: var(--a-surface);
+  border: 1px solid var(--a-border);
+  border-radius: 16px;
+  padding: clamp(12px, 2vw, 22px);
+  min-width: 0;
+}
+.rp section,
+.rp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.rp label {
+  display: grid;
+  gap: 5px;
+  font-weight: 550;
+  font-size: 13px;
+  max-width: 100%;
+  min-width: 0;
+  justify-self: start;
+}
+.rp label > * {
+  min-width: 0;
+  font-weight: 400;
+}
+.rp form {
+  align-items: end;
+}
+.rp-stats,
+.rp-charts,
+.rp-pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rp-stats dt {
+  font-size: 13px;
+  color: var(--a-muted);
+}
+.rp-stats dd {
+  font-size: clamp(16px, 1.65vw, 24px);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+}
+.rp-stats > div:first-child {
+  border-top: 3px solid var(--rp-0);
+}
+.rp-stats > div:nth-child(2) {
+  border-top: 3px solid var(--rp-1);
+}
+.rp-stats .rp-warn,
+.rp-alert {
+  background: #e5972014;
+  border: 1px solid #d992317d;
+}
+.rp-alert {
+  padding: 12px 16px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.rp summary,
+.rp .erp-scroll button {
+  color: var(--a-accent);
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rp :focus-visible {
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
+}
+.rp .erp-scroll button {
+  outline-offset: -2px;
+}
+.rp-key {
+  font-family: monospace;
+  white-space: pre-wrap;
+}
+.rp-charts {
+  gap: 6%;
+  align-items: center;
+}
+.rp-charts svg {
+  max-width: 100%;
+  width: 100%;
+  margin-bottom: 12px;
+}
+.rp-top {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.rp-ring {
+  border-radius: 50%;
+  width: 104px;
+  height: 104px;
+  mask: radial-gradient(circle, transparent 44%, black 45%);
+}
+.rp-top ol {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.rp-top li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  margin: 7px 0;
+}
+.rp-top i {
+  height: 5px;
+  display: block;
+  border-radius: 4px;
+  margin-right: auto;
+  flex-shrink: 0;
+}
+.rp-top li:after {
+  content: "";
+  width: 100%;
+  order: 1;
+}
+.rp-top li i {
+  order: 2;
+}
+@media (min-width: 1100px) {
+  .rp-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 850px) {
+  .rp-charts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+}
+@media (max-width: 540px) {
+  .rp .erp-scroll th:first-child {
+    max-width: 34vw;
+    min-width: 100px;
+  }
+  .rp form label,
+  .rp form button {
+    width: 100%;
+  }
+  .rp-stats {
+    gap: 6px;
+  }
+  .rp .erp-tools button {
+    min-height: 40px;
+  }
+}
+.rp label.erp-tools {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.rp input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--a-accent);
+}

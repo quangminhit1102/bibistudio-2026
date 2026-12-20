@@ -78,6 +78,8 @@ export function AdminLayout() {
     (can(session, "erp_customers", "view") ||
       can(session, "sales_items", "view") ||
       can(session, "stock", "view") ||
+      can(session, "reports", "view") ||
+      can(session, "imports", "reconcile") ||
       can(session, "erp_sales", "view"));
   const editingErp = useRouterState({
     select: (s) => {

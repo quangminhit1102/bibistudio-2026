@@ -43,7 +43,11 @@ const unavailable = (): InferredField => ({ value: null, inferred: false, source
 const field = (value: string | null, source: SourceRef, inferred = false): InferredField =>
   value === null ? unavailable() : { value, source, inferred };
 
-function occurredAt(value: string | null, type: string | undefined, date1904: boolean): string {
+export function occurredAt(
+  value: string | null,
+  type: string | undefined,
+  date1904: boolean,
+): string {
   if (value === null) throw new Error();
   if (type === "n") {
     const m = /^(\d+)(?:\.(\d+))?$/.exec(value);

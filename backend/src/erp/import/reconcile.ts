@@ -1717,3 +1717,97 @@ export async function verifyReconcileReceipt(
     verifyReconcileReceiptInTransaction(c, batchId, receiptHash),
   );
 }
+
+// Inspection never creates a run. A prior receipt can attest its archived source
+// and decisions, not the current ledger or eligibility for a new publication.
+export async function inspectReceipt(c: PoolConnection, batchId: BusinessId, hash: string) {
+  const l = await load(c, batchId);
+  const [[row]] = await c.execute<RowDataPacket[]>(
+    `SELECT r.evidence,r.data_revision,p.data_revision published,p.approval,p.source_sha256,p.mapping_version,o.data_revision operation_revision
+ FROM reconciliation_runs r LEFT JOIN erp_publications p ON p.reconciliation_run_id=r.id AND p.batch_id=r.batch_id LEFT JOIN erp_operations o ON o.id=p.operation_id
+ WHERE r.batch_id=? AND r.receipt_hash=? LOCK IN SHARE MODE`,
+    [l.batch.id, hash],
+  );
+  if (!row) throw fail();
+  const saved = json<ReturnType<typeof evidence>>(row.evidence);
+  if (
+    saved.receiptVersion !== RECEIPT ||
+    saved.baselineVersion !== BASELINE ||
+    saved.datasetId !== l.batch.dataset_id ||
+    saved.importerVersion !== l.batch.importer_version ||
+    digest(saved) !== hash ||
+    saved.batchId !== batchId ||
+    saved.dataRevision !== String(row.data_revision) ||
+    saved.sourceSha256 !== l.batch.file_sha256 ||
+    saved.sourceVersion !== l.batch.source_version ||
+    saved.mappingVersion !== l.batch.mapping_version ||
+    saved.manifestHash !== l.batch.manifest_sha256 ||
+    saved.sourceDigest !== l.sourceDigest ||
+    saved.rowStateDigest !== l.rowStateDigest ||
+    saved.approvalHash !== digest(l.approval) ||
+    saved.preflightHash !== digest(l.preflight)
+  )
+    throw fail();
+  if (
+    row.published !== null &&
+    (Number(l.batch.state) !== 2 ||
+      row.source_sha256 !== saved.sourceSha256 ||
+      String(row.published) !== String(row.operation_revision) ||
+      BigInt(row.published) > BigInt(l.revision) ||
+      json<{ endingOnly: boolean }>(row.approval)?.endingOnly !== true ||
+      row.mapping_version !== saved.mappingVersion ||
+      BigInt(row.published) <= BigInt(saved.dataRevision) ||
+      json<{ reconcileReceiptHash: string }>(row.approval)?.reconcileReceiptHash !== hash)
+  )
+    throw fail();
+  const live = saved.dataRevision === l.revision;
+  const assessment = live ? (await assess(c, l)).computed : saved;
+  const verified = await checkSaved(
+    c,
+    { ...l, revision: saved.dataRevision },
+    hash,
+    assessment,
+    row.published !== null,
+  );
+  const sources = new Map(l.records.map((r) => [r.id, r]));
+  const skus = new Map(
+    l.records
+      .filter((r) => r.kind === 1)
+      .map((r) => [r.identity.toLowerCase(), "SP!B" + r.source.row + " · " + r.payload.name]),
+  );
+  const exceptions = assessment.exceptions.map((x) => {
+    const record = sources.get(x.sourceId);
+    if (!record) throw fail();
+    const { sheet, row, tokenOrdinal } = record.source;
+    return {
+      sheet,
+      row,
+      tokenOrdinal,
+      kind: x.kind,
+      expected: x.expected,
+      actual: x.actual,
+      reference: x.reference,
+      key: record.kind === 5 ? record.payload.rawKey : null,
+      qty: record.kind === 5 ? record.payload.qty : null,
+    };
+  });
+  const stock = verified.comparisons.stock.map((item) => {
+    const [id, field] = item.key.split(":");
+    return { ...item, key: (skus.get(id.toLowerCase()) ?? "SKU chưa xác định") + ":" + field };
+  });
+  return {
+    live,
+    revision: l.revision,
+    published: row.published === null ? null : String(row.published),
+    exceptions,
+    year: l.cells.get(cellKey(SHEETS.orders, 2, "G"))?.value?.match(/(\d{4})\s*$/)?.[1],
+    result: {
+      ...verified,
+      stockMismatches: verified.stockMismatches.map(
+        (id) => skus.get(id.toLowerCase()) ?? "SKU chưa xác định",
+      ),
+      pending: verified.pending.map((p) => p.split(":")[0]),
+      comparisons: { ...verified.comparisons, stock },
+    },
+  };
+}

@@ -142,6 +142,27 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
     return { batch, input };
   };
   const first = await publish(a);
+  await t.test(
+    "reports distinguish the published receipt from live aliases and revisions",
+    async () => {
+      const { admin } = await f.http();
+      const [batch] = (await admin("/api/erp/reconciliation")).rows;
+      assert.equal(batch.hash, first.input.reconcileReceiptHash);
+      const detail = await admin("/api/erp/reconciliation/verify", {
+        body: { batchId: batch.batchId, hash: batch.hash },
+      });
+      assert.equal(detail.live, false);
+      const report = await admin("/api/erp/reports?from=2026-01-01&to=2026-12-31");
+      assert.equal(detail.published, report.revision);
+      assert.equal(report.onlyQty, "500");
+      assert.equal(report.onlyAmount, "3060000");
+      assert.equal(report.c, detail.result.customerSubtotal);
+      assert.equal(report.d, detail.result.productSubtotal);
+      assert.equal(report.qty, detail.result.revenueQty);
+      assert.equal(report.products.length, detail.result.productKeysCompared);
+      assert.ok(report.orders.every((o) => o.origin === "Excel"));
+    },
+  );
   assert.ok(Number(await f.scalar("SELECT COUNT(*) FROM sale_movement_allocations")) >= 10);
   const orderIds = await f.rows("SELECT public_id FROM sales_orders ORDER BY id");
   const before = await f.counts();
