@@ -290,34 +290,16 @@ export async function applyTransition(
       ? `sales.${request.action}`
       : `stock.${request.action === "receipt_confirm" ? "confirm" : request.action === "receipt_void" || request.action === "void" ? "void" : "adjust"}`;
   const work = async (c: PoolConnection) => {
-    const { actorId, now, principal } = await requireErpTransaction(c);
+    const { actorId, principal } = await requireErpTransaction(c);
     const identity = { action: request.action, targetId: request.documentId, targetType: t.type };
-    const replay = async () => {
-      const previous = await findOperation(c, actorId, request.key, request.payloadHash, identity);
-      if (previous) {
-        const { requiredPermissions, ...result } = previous.result as TransitionResult & {
-          requiredPermissions?: string[];
-        };
-        if (
-          !Array.isArray(requiredPermissions) ||
-          !requiredPermissions.every((p) => typeof p === "string")
-        )
-          throw new ApiError(
-            409,
-            "OPERATION_AUTHORIZATION_MISSING",
-            "Thao tác thiếu bằng chứng quyền đã dùng",
-          );
-        for (const required of requiredPermissions) await requireErpPermission(c, required);
-        return { ...result, replayed: true };
-      }
-    };
+    const replay = transitionReplay(c, actorId, request, identity);
     const previous = await replay();
     if (previous) return previous;
     const [[found]] = await c.execute<RowDataPacket[]>(
       `SELECT * FROM ${t.header} WHERE public_id=? FOR UPDATE`,
       [request.documentId],
     );
-    let header = found;
+    const header = found;
     if (header) {
       const committed = await replay();
       if (committed) return committed;
@@ -437,34 +419,7 @@ export async function applyTransition(
     }
     let version: Record<string, unknown>, lines: Record<string, unknown>[];
     if (stateOnly) {
-      const exceptional =
-        request.kind === "sale"
-          ? old!.customer_id == null ||
-            String(old!.calc_mode) === "1" ||
-            oldLines.some(
-              (l) =>
-                String(l.stock_policy) !== "0" || parseDecimal(l.unit_price, QUANTITY_PRICE) === 0n,
-            )
-          : String(old!.non_posting) === "1" || oldLines.some((l) => String(l.non_posting) === "1");
-      if (exceptional) {
-        const [[lineage]] = await c.execute<RowDataPacket[]>(
-          `SELECT m.id FROM legacy_mappings m JOIN import_rows r ON r.id=m.source_row_id JOIN import_batches b ON b.id=r.batch_id AND b.dataset_id=m.dataset_id AND b.source_version=m.source_version AND b.mapping_version=m.mapping_version JOIN ${t.version} source ON source.public_id=JSON_UNQUOTE(JSON_EXTRACT(m.evidence,'$.sourceVersionId')) AND source.${t.doc}=m.${t.doc} JOIN ${t.version} current_source ON current_source.id=? AND current_source.approval_ref=m.public_id WHERE m.${t.doc}=? AND m.business_id=? AND source.approval_ref=m.public_id AND JSON_UNQUOTE(JSON_EXTRACT(source.field_provenance,'$.approvedSourceVersionId'))=source.public_id AND JSON_UNQUOTE(JSON_EXTRACT(current_source.field_provenance,'$.approvedSourceVersionId'))=source.public_id AND m.approved_by IS NOT NULL AND m.approved_at IS NOT NULL AND CHAR_LENGTH(TRIM(m.reason))>0 AND b.published_at IS NOT NULL AND b.approval IS NOT NULL LIMIT 1`,
-          [old!.id, header.id, header.business_identity],
-        );
-        if (
-          String(header.source) !== "1" ||
-          !lineage ||
-          (request.kind === "receipt" &&
-            (!old!.approval_ref?.trim() ||
-              oldLines.some((l) => String(l.non_posting) === "1" && !l.approval_ref?.trim()))) ||
-          (request.kind === "sale" && oldLines.some((l) => String(l.stock_policy) === "1"))
-        )
-          throw new ApiError(
-            403,
-            "IMPORT_LINEAGE_REQUIRED",
-            "Ngoại lệ cần nguồn nhập và phê duyệt đã lưu",
-          );
-      }
+      await checkLineage(c, request.kind, header, old!, oldLines);
       version = { ...old };
       delete version.id;
       lines = oldLines.map((l) => {
@@ -615,122 +570,281 @@ export async function applyTransition(
       }
       if (request.kind === "adjustment") version.direction = direction;
     }
-    if (!header) {
-      const sequence = await documentSequence(c, request.kind, date);
-      const committed = await replay();
-      if (committed) return committed;
-      const [[existing]] = await c.execute<RowDataPacket[]>(
-        `SELECT id FROM ${t.header} WHERE public_id=?`,
-        [request.documentId],
-      );
-      if (existing) throw conflict();
-      await sequence.advance();
-      try {
-        const id = await insert(c, t.header, {
-          public_id: request.documentId,
-          code: sequence.code,
-          source: 0,
-          created_by: actorId,
-          created_at: now,
-        });
-        header = { id } as RowDataPacket;
-      } catch (error) {
-        if ((error as { code?: string }).code === "ER_DUP_ENTRY") {
-          const [[winner]] = await c.execute<RowDataPacket[]>(
-            `SELECT id FROM ${t.header} WHERE public_id=?`,
-            [request.documentId],
-          );
-          if (winner) throw conflict();
-        }
-        throw error;
-      }
-    }
-    const revision = request.expectedRevision + 1;
-    const operationId = await commitOperation(c, {
-      ...identity,
-      actorId,
-      key: request.key,
-      payloadHash: request.payloadHash,
-      fromRevision: request.expectedRevision,
-      toRevision: revision,
-      result: null,
-    });
-    const [[op]] = await c.execute<RowDataPacket[]>(
-      "SELECT CAST(id AS CHAR) id FROM erp_operations WHERE public_id=?",
-      [operationId],
-    );
-    Object.assign(version, {
-      public_id: randomUUID(),
-      [t.doc]: header.id,
-      revision,
-      actor_id: actorId,
-      operation_id: op.id,
-      reason: request.reason,
-      created_at: now,
-    });
-    const versionId = await insert(c, t.version, version);
-    for (const line of lines)
-      Object.assign(line, { public_id: randomUUID(), [t.parent]: versionId, [t.doc]: header.id });
-    await insertBatch(c, t.line, lines);
-    const before = effect(request.kind, old, oldLines),
-      after = effect(request.kind, version, lines);
-    const movements: Effect[] = [];
-    for (const sku of union) {
-      const delta = (after.get(sku) ?? 0n) - (before.get(sku) ?? 0n);
-      if (delta !== 0n)
-        movements.push({ salesItemId: sku as InternalId, qty: formatDecimal(delta, 4) });
-    }
-    const [[control]] = await c.query<RowDataPacket[]>(
-      "SELECT CAST(data_revision AS CHAR) revision,maintenance_job_id FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
-    );
-    if (
-      !control ||
-      control.maintenance_job_id != null ||
-      BigInt(control.revision) >= 18446744073709551615n
-    )
-      throw new ApiError(409, "ERP_MAINTENANCE", "Dữ liệu đang được bảo trì");
-    const dataRevision = String(BigInt(control.revision) + 1n) as InternalId;
-    await c.execute(
-      `UPDATE erp_operations SET ${t.doc}=?,${t.from}=?,${t.to}=?,data_revision=?,reason=? WHERE id=?`,
-      [header.id, old?.id ?? null, versionId, dataRevision, request.reason, op.id],
-    );
-    await applyStockDelta(c, operationId, movements);
-    await applyRevenueChange(c, {
-      operationId,
-      oldVersionId: old?.id ?? null,
-      newVersionId: versionId,
-    });
-    await c.execute(
-      `UPDATE ${t.header} SET current_version_id=?,revision=?${request.kind === "sale" ? ",customer_id=?" : ""} WHERE id=?`,
-      request.kind === "sale"
-        ? [versionId, revision, version.customer_id, header.id]
-        : [versionId, revision, header.id],
-    );
-    const [updated] = await c.execute<ResultSetHeader>(
-      "UPDATE erp_aggregate_control SET data_revision=? WHERE id=1 AND data_revision=? AND maintenance_job_id IS NULL",
-      [dataRevision, control.revision],
-    );
-    if (updated.affectedRows !== 1) throw conflict();
-    const result: TransitionResult = {
-      operationId,
-      revision,
-      movements,
-      dataRevision,
-      replayed: false,
-    };
-    const { permissions: requiredPermissions } = await requireErpTransaction(c);
-    await c.execute("UPDATE erp_operations SET result=? WHERE id=?", [
-      JSON.stringify({ ...result, requiredPermissions }),
-      op.id,
-    ]);
-    await writeErpAudit(c, {
-      ...identity,
-      operationId,
-      actorId,
-      fromRevision: request.expectedRevision,
-      toRevision: revision,
-    });
-    return result;
+    return persistTransition(c, request, { header, old, oldLines, version, lines, date }, replay);
   };
   return withErpWrite(ctx, actor, permission, work, { shared: true });
+}
+
+type Posting = {
+  header?: RowDataPacket;
+  old?: RowDataPacket;
+  oldLines: RowDataPacket[];
+  version: Record<string, unknown>;
+  lines: Record<string, unknown>[];
+  date: Date;
+  cloneFrom?: string;
+};
+type PostingRequest = BaseRequest & { kind: keyof typeof configs; action: string };
+export async function checkLineage(
+  c: PoolConnection,
+  kind: keyof typeof configs,
+  header: RowDataPacket,
+  old: RowDataPacket,
+  oldLines: RowDataPacket[],
+) {
+  const t = configs[kind];
+  const exceptional =
+    kind === "sale"
+      ? old!.customer_id == null ||
+        String(old!.calc_mode) === "1" ||
+        oldLines.some(
+          (l) =>
+            String(l.stock_policy) !== "0" || parseDecimal(l.unit_price, QUANTITY_PRICE) === 0n,
+        )
+      : String(old!.non_posting) === "1" || oldLines.some((l) => String(l.non_posting) === "1");
+  if (exceptional) {
+    // The publication engine stores an exception reference, not a mapping UUID.
+    // Accept only the original approved financial lines, including report-only rows.
+    if (kind === "sale" && Number(header.source) === 1 && old.legacy_stored_subtotal != null) {
+      const [[published]] = await c.execute<RowDataPacket[]>(
+        `
+            SELECT m.id FROM legacy_mappings m
+            JOIN erp_publication_entities e ON e.mapping_id=m.id AND e.business_id=m.business_id AND e.dataset_id=m.dataset_id
+            JOIN erp_publications p ON p.id=e.publication_id
+            JOIN import_batches b ON b.id=p.batch_id AND b.dataset_id=m.dataset_id AND b.mapping_version=m.mapping_version AND b.source_version=m.source_version
+            JOIN import_rows r ON r.id=m.source_row_id AND r.batch_id=b.id AND r.business_identity=m.business_id
+            JOIN sales_order_versions v ON v.order_id=m.order_id AND v.revision=1
+            JOIN erp_operations op ON op.id=v.operation_id AND op.order_id=m.order_id AND op.to_order_version_id=v.id
+            JOIN sales_order_versions current_v ON current_v.id=? AND current_v.order_id=v.order_id
+            WHERE m.order_id=? AND m.business_id=? AND m.entity_type=3 AND m.approved_at IS NOT NULL AND m.approved_by IS NOT NULL
+            AND b.published_at IS NOT NULL AND b.approval IS NOT NULL AND op.action='imports.document' AND op.target_identity=m.business_id
+            AND v.approval_ref=current_v.approval_ref AND v.customer_id=current_v.customer_id
+            AND v.customer_subtotal=current_v.customer_subtotal AND v.line_subtotal=current_v.line_subtotal
+            AND (SELECT COUNT(*) FROM sales_line_versions WHERE order_version_id=v.id)=?
+            AND NOT EXISTS (
+              SELECT 1 FROM sales_line_versions l LEFT JOIN sales_line_versions original
+              ON original.order_version_id=v.id AND original.line_no=l.line_no
+              AND original.sales_item_id <=> l.sales_item_id AND original.stock_policy=l.stock_policy
+              AND original.report_key_id=l.report_key_id AND original.qty=l.qty AND original.unit_price=l.unit_price
+              WHERE l.order_version_id=current_v.id AND original.id IS NULL
+            ) LIMIT 1`,
+        [old.id, header.id, header.business_identity, oldLines.length],
+      );
+      if (published) return;
+    }
+    const [[lineage]] = await c.execute<RowDataPacket[]>(
+      `SELECT m.id FROM legacy_mappings m JOIN import_rows r ON r.id=m.source_row_id JOIN import_batches b ON b.id=r.batch_id AND b.dataset_id=m.dataset_id AND b.source_version=m.source_version AND b.mapping_version=m.mapping_version JOIN ${t.version} source ON source.public_id=JSON_UNQUOTE(JSON_EXTRACT(m.evidence,'$.sourceVersionId')) AND source.${t.doc}=m.${t.doc} JOIN ${t.version} current_source ON current_source.id=? AND current_source.approval_ref=m.public_id WHERE m.${t.doc}=? AND m.business_id=? AND source.approval_ref=m.public_id AND JSON_UNQUOTE(JSON_EXTRACT(source.field_provenance,'$.approvedSourceVersionId'))=source.public_id AND JSON_UNQUOTE(JSON_EXTRACT(current_source.field_provenance,'$.approvedSourceVersionId'))=source.public_id AND m.approved_by IS NOT NULL AND m.approved_at IS NOT NULL AND CHAR_LENGTH(TRIM(m.reason))>0 AND b.published_at IS NOT NULL AND b.approval IS NOT NULL LIMIT 1`,
+      [old!.id, header.id, header.business_identity],
+    );
+    if (
+      String(header.source) !== "1" ||
+      !lineage ||
+      (kind === "receipt" &&
+        (!old!.approval_ref?.trim() ||
+          oldLines.some((l) => String(l.non_posting) === "1" && !l.approval_ref?.trim()))) ||
+      (kind === "sale" && oldLines.some((l) => String(l.stock_policy) === "1"))
+    )
+      throw new ApiError(
+        403,
+        "IMPORT_LINEAGE_REQUIRED",
+        "Ngoại lệ cần nguồn nhập và phê duyệt đã lưu",
+      );
+  }
+}
+function transitionReplay(
+  c: PoolConnection,
+  actorId: BusinessId,
+  request: PostingRequest,
+  identity: { action: string; targetId: BusinessId; targetType: 0 | 1 | 2 },
+) {
+  const replay = async () => {
+    const previous = await findOperation(c, actorId, request.key, request.payloadHash, identity);
+    if (previous) {
+      const { requiredPermissions, ...result } = previous.result as TransitionResult & {
+        requiredPermissions?: string[];
+      };
+      if (
+        !Array.isArray(requiredPermissions) ||
+        !requiredPermissions.every((p) => typeof p === "string")
+      )
+        throw new ApiError(
+          409,
+          "OPERATION_AUTHORIZATION_MISSING",
+          "Thao tác thiếu bằng chứng quyền đã dùng",
+        );
+      for (const required of requiredPermissions) await requireErpPermission(c, required);
+      return { ...result, replayed: true };
+    }
+  };
+
+  return replay;
+}
+export async function applySaleCommand(
+  ctx: EngineContext,
+  actor: AuthPrincipal,
+  request: BaseRequest & { kind: "sale"; action: string },
+  prepare: (c: PoolConnection) => Promise<Posting>,
+) {
+  return withErpWrite(
+    ctx,
+    actor,
+    "sales." + request.action,
+    async (c) => {
+      const { actorId } = await requireErpTransaction(c);
+      const replay = transitionReplay(c, actorId, request, {
+        action: request.action,
+        targetId: request.documentId,
+        targetType: 0,
+      });
+      const previous = await replay();
+      if (previous) return previous;
+      if (request.expectedRevision) {
+        await c.execute("SELECT id FROM sales_orders WHERE public_id=? FOR UPDATE", [
+          request.documentId,
+        ]);
+        const committed = await replay();
+        if (committed) return committed;
+      }
+      const posting = await prepare(c);
+      if (String(posting.header?.revision ?? 0) !== String(request.expectedRevision))
+        throw conflict();
+      return persistTransition(c, request, posting, replay);
+    },
+    { shared: true, permissions: ["sales.view"] },
+  );
+}
+async function persistTransition(
+  c: PoolConnection,
+  request: PostingRequest,
+  { header, old, oldLines, version, lines, date, cloneFrom }: Posting,
+  replay: ReturnType<typeof transitionReplay>,
+) {
+  const { actorId, now } = await requireErpTransaction(c);
+  const t = configs[request.kind];
+  const identity = { action: request.action, targetId: request.documentId, targetType: t.type };
+  const union = [
+    ...new Set(
+      [...oldLines, ...lines]
+        .map((l) => l.sales_item_id)
+        .filter(Boolean)
+        .map(String),
+    ),
+  ].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+  if (!header) {
+    const sequence = await documentSequence(c, request.kind, date);
+    const committed = await replay();
+    if (committed) return committed;
+    const [[existing]] = await c.execute<RowDataPacket[]>(
+      `SELECT id FROM ${t.header} WHERE public_id=?`,
+      [request.documentId],
+    );
+    if (existing) throw conflict();
+    await sequence.advance();
+    try {
+      const id = await insert(c, t.header, {
+        public_id: request.documentId,
+        code: sequence.code,
+        source: 0,
+        ...(cloneFrom ? { clone_from_id: cloneFrom } : {}),
+        created_by: actorId,
+        created_at: now,
+      });
+      header = { id } as RowDataPacket;
+    } catch (error) {
+      if ((error as { code?: string }).code === "ER_DUP_ENTRY") {
+        const [[winner]] = await c.execute<RowDataPacket[]>(
+          `SELECT id FROM ${t.header} WHERE public_id=?`,
+          [request.documentId],
+        );
+        if (winner) throw conflict();
+      }
+      throw error;
+    }
+  }
+  const revision = request.expectedRevision + 1;
+  const operationId = await commitOperation(c, {
+    ...identity,
+    actorId,
+    key: request.key,
+    payloadHash: request.payloadHash,
+    fromRevision: request.expectedRevision,
+    toRevision: revision,
+    result: null,
+  });
+  const [[op]] = await c.execute<RowDataPacket[]>(
+    "SELECT CAST(id AS CHAR) id FROM erp_operations WHERE public_id=?",
+    [operationId],
+  );
+  Object.assign(version, {
+    public_id: randomUUID(),
+    [t.doc]: header.id,
+    revision,
+    actor_id: actorId,
+    operation_id: op.id,
+    reason: request.reason,
+    created_at: now,
+  });
+  const versionId = await insert(c, t.version, version);
+  for (const line of lines)
+    Object.assign(line, { public_id: randomUUID(), [t.parent]: versionId, [t.doc]: header.id });
+  await insertBatch(c, t.line, lines);
+  const before = effect(request.kind, old, oldLines),
+    after = effect(request.kind, version, lines);
+  const movements: Effect[] = [];
+  for (const sku of union) {
+    const delta = (after.get(sku) ?? 0n) - (before.get(sku) ?? 0n);
+    if (delta !== 0n)
+      movements.push({ salesItemId: sku as InternalId, qty: formatDecimal(delta, 4) });
+  }
+  const [[control]] = await c.query<RowDataPacket[]>(
+    "SELECT CAST(data_revision AS CHAR) revision,maintenance_job_id FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
+  );
+  if (
+    !control ||
+    control.maintenance_job_id != null ||
+    BigInt(control.revision) >= 18446744073709551615n
+  )
+    throw new ApiError(409, "ERP_MAINTENANCE", "Dữ liệu đang được bảo trì");
+  const dataRevision = String(BigInt(control.revision) + 1n) as InternalId;
+  await c.execute(
+    `UPDATE erp_operations SET ${t.doc}=?,${t.from}=?,${t.to}=?,data_revision=?,reason=? WHERE id=?`,
+    [header.id, old?.id ?? null, versionId, dataRevision, request.reason, op.id],
+  );
+  await applyStockDelta(c, operationId, movements);
+  await applyRevenueChange(c, {
+    operationId,
+    oldVersionId: old?.id ?? null,
+    newVersionId: versionId,
+  });
+  await c.execute(
+    `UPDATE ${t.header} SET current_version_id=?,revision=?${request.kind === "sale" ? ",customer_id=?" : ""} WHERE id=?`,
+    request.kind === "sale"
+      ? [versionId, revision, version.customer_id, header.id]
+      : [versionId, revision, header.id],
+  );
+  const [updated] = await c.execute<ResultSetHeader>(
+    "UPDATE erp_aggregate_control SET data_revision=? WHERE id=1 AND data_revision=? AND maintenance_job_id IS NULL",
+    [dataRevision, control.revision],
+  );
+  if (updated.affectedRows !== 1) throw conflict();
+  const result: TransitionResult = {
+    operationId,
+    revision,
+    movements,
+    dataRevision,
+    replayed: false,
+  };
+  const { permissions: requiredPermissions } = await requireErpTransaction(c);
+  await c.execute("UPDATE erp_operations SET result=? WHERE id=?", [
+    JSON.stringify({ ...result, requiredPermissions }),
+    op.id,
+  ]);
+  await writeErpAudit(c, {
+    ...identity,
+    operationId,
+    actorId,
+    fromRevision: request.expectedRevision,
+    toRevision: revision,
+  });
+  return result;
 }

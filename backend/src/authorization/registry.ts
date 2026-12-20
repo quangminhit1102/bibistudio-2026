@@ -21,7 +21,20 @@ const resources: Record<
   pricing: { label: "giá bán ERP", actions: ["view", "update", "history"] },
   sales: {
     label: "phiếu bán ERP",
-    actions: ["view", "confirm", "edit", "hide", "unhide", "void", "history"],
+    actions: [
+      "view",
+      "create",
+      "clone",
+      "print",
+      "price_override",
+      "vat_toggle",
+      "confirm",
+      "edit",
+      "hide",
+      "unhide",
+      "void",
+      "history",
+    ],
   },
   stock: { label: "kho ERP", actions: ["view", "confirm", "void", "adjust", "override"] },
   reports: { label: "báo cáo ERP", actions: ["view"] },
@@ -79,6 +92,10 @@ const resources: Record<
   components: { label: "thành phần giao diện", actions: ["view"] },
 };
 const actions: Record<string, string> = {
+  clone: "Nhân bản",
+  print: "In",
+  price_override: "Sửa đơn giá",
+  vat_toggle: "Bật/tắt VAT",
   confirm: "Xác nhận",
   edit: "Chỉnh sửa",
   hide: "Ẩn",

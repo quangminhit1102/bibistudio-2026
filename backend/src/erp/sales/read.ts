@@ -1,0 +1,173 @@
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { ApiError } from "../../http/errors";
+import { validate } from "../../http/validation";
+import { parseDecimal, formatDecimal, SUBTOTAL } from "../decimal";
+import { erpCustomerScope } from "../customers/scope";
+import { readScope } from "../read/context";
+import { normalizeSearchName } from "../pricing";
+import { filters, search } from "./contracts";
+import { words } from "./words";
+
+export type RecordData = Record<string, unknown>;
+export const json = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value);
+export const conflict = () =>
+  new ApiError(
+    409,
+    "REVISION_CONFLICT",
+    "Phiếu đã thay đổi hoặc trạng thái không hợp lệ. Hãy tải lại.",
+  );
+const notFound = () => new ApiError(404, "NOT_FOUND", "Không tìm thấy phiếu bán.");
+const like = (q: string) => "%" + q.replace(/[=%_]/g, "=$&") + "%";
+const page = (rows: unknown[]) => ({ rows: rows.slice(0, 25), more: rows.length > 25 });
+const decimal = (v: unknown, scale = 4) =>
+  formatDecimal(parseDecimal(String(v), { scale, precision: 46 }), scale);
+function businessDay(value: unknown) {
+  const date = value instanceof Date ? value : new Date(String(value).replace(" ", "T") + "Z");
+  return new Date(+date + 7 * 3600000).toISOString().slice(0, 10);
+}
+function customerName(v: RecordData) {
+  const snap = json(v.customer_snapshot);
+  return snap?.name ?? snap?.value ?? "Chưa xác định";
+}
+export function totals(subtotal: string, vat: boolean) {
+  const n = parseDecimal(subtotal, SUBTOTAL),
+    tax = vat ? n * 8n : 0n;
+  const grand_total = formatDecimal(n * 100n + tax, 10);
+  return { vat_amount: formatDecimal(tax, 10), grand_total, ...words(grand_total) };
+}
+export function summary(v: RecordData) {
+  const vat = Number(v.vat_enabled) === 1;
+  const amounts = totals(String(v.line_subtotal), vat);
+  return {
+    id: v.orderPublicId ?? null,
+    code: v.code ?? null,
+    revision: Number(v.revision ?? 0),
+    day: businessDay(v.occurred_at),
+    status: ["draft", "confirmed", "void"][Number(v.status)],
+    visible: Number(v.visible) === 1,
+    customerId: v.customer_id,
+    name: customerName(v),
+    vat,
+    subtotal: decimal(v.line_subtotal, 8),
+    customerSubtotal: decimal(v.customer_subtotal, 8),
+    total: amounts.grand_total,
+    vatAmount: amounts.vat_amount,
+    legacy: v.legacy_stored_subtotal != null,
+  };
+}
+function inferred(record: RecordData, labels: Record<string, string>) {
+  const provenance = json(record.field_provenance);
+  return Object.entries(labels).flatMap(([field, label]) =>
+    provenance?.[field]?.inferred ? [label] : [],
+  );
+}
+export function snapshot(v: RecordData, lines: RecordData[]) {
+  const base = summary(v);
+  const amounts = totals(base.subtotal, base.vat);
+  const company = json(v.company_header);
+  return {
+    ...base,
+    inferred: inferred(v, {
+      customerName: "Khách hàng",
+      address: "Địa chỉ",
+      vatEnabled: "VAT",
+      companyHeader: "Đơn vị",
+      template: "Mẫu in",
+      amountInWords: "Bằng chữ",
+    }),
+    address: v.address_snapshot ?? "",
+    notes: v.notes ?? "",
+    company: company?.name ?? company?.value ?? "",
+    template: v.template_version ?? "A4-v1",
+    words: v.amount_in_words ?? amounts.amount_in_words,
+    wordsRule: v.words_rule_version ?? amounts.words_rule_version,
+    customerRevision: json(v.customer_snapshot)?.revision ?? null,
+    lines: lines.map((l) => ({
+      id: l.public_id ?? null,
+      itemId: l.itemId ?? null,
+      qty: decimal(l.qty),
+      price: decimal(l.unit_price),
+      amount: decimal(l.line_total, 8),
+      inferred: [
+        ...inferred(l, { name: "Tên", unit: "Đơn vị tính" }),
+        ...(l.raw_key && l.barcode_snapshot ? ["Mã"] : []),
+      ],
+      priceCustomerId: l.price_customer_id ?? null,
+      priceSource: ["default", "custom", "excel", "manual"][Number(l.price_source)],
+      name: l.name_snapshot,
+      unit: l.unit_snapshot ?? "",
+      barcode: l.barcode_snapshot ?? "",
+      reportOnly: Number(l.stock_policy) !== 0,
+    })),
+  };
+}
+export async function list(
+  c: PoolConnection,
+  raw: unknown,
+  kind: "customers" | "items" | "orders" | "history",
+  id?: string,
+) {
+  readScope(c, "sales.view");
+  if (kind === "customers" || kind === "items") {
+    const { q, offset } = validate(search, raw);
+    const [rows] =
+      kind === "customers"
+        ? await c.query<RowDataPacket[]>(
+            `SELECT id,name,code,address,revision,vat_enabled vat FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
+            [like(q), offset],
+          )
+        : await c.query<RowDataPacket[]>(
+            `SELECT public_id id,code,name,barcode,unit FROM sales_items WHERE active=1 AND deleted_at IS NULL AND archived_at IS NULL AND (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ORDER BY barcode=? DESC,name_search,id LIMIT 26 OFFSET ?`,
+            [like(q), like(normalizeSearchName(q)), q, offset],
+          );
+    return page(rows);
+  }
+  const { q, offset, status } = validate(filters, raw);
+  const history = kind === "history";
+  if (history) readScope(c, "sales.history");
+  const state = {
+    all: "1",
+    draft: "v.status=0",
+    confirmed: "v.status=1 AND v.visible=1",
+    hidden: "v.status=1 AND v.visible=0",
+    void: "v.status=2",
+  }[status];
+  const [rows] = await c.query<RowDataPacket[]>(
+    `SELECT o.public_id orderPublicId,o.code,v.revision,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
+ IF(o.source=1 AND v.revision=1,'Nhập từ Excel',v.reason) reason,u.display_name actor
+ FROM sales_orders o JOIN sales_order_versions v ON ${history ? "v.order_id=o.id" : "v.id=o.current_version_id"} LEFT JOIN users u ON u.id=v.actor_id
+ WHERE ${history ? "o.public_id=?" : "(o.code LIKE ? ESCAPE '=' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value'))) LIKE ? ESCAPE '=')"} AND ${state}
+ ORDER BY ${history ? "v.revision" : "v.occurred_at"} DESC,v.id DESC LIMIT 26 OFFSET ?`,
+    history ? [id, offset] : [like(q), like(q), offset],
+  );
+  return page(
+    rows.map((r) => ({ ...summary(r), ...(history ? { actor: r.actor, reason: r.reason } : {}) })),
+  );
+}
+export async function load(c: PoolConnection, id: string, revision?: number, write = false) {
+  const [[header]] = await c.execute<RowDataPacket[]>(
+    "SELECT * FROM sales_orders WHERE public_id=?" + (write ? " FOR UPDATE" : ""),
+    [id],
+  );
+  if (!header) throw notFound();
+  const [[old]] = await c.execute<RowDataPacket[]>(
+    `SELECT v.*,CAST(v.customer_snapshot AS CHAR) customer_snapshot,CAST(v.field_provenance AS CHAR) field_provenance,CAST(v.company_header AS CHAR) company_header FROM sales_order_versions v WHERE order_id=? AND revision=?`,
+    [header.id, revision ?? header.revision],
+  );
+  if (!old) throw notFound();
+  const [lines] = await c.execute<RowDataPacket[]>(
+    `SELECT l.*,CAST(l.field_provenance AS CHAR) field_provenance,CAST(l.quote_snapshot AS CHAR) quote_snapshot,s.public_id itemId FROM sales_line_versions l LEFT JOIN sales_items s ON s.id=l.sales_item_id WHERE l.order_version_id=? ORDER BY line_no`,
+    [old.id],
+  );
+  return { header, old, lines };
+}
+export async function detail(c: PoolConnection, id: string, revision?: number, print = false) {
+  readScope(c, "sales.view");
+  if (print) readScope(c, "sales.print");
+  const { old, header, lines } = await load(c, id, revision);
+  if (String(header.revision) !== String(old.revision)) readScope(c, "sales.history");
+  return {
+    ...snapshot({ ...old, code: header.code, orderPublicId: header.public_id }, lines),
+    ...(print ? {} : { currentRevision: Number(header.revision) }),
+  };
+}
