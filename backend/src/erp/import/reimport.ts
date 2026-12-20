@@ -1,7 +1,7 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import type { BusinessId } from "../contracts";
-import type { IdentityManifest, SourceRef } from "./contracts";
+import type { IdentityManifest, MappedOrder, SourceRef } from "./contracts";
 import { diffManifests, digest, identityKey } from "./identity";
 import { SOURCE_SHEETS } from "./preflight";
 
@@ -105,5 +105,21 @@ export function requireAppendOnly(
           })),
         ]),
       ),
+    );
+}
+
+export function requireActiveOrderCustomers(orders: MappedOrder[], stopped: Set<string>) {
+  const stoppedCustomers = orders
+    .filter((order) => order.customerId && stopped.has(order.customerId.toLowerCase()))
+    .map(({ source }) => ({
+      sheet: sourceSheets.has(source.sheet) ? source.sheet : null,
+      row: source.row,
+    }));
+  if (stoppedCustomers.length)
+    throw new ApiError(
+      409,
+      REIMPORT_REVIEW,
+      "Phiếu mới có khách hàng đã ngừng. Cần đối soát trước khi nhập.",
+      { stoppedCustomers },
     );
 }

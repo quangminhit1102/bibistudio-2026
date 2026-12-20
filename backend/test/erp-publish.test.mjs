@@ -257,6 +257,8 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   for (const [name, edit, coordinate] of [
     ["hidden referenced order", (i) => put(i, sheet, "E25", "0"), null],
     ["altered referenced SKU", (i) => put(i, "SP", "C2", "123"), null],
+    ["changed original customer address", (i) => put(i, "Khách Hàng", "D2", "Edited"), null],
+    ["changed original customer VAT", (i) => put(i, "Khách Hàng", "E2", "Có"), null],
     [
       "removed referenced SKU",
       (i) => {

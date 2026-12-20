@@ -2,6 +2,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import type { BusinessId } from "../contracts";
 import type { Fields, Intent, Source, State } from "./contracts";
+import { verifyCustomerSource } from "./source";
 import { erpCustomerScope } from "./scope";
 
 async function hasDraft(c: PoolConnection, id: BusinessId) {
@@ -93,13 +94,26 @@ export async function checkLifecycle(
   if (action === "delete" && (profile.source !== "erp_native" || (await hasDependencies(c, id))))
     blockers.push("CUSTOMER_DEPENDENCIES");
   if (action === "activate") {
-    if (profile.source === "excel_import") blockers.push("CUSTOMER_SOURCE");
-    else if (
+    if (profile.source === "excel_import") {
+      try {
+        await verifyCustomerSource(c, id);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.code === "CUSTOMER_SOURCE")) throw error;
+        blockers.push("CUSTOMER_SOURCE");
+      }
+    } else if (
       !profile.code?.trim() ||
       !profile.name.trim() ||
       !["individual", "company", "bookstore"].includes(profile.kind)
     )
       blockers.push("CUSTOMER_INCOMPLETE");
+    else {
+      const [links] = await c.execute<RowDataPacket[]>(
+        "SELECT 1 FROM legacy_mappings WHERE customer_id=? AND entity_type=0 LIMIT 1",
+        [id],
+      );
+      if (links.length) blockers.push("CUSTOMER_SOURCE");
+    }
   }
   const vatChanged =
     action === "update" && intent.changes.vat !== undefined && intent.changes.vat !== profile.vat;

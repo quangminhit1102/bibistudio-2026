@@ -30,7 +30,7 @@ import type {
 } from "./contracts";
 import { digest } from "./identity";
 import { assertIncrementalPublication, verifyReconcileForPublication } from "./reconcile";
-import { publishedDataset } from "./reimport";
+import { publishedDataset, requireActiveOrderCustomers } from "./reimport";
 
 type Input = {
   batchId: Id;
@@ -422,6 +422,10 @@ export async function publishBatch(
         String(row.id),
         row,
       ]),
+    );
+    requireActiveOrderCustomers(
+      data.orders,
+      new Set([...customerAfter.values()].filter((row) => row.active !== 1).map((row) => row.id)),
     );
     for (const [id, revision] of customerRevisions) {
       const existing = customerBefore.get(id),

@@ -23,11 +23,13 @@ import type {
   Preflight,
 } from "./contracts";
 import { canonical, digest, identityKey, validateManifest, mappedFingerprint } from "./identity";
+import { verifyCustomerSources } from "../customers/source";
 import { legacyBarcode } from "./preflight";
 import {
   importEntry,
   IMPORT_KINDS as kinds,
   publishedDataset,
+  requireActiveOrderCustomers,
   requireAppendOnly,
 } from "./reimport";
 
@@ -91,6 +93,7 @@ type Loaded = {
   };
   preflight: Preflight;
   records: Stored[];
+  stopped: Set<string>;
   cells: Map<string, RawCell>;
   revision: string;
   generation: string;
@@ -274,13 +277,15 @@ async function load(
   if (sourceDigest !== approval.payloadHash || String(count) !== String(batch.checkpoint))
     throw fail();
   if (preflight.skuCount !== records.filter((r) => r.kind === 1).length) throw fail();
+  const stopped = new Set<string>();
   const customerIds = records.filter((r) => r.kind === 0).map((r) => r.identity);
   for (let start = 0; start < customerIds.length; start += 200) {
     const part = customerIds.slice(start, start + 200),
       [customers] = await c.execute<RowDataPacket[]>(
-        `SELECT id,code_provenance,deleted_at FROM customers WHERE id IN (${part.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
+        `SELECT id,code_provenance,deleted_at,active FROM customers WHERE id IN (${part.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
         part,
       );
+    for (const row of customers) if (row.active !== 1) stopped.add(row.id.toLowerCase());
     if (
       customers.some(
         (customer) =>
@@ -430,6 +435,7 @@ async function load(
     approval,
     preflight,
     records,
+    stopped,
     cells,
     revision: String(control.data_revision),
     generation: String(control.active_generation_id),
@@ -1030,8 +1036,17 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
   };
   const prior =
     Number(l.batch.state) === 1 ? await publishedDataset(c, l.manifest.datasetId) : null;
+  if (prior) requireAppendOnly(prior, l.manifest);
+  if (Number(l.batch.state) === 1) {
+    const additions = l.records.filter(
+      (row) => row.kind === 3 && !prior?.mappings.has(row.identity),
+    );
+    requireActiveOrderCustomers(
+      additions.map((row) => row.payload as MappedOrder),
+      l.stopped,
+    );
+  }
   if (prior) {
-    requireAppendOnly(prior, l.manifest);
     const baseline = await load(c, prior.batchId);
     const { computed: checked } = await assess(c, baseline, true);
     if (!checked.result.ok) pending.add("REIMPORT_PUBLISHED_BASELINE_CHANGED");
@@ -1222,7 +1237,7 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       const [changes] = await c.execute<RowDataPacket[]>(
         `SELECT COUNT(DISTINCT data_revision) n FROM erp_operations
          WHERE data_revision>? AND data_revision<=? AND state=1
-           AND action IN ('pricing.customer','pricing.default')`,
+           AND action IN ('pricing.customer','pricing.default','customers.update','customers.deactivate','customers.activate')`,
         [publication.data_revision, l.revision],
       );
       if (BigInt(changes[0].n) !== BigInt(l.revision) - BigInt(publication.data_revision))
@@ -1289,18 +1304,29 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       );
     }
     const [customerRows] = await c.execute<RowDataPacket[]>(
-        "SELECT m.business_id,c.id,c.code,c.name,c.vat_enabled FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN customers c ON c.id=m.customer_id WHERE p.publication_id=? AND m.entity_type=0",
+        "SELECT m.business_id,c.id,c.code,c.name,c.address,c.vat_enabled,c.deleted_at FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN customers c ON c.id=m.customer_id WHERE p.publication_id=? AND m.entity_type=0",
         [publication.id],
       ),
       customerMap = new Map(customerRows.map((r) => [r.business_id, r]));
+    // Archived records remain readable in old receipts but cannot form an append baseline.
+    await verifyCustomerSources(
+      c,
+      customerRows.filter((row) => asPrior || row.deleted_at === null).map((row) => row.id),
+    );
     for (const record of l.records.filter((r) => r.kind === 0)) {
       const s = record.payload,
         a = customerMap.get(record.identity);
       compare(
         "PUBLISHED_CUSTOMER",
         record.identity,
-        [s.businessId.toLowerCase(), s.code, s.name, s.vatEnabled ? "1" : "0"],
-        a ? [a.id.toLowerCase(), a.code, a.name, String(a.vat_enabled)] : [],
+        [
+          s.businessId.toLowerCase(),
+          s.code,
+          s.name,
+          s.address.value ?? "",
+          s.vatEnabled ? "1" : "0",
+        ],
+        a ? [a.id.toLowerCase(), a.code, a.name, a.address ?? "", String(a.vat_enabled)] : [],
       );
     }
     const [priceRows] = await c.execute<RowDataPacket[]>(

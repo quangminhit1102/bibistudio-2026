@@ -94,9 +94,9 @@ export async function visibleCustomer(c: PoolConnection, id: BusinessId) {
   return row;
 }
 
-const contactFields = ["phone", "email", "representative", "notes"] as const;
+export const contactFields = ["phone", "email", "representative", "notes"] as const;
 type Snapshot = Record<string, unknown>;
-function readSnapshot(value: unknown): Snapshot | null {
+export function readSnapshot(value: unknown): Snapshot | null {
   const data = typeof value === "string" ? JSON.parse(value) : value;
   return data && typeof data === "object" && !Array.isArray(data) ? data : null;
 }
@@ -110,32 +110,9 @@ export async function excelOrigin(c: PoolConnection, customer: Pick<Summary, "id
      ORDER BY revision LIMIT 1`,
     [customer.id, customer.id],
   );
-  if (!version) return null;
-  const after = readSnapshot(version.after_snapshot);
-  const revision = Number(version.revision);
-  if (
-    after?.code_provenance !== "excel_import" ||
-    after.id !== customer.id ||
-    !Number.isSafeInteger(revision) ||
-    (after.revision !== revision && after.revision !== String(revision)) ||
-    revision > customer.revision
-  )
-    return null;
-  if (revision === 1) return version.before_snapshot === null ? after : null;
-  const before = readSnapshot(version.before_snapshot);
-  if (
-    before?.id !== customer.id ||
-    (before.revision !== revision - 1 && before.revision !== String(revision - 1))
-  )
-    return null;
-  if (before.code_provenance === "legacy_internal") return after;
-  // Publishing a pre-existing Excel row preserves contacts. A later edit can copy
-  // the reason, but must not stand in for the original publication.
-  if (
-    before.code_provenance !== "excel_import" ||
-    contactFields.some((field) => before[field] !== after[field])
-  )
-    return null;
+  const origin = originalSnapshot(customer, version);
+  if (!origin) return null;
+  if (!origin.needsPublication) return origin.after;
   const [[publication]] = await c.execute<RowDataPacket[]>(
     `SELECT (h.created_at<=o.created_at AND h.actor_id=p.actor_id AND h.reason=o.reason
       AND o.action='imports.publish' AND o.state=1) matchesOrigin
@@ -147,7 +124,41 @@ export async function excelOrigin(c: PoolConnection, customer: Pick<Summary, "id
      WHERE h.id=? ORDER BY p.data_revision LIMIT 1`,
     [version.id],
   );
-  return Number(publication?.matchesOrigin) === 1 ? after : null;
+  return Number(publication?.matchesOrigin) === 1 ? origin.after : null;
+}
+
+export function originalSnapshot(
+  customer: Pick<Summary, "id" | "revision">,
+  version: RowDataPacket | undefined,
+) {
+  if (!version) return null;
+  const after = readSnapshot(version.after_snapshot);
+  const revision = Number(version.revision);
+  if (
+    after?.code_provenance !== "excel_import" ||
+    after.id !== customer.id ||
+    !Number.isSafeInteger(revision) ||
+    (after.revision !== revision && after.revision !== String(revision)) ||
+    revision > customer.revision
+  )
+    return null;
+  if (revision === 1)
+    return version.before_snapshot === null ? { after, needsPublication: false } : null;
+  const before = readSnapshot(version.before_snapshot);
+  if (
+    before?.id !== customer.id ||
+    (before.revision !== revision - 1 && before.revision !== String(revision - 1))
+  )
+    return null;
+  if (before.code_provenance === "legacy_internal") return { after, needsPublication: false };
+  // Publishing a pre-existing Excel row preserves contacts. A later edit can copy
+  // the reason, but must not stand in for the original publication.
+  if (
+    before.code_provenance !== "excel_import" ||
+    contactFields.some((field) => before[field] !== after[field])
+  )
+    return null;
+  return { after, needsPublication: true };
 }
 
 export async function customerDetail(c: PoolConnection, id: BusinessId): Promise<Detail> {
