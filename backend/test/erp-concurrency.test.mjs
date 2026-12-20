@@ -6,6 +6,207 @@ import { applyTransition, transitionPayloadHash } from "../dist/erp/transitions.
 import { createDbPool } from "../dist/db/pool.js";
 import { withErpWrite } from "../dist/erp/transaction.js";
 import { createRoleService } from "../dist/roles/service.js";
+import { parseIntent } from "../dist/erp/customers/contracts.js";
+import { previewCustomer } from "../dist/erp/customers/preview.js";
+import { saveCustomer } from "../dist/erp/customers/write.js";
+import { changePrice } from "../dist/erp/workspace.js";
+
+async function draftFixture(t) {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const customerId = f.ids.customer;
+  const reportKeyId = await f.scalar("SELECT id FROM erp_report_keys");
+  const next = {
+    customerId,
+    expectedCustomerRevision: 1,
+    occurredAt: "2026-11-04T00:00:00Z",
+    visible: true,
+    status: "draft",
+    lines: [{ salesItemId: "1", qty: "1", unitPrice: "19", stockPolicy: "mapped", reportKeyId }],
+  };
+  const documentId = randomUUID();
+  const save = (doc = next, expectedRevision = 0) => {
+    const request = {
+      kind: "sale",
+      action: doc.status === "confirmed" ? "confirm" : "edit",
+      key: randomUUID(),
+      documentId,
+      expectedRevision,
+      reason: "draft",
+    };
+    return applyTransition(
+      f,
+      f.actor,
+      { ...request, payloadHash: transitionPayloadHash(request, doc) },
+      doc,
+    );
+  };
+  const command = async (action, expectedRevision, changes) => {
+    const intent = parseIntent({
+      action,
+      id: customerId,
+      expectedRevision,
+      reason: "review",
+      ...(changes ? { changes } : {}),
+    });
+    const { token } = await previewCustomer(f.pool, f.actor, intent, f.config.jwtSecret);
+    return () => saveCustomer(f, f.actor, { key: randomUUID(), intent, token }, f.config.jwtSecret);
+  };
+  const itemId = await f.scalar("SELECT public_id FROM sales_items");
+  const price = () =>
+    changePrice(f, f.actor, {
+      itemId,
+      customerId,
+      defaultRevision: 1,
+      key: randomUUID(),
+      price: "17",
+      generation: 0,
+      reason: "price",
+    });
+  return { ...f, next, save, command, price };
+}
+
+test("draft and VAT change cannot both commit against stale data", async (t) => {
+  const f = await draftFixture(t);
+  const vat = await f.command("update", 1, { vat: false });
+  const results = await Promise.allSettled([f.save(), vat(), f.price()]);
+  assert.equal(results[2].status, "fulfilled");
+  assert.deepEqual(
+    results
+      .slice(0, 2)
+      .map((r) => r.status)
+      .sort(),
+    ["fulfilled", "rejected"],
+  );
+  assert.equal(results.find((r) => r.status === "rejected").reason.status, 409);
+  if (results[0].status === "fulfilled") {
+    assert.equal(await f.scalar("SELECT vat_enabled FROM customers"), "1");
+    assert.equal(await f.scalar("SELECT grand_total FROM sales_order_versions"), "20.5200000000");
+  } else {
+    assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_orders"), "0");
+    assert.equal(await f.scalar("SELECT vat_enabled FROM customers"), "0");
+  }
+});
+
+test("new draft and direct confirmation require the reviewed customer revision", async (t) => {
+  const f = await draftFixture(t);
+  await (
+    await f.command("update", 1, { vat: false })
+  )();
+  for (const status of ["draft", "confirmed"])
+    for (const expectedCustomerRevision of [undefined, 1])
+      await assert.rejects(f.save({ ...f.next, status, expectedCustomerRevision }), {
+        status: 409,
+        code: "CUSTOMER_REVISION",
+      });
+  await f.save({ ...f.next, expectedCustomerRevision: 2 });
+  assert.equal(await f.scalar("SELECT vat_enabled FROM sales_order_versions"), "0");
+});
+
+test("draft-to-draft quote refresh keeps the saved price but an explicit override changes it", async (t) => {
+  const f = await draftFixture(t);
+  await f.save();
+  await f.price();
+  for (const [revision, unitPrice] of [
+    [1, "17"],
+    [2, "18"],
+  ]) {
+    const sourceLineId = await f.scalar(
+      "SELECT public_id FROM sales_line_versions ORDER BY id DESC LIMIT 1",
+    );
+    await f.save({ ...f.next, lines: [{ ...f.next.lines[0], sourceLineId, unitPrice }] }, revision);
+  }
+  assert.deepEqual(
+    (await f.rows("SELECT unit_price FROM sales_line_versions ORDER BY id")).map(
+      (row) => row.unit_price,
+    ),
+    ["19.0000", "19.0000", "18.0000"],
+  );
+});
+
+test("explicit draft quote selection applies the new price to only the chosen line", async (t) => {
+  const f = await draftFixture(t);
+  const [line] = f.next.lines;
+  await f.save({ ...f.next, lines: [line, line] });
+  await f.price();
+  const [first, second] = await f.rows(
+    "SELECT public_id FROM sales_line_versions ORDER BY line_no",
+  );
+  await f.save(
+    {
+      ...f.next,
+      lines: [
+        { ...line, sourceLineId: first.public_id, unitPrice: "17", priceIntent: "use_quote" },
+        { ...line, sourceLineId: second.public_id, unitPrice: "17" },
+      ],
+    },
+    1,
+  );
+  assert.deepEqual(
+    (
+      await f.rows(
+        "SELECT unit_price,price_source,cell_generation FROM sales_line_versions ORDER BY id",
+      )
+    ).map((row) => [row.unit_price, Number(row.price_source), Number(row.cell_generation)]),
+    [
+      ["19.0000", 0, 0],
+      ["19.0000", 0, 0],
+      ["17.0000", 1, 1],
+      ["19.0000", 0, 0],
+    ],
+  );
+});
+
+test("draft line prices survive refreshed quotes on confirmation", async (t) => {
+  const f = await draftFixture(t);
+  await f.save();
+  await f.price();
+  const sourceLineId = await f.scalar("SELECT public_id FROM sales_line_versions");
+  await f.save(
+    {
+      ...f.next,
+      status: "confirmed",
+      lines: [{ ...f.next.lines[0], sourceLineId, unitPrice: "17" }],
+    },
+    1,
+  );
+  assert.equal(await f.scalar("SELECT COUNT(DISTINCT unit_price) FROM sales_line_versions"), "1");
+});
+
+test("draft guards VAT and deactivation; confirmation keeps retained prices and old totals", async (t) => {
+  const f = await draftFixture(t);
+  await f.save();
+  const totals = () =>
+    f.rows("SELECT vat_amount,grand_total FROM sales_order_versions ORDER BY revision");
+  const before = await totals();
+  for (const action of ["update", "deactivate"]) {
+    const submit = await f.command(action, 1, action === "update" ? { vat: false } : undefined);
+    await assert.rejects(submit, { status: 409, code: "CUSTOMER_DRAFT" });
+  }
+  await (
+    await f.command("update", 1, { phone: "00123" })
+  )();
+  await f.price();
+  const sourceLineId = await f.scalar("SELECT public_id FROM sales_line_versions");
+  const confirm = {
+    ...f.next,
+    status: "confirmed",
+    lines: [{ ...f.next.lines[0], sourceLineId, unitPrice: "17" }],
+  };
+  await assert.rejects(f.save(confirm, 1), { status: 409, code: "CUSTOMER_REVISION" });
+  await f.save({ ...confirm, expectedCustomerRevision: 2 }, 1);
+  await (
+    await f.command("update", 2, { vat: false })
+  )();
+  await (
+    await f.command("deactivate", 3)
+  )();
+  await assert.rejects(await f.command("delete", 4), {
+    status: 409,
+    code: "CUSTOMER_DEPENDENCIES",
+  });
+  assert.deepEqual(await totals(), [...before, ...before]);
+});
 
 test("two shared ERP writers enter with the same user/session; live role mutation waits", async (t) => {
   const f = await createErpFixture(t);
@@ -82,6 +283,7 @@ test("concurrent requests have one unique operation and stale edits have one win
   const report = await f.scalar("SELECT id FROM erp_report_keys");
   const next = {
     customerId: f.ids.customer,
+    expectedCustomerRevision: 1,
     occurredAt: "2026-11-04T00:00:00Z",
     visible: true,
     status: "confirmed",
@@ -224,6 +426,7 @@ test("concurrent distinct confirms on the same SKU serialize stock changes witho
   const reportKeyId = await f.scalar("SELECT id FROM erp_report_keys");
   const next = {
     customerId: f.ids.customer,
+    expectedCustomerRevision: 1,
     occurredAt: "2026-11-04T00:00:00Z",
     visible: true,
     status: "confirmed",
@@ -326,6 +529,7 @@ function confirmSale(f, writerPool, documentId, occurredAt, lines) {
   };
   const next = {
     customerId: f.ids.customer,
+    expectedCustomerRevision: 1,
     occurredAt,
     visible: true,
     status: "confirmed",

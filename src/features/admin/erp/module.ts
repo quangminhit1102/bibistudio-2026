@@ -3,7 +3,12 @@ import { Users, Package, Table2 } from "lucide-react";
 
 export const erpActions = [
   "view",
+  "create",
   "update",
+  "deactivate",
+  "activate",
+  "delete",
+  "restore",
   "confirm",
   "edit",
   "hide",

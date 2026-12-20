@@ -18,6 +18,7 @@ import { requireErpPermission, requireErpTransaction, withErpWrite } from "./tra
 import { applyStockDelta } from "./stock";
 import { applyRevenueChange } from "./revenue";
 import { resolvePrices, type ResolvedPrice } from "./pricing";
+import { erpCustomerScope, isSelectableCustomer } from "./customers/scope";
 
 type BaseRequest = {
   key: string;
@@ -34,6 +35,7 @@ export type OperationRequest = BaseRequest &
   );
 type Line = {
   sourceLineId?: BusinessId;
+  priceIntent?: "use_quote";
   salesItemId: InternalId;
   qty: Decimal;
   unitPrice: Decimal;
@@ -43,6 +45,7 @@ type Line = {
 type AdjustmentLine = { salesItemId: InternalId; delta: Decimal };
 export type NextDocument = {
   customerId: BusinessId | null;
+  expectedCustomerRevision?: number;
   occurredAt: string;
   visible: boolean;
   status: "draft" | "confirmed" | "void";
@@ -246,7 +249,16 @@ export async function applyTransition(
     request.reason.length > 500 ||
     !next ||
     !Array.isArray(next.lines) ||
-    next.lines.some((line) => !line || typeof line !== "object" || Array.isArray(line)) ||
+    next.lines.some(
+      (line) =>
+        !line ||
+        typeof line !== "object" ||
+        Array.isArray(line) ||
+        ("priceIntent" in line &&
+          (line.priceIntent !== "use_quote" ||
+            request.kind !== "sale" ||
+            !["edit", "confirm"].includes(request.action))),
+    ) ||
     next.lines.length > 1000 ||
     !["draft", "confirmed", "void"].includes(next.status) ||
     typeof next.visible !== "boolean" ||
@@ -391,10 +403,16 @@ export async function applyTransition(
     if (!stateOnly && request.kind === "sale") {
       if (typeof next.customerId !== "string" || !uuid.test(next.customerId)) throw invalid();
       [[customer]] = await c.execute<RowDataPacket[]>(
-        "SELECT * FROM customers WHERE id=? AND active=1 AND deleted_at IS NULL LOCK IN SHARE MODE",
+        `SELECT * FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
         [next.customerId],
       );
-      if (!customer) throw missing();
+      if (!customer || !isSelectableCustomer(customer)) throw missing();
+      if (next.expectedCustomerRevision !== customer.revision)
+        throw new ApiError(
+          409,
+          "CUSTOMER_REVISION",
+          "Khách đã được cập nhật. Tải lại và xác nhận số tiền.",
+        );
       if (!next.visible) await requireErpPermission(c, "sales.hide");
       const skuIds = [...new Set(newSkuIds)];
       for (let i = 0; i < skuIds.length; i += 100) {
@@ -514,19 +532,33 @@ export async function applyTransition(
               throw invalid();
             usedSourceLines.add(sourceId);
           }
+          const quote = quotes.get(input.salesItemId)!;
+          const quotedUnits = parseDecimal(quote.price, QUANTITY_PRICE);
+          const switched =
+            old && String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase();
+          const useQuote = input.priceIntent === "use_quote";
+          if (useQuote) {
+            if (!sourceLine || switched || Number(old?.status) !== 0) throw invalid();
+            if (parseDecimal(input.unitPrice, QUANTITY_PRICE) !== quotedUnits)
+              throw new ApiError(409, "PRICE_CONFLICT", "Giá đã thay đổi; vui lòng tải lại");
+          }
+          const refreshedDraftQuote =
+            !useQuote &&
+            sourceLine &&
+            Number(old?.status) === 0 &&
+            (Number(sourceLine.default_revision) !== quote.defaultRevision ||
+              Number(sourceLine.cell_generation) !== quote.cellGeneration) &&
+            parseDecimal(input.unitPrice, QUANTITY_PRICE) === quotedUnits;
           const price =
-            old &&
-            String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase() &&
-            sourceLine
+            sourceLine && (switched || refreshedDraftQuote)
               ? sourceLine.unit_price
               : input.unitPrice;
           const units = parseDecimal(price, QUANTITY_PRICE);
           const stored =
-            sourceLine && parseDecimal(sourceLine.unit_price, QUANTITY_PRICE) === units
+            !useQuote && sourceLine && parseDecimal(sourceLine.unit_price, QUANTITY_PRICE) === units
               ? sourceLine
               : undefined;
-          const quote = quotes.get(input.salesItemId)!;
-          const matchesQuote = units === parseDecimal(quote.price, QUANTITY_PRICE);
+          const matchesQuote = units === quotedUnits;
           if (!stored && !matchesQuote) {
             if (!principal || !hasPermission(principal, "sales.price_override"))
               throw new ApiError(

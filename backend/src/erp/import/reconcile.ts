@@ -23,11 +23,15 @@ import type {
   Preflight,
 } from "./contracts";
 import { canonical, digest, identityKey, validateManifest, mappedFingerprint } from "./identity";
+import { verifyCustomerSources } from "../customers/source";
 import { legacyBarcode } from "./preflight";
 import {
-  importEntry,
+  verifyStoredManifest,
+  matchesMappingSource,
+  storedSource,
   IMPORT_KINDS as kinds,
   publishedDataset,
+  requireActiveOrderCustomers,
   requireAppendOnly,
 } from "./reimport";
 
@@ -91,6 +95,7 @@ type Loaded = {
   };
   preflight: Preflight;
   records: Stored[];
+  stopped: Set<string>;
   cells: Map<string, RawCell>;
   revision: string;
   generation: string;
@@ -125,11 +130,6 @@ function fresh(): ScopeTotals {
     reportOnlyQty: 0n,
     reportOnlyAmount: 0n,
   };
-}
-function columnNumber(value: string) {
-  let n = 0;
-  for (const c of value) n = n * 26 + c.charCodeAt(0) - 64;
-  return n;
 }
 function cellKey(sheet: string, row: number, column: string) {
   return JSON.stringify([sheet, row, column]);
@@ -253,18 +253,15 @@ async function load(
         if (sourceNeeded(cell)) cells.set(cellKey(row.sheet, r, row.column_ref), cell);
       } else {
         if (!kinds[kind] || !row.business_identity) throw fail();
+        const source = storedSource(row);
+        if (!source) throw fail();
         records.push({
           id: String(row.id),
           kind,
           payload,
           identity: row.business_identity,
           fingerprint: row.fingerprint,
-          source: {
-            sheet: row.sheet,
-            row: r,
-            column: row.column_ref ? columnNumber(row.column_ref) : null,
-            tokenOrdinal: ordinal || null,
-          },
+          source,
         } as Stored);
       }
       last = String(row.id);
@@ -274,13 +271,15 @@ async function load(
   if (sourceDigest !== approval.payloadHash || String(count) !== String(batch.checkpoint))
     throw fail();
   if (preflight.skuCount !== records.filter((r) => r.kind === 1).length) throw fail();
+  const stopped = new Set<string>();
   const customerIds = records.filter((r) => r.kind === 0).map((r) => r.identity);
   for (let start = 0; start < customerIds.length; start += 200) {
     const part = customerIds.slice(start, start + 200),
       [customers] = await c.execute<RowDataPacket[]>(
-        `SELECT id,code_provenance,deleted_at FROM customers WHERE id IN (${part.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
+        `SELECT id,code_provenance,deleted_at,active FROM customers WHERE id IN (${part.map(() => "?").join(",")}) LOCK IN SHARE MODE`,
         part,
       );
+    for (const row of customers) if (row.active !== 1) stopped.add(row.id.toLowerCase());
     if (
       customers.some(
         (customer) =>
@@ -313,31 +312,21 @@ async function load(
         throw fail();
       if (approvalRef !== undefined && approvalRef !== mapping.reason) throw fail();
       approvalRef = mapping.reason;
-      const manifestKey = JSON.stringify([mapping.origin_batch, mapping.reason]);
-      if (!checkedManifests.has(manifestKey)) {
-        const entries: IdentityManifest["rows"] = [];
-        let cursor = "0";
-        for (;;) {
-          const [originRows] = await c.execute<RowDataPacket[]>(
-            "SELECT id,kind,sheet,row_no,column_ref,token_ordinal,business_identity,fingerprint,JSON_UNQUOTE(JSON_EXTRACT(payload,'$.visible')) visible FROM import_rows WHERE batch_id=? AND kind<7 AND id>? ORDER BY id LIMIT 200",
-            [mapping.origin_batch, cursor],
-          );
-          if (!originRows.length) break;
-          for (const row of originRows) entries.push(importEntry(row));
-          cursor = String(originRows.at(-1)!.id);
-        }
-        const original = {
+      await verifyStoredManifest(
+        c,
+        checkedManifests,
+        mapping.origin_batch,
+        mapping.origin_manifest,
+        {
           datasetId: mapping.origin_dataset,
           sourceSha256: mapping.origin_sha,
           sourceVersion: mapping.origin_version,
           mappingVersion: mapping.origin_mapping,
           importerVersion: mapping.origin_importer,
           approvalRef: mapping.reason,
-          rows: entries.sort((a, b) => (identityKey(a) < identityKey(b) ? -1 : 1)),
-        };
-        if (digest(original) !== mapping.origin_manifest) throw fail();
-        checkedManifests.add(manifestKey);
-      }
+        },
+        fail,
+      );
       const entry = json<{
           kind: string;
           source: Stored["source"];
@@ -345,23 +334,14 @@ async function load(
           fingerprint: string;
           hidden?: boolean;
         }>(mapping.evidence),
-        origin = json<Payloads[keyof Payloads]>(mapping.source_payload),
-        originSource = {
-          sheet: mapping.source_sheet,
-          row: Number(mapping.source_row),
-          column: mapping.source_column ? columnNumber(mapping.source_column) : null,
-          tokenOrdinal: Number(mapping.source_token) || null,
-        };
+        origin = json<Payloads[keyof Payloads]>(mapping.source_payload);
       if (
         !entry ||
         !entry.source ||
         entry.kind !== kinds[r.kind] ||
         entry.businessId !== r.identity ||
         entry.fingerprint !== r.fingerprint ||
-        canonical(entry.source) !== canonical(originSource) ||
-        canonical(origin.source) !== canonical(originSource) ||
-        mapping.raw_identity !==
-          identityKey({ kind: entry.kind as (typeof kinds)[number], source: entry.source }) ||
+        !matchesMappingSource(mapping, kinds[r.kind], entry.source, origin.source) ||
         !mapping.approved_by ||
         !mapping.approved_at ||
         !mapping.reason?.trim() ||
@@ -430,6 +410,7 @@ async function load(
     approval,
     preflight,
     records,
+    stopped,
     cells,
     revision: String(control.data_revision),
     generation: String(control.active_generation_id),
@@ -1030,8 +1011,17 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
   };
   const prior =
     Number(l.batch.state) === 1 ? await publishedDataset(c, l.manifest.datasetId) : null;
+  if (prior) requireAppendOnly(prior, l.manifest);
+  if (Number(l.batch.state) === 1) {
+    const additions = l.records.filter(
+      (row) => row.kind === 3 && !prior?.mappings.has(row.identity),
+    );
+    requireActiveOrderCustomers(
+      additions.map((row) => row.payload as MappedOrder),
+      l.stopped,
+    );
+  }
   if (prior) {
-    requireAppendOnly(prior, l.manifest);
     const baseline = await load(c, prior.batchId);
     const { computed: checked } = await assess(c, baseline, true);
     if (!checked.result.ok) pending.add("REIMPORT_PUBLISHED_BASELINE_CHANGED");
@@ -1220,9 +1210,21 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
     ]);
     if (!asPrior && String(publication.data_revision) !== l.revision) {
       const [changes] = await c.execute<RowDataPacket[]>(
-        `SELECT COUNT(DISTINCT data_revision) n FROM erp_operations
-         WHERE data_revision>? AND data_revision<=? AND state=1
-           AND action IN ('pricing.customer','pricing.default')`,
+        `SELECT COUNT(DISTINCT o.data_revision) n FROM erp_operations o
+         WHERE o.data_revision>? AND o.data_revision<=? AND o.state=1 AND (
+           o.action IN ('pricing.customer','pricing.default','customers.update','customers.deactivate','customers.activate')
+           OR (o.action IN ('customers.create','customers.delete','customers.restore')
+             AND o.to_revision=o.from_revision+1 AND EXISTS (
+               SELECT 1 FROM erp_master_versions h
+               JOIN customers c ON c.id=h.customer_id AND c.code_provenance='erp_native'
+               JOIN audit_logs a ON a.actor_id=h.actor_id AND a.target_type='erp' AND a.target_id=h.customer_id
+               WHERE a.action=CONCAT('erp.',o.action)
+                 AND JSON_UNQUOTE(JSON_EXTRACT(a.metadata,'$.operationId'))=o.public_id
+                 AND h.entity_type=0 AND h.customer_id=o.target_identity AND h.revision=o.to_revision
+                 AND h.actor_id=o.actor_identity AND h.entity_identity=o.target_identity
+                 AND JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.code_provenance'))='erp_native'
+             ))
+         )`,
         [publication.data_revision, l.revision],
       );
       if (BigInt(changes[0].n) !== BigInt(l.revision) - BigInt(publication.data_revision))
@@ -1289,18 +1291,29 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       );
     }
     const [customerRows] = await c.execute<RowDataPacket[]>(
-        "SELECT m.business_id,c.id,c.code,c.name,c.vat_enabled FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN customers c ON c.id=m.customer_id WHERE p.publication_id=? AND m.entity_type=0",
+        "SELECT m.business_id,c.id,c.code,c.name,c.address,c.vat_enabled,c.deleted_at FROM erp_publication_entities p JOIN legacy_mappings m ON m.id=p.mapping_id JOIN customers c ON c.id=m.customer_id WHERE p.publication_id=? AND m.entity_type=0",
         [publication.id],
       ),
       customerMap = new Map(customerRows.map((r) => [r.business_id, r]));
+    // Archived records remain readable in old receipts but cannot form an append baseline.
+    await verifyCustomerSources(
+      c,
+      customerRows.filter((row) => asPrior || row.deleted_at === null).map((row) => row.id),
+    );
     for (const record of l.records.filter((r) => r.kind === 0)) {
       const s = record.payload,
         a = customerMap.get(record.identity);
       compare(
         "PUBLISHED_CUSTOMER",
         record.identity,
-        [s.businessId.toLowerCase(), s.code, s.name, s.vatEnabled ? "1" : "0"],
-        a ? [a.id.toLowerCase(), a.code, a.name, String(a.vat_enabled)] : [],
+        [
+          s.businessId.toLowerCase(),
+          s.code,
+          s.name,
+          s.address.value ?? "",
+          s.vatEnabled ? "1" : "0",
+        ],
+        a ? [a.id.toLowerCase(), a.code, a.name, a.address ?? "", String(a.vat_enabled)] : [],
       );
     }
     const [priceRows] = await c.execute<RowDataPacket[]>(

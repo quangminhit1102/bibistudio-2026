@@ -6,6 +6,7 @@ import {
   useRef,
   type ButtonHTMLAttributes,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Dialog, DropdownMenu, Tooltip as RadixTooltip } from "radix-ui";
 import { X, LoaderCircle, MoreHorizontal, Check, AlertCircle } from "lucide-react";
@@ -106,6 +107,8 @@ export function Modal({
   children,
   wide = false,
   placement = "center",
+  initialFocus,
+  returnFocus,
   className = "",
 }: {
   open: boolean;
@@ -114,6 +117,8 @@ export function Modal({
   description?: string;
   children: ReactNode;
   wide?: boolean;
+  initialFocus?: RefObject<HTMLElement | null>;
+  returnFocus?: RefObject<HTMLElement | null>;
   placement?: "center" | "right" | "left";
   className?: string;
 }) {
@@ -125,9 +130,14 @@ export function Modal({
         <div className={`admin-root a-portal ${dark ? "dark" : ""}`}>
           <Dialog.Overlay className="a-overlay" />
           <Dialog.Content
-            onOpenAutoFocus={() => {
+            onOpenAutoFocus={(event) => {
               opener.current =
-                document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                returnFocus?.current ??
+                (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+              if (initialFocus?.current) {
+                event.preventDefault();
+                initialFocus.current.focus();
+              }
             }}
             onCloseAutoFocus={(event) => {
               if (opener.current?.isConnected) {
@@ -163,15 +173,37 @@ export function ConfirmDialog({
   description,
   onConfirm,
   onCancel,
+  children,
+  initialFocus,
+  returnFocus,
 }: {
+  initialFocus?: RefObject<HTMLElement | null>;
+  returnFocus?: RefObject<HTMLElement | null>;
   open: boolean;
   title: string;
   description: string;
-  onConfirm: () => Promise<void> | void;
   onCancel: () => void;
-}) {
+} & (
+  | { onConfirm: () => Promise<void> | void; children?: never }
+  | { children: ReactNode; onConfirm?: never }
+)) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  if (!onConfirm)
+    return (
+      <Modal
+        open={open}
+        onOpenChange={(v) => {
+          if (!v) onCancel();
+        }}
+        title={title}
+        description={description}
+        initialFocus={initialFocus}
+        returnFocus={returnFocus}
+      >
+        <div className="a-dialog-body">{children}</div>
+      </Modal>
+    );
   return (
     <Modal
       open={open}
@@ -180,6 +212,8 @@ export function ConfirmDialog({
       }}
       title={title}
       description={description}
+      initialFocus={initialFocus}
+      returnFocus={returnFocus}
     >
       <div className="a-dialog-body">
         {error && (
@@ -218,21 +252,38 @@ export function ActionMenu({
   label = "Thao tác",
   items,
   trigger,
+  triggerRef,
+  disabled,
+  onOpenChange,
+  className = "",
 }: {
+  triggerRef?: RefObject<HTMLButtonElement | null>;
+  disabled?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
   label?: string;
   trigger?: ReactNode;
   items: { label: string; onSelect: () => void; disabled?: boolean; danger?: boolean }[];
 }) {
   const dark = useContext(AdminThemeContext);
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>
-        <Button size={trigger ? "md" : "icon"} variant="ghost" aria-label={label}>
+        <Button
+          disabled={disabled}
+          ref={triggerRef}
+          size={trigger ? "md" : "icon"}
+          variant="ghost"
+          aria-label={label}
+        >
           {trigger ?? <MoreHorizontal size={17} />}
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className={`admin-root a-menu ${dark ? "dark" : ""}`} sideOffset={5}>
+        <DropdownMenu.Content
+          className={`admin-root a-menu ${className} ${dark ? "dark" : ""}`}
+          sideOffset={5}
+        >
           {items.map((item) => (
             <DropdownMenu.Item
               key={item.label}

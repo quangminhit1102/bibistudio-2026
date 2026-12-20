@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAccountFixture } from "./helpers/accounts.mjs";
+import { createErpFixture } from "./helpers/erp.mjs";
+import { seedIdentity } from "../dist/db/seed.js";
 import { permissionDefinitions } from "../dist/authorization/registry.js";
 import { hasPermission, assertPermission } from "../dist/authorization/permissions.js";
 
@@ -9,7 +11,17 @@ const contracts = {
   stock: ["view", "confirm", "void", "adjust", "override"],
   pricing: ["view", "update"],
   sales_items: ["view", "import"],
-  customers: ["view", "import"],
+  customers: [
+    "view",
+    "import",
+    "create",
+    "update",
+    "deactivate",
+    "activate",
+    "delete",
+    "restore",
+    "history",
+  ],
   reports: ["view"],
   imports: ["preview", "map", "commit", "reconcile"],
   catalogue_erp: ["read"],
@@ -28,6 +40,44 @@ test("ERP registry defines exact isolated capabilities with Vietnamese labels", 
     permissionDefinitions.length,
   );
   for (const p of definitions) assert.ok(p.description && !p.description.includes("undefined"));
+});
+
+test("customer grants do not inherit Website or import privileges", async (t) => {
+  const f = await createErpFixture(t);
+  await f.pool.query(
+    "DELETE FROM permissions WHERE code LIKE 'customers.%' AND code NOT IN ('customers.view','customers.import')",
+  );
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES ('system-user','customer.update'),('system-user','customers.import')",
+  );
+  await seedIdentity(f.pool, f.secrets);
+  await seedIdentity(f.pool, f.secrets);
+  const customerActions = (
+    await f.rows("SELECT code FROM permissions WHERE code LIKE 'customers.%'")
+  ).map(({ code }) => code.split(".")[1]);
+  assert.deepEqual(customerActions.sort(), [
+    "activate",
+    "create",
+    "deactivate",
+    "delete",
+    "history",
+    "import",
+    "restore",
+    "update",
+    "view",
+  ]);
+  const user = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
+  const { principal } = await f.auth.authenticate(user.accessToken);
+  assert.deepEqual([...principal.permissions].sort(), [
+    "customer.update",
+    "customer_access.view",
+    "customers.import",
+  ]);
+  for (const action of customerActions) {
+    const code = `customers.${action}`;
+    assert.equal(hasPermission(principal, code), action === "import", code);
+    assert.equal(hasPermission(f.actor.principal, code), true, code);
+  }
 });
 
 test("ERP foundation belongs only to Kinh doanh and grants no Website administration", async (t) => {

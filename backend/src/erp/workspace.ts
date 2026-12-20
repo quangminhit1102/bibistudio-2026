@@ -6,6 +6,8 @@ import { validate } from "../http/validation";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, filterDigest, staleRead } from "./read/context";
 import { normalizeSearchName, setPrice } from "./pricing";
+import { listCustomers } from "./customers/read";
+import { erpCustomerScope, isSelectableCustomer } from "./customers/scope";
 import {
   withErpWrite,
   requireErpTransaction,
@@ -29,6 +31,8 @@ const query = z.strictObject({
 });
 const pattern = (s: string) => "%" + s.replace(/[=%_]/g, "=$&") + "%";
 export async function workspace(c: PoolConnection, page: keyof typeof views, raw: unknown) {
+  if (page === "customers")
+    return { ...(await listCustomers(c, raw)), items: [], moreItems: false };
   for (const permission of views[page]) readScope(c, permission);
   const { row, column, q, customer, status } = validate(query, raw);
   const matrix = page === "prices";
@@ -41,23 +45,20 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
         : " AND NOT (" + active + ")";
   const rows = async (sql: string, args: string[] = []) =>
     (await c.execute<RowDataPacket[]>(sql, args))[0];
-  const customerLimit = matrix ? 10 : 50;
+  const customerLimit = 10;
   const customers =
     page === "items"
       ? []
       : await rows(
-          `SELECT id,code,name${matrix ? "" : ",address,phone,email,representative,vat_enabled vat,active,deleted_at deleted,revision"} FROM customers
-WHERE code_provenance='excel_import' AND CONCAT_WS(' ',code,name${matrix ? "" : ",address,phone"}) LIKE ? ESCAPE '=' ${stateSql("active=1 AND deleted_at IS NULL")} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${matrix ? column : row}`,
-          [pattern(matrix ? customer : q)],
+          `SELECT id,code,name FROM customers
+WHERE ${erpCustomerScope("customers", false)} AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ${stateSql("active=1")} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${column}`,
+          [pattern(customer)],
         );
-  const items =
-    page === "customers"
-      ? []
-      : await rows(
-          `SELECT public_id id,code,name,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,active,archived_at archived,deleted_at deleted,CAST(revision AS CHAR) revision FROM sales_items
+  const items = await rows(
+    `SELECT public_id id,code,name,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,active,archived_at archived,deleted_at deleted,CAST(revision AS CHAR) revision FROM sales_items
 WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")} ORDER BY name_search,id LIMIT 51 OFFSET ${row}`,
-          [pattern(q), pattern(normalizeSearchName(q))],
-        );
+    [pattern(q), pattern(normalizeSearchName(q))],
+  );
   const result = {
     moreCustomers: customers.length > customerLimit,
     moreItems: items.length > 50,
@@ -75,7 +76,7 @@ WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? 
         )
       : [];
   const history =
-    await rows(`SELECT s.name,s.barcode,c.code,h.before_price beforePrice,h.after_price afterPrice,h.reason,h.created_at created FROM customer_price_versions h JOIN sales_items s ON s.id=h.sales_item_id JOIN customers c ON c.id=h.customer_id WHERE c.code_provenance='excel_import'
+    await rows(`SELECT s.name,s.barcode,c.code,h.before_price beforePrice,h.after_price afterPrice,h.reason,h.created_at created FROM customer_price_versions h JOIN sales_items s ON s.id=h.sales_item_id JOIN customers c ON c.id=h.customer_id WHERE ${erpCustomerScope("c", false)}
 UNION ALL SELECT s.name,s.barcode,NULL,JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.defaultPrice')),JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.defaultPrice')),h.reason,h.created_at FROM erp_master_versions h JOIN sales_items s ON s.id=h.sales_item_id WHERE h.before_snapshot IS NOT NULL AND JSON_EXTRACT(h.after_snapshot,'$.defaultPrice') IS NOT NULL ORDER BY created DESC LIMIT 50`);
   return { ...result, cells, history };
 }
@@ -133,11 +134,11 @@ export async function changePrice(ctx: EngineContext, actor: AuthPrincipal, raw:
       if (!sku || sku.defaultRevision !== String(defaultRevision)) throw staleRead();
       const result = { revision: op.toRevision };
       if (customerId) {
-        const [customers] = await c.execute<RowDataPacket[]>(
-          "SELECT id FROM customers WHERE id=? AND code_provenance='excel_import' LOCK IN SHARE MODE",
+        const [[customer]] = await c.execute<RowDataPacket[]>(
+          `SELECT code_provenance,active,deleted_at FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
           [customerId],
         );
-        if (!customers.length) throw staleRead();
+        if (!customer || !isSelectableCustomer(customer)) throw staleRead();
         if (price === "0") {
           const [current] = await c.execute<RowDataPacket[]>(
             "SELECT price FROM customer_prices WHERE customer_id=? AND sales_item_id=? FOR UPDATE",

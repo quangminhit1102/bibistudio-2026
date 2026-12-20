@@ -5,6 +5,8 @@ import { createErpFixture } from "./helpers/erp.mjs";
 import { applyTransition, transitionPayloadHash } from "../dist/erp/transitions.js";
 import { withErpWrite, commitOperation } from "../dist/erp/transaction.js";
 import { applyStockDelta } from "../dist/erp/stock.js";
+import { withErpRead } from "../dist/erp/read/context.js";
+import { listHistory } from "../dist/erp/read/history.js";
 
 async function fixture(t) {
   const f = await createErpFixture(t);
@@ -12,6 +14,7 @@ async function fixture(t) {
   const report = await f.scalar("SELECT id FROM erp_report_keys WHERE sales_item_id=1");
   const next = {
     customerId: f.ids.customer,
+    expectedCustomerRevision: 1,
     occurredAt: "2026-11-04T00:00:00.000Z",
     visible: true,
     status: "confirmed",
@@ -31,6 +34,37 @@ async function fixture(t) {
     applyTransition(f, actor, { ...r, payloadHash: transitionPayloadHash(r, n) }, n);
   return { ...f, next, request, run };
 }
+
+test("sales select only active undeleted ERP customers", async (t) => {
+  const f = await fixture(t);
+  for (const [source, active, deleted] of [
+    ["legacy_internal", 1, false],
+    ["erp_native", 0, false],
+    ["excel_import", 1, true],
+  ]) {
+    await f.pool.execute(
+      "UPDATE customers SET code_provenance=?,active=?,deleted_at=IF(?,NOW(3),NULL)",
+      [source, active, deleted],
+    );
+    await assert.rejects(f.run(), { status: 404 });
+  }
+  await f.pool.query("UPDATE customers SET deleted_at=NULL");
+  await f.run();
+  await f.pool.query("UPDATE customers SET active=0");
+  const history = await withErpRead(f, f.actor, f.config.jwtSecret, (c) =>
+    listHistory(c, {
+      customerId: f.ids.customer,
+      from: "2026-11-01",
+      to: "2026-12-01",
+      limit: 50,
+      cursor: null,
+    }),
+  );
+  assert.deepEqual(
+    history.items.map((row) => row.id),
+    [f.request.documentId],
+  );
+});
 
 test("sale4 hide edit7 hidden unhide void posts exactly once", async (t) => {
   const f = await fixture(t);
@@ -256,7 +290,7 @@ test("customer switches preserve prices and old snapshots survive soft deletion"
   await f.run();
   const customer = randomUUID();
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'OTHER','Other','individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,'OTHER','Other','individual','erp_native',0,NOW(3),NOW(3))",
     [customer],
   );
   const next = {
@@ -294,7 +328,7 @@ test("customer switch keeps survivor price by source line UUID, never duplicate-
   const f = await fixture(t),
     customer = randomUUID();
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'SWITCH','Switch','individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,'SWITCH','Switch','individual','erp_native',0,NOW(3),NOW(3))",
     [customer],
   );
   const next = {
@@ -338,7 +372,7 @@ test("without a source line reference a customer switch never inherits positiona
     customer = randomUUID();
   await f.run(f.request, { ...f.next, lines: [{ ...f.next.lines[0], unitPrice: "10" }] });
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'NEW-QUOTE','New','individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,'NEW-QUOTE','New','individual','erp_native',0,NOW(3),NOW(3))",
     [customer],
   );
   await f.run(
@@ -645,6 +679,61 @@ async function actorWith(f, grants) {
   const login = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
   return { actor: await f.auth.authenticate(login.accessToken), role };
 }
+
+test("explicit draft quote selection validates price, grant and replay payload", async (t) => {
+  const f = await fixture(t);
+  const draft = { ...f.next, status: "draft" };
+  await f.run({ ...f.request, action: "edit" }, draft);
+  const sourceLineId = await f.scalar("SELECT public_id FROM sales_line_versions");
+  await f.pool.query("UPDATE sales_items SET default_price=17,default_revision=2");
+  const edit = { ...f.request, action: "edit", key: randomUUID(), expectedRevision: 1 };
+  const line = { ...draft.lines[0], sourceLineId, unitPrice: "17" };
+  const select = { ...line, priceIntent: "use_quote" };
+  const doc = { ...draft, lines: [select] };
+  const { actor } = await actorWith(f, ["sales.edit"]);
+  await assert.rejects(
+    f.run(edit, { ...draft, lines: [{ ...select, priceIntent: "unknown" }] }, actor),
+    { status: 400 },
+  );
+  await assert.rejects(f.run(edit, { ...draft, lines: [{ ...select, unitPrice: "18" }] }, actor), {
+    status: 409,
+    code: "PRICE_CONFLICT",
+  });
+  await f.run(edit, doc, actor);
+  assert.equal(
+    await f.scalar("SELECT unit_price FROM sales_line_versions ORDER BY id DESC LIMIT 1"),
+    "17.0000",
+  );
+  assert.equal((await f.run(edit, doc, actor)).replayed, true);
+  await assert.rejects(f.run(edit, { ...draft, lines: [line] }, actor), {
+    status: 409,
+    code: "IDEMPOTENCY_CONFLICT",
+  });
+});
+
+test("same-customer draft edits enforce price override and persist the requested price", async (t) => {
+  const f = await fixture(t);
+  const draft = { ...f.next, status: "draft" };
+  await f.run({ ...f.request, action: "edit" }, draft);
+  const sourceLineId = await f.scalar("SELECT public_id FROM sales_line_versions");
+  const edit = { ...f.request, action: "edit", key: randomUUID(), expectedRevision: 1 };
+  const changed = { ...draft, lines: [{ ...draft.lines[0], sourceLineId, unitPrice: "18" }] };
+  const { actor } = await actorWith(f, ["sales.edit"]);
+  await assert.rejects(f.run(edit, changed, actor), {
+    status: 403,
+    code: "PRICE_OVERRIDE_REQUIRED",
+  });
+  await f.run(edit, changed);
+  assert.deepEqual(
+    (await f.rows("SELECT unit_price,price_source FROM sales_line_versions ORDER BY id")).map(
+      (row) => [row.unit_price, Number(row.price_source)],
+    ),
+    [
+      ["19.0000", 0],
+      ["18.0000", 3],
+    ],
+  );
+});
 
 for (const extra of ["sales.hide", "stock.override"]) {
   test(`replay rechecks the operation's ${extra} grant`, async (t) => {

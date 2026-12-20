@@ -1,4 +1,11 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  createHash,
+  createHmac,
+  timingSafeEqual,
+} from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
 import { resolvePrincipal, sqlDate, type UserRow } from "../../auth/repository";
@@ -131,6 +138,35 @@ export function parseCursor(c: PoolConnection, cursor: string): Record<string, u
     throw badRead();
   }
 }
+// Customer tabs page on private database keys. Bind the owner without serializing it.
+function customerCursorKey(c: PoolConnection) {
+  const scope = readScope(c, "customers.view");
+  return createHmac("sha256", scope.key)
+    .update("customer-tab/v1:")
+    .update(scope.principal.id)
+    .digest();
+}
+export function sealCustomerCursor(c: PoolConnection, value: Record<string, unknown>) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", customerCursorKey(c), nonce);
+  const body = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
+  return Buffer.concat([nonce, cipher.getAuthTag(), body]).toString("base64url");
+}
+export function openCustomerCursor(c: PoolConnection, cursor: string): Record<string, unknown> {
+  const key = customerCursorKey(c);
+  if (cursor.length > 4096) throw badRead();
+  const bytes = Buffer.from(cursor, "base64url");
+  if (bytes.length <= 28 || bytes.toString("base64url") !== cursor) throw badRead();
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
+    decipher.setAuthTag(bytes.subarray(12, 28));
+    const body = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
+    return JSON.parse(body.toString("utf8"));
+  } catch {
+    throw badRead();
+  }
+}
+
 export function dateValue(value: string) {
   if (
     typeof value !== "string" ||

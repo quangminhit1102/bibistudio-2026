@@ -3,12 +3,20 @@ import type { AuthService } from "../auth/service";
 import type { AuthConfig } from "../config";
 import { authenticate, requirePermission } from "../authorization/middleware";
 import { requireBrowserOrigin } from "../http/security";
-import type { EngineContext } from "./contracts";
-import { withErpRead } from "./read/context";
+import { customerDetail } from "./customers/read";
+import { parseIntent } from "./customers/contracts";
+import { previewCustomer } from "./customers/preview";
+import { saveCustomer } from "./customers/write";
+import { customerTab, tabGrants, type Tab } from "./customers/tabs";
+import type { BusinessId, EngineContext } from "./contracts";
+import { readScope, withErpRead } from "./read/context";
 import { views, workspace, changePrice } from "./workspace";
-import { assertErpReady } from "../content/capability";
+import { erpReady } from "../content/capability";
 import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
+
+const customerEditorLimit = "64kb";
+
 export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig) {
   const r = Router();
   r.get("/erp/availability", authenticate(auth), async (req, res) => {
@@ -16,16 +24,11 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
     const allowed = Object.values(views).some((codes) =>
       codes.every((code) => hasPermission(req.auth!.principal, code)),
     );
-    if (allowed) {
-      try {
-        await assertErpReady(ctx.pool, ctx.contentCapability);
-        res.json({ ready: true });
-        return;
-      } catch (error) {
-        if (!(error instanceof ApiError && error.code === "ERP_NOT_READY")) throw error;
-      }
-    }
-    res.json({ ready: false });
+    res.json({ ready: allowed && (await erpReady(ctx.pool, ctx.contentCapability)) });
+  });
+  r.use("/erp/customers", (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
   });
   for (const page of Object.keys(views) as (keyof typeof views)[]) {
     r.get(
@@ -33,13 +36,86 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       authenticate(auth),
       ...views[page].map((p) => requirePermission(p)),
       async (req, res) => {
+        if (page !== "customers") res.set("Cache-Control", "no-store");
+        res.json(
+          await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => workspace(c, page, req.query)),
+        );
+      },
+    );
+  }
+  r.get(
+    "/erp/customers/:id",
+    authenticate(auth),
+    requirePermission("customers.view"),
+    async (req, res) => {
+      res.json(
+        await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
+          customerDetail(c, req.params.id as BusinessId),
+        ),
+      );
+    },
+  );
+  for (const tab of Object.keys(tabGrants) as Tab[]) {
+    r.get(
+      "/erp/customers/:id/" + tab,
+      authenticate(auth),
+      requirePermission("customers.view"),
+      ...tabGrants[tab].map((p) => requirePermission(p)),
+      async (req, res) => {
+        res.json(
+          await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
+            customerTab(c, req.params.id as BusinessId, tab, req.query, ctx.clock.now()),
+          ),
+        );
+      },
+    );
+  }
+  r.post(
+    "/erp/customers/preview",
+    authenticate(auth),
+    requirePermission("customers.view"),
+    requireBrowserOrigin(config),
+    json({ limit: customerEditorLimit, strict: true }),
+    async (req, res) => {
+      const intent = parseIntent(req.body);
+      res.json(
+        await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => {
+          const { principal } = readScope(c, "customers.view");
+          return previewCustomer(c, { ...req.auth!, principal }, intent, config.jwtSecret);
+        }),
+      );
+    },
+  );
+  for (const action of [
+    "create",
+    "update",
+    "deactivate",
+    "activate",
+    "delete",
+    "restore",
+  ] as const) {
+    const create = action === "create";
+    const method = action === "update" ? "patch" : "post";
+    const path = create ? "" : action === "update" ? "/:id" : "/:id/" + action;
+    r[method](
+      "/erp/customers" + path,
+      authenticate(auth),
+      requirePermission("customers.view"),
+      requirePermission("customers." + action),
+      requireBrowserOrigin(config),
+      json({ limit: create || action === "update" ? customerEditorLimit : "32kb", strict: true }),
+      async (req, res) => {
+        const intent = req.body?.intent;
+        if (
+          intent?.action !== action ||
+          (!create &&
+            (typeof intent.id !== "string" ||
+              intent.id.toLowerCase() !== String(req.params.id).toLowerCase()))
+        )
+          throw new ApiError(400, "INVALID_CUSTOMER_ACTION", "Thao tác không hợp lệ.");
         res
-          .set("Cache-Control", "no-store")
-          .json(
-            await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
-              workspace(c, page, req.query),
-            ),
-          );
+          .status(create ? 201 : 200)
+          .json(await saveCustomer(ctx, req.auth!, req.body, config.jwtSecret));
       },
     );
   }

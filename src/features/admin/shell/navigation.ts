@@ -74,17 +74,33 @@ function navigationItemAllowed(
     can(session, item.resource, item.action ?? "view", role)
   );
 }
+export const isCustomerId = (id: string) =>
+  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+
 export function canAccessAdminPath(
   session: DemoSession | null,
   pathname: string,
   role?: Role,
+  ready = true,
 ): boolean {
   if (["/admin", "/admin/"].includes(pathname)) return !!session;
   if (disabledAdminPath(pathname)) return false;
   if (pathname === "/admin/erp" || pathname.startsWith("/admin/erp/")) {
+    if (!ready) return false;
+    const path = pathname.replace(/\/$/, "");
+    const customers = "/admin/erp/customers";
+    if (path === customers + "/new") return can(session, "erp_customers", "create");
+    if (
+      path.startsWith(customers + "/") &&
+      path.endsWith("/edit") &&
+      isCustomerId(path.slice(customers.length + 1, -5))
+    )
+      return can(session, "erp_customers", "update");
+    const profile =
+      path.startsWith(customers + "/") && isCustomerId(path.slice(customers.length + 1));
     const item = navigation
       .find((g) => g.id === "erp")
-      ?.items.find((i) => i.path === pathname.replace(/\/$/, ""));
+      ?.items.find((i) => i.path === (profile ? customers : path));
     return !!item && navigationItemAllowed(session, item, role);
   }
   const items = navigation.flatMap((group) => group.items);

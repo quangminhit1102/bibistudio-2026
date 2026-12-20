@@ -125,6 +125,7 @@ test("export chunks split a single immutable version at exactly 500 lines and re
     },
     n = {
       customerId: f.ids.customer,
+      expectedCustomerRevision: 1,
       occurredAt: "2026-11-04T00:00:00Z",
       visible: true,
       status: "confirmed",
@@ -208,6 +209,7 @@ test("history cursor binds filters and revision; export pins old membership and 
     };
     const n = {
       customerId: f.ids.customer,
+      expectedCustomerRevision: 1,
       occurredAt: "2026-11-04T00:00:00Z",
       visible: true,
       status: "confirmed",

@@ -598,8 +598,14 @@ test("fixture-only published master projection recertifies after rebuild and rej
     sku = input.mapped.skus[0],
     customer = input.mapped.customers[0];
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at,code_provenance) VALUES(?,?,?,'individual',0,NOW(3),NOW(3),'excel_import')",
-    [customer.businessId, customer.code, customer.name],
+    "INSERT INTO customers(id,code,name,address,kind,vat_enabled,created_at,updated_at,code_provenance) VALUES(?,?,?,?,'individual',?,NOW(3),NOW(3),'excel_import')",
+    [
+      customer.businessId,
+      customer.code,
+      customer.name,
+      customer.address.value,
+      Number(customer.vatEnabled),
+    ],
   );
   await f.pool.execute(
     "INSERT INTO sales_items(id,public_id,name,name_search,barcode,unit,default_price,active) VALUES(1,?,?,'sku1','K1','cái',1000,1)",
@@ -610,15 +616,34 @@ test("fixture-only published master projection recertifies after rebuild and rej
   ]);
   await f.pool.execute("UPDATE legacy_mappings SET sales_item_id=1 WHERE entity_type=1");
   await f.pool.execute(
-    "INSERT INTO erp_operations(public_id,actor_identity,client_key,action,target_type,target_identity,payload_hash,state,from_revision,to_revision,data_revision,reason) VALUES(?,?,?,'fixture-only',4,?,?,1,0,0,0,'fixture-only')",
-    [randomUUID(), f.actor.principal.id, randomUUID(), batch.batchId, "a".repeat(64)],
+    "INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,after_snapshot,actor_id,reason) VALUES(?,0,?,?,1,?,?,'fixture-only')",
+    [
+      randomUUID(),
+      customer.businessId,
+      customer.businessId,
+      JSON.stringify(
+        (await f.rows("SELECT * FROM customers WHERE id=?", [customer.businessId]))[0],
+      ),
+      f.actor.principal.id,
+    ],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_operations(public_id,actor_id,actor_identity,client_key,action,target_type,target_identity,payload_hash,state,from_revision,to_revision,data_revision,reason) VALUES(?,?,?,?,'imports.publish',4,?,?,1,0,1,1,'fixture-only')",
+    [
+      randomUUID(),
+      f.actor.principal.id,
+      f.actor.principal.id,
+      randomUUID(),
+      batch.batchId,
+      "a".repeat(64),
+    ],
   );
   await f.pool.execute(
     "INSERT INTO erp_backup_receipts(public_id,receipt_hash,database_identity,schema_version,backup_sha256,assets_sha256,expires_at,evidence) VALUES(?,?,'fixture-only',9,?,?,DATE_ADD(NOW(3),INTERVAL 1 DAY),'{}')",
     [randomUUID(), "a".repeat(64), "a".repeat(64), "a".repeat(64)],
   );
   await f.pool.execute(
-    "INSERT INTO erp_publications(public_id,batch_id,operation_id,reconciliation_run_id,backup_receipt_id,mapping_version,source_sha256,data_revision,approval) SELECT ?,b.id,o.id,r.id,k.id,b.mapping_version,b.file_sha256,1,JSON_OBJECT('reconcileReceiptHash',r.receipt_hash) FROM import_batches b CROSS JOIN erp_operations o CROSS JOIN reconciliation_runs r CROSS JOIN erp_backup_receipts k WHERE r.receipt_hash=?",
+    "INSERT INTO erp_publications(public_id,batch_id,operation_id,reconciliation_run_id,backup_receipt_id,mapping_version,source_sha256,data_revision,actor_id,approval) SELECT ?,b.id,o.id,r.id,k.id,b.mapping_version,b.file_sha256,1,o.actor_id,JSON_OBJECT('reconcileReceiptHash',r.receipt_hash) FROM import_batches b CROSS JOIN erp_operations o CROSS JOIN reconciliation_runs r CROSS JOIN erp_backup_receipts k WHERE r.receipt_hash=?",
     [randomUUID(), before.receiptHash],
   );
   const publicationId = await f.scalar("SELECT id FROM erp_publications");
@@ -726,6 +751,7 @@ test("existing native ledger and monthly projections are checked independently w
   const key = await f.scalar("SELECT id FROM erp_report_keys"),
     next = {
       customerId: f.ids.customer,
+      expectedCustomerRevision: 1,
       occurredAt: "2026-11-04T00:00:00Z",
       visible: true,
       status: "confirmed",

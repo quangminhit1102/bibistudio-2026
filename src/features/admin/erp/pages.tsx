@@ -43,8 +43,7 @@ type Result = {
   history?: Entry[];
 };
 type Edit = { item: Item; customer?: Customer; cell?: Cell };
-const titles = { customers: "Khách hàng", items: "Sản phẩm", prices: "Bảng giá" };
-export const Customers = () => <Workspace page="customers" />;
+const titles = { items: "Sản phẩm", prices: "Bảng giá" };
 export const Items = () => <Workspace page="items" />;
 export const Prices = () => <Workspace page="prices" />;
 function money(value: string | null) {
@@ -58,8 +57,7 @@ function state(m: Master) {
 }
 function Workspace({ page }: { page: keyof typeof titles }) {
   const { http, session } = useAdmin();
-  const matrix = page === "prices",
-    clients = page === "customers";
+  const matrix = page === "prices";
   const [filters, set] = useState({ row: 0, column: 0, q: "", customer: "", status: "all" });
   const [edit, select] = useState<Edit>();
   const [history, show] = useState(false);
@@ -113,11 +111,9 @@ function Workspace({ page }: { page: keyof typeof titles }) {
       </div>
     );
   }
-  const headers = clients
-    ? ["Khách hàng", "Địa chỉ", "Liên hệ", "VAT", "Trạng thái"]
-    : matrix
-      ? ["Sản phẩm", "Mặc định"]
-      : ["Sản phẩm", "Mã SKU", "Mã vạch", "Đơn vị", "Giá mặc định", "Trạng thái"];
+  const headers = matrix
+    ? ["Sản phẩm", "Mặc định"]
+    : ["Sản phẩm", "Mã SKU", "Mã vạch", "Đơn vị", "Giá mặc định", "Trạng thái"];
   return (
     <section className="erp-panel">
       <div className="erp-tools">
@@ -144,12 +140,7 @@ function Workspace({ page }: { page: keyof typeof titles }) {
           });
         }}
       >
-        <input
-          name="q"
-          maxLength={100}
-          aria-label="Từ khóa"
-          placeholder={clients ? "Tên, mã, địa chỉ, điện thoại" : "Tên, mã SKU, mã vạch"}
-        />
+        <input name="q" maxLength={100} aria-label="Từ khóa" placeholder="Tên, mã SKU, mã vạch" />
         {matrix ? (
           <input
             name="customer"
@@ -190,52 +181,34 @@ function Workspace({ page }: { page: keyof typeof titles }) {
                 </tr>
               </thead>
               <tbody>
-                {clients
-                  ? customers.map((c) => (
-                      <tr key={c.id}>
-                        <th>
-                          {c.name}
-                          <small>{c.code}</small>
-                        </th>
-                        <td>{c.address || "—"}</td>
-                        <td>
-                          {c.representative}
-                          <small>
-                            {c.phone} {c.email}
-                          </small>
-                        </td>
-                        <td>{c.vat ? "8%" : "Không"}</td>
-                        <td>{state(c)}</td>
-                      </tr>
-                    ))
-                  : items.map((i) => (
-                      <tr key={i.id}>
-                        <th>
-                          {i.name}
-                          <small>{i.barcode ?? i.code ?? i.id}</small>
-                        </th>
-                        {matrix ? (
-                          <>
-                            {price(i)}
-                            {customers.map((c) => price(i, c))}
-                          </>
-                        ) : (
-                          <>
-                            <td>{i.code ?? "—"}</td>
-                            <td>{i.barcode ?? "—"}</td>
-                            <td>{i.unit ?? "—"}</td>
-                            <td>{money(i.defaultPrice)}</td>
-                            <td>{state(i)}</td>
-                          </>
-                        )}
-                      </tr>
-                    ))}
+                {items.map((i) => (
+                  <tr key={i.id}>
+                    <th>
+                      {i.name}
+                      <small>{i.barcode ?? i.code ?? i.id}</small>
+                    </th>
+                    {matrix ? (
+                      <>
+                        {price(i)}
+                        {customers.map((c) => price(i, c))}
+                      </>
+                    ) : (
+                      <>
+                        <td>{i.code ?? "—"}</td>
+                        <td>{i.barcode ?? "—"}</td>
+                        <td>{i.unit ?? "—"}</td>
+                        <td>{money(i.defaultPrice)}</td>
+                        <td>{state(i)}</td>
+                      </>
+                    )}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-          {!(clients ? customers : items).length && <p>Không có dữ liệu phù hợp.</p>}
+          {!items.length && <p>Không có dữ liệu phù hợp.</p>}
           {matrix && !customers.length && <p>Không có khách hàng phù hợp.</p>}
-          {pager("row", clients ? data.data.moreCustomers : data.data.moreItems)}
+          {pager("row", data.data.moreItems)}
           <Modal
             open={history}
             onOpenChange={show}

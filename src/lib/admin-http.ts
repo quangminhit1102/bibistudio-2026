@@ -11,6 +11,22 @@ export class AdminHttpError extends Error {
     super(message);
   }
 }
+export function allowRefresh(error: Error | null) {
+  return !(error instanceof AdminHttpError && [401, 403, 404].includes(error.status));
+}
+
+export function lookupError(error: Error, fallback?: string) {
+  if (!(error instanceof AdminHttpError))
+    return new Error("Không thể kết nối máy chủ. Mã tra cứu: NETWORK_ERROR");
+  const message =
+    error.status >= 500 ? "Dịch vụ tạm thời không khả dụng." : (fallback ?? error.message);
+  const code =
+    typeof error.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code)
+      ? error.code
+      : `HTTP_${error.status}`;
+  return new Error(`${message} Mã tra cứu: ${code}`);
+}
+
 interface Options {
   fetch?: typeof globalThis.fetch;
   origin?: string;
@@ -19,6 +35,7 @@ interface Options {
   onUnauthorized?: (error: Error) => void;
 }
 interface RequestOptions {
+  retryOnUnauthorized?: boolean;
   method?: string;
   body?: unknown;
   signal?: AbortSignal;
@@ -189,6 +206,12 @@ export function createAdminHttp(options: Options = {}) {
         throw error;
       }
       input.signal?.throwIfAborted();
+      if (input.retryOnUnauthorized === false) {
+        // A pending refresh owns the session outcome, including expiry on failure.
+        if (token === sentToken && refreshing?.epoch !== ticket)
+          failSession(ticket, unauthenticated());
+        throw error;
+      }
       if (token === sentToken) await refresh();
       assertEpoch(ticket);
       try {

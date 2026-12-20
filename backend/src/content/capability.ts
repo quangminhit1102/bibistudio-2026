@@ -1,3 +1,4 @@
+import { lstatSync, readFileSync } from "node:fs";
 import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { Pool, PoolConnection } from "mysql2/promise";
@@ -9,6 +10,18 @@ export interface ContentCapability {
   compatibleMax: 9;
   migrateTarget: 8 | 9;
   erpWrites: boolean;
+}
+
+// HTTP can restrict the packaged profile, never promote it. Private CLI uses the profile alone.
+export function httpContentCapability(): ContentCapability | undefined {
+  const file = resolve(__dirname, "../../erp-module.json");
+  try {
+    if (lstatSync(file).isFile() && JSON.parse(readFileSync(file, "utf8")) === true)
+      return undefined;
+  } catch {
+    // Missing or invalid site metadata leaves Website available on the rollback floor.
+  }
+  return { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: false };
 }
 
 export function validateContentCapability(value: unknown): ContentCapability {
@@ -56,24 +69,34 @@ async function readCapabilityFile(directory: string): Promise<ContentCapability>
   return validateContentCapability(JSON.parse(await readFile(file, "utf8")));
 }
 
-export async function assertErpReady(
+export async function erpReady(
   connection: Pool | PoolConnection,
   profile?: ContentCapability,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const capability =
       profile === undefined
         ? await readContentCapability(join(__dirname, "../.."))
         : validateContentCapability(profile);
-    if (capability.erpWrites) {
-      const status = await contentSchemaStatus(
-        connection,
-        join(__dirname, "../../content-migrations"),
-      );
-      if (status.state === "complete" && status.installedVersion === 9) return;
-    }
+    if (!capability.erpWrites) return false;
   } catch {
-    /* fail closed without running DDL */
+    return false;
   }
+  try {
+    const status = await contentSchemaStatus(
+      connection,
+      join(__dirname, "../../content-migrations"),
+    );
+    return status.state === "complete" && status.installedVersion === 9;
+  } catch {
+    throw new ApiError(503, "SERVICE_UNAVAILABLE", "Dịch vụ tạm thời không khả dụng");
+  }
+}
+
+export async function assertErpReady(
+  connection: Pool | PoolConnection,
+  profile?: ContentCapability,
+): Promise<void> {
+  if (await erpReady(connection, profile).catch(() => false)) return;
   throw new ApiError(503, "ERP_NOT_READY", "Dịch vụ kinh doanh chưa sẵn sàng");
 }

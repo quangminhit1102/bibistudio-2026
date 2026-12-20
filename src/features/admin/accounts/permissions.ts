@@ -137,7 +137,12 @@ export function can(
     session?.kind !== "http"
   )
     return false;
-  if (session?.kind === "http") return canCode(session, `${serverResource[resource]}.${action}`);
+  if (session?.kind === "http") {
+    const prefix = serverResource[resource];
+    const requiresView = resource === "erp_customers" && action !== "view" && action !== "import";
+    if (requiresView && !canCode(session, `${prefix}.view`)) return false;
+    return canCode(session, `${prefix}.${action}`);
+  }
   return (
     !!session &&
     (role?.permissions ?? defaultPermissions(session.roleId))[resource]?.includes(action) === true

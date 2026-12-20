@@ -143,7 +143,7 @@ test("pinned v5 rollback after context DDL preserves snapshots and auth, forward
     verifyDatabase: verifier.config.database,
     directory: dir,
     releaseId: "a".repeat(40) + "-77",
-    flavor: "mariadb",
+    flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
     runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
     verifyRestored: async (connection, database) => {
       const [[snap]] = await connection.query(
