@@ -140,10 +140,15 @@ test("two editors: stale cell rolls back all prices, evidence and data revision"
   await admin(path, { body: { ...command, changes: [base, cell] }, status: 409 });
   assert.deepEqual(await digest(), before);
   assert.equal((await admin(path)).items[0].defaultPrice, "19.0000");
-  await f.pool.query(
-    "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id='customers.view'",
-  );
-  await user(path, { body, status: 403 });
+  for (const code of ["pricing.update", "customers.view"]) {
+    await f.pool.execute(
+      "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id=?",
+      [code],
+    );
+    await user(path, { body, status: 403 });
+    await f.pool.execute("INSERT INTO role_permissions VALUES ('system-user',?)", [code]);
+  }
+  assert.deepEqual(await digest(), before);
 });
 
 test("pricing HTTP blocks missing grants, anonymous, R0 and disabled module", async (t) => {
