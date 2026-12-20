@@ -319,14 +319,128 @@ test("Excel contacts unlock only with explicit evidence from the original import
   const empty = { phone: null, email: null, representative: null, notes: null };
   await insert(1, empty);
   assert.deepEqual(await locked(), fields);
-  await insert(2, { ...empty, code_provenance: "excel_import" });
+  await insert(2, { ...empty, code_provenance: "excel_import", id: f.id, revision: 2 });
+  await f.pool.query("UPDATE customers SET revision=2");
+  await f.pool.execute("UPDATE erp_master_versions SET before_snapshot=? WHERE revision=2", [
+    JSON.stringify({ id: f.id, revision: 1, code_provenance: "legacy_internal" }),
+  ]);
   assert.deepEqual(await locked(), fields);
   await f.pool.query(
     "UPDATE erp_master_versions SET after_snapshot=JSON_OBJECT('code_provenance','legacy_internal') WHERE revision=1",
   );
   assert.deepEqual(await locked(), []);
   await f.pool.query(
-    "UPDATE erp_master_versions SET after_snapshot=JSON_OBJECT('code_provenance','excel_import','phone','001','email',NULL) WHERE revision=2",
+    "UPDATE erp_master_versions SET after_snapshot=JSON_OBJECT('id',customer_id,'revision',2,'code_provenance','excel_import','phone','001','email',NULL) WHERE revision=2",
   );
   assert.deepEqual(await locked(), ["phone", "representative", "notes"]);
+});
+
+test("a surviving revision 2 edit cannot unlock Excel contacts by copying an import reason", async (t) => {
+  const f = await setup(t);
+  await f.pool.query("UPDATE customers SET code_provenance='excel_import',revision=2");
+  const snapshot = {
+    id: f.id,
+    code_provenance: "excel_import",
+    phone: null,
+    email: null,
+    notes: null,
+    representative: null,
+  };
+  const reason = "excel-origin:" + randomUUID() + "; Q7 ending-only; reconcile:" + "a".repeat(64);
+  await f.pool.execute(
+    `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,before_snapshot,after_snapshot,reason)
+    VALUES(?,0,?,?,2,?,?,?)`,
+    [
+      randomUUID(),
+      f.id,
+      f.id,
+      JSON.stringify({ ...snapshot, revision: 1, phone: "001" }),
+      JSON.stringify({ ...snapshot, revision: 2 }),
+      reason,
+    ],
+  );
+  const phoneLocked = async () => {
+    const detail = await f.get("/" + f.id);
+    assert.equal(detail.status, 200);
+    return detail.body.lockedFields.includes("phone");
+  };
+  assert.equal(await phoneLocked(), true);
+  await f.pool.query("UPDATE erp_master_versions SET before_snapshot=NULL");
+  assert.equal(await phoneLocked(), true);
+  await f.pool.execute("UPDATE erp_master_versions SET before_snapshot=?", [
+    JSON.stringify({ id: f.id, revision: 1, code_provenance: "legacy_internal" }),
+  ]);
+  assert.equal(await phoneLocked(), false);
+  await f.pool.execute(
+    "UPDATE erp_master_versions SET before_snapshot=NULL,revision=1,after_snapshot=?",
+    [JSON.stringify({ ...snapshot, revision: 1 })],
+  );
+  assert.equal(await phoneLocked(), false);
+});
+
+test("later Excel-to-Excel adoption needs the matching original publication", async (t) => {
+  const f = await setup(t);
+  const { source } = await import("./helpers/erp-import-source.mjs");
+  const { stageWorkbook } = await import("../dist/erp/import/staging.js");
+  const { reconcileBatch } = await import("../dist/erp/import/reconcile.js");
+  const input = source();
+  const batch = await stageWorkbook(f, f.actor, input);
+  const run = await reconcileBatch(f, f.actor, {
+    batchId: batch.batchId,
+    manifest: input.manifest,
+  });
+  const id = input.mapped.customers[0].businessId;
+  const actor = f.actor.principal.id;
+  const reason = "excel-origin:" + batch.batchId + "; Q7 ending-only; reconcile:" + run.receiptHash;
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,revision,created_at,updated_at,code_provenance) VALUES(?,?,'Existing','individual',0,3,NOW(3),NOW(3),'excel_import')",
+    [id, input.mapped.customers[0].code],
+  );
+  const snapshot = {
+    id,
+    code_provenance: "excel_import",
+    phone: null,
+    email: null,
+    notes: null,
+    representative: null,
+  };
+  await f.pool.execute(
+    `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,before_snapshot,after_snapshot,actor_id,reason)
+    VALUES(?,0,?,?,3,?,?,?,?)`,
+    [
+      randomUUID(),
+      id,
+      id,
+      JSON.stringify({ ...snapshot, revision: "2" }),
+      JSON.stringify({ ...snapshot, revision: "3" }),
+      actor,
+      reason,
+    ],
+  );
+  const locked = async () => (await f.get("/" + id)).body.lockedFields.includes("phone");
+  assert.equal(await locked(), true);
+  await f.pool.execute(
+    "UPDATE legacy_mappings SET customer_id=? WHERE entity_type=0 AND business_id=?",
+    [id, id],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_operations(public_id,actor_id,actor_identity,client_key,action,target_type,target_identity,payload_hash,state,from_revision,to_revision,data_revision,reason) VALUES(?,?,?,?,'imports.publish',4,?,?,1,0,1,1,?)",
+    [randomUUID(), actor, actor, randomUUID(), batch.batchId, "a".repeat(64), reason],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_backup_receipts(public_id,receipt_hash,database_identity,schema_version,backup_sha256,assets_sha256,expires_at,evidence) VALUES(?,?,'fixture-only',9,?,?,DATE_ADD(NOW(3),INTERVAL 1 DAY),'{}')",
+    [randomUUID(), "a".repeat(64), "a".repeat(64), "a".repeat(64)],
+  );
+  await f.pool.execute(
+    `INSERT INTO erp_publications(public_id,batch_id,operation_id,reconciliation_run_id,backup_receipt_id,mapping_version,source_sha256,data_revision,actor_id,approval)
+     SELECT ?,b.id,o.id,r.id,k.id,b.mapping_version,b.file_sha256,1,?,JSON_OBJECT('reconcileReceiptHash',r.receipt_hash)
+     FROM import_batches b CROSS JOIN erp_operations o CROSS JOIN reconciliation_runs r CROSS JOIN erp_backup_receipts k WHERE r.receipt_hash=?`,
+    [randomUUID(), actor, run.receiptHash],
+  );
+  await f.pool.query(
+    "INSERT INTO erp_publication_entities(publication_id,dataset_id,business_id,source_version,mapping_version,mapping_id) SELECT p.id,m.dataset_id,m.business_id,m.source_version,m.mapping_version,m.id FROM legacy_mappings m CROSS JOIN erp_publications p WHERE m.entity_type=0",
+  );
+  assert.equal(await locked(), false);
+  await f.pool.query("UPDATE erp_master_versions SET created_at=DATE_ADD(NOW(3),INTERVAL 1 DAY)");
+  assert.equal(await locked(), true);
 });

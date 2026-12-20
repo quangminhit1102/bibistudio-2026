@@ -94,6 +94,62 @@ export async function visibleCustomer(c: PoolConnection, id: BusinessId) {
   return row;
 }
 
+const contactFields = ["phone", "email", "representative", "notes"] as const;
+type Snapshot = Record<string, unknown>;
+function readSnapshot(value: unknown): Snapshot | null {
+  const data = typeof value === "string" ? JSON.parse(value) : value;
+  return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+}
+
+async function excelOrigin(c: PoolConnection, customer: Summary) {
+  // Only known Website versions may precede the original Excel snapshot.
+  const [[version]] = await c.execute<RowDataPacket[]>(
+    `SELECT id,revision,before_snapshot,after_snapshot FROM erp_master_versions
+     WHERE entity_type=0 AND customer_id=? AND entity_identity=?
+       AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(after_snapshot,'$.code_provenance')),'') <> 'legacy_internal'
+     ORDER BY revision LIMIT 1`,
+    [customer.id, customer.id],
+  );
+  if (!version) return null;
+  const after = readSnapshot(version.after_snapshot);
+  const revision = Number(version.revision);
+  if (
+    after?.code_provenance !== "excel_import" ||
+    after.id !== customer.id ||
+    !Number.isSafeInteger(revision) ||
+    (after.revision !== revision && after.revision !== String(revision)) ||
+    revision > customer.revision
+  )
+    return null;
+  if (revision === 1) return version.before_snapshot === null ? after : null;
+  const before = readSnapshot(version.before_snapshot);
+  if (
+    before?.id !== customer.id ||
+    (before.revision !== revision - 1 && before.revision !== String(revision - 1))
+  )
+    return null;
+  if (before.code_provenance === "legacy_internal") return after;
+  // Publishing a pre-existing Excel row preserves contacts. A later edit can copy
+  // the reason, but must not stand in for the original publication.
+  if (
+    before.code_provenance !== "excel_import" ||
+    contactFields.some((field) => before[field] !== after[field])
+  )
+    return null;
+  const [[publication]] = await c.execute<RowDataPacket[]>(
+    `SELECT (h.created_at<=o.created_at AND h.actor_id=p.actor_id AND h.reason=o.reason
+      AND o.action='imports.publish' AND o.state=1) matchesOrigin
+     FROM erp_master_versions h
+     JOIN legacy_mappings m ON m.customer_id=h.customer_id AND m.business_id=h.entity_identity AND m.entity_type=0
+     JOIN erp_publication_entities e ON e.mapping_id=m.id AND e.business_id=m.business_id
+     JOIN erp_publications p ON p.id=e.publication_id
+     JOIN erp_operations o ON o.id=p.operation_id
+     WHERE h.id=? ORDER BY p.data_revision LIMIT 1`,
+    [version.id],
+  );
+  return Number(publication?.matchesOrigin) === 1 ? after : null;
+}
+
 export async function customerDetail(c: PoolConnection, id: BusinessId): Promise<Detail> {
   const row = await visibleCustomer(c, id);
   const { principal } = readScope(c, "customers.view");
@@ -105,18 +161,8 @@ export async function customerDetail(c: PoolConnection, id: BusinessId): Promise
   const lockedFields = ["code", "source"];
   if (row.source === "excel_import") {
     lockedFields.push("name", "kind", "address", "vat");
-    // Only known Website versions may precede the original Excel snapshot.
-    const [[initial]] = await c.execute<RowDataPacket[]>(
-      `SELECT after_snapshot snapshot FROM erp_master_versions WHERE entity_type=0 AND customer_id=?
-       AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(after_snapshot,'$.code_provenance')),'') <> 'legacy_internal'
-       ORDER BY revision LIMIT 1`,
-      [id],
-    );
-    const original =
-      typeof initial?.snapshot === "string" ? JSON.parse(initial.snapshot) : initial?.snapshot;
-    for (const field of ["phone", "email", "representative", "notes"] as const)
-      if (original?.code_provenance !== "excel_import" || original[field] !== null)
-        lockedFields.push(field);
+    const original = await excelOrigin(c, row);
+    for (const field of contactFields) if (original?.[field] !== null) lockedFields.push(field);
   }
   return {
     ...row,
