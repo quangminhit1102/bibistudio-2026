@@ -42,6 +42,33 @@ async function command(client, intent) {
   return { intent, token, key: randomUUID() };
 }
 
+test("availability distinguishes interrupted schema probes from definitive denials", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin, user } = await f.http();
+  assert.deepEqual(await admin(availability), { ready: true });
+  const query = f.pool.query.bind(f.pool);
+  let failAt = "information_schema.tables";
+  t.mock.method(f.pool, "query", async (sql, ...args) => {
+    if (sql.includes(failAt)) throw new Error("private probe failure");
+    return query(sql, ...args);
+  });
+  assert.deepEqual(await user(availability), { ready: false });
+  for (failAt of ["information_schema.tables", "SHOW CREATE TABLE"]) {
+    const result = await admin(availability, { status: 503 });
+    assert.equal(result.error.code, "SERVICE_UNAVAILABLE");
+    assert.ok(!JSON.stringify(result).includes("private"));
+  }
+  failAt = "no failure";
+  assert.deepEqual(await admin(availability), { ready: true });
+  await f.pool.query("UPDATE content_schema_migrations SET state='dirty' WHERE version=9");
+  assert.deepEqual(await admin(availability), { ready: false });
+  await admin(base, { status: 503 });
+  await f.pool.query(
+    "UPDATE content_schema_migrations SET checksum=REPEAT('f',64) WHERE version=9",
+  );
+  assert.deepEqual(await admin(availability), { ready: false });
+});
+
 test("ERP9 HTTP readiness follows packaged site modules independently of schema and grants", async (t) => {
   const f = await createErpFixture(t);
   await f.pool.query("DELETE FROM role_permissions WHERE role_id='system-user'");

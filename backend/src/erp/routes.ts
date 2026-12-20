@@ -11,7 +11,7 @@ import { customerTab, tabGrants, type Tab } from "./customers/tabs";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, withErpRead } from "./read/context";
 import { views, workspace, changePrice } from "./workspace";
-import { assertErpReady } from "../content/capability";
+import { erpReady } from "../content/capability";
 import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
 
@@ -24,16 +24,7 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
     const allowed = Object.values(views).some((codes) =>
       codes.every((code) => hasPermission(req.auth!.principal, code)),
     );
-    if (allowed) {
-      try {
-        await assertErpReady(ctx.pool, ctx.contentCapability);
-        res.json({ ready: true });
-        return;
-      } catch (error) {
-        if (!(error instanceof ApiError && error.code === "ERP_NOT_READY")) throw error;
-      }
-    }
-    res.json({ ready: false });
+    res.json({ ready: allowed && (await erpReady(ctx.pool, ctx.contentCapability)) });
   });
   r.use("/erp/customers", (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");

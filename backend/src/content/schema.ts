@@ -390,6 +390,8 @@ async function history(c: Connection, tables: Set<string>): Promise<RowDataPacke
     : [];
 }
 
+class SchemaMismatch extends Error {}
+
 async function verify(
   c: Connection,
   row: RowDataPacket,
@@ -399,16 +401,16 @@ async function verify(
   const hashes: Record<string, string> =
     typeof row.ddl_hashes === "string" ? JSON.parse(row.ddl_hashes) : row.ddl_hashes;
   if (!hashes || typeof hashes !== "object" || Array.isArray(hashes))
-    throw new Error("Dirty content DDL evidence");
+    throw new SchemaMismatch("Dirty content DDL evidence");
   if (
     !Number.isInteger(row.completed_steps) ||
     row.completed_steps < 0 ||
     row.completed_steps > asset.steps.length
   )
-    throw new Error("Dirty content step count");
+    throw new SchemaMismatch("Dirty content step count");
   for (const target of asset.verifyTargets) {
     if (!hashes[target] || (await fingerprint(c, target, tables)) !== hashes[target])
-      throw new Error("Dirty content DDL drift");
+      throw new SchemaMismatch("Dirty content DDL drift");
   }
 }
 
@@ -437,7 +439,7 @@ async function verifyErpSeeds(
         : "SELECT id FROM erp_aggregate_generations LIMIT 1",
     );
     if (generations.length !== 1 || (dirty && String(generations[0].valid_seed) !== "1"))
-      throw new Error("Missing or drifted ERP seed generation");
+      throw new SchemaMismatch("Missing or drifted ERP seed generation");
   }
   if (recorded("erp_aggregate_control")) {
     const [control] = await c.query<RowDataPacket[]>(
@@ -446,7 +448,7 @@ async function verifyErpSeeds(
         : "SELECT c.id FROM erp_aggregate_control c JOIN erp_aggregate_generations g ON g.id=c.active_generation_id WHERE c.id=1 AND g.state=1",
     );
     if (control.length !== 1)
-      throw new Error("Missing or drifted ERP control seed or active generation");
+      throw new SchemaMismatch("Missing or drifted ERP control seed or active generation");
   }
   if (recorded("erp_job_control")) {
     const [control] = await c.query<RowDataPacket[]>(
@@ -454,7 +456,7 @@ async function verifyErpSeeds(
         ? "SELECT id FROM erp_job_control WHERE id=1 AND revision=0 AND import_job_id IS NULL AND export_job_id IS NULL"
         : "SELECT id FROM erp_job_control WHERE id=1",
     );
-    if (control.length !== 1) throw new Error("Missing or drifted ERP job control seed");
+    if (control.length !== 1) throw new SchemaMismatch("Missing or drifted ERP job control seed");
   }
 }
 
@@ -471,17 +473,19 @@ async function validatePrefix(
   for (const [index, row] of rows.entries()) {
     const asset = list.find((entry) => entry.version === row.version);
     if (!asset)
-      throw new Error("Unknown newer content schema; packaged migrations cannot modify it");
+      throw new SchemaMismatch(
+        "Unknown newer content schema; packaged migrations cannot modify it",
+      );
     if (asset.checksum !== row.checksum)
-      throw new Error(`Content migration checksum mismatch: ${row.version}`);
-    if (row.version !== index + 1) throw new Error("Dirty content migration prefix gap");
+      throw new SchemaMismatch(`Content migration checksum mismatch: ${row.version}`);
+    if (row.version !== index + 1) throw new SchemaMismatch("Dirty content migration prefix gap");
     if (
       !Number.isInteger(row.completed_steps) ||
       row.completed_steps < 0 ||
       row.completed_steps > asset.steps.length ||
       (row.state === "complete" && row.completed_steps !== asset.steps.length)
     )
-      throw new Error("Dirty content step count");
+      throw new SchemaMismatch("Dirty content step count");
     if (
       row.state !== "complete" &&
       !(
@@ -491,7 +495,9 @@ async function validatePrefix(
         row.version <= targetVersion
       )
     )
-      throw new Error("Dirty content schema: inspect DDL and recover explicitly before migration");
+      throw new SchemaMismatch(
+        "Dirty content schema: inspect DDL and recover explicitly before migration",
+      );
     for (const step of asset.steps.slice(0, row.completed_steps)) {
       owners.set(step.target, { asset, row });
       if (step.create) created.add(step.target);
@@ -503,7 +509,7 @@ async function validatePrefix(
   if (!rows.length) for (const table of allTables) createTargets.add(table);
   for (const target of createTargets)
     if (tables.has(target) && !created.has(target))
-      throw new Error(
+      throw new SchemaMismatch(
         rows.length
           ? "Unrecorded content DDL; manual inspection required"
           : "Untracked content DDL; inspect manually",
@@ -568,7 +574,9 @@ export async function verifyContentSchema(
   if (installedVersion < capability.requiredMin) return result("dirty");
   try {
     await validatePrefix(pool, list, rows, tables);
-  } catch {
+  } catch (error) {
+    // A failed query is not evidence of drift. Malformed stored JSON is.
+    if (!(error instanceof SchemaMismatch || error instanceof SyntaxError)) throw error;
     return result("dirty");
   }
   return result("complete");
