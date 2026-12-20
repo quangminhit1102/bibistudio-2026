@@ -48,10 +48,13 @@ function setup(state: Detail["state"], permissions = Object.keys(target), fromLi
     allowedActions: [],
   };
   const client = createAdminHttp({ origin: "http://localhost" });
-  vi.spyOn(client, "restore").mockResolvedValue({
+  const account = {
     ...profile,
     permissions: ["customers.view", ...permissions.map((p) => "customers." + p)],
-  });
+  };
+  vi.spyOn(client, "restore").mockResolvedValue(account);
+  vi.spyOn(client, "logout").mockResolvedValue(undefined);
+  vi.spyOn(client, "login").mockResolvedValue({ ...account, id: "next" });
   const controls = {
     blockers: [] as { code: string; message: string }[],
     errors: [] as Error[],
@@ -110,8 +113,10 @@ function setup(state: Detail["state"], permissions = Object.keys(target), fromLi
   const router = getRouter({
     history: createMemoryHistory({ initialEntries: [fromList ? list : list + "/" + id] }),
   });
+  let admin!: ReturnType<typeof useAdmin>;
   function Session() {
-    return useAdmin().session ? (
+    admin = useAdmin();
+    return admin.session ? (
       <NoticeProvider>
         <Outlet />
       </NoticeProvider>
@@ -132,6 +137,7 @@ function setup(state: Detail["state"], permissions = Object.keys(target), fromLi
   );
   return {
     controls,
+    admin: () => admin,
     customer,
     request,
     router,
@@ -401,8 +407,9 @@ test("deleted profile returns to read-only retry if reloading the list fails", a
   expect(writes()).toHaveLength(1);
 });
 
-async function collapsedRecovery() {
-  const fixture = setup("active");
+async function collapsedRecovery(edit = false) {
+  const fixture = setup("active", edit ? ["deactivate", "update"] : undefined);
+  if (edit) fixture.customer.allowedActions = ["update"];
   fixture.controls.errors = [new Error("lost")];
   await open("Ngừng sử dụng");
   fireEvent.click(await review());
@@ -466,5 +473,126 @@ test.each(["list", "profile"])("%s denial purges recovery before another filter"
   await screen.findByText("Nhà sách thử");
   expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
   expect(button("Thao tác 001")).toBeEnabled();
+  expect(writes()).toHaveLength(1);
+});
+
+async function navigatingRetry() {
+  const fixture = await collapsedRecovery();
+  const { request, router } = fixture;
+  let resolve!: (result: unknown) => void;
+  let reject!: (error: Error) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((ok, fail) => {
+        resolve = ok;
+        reject = fail;
+      }),
+  );
+  fireEvent.click(button("Thử lại"));
+  await act(() => router.navigate({ to: list }));
+  await screen.findByText("Nhà sách thử");
+  return { ...fixture, resolve, reject };
+}
+
+test("late retry denial clears the already loaded list and recovery", async () => {
+  const { reject, writes, router } = await navigatingRetry();
+  await act(async () => reject(new AdminHttpError(403, "DENIED", "Không có quyền")));
+  await screen.findByText("Không có quyền");
+  expect(screen.queryByText("Nhà sách thử")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  expect(JSON.stringify(router.options.context.queryClient.getQueriesData({}))).not.toMatch(
+    /Kiểm tra|Nhà sách thử/,
+  );
+  expect(writes()).toHaveLength(2);
+});
+
+test("late success clears recovery and refreshes the current list", async () => {
+  const { resolve, customer, writes } = await navigatingRetry();
+  customer.state = "inactive";
+  await act(async () => resolve({ id, code: customer.code, revision: 5, state: customer.state }));
+  await screen.findByText("Chưa có khách hàng");
+  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(writes()).toHaveLength(2);
+});
+
+test("navigation cannot replay an in-flight retry until it becomes uncertain", async () => {
+  const { reject, writes } = await navigatingRetry();
+  const retry = screen.queryByRole("button", { name: "Thử lại" });
+  if (retry) fireEvent.click(retry);
+  expect(writes()).toHaveLength(2);
+  await act(async () => reject(new Error("lost again")));
+  fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+  await screen.findByText("Chưa có khách hàng");
+  expect(writes()).toEqual(Array(3).fill(writes()[0]));
+});
+
+test("editor detail denial purges recovery before returning to a slow list", async () => {
+  const { request, router, writes } = await collapsedRecovery(true);
+  request.mockRejectedValueOnce(new AdminHttpError(403, "DENIED", "Không có quyền"));
+  fireEvent.click(screen.getByRole("link", { name: "Chỉnh sửa" }));
+  await screen.findByText("Không có quyền");
+  request.mockImplementationOnce(() => new Promise(() => {}));
+  await act(() => router.navigate({ to: list }));
+  await screen.findByRole("heading", { name: "Khách hàng" });
+  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  expect(writes()).toHaveLength(1);
+});
+
+test.each(["same", "different"])(
+  "late denial cannot clear a new command for a %s account",
+  async (account) => {
+    const { reject, admin, request, controls, writes } = await navigatingRetry();
+    if (account === "different") {
+      await act(() => admin().logout());
+      await act(() => admin().login({ username: "next", password: "" }));
+    } else {
+      request.mockRejectedValueOnce(new AdminHttpError(403, "DENIED", "Không có quyền"));
+      fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+      await screen.findByText(/DENIED/);
+      fireEvent.click(button("Thử lại"));
+    }
+    await screen.findByText("Nhà sách thử");
+    controls.errors = [new Error("new loss")];
+    await open("Ngừng sử dụng");
+    fireEvent.click(await review());
+    await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+    await user().keyboard("{Escape}");
+    await act(async () => reject(new AdminHttpError(403, "DENIED", "Không có quyền")));
+    fireEvent.click(button("Thử lại"));
+    await screen.findByText("Đã ngừng sử dụng 001.");
+    expect(writes()).toHaveLength(4);
+    expect(writes()[3]).toEqual(writes()[2]);
+    expect(writes()[3]).not.toEqual(writes()[1]);
+  },
+);
+
+test("late definitive conflict retires the exact command", async () => {
+  const { reject, writes } = await navigatingRetry();
+  await act(async () =>
+    reject(new AdminHttpError(409, "CUSTOMER_REVISION", "Khách đã được cập nhật.")),
+  );
+  await waitFor(() => expect(button("Thao tác 001")).toBeEnabled());
+  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(writes()).toHaveLength(2);
+});
+
+test("a denied ERP availability check retires pending lifecycle data while away", async () => {
+  const { router, writes } = await collapsedRecovery(true);
+  fireEvent.click(screen.getByRole("link", { name: "Chỉnh sửa" }));
+  await screen.findByLabelText(/Tên khách/);
+  const client = router.options.context.queryClient;
+  await act(async () => {
+    await expect(
+      client.fetchQuery({
+        queryKey: ["bibi-admin", "erp-availability", profile.id, profile.revision],
+        queryFn: async () => {
+          throw new AdminHttpError(403, "DENIED", "Không có quyền");
+        },
+        retry: false,
+      }),
+    ).rejects.toThrow();
+  });
+  expect(JSON.stringify(client.getQueriesData({}))).not.toContain("Kiểm tra");
   expect(writes()).toHaveLength(1);
 });

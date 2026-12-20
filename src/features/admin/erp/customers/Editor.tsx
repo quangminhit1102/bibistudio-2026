@@ -117,6 +117,7 @@ export function EditCustomer() {
 }
 export function CustomerEditor({ id }: { id?: string }) {
   const api = useCustomerApi();
+  if (api.denial) return <ErrorState error={api.denial} />;
   if (!api.scope || !(id === undefined ? api.create : api.update))
     return <ErrorState error={new Error("Không có quyền")} />;
   if (id !== undefined && !isCustomerId(id))
@@ -129,6 +130,7 @@ export function CustomerEditor({ id }: { id?: string }) {
 }
 function LoadEditor({ id, api }: { id: string; api: Api }) {
   const paused = useContext(CustomerEditorPaused);
+  const { denyAccess } = api;
   const result = useQuery({
     queryKey: [...customerKeys(api.scope!, id), "edit"],
     queryFn: ({ signal }) => api.detail(id, signal),
@@ -138,6 +140,11 @@ function LoadEditor({ id, api }: { id: string; api: Api }) {
     staleTime: Infinity,
     enabled: (q) => !paused && allowRefresh(q.state.error),
   });
+  useLayoutEffect(() => {
+    if (result.error && !allowRefresh(result.error)) {
+      denyAccess(result.error);
+    }
+  }, [denyAccess, result.error]);
   if (paused && (result.error || !result.data || !editable(result.data, id))) return null;
   if (result.error)
     return (

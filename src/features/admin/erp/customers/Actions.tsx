@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { AdminHttpError } from "@/lib/admin-http";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ActionMenu,
   Button,
@@ -12,7 +11,6 @@ import {
 import {
   allowRefresh,
   type LifecycleOption,
-  definitiveFailure,
   failure,
   lookupError,
   reasonError,
@@ -157,14 +155,14 @@ export function CustomerConfirmation({
   onSaved,
   close,
   refresh,
-  track,
+  begin,
+  settle,
   recovery,
 }: NonNullable<Controls["dialog"]>) {
   const { customer, action, blocked } = option;
   const back = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const notify = useNotice();
-  const client = useQueryClient();
   const [reason, setReason] = useState("");
   const [invalid, setInvalid] = useState<string>();
   const [step, setStep] = useState<Step>(
@@ -180,7 +178,8 @@ export function CustomerConfirmation({
   );
   const inline = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(!!recovery);
-  const [busy, setBusy] = useState(false);
+  const [submitting, setBusy] = useState(false);
+  const busy = submitting || !!api.pending?.busy;
   const running = useRef(false);
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -234,9 +233,8 @@ export function CustomerConfirmation({
         });
         return;
       }
-      track({ command, code: customer.code });
+      if (!begin(command, customer.code, step.kind === "uncertain")) return;
       const result = await api.save(command);
-      if (!mounted.current) return;
       if (
         result.id !== customer.id ||
         result.code !== customer.code ||
@@ -244,22 +242,21 @@ export function CustomerConfirmation({
         result.revision !== customer.revision + 1
       )
         throw new Error();
-      track(null);
-      void client.invalidateQueries({ queryKey: ["bibi-admin", "erp"], refetchType: "none" });
+      if (!settle(command, mounted.current) || !mounted.current) return;
       notify(success(result.code)[action]);
       onSaved(action);
     } catch (e) {
-      if (!mounted.current) return;
       const error = e instanceof Error ? e : new Error();
+      const outcome = command && settle(command, mounted.current, error, step.kind === "uncertain");
+      if (!mounted.current || (command && !outcome)) return;
       if (!allowRefresh(error)) return onDenied(error);
-      if (command && !definitiveFailure(error, step.kind === "uncertain")) {
+      if (command && outcome === "uncertain") {
         setStep({
           kind: "uncertain",
           command,
           error: new Error("Chưa xác nhận được kết quả lưu. " + lookupError(error).message),
         });
       } else {
-        if (command) track(null);
         setCollapsed(false);
         const stale = error instanceof AdminHttpError && error.code === "CUSTOMER_REVISION";
         setStep({ kind: command || stale ? "stop" : "reason", error: failure(error), stale });

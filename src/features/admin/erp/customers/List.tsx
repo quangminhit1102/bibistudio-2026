@@ -29,6 +29,7 @@ const pageSize = 50;
 
 export function CustomerList() {
   const api = useCustomerApi();
+  if (api.denial) return <ErrorState error={api.denial} />;
   return api.scope ? <List key={api.scope} scope={api.scope} api={api} /> : null;
 }
 

@@ -139,6 +139,7 @@ type Api = ReturnType<typeof useCustomerApi>;
 export function CustomerProfile() {
   const api = useCustomerApi();
   const { id } = Route.useParams();
+  if (api.denial) return <ErrorState error={api.denial} />;
   if (!api.scope) return null;
   return (
     <section className="erp-panel erp-profile">

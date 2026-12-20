@@ -1,7 +1,7 @@
 import { allowRefresh, AdminHttpError, lookupError } from "@/lib/admin-http";
 export { allowRefresh, lookupError } from "@/lib/admin-http";
-import { useCallback, useLayoutEffect, useState } from "react";
-import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { skipToken, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { can } from "../../accounts/permissions";
 import { useAdmin } from "../../services/context";
 
@@ -206,6 +206,32 @@ export function useCustomerApi() {
       predicate: (query) => query.queryKey[customerRoot.length] !== scope,
     });
   }, [client, scope]);
+  // Observe settlement across route changes without creating cache entries on editor visits.
+  const cache = client.getQueryCache();
+  const lifecycle = useSyncExternalStore(
+    useCallback((notify) => cache.subscribe(notify), [cache]),
+    () =>
+      scope
+        ? client.getQueryData<Recovery | Error>([...customerKeys(scope), "lifecycle"])
+        : undefined,
+    () => undefined,
+  );
+  const [denial, setDenial] = useState<{ scope: string; error: Error }>();
+  useLayoutEffect(() => {
+    if (scope && lifecycle instanceof Error) {
+      setDenial({ scope, error: lifecycle });
+      client.removeQueries({ queryKey: customerKeys(scope) });
+    }
+  }, [scope, lifecycle, client]);
+  const denyAccess = useCallback(
+    (error: Error) => {
+      if (!scope) return;
+      const queryKey = customerKeys(scope);
+      client.removeQueries({ queryKey, predicate: (query) => !query.getObserversCount() });
+      client.setQueryData([...queryKey, "lifecycle"], failure(error));
+    },
+    [client, scope],
+  );
   function getCustomers(filter: Filter, signal: AbortSignal) {
     const params = new URLSearchParams({ ...filter, row: String(filter.row) });
     return http!.request<{ customers: Summary[]; moreCustomers: boolean }>(
@@ -260,6 +286,11 @@ export function useCustomerApi() {
   }
   return {
     scope,
+    denial:
+      lifecycle instanceof Error ? lifecycle : denial?.scope === scope ? denial.error : undefined,
+    denyAccess,
+    availability: ["bibi-admin", "erp-availability", principal?.id, principal?.revision] as const,
+    pending: lifecycle instanceof Error ? undefined : lifecycle,
     preview,
     save,
     permitted: (action: LifecycleIntent["action"]) => can(session, "erp_customers", action),
@@ -278,12 +309,25 @@ export type LifecycleOption = {
   action: LifecycleIntent["action"];
   blocked: string;
 };
-type Recovery = { command: Command<LifecycleIntent>; code: string };
+type Recovery = { command: Command<LifecycleIntent>; code: string; busy: boolean };
 type Selection = {
   option: LifecycleOption;
   trigger: React.RefObject<HTMLButtonElement | null>;
   recovery?: Command<LifecycleIntent>;
 };
+
+// The ERP shell can revoke access while no customer route is mounted.
+function retainRecovery(client: QueryClient, key: string[], availability: readonly unknown[]) {
+  const cache = client.getQueryCache();
+  const entry = cache.build(client, { queryKey: key, queryFn: skipToken, gcTime: Infinity });
+  const unsubscribe = cache.subscribe(({ type, query }) => {
+    if (type === "removed" && query === entry) return unsubscribe();
+    if (type !== "updated" || !availability.every((part, i) => query.queryKey[i] === part)) return;
+    const { error, data } = query.state;
+    if (!allowRefresh(error) || (data as { ready?: boolean } | undefined)?.ready === false)
+      cache.remove(entry);
+  });
+}
 
 export function useCustomerActions({
   api,
@@ -300,14 +344,9 @@ export function useCustomerActions({
 }) {
   const client = useQueryClient();
   const key = [...customerKeys(api.scope!), "lifecycle"];
-  // Keep only the exact pending command in this login's in-memory cache.
-  const { data: pending } = useQuery<Recovery | null>({
-    queryKey: key,
-    queryFn: skipToken,
-    gcTime: Infinity,
-    initialData: null,
-  });
-  const [selected, setSelected] = useState<Selection | undefined>(() => {
+  const { pending } = api;
+  const [selected, setSelected] = useState<Selection>();
+  function recovery(): Selection | undefined {
     if (!pending || (id && id.toLowerCase() !== pending.command.intent.id)) return;
     const { action, id: customerId, expectedRevision } = pending.command.intent;
     return {
@@ -319,26 +358,64 @@ export function useCustomerActions({
       trigger: { current: null },
       recovery: pending.command,
     };
-  });
+  }
+  const current = selected ?? recovery();
   function deny(error: Error) {
     setSelected(undefined);
     client.removeQueries({ queryKey: customerKeys(api.scope!) });
     onDenied(error);
   }
   const close = useCallback(() => setSelected(undefined), []);
-  function track(value: Recovery | null) {
-    client.setQueryData(key, value);
+  function begin(command: Command<LifecycleIntent>, code: string, retry: boolean) {
+    const previous = client.getQueryData<Recovery | Error>(key);
+    if (
+      previous instanceof Error ||
+      (retry ? !previous || previous.busy || previous.command.key !== command.key : !!previous)
+    )
+      return false;
+    if (current?.recovery) setSelected(current);
+    // Keep the exact command only in this login's memory, even while off-route.
+    if (!previous) retainRecovery(client, key, api.availability);
+    client.setQueryData<Recovery>(key, { command, code, busy: true });
+    return true;
+  }
+  function settle(
+    command: Command<LifecycleIntent>,
+    mounted: boolean,
+    error?: Error,
+    retry = false,
+  ) {
+    const live = client.getQueryData<Recovery | Error>(key);
+    if (!live || live instanceof Error || live.command.key !== command.key || !live.busy) return;
+    const queryKey = customerKeys(api.scope!);
+    if (error && !allowRefresh(error)) {
+      api.denyAccess(error);
+      return;
+    }
+    if (error && !definitiveFailure(error, retry)) {
+      client.setQueryData(key, { ...live, busy: false });
+      return "uncertain";
+    }
+    client.removeQueries({ queryKey: key });
+    if (!error)
+      void client.invalidateQueries({ queryKey: ["bibi-admin", "erp"], refetchType: "none" });
+    if (!mounted) {
+      void client.cancelQueries({ queryKey });
+      void client.invalidateQueries({ queryKey });
+    }
+    return "settled";
   }
   return {
     close,
-    active: !!selected,
+    active: !!current,
     menu: { api, onDenied: deny, refresh, disabled: !!pending || !!selected, select: setSelected },
-    dialog: selected && {
-      ...selected,
+    dialog: current && {
+      ...current,
       api,
       onDenied: deny,
       refresh,
-      track,
+      begin,
+      settle,
       close,
       onSaved: (action: LifecycleIntent["action"]) => {
         close();
