@@ -41,7 +41,7 @@ test("monthly buckets move once across date customer and visibility changes", as
   assert.equal(await f.scalar("SELECT order_count FROM erp_product_month"), "1");
   const customer = randomUUID();
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,?,'Second','individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,?,'Second','individual','erp_native',0,NOW(3),NOW(3))",
     [customer, customer],
   );
   let n = { ...f.next, customerId: customer, occurredAt: "2026-12-31T17:00:00Z" };

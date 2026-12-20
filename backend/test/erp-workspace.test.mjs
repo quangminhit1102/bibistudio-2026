@@ -5,6 +5,35 @@ import { createErpFixture } from "./helpers/erp.mjs";
 import { withErpRead } from "../dist/erp/read/context.js";
 import { workspace, changePrice } from "../dist/erp/workspace.js";
 
+test("native customers participate in pricing but stopped customers cannot receive new prices", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const read = (page) => withErpRead(f, f.actor, f.config.jwtSecret, (c) => workspace(c, page, {}));
+  const matrix = await read("prices");
+  assert.equal(matrix.customers[0]?.id, f.ids.customer);
+  assert.equal((await read("customers")).customers[0]?.id, f.ids.customer);
+  const save = (generation) =>
+    changePrice(f, f.actor, {
+      itemId: matrix.items[0].id,
+      customerId: f.ids.customer,
+      price: "20",
+      generation,
+      defaultRevision: 1,
+      reason: "native price",
+      key: randomUUID(),
+    });
+  await save(0);
+  await f.pool.query("UPDATE customers SET active=0");
+  await assert.rejects(save(1), { status: 409 });
+  const stopped = await read("prices");
+  assert.equal(stopped.customers.length, 0);
+  assert.equal(stopped.history[0].code, matrix.customers[0].code);
+  await f.pool.query("UPDATE customers SET active=1, deleted_at=NOW(3)");
+  await assert.rejects(save(1), { status: 409 });
+  assert.equal((await read("customers")).customers.length, 0);
+  assert.equal((await read("prices")).history.length, 0);
+});
+
 test("workspace preserves independent SKUs, prices, audit and stale generations", async (t) => {
   const f = await createErpFixture(t);
   await f.seed("masters");
@@ -32,7 +61,10 @@ test("workspace preserves independent SKUs, prices, audit and stale generations"
   const sku = items.find((i) => i.barcode === "BT28");
   assert.equal(sku.defaultPrice, "19.0000");
   const { customers } = await read("customers");
-  assert.equal(customers.length, 1);
+  assert.deepEqual(
+    customers.map(({ id }) => id),
+    [f.ids.customer],
+  );
   assert.equal(customers[0].vat, 1);
   const login = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
   const limited = await f.auth.authenticate(login.accessToken);

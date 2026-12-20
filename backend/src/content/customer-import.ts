@@ -2,6 +2,9 @@ import { z } from "zod/v4";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { CustomerInput } from "./service";
 
+export const websiteCustomerSource = "code_provenance='legacy_internal'";
+export const websiteCustomerScope = `${websiteCustomerSource} AND deleted_at IS NULL`;
+
 export async function erpManagedCustomers(
   c: PoolConnection,
   ids: readonly string[],

@@ -3,6 +3,59 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { createContentService } from "../dist/content/service.js";
+
+test("website cannot enumerate ERP through counts import or direct reads", async (t) => {
+  const f = await createErpFixture(t, { erp: false });
+  const s = createContentService(f.pool, f.clock);
+  const legacy = await s.createCustomer(
+    { name: "Website", kind: "individual", vatRate: 0 },
+    f.actor,
+  );
+  const fields = { name: "ERP customer", kind: "individual", vatRate: 0 };
+  const preview = (targetId) =>
+    s.importCustomers(
+      {
+        dryRun: true,
+        rows: [
+          {
+            row: 1,
+            fields,
+            ...(targetId ? { action: "update", targetId, revision: 1 } : { action: "create" }),
+          },
+        ],
+      },
+      f.actor,
+    );
+  const assertWebsite = async () => {
+    const page = await s.listCustomers({ sort: "name", pageSize: 1 }, f.actor);
+    assert.deepEqual(
+      page.items.map((row) => row.id),
+      [legacy.id],
+    );
+    assert.equal(page.total, 1);
+    assert.equal((await s.listCustomers({ search: "ERP" }, f.actor)).total, 0);
+    assert.equal((await s.getCustomer(legacy.id, f.actor)).id, legacy.id);
+    assert.deepEqual((await preview()).rows[0].matches, []);
+  };
+  await assertWebsite();
+  await f.migrate();
+  await f.seed("masters");
+  const absent = await preview(randomUUID());
+  for (const source of ["erp_native", "excel_import"]) {
+    await f.pool.execute("UPDATE customers SET code_provenance=? WHERE id=?", [
+      source,
+      f.ids.customer,
+    ]);
+    await assertWebsite();
+    await assert.rejects(s.getCustomer(f.ids.customer, f.actor), { status: 404 });
+    assert.deepEqual(await preview(f.ids.customer), absent);
+    await assert.rejects(s.updateCustomer(f.ids.customer, { active: false }, 1, f.actor), {
+      status: 404,
+    });
+    await assert.rejects(s.deleteCustomer(f.ids.customer, 1, f.actor), { status: 404 });
+  }
+});
+
 for (const action of ["edit", "archive"])
   test(`mixed-case imported customer UUID cannot bypass managed ${action}`, async (t) => {
     const f = await createErpFixture(t);
@@ -13,7 +66,7 @@ for (const action of ["edit", "archive"])
     await f.pool.execute("UPDATE customers SET code_provenance='excel_import' WHERE id=?", [id]);
     if (action === "edit") {
       await assert.rejects(s.updateCustomer(id, { notes: "must not change" }, 1, f.actor), {
-        status: 409,
+        status: 404,
       });
       await assert.rejects(
         s.importCustomers(
@@ -35,9 +88,9 @@ for (const action of ["edit", "archive"])
       );
       assert.equal(await f.scalar("SELECT revision FROM customers WHERE id=?", [id]), "1");
     } else {
-      await s.deleteCustomer(id, 1, f.actor);
+      await assert.rejects(s.deleteCustomer(id, 1, f.actor), { status: 404 });
       assert.equal(await f.scalar("SELECT COUNT(*) FROM customers WHERE id=?", [id]), "1");
-      assert.equal(await f.scalar("SELECT active FROM customers WHERE id=?", [id]), "0");
+      assert.equal(await f.scalar("SELECT active FROM customers WHERE id=?", [id]), "1");
     }
   });
 test("legacy customer import prefetches managed targets once for validation and writes", async (t) => {
@@ -91,7 +144,7 @@ test("imported provenance protects a customer without dependent ERP rows", async
   const s = createContentService(f.pool, f.clock),
     id = f.ids.customer;
   await f.pool.execute("UPDATE customers SET code_provenance='excel_import' WHERE id=?", [id]);
-  await assert.rejects(s.updateCustomer(id, { vatRate: 0 }, 1, f.actor), { status: 409 });
+  await assert.rejects(s.updateCustomer(id, { vatRate: 0 }, 1, f.actor), { status: 404 });
   await assert.rejects(
     s.importCustomers(
       {
@@ -104,13 +157,13 @@ test("imported provenance protects a customer without dependent ERP rows", async
     ),
     { status: 400 },
   );
-  await s.deleteCustomer(id, 1, f.actor);
+  await assert.rejects(s.deleteCustomer(id, 1, f.actor), { status: 404 });
   assert.equal(await f.scalar("SELECT COUNT(*) FROM customers WHERE id=?", [id]), "1");
-  assert.equal(await f.scalar("SELECT active FROM customers WHERE id=?", [id]), "0");
+  assert.equal(await f.scalar("SELECT active FROM customers WHERE id=?", [id]), "1");
 });
 test("a revision change during archival is a conflict, not a successful no-op", async (t) => {
   const f = await createErpFixture(t);
-  await f.seed("masters");
+  await f.seed("masters", "legacy_internal");
   await f.pool.execute(
     "INSERT INTO price_cells(customer_id,sales_item_id,generation)VALUES(?,?,1)",
     [f.ids.customer, f.ids.sku],
@@ -174,7 +227,7 @@ test("legacy customer create/import keep distinct internal codes and independent
 });
 test("legacy paths cannot mutate ERP-managed identity/VAT; referenced customers archive rather than hard delete", async (t) => {
   const f = await createErpFixture(t);
-  await f.seed("masters");
+  await f.seed("masters", "legacy_internal");
   const id = f.ids.customer,
     s = createContentService(f.pool, f.clock);
   await f.pool.execute(

@@ -14,6 +14,8 @@ import {
   customerExtra,
   erpCustomerReferences,
   erpManagedCustomers,
+  websiteCustomerSource,
+  websiteCustomerScope,
   duplicateKeys,
   validateImportFields,
   type ImportRow,
@@ -760,12 +762,15 @@ export function createContentService(pool: Pool, clock: Clock) {
   }
 
   async function listCustomers(input: ListInput, actor: AuthPrincipal): Promise<Page<CustomerDto>> {
-    return authorized(actor, "customer.view", (c) =>
+    return authorized(actor, "customer.view", async (c) =>
       queryList(
         c,
         "customers",
         {
           search: ["name", "phone", "email"],
+          scope: (await hasErpCustomerColumns(c))
+            ? { sql: websiteCustomerScope, params: [] }
+            : undefined,
           filter: { kind: "kind", active: "active" },
           sort: { name: "name", kind: "kind", createdAt: "created_at" },
         },
@@ -776,10 +781,22 @@ export function createContentService(pool: Pool, clock: Clock) {
   }
   async function getCustomer(id: string, actor: AuthPrincipal): Promise<CustomerDto> {
     return authorized(actor, "customer.view", async (c) => {
-      const row = await readRow(c, "customers", id);
-      if (!row) throw notFound();
-      return customerDto(row);
+      return customerDto(await websiteCustomer(c, id, await hasErpCustomerColumns(c)));
     });
+  }
+  async function websiteCustomer(
+    c: PoolConnection,
+    id: string,
+    erp: boolean,
+    includeArchived = false,
+  ) {
+    const scope = includeArchived ? websiteCustomerSource : websiteCustomerScope;
+    const [[row]] = await c.execute<RowDataPacket[]>(
+      `SELECT * FROM customers WHERE id=?${erp ? ` AND ${scope}` : ""}`,
+      [id],
+    );
+    if (!row) throw notFound();
+    return row;
   }
   async function hasErpCustomerColumns(c: PoolConnection): Promise<boolean> {
     const [columns] = await c.query<RowDataPacket[]>(
@@ -811,7 +828,7 @@ export function createContentService(pool: Pool, clock: Clock) {
         ...(erp ? [`LEGACY-${id}`, 0] : []),
       ],
     );
-    return customerDto((await readRow(c, "customers", id))!);
+    return customerDto(await websiteCustomer(c, id, erp));
   }
   async function createCustomer(input: CustomerInput, actor: AuthPrincipal): Promise<CustomerDto> {
     return authorized(actor, "customer.create", async (c) => {
@@ -833,13 +850,10 @@ export function createContentService(pool: Pool, clock: Clock) {
     managed?: Set<string>,
   ): Promise<CustomerDto> {
     const erp = managed !== undefined || (await hasErpCustomerColumns(c)),
-      before = erp ? await readRow(c, "customers", id) : null;
+      before = erp ? await websiteCustomer(c, id, erp) : null;
     if (
       before &&
-      (before.deleted_at !== null ||
-        (managed
-          ? managed.has(String(before.id).toLowerCase())
-          : await erpCustomerReferences(c, id)))
+      (managed ? managed.has(String(before.id).toLowerCase()) : await erpCustomerReferences(c, id))
     )
       throw new ApiError(
         409,
@@ -873,12 +887,12 @@ export function createContentService(pool: Pool, clock: Clock) {
     }
     if (sets.length) {
       const [result] = await c.execute<ResultSetHeader>(
-        `UPDATE customers SET ${sets.join(",")}, updated_at=?, revision=revision+1 WHERE id=? AND revision=?`,
+        `UPDATE customers SET ${sets.join(",")}, updated_at=?, revision=revision+1 WHERE id=? AND revision=?${erp ? ` AND ${websiteCustomerScope}` : ""}`,
         [...values, clock.now(), id, revision],
       );
       if (result.affectedRows === 0) throw conflict();
     }
-    return customerDto((await readRow(c, "customers", id))!);
+    return customerDto(await websiteCustomer(c, id, erp));
   }
   async function updateCustomer(
     id: string,
@@ -911,19 +925,19 @@ export function createContentService(pool: Pool, clock: Clock) {
         const { principal } = await lockAuthorizedUsers(c, actor, "customer.update", clock);
         assertPermission(principal, "customer.update");
       }
+      const erp = await hasErpCustomerColumns(c);
       const [existing] = await c.query<RowDataPacket[]>(
-        "SELECT * FROM customers ORDER BY id FOR UPDATE",
+        `SELECT * FROM customers${erp ? ` WHERE ${websiteCustomerScope}` : ""} ORDER BY id FOR UPDATE`,
       );
       const customers = existing.map(customerDto);
-      const erp = await hasErpCustomerColumns(c);
+      const targets = new Set(
+        input.rows.filter((row) => row.action === "update").map((row) => row.targetId),
+      );
       const managed = erp
-        ? await erpManagedCustomers(c, [
-            ...new Set(
-              input.rows
-                .filter((row) => row.action === "update" && row.targetId)
-                .map((row) => row.targetId!),
-            ),
-          ])
+        ? await erpManagedCustomers(
+            c,
+            customers.filter(({ id }) => targets.has(id)).map(({ id }) => id),
+          )
         : undefined;
       const result: ImportResult = {
         rows: [],
@@ -1052,13 +1066,13 @@ export function createContentService(pool: Pool, clock: Clock) {
     actor: AuthPrincipal,
   ): Promise<{ id: string }> {
     return authorized(actor, "customer.delete", async (c) => {
-      if ((await hasErpCustomerColumns(c)) && (await erpCustomerReferences(c, id))) {
-        const before = await readRow(c, "customers", id);
-        if (!before) throw notFound();
+      const erp = await hasErpCustomerColumns(c);
+      const before = erp ? await websiteCustomer(c, id, erp, true) : null;
+      if (before && (await erpCustomerReferences(c, id))) {
         if (String(before.revision) !== String(revision) || before.deleted_at !== null)
           throw conflict();
         const [result] = await c.execute<ResultSetHeader>(
-          "UPDATE customers SET active=0,deleted_at=?,deleted_by=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=?",
+          `UPDATE customers SET active=0,deleted_at=?,deleted_by=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND ${websiteCustomerScope}`,
           [clock.now(), actor.principal.id, clock.now(), id, revision],
         );
         if (result.affectedRows === 0) throw conflict();
@@ -1072,15 +1086,11 @@ export function createContentService(pool: Pool, clock: Clock) {
       }
       try {
         const [result] = await c.execute<ResultSetHeader>(
-          "DELETE FROM customers WHERE id=? AND revision=?",
+          `DELETE FROM customers WHERE id=? AND revision=?${erp ? ` AND ${websiteCustomerScope}` : ""}`,
           [id, revision],
         );
         if (result.affectedRows === 0) {
-          const [[existing]] = await c.execute<RowDataPacket[]>(
-            "SELECT id FROM customers WHERE id=?",
-            [id],
-          );
-          if (!existing) throw notFound();
+          await websiteCustomer(c, id, erp);
           throw conflict();
         }
       } catch (error) {

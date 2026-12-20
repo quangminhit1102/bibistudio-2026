@@ -29,11 +29,11 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
   const rows = async (sql, params = []) => (await pool.query(sql, params))[0];
   const scalar = async (sql, params = []) => String(Object.values((await rows(sql, params))[0])[0]);
   const ids = { customer: randomUUID(), sku: "1" };
-  async function seed(name) {
+  async function seed(name, source = "erp_native") {
     if (name !== "masters") throw new Error(`Unknown ERP fixture: ${name}`);
     await pool.execute(
-      "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,?,'ERP customer','individual',1,NOW(3),NOW(3))",
-      [ids.customer, `TEST-${ids.customer}`],
+      "INSERT INTO customers(id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at) VALUES(?,?,'ERP customer','individual',1,?,NOW(3),NOW(3))",
+      [ids.customer, `TEST-${ids.customer}`, source],
     );
     await pool.execute(
       "INSERT INTO sales_items(id,public_id,name,name_search,default_price,active) VALUES(?,?,'Sổ tay','so tay','19',1)",

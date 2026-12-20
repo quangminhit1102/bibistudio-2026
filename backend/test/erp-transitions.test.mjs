@@ -5,6 +5,8 @@ import { createErpFixture } from "./helpers/erp.mjs";
 import { applyTransition, transitionPayloadHash } from "../dist/erp/transitions.js";
 import { withErpWrite, commitOperation } from "../dist/erp/transaction.js";
 import { applyStockDelta } from "../dist/erp/stock.js";
+import { withErpRead } from "../dist/erp/read/context.js";
+import { listHistory } from "../dist/erp/read/history.js";
 
 async function fixture(t) {
   const f = await createErpFixture(t);
@@ -31,6 +33,37 @@ async function fixture(t) {
     applyTransition(f, actor, { ...r, payloadHash: transitionPayloadHash(r, n) }, n);
   return { ...f, next, request, run };
 }
+
+test("sales select only active undeleted ERP customers", async (t) => {
+  const f = await fixture(t);
+  for (const [source, active, deleted] of [
+    ["legacy_internal", 1, false],
+    ["erp_native", 0, false],
+    ["excel_import", 1, true],
+  ]) {
+    await f.pool.execute(
+      "UPDATE customers SET code_provenance=?,active=?,deleted_at=IF(?,NOW(3),NULL)",
+      [source, active, deleted],
+    );
+    await assert.rejects(f.run(), { status: 404 });
+  }
+  await f.pool.query("UPDATE customers SET deleted_at=NULL");
+  await f.run();
+  await f.pool.query("UPDATE customers SET active=0");
+  const history = await withErpRead(f, f.actor, f.config.jwtSecret, (c) =>
+    listHistory(c, {
+      customerId: f.ids.customer,
+      from: "2026-11-01",
+      to: "2026-12-01",
+      limit: 50,
+      cursor: null,
+    }),
+  );
+  assert.deepEqual(
+    history.items.map((row) => row.id),
+    [f.request.documentId],
+  );
+});
 
 test("sale4 hide edit7 hidden unhide void posts exactly once", async (t) => {
   const f = await fixture(t);
@@ -256,7 +289,7 @@ test("customer switches preserve prices and old snapshots survive soft deletion"
   await f.run();
   const customer = randomUUID();
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'OTHER','Other','individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,'OTHER','Other','individual','erp_native',0,NOW(3),NOW(3))",
     [customer],
   );
   const next = {
@@ -294,7 +327,7 @@ test("customer switch keeps survivor price by source line UUID, never duplicate-
   const f = await fixture(t),
     customer = randomUUID();
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'SWITCH','Switch','individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,'SWITCH','Switch','individual','erp_native',0,NOW(3),NOW(3))",
     [customer],
   );
   const next = {
@@ -338,7 +371,7 @@ test("without a source line reference a customer switch never inherits positiona
     customer = randomUUID();
   await f.run(f.request, { ...f.next, lines: [{ ...f.next.lines[0], unitPrice: "10" }] });
   await f.pool.execute(
-    "INSERT INTO customers(id,code,name,kind,vat_enabled,created_at,updated_at) VALUES(?,'NEW-QUOTE','New','individual',0,NOW(3),NOW(3))",
+    "INSERT INTO customers(id,code,name,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,'NEW-QUOTE','New','individual','erp_native',0,NOW(3),NOW(3))",
     [customer],
   );
   await f.run(

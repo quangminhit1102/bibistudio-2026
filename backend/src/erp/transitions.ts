@@ -18,6 +18,7 @@ import { requireErpPermission, requireErpTransaction, withErpWrite } from "./tra
 import { applyStockDelta } from "./stock";
 import { applyRevenueChange } from "./revenue";
 import { resolvePrices, type ResolvedPrice } from "./pricing";
+import { erpCustomerScope, isSelectableCustomer } from "./customers/scope";
 
 type BaseRequest = {
   key: string;
@@ -391,10 +392,10 @@ export async function applyTransition(
     if (!stateOnly && request.kind === "sale") {
       if (typeof next.customerId !== "string" || !uuid.test(next.customerId)) throw invalid();
       [[customer]] = await c.execute<RowDataPacket[]>(
-        "SELECT * FROM customers WHERE id=? AND active=1 AND deleted_at IS NULL LOCK IN SHARE MODE",
+        `SELECT * FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
         [next.customerId],
       );
-      if (!customer) throw missing();
+      if (!customer || !isSelectableCustomer(customer)) throw missing();
       if (!next.visible) await requireErpPermission(c, "sales.hide");
       const skuIds = [...new Set(newSkuIds)];
       for (let i = 0; i < skuIds.length; i += 100) {
