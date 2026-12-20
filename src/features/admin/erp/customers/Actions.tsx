@@ -4,6 +4,7 @@ import { ActionMenu, Button, ConfirmDialog, ErrorState, Field } from "../../shar
 import {
   allowRefresh,
   type LifecycleOption,
+  lifecycleVersion,
   failure,
   lookupError,
   reasonError,
@@ -56,10 +57,17 @@ export function CustomerActions({
   api,
   onDenied,
   select,
+  focusId,
   refresh,
   disabled,
 }: Controls["menu"] & { customer: Detail | Summary }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!disabled && focusId.current === customer.id && trigger.current) {
+      focusId.current = null;
+      trigger.current.focus();
+    }
+  }, [customer.id, disabled, focusId]);
   const pending = useRef<AbortController | null>(null);
   const [options, setOptions] = useState<LifecycleOption[]>([]);
   const [problem, setProblem] = useState<Error>();
@@ -114,8 +122,10 @@ export function CustomerActions({
     }
   }
   if (!transitions[customer.state].some(api.permitted)) return null;
+  const sourceVersion = lifecycleVersion(customer);
   return (
     <ActionMenu
+      key={sourceVersion}
       disabled={disabled}
       label={"Thao tác " + customer.code}
       triggerRef={trigger}
@@ -125,7 +135,7 @@ export function CustomerActions({
         options.length
           ? options.map((option) => ({
               label: labels[option.action] + (option.blocked ? " — " + option.blocked : ""),
-              onSelect: () => select({ option, trigger }),
+              onSelect: () => select({ option, trigger, sourceVersion }),
               danger: option.action === "delete" && !option.blocked,
             }))
           : problem
@@ -147,7 +157,7 @@ export function CustomerConfirmation({
   option,
   trigger,
   api,
-  onDenied,
+  preview: review,
   close,
   refresh,
   begin,
@@ -215,7 +225,7 @@ export function CustomerConfirmation({
     try {
       if (!command) {
         const intent = intentFor(customer, action, reason.trim());
-        const preview = await api.preview(intent);
+        const preview = await review(intent);
         if (!mounted.current) return;
         if (preview.blockers.length) {
           setStep({
@@ -246,7 +256,7 @@ export function CustomerConfirmation({
       const error = e instanceof Error ? e : new Error();
       const outcome = command && settle(command, error, step.kind === "uncertain");
       if (!mounted.current || (command && !outcome)) return;
-      if (!allowRefresh(error)) return onDenied(error, customer.id);
+      if (!allowRefresh(error)) return;
       if (command && outcome === "uncertain") {
         setStep({
           kind: "uncertain",

@@ -100,7 +100,10 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
     retry: false,
     gcTime: 0,
   });
-  const { close } = actions;
+  const { close, resetRead } = actions;
+  useLayoutEffect(() => {
+    resetRead(result.error || pending ? undefined : result.data?.customers);
+  }, [resetRead, result.error, result.data, pending]);
   const notify = useNotice();
   const missing = api.missing;
   useLayoutEffect(() => {

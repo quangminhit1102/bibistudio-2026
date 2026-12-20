@@ -348,7 +348,11 @@ export type LifecycleOption = {
   blocked: string;
 };
 type Recovery = { command: Command<LifecycleIntent>; code: string; busy: boolean };
+export function lifecycleVersion(row: Detail | Summary) {
+  return JSON.stringify([row.id, row.revision, row.state, row.code, row.name]);
+}
 type Selection = {
+  sourceVersion?: string;
   option: LifecycleOption;
   trigger: React.RefObject<HTMLButtonElement | null>;
   recovery?: Command<LifecycleIntent>;
@@ -432,7 +436,47 @@ export function useCustomerActions({
     };
   }
   const current = selected ?? recovery();
-  const close = useCallback(() => setSelected(undefined), []);
+  const focusId = useRef<string | null>(null);
+  const review = useRef<symbol | null>(null);
+  const close = useCallback(() => {
+    review.current = null;
+    focusId.current = null;
+    setSelected(undefined);
+  }, []);
+  const resetRead = useCallback(
+    (rows?: (Detail | Summary)[]) => {
+      if (!selected || selected.rejected) return;
+      if (pending) {
+        if (id && !rows) setSelected(undefined);
+        return;
+      }
+      const row = rows?.find((item) => item.id === selected.option.customer.id);
+      if (row && lifecycleVersion(row) === selected.sourceVersion) return;
+      // Drop a stale pre-write dialog, but not its outstanding access check.
+      focusId.current = selected.option.customer.id;
+      setSelected(undefined);
+    },
+    [selected, pending, id],
+  );
+  async function preview(intent: LifecycleIntent) {
+    const ticket = Symbol();
+    review.current = ticket;
+    try {
+      return await api.preview(intent);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        !allowRefresh(error) &&
+        review.current === ticket &&
+        mounted.current &&
+        router?.parseLocation(router.history.location).pathname === pathname
+      )
+        api.denyAccess(error, intent.id);
+      throw error;
+    } finally {
+      if (review.current === ticket) review.current = null;
+    }
+  }
   function begin(command: Command<LifecycleIntent>, code: string, retry: boolean) {
     const previous = client.getQueryData<Recovery>(key);
     if (retry ? !previous || previous.busy || previous.command.key !== command.key : !!previous)
@@ -479,18 +523,23 @@ export function useCustomerActions({
   return {
     close,
     active: !!current,
-    resetRead: useCallback(() => setSelected((value) => (value?.rejected ? value : undefined)), []),
+    resetRead,
     menu: {
       api,
       onDenied: api.denyAccess,
       refresh,
       disabled: !!pending || !!selected,
-      select: setSelected,
+      focusId,
+      select: (selection: Selection) => {
+        review.current = null;
+        focusId.current = null;
+        setSelected(selection);
+      },
     },
     dialog: current && {
       ...current,
       api,
-      onDenied: api.denyAccess,
+      preview,
       refresh,
       begin,
       settle,

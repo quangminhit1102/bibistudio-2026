@@ -1082,3 +1082,121 @@ test.each(["success", "conflict"])(
     expect(writes()).toHaveLength(1);
   },
 );
+
+async function interruptedReview(
+  reset: "profile" | "list" | "changed" | "tab",
+  pendingPreview: boolean,
+) {
+  const fixture = setup("active", ["deactivate", "activate", "history"], reset === "list");
+  const { router, request, customer } = fixture;
+  const read = Promise.withResolvers<unknown>();
+  await screen.findByRole("button", { name: "Thao tác 001" });
+  request.mockReturnValueOnce(read.promise);
+  if (reset === "tab") {
+    fireEvent.click(screen.getByRole("tab", { name: "Thay đổi" }));
+    await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail + "/history"));
+  } else
+    act(() => {
+      void router.options.context.queryClient.invalidateQueries({
+        queryKey: ["bibi-admin", "erp", "customers"],
+      });
+    });
+  await open("Ngừng sử dụng");
+  const delayed = Promise.withResolvers<unknown>();
+  if (pendingPreview) {
+    request.mockReturnValueOnce(delayed.promise);
+    fireEvent.change(screen.getByLabelText(/Lý do thay đổi/), { target: { value: "review" } });
+    fireEvent.click(button("Xem lại"));
+  } else await review();
+  if (reset === "changed" || (!pendingPreview && reset === "profile")) {
+    customer.name = "Tên mới";
+    customer.state = "inactive";
+    customer.revision++;
+  }
+  if (reset === "changed") await act(async () => read.resolve({ ...customer }));
+  else if (reset === "tab") {
+    await act(async () => read.reject(new AdminHttpError(403, "TAB_DENIED", "Không có quyền")));
+    await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail));
+  } else {
+    await act(async () => read.reject(new AdminHttpError(503, "OLD_READ", "Slow read")));
+    const error = await screen.findByText(/OLD_READ/);
+    fireEvent.click(within(error.closest<HTMLElement>('[role="alert"]')!).getByText("Thử lại"));
+  }
+  await waitFor(() => expect(screen.getByLabelText("Thao tác 001")).toBeInTheDocument());
+  return { ...fixture, delayed };
+}
+for (const reset of ["profile", "list", "changed", "tab"] as const) {
+  test("late review denial survives " + reset + " reset", async () => {
+    const { delayed, writes } = await interruptedReview(reset, true);
+    await act(async () => delayed.reject(new AdminHttpError(403, "DENIED", "private")));
+    await screen.findByText("Không có quyền");
+    expect(screen.queryByText(/Nhà sách thử|Tên mới|001/)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(writes()).toHaveLength(0);
+  });
+  test(
+    "unsubmitted confirmation is discarded and focus restored on " + reset + " reset",
+    async () => {
+      const { writes } = await interruptedReview(reset, false);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(button("Thao tác 001")).toHaveFocus());
+      await open(reset === "profile" || reset === "changed" ? "Mở lại" : "Ngừng sử dụng");
+      expect(screen.getByLabelText(/Lý do thay đổi/)).toHaveValue("");
+      await user().keyboard("{Escape}");
+      await waitFor(() => expect(button("Thao tác 001")).toHaveFocus());
+      expect(writes()).toHaveLength(0);
+    },
+  );
+}
+test.each(["new selection", "session", "navigation", "late success"])(
+  "discarded reason preview cannot override %s",
+  async (mode) => {
+    const { delayed, writes, admin, router } = await interruptedReview("profile", true);
+    if (mode === "new selection") await open("Ngừng sử dụng");
+    if (mode === "session") {
+      await act(() => admin().logout());
+      await act(() => admin().login({ username: "next", password: "" }));
+    }
+    if (mode === "navigation") await act(() => router.navigate({ to: list }));
+    await act(async () => {
+      if (mode === "late success")
+        delayed.resolve({ blockers: [], token: "old", expiresAt: "2099-01-01" });
+      else delayed.reject(new AdminHttpError(403, "DENIED", "private"));
+    });
+    if (mode === "new selection") expect(screen.getByLabelText(/Lý do thay đổi/)).toHaveValue("");
+    else await screen.findByRole("button", { name: "Thao tác 001" });
+    expect(screen.queryByText("Không có quyền")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
+    expect(writes()).toHaveLength(0);
+  },
+);
+
+test.each([true, false])(
+  "read update checks the row that opened the menu (list=%s)",
+  async (fromList) => {
+    const { router, request, customer, writes } = setup(
+      "active",
+      ["deactivate", "activate"],
+      fromList,
+    );
+    await screen.findByRole("button", { name: "Thao tác 001" });
+    const query = router.options.context.queryClient;
+    const read = Promise.withResolvers<unknown>();
+    request.mockReturnValueOnce(read.promise);
+    act(() => {
+      void query.invalidateQueries({ queryKey: ["bibi-admin", "erp", "customers"] });
+    });
+    await menu();
+    await screen.findByRole("menuitem", { name: "Ngừng sử dụng" });
+    const updated = { ...customer, name: "Tên mới", revision: 5, state: "inactive" };
+    await act(async () =>
+      read.resolve(fromList ? { customers: [updated], moreCustomers: false } : updated),
+    );
+    await screen.findAllByText("Tên mới");
+    await waitFor(() =>
+      expect(screen.queryByRole("menuitem", { name: "Ngừng sử dụng" })).toBeNull(),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(writes()).toHaveLength(0);
+  },
+);
