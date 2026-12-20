@@ -66,6 +66,7 @@ function setup(url = path, principal = full, layout = false) {
   vi.spyOn(client, "login").mockResolvedValue({ ...viewer, id: "next" });
   vi.spyOn(client, "logout").mockResolvedValue(undefined);
   const request = vi.spyOn(client, "request").mockImplementation(async (endpoint) => {
+    if (endpoint === "/api/profile") return { ...principal, phone: null, avatar: null };
     if (endpoint === "/api/erp/availability") return { ready: true };
     if (endpoint.startsWith("/api/erp/customers?"))
       return { customers: [{ ...detail, vat: 1 }], moreCustomers: true };
@@ -343,4 +344,122 @@ test("prices preserve exact decimals and show barcode when the SKU code is missi
   await screen.findByText(/00017/);
   expect(screen.getByText(/99\.999\.999\.999\.999,1234 ₫/)).toHaveTextContent("5.000 ₫");
   expect(request.mock.calls.map(([url]) => url)).toEqual([base, base + "/prices"]);
+});
+
+test.each([true, false])(
+  "tab 403 hides cached profile until customer access is rechecked: %s",
+  async (allowed) => {
+    const { query, request, router } = setup(path + "?tab=prices");
+    request.mockResolvedValueOnce(detail).mockResolvedValueOnce(price);
+    await screen.findByText("Giấy");
+    const pending = Promise.withResolvers<typeof detail>();
+    request
+      .mockRejectedValueOnce(new AdminHttpError(403, "FORBIDDEN", "Không có quyền"))
+      .mockReturnValueOnce(pending.promise);
+    await act(() => query.invalidateQueries({ predicate: (q) => q.queryKey.includes("prices") }));
+    await waitFor(() =>
+      expect(request.mock.calls.map(([p]) => p)).toEqual([
+        base,
+        base + "/prices",
+        base + "/prices",
+        base,
+      ]),
+    );
+    expect(screen.queryByText("Giấy")).toBeNull();
+    expect(screen.queryByText(detail.name)).toBeNull();
+    expect(JSON.stringify(query.getQueriesData({}))).not.toMatch(/Giấy|Khách thử/);
+    await act(async () => {
+      if (allowed) pending.resolve({ ...detail, name: "Tên mới" });
+      else pending.reject(new AdminHttpError(403, "FORBIDDEN", "Không có quyền"));
+    });
+    if (allowed) {
+      expect(await info()).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("heading", { name: "Tên mới" })).toBeVisible();
+      expect(screen.queryByRole("tab", { name: "Giá riêng" })).toBeNull();
+      expect(router.state.location.search).toEqual({});
+    } else {
+      await screen.findByText("Không có quyền");
+      expect(screen.queryByRole("tab")).toBeNull();
+      expect(JSON.stringify(query.getQueriesData({}))).not.toMatch(/Giấy|Khách thử/);
+    }
+    expect(request).toHaveBeenCalledTimes(4);
+  },
+);
+test("stale order cursor retries from page one with the applied range", async () => {
+  const { request, last } = setup();
+  await info();
+  fireEvent.click(tab("Phiếu bán"));
+  await screen.findByRole("button", { name: "Đổi kỳ" });
+  request.mockResolvedValueOnce({ ...empty, nextCursor: "stale" });
+  fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2020-01-01" } });
+  fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2020-01-31" } });
+  fireEvent.click(button("Áp dụng"));
+  await waitFor(() => expect(button("Tiếp theo")).toBeEnabled());
+  request.mockRejectedValueOnce(new AdminHttpError(409, "ERP_READ_CHANGED", "Dữ liệu đã thay đổi"));
+  fireEvent.click(button("Tiếp theo"));
+  await screen.findByRole("alert");
+  expect(last().searchParams.get("cursor")).toBe("stale");
+  fireEvent.click(button("Thử lại"));
+  await screen.findByRole("button", { name: "Đổi kỳ" });
+  expect(Object.fromEntries(last().searchParams)).toEqual({ from: "2020-01-01", to: "2020-01-31" });
+  expect(button("Trước")).toBeDisabled();
+});
+test.each([false, true])(
+  "ERP shell gates availability failure in place and retries (offline=%s)",
+  async (offline) => {
+    onlineManager.setOnline(!offline);
+    const { request, router } = setup(path, full, true);
+    request.mockRejectedValueOnce(
+      offline ? new Error("private") : new AdminHttpError(503, "UNAVAILABLE", "SQL private"),
+    );
+    await screen.findByText(offline ? /NETWORK_ERROR/ : /UNAVAILABLE/);
+    expect(document.body.textContent).not.toContain("private");
+    expect(router.state.location.pathname).toBe(path);
+    expect(request.mock.calls.map(([p]) => p)).toEqual(["/api/erp/availability"]);
+    fireEvent.click(button("Thử lại"));
+    await info();
+    expect(request.mock.calls.map(([p]) => p)).toEqual([
+      "/api/erp/availability",
+      "/api/erp/availability",
+      base,
+    ]);
+  },
+);
+test.each([401, 403, 404])(
+  "ERP shell gates availability %i with no automatic retry",
+  async (status) => {
+    const { request, router } = setup(path, full, true);
+    request.mockRejectedValueOnce(new AdminHttpError(status, "DENIED", "private"));
+    await screen.findByText(/Mã tra cứu: DENIED/);
+    expect(router.state.location.pathname).toBe(path);
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await act(async () => {});
+    expect(request).toHaveBeenCalledTimes(1);
+  },
+);
+test("ready=false redirects away from ERP without reading customers", async () => {
+  const { request, router } = setup(path, full, true);
+  request.mockResolvedValueOnce({ ready: false });
+  await waitFor(() => expect(router.state.location.pathname).toBe("/admin/settings/profile"));
+  expect(request.mock.calls.some(([url]) => url.startsWith("/api/erp/customers"))).toBe(false);
+  expect(screen.queryByRole("link", { name: "Kinh doanh (ERP)" })).toBeNull();
+});
+test("availability, list, detail and tab all disable replay", async () => {
+  const { request } = setup(list, full, true);
+  fireEvent.click(await screen.findByRole("link", { name: detail.name }));
+  await info();
+  fireEvent.click(tab("Thay đổi"));
+  await screen.findByText("Chưa có lịch sử được lưu");
+  const calls = request.mock.calls.filter(([url]) => url.startsWith("/api/erp/"));
+  expect(calls.map(([url]) => url.split("?")[0])).toEqual([
+    "/api/erp/availability",
+    "/api/erp/customers",
+    base,
+    base + "/history",
+  ]);
+  for (const [, input] of calls) expect(input?.retryOnUnauthorized).toBe(false);
 });

@@ -98,3 +98,66 @@ test("malformed API JSON produces a safe error without echoing response contents
     message: "Phản hồi API không hợp lệ",
   });
 });
+
+test.each([true, false])(
+  "preflight refresh runs but only normal Website calls replay a 401: opt out %s",
+  async (optOut) => {
+    const calls: string[] = [];
+    let expired = 0;
+    const client = createAdminHttp({
+      origin: "http://localhost",
+      refreshLock: immediateLock,
+      onUnauthorized: () => expired++,
+      fetch: async (input) => {
+        const path = new URL(String(input)).pathname;
+        calls.push(path);
+        if (path.endsWith("/login"))
+          return json({ ...grant("old"), expiresAt: "2000-01-01T00:00:00Z" });
+        if (path.endsWith("/refresh")) return json(grant("fresh"));
+        return calls.filter((p) => p === path).length === 1 ? json({}, 401) : json({ ok: true });
+      },
+    });
+    await client.login({ username: "test", password: "" });
+    const url = optOut ? "/api/erp/customers" : "/api/accounts";
+    if (optOut) {
+      await expect(client.request(url, { retryOnUnauthorized: false })).rejects.toMatchObject({
+        status: 401,
+      });
+      expect(expired).toBe(1);
+      await expect(client.request(url)).rejects.toMatchObject({ status: 401 });
+      expect(calls).toEqual(["/api/auth/login", "/api/auth/refresh", url]);
+    } else {
+      await expect(client.request(url)).resolves.toEqual({ ok: true });
+      expect(expired).toBe(0);
+      expect(calls).toEqual([
+        "/api/auth/login",
+        "/api/auth/refresh",
+        url,
+        "/api/auth/refresh",
+        url,
+      ]);
+    }
+  },
+);
+test("late opted-out 401 cannot expire a replacement session", async () => {
+  let expired = 0;
+  const pending = Promise.withResolvers<Response>();
+  const client = createAdminHttp({
+    origin: "http://localhost",
+    refreshLock: immediateLock,
+    onUnauthorized: () => expired++,
+    fetch: async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith("/login")) return json(grant("logged-in"));
+      if (path.endsWith("/availability")) return pending.promise;
+      return json({ ok: true });
+    },
+  });
+  await client.login({ username: "test", password: "" });
+  const old = client.request("/api/erp/availability", { retryOnUnauthorized: false });
+  await client.login({ username: "next", password: "" });
+  pending.resolve(json({}, 401));
+  await expect(old).rejects.toMatchObject({ name: "AbortError" });
+  expect(expired).toBe(0);
+  await expect(client.request("/api/accounts")).resolves.toEqual({ ok: true });
+});

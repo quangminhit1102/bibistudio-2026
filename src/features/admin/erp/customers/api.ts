@@ -1,4 +1,4 @@
-import { AdminHttpError } from "@/lib/admin-http";
+export { allowRefresh, lookupError } from "@/lib/admin-http";
 import { useLayoutEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { can } from "../../accounts/permissions";
@@ -25,21 +25,6 @@ export type Filter = {
   source: Summary["source"] | "all";
   status: Summary["state"] | "all" | "hidden";
 };
-
-export function allowRefresh(error: Error | null) {
-  return !(error instanceof AdminHttpError && [401, 403, 404].includes(error.status));
-}
-
-export function lookupError(error: Error) {
-  if (!(error instanceof AdminHttpError))
-    return new Error("Không thể kết nối máy chủ. Mã tra cứu: NETWORK_ERROR");
-  const message = error.status >= 500 ? "Dịch vụ tạm thời không khả dụng." : error.message;
-  const code =
-    typeof error.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code)
-      ? error.code
-      : `HTTP_${error.status}`;
-  return new Error(`${message} Mã tra cứu: ${code}`);
-}
 
 export const states = {
   active: ["Đang hoạt động", "success"],
@@ -127,7 +112,7 @@ export function useCustomerApi() {
     const params = new URLSearchParams({ ...filter, row: String(filter.row) });
     return http!.request<{ customers: Summary[]; moreCustomers: boolean }>(
       "/api/erp/customers?" + params,
-      { signal },
+      { signal, retryOnUnauthorized: false },
     );
   }
   const access = {
@@ -136,7 +121,10 @@ export function useCustomerApi() {
     history: can(session, "erp_customers", "history"),
   };
   function detail(id: string, signal?: AbortSignal) {
-    return http!.request<Detail>("/api/erp/customers/" + encodeURIComponent(id), { signal });
+    return http!.request<Detail>("/api/erp/customers/" + encodeURIComponent(id), {
+      signal,
+      retryOnUnauthorized: false,
+    });
   }
   function tab(id: string, tab: Tab, cursor: string | null, range?: Range, signal?: AbortSignal) {
     const params = new URLSearchParams(range);
@@ -147,7 +135,7 @@ export function useCustomerApi() {
         "/" +
         tab +
         (params.size ? "?" + params : ""),
-      { signal },
+      { signal, retryOnUnauthorized: false },
     );
   }
   return {

@@ -162,30 +162,47 @@ export function CustomerProfile() {
 }
 
 type ProfileProps = { id: string; scope: string; api: Api };
-type DenialHandler = { onDenied: (error: Error) => void };
+type DenialHandler = { onDenied: (error: Error, tab?: Tab) => void };
 
 function GuardedProfile(props: ProfileProps) {
   const [denial, setDenial] = useState<Error>();
+  const [revoked, setRevoked] = useState<Tab[]>([]);
+  const [reset, setReset] = useState<Tab>();
   const client = useQueryClient();
   const { scope, id } = props;
   useLayoutEffect(() => {
-    // Refetch errors otherwise retain the last successful data.
-    if (denial) client.removeQueries({ queryKey: customerKeys(scope, id) });
-  }, [client, denial, scope, id]);
+    if (!denial && !reset) return;
+    client.removeQueries({ queryKey: customerKeys(scope, id) });
+    if (reset) {
+      setRevoked((previous) => [...previous, reset]);
+      setReset(undefined);
+    }
+  }, [client, scope, id, reset, denial]);
+  function deny(error: Error, tab?: Tab) {
+    if (tab && error instanceof AdminHttpError && error.status === 403) setReset(tab);
+    else setDenial(error);
+  }
+  if (reset) return <Skeleton />;
   return denial ? (
     <ErrorState error={failure(denial)} />
   ) : (
-    <Profile {...props} onDenied={setDenial} />
+    <Profile key={revoked.length} {...props} revoked={revoked} onDenied={deny} />
   );
 }
 
-function useDenial(error: Error | null, onDenied: DenialHandler["onDenied"]) {
+function useDenial(error: Error | null, onDenied: DenialHandler["onDenied"], tab?: Tab) {
   useLayoutEffect(() => {
-    if (error && !allowRefresh(error)) onDenied(error);
-  }, [onDenied, error]);
+    if (error && !allowRefresh(error)) onDenied(error, tab);
+  }, [onDenied, error, tab]);
 }
 
-function Profile({ id, scope, api, onDenied }: ProfileProps & DenialHandler) {
+function Profile({
+  id,
+  scope,
+  api,
+  onDenied,
+  revoked,
+}: ProfileProps & DenialHandler & { revoked: Tab[] }) {
   const keys = customerKeys(scope, id);
   const result = useQuery({
     ...readOptions,
@@ -195,8 +212,15 @@ function Profile({ id, scope, api, onDenied }: ProfileProps & DenialHandler) {
   });
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const tabs: ("info" | Tab)[] = ["info", ...related.filter((t) => api.access[t])];
+  const tabs: ("info" | Tab)[] = [
+    "info",
+    ...related.filter((t) => api.access[t] && !revoked.includes(t)),
+  ];
   const current = search.tab && tabs.includes(search.tab) ? search.tab : "info";
+  useLayoutEffect(() => {
+    if (result.isSuccess && search.tab && revoked.includes(search.tab))
+      void navigate({ search: {}, replace: true, resetScroll: false });
+  }, [navigate, result.isSuccess, search.tab, revoked]);
   const { error } = result;
   useDenial(error, onDenied);
   if (error)
@@ -312,7 +336,18 @@ function Related({
     queryKey: [...customerKeys(scope, customer.id), customer.revision, tab, range, cursor],
     queryFn: ({ signal }) => api.tab(customer.id, tab, cursor, range, signal),
   });
-  useDenial(result.error, onDenied);
+  useDenial(result.error, onDenied, tab);
+  function retry() {
+    const error = result.error;
+    if (
+      cursor &&
+      error instanceof AdminHttpError &&
+      error.status === 409 &&
+      error.code === "ERP_READ_CHANGED"
+    )
+      setPages([]);
+    else void result.refetch();
+  }
   const next = result.data?.nextCursor;
   return (
     <Card>
@@ -357,7 +392,7 @@ function Related({
       {result.isPending ? (
         <Skeleton />
       ) : result.error ? (
-        <ErrorState error={failure(result.error)} onRetry={() => void result.refetch()} />
+        <ErrorState error={failure(result.error)} onRetry={retry} />
       ) : result.data.items.length ? (
         <Records page={result.data} />
       ) : (

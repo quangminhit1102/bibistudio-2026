@@ -1,5 +1,6 @@
 import { useEffect, useState, lazy, Suspense, type CSSProperties } from "react";
 import { useSidebarResize } from "./sidebar-resize";
+import { allowRefresh, lookupError, AdminHttpError } from "@/lib/admin-http";
 import { useQuery } from "@tanstack/react-query";
 import { getProfile } from "../accounts/profile-service";
 import { Outlet, Link, useRouterState, useNavigate } from "@tanstack/react-router";
@@ -31,6 +32,8 @@ export function AdminLayout() {
       runtime.session?.kind === "http" ? runtime.session.principal.revision : undefined,
     ],
     enabled: !!runtime.session,
+    // HTTP sessions already have the account locally, even when offline.
+    networkMode: session?.kind === "http" ? "always" : "online",
     // A new revision of the same user keeps the open page mounted, so nothing typed there is lost.
     placeholderData: (previous, last) =>
       last?.queryKey[2] === runtime.session?.userId ? previous : undefined,
@@ -65,26 +68,34 @@ export function AdminLayout() {
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState(false);
   const [systemDark, setSystemDark] = useState(false);
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // During redirects location changes before the previous outlet unmounts.
+  const pathname = useRouterState({
+    select: (s) => s.matches?.at(-1)?.pathname ?? s.location.pathname,
+  });
   const eligible =
     !!runtime.http &&
     (can(session, "erp_customers", "view") || can(session, "sales_items", "view"));
-  const availability = useQuery({
+  const availability = useQuery<{ ready: boolean }>({
     queryKey: [
       "bibi-admin",
       "erp-availability",
       session?.userId,
       session?.kind === "http" ? session.principal.revision : null,
     ],
-    enabled: eligible,
+    enabled: (q) => eligible && allowRefresh(q.state.error),
+    networkMode: "offlineFirst",
     queryFn: ({ signal }) =>
-      runtime.http!.request<{ ready: boolean }>("/api/erp/availability", { signal }),
+      runtime.http!.request<{ ready: boolean }>("/api/erp/availability", {
+        signal,
+        retryOnUnauthorized: false,
+      }),
     retry: false,
     gcTime: 0,
   });
   const ready = eligible && availability.isSuccess && availability.data.ready;
   const checking = eligible && availability.isPending;
   const unavailable = pathname.startsWith("/admin/erp/") && !ready;
+  const gateError = eligible && unavailable ? availability.error : null;
   const {
     groups: allowed,
     links,
@@ -98,7 +109,7 @@ export function AdminLayout() {
       can(session, resource, "view", role.data),
     );
   useEffect(() => {
-    if (checking) return;
+    if (checking || gateError) return;
     if (
       session &&
       (unavailable ||
@@ -114,7 +125,7 @@ export function AdminLayout() {
       ["/admin", "/admin/", "/admin/dashboard"].includes(pathname)
     )
       void navigate({ to: home as "/admin" });
-  }, [session, pathname, navigate, home, role.data, checking, unavailable]);
+  }, [session, pathname, navigate, home, role.data, checking, unavailable, gateError]);
   const navGroups = useNavigationGroups(pathname);
   useEffect(() => {
     const q = matchMedia("(prefers-color-scheme: dark)");
@@ -258,10 +269,24 @@ export function AdminLayout() {
                   </div>
                 </header>
                 <main className="a-main">
-                  {["/admin", "/admin/"].includes(pathname) ||
-                  (session?.kind !== "http" && role.isPending) ||
-                  account.isPending ||
-                  unavailable ? (
+                  {gateError ? (
+                    <ErrorState
+                      error={lookupError(
+                        gateError,
+                        gateError instanceof AdminHttpError && gateError.status === 401
+                          ? "Đăng nhập lại."
+                          : allowRefresh(gateError)
+                            ? "Không thể kiểm tra trạng thái Kinh doanh."
+                            : "Không có quyền truy cập Kinh doanh.",
+                      )}
+                      onRetry={
+                        allowRefresh(gateError) ? () => void availability.refetch() : undefined
+                      }
+                    />
+                  ) : ["/admin", "/admin/"].includes(pathname) ||
+                    (session?.kind !== "http" && role.isPending) ||
+                    account.isPending ||
+                    unavailable ? (
                     <Skeleton />
                   ) : forbidden ? (
                     <ErrorState
