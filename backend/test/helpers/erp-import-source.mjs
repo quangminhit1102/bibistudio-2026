@@ -68,7 +68,7 @@ export function source({
       col === "A" ? "d" : col === "C" ? "n" : col === "E" ? "b" : "inlineStr",
     );
   for (const [col, v] of Object.entries({
-    A: "2026-07-03T00:00:00",
+    A: dual ? "2026-07-03T12:30:00" : "2026-07-03T00:00:00",
     B: "Customer",
     C: dual ? "3060001" : "3060000",
     D: "a11,300,2200|8938565196437,200,12000|",
@@ -98,7 +98,7 @@ export function source({
             return { value: c.value, type: c.type };
           }),
           false,
-          "2026-07-02T17:00:00.000Z",
+          dual ? "2026-07-03T05:30:00.000Z" : "2026-07-02T17:00:00.000Z",
         ]),
       )
       .digest("hex"),

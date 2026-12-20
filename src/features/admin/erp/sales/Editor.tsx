@@ -306,7 +306,12 @@ export function Editor({
                 name: c.name,
                 customerId: c.id,
                 customerRevision: Number(c.revision),
-                vat: Number(c.vat) === 1,
+                vat:
+                  mode === "edit" && order?.customerId === c.id
+                    ? form.customerId === c.id
+                      ? form.vat
+                      : order.vat
+                    : Number(c.vat) === 1,
                 address: c.address ?? "",
               });
               itemInput.current?.focus();

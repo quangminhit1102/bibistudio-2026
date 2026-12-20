@@ -1235,6 +1235,12 @@ for (const scenario of [
           }
           assert.deepEqual(await print(1), v1);
           assert.equal(
+            await f.scalar(
+              "SELECT COUNT(*) FROM sales_order_versions WHERE discrepancy<>0 AND occurred_at='2026-07-03 05:30:00'",
+            ),
+            "2",
+          );
+          assert.equal(
             await f.scalar("SELECT customer_subtotal FROM erp_customer_month"),
             "3060007.00000000",
           );

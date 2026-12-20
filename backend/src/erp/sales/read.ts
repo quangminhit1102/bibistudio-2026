@@ -21,7 +21,7 @@ const like = (q: string) => "%" + q.replace(/[=%_]/g, "=$&") + "%";
 const page = (rows: unknown[]) => ({ rows: rows.slice(0, 25), more: rows.length > 25 });
 const decimal = (v: unknown, scale = 4) =>
   formatDecimal(parseDecimal(String(v), { scale, precision: 46 }), scale);
-function businessDay(value: unknown) {
+export function businessDay(value: unknown) {
   const date = value instanceof Date ? value : new Date(String(value).replace(" ", "T") + "Z");
   return new Date(+date + 7 * 3600000).toISOString().slice(0, 10);
 }
