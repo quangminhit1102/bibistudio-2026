@@ -35,6 +35,7 @@ export type OperationRequest = BaseRequest &
   );
 type Line = {
   sourceLineId?: BusinessId;
+  priceIntent?: "use_quote";
   salesItemId: InternalId;
   qty: Decimal;
   unitPrice: Decimal;
@@ -248,7 +249,16 @@ export async function applyTransition(
     request.reason.length > 500 ||
     !next ||
     !Array.isArray(next.lines) ||
-    next.lines.some((line) => !line || typeof line !== "object" || Array.isArray(line)) ||
+    next.lines.some(
+      (line) =>
+        !line ||
+        typeof line !== "object" ||
+        Array.isArray(line) ||
+        ("priceIntent" in line &&
+          (line.priceIntent !== "use_quote" ||
+            request.kind !== "sale" ||
+            !["edit", "confirm"].includes(request.action))),
+    ) ||
     next.lines.length > 1000 ||
     !["draft", "confirmed", "void"].includes(next.status) ||
     typeof next.visible !== "boolean" ||
@@ -526,7 +536,14 @@ export async function applyTransition(
           const quotedUnits = parseDecimal(quote.price, QUANTITY_PRICE);
           const switched =
             old && String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase();
+          const useQuote = input.priceIntent === "use_quote";
+          if (useQuote) {
+            if (!sourceLine || switched || Number(old?.status) !== 0) throw invalid();
+            if (parseDecimal(input.unitPrice, QUANTITY_PRICE) !== quotedUnits)
+              throw new ApiError(409, "PRICE_CONFLICT", "Giá đã thay đổi; vui lòng tải lại");
+          }
           const refreshedDraftQuote =
+            !useQuote &&
             sourceLine &&
             Number(old?.status) === 0 &&
             (Number(sourceLine.default_revision) !== quote.defaultRevision ||
@@ -538,7 +555,7 @@ export async function applyTransition(
               : input.unitPrice;
           const units = parseDecimal(price, QUANTITY_PRICE);
           const stored =
-            sourceLine && parseDecimal(sourceLine.unit_price, QUANTITY_PRICE) === units
+            !useQuote && sourceLine && parseDecimal(sourceLine.unit_price, QUANTITY_PRICE) === units
               ? sourceLine
               : undefined;
           const matchesQuote = units === quotedUnits;

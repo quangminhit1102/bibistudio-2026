@@ -680,6 +680,37 @@ async function actorWith(f, grants) {
   return { actor: await f.auth.authenticate(login.accessToken), role };
 }
 
+test("explicit draft quote selection validates price, grant and replay payload", async (t) => {
+  const f = await fixture(t);
+  const draft = { ...f.next, status: "draft" };
+  await f.run({ ...f.request, action: "edit" }, draft);
+  const sourceLineId = await f.scalar("SELECT public_id FROM sales_line_versions");
+  await f.pool.query("UPDATE sales_items SET default_price=17,default_revision=2");
+  const edit = { ...f.request, action: "edit", key: randomUUID(), expectedRevision: 1 };
+  const line = { ...draft.lines[0], sourceLineId, unitPrice: "17" };
+  const select = { ...line, priceIntent: "use_quote" };
+  const doc = { ...draft, lines: [select] };
+  const { actor } = await actorWith(f, ["sales.edit"]);
+  await assert.rejects(
+    f.run(edit, { ...draft, lines: [{ ...select, priceIntent: "unknown" }] }, actor),
+    { status: 400 },
+  );
+  await assert.rejects(f.run(edit, { ...draft, lines: [{ ...select, unitPrice: "18" }] }, actor), {
+    status: 409,
+    code: "PRICE_CONFLICT",
+  });
+  await f.run(edit, doc, actor);
+  assert.equal(
+    await f.scalar("SELECT unit_price FROM sales_line_versions ORDER BY id DESC LIMIT 1"),
+    "17.0000",
+  );
+  assert.equal((await f.run(edit, doc, actor)).replayed, true);
+  await assert.rejects(f.run(edit, { ...draft, lines: [line] }, actor), {
+    status: 409,
+    code: "IDEMPOTENCY_CONFLICT",
+  });
+});
+
 test("same-customer draft edits enforce price override and persist the requested price", async (t) => {
   const f = await fixture(t);
   const draft = { ...f.next, status: "draft" };

@@ -124,6 +124,39 @@ test("draft-to-draft quote refresh keeps the saved price but an explicit overrid
   );
 });
 
+test("explicit draft quote selection applies the new price to only the chosen line", async (t) => {
+  const f = await draftFixture(t);
+  const [line] = f.next.lines;
+  await f.save({ ...f.next, lines: [line, line] });
+  await f.price();
+  const [first, second] = await f.rows(
+    "SELECT public_id FROM sales_line_versions ORDER BY line_no",
+  );
+  await f.save(
+    {
+      ...f.next,
+      lines: [
+        { ...line, sourceLineId: first.public_id, unitPrice: "17", priceIntent: "use_quote" },
+        { ...line, sourceLineId: second.public_id, unitPrice: "17" },
+      ],
+    },
+    1,
+  );
+  assert.deepEqual(
+    (
+      await f.rows(
+        "SELECT unit_price,price_source,cell_generation FROM sales_line_versions ORDER BY id",
+      )
+    ).map((row) => [row.unit_price, Number(row.price_source), Number(row.cell_generation)]),
+    [
+      ["19.0000", 0, 0],
+      ["19.0000", 0, 0],
+      ["17.0000", 1, 1],
+      ["19.0000", 0, 0],
+    ],
+  );
+});
+
 test("draft line prices survive refreshed quotes on confirmation", async (t) => {
   const f = await draftFixture(t);
   await f.save();
