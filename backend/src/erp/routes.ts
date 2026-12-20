@@ -6,6 +6,7 @@ import { requireBrowserOrigin } from "../http/security";
 import { customerDetail } from "./customers/read";
 import { parseIntent } from "./customers/contracts";
 import { previewCustomer } from "./customers/preview";
+import { saveCustomer } from "./customers/write";
 import { customerTab, tabGrants, type Tab } from "./customers/tabs";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, withErpRead } from "./read/context";
@@ -94,6 +95,31 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       );
     },
   );
+  for (const method of ["post", "patch"] as const) {
+    const create = method === "post";
+    const action = create ? "create" : "update";
+    r[method](
+      create ? "/erp/customers" : "/erp/customers/:id",
+      authenticate(auth),
+      requirePermission("customers.view"),
+      requirePermission("customers." + action),
+      requireBrowserOrigin(config),
+      json({ limit: customerBodyLimit, strict: true }),
+      async (req, res) => {
+        const intent = req.body?.intent;
+        if (
+          intent?.action !== action ||
+          (!create &&
+            (typeof intent.id !== "string" ||
+              intent.id.toLowerCase() !== String(req.params.id).toLowerCase()))
+        )
+          throw new ApiError(400, "INVALID_CUSTOMER_ACTION", "Thao tác không hợp lệ.");
+        res
+          .status(create ? 201 : 200)
+          .json(await saveCustomer(ctx, req.auth!, req.body, config.jwtSecret));
+      },
+    );
+  }
   r.post(
     "/erp/prices",
     authenticate(auth),

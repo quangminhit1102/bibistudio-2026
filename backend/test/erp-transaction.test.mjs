@@ -4,33 +4,38 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { createDbPool } from "../dist/db/pool.js";
+import { saveCustomer } from "../dist/erp/customers/write.js";
 import { withRbacWrite } from "../dist/authorization/transaction.js";
 import { withErpWrite, authorizeErpJob, assertErpJob } from "../dist/erp/transaction.js";
 
 test("R0 cannot run ERP callbacks on schema8 or acquire write locks on schema9", async (t) => {
   for (const erp of [false, true]) {
     const f = await createErpFixture(t, { erp });
+    const r0 = {
+      ...f,
+      contentCapability: { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: false },
+    };
     let ran = false;
     await assert.rejects(
-      withErpWrite(
-        {
-          ...f,
-          contentCapability: {
-            requiredMin: 8,
-            compatibleMax: 9,
-            migrateTarget: 8,
-            erpWrites: false,
-          },
-        },
-        f.actor,
-        "imports.map",
-        async () => {
-          ran = true;
-        },
-      ),
+      withErpWrite(r0, f.actor, "imports.map", async () => {
+        ran = true;
+      }),
       { code: "ERP_NOT_READY" },
     );
     assert.equal(ran, false);
+    await assert.rejects(
+      saveCustomer(
+        r0,
+        f.actor,
+        {
+          key: randomUUID(),
+          intent: { action: "create", changes: { name: "R0", kind: "individual", vat: false } },
+          token: "invalid",
+        },
+        f.config.jwtSecret,
+      ),
+      { code: "ERP_NOT_READY" },
+    );
   }
   let acquired = false;
   await assert.rejects(
