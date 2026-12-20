@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AdminHttpError } from "@/lib/admin-http";
+import { Link, useRouter } from "@tanstack/react-router";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge,
@@ -10,32 +10,19 @@ import {
   PageTitle,
   Skeleton,
 } from "../../shared/ui/primitives";
-import { customerKeys, useCustomerApi, type Filter, type Summary } from "./api";
+import {
+  allowRefresh,
+  lookupError,
+  customerKeys,
+  states,
+  useCustomerApi,
+  type Filter,
+  type Summary,
+} from "./api";
 import "../workspace.css";
 
 const defaults: Filter = { q: "", row: 0, source: "all", status: "active" };
-const states = {
-  active: ["Đang hoạt động", "success"],
-  inactive: ["Đã ngừng", "warning"],
-  deleted: ["Đã xóa", "error"],
-} as const;
 const pageSize = 50;
-
-function allowRefresh({ state }: { state: { error: Error | null } }) {
-  const { error } = state;
-  return !(error instanceof AdminHttpError && [401, 403, 404].includes(error.status));
-}
-
-function lookupError(error: Error) {
-  if (!(error instanceof AdminHttpError))
-    return new Error("Không thể kết nối máy chủ. Mã tra cứu: NETWORK_ERROR");
-  const message = error.status >= 500 ? "Dịch vụ tạm thời không khả dụng." : error.message;
-  const code =
-    typeof error.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code)
-      ? error.code
-      : `HTTP_${error.status}`;
-  return new Error(`${message} Mã tra cứu: ${code}`);
-}
 
 export function CustomerList() {
   const { scope, restore, getCustomers } = useCustomerApi();
@@ -90,7 +77,7 @@ function List({
   const result = useQuery({
     queryKey: [...keys, "list", filter],
     queryFn: ({ signal }) => getCustomers(filter, signal),
-    enabled: (query) => !pending && allowRefresh(query),
+    enabled: (query) => !pending && allowRefresh(query.state.error),
     networkMode: "offlineFirst",
     retry: false,
     gcTime: 0,
@@ -275,11 +262,20 @@ function List({
 
 function CustomerRow({ customer: c, onFocus }: { customer: Summary; onFocus: () => void }) {
   const [label, tone] = states[c.state];
+  const router = useRouter({ warn: false });
+  const link = (text: string) =>
+    router ? (
+      <Link to="/admin/erp/customers/$id" params={{ id: c.id }} onClick={onFocus}>
+        {text}
+      </Link>
+    ) : (
+      text
+    );
   return (
     <tr tabIndex={0} onFocus={onFocus} data-id={c.id}>
-      <th scope="row">{c.code}</th>
+      <th scope="row">{link(c.code)}</th>
       <td>
-        <strong>{c.name}</strong>
+        <strong>{link(c.name)}</strong>
         <small>{c.source === "erp_native" ? "ERP tạo mới" : "Excel đã nhập"}</small>
       </td>
       <td>{c.phone || "—"}</td>

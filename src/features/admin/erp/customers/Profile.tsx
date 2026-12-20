@@ -1,0 +1,445 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Route } from "@/routes/admin.erp.customers.$id.index";
+import { AdminHttpError } from "@/lib/admin-http";
+import { customers } from "@/platform/site";
+import { customerKinds } from "../../customers/fields";
+import { isCustomerId } from "../../shell/navigation";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  PageTitle,
+  Skeleton,
+} from "../../shared/ui/primitives";
+import {
+  allowRefresh,
+  customerKeys,
+  lookupError,
+  states,
+  useCustomerApi,
+  type Detail,
+  type Page,
+  type Range,
+  type Tab,
+} from "./api";
+import "../workspace.css";
+
+const labels = { info: "Thông tin", prices: "Giá riêng", orders: "Phiếu bán", history: "Thay đổi" };
+const related: Tab[] = ["prices", "orders", "history"];
+const missing = "Chưa cung cấp";
+const fields = {
+  name: "Tên khách",
+  kind: "Loại khách",
+  representative: "Người đại diện",
+  phone: "Điện thoại",
+  email: "Email",
+  address: "Địa chỉ",
+  notes: "Ghi chú",
+  code: "Mã",
+  source: "Nguồn",
+  vat: "VAT",
+  state: "Trạng thái",
+  updatedAt: "Cập nhật lần cuối",
+  revision: "Phiên bản",
+};
+const actions = {
+  create: "Tạo mới",
+  update: "Cập nhật",
+  activate: "Mở lại",
+  deactivate: "Ngừng",
+  delete: "Xóa",
+  restore: "Khôi phục",
+};
+const formatDate = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+function date(value: string) {
+  const time = new Date(value.includes(" ") ? value.replace(" ", "T") + "Z" : value);
+  return Number.isNaN(+time) ? missing : formatDate.format(time);
+}
+function display(field: string, value: unknown) {
+  if (value == null || value === "") return missing;
+  if (field === "kind") return customerKinds.find((k) => k.value === value)?.label ?? missing;
+  if (field === "state" && (value === "active" || value === "inactive" || value === "deleted"))
+    return states[value][0];
+  if (field === "source") return value === "excel_import" ? "Excel đã nhập" : "ERP tạo mới";
+  if (field === "updatedAt") return date(String(value));
+  if (typeof value === "boolean") return value ? (field === "vat" ? "8%" : "Có") : "Không";
+  return String(value);
+}
+function Information({ customer: c }: { customer: Detail }) {
+  function row(key: keyof typeof fields) {
+    return (
+      <div key={key}>
+        <dt>
+          {fields[key]} {c.lockedFields.includes(key) && <small>Đã khóa</small>}
+        </dt>
+        <dd>
+          {display(key, c[key])}
+          {key === "kind" && c.source === "excel_import" && (
+            <small>Loại mặc định khi nhập, chưa xác minh</small>
+          )}
+        </dd>
+      </div>
+    );
+  }
+  return (
+    <div className="erp-profile-grid">
+      <div className="erp-panel">
+        <Card>
+          <h2>Nhận diện</h2>
+          <dl>
+            {row("name")}
+            {row("kind")}
+            {row("representative")}
+          </dl>
+        </Card>
+        <Card>
+          <h2>Liên hệ</h2>
+          <dl>
+            {row("phone")}
+            {row("email")}
+            {row("address")}
+            {row("notes")}
+            {customers.extraFields.map((f) => (
+              <div key={f.key}>
+                <dt>{f.label}</dt>
+                <dd>{display("extra", c.extra?.[f.key])}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      </div>
+      <Card>
+        <h2>Hồ sơ</h2>
+        <dl>
+          {row("code")}
+          {row("source")}
+          {row("vat")}
+          {row("updatedAt")}
+          {row("revision")}
+        </dl>
+      </Card>
+    </div>
+  );
+}
+const readOptions = { networkMode: "offlineFirst", retry: false, gcTime: 0 } as const;
+type Api = ReturnType<typeof useCustomerApi>;
+function failure(error: Error) {
+  if (error instanceof AdminHttpError) {
+    if (error.status === 401) return new Error("Đăng nhập lại");
+    if (error.status === 403) return new Error("Không có quyền");
+    if (error.status === 404) return new Error("Không tìm thấy khách");
+  }
+  return lookupError(error);
+}
+
+export function CustomerProfile() {
+  const api = useCustomerApi();
+  const { id } = Route.useParams();
+  if (!api.scope) return null;
+  return (
+    <section className="erp-panel erp-profile">
+      <Link className="a-btn a-btn-outline a-btn-md" to="/admin/erp/customers">
+        Quay lại
+      </Link>
+      {isCustomerId(id) ? (
+        <GuardedProfile key={api.scope + id} id={id} api={api} scope={api.scope} />
+      ) : (
+        <ErrorState error={new Error("Không tìm thấy khách")} />
+      )}
+    </section>
+  );
+}
+
+type ProfileProps = { id: string; scope: string; api: Api };
+type DenialHandler = { onDenied: (error: Error) => void };
+
+function GuardedProfile(props: ProfileProps) {
+  const [denial, setDenial] = useState<Error>();
+  const client = useQueryClient();
+  const { scope, id } = props;
+  useLayoutEffect(() => {
+    // Refetch errors otherwise retain the last successful data.
+    if (denial) client.removeQueries({ queryKey: customerKeys(scope, id) });
+  }, [client, denial, scope, id]);
+  return denial ? (
+    <ErrorState error={failure(denial)} />
+  ) : (
+    <Profile {...props} onDenied={setDenial} />
+  );
+}
+
+function useDenial(error: Error | null, onDenied: DenialHandler["onDenied"]) {
+  useLayoutEffect(() => {
+    if (error && !allowRefresh(error)) onDenied(error);
+  }, [onDenied, error]);
+}
+
+function Profile({ id, scope, api, onDenied }: ProfileProps & DenialHandler) {
+  const keys = customerKeys(scope, id);
+  const result = useQuery({
+    ...readOptions,
+    queryKey: keys,
+    queryFn: ({ signal }) => api.detail(id, signal),
+    enabled: (q) => allowRefresh(q.state.error),
+  });
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const tabs: ("info" | Tab)[] = ["info", ...related.filter((t) => api.access[t])];
+  const current = search.tab && tabs.includes(search.tab) ? search.tab : "info";
+  const { error } = result;
+  useDenial(error, onDenied);
+  if (error)
+    return (
+      <ErrorState
+        error={failure(error)}
+        onRetry={allowRefresh(error) ? () => void result.refetch() : undefined}
+      />
+    );
+  if (!result.data) return <Skeleton />;
+  const c = result.data;
+  if (c.id.toLowerCase() !== id.toLowerCase() || (c.state === "deleted" && !api.restore))
+    return <ErrorState error={new Error("Không tìm thấy khách")} />;
+  function select(tab: Tab | "info") {
+    void navigate({ search: tab === "info" ? {} : { tab }, replace: true, resetScroll: false });
+  }
+  const [state, tone] = states[c.state];
+  return (
+    <>
+      <PageTitle
+        title={c.name}
+        description={c.code + " · " + display("source", c.source)}
+        actions={<Badge tone={tone}>{state}</Badge>}
+      />
+      <div role="tablist" aria-label="Hồ sơ khách hàng" className="erp-tools">
+        {tabs.map((t, i) => (
+          <Button
+            key={t}
+            id={"tab-" + t}
+            role="tab"
+            aria-selected={current === t}
+            tabIndex={current === t ? 0 : -1}
+            aria-controls={"panel-" + t}
+            variant={current === t ? "primary" : "outline"}
+            onClick={() => select(t)}
+            onKeyDown={(e) => {
+              const next =
+                e.key === "ArrowRight"
+                  ? i + 1
+                  : e.key === "ArrowLeft"
+                    ? i - 1
+                    : e.key === "Home"
+                      ? 0
+                      : e.key === "End"
+                        ? tabs.length - 1
+                        : null;
+              if (next === null) return;
+              e.preventDefault();
+              const target = tabs[(next + tabs.length) % tabs.length];
+              document.getElementById("tab-" + target)?.focus();
+              select(target);
+            }}
+          >
+            {labels[t]}
+          </Button>
+        ))}
+      </div>
+      {tabs.map((t) => (
+        <div
+          key={t}
+          role="tabpanel"
+          id={"panel-" + t}
+          aria-labelledby={"tab-" + t}
+          hidden={current !== t}
+          tabIndex={0}
+        >
+          {current === t &&
+            (t === "info" ? (
+              <Information customer={c} />
+            ) : (
+              <Related
+                key={c.revision}
+                customer={c}
+                tab={t}
+                api={api}
+                scope={scope}
+                onDenied={onDenied}
+              />
+            ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function month() {
+  const now = new Date(Date.now() + 7 * 3600000);
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
+  return { from: now.toISOString().slice(0, 7) + "-01", to: end.toISOString().slice(0, 10) };
+}
+function Related({
+  customer,
+  tab,
+  api,
+  scope,
+  onDenied,
+}: {
+  customer: Detail;
+  tab: Tab;
+  api: Api;
+  scope: string;
+} & DenialHandler) {
+  const [range, setRange] = useState<Range | undefined>(() =>
+    tab === "orders" ? month() : undefined,
+  );
+  const [draft, setDraft] = useState(range);
+  const start = useRef<HTMLInputElement>(null);
+  const [pages, setPages] = useState<string[]>([]);
+  const cursor = pages.at(-1) ?? null;
+  const result = useQuery<Page>({
+    ...readOptions,
+    enabled: (q) => allowRefresh(q.state.error),
+    queryKey: [...customerKeys(scope, customer.id), customer.revision, tab, range, cursor],
+    queryFn: ({ signal }) => api.tab(customer.id, tab, cursor, range, signal),
+  });
+  useDenial(result.error, onDenied);
+  const next = result.data?.nextCursor;
+  return (
+    <Card>
+      {draft && (
+        <form
+          className="erp-tools"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setRange(draft);
+            setPages([]);
+          }}
+        >
+          <label>
+            Từ ngày
+            <input
+              ref={start}
+              required
+              type="date"
+              min="1000-01-02"
+              max={draft.to}
+              value={draft.from}
+              onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+            />
+          </label>
+          <label>
+            Đến ngày
+            <input
+              required
+              type="date"
+              min={draft.from}
+              max="9999-12-30"
+              value={draft.to}
+              onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+            />
+          </label>
+          <Button type="submit">Áp dụng</Button>
+        </form>
+      )}
+      {tab === "prices" && customer.state !== "active" && (
+        <p>Giá đã lưu, không áp dụng cho phiếu mới.</p>
+      )}
+      {result.isPending ? (
+        <Skeleton />
+      ) : result.error ? (
+        <ErrorState error={failure(result.error)} onRetry={() => void result.refetch()} />
+      ) : result.data.items.length ? (
+        <Records page={result.data} />
+      ) : (
+        <EmptyState
+          title={
+            tab === "orders"
+              ? "Không có phiếu bán trong kỳ"
+              : tab === "prices"
+                ? "Dùng giá mặc định của sản phẩm"
+                : "Chưa có lịch sử được lưu"
+          }
+          description=""
+          action={
+            tab === "orders" ? (
+              <Button onClick={() => start.current?.focus()}>Đổi kỳ</Button>
+            ) : undefined
+          }
+        />
+      )}
+      <div className="erp-tools">
+        <Button disabled={!pages.length} onClick={() => setPages(pages.slice(0, -1))}>
+          Trước
+        </Button>
+        Trang {pages.length + 1}
+        <Button
+          disabled={!next || !result.isSuccess}
+          onClick={() => next && setPages([...pages, next])}
+        >
+          Tiếp theo
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function money(value: string) {
+  const [whole, part] = value.split(".");
+  const fraction = part?.replace(/0+$/, "");
+  return BigInt(whole).toLocaleString("vi-VN") + (fraction ? "," + fraction : "") + " ₫";
+}
+function Records({ page }: { page: Page }) {
+  return (
+    <ul className="erp-records">
+      {page.items.map((item, index) => {
+        if ("changes" in item)
+          return (
+            <li key={index}>
+              <strong>{actions[item.action]}</strong> · {date(item.createdAt)} ·{" "}
+              {item.actor || missing}
+              <p>Lý do: {item.reason || missing}</p>
+              {item.changes.map(
+                ({ field, before, after }) =>
+                  Object.hasOwn(fields, field) && (
+                    <div key={field}>
+                      {fields[field]}: {display(field, before)} → {display(field, after)}
+                    </div>
+                  ),
+              )}
+            </li>
+          );
+        if ("occurredAt" in item)
+          return (
+            <li key={item.code}>
+              <strong>{item.code}</strong> · {date(item.occurredAt)}
+              <div className="erp-tools">
+                <Badge>{["Nháp", "Đã xác nhận", "Đã hủy"][item.status]}</Badge>
+                <Badge>{item.visible ? "Hiện" : "Ẩn"}</Badge>
+                <strong>{money(item.grandTotal)}</strong>
+              </div>
+            </li>
+          );
+        return (
+          <li key={item.code ?? index}>
+            <strong>{item.name}</strong> · SKU {item.code || item.barcode || missing} ·{" "}
+            {item.unit || missing}
+            <div>
+              {item.price ? "Giá riêng: " + money(item.price) : "Dùng giá mặc định của sản phẩm"} ·
+              Mặc định: {money(item.defaultPrice)}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

@@ -107,7 +107,14 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
   expect(can(erpOnly, "imports", "commit", undefined, disabled)).toBe(false);
   expect(moduleForAdminPath("/admin/erp/sales")).toBe("erp");
   expect(canAccessAdminPath(erpOnly, "/admin/erp")).toBe(false);
-  expect(Object.keys(import.meta.glob("../../src/routes/admin*erp*.tsx"))).toHaveLength(4);
+  expect(Object.keys(import.meta.glob("../../src/routes/admin*erp*.tsx")).sort()).toEqual([
+    "../../src/routes/admin.erp.customers.$id.index.tsx",
+    "../../src/routes/admin.erp.customers.$id.tsx",
+    "../../src/routes/admin.erp.customers.index.tsx",
+    "../../src/routes/admin.erp.customers.tsx",
+    "../../src/routes/admin.erp.items.tsx",
+    "../../src/routes/admin.erp.prices.tsx",
+  ]);
 });
 
 test("sidebar routes only to granted workspace pages, including after revocation", () => {

@@ -179,3 +179,84 @@
     padding: 0;
   }
 }
+
+.erp-customers .erp-scroll a,
+.erp-profile :is(.a-btn, input) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.erp-customers .erp-scroll a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  max-width: 100%;
+}
+.erp-customers .erp-scroll a:focus-visible,
+.erp-profile :focus-visible {
+  outline: 2px solid var(--a-text);
+  outline-offset: 2px;
+}
+.erp-profile {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.erp-profile > a {
+  justify-self: start;
+}
+.erp-profile-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+}
+.erp-profile .a-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.erp-profile h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.erp-profile dl > div,
+.erp-records li {
+  padding-block: 12px;
+  border-top: 1px solid var(--a-border);
+}
+.erp-profile dl > div {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 12px;
+}
+.erp-profile dd {
+  white-space: pre-wrap;
+}
+.erp-profile :is(dt, small, p) {
+  color: var(--a-text);
+}
+.erp-profile dt,
+.erp-profile label {
+  font-weight: 500;
+}
+.erp-profile input {
+  display: block;
+}
+.erp-profile form {
+  align-items: end;
+}
+.erp-records li > div {
+  margin-top: 6px;
+}
+@media (max-width: 959px) {
+  .erp-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .erp-profile dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
