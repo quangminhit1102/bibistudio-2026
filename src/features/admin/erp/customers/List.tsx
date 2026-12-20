@@ -90,11 +90,9 @@ function List({
   const result = useQuery({
     queryKey: [...keys, "list", filter],
     queryFn: ({ signal }) => getCustomers(filter, signal),
-    enabled: !pending,
+    enabled: (query) => !pending && allowRefresh(query),
     networkMode: "offlineFirst",
     retry: false,
-    refetchOnWindowFocus: allowRefresh,
-    refetchOnReconnect: allowRefresh,
     gcTime: 0,
   });
   function change(next: Filter) {

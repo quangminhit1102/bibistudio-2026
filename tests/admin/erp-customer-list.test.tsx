@@ -276,6 +276,24 @@ test("pending deleted results cannot cross a restore revocation", async () => {
   expect(JSON.stringify(query.getQueriesData({}))).not.toContain("Khách cũ");
 });
 
+test.each([401, 403, 404])(
+  "reversing a draft does not retry %i but a new filter can fetch",
+  async (status) => {
+    const { request, last } = setup();
+    request.mockRejectedValueOnce(new AdminHttpError(status, "DENIED", "Không có quyền"));
+    await screen.findByRole("alert");
+    const search = screen.getByLabelText("Từ khóa");
+    fireEvent.change(search, { target: { value: "a" } });
+    fireEvent.change(search, { target: { value: "" } });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("DENIED");
+    fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+    await screen.findByText(customer.name);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(last().searchParams.get("source")).toBe("erp_native");
+  },
+);
+
 test.each(["focus", "reconnect"])(
   "%s does not retry 403 but resumes after manual recovery",
   async (trigger) => {
@@ -293,6 +311,9 @@ test.each(["focus", "reconnect"])(
       });
     try {
       await screen.findByRole("alert");
+      const search = screen.getByLabelText("Từ khóa");
+      fireEvent.change(search, { target: { value: "a" } });
+      fireEvent.change(search, { target: { value: "" } });
       await refresh();
       expect(request).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByText("Thử lại"));
