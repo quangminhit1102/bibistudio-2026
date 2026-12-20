@@ -241,6 +241,11 @@ function Profile({
   }, [navigate, result.isSuccess, search.tab, revoked]);
   const { error } = result;
   useDenial(error, onDenied);
+  const { close } = actionsMenu;
+  useLayoutEffect(() => {
+    // The error view unmounts the dialog. Let the cached command own recovery on remount.
+    if (error && api.pending) close();
+  }, [error, api.pending, close]);
   if (error)
     return (
       <ErrorState

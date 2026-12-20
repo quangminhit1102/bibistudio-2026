@@ -798,3 +798,78 @@ test("missing A during a slow list load cannot restore its stale row", async () 
   await screen.findByText("Chưa có khách hàng");
   expect(writes()).toHaveLength(2);
 });
+
+test.each(["profile", "list", "in-flight", "late success"])(
+  "older GET failure cannot mask or replay lifecycle recovery: %s",
+  async (scenario) => {
+    const fromList = scenario === "list";
+    const inFlight = scenario === "in-flight" || scenario === "late success";
+    const { request, router, controls, customer, writes } = setup(
+      "active",
+      ["deactivate"],
+      fromList,
+    );
+    await screen.findByRole("button", { name: "Thao tác 001" });
+    let failRead!: (error: Error) => void;
+    request.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          failRead = reject;
+        }),
+    );
+    act(() => {
+      void router.options.context.queryClient.invalidateQueries({
+        queryKey: ["bibi-admin", "erp", "customers"],
+      });
+    });
+    await open("Ngừng sử dụng");
+    const confirm = await review();
+    let rejectWrite!: (error: Error) => void;
+    let finishWrite!: (result: unknown) => void;
+    if (inFlight)
+      request.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            finishWrite = resolve;
+            rejectWrite = reject;
+          }),
+      );
+    else controls.errors = [new Error("lost")];
+    fireEvent.click(confirm);
+    if (!inFlight) {
+      await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+      await user().keyboard("{Escape}");
+    }
+    await act(async () => failRead(new AdminHttpError(503, "OLD_READ", "Slow read")));
+    const readError = await screen.findByText(/OLD_READ/);
+    fireEvent.click(
+      within(readError.closest<HTMLElement>('[role="alert"]')!).getByRole("button", {
+        name: "Thử lại",
+      }),
+    );
+    await screen.findByRole("button", { name: "Thao tác 001" });
+    expect(writes()).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    if (inFlight) {
+      expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+      if (scenario === "late success") {
+        customer.state = "inactive";
+        await act(async () =>
+          finishWrite({ id, code: customer.code, state: customer.state, revision: 5 }),
+        );
+        await screen.findByText("Đã ngừng");
+        expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(writes()).toHaveLength(1);
+        return;
+      }
+      await act(async () => rejectWrite(new Error("lost")));
+    }
+    await screen.findByText("Ngừng sử dụng · 001");
+    expect(writes()).toHaveLength(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+    await screen.findByText("Đã ngừng sử dụng 001.");
+    expect(writes()).toEqual([writes()[0], writes()[0]]);
+    expect(request.mock.calls.filter(([path]) => path === preview)).toHaveLength(2);
+  },
+);
