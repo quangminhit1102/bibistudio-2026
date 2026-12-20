@@ -1,13 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { AdminHttpError } from "@/lib/admin-http";
-import {
-  ActionMenu,
-  Button,
-  ConfirmDialog,
-  ErrorState,
-  Field,
-  useNotice,
-} from "../../shared/ui/primitives";
+import { ActionMenu, Button, ConfirmDialog, ErrorState, Field } from "../../shared/ui/primitives";
 import {
   allowRefresh,
   type LifecycleOption,
@@ -49,15 +42,6 @@ function questions(code: string) {
     restore: `Khôi phục ${code}? Khách vẫn ngừng hoạt động cho đến khi mở lại.`,
   };
 }
-function success(code: string) {
-  return {
-    deactivate: `Đã ngừng sử dụng ${code}.`,
-    activate: `Đã mở lại ${code}.`,
-    delete: `Đã xóa ${code}.`,
-    restore: `Đã khôi phục ${code} ở trạng thái ngừng.`,
-  };
-}
-
 type Controls = ReturnType<typeof useCustomerActions>;
 function intentFor(
   customer: LifecycleOption["customer"],
@@ -169,14 +153,15 @@ export function CustomerConfirmation({
   begin,
   settle,
   recovery,
+  rejected,
 }: NonNullable<Controls["dialog"]>) {
   const { customer, action, blocked } = option;
   const back = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const notify = useNotice();
+
   const [reason, setReason] = useState("");
   const [invalid, setInvalid] = useState<string>();
-  const [step, setStep] = useState<Step>(
+  const [draftStep, setStep] = useState<Step>(
     recovery
       ? {
           kind: "uncertain",
@@ -187,6 +172,9 @@ export function CustomerConfirmation({
         ? { kind: "stop", error: new Error(blocked) }
         : { kind: "reason" },
   );
+  const step: Step = rejected
+    ? { kind: "stop", error: failure(rejected), stale: rejected.code === "CUSTOMER_REVISION" }
+    : draftStep;
   const inline = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(!!recovery);
   const [submitting, setBusy] = useState(false);
@@ -201,9 +189,9 @@ export function CustomerConfirmation({
   }, []);
   useLayoutEffect(() => {
     if (busy) return;
-    if (collapsed) inline.current?.querySelector("button")?.focus();
+    if (collapsed && !rejected) inline.current?.querySelector("button")?.focus();
     else back.current?.focus();
-  }, [step, busy, collapsed]);
+  }, [draftStep, rejected, busy, collapsed]);
   async function submit() {
     if (running.current || step.kind === "stop") return;
     const command = step.kind === "reason" ? undefined : step.command;
@@ -253,10 +241,10 @@ export function CustomerConfirmation({
         result.revision !== customer.revision + 1
       )
         throw new Error();
-      if (settle(command, mounted.current) === "saved") notify(success(result.code)[action]);
+      settle(command);
     } catch (e) {
       const error = e instanceof Error ? e : new Error();
-      const outcome = command && settle(command, mounted.current, error, step.kind === "uncertain");
+      const outcome = command && settle(command, error, step.kind === "uncertain");
       if (!mounted.current || (command && !outcome)) return;
       if (!allowRefresh(error)) return onDenied(error, customer.id);
       if (command && outcome === "uncertain") {
@@ -268,7 +256,7 @@ export function CustomerConfirmation({
       } else {
         setCollapsed(false);
         const stale = error instanceof AdminHttpError && error.code === "CUSTOMER_REVISION";
-        setStep({ kind: command || stale ? "stop" : "reason", error: failure(error), stale });
+        setStep({ kind: stale ? "stop" : "reason", error: failure(error), stale });
       }
     } finally {
       running.current = false;

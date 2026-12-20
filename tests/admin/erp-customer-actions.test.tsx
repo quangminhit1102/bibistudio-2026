@@ -25,7 +25,12 @@ const target = {
   delete: "deleted",
 } as const;
 
-function setup(state: Detail["state"], permissions = Object.keys(target), fromList = false) {
+function setup(
+  state: Detail["state"],
+  permissions = Object.keys(target),
+  fromList = false,
+  basepath = "",
+) {
   const customer: Detail = {
     id,
     state,
@@ -111,8 +116,11 @@ function setup(state: Detail["state"], permissions = Object.keys(target), fromLi
     return { id, code: customer.code, state: customer.state, revision: ++customer.revision };
   });
   const router = getRouter({
-    history: createMemoryHistory({ initialEntries: [fromList ? list : list + "/" + id] }),
+    history: createMemoryHistory({
+      initialEntries: [basepath + (fromList ? list : list + "/" + id)],
+    }),
   });
+  if (basepath) router.update({ basepath });
   let admin!: ReturnType<typeof useAdmin>;
   function Session() {
     admin = useAdmin();
@@ -955,3 +963,122 @@ test.each(["route", "session"])("late delete cannot redirect another %s", async 
   expect(screen.queryByText("Đã xóa 001.")).toBeNull();
   expect(writes()).toHaveLength(1);
 });
+
+test.each([true, false])(
+  "router basepath preserves lifecycle outcomes (list=%s)",
+  async (fromList) => {
+    const { router, writes } = setup(
+      fromList ? "active" : "inactive",
+      Object.keys(target),
+      fromList,
+      "/~vhplasti",
+    );
+    await open(fromList ? "Ngừng sử dụng" : "Xóa");
+    fireEvent.click(await review());
+    await waitFor(() => expect(router.history.location.pathname).toBe("/~vhplasti" + list));
+    expect(
+      await screen.findAllByText(fromList ? "Đã ngừng sử dụng 001." : "Đã xóa 001."),
+    ).toHaveLength(1);
+    expect(writes()).toHaveLength(1);
+  },
+);
+
+test.each(["success", "conflict", "denied", "pending"])(
+  "tab denial resets reads without losing or exposing outcome: %s",
+  async (outcome) => {
+    const { request, customer, router, writes } = setup("inactive", ["delete", "history"]);
+    const tab = await screen.findByRole("tab", { name: "Thay đổi" });
+    const history = Promise.withResolvers<never>();
+    request.mockReturnValueOnce(history.promise);
+    fireEvent.click(tab);
+    await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail + "/history"));
+    await open("Xóa");
+    const confirm = await review();
+    const write = Promise.withResolvers<unknown>();
+    request.mockReturnValueOnce(write.promise);
+    fireEvent.click(confirm);
+    const recheck = Promise.withResolvers<Detail>();
+    request.mockReturnValueOnce(recheck.promise);
+    await act(async () => history.reject(new AdminHttpError(403, "DENIED", "Không có quyền")));
+    await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail));
+    const succeed = () => write.resolve({ id, code: customer.code, state: "deleted", revision: 5 });
+    if (outcome === "pending" || outcome === "denied") {
+      await act(async () => succeed());
+      expect(screen.queryByText("Đã xóa 001.")).toBeNull();
+      expect(router.state.location.pathname).toBe(list + "/" + id);
+    }
+    if (outcome === "denied") {
+      await act(async () => recheck.reject(new AdminHttpError(403, "DENIED", "Không có quyền")));
+      await screen.findByText("Không có quyền");
+      expect(screen.queryByText("Đã xóa 001.")).toBeNull();
+      expect(screen.queryByText(/001/)).toBeNull();
+      return;
+    }
+    await act(async () => recheck.resolve({ ...customer }));
+    if (outcome !== "pending") await screen.findByRole("button", { name: "Thao tác 001" });
+    if (outcome === "conflict") {
+      await act(async () => write.reject(new AdminHttpError(409, "CUSTOMER_DRAFT", draft)));
+      expect(await screen.findAllByText(/CUSTOMER_DRAFT/)).toHaveLength(1);
+      expect(router.state.location.pathname).toBe(list + "/" + id);
+    } else {
+      if (outcome === "success") await act(async () => succeed());
+      await waitFor(() => expect(router.state.location.pathname).toBe(list));
+      expect(await screen.findAllByText("Đã xóa 001.")).toHaveLength(1);
+    }
+    expect(writes()).toHaveLength(1);
+  },
+);
+test.each([
+  [false, false],
+  [false, true],
+  [true, false],
+  [true, true],
+])("draft conflict survives read reset (list=%s retryFirst=%s)", async (fromList, retryFirst) => {
+  const { rejectWrite, retryRead, writes } = await failedRefetch(
+    "active",
+    "Ngừng sử dụng",
+    fromList,
+  );
+  if (retryFirst) await retryRead();
+  await act(async () => rejectWrite(new AdminHttpError(409, "CUSTOMER_DRAFT", draft)));
+  if (!retryFirst && !fromList) await retryRead();
+  const errors = await screen.findAllByText(/CUSTOMER_DRAFT/);
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toHaveTextContent(draft);
+  expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
+  expect(writes()).toHaveLength(1);
+});
+
+test.each(["success", "conflict"])(
+  "immediate basepath navigation suppresses stale %s",
+  async (outcome) => {
+    const { router, writes, request, customer } = setup(
+      "inactive",
+      ["delete"],
+      false,
+      "/~vhplasti",
+    );
+    await open("Xóa");
+    const confirm = await review();
+    const write = Promise.withResolvers<unknown>();
+    request.mockReturnValueOnce(write.promise);
+    fireEvent.click(confirm);
+    const original = request.getMockImplementation()!;
+    request.mockImplementation((path, options) =>
+      path === base + "/" + otherId
+        ? Promise.resolve({ ...customer, id: otherId, code: "002" })
+        : original(path, options),
+    );
+    await act(async () => {
+      router.history.push("/~vhplasti" + list + "/" + otherId);
+      if (outcome === "success")
+        write.resolve({ id, code: customer.code, state: "deleted", revision: 5 });
+      else write.reject(new AdminHttpError(409, "CUSTOMER_DRAFT", draft));
+    });
+    await screen.findByRole("button", { name: "Thao tác 002" });
+    expect(router.history.location.pathname).toBe("/~vhplasti" + list + "/" + otherId);
+    expect(screen.queryByText("Đã xóa 001.")).toBeNull();
+    expect(screen.queryByText(/CUSTOMER_DRAFT/)).toBeNull();
+    expect(writes()).toHaveLength(1);
+  },
+);

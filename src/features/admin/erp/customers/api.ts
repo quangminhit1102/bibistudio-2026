@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } 
 import { skipToken, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { can } from "../../accounts/permissions";
+import { useNotice } from "../../shared/ui/primitives";
 import { useAdmin } from "../../services/context";
 
 export type Summary = {
@@ -351,6 +352,7 @@ type Selection = {
   option: LifecycleOption;
   trigger: React.RefObject<HTMLButtonElement | null>;
   recovery?: Command<LifecycleIntent>;
+  rejected?: AdminHttpError;
 };
 
 // The ERP shell can revoke access while no customer route is mounted.
@@ -366,13 +368,24 @@ function retainRecovery(client: QueryClient, key: string[], availability: readon
   });
 }
 
+function success(code: string) {
+  return {
+    deactivate: `Đã ngừng sử dụng ${code}.`,
+    activate: `Đã mở lại ${code}.`,
+    delete: `Đã xóa ${code}.`,
+    restore: `Đã khôi phục ${code} ở trạng thái ngừng.`,
+  };
+}
+
 export function useCustomerActions({
+  rechecking = false,
   api,
   onSaved,
   refresh,
   id,
 }: {
   api: ReturnType<typeof useCustomerApi>;
+  rechecking?: boolean;
   onSaved: (action: LifecycleIntent["action"]) => void;
   refresh: () => void;
   id?: string;
@@ -381,14 +394,28 @@ export function useCustomerActions({
   const key = [...customerKeys(api.scope!), "lifecycle"];
   const router = useRouter({ warn: false });
   const pathname = router?.state.location.pathname;
-  // The page owns successful writes even when a read error unmounts its dialog.
-  const owner = useRef<typeof onSaved | null>(null);
+  const notify = useNotice();
+  const mounted = useRef(false);
+  const [saved, setSaved] = useState<{
+    action: LifecycleIntent["action"];
+    code: string;
+    pathname?: string;
+  }>();
   useLayoutEffect(() => {
-    owner.current = onSaved;
+    mounted.current = true;
     return () => {
-      owner.current = null;
+      mounted.current = false;
     };
-  }, [onSaved]);
+  }, []);
+  // A tab denial remounts the read view. Wait for access before announcing the write.
+  useLayoutEffect(() => {
+    if (!saved || rechecking) return;
+    setSaved(undefined);
+    if (router?.parseLocation(router.history.location).pathname !== saved.pathname) return;
+    const { action } = saved;
+    notify(success(saved.code)[action]);
+    onSaved(action);
+  }, [saved, rechecking, router, notify, onSaved]);
   const { pending } = api;
   const [selected, setSelected] = useState<Selection>();
   function recovery(): Selection | undefined {
@@ -416,12 +443,7 @@ export function useCustomerActions({
     client.setQueryData<Recovery>(key, { command, code, busy: true });
     return true;
   }
-  function settle(
-    command: Command<LifecycleIntent>,
-    mounted: boolean,
-    error?: Error,
-    retry = false,
-  ) {
+  function settle(command: Command<LifecycleIntent>, error?: Error, retry = false) {
     const live = client.getQueryData<Recovery>(key);
     if (!live || live.command.key !== command.key || !live.busy) return;
     const queryKey = customerKeys(api.scope!);
@@ -442,20 +464,22 @@ export function useCustomerActions({
         predicate,
         refetchType: "none",
       });
-    if (!error && owner.current && router?.history.location.pathname === pathname) {
-      close();
-      owner.current(command.intent.action);
-      return "saved";
+    if (mounted.current && router?.parseLocation(router.history.location).pathname === pathname) {
+      if (error instanceof AdminHttpError && current) {
+        setSelected({ ...current, recovery: undefined, rejected: error });
+      } else if (!error) {
+        close();
+        setSaved({ action: command.intent.action, code: live.code, pathname });
+      }
+      return;
     }
-    if (!mounted || !error) {
-      void client.cancelQueries({ queryKey, predicate });
-      void client.invalidateQueries({ queryKey, predicate });
-    }
-    return "settled";
+    void client.cancelQueries({ queryKey, predicate });
+    void client.invalidateQueries({ queryKey, predicate });
   }
   return {
     close,
     active: !!current,
+    resetRead: useCallback(() => setSelected((value) => (value?.rejected ? value : undefined)), []),
     menu: {
       api,
       onDenied: api.denyAccess,

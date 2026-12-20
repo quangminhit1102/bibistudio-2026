@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Route } from "@/routes/admin.erp.customers.$id.index";
@@ -162,20 +162,65 @@ function GuardedProfile(props: ProfileProps) {
   const [revoked, setRevoked] = useState<Tab[]>([]);
   const [reset, setReset] = useState<Tab>();
   const client = useQueryClient();
-  const { scope, id } = props;
+  const { scope, id, api } = props;
+  const [rechecking, setRechecking] = useState(false);
+  const keys = customerKeys(scope, id);
+  const navigate = Route.useNavigate();
+  const [afterSave, setAfterSave] = useState(
+    () => client.getQueryData([...keys, "saved"]) === true,
+  );
+  useLayoutEffect(() => {
+    client.removeQueries({ queryKey: [...customerKeys(scope, id), "saved"] });
+  }, [client, scope, id]);
+  function refresh() {
+    void client.cancelQueries({ queryKey: keys, exact: true });
+    void client.refetchQueries({ queryKey: keys, exact: true, type: "active" });
+  }
+  const actionsMenu = useCustomerActions({
+    id,
+    api,
+    refresh,
+    rechecking: !!reset || rechecking,
+    onSaved: (action) => {
+      if (action === "delete") {
+        client.setQueryData([...customerKeys(scope), "listSaved"], true);
+        void navigate({ to: "/admin/erp/customers", replace: true });
+      } else {
+        setAfterSave(true);
+        refresh();
+      }
+    },
+  });
+  const onRead = useCallback(() => {
+    setAfterSave(false);
+    setRechecking(false);
+  }, []);
+  const { resetRead } = actionsMenu;
   useLayoutEffect(() => {
     if (reset) {
+      resetRead();
+      setRechecking(true);
       client.removeQueries({ queryKey: customerKeys(scope, id) });
       setRevoked((previous) => [...previous, reset]);
       setReset(undefined);
     }
-  }, [client, scope, id, reset]);
+  }, [client, scope, id, reset, resetRead]);
   function deny(error: Error, tab?: Tab) {
     if (tab && error instanceof AdminHttpError && error.status === 403) setReset(tab);
     else props.api.denyAccess(error, id);
   }
   if (reset) return <Skeleton />;
-  return <Profile key={revoked.length} {...props} revoked={revoked} onDenied={deny} />;
+  return (
+    <Profile
+      actionsMenu={actionsMenu}
+      afterSave={afterSave}
+      onRead={onRead}
+      key={revoked.length}
+      {...props}
+      revoked={revoked}
+      onDenied={deny}
+    />
+  );
 }
 
 function useDenial(error: Error | null, onDenied: DenialHandler["onDenied"], tab?: Tab) {
@@ -190,33 +235,17 @@ function Profile({
   api,
   onDenied,
   revoked,
-}: ProfileProps & DenialHandler & { revoked: Tab[] }) {
+  actionsMenu,
+  afterSave,
+  onRead,
+}: ProfileProps &
+  DenialHandler & {
+    revoked: Tab[];
+    actionsMenu: ReturnType<typeof useCustomerActions>;
+    afterSave: boolean;
+    onRead: () => void;
+  }) {
   const keys = customerKeys(scope, id);
-  const client = useQueryClient();
-  const [afterSave, setAfterSave] = useState(
-    () => client.getQueryData([...keys, "saved"]) === true,
-  );
-  useLayoutEffect(() => {
-    client.removeQueries({ queryKey: [...customerKeys(scope, id), "saved"] });
-  }, [client, scope, id]);
-  function refresh() {
-    void client.cancelQueries({ queryKey: keys, exact: true });
-    void result.refetch();
-  }
-  const actionsMenu = useCustomerActions({
-    id,
-    api,
-    refresh,
-    onSaved: (action) => {
-      if (action === "delete") {
-        client.setQueryData([...customerKeys(scope), "listSaved"], true);
-        void navigate({ to: "/admin/erp/customers", replace: true });
-      } else {
-        setAfterSave(true);
-        refresh();
-      }
-    },
-  });
   const result = useQuery({
     refetchOnReconnect: !actionsMenu.active,
     refetchOnWindowFocus: !actionsMenu.active,
@@ -225,9 +254,12 @@ function Profile({
     queryFn: ({ signal }) => api.detail(id, signal),
     enabled: (q) => allowRefresh(q.state.error),
   });
+  const valid =
+    result.data?.id.toLowerCase() === id.toLowerCase() &&
+    (result.data.state !== "deleted" || api.restore);
   useLayoutEffect(() => {
-    if (result.isSuccess && !result.isFetching) setAfterSave(false);
-  }, [result.isSuccess, result.isFetching, result.dataUpdatedAt]);
+    if (valid && result.isSuccess && !result.isFetching) onRead();
+  }, [valid, result.isSuccess, result.isFetching, result.dataUpdatedAt, onRead]);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const tabs: ("info" | Tab)[] = [
@@ -259,8 +291,7 @@ function Profile({
     );
   if (!result.data) return <Skeleton />;
   const c = result.data;
-  if (c.id.toLowerCase() !== id.toLowerCase() || (c.state === "deleted" && !api.restore))
-    return <ErrorState error={new Error("Không tìm thấy khách")} />;
+  if (!valid) return <ErrorState error={new Error("Không tìm thấy khách")} />;
   function select(tab: Tab | "info") {
     void navigate({ search: tab === "info" ? {} : { tab }, replace: true, resetScroll: false });
   }
