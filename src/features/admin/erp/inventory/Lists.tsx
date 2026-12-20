@@ -142,6 +142,7 @@ export function Documents({
                 {states[r.status]}
                 {r.nonPosting ? " · Không ghi kho" : ""}
                 <small>
+                  {r.actorIsLive ? "Tên hiện tại: " : ""}
                   {r.actor} · {r.reason}
                 </small>
                 {history && <small>{dateTime(r.posted)}</small>}
@@ -174,7 +175,12 @@ export function Inventory({
   set,
   ledger,
   adjust,
-}: Omit<ListProps, "open"> & { ledger: (s: Sku) => void; adjust: (s: Sku) => void }) {
+  readOnly,
+}: Omit<ListProps, "open"> & {
+  ledger: (s: Sku) => void;
+  readOnly?: boolean;
+  adjust: (s: Sku) => void;
+}) {
   const { can } = useInventory();
   return (
     <div className="stock-card">
@@ -205,7 +211,9 @@ export function Inventory({
               </div>
               <div className="erp-tools">
                 <Button onClick={() => ledger(s)}>Sổ kho</Button>
-                {s.active && can("adjust") && <Button onClick={() => adjust(s)}>Điều chỉnh</Button>}
+                {!readOnly && s.active && can("adjust") && (
+                  <Button onClick={() => adjust(s)}>Điều chỉnh</Button>
+                )}
               </div>
             </div>
           ))
@@ -219,6 +227,7 @@ function dateTime(v: string) {
 }
 export function Ledger({ sku, open }: { sku: Sku; open: ListProps["open"] }) {
   const [offset, set] = useState(0);
+  const history = useInventory().can("history");
   return (
     <div className="stock-card">
       <h2>{identity(sku)}</h2>
@@ -251,10 +260,15 @@ export function Ledger({ sku, open }: { sku: Sku; open: ListProps["open"] }) {
               {r.kind !== "sale" && (
                 <Button
                   onClick={() => {
-                    if (r.kind !== "sale") open({ kind: r.kind, id: r.documentId });
+                    if (r.kind !== "sale")
+                      open({
+                        kind: r.kind,
+                        id: r.documentId,
+                        ...(history ? { revision: r.revision } : {}),
+                      });
                   }}
                 >
-                  Xem phiếu
+                  {history ? "Xem lần " + r.revision : "Xem phiếu hiện tại"}
                 </Button>
               )}
             </div>
@@ -268,9 +282,11 @@ export function Detail({
   pin,
   open,
   start,
+  readOnly,
 }: {
   pin: Pin;
   open: ListProps["open"];
+  readOnly?: boolean;
   start: (s: Slip, action: "edit" | "confirm" | "void" | "reverse") => void;
 }) {
   const { can } = useInventory();
@@ -292,7 +308,8 @@ export function Detail({
           </b>
         </div>
         <p>
-          {day(d.day)} · {d.actor} · {d.reason}
+          {day(d.day)} · {d.actorIsLive ? "Tên hiện tại: " : ""}
+          {d.actor} · {d.reason}
         </p>
         {d.notes && <p>{d.notes}</p>}
         {d.imported && <p>Chứng từ Excel · Chỉ đối soát tồn cuối.</p>}
@@ -314,7 +331,7 @@ export function Detail({
             <Button onClick={() => open({ id: d.id, kind: d.kind })}>Về bản hiện tại</Button>
           ) : (
             <>
-              {receipt && d.status === "draft" && (
+              {!readOnly && receipt && d.status === "draft" && (
                 <>
                   {!d.imported && can("update_receipt") && (
                     <Button onClick={() => start(d, "edit")}>Sửa nháp</Button>
@@ -326,7 +343,7 @@ export function Detail({
                   )}
                 </>
               )}
-              {d.status !== "void" && can("void") && (receipt || can("adjust")) && (
+              {!readOnly && d.status !== "void" && can("void") && (receipt || can("adjust")) && (
                 <Button
                   variant="destructive"
                   onClick={() => start(d, receipt ? "void" : "reverse")}

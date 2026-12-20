@@ -78,7 +78,11 @@ test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledge
   await write(cancel, 403);
   await grant("void");
   assert.equal((await write(cancel, 409)).error.details.itemId, itemId);
-  const allowed = { ...cancel, allowNegative: true };
+  const allowed = {
+    ...cancel,
+    allowNegative: true,
+    expectedNegatives: [{ itemId, before: "0.5", after: "-20" }],
+  };
   await write(allowed, 403);
   await grant("override");
   await write(cancel, 409);
@@ -117,4 +121,76 @@ test("packaged R0 and disabled ERP reject reads and writes", async (t) => {
     await admin(stock, { status: 503 });
     await admin(receipts, { status: 503, body: cmd("create", { day, lines: [line] }) });
   }
+});
+test("locked review covers exactly the negative effects; actor-only lookup, imported identities and aliases", async (t) => {
+  const { f, admin, user, grant, itemId } = await setup(t);
+  await grant("view");
+  const other = "12345678-0000-0000-0000-000000000001";
+  await f.pool.query("UPDATE erp_stock_balances SET on_hand=0");
+  await f.pool.execute(
+    "INSERT INTO sales_items(public_id,name,name_search,default_price,active) VALUES(?,'B','b',1,1)",
+    [other],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_report_keys(public_id,raw_identity,sales_item_id) SELECT ?,CONCAT('native:',public_id),id FROM sales_items WHERE public_id=?",
+    [randomUUID(), itemId],
+  );
+  assert.deepEqual((await admin(stock + "?q=fixture-sku")).rows[0].aliases, ["fixture-sku"]);
+  assert.equal((await admin(stock + "?q=native")).rows.length, 0);
+  const write = (body, status = 200) => admin(receipts, { body, status });
+  const draft = await write(
+    cmd("create", { day, lines: [itemId, other].map((itemId) => ({ itemId, qty: "1" })) }),
+  );
+  const confirm = cmd("confirm", draft);
+  const posted = await write(confirm);
+  const url = receipts + "/" + posted.id;
+  const snapshot = await admin(url);
+  await f.pool.execute("UPDATE users SET display_name='Tên mới' WHERE username='admin'");
+  await f.pool.execute("UPDATE sales_items SET code='LIVE' WHERE public_id=?", [other]);
+  const renamed = await admin(url + "?revision=2");
+  assert.equal(renamed.actor, snapshot.actor);
+  assert.equal(renamed.actorIsLive, false);
+  assert.equal(renamed.lines[1].code, undefined);
+  assert.equal((await admin(url + "?revision=1")).actorIsLive, true);
+  const lookup = stock + "/operations/" + confirm.key;
+  assert.deepEqual(await admin(lookup), { kind: "receipt", ...posted });
+  await user(lookup, { status: 404 });
+  await admin(stock + "/operations/" + other, { status: 400 });
+  const reduce = (itemId) =>
+    admin(adjustments, { body: cmd("adjust", { day, itemId, delta: "-1" }) });
+  await reduce(itemId);
+  const a = { itemId, before: "0", after: "-1" };
+  const cancel = cmd("void", { ...posted, allowNegative: true, expectedNegatives: [a] });
+  await write({ ...cancel, expectedNegatives: undefined }, 400);
+  await write({ ...cancel, expectedNegatives: [a, a] }, 400);
+  await write({ ...cancel, expectedNegatives: [{ ...a, before: "-1", after: "-2" }] }, 409);
+  await write({ ...cancel, expectedNegatives: [a, { ...a, itemId: other }] }, 409);
+  await reduce(other);
+  assert.equal((await write(cancel, 409)).error.details.itemId, other);
+  assert.equal((await admin(receipts + "/" + posted.id)).status, "confirmed");
+  assert.equal(
+    (await admin(stock)).rows.every((r) => r.onHand === "0"),
+    true,
+  );
+  const accepted = { ...cancel, expectedNegatives: [a, { ...a, itemId: other }] };
+  const result = await write(accepted);
+  assert.deepEqual(await write(accepted), result);
+  await write(cancel, 409);
+  assert.equal(
+    (await admin(stock)).rows.every((r) => r.onHand === "-1"),
+    true,
+  );
+});
+
+test("non-RFC manifest receipt identities are readable and voidable, but are not retry keys", async (t) => {
+  const { admin, f, line } = await setup(t);
+  const id = "12345678-0000-0000-0000-000000000001";
+  const draft = await admin(receipts, { body: cmd("create", { day, lines: [line] }) });
+  await f.pool.execute("UPDATE stock_receipts SET public_id=? WHERE public_id=?", [id, draft.id]);
+  const path = receipts + "/" + id;
+  assert.equal((await admin(path)).id, id);
+  const body = cmd("void", { id, revision: 1 });
+  await admin(receipts, { body: { ...body, key: id }, status: 400 });
+  await admin(receipts, { body });
+  assert.equal((await admin(path)).status, "void");
 });

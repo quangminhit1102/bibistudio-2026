@@ -31,14 +31,14 @@ export async function inventory(c: PoolConnection, raw: unknown) {
  FROM sales_items s LEFT JOIN erp_stock_balances b ON b.generation_id=? AND b.sales_item_id=s.id
  WHERE ${active ? "s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL AND " : ""}
  (CONCAT_WS(' ',s.name,s.code,s.barcode) LIKE ? ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
- OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND k.raw_identity LIKE ? ESCAPE '='))
+ OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) AND k.raw_identity LIKE ? ESCAPE '='))
  ORDER BY s.barcode=? DESC,s.name_search,s.id LIMIT 26 OFFSET ?`,
     [scope.generation, like(q), like(normalizeSearchName(q)), like(q), q, start],
   );
   if (!rows.length) return page([]);
   const ids = rows.map((r) => r.sku);
   const [aliases] = await c.query<RowDataPacket[]>(
-    "SELECT sales_item_id,raw_identity FROM erp_report_keys WHERE sales_item_id IN (?) ORDER BY raw_identity",
+    "SELECT k.sales_item_id,k.raw_identity FROM erp_report_keys k JOIN sales_items s ON s.id=k.sales_item_id WHERE k.sales_item_id IN (?) AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) ORDER BY k.raw_identity",
     [ids],
   );
   // Sum only the page's ERP-owned net movements, never order/report rows.
@@ -113,14 +113,15 @@ function summary(r: RowDataPacket, kind: Kind) {
     posted: local(r.created_at),
     status: status[Number(r.status)],
     imported,
-    actor: r.actor,
+    actor: r.snapshotActor ?? r.actor,
+    actorIsLive: !r.snapshotActor,
     reason: imported && Number(r.revision) === 1 ? "Nhập từ Excel" : r.reason,
     nonPosting: Number(r.non_posting) === 1,
     direction: Number(r.direction) === 0 ? -1 : 1,
   };
 }
 const fields =
-  "h.public_id documentId,h.source,h.code,h.revision currentRevision,v.*,u.display_name actor";
+  "h.public_id documentId,h.source,h.code,h.revision currentRevision,v.*,u.display_name actor,(SELECT m.actor_name FROM stock_movements m WHERE m.operation_id=v.operation_id LIMIT 1) snapshotActor";
 export async function documents(c: PoolConnection, raw: unknown, kind: Kind, history?: string) {
   readScope(c, "stock.view");
   if (history) readScope(c, "stock.history");
@@ -158,7 +159,7 @@ export async function detail(c: PoolConnection, raw: unknown, kind: Kind, docume
   if (!row) throw new ApiError(404, "NOT_FOUND", "Không tìm thấy phiếu.");
   const [lines] = await c.execute<RowDataPacket[]>(
     `
- SELECT l.*,s.public_id itemId,s.code,b.on_hand,JSON_UNQUOTE(JSON_EXTRACT(l.field_provenance,'$.rawKey')) rawKey
+ SELECT l.*,s.public_id itemId,b.on_hand,JSON_UNQUOTE(JSON_EXTRACT(l.field_provenance,'$.rawKey')) rawKey
  FROM ${kind}_line_versions l JOIN sales_items s ON s.id=l.sales_item_id
  LEFT JOIN erp_stock_balances b ON b.sales_item_id=s.id AND b.generation_id=?
  WHERE l.version_id=? ORDER BY l.line_no`,
@@ -169,7 +170,6 @@ export async function detail(c: PoolConnection, raw: unknown, kind: Kind, docume
     notes: row.notes ?? "",
     lines: lines.map((l) => ({
       itemId: l.itemId,
-      code: l.code,
       name: l.name_snapshot,
       barcode: l.barcode_snapshot,
       unit: l.unit_snapshot,
@@ -178,5 +178,27 @@ export async function detail(c: PoolConnection, raw: unknown, kind: Kind, docume
       nonPosting: Number(l.non_posting) === 1,
       rawKey: l.rawKey,
     })),
+  };
+}
+
+export async function lookupOperation(c: PoolConnection, key: string) {
+  const { principal } = readScope(c, "stock.view");
+  const [[row]] = await c.execute<RowDataPacket[]>(
+    `
+ SELECT target_type,target_identity,to_revision FROM erp_operations
+ WHERE actor_identity=? AND client_key=? AND state=1
+ AND ((target_type=1 AND receipt_id IS NOT NULL) OR (target_type=2 AND adjustment_id IS NOT NULL))`,
+    [principal.id, key],
+  );
+  if (!row)
+    throw new ApiError(
+      404,
+      "STOCK_OPERATION_NOT_FOUND",
+      "Chưa thấy giao dịch đã ghi. Yêu cầu có thể còn đang xử lý.",
+    );
+  return {
+    id: row.target_identity,
+    revision: Number(row.to_revision),
+    kind: Number(row.target_type) === 1 ? "receipt" : "adjustment",
   };
 }

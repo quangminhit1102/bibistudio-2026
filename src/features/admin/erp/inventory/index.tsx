@@ -6,6 +6,8 @@ import { useUnsavedChanges } from "../../shared/forms/unsaved-guard";
 import { Button, Modal } from "../../shared/ui/primitives";
 import { num } from "../sales/model";
 import {
+  draftCache,
+  mayWrite,
   actions,
   endpoint,
   errorText,
@@ -51,8 +53,11 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
   const [adjustments, showAdjustments] = useState(false),
     [ledger, showLedger] = useState<Sku>(),
     [pin, open] = useState<Pin>();
-  const [draft, edit] = useState<Draft>(),
-    [review, preview] = useState(false);
+  const memory = draftCache(actor, receipts);
+  const [savedDraft, edit] = useState<Draft | undefined>(memory.get);
+  const draft = !pending && savedDraft && mayWrite(can, savedDraft) ? savedDraft : undefined;
+  const [lookup, setLookup] = useState<"checking" | "missing" | Error>();
+  const [review, preview] = useState(false);
   const [failure, fail] = useState<Error>(),
     [notice, notify] = useState("");
   const [discard, ask] = useState(false);
@@ -85,6 +90,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
   function change(d?: Draft) {
     fail(undefined);
     notify("");
+    memory.set(d);
     edit(d);
     preview(false);
   }
@@ -94,13 +100,52 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
   }
   function leave() {
     ask(false);
-    if (guard.status === "blocked") guard.proceed();
-    else change();
+    if (guard.status === "blocked") {
+      memory.set();
+      guard.proceed();
+    } else change();
+  }
+  async function checkResult() {
+    if (!pending || pending.busy || paused || lookup === "checking") return;
+    setLookup("checking");
+    try {
+      const found = await api<Pin>("/stock/operations/" + encodeURIComponent(pending.key));
+      if (recovery.current() !== pending) return;
+      if (!found?.id || !found.revision || !["receipt", "adjustment"].includes(found.kind))
+        throw new Error();
+      recovery.set();
+      setLookup(undefined);
+      void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"], refetchType: "none" });
+      go(can("history") ? found : { id: found.id, kind: found.kind });
+      notify("Đã ghi · Lần " + found.revision);
+    } catch (e) {
+      setLookup(
+        e instanceof AdminHttpError && e.status === 404 && e.code === "STOCK_OPERATION_NOT_FOUND"
+          ? "missing"
+          : e instanceof Error
+            ? e
+            : new Error(),
+      );
+    }
   }
   async function submit(d: Draft, body: Command) {
-    if (paused || recovery.current()?.busy) return;
+    if (paused || recovery.current()?.busy || !mayWrite(can, d)) return;
+    if (recovery.current() && (lookup !== "missing" || recovery.current()?.body !== body)) return;
+    setLookup(undefined);
     const retry = !!recovery.current();
-    recovery.set({ draft: d, body, busy: true });
+    if (!recovery.set({ key: body.key, draft: d, body, busy: true })) {
+      fail(
+        new AdminHttpError(
+          400,
+          "STORAGE_UNAVAILABLE",
+          "Không thể giữ mã đối soát. Bật bộ nhớ phiên trước khi lưu.",
+        ),
+      );
+      return;
+    }
+    memory.set();
+    edit(undefined);
+    preview(false);
     fail(undefined);
     const kind = d.action === "adjust" || d.action === "reverse" ? "adjustment" : "receipt";
     try {
@@ -121,7 +166,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
         ) ||
         (retry && e.status === 403)
       ) {
-        recovery.set({ body, draft: d, busy: false, error: e });
+        recovery.set({ key: body.key, body, draft: d, busy: false, error: e });
         return;
       }
       recovery.set();
@@ -165,63 +210,80 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
         <h1 tabIndex={-1} ref={heading}>
           {title}
         </h1>
-        {!pending &&
-          (draft ? (
-            <Button onClick={() => ask(true)}>Đóng</Button>
-          ) : pin ? (
-            <Button onClick={() => go()}>{ledger ? "Về sổ kho" : "Về danh sách"}</Button>
-          ) : ledger ? (
-            <Button onClick={() => showLedger(undefined)}>Về tồn kho</Button>
-          ) : receipts && can("receive") ? (
-            <Button
-              variant="primary"
-              onClick={() =>
-                change({
-                  action: "create",
-                  lines: [],
-                  day: today(),
-                  reason: "",
-                  notes: "",
-                  direction: 1,
-                })
-              }
-            >
-              Lập phiếu nhập
-            </Button>
-          ) : null)}
+        {draft ? (
+          <Button onClick={() => ask(true)}>Đóng</Button>
+        ) : pin ? (
+          <Button onClick={() => go()}>{ledger ? "Về sổ kho" : "Về danh sách"}</Button>
+        ) : ledger ? (
+          <Button onClick={() => showLedger(undefined)}>Về tồn kho</Button>
+        ) : !pending && receipts && can("receive") ? (
+          <Button
+            variant="primary"
+            onClick={() =>
+              change({
+                action: "create",
+                lines: [],
+                day: today(),
+                reason: "",
+                notes: "",
+                direction: 1,
+              })
+            }
+          >
+            Lập phiếu nhập
+          </Button>
+        ) : null}
       </div>
       {notice && (
         <div role="status" className="stock-ok">
           {notice}
         </div>
       )}
-      {pending ? (
+      {pending && (
         <div className="stock-card" role="alert" ref={alert} tabIndex={-1}>
           <h2>{pending.busy ? "Đang lưu…" : "Chưa rõ kết quả ghi kho"}</h2>
-          <p>
-            {actions[pending.draft.action]} · {pending.draft.doc?.code} · {pending.draft.reason}
-          </p>
+          <p>Mã đối soát: {pending.key}</p>
+          {pending.draft && mayWrite(can, pending.draft) && (
+            <p>
+              {actions[pending.draft.action]} · {pending.draft.doc?.code} · {pending.draft.reason}
+            </p>
+          )}
           {pending.error && <p>{errorText(pending.error)}</p>}
           {!pending.busy && (
             <>
               <p>
-                Không lập lại phiếu. Đối soát trong thẻ khác hoặc liên hệ quản trị viên trước khi
-                đóng.
+                Chỉ xem để đối soát. Không lập lại phiếu. Sau khi tải lại trang chỉ còn mã tra cứu.
               </p>
+              {lookup instanceof Error && <p>{errorText(lookup)}</p>}
+              {lookup === "missing" && <p>Chưa tìm thấy kết quả. Giao dịch có thể đang xử lý.</p>}
               <div className="erp-tools">
                 <Button
                   variant="primary"
-                  disabled={paused || terminal}
-                  onClick={() => submit(pending.draft, pending.body)}
+                  disabled={paused || lookup === "checking"}
+                  onClick={checkResult}
                 >
-                  Thử lại cùng yêu cầu
+                  Tra cứu kết quả
                 </Button>
-                <Button onClick={() => ask(true)}>Đã đối soát kết quả</Button>
+                {lookup === "missing" &&
+                  !terminal &&
+                  pending.body &&
+                  pending.draft &&
+                  mayWrite(can, pending.draft) &&
+                  (!("allowNegative" in pending.body && pending.body.allowNegative) ||
+                    can("override")) && (
+                    <Button disabled={paused} onClick={() => submit(pending.draft!, pending.body!)}>
+                      Thử lại cùng yêu cầu
+                    </Button>
+                  )}
+                <Button disabled={lookup === "checking"} onClick={() => ask(true)}>
+                  Đã đối soát kết quả
+                </Button>
               </div>
             </>
           )}
         </div>
-      ) : (
+      )}
+      {!pending?.busy && (
         <>
           {failure && (
             <div role="alert" tabIndex={-1} ref={alert}>
@@ -274,6 +336,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               )
             ) : pin ? (
               <Detail
+                readOnly={!!pending}
                 pin={pin}
                 open={go}
                 start={(doc, action) =>
@@ -319,6 +382,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                   />
                 ) : (
                   <Inventory
+                    readOnly={!!pending}
                     filter={inventory}
                     set={filterInventory}
                     ledger={showLedger}
@@ -347,7 +411,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
             pending
               ? discard
                 ? "Chỉ đóng nếu đã kiểm tra kết quả. Lập phiếu khác có thể ghi trùng."
-                : "Quay lại kho bằng cùng tài khoản trong thẻ này để thử lại. Không tải lại trang."
+                : "Quay lại kho bằng cùng tài khoản trong thẻ này để tra cứu kết quả."
               : "Thay đổi chưa lưu sẽ bị mất."
           }
           onOpenChange={(open) => {
@@ -360,7 +424,10 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               variant="destructive"
               disabled={pending?.busy}
               onClick={() => {
-                if (discard && pending) recovery.set();
+                if (discard && pending) {
+                  recovery.set();
+                  setLookup(undefined);
+                }
                 leave();
               }}
             >

@@ -6,8 +6,8 @@ import { requireBrowserOrigin } from "../../http/security";
 import { validate } from "../../http/validation";
 import type { EngineContext } from "../contracts";
 import { withErpRead } from "../read/context";
-import { id, save } from "./write";
-import { inventory, ledger, documents, detail } from "./read";
+import { id, retryKey, save } from "./write";
+import { inventory, ledger, documents, detail, lookupOperation } from "./read";
 
 export function inventoryRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig) {
   const r = Router();
@@ -20,6 +20,13 @@ export function inventoryRoutes(ctx: EngineContext, auth: AuthService, config: A
     authenticate(auth),
     requirePermission("stock.view"),
   );
+  r.get("/stock/operations/:key", async (req, res) => {
+    res.json(
+      await withErpRead(ctx, req.auth!, config.jwtSecret, (c) =>
+        lookupOperation(c, validate(retryKey, req.params.key)),
+      ),
+    );
+  });
   r.get("/stock", async (req, res) => {
     res.json(await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => inventory(c, req.query)));
   });
