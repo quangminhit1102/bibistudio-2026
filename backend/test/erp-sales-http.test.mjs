@@ -11,8 +11,9 @@ const cmd = (action, extra = {}) => ({
   action,
   ...extra,
 });
-async function setup(t) {
+async function setup(t, manifestId) {
   const f = await createErpFixture(t);
+  if (manifestId) f.ids.customer = manifestId;
   await f.seed("masters");
   const { admin, user, anonymous } = await f.http();
   const customerId = f.ids.customer;
@@ -248,4 +249,13 @@ test("reselected customer snapshots the reviewed name, revision and address toge
   check(await admin(path + "/" + id));
   check(await print(2));
   assert.deepEqual(await print(1), original);
+});
+
+test("manifest business IDs work for sales but cannot serve as retry keys", async (t) => {
+  const id = "12345678-0000-0000-0000-000000000001";
+  const { admin, form, write } = await setup(t, id);
+  await post(admin, "/reconcile", { key: id }, 400);
+  await write(cmd("create", { form, key: id }), 400);
+  const saved = await write(cmd("create", { form }));
+  assert.equal((await admin(path + "/" + saved.id)).customerId, id);
 });
