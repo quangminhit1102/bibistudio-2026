@@ -1,0 +1,263 @@
+import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { CustomerList } from "@/features/admin/erp/customers/List";
+import { AdminProvider, useAdmin } from "@/features/admin/services/context";
+import { createHttpAuthService } from "@/features/admin/accounts/auth/http-service";
+import { createAdminHttp } from "@/lib/admin-http";
+import { profile } from "./helpers/http-client";
+
+const viewer = { ...profile, permissions: ["customers.view"] };
+const privileged = { ...viewer, permissions: [...viewer.permissions, "customers.restore"] };
+const customer = {
+  id: "00000000-0000-4000-8000-000000000001",
+  name: "Khách thử",
+  code: "001",
+  phone: "0123456",
+  email: null,
+  address: "Địa chỉ thử",
+  representative: null,
+  vat: 1,
+  revision: 1,
+  source: "excel_import",
+  active: 1,
+  deleted: null,
+  state: "active",
+} as const;
+const page = { customers: [customer], moreCustomers: false };
+const empty = { customers: [], moreCustomers: false };
+const deleted = {
+  customers: [
+    { ...customer, name: "Khách cũ", state: "deleted", active: 0, deleted: "2026-01-01" },
+  ],
+  moreCustomers: false,
+};
+
+function deferredPage() {
+  let resolve!: (result: typeof deleted) => void;
+  const promise = new Promise<typeof deleted>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function setup() {
+  localStorage.clear();
+  const client = createAdminHttp({ origin: "http://localhost" });
+  vi.spyOn(client, "restore").mockResolvedValue(privileged);
+  vi.spyOn(client, "login").mockResolvedValue({ ...viewer, id: "next" });
+  vi.spyOn(client, "logout").mockResolvedValue(undefined);
+  const request = vi.spyOn(client, "request").mockResolvedValue(page);
+  const query = new QueryClient();
+  let admin!: ReturnType<typeof useAdmin>;
+  function Screen({ list }: { list: boolean }) {
+    admin = useAdmin();
+    return list && admin.session ? <CustomerList /> : null;
+  }
+  const tree = (list: boolean) => (
+    <QueryClientProvider client={query}>
+      <AdminProvider authFactory={() => createHttpAuthService({ client })}>
+        <Screen list={list} />
+      </AdminProvider>
+    </QueryClientProvider>
+  );
+  const view = render(tree(true));
+  return {
+    request,
+    query,
+    admin: () => admin,
+    show: (list: boolean) => view.rerender(tree(list)),
+    last: () => new URL(request.mock.calls.at(-1)![0], "http://localhost"),
+  };
+}
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+test("old results cannot survive logout or a filter change", async () => {
+  const { request, query, admin, last } = setup();
+  await screen.findByText(customer.name);
+  request.mockClear();
+  const slow = deferredPage();
+  request.mockReturnValueOnce(slow.promise);
+  vi.useFakeTimers();
+  const search = screen.getByLabelText("Từ khóa");
+  expect(search).toHaveAttribute("maxlength", "100");
+  fireEvent.change(search, { target: { value: "  Đào  " } });
+  expect(screen.queryByText(customer.name)).toBeNull();
+  act(() => vi.advanceTimersByTime(299));
+  expect(request).toHaveBeenCalledTimes(0);
+  act(() => vi.advanceTimersByTime(1));
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(last().pathname).toBe("/api/erp/customers");
+  expect(Object.fromEntries(last().searchParams)).toEqual({
+    q: "Đào",
+    row: "0",
+    source: "all",
+    status: "active",
+  });
+  expect(window.location.search).toBe("");
+  vi.useRealTimers();
+  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+  expect(last().searchParams.get("source")).toBe("erp_native");
+  expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  await act(async () => slow.resolve(deleted));
+  await screen.findByText(customer.name);
+  expect(screen.queryByText("Khách cũ")).toBeNull();
+  const former = deferredPage();
+  request.mockReturnValueOnce(former.promise);
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "deleted" } });
+  expect(last().searchParams.get("status")).toBe("deleted");
+  await act(() => admin().logout());
+  expect(query.getQueryCache().getAll()).toHaveLength(0);
+  await act(() => admin().login({ username: "next", password: "" }));
+  await screen.findByText(customer.name);
+  await act(async () => former.resolve(deleted));
+  expect(screen.queryByText("Khách cũ")).toBeNull();
+  expect(screen.getByLabelText("Từ khóa")).toHaveValue("");
+  expect(screen.queryByRole("option", { name: "Đã xóa" })).toBeNull();
+  expect(
+    JSON.stringify(
+      query
+        .getQueryCache()
+        .getAll()
+        .map((q) => [q.queryKey, q.state.data]),
+    ),
+  ).not.toMatch(/Đào|Khách cũ/);
+});
+
+test("revoking restore or view with unchanged revision discards private results", async () => {
+  const { request, admin, query } = setup();
+  await screen.findByText(customer.name);
+  request.mockResolvedValueOnce(deleted);
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "all" } });
+  await screen.findByText("Khách cũ");
+  act(() => {
+    admin().applyProfile(viewer);
+  });
+  expect(screen.queryByText("Khách cũ")).toBeNull();
+  expect(screen.getByLabelText("Trạng thái")).toHaveValue("active");
+  await screen.findByText(customer.name);
+  expect(JSON.stringify(query.getQueriesData({}))).not.toContain("Khách cũ");
+  act(() => {
+    admin().applyProfile(profile);
+  });
+  expect(screen.queryByText(customer.name)).toBeNull();
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+test("Enter searches immediately; back restores filters, page, keyboard focus and scroll", async () => {
+  const { request, last, show } = setup();
+  const user = userEvent.setup();
+  await screen.findByText(customer.name);
+  request.mockResolvedValueOnce({ ...page, moreCustomers: true });
+  await user.type(screen.getByLabelText("Từ khóa"), "001{Enter}");
+  expect(last().searchParams.get("q")).toBe("001");
+  await user.click(await screen.findByRole("button", { name: "Tiếp theo" }));
+  expect(last().searchParams.get("row")).toBe("50");
+  const row = await screen.findByRole("row", { name: /Khách thử/ });
+  screen.getByRole("button", { name: "Tìm kiếm" }).focus();
+  await user.tab();
+  expect(row).toHaveFocus();
+  const scroll = screen.getByRole("region", { name: "Danh sách khách hàng" });
+  scroll.scrollTop = 170;
+  fireEvent.scroll(scroll);
+  show(false);
+  show(true);
+  const firstRowAfterBack = await screen.findByRole("row", { name: /Khách thử/ });
+  expect(firstRowAfterBack).toHaveFocus();
+  expect(screen.getByRole("region", { name: "Danh sách khách hàng" }).scrollTop).toBe(170);
+  expect(screen.getByLabelText("Từ khóa")).toHaveValue("001");
+  expect(last().searchParams.get("row")).toBe("50");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByText("Thêm khách hàng")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "excel_import" } });
+  expect(last().searchParams.get("row")).toBe("0");
+});
+
+test("empty last page steps back; retry and reset distinguish empty states", async () => {
+  const { request, last } = setup();
+  request
+    .mockResolvedValueOnce({ ...page, moreCustomers: true })
+    .mockResolvedValueOnce(empty)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue(empty);
+  fireEvent.click(await screen.findByText("Tiếp theo"));
+  await screen.findByRole("alert");
+  expect(last().searchParams.get("row")).toBe("0");
+  fireEvent.click(screen.getByText("Thử lại"));
+  await screen.findByText("Chưa có khách hàng");
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
+  await screen.findByText("Không tìm thấy khách phù hợp");
+  fireEvent.click(screen.getByText("Xóa bộ lọc"));
+  await screen.findByText("Chưa có khách hàng");
+  expect(last().searchParams.get("status")).toBe("active");
+});
+
+test("mobile filters expand on demand and each card keeps code, contact, VAT and state", async () => {
+  const { request } = setup();
+  request.mockResolvedValueOnce({
+    customers: [
+      customer,
+      { ...customer, id: "2", name: "Khách khác", state: "inactive", source: "erp_native" },
+    ],
+    moreCustomers: false,
+  });
+  const toggle = await screen.findByRole("button", { name: "Bộ lọc" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const cards = await screen.findAllByRole("row", { name: /Khách thử|Khách khác/ });
+  expect(cards).toHaveLength(2);
+  for (const text of ["001", "0123456", "8%", "Excel", "Đang hoạt động"])
+    expect(cards[0]).toHaveTextContent(text);
+  expect(cards[1]).toHaveTextContent("Đã ngừng");
+  expect(cards[1]).toHaveTextContent("ERP");
+});
+
+test("list response follows the ERP read contract and detail keys are scoped", async () => {
+  const { customerKeys } = await import("@/features/admin/erp/customers/api");
+  type ServerPage = Awaited<
+    ReturnType<typeof import("../../backend/src/erp/customers/read").listCustomers>
+  >;
+  type ClientPage = Awaited<
+    ReturnType<
+      ReturnType<typeof import("@/features/admin/erp/customers/api").useCustomerApi>["getCustomers"]
+    >
+  >;
+  expectTypeOf<ServerPage>().toMatchTypeOf<ClientPage>();
+  expectTypeOf(page).toMatchTypeOf<ClientPage>();
+  expect(customerKeys("one", customer.id)).toEqual([...customerKeys("one"), "detail", customer.id]);
+  expect(customerKeys("one")).not.toEqual(customerKeys("two"));
+});
+
+test("back retains even an empty filtered result, reset clears it", async () => {
+  const { request, show } = setup();
+  await screen.findByText(customer.name);
+  request.mockResolvedValue(empty);
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
+  await screen.findByText("Không tìm thấy khách phù hợp");
+  show(false);
+  show(true);
+  expect(screen.getByLabelText("Trạng thái")).toHaveValue("inactive");
+  fireEvent.click(screen.getByText("Đặt lại"));
+  await screen.findByText("Chưa có khách hàng");
+});
+
+test("pending deleted results cannot cross a restore revocation", async () => {
+  const { request, admin, query } = setup();
+  await screen.findByText(customer.name);
+  const slow = deferredPage();
+  request.mockReturnValueOnce(slow.promise);
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "deleted" } });
+  act(() => {
+    admin().applyProfile(viewer);
+  });
+  expect(request.mock.calls[1][1]?.signal?.aborted).toBe(true);
+  await screen.findByText(customer.name);
+  await act(async () => slow.resolve(deleted));
+  expect(screen.queryByText("Khách cũ")).toBeNull();
+  expect(JSON.stringify(query.getQueriesData({}))).not.toContain("Khách cũ");
+});

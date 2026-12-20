@@ -107,7 +107,7 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
   expect(can(erpOnly, "imports", "commit", undefined, disabled)).toBe(false);
   expect(moduleForAdminPath("/admin/erp/sales")).toBe("erp");
   expect(canAccessAdminPath(erpOnly, "/admin/erp")).toBe(false);
-  expect(Object.keys(import.meta.glob("../../src/routes/admin*erp*.tsx"))).toHaveLength(3);
+  expect(Object.keys(import.meta.glob("../../src/routes/admin*erp*.tsx"))).toHaveLength(4);
 });
 
 test("sidebar routes only to granted workspace pages, including after revocation", () => {
@@ -118,6 +118,8 @@ test("sidebar routes only to granted workspace pages, including after revocation
   expect(erp.links.map((l) => l.id)).toEqual(["business"]);
   expect(erp.home).toBe("/admin/erp/customers");
   expect(canAccessAdminPath(customer, "/admin/erp/customers")).toBe(true);
+  expect(canAccessAdminPath(customer, "/admin/erp/customers/", undefined, false)).toBe(false);
+  expect(canAccessAdminPath(session(["customer.view"]), "/admin/erp/customers")).toBe(false);
   expect(canAccessAdminPath(customer, "/admin/erp/items")).toBe(false);
   expect(canAccessAdminPath(customer, "/admin/erp/prices")).toBe(false);
   const both = workspaceNavigation(

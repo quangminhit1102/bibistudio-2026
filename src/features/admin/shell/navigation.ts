@@ -78,10 +78,12 @@ export function canAccessAdminPath(
   session: DemoSession | null,
   pathname: string,
   role?: Role,
+  ready = true,
 ): boolean {
   if (["/admin", "/admin/"].includes(pathname)) return !!session;
   if (disabledAdminPath(pathname)) return false;
   if (pathname === "/admin/erp" || pathname.startsWith("/admin/erp/")) {
+    if (!ready) return false;
     const item = navigation
       .find((g) => g.id === "erp")
       ?.items.find((i) => i.path === pathname.replace(/\/$/, ""));
