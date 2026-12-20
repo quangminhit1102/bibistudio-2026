@@ -1,0 +1,507 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "../../shared/ui/primitives";
+import {
+  cart,
+  errorText,
+  money,
+  positive,
+  source,
+  useSales,
+  type Page,
+  type Line,
+  type Form,
+  type Slip,
+  type Mode,
+} from "./model";
+import { Totals } from "./Paper";
+
+type Option = {
+  id: string;
+  name: string;
+  code?: string;
+  barcode?: string;
+  unit?: string;
+  address?: string;
+  vat: number;
+  revision: number;
+};
+type Quote = {
+  token: string;
+  itemId: string;
+  price: string;
+  source: "default" | "custom";
+  customerId: string;
+};
+function Picker({
+  customer = false,
+  choose,
+  input,
+}: {
+  customer?: boolean;
+  choose: (v: Option) => void;
+  input?: RefObject<HTMLInputElement | null>;
+}) {
+  const { api, key } = useSales();
+  const [open, show] = useState(false),
+    [q, search] = useState(""),
+    [index, mark] = useState(0),
+    [offset, page] = useState(0);
+  const kind = customer ? "customers" : "items";
+  const label = customer ? "Tìm khách hàng" : "Tìm sản phẩm";
+  const results = useQuery({
+    queryKey: [...key, kind, q, offset],
+    queryFn: ({ signal }) =>
+      api<Page<Option>>(
+        "/" + kind + "?q=" + encodeURIComponent(q) + "&offset=" + offset,
+        undefined,
+        signal,
+      ),
+    enabled: open,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    gcTime: 0,
+  });
+  const rows = results.data?.rows ?? [];
+  function pick(v: Option) {
+    choose(v);
+    search("");
+    page(0);
+    mark(0);
+    show(false);
+  }
+  return (
+    <div
+      className="sale-picker"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) show(false);
+      }}
+    >
+      <label>
+        {label}
+        <input
+          type="search"
+          ref={input}
+          aria-label={label}
+          autoComplete="off"
+          maxLength={100}
+          placeholder={customer ? "Mã hoặc tên khách" : "Quét mã, nhập tên hoặc mã hàng"}
+          value={q}
+          onClick={() => show(true)}
+          onFocus={() => show(true)}
+          onChange={(e) => {
+            search(e.target.value);
+            show(true);
+            mark(0);
+            page(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape") show(false);
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              show(true);
+              mark(
+                Math.max(0, Math.min(rows.length - 1, index + (e.key === "ArrowDown" ? 1 : -1))),
+              );
+            }
+            if (e.key === "Enter" && open && rows[index]) {
+              e.preventDefault();
+              pick(rows[index]);
+            }
+          }}
+        />
+      </label>
+      {open && (
+        <div className="sale-options">
+          {results.isPending ? (
+            <p>Đang tìm…</p>
+          ) : results.error ? (
+            <p role="alert">
+              {errorText(results.error)} <button onClick={() => results.refetch()}>Thử lại</button>
+            </p>
+          ) : !rows.length ? (
+            <p>Không tìm thấy kết quả</p>
+          ) : (
+            rows.map((r, i) => (
+              <button
+                key={r.id}
+                type="button"
+                ref={(n) => {
+                  if (i === index) n?.scrollIntoView?.({ block: "nearest" });
+                }}
+                aria-current={i === index}
+                onClick={() => pick(r)}
+              >
+                {r.name} <small>{[r.code, r.barcode, r.unit].filter(Boolean).join(" · ")}</small>
+              </button>
+            ))
+          )}
+          <div className="erp-tools">
+            {offset > 0 && (
+              <button
+                onClick={() => {
+                  page(offset - 25);
+                  mark(0);
+                }}
+              >
+                Trước
+              </button>
+            )}
+            {results.data?.more && (
+              <button
+                onClick={() => {
+                  page(offset + 25);
+                  mark(0);
+                }}
+              >
+                Tiếp
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function initial(mode: Mode, s?: Slip): Form {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(
+    new Date(),
+  );
+  return {
+    day: mode === "edit" ? s!.day : today,
+    name: s?.name ?? "",
+    customerId: s?.customerId ?? null,
+    customerRevision: s?.customerRevision ?? null,
+    address: s?.address ?? "",
+    vat: s?.vat ?? false,
+    notes: s?.notes ?? "",
+    lines: s?.lines ?? [],
+  };
+}
+
+export function Editor({
+  mode,
+  order,
+  review,
+  onChange,
+  back,
+}: {
+  mode: Mode;
+  order?: Slip;
+  review: (form: Form) => void;
+  onChange: () => void;
+  back: () => void;
+}) {
+  const { api, can } = useSales();
+  const [form, set] = useState(() => initial(mode, order));
+  const [selected, select] = useState<Option>(),
+    [qty, count] = useState("1"),
+    [busy, wait] = useState(false),
+    [error, fail] = useState("");
+  const qtyInput = useRef<HTMLInputElement>(null),
+    itemInput = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLFieldSetElement>(null);
+  const { lines, customerId } = form;
+  const totals = cart(form);
+  const changed =
+    lines.some((l) => l.priceCustomerId && l.priceCustomerId !== customerId) ||
+    (!!lines.length && !!order && order.customerId !== customerId);
+  useEffect(() => {
+    if (selected) qtyInput.current?.select();
+  }, [selected]);
+  function update(fields: Partial<Form>) {
+    onChange();
+    set({ ...form, ...fields });
+    fail("");
+  }
+  function edit(i: number, values: Partial<Line>) {
+    update({ lines: lines.map((l, j) => (i === j ? { ...l, ...values } : l)) });
+  }
+  async function quote(index?: number | "all") {
+    const add = index === undefined && selected;
+    if (!customerId) return fail("Chọn khách hàng trước khi lấy giá.");
+    if (add && !positive(qty)) {
+      qtyInput.current?.select();
+      return fail("Số lượng phải lớn hơn 0, tối đa 1 tỷ và không quá 4 chữ số lẻ.");
+    }
+    const targets = add
+      ? [add.id]
+      : index === undefined || index === "all"
+        ? lines.map((l) => l.itemId)
+        : [lines[index].itemId];
+    if (targets.includes(null))
+      return fail("Dòng chỉ dùng cho báo cáo cần được thay bằng sản phẩm đang bán.");
+    wait(true);
+    fail("");
+    try {
+      const data = await api<Page<Quote>>("/quotes", { customerId, itemIds: targets });
+      function from(q: Quote) {
+        return {
+          id: undefined,
+          price: q.price,
+          quote: q.token,
+          priceSource: q.source,
+          priceCustomerId: q.customerId,
+        };
+      }
+      if (add) {
+        update({
+          lines: [
+            ...lines,
+            {
+              itemId: add.id,
+              name: add.name,
+              unit: add.unit ?? "",
+              barcode: add.barcode ?? "",
+              qty,
+              ...from(data.rows[0]),
+            },
+          ],
+        });
+        select(undefined);
+        count("1");
+        requestAnimationFrame(() => itemInput.current?.focus());
+      } else if (typeof index === "number") edit(index, from(data.rows[0]));
+      else update({ lines: lines.map((l, i) => ({ ...l, ...from(data.rows[i]) })) });
+    } catch (e) {
+      fail(errorText(e));
+    } finally {
+      wait(false);
+    }
+  }
+  function check() {
+    if (!customerId && !(mode === "edit" && order?.legacy))
+      return fail("Chọn khách hàng cho phiếu.");
+    if (!lines.length) return fail("Thêm ít nhất một sản phẩm.");
+    if (selected) return fail("Thêm hoặc bỏ sản phẩm đang chọn trước khi tiếp tục.");
+    const invalid = root.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
+    if (invalid) {
+      const details = invalid.closest("details");
+      if (details) details.open = true;
+      invalid.focus();
+      return fail("Kiểm tra các trường được đánh dấu.");
+    }
+    review(form);
+  }
+  return (
+    <fieldset ref={root} disabled={busy} className="sale-editor">
+      <div className="sale-grid">
+        <div className="sale-card">
+          <h2>01 · Khách hàng</h2>
+          <Picker
+            customer
+            choose={(c) => {
+              update({
+                name: c.name,
+                customerId: c.id,
+                customerRevision: Number(c.revision),
+                vat: Number(c.vat) === 1,
+                address: c.address ?? "",
+              });
+              itemInput.current?.focus();
+            }}
+          />
+          <b>{form.name || "Chưa chọn khách"}</b>
+          {order?.legacy && (
+            <p className="sale-warning">
+              Phiếu Excel tái dựng. Đổi khách, số lượng hoặc giá sẽ dùng tổng dòng cho cả hai báo
+              cáo. Khi nhân bản, hãy chọn lại khách để kiểm tra thông tin.
+            </p>
+          )}
+          {changed && (
+            <p className="sale-warning">
+              Đổi khách vẫn giữ giá các dòng đã thêm. Chọn áp lại giá nếu cần.
+            </p>
+          )}
+          <label>
+            Địa chỉ
+            <input
+              value={form.address}
+              maxLength={2000}
+              onChange={(e) => update({ address: e.target.value })}
+            />
+          </label>
+        </div>
+        <div className="sale-card">
+          <h2>02 · Thông tin phiếu</h2>
+          <label>
+            Ngày bán
+            <input
+              type="date"
+              min="1000-01-02"
+              max="9999-12-31"
+              value={form.day}
+              aria-invalid={!form.day || form.day < "1000-01-02" || form.day > "9999-12-31"}
+              onChange={(e) => update({ day: e.target.value })}
+            />
+          </label>
+          <label>
+            Ghi chú
+            <textarea
+              value={form.notes}
+              maxLength={4000}
+              onChange={(e) => update({ notes: e.target.value })}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={form.vat}
+              disabled={!can("vat_toggle")}
+              onChange={(e) => update({ vat: e.target.checked })}
+            />{" "}
+            Tính VAT 8%
+          </label>
+        </div>
+      </div>
+      <div className="sale-card">
+        <div className="erp-tools">
+          <h2>03 · Hàng bán ({lines.length})</h2>
+          {lines.length > 0 && (
+            <Button variant="outline" onClick={() => quote("all")}>
+              Áp lại giá tất cả
+            </Button>
+          )}
+        </div>
+        <small>↑ ↓ chọn hàng · Enter chọn · Enter tại số lượng để thêm · Esc đóng danh sách</small>
+        <div className="erp-tools">
+          <Picker input={itemInput} choose={select} />
+          {selected && <b>{selected.name}</b>}
+          <label>
+            Số lượng
+            <input
+              ref={qtyInput}
+              inputMode="decimal"
+              value={qty}
+              aria-invalid={!positive(qty)}
+              onChange={(e) => {
+                count(e.target.value.replace(",", "."));
+                fail("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && selected && lines.length < 1000) void quote();
+              }}
+            />
+          </label>
+          <Button
+            variant="primary"
+            onClick={() => quote()}
+            disabled={!selected || lines.length >= 1000}
+          >
+            Thêm dòng
+          </Button>
+          {selected && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                select(undefined);
+                count("1");
+              }}
+            >
+              Bỏ chọn
+            </Button>
+          )}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {!lines.length && <p>Chưa có hàng. Tìm sản phẩm để thêm dòng đầu tiên.</p>}
+        {lines.map((l, i) => (
+          <div className="sale-row" key={i}>
+            <div>
+              <b>
+                {i + 1}. {l.name}
+              </b>
+              <small>
+                {l.barcode} · {l.unit} · {source[l.priceSource]}{" "}
+                {l.priceCustomerId && l.priceCustomerId !== customerId && " · Khách trước"}
+              </small>
+              <details>
+                <summary>Thông tin in</summary>
+                {(["name", "barcode", "unit"] as const).map((field, j) => (
+                  <label key={field}>
+                    {["Tên in", "Mã in", "Đơn vị"][j]}
+                    <input
+                      value={l[field]}
+                      maxLength={[255, 128, 64][j]}
+                      aria-invalid={field === "name" && !l.name.trim()}
+                      onChange={(e) => edit(i, { [field]: e.target.value })}
+                    />
+                  </label>
+                ))}
+              </details>
+            </div>
+            <label>
+              SL dòng {i + 1}
+              <input
+                inputMode="decimal"
+                value={l.qty}
+                aria-invalid={!positive(l.qty)}
+                onChange={(e) => edit(i, { qty: e.target.value.replace(",", ".") })}
+              />
+              {!positive(l.qty) && <small>Nhập số dương, tối đa 4 số lẻ.</small>}
+            </label>
+            {can("price_override") && l.itemId ? (
+              <label>
+                Đơn giá dòng {i + 1}
+                <input
+                  inputMode="decimal"
+                  value={l.price}
+                  aria-invalid={!positive(l.price) && !(l.id && l.price === "0")}
+                  onChange={(e) =>
+                    edit(i, {
+                      id: undefined,
+                      quote: undefined,
+                      price: e.target.value.replace(",", "."),
+                      priceSource: "manual",
+                      priceCustomerId: undefined,
+                    })
+                  }
+                />
+                {!positive(l.price) && !(l.id && l.price === "0") && (
+                  <small>Nhập giá dương đến 1 tỷ, tối đa 4 số lẻ.</small>
+                )}
+              </label>
+            ) : (
+              <span>{money(l.price)}</span>
+            )}
+            <div>
+              {totals && <b>{money(totals.amounts[i])}</b>}
+              {l.id && l.price === "0" && <small>Giá 0 lịch sử · Cần giá dương để tạo mới</small>}
+              {l.reportOnly && <small>Chỉ báo cáo · Không trừ kho</small>}
+            </div>
+            <div className="erp-tools">
+              {l.itemId && (
+                <Button variant="outline" onClick={() => quote(i)}>
+                  Áp lại giá
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                aria-label={"Xóa dòng " + (i + 1)}
+                onClick={() => {
+                  update({ lines: lines.filter((_, j) => j !== i) });
+                  itemInput.current?.focus();
+                }}
+              >
+                Xóa
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="sale-card">
+        {totals && <Totals data={totals} vat={form.vat} />}
+        <div className="erp-tools">
+          <Button variant="outline" onClick={back}>
+            Quay lại
+          </Button>
+          <Button variant="primary" onClick={check}>
+            Xem lại phiếu
+          </Button>
+        </div>
+      </div>
+    </fieldset>
+  );
+}

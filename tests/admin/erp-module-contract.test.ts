@@ -84,6 +84,7 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
       { path: "/admin/erp/customers" },
       { path: "/admin/erp/items" },
       { path: "/admin/erp/prices" },
+      { path: "/admin/erp/sales-orders" },
     ],
   });
   for (const id of ["accounts", "audit", "settings", "content", "products", "sales", "customers"])
@@ -116,6 +117,7 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
     "../../src/routes/admin.erp.customers.tsx",
     "../../src/routes/admin.erp.items.tsx",
     "../../src/routes/admin.erp.prices.tsx",
+    "../../src/routes/admin.erp.sales-orders.tsx",
   ]);
 });
 
@@ -168,4 +170,15 @@ test("legacy grants do not imply ERP imports", () => {
       false,
     );
   }
+});
+test("sales-only navigation is available without pricing, customers or stock", () => {
+  if (!moduleEnabled("erp")) return;
+  const path = "/admin/erp/sales-orders",
+    seller = session(["sales.view"]);
+  expect(workspaceNavigation(seller, path).links).toEqual([
+    { id: "business", label: "Kinh doanh", path },
+  ]);
+  expect(canAccessAdminPath(seller, path)).toBe(true);
+  expect(canAccessAdminPath(seller, path, undefined, false)).toBe(false);
+  expect(canAccessAdminPath(session(["sales_slip.view"]), path)).toBe(false);
 });

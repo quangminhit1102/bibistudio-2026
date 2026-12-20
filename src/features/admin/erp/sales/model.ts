@@ -1,0 +1,171 @@
+import { useAdmin } from "../../services/context";
+import { canCode } from "../../accounts/permissions";
+import { AdminHttpError, lookupError } from "../../../../lib/admin-http";
+
+export type Line = {
+  id?: string;
+  itemId: string | null;
+  name: string;
+  barcode: string;
+  unit: string;
+  qty: string;
+  price: string;
+  amount?: string;
+  priceSource: "manual" | "excel" | "default" | "custom";
+  priceCustomerId?: string;
+  quote?: string;
+  reportOnly?: boolean;
+  inferred?: string[];
+};
+export type Form = {
+  name: string;
+  customerId: string | null;
+  customerRevision: number | null;
+  day: string;
+  address: string;
+  notes: string;
+  vat: boolean;
+  lines: Line[];
+};
+export type Pin = { id: string; revision: number };
+export type Order = Pin & {
+  code: string;
+  name: string;
+  day: string;
+  visible: boolean;
+  status: "draft" | "confirmed" | "void";
+  total: string;
+  actor?: string;
+  reason?: string;
+};
+export type Slip = Order &
+  Form & {
+    currentRevision: number;
+    subtotal: string;
+    vatAmount: string;
+    customerSubtotal: string;
+    legacy: boolean;
+    words: string;
+    company?: string;
+    template?: string;
+    inferred?: string[];
+  };
+export type Preview = Slip & {
+  stock: {
+    itemId: string;
+    name: string;
+    before: string;
+    after: string;
+    demand: string;
+    short: boolean;
+    requiresOverride: boolean;
+  }[];
+  changeBasis: boolean;
+  previousCustomer?: string;
+  previousLines?: string;
+};
+export type Page<T> = { rows: T[]; more: boolean };
+export type Mode = "create" | "edit" | "clone";
+export type Action = Mode | "confirm" | "hide" | "unhide" | "void";
+export type Command = {
+  key: string;
+  action: Action;
+  reason: string;
+  id?: string;
+  revision?: number;
+  form?: ReturnType<typeof payload>;
+  allowNegative?: boolean;
+  keepPrices?: boolean;
+  acceptBasis?: boolean;
+};
+export const actions = {
+  create: "Lưu nháp",
+  clone: "Lưu bản sao",
+  edit: "Lưu thay đổi",
+  confirm: "Xác nhận bán",
+  hide: "Ẩn phiếu",
+  unhide: "Hiện lại",
+  void: "Hủy phiếu",
+};
+export const source = {
+  custom: "Giá riêng",
+  default: "Mặc định",
+  excel: "Excel",
+  manual: "Nhập tay",
+};
+export const state = (s: Order) =>
+  s.status === "void"
+    ? "Đã hủy"
+    : s.status === "draft"
+      ? "Nháp"
+      : s.visible
+        ? "Đã xác nhận"
+        : "Đã ẩn";
+export const day = (s: string) => s.split("-").reverse().join("/");
+export const num = (value: string) => {
+  const [i, f] = value.split(".");
+  const fraction = f?.replace(/0+$/, "");
+  return i.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (fraction ? "," + fraction : "");
+};
+export const money = (v: string) => num(v) + " ₫";
+export const positive = (v: string) =>
+  /^(?:0|[1-9]\d{0,9})(?:\.\d{1,4})?$/.test(v) && units(v) > 0n && units(v) <= 10000000000000n;
+function units(v: string) {
+  const [i, f = ""] = v.split(".");
+  return BigInt(i + f.padEnd(4, "0"));
+}
+function scaled(n: bigint, d: number) {
+  const s = n.toString().padStart(d + 1, "0");
+  return s.slice(0, -d) + "." + s.slice(-d);
+}
+export function cart(form: Form) {
+  if (form.lines.some((l) => !positive(l.qty) || !(positive(l.price) || l.price === "0"))) return;
+  const amounts = form.lines.map((l) => units(l.qty) * units(l.price));
+  const sub = amounts.reduce((v, n) => v + n, 0n);
+  return {
+    amounts: amounts.map((n) => scaled(n, 8)),
+    subtotal: scaled(sub, 8),
+    total: scaled(sub * (form.vat ? 108n : 100n), 10),
+    vatAmount: scaled(form.vat ? sub * 8n : 0n, 10),
+  };
+}
+export function payload({ name: _, lines, ...fields }: Form) {
+  return {
+    ...fields,
+    lines: lines.map(({ id, itemId, name, barcode, unit, qty, price, quote }) => ({
+      itemId,
+      qty,
+      name,
+      barcode,
+      unit,
+      ...(id ? { source: id } : quote ? { quote } : { price }),
+    })),
+  };
+}
+export function errorText(e: unknown) {
+  return e instanceof AdminHttpError && e.status === 401
+    ? "Phiên đã hết hạn. Đăng nhập lại để tiếp tục."
+    : lookupError(e as Error).message;
+}
+export function useSales() {
+  const { session, http } = useAdmin();
+  const principal = session?.kind === "http" ? session.principal : null;
+  return {
+    key: [
+      "bibi-admin",
+      "sales",
+      session?.userId,
+      principal?.revision,
+      principal?.permissions,
+      principal?.fullAccess,
+    ],
+    can: (action: string) => canCode(session, "sales." + action),
+    override: canCode(session, "stock.override"),
+    api: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
+      http!.request<T>("/api/erp/sales-orders" + path, {
+        retryOnUnauthorized: false,
+        ...(body ? { method: "POST", body } : {}),
+        signal,
+      }),
+  };
+}

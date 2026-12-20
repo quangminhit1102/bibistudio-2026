@@ -55,6 +55,7 @@ import { Route as AdminCustomersCreateRouteImport } from './routes/admin.custome
 import { Route as AdminErpCustomersRouteImport } from './routes/admin.erp.customers'
 import { Route as AdminErpItemsRouteImport } from './routes/admin.erp.items'
 import { Route as AdminErpPricesRouteImport } from './routes/admin.erp.prices'
+import { Route as AdminErpSalesOrdersRouteImport } from './routes/admin.erp.sales-orders'
 import { Route as AdminHomepagePreviewRouteImport } from './routes/admin.homepage.preview'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
 import { Route as AdminProductsIdRouteImport } from './routes/admin.products.$id'
@@ -340,6 +341,11 @@ const AdminErpItemsRoute = AdminErpItemsRouteImport.update({
 const AdminErpPricesRoute = AdminErpPricesRouteImport.update({
   id: '/erp/prices',
   path: '/erp/prices',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminErpSalesOrdersRoute = AdminErpSalesOrdersRouteImport.update({
+  id: '/erp/sales-orders',
+  path: '/erp/sales-orders',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminHomepagePreviewRoute = AdminHomepagePreviewRouteImport.update({
@@ -635,6 +641,7 @@ export interface FileRoutesByFullPath {
   '/admin/erp/customers': typeof AdminErpCustomersRouteWithChildren
   '/admin/erp/items': typeof AdminErpItemsRoute
   '/admin/erp/prices': typeof AdminErpPricesRoute
+  '/admin/erp/sales-orders': typeof AdminErpSalesOrdersRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
@@ -728,6 +735,7 @@ export interface FileRoutesByTo {
   '/admin/customers/create': typeof AdminCustomersCreateRoute
   '/admin/erp/items': typeof AdminErpItemsRoute
   '/admin/erp/prices': typeof AdminErpPricesRoute
+  '/admin/erp/sales-orders': typeof AdminErpSalesOrdersRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
@@ -824,6 +832,7 @@ export interface FileRoutesById {
   '/admin/erp/customers': typeof AdminErpCustomersRouteWithChildren
   '/admin/erp/items': typeof AdminErpItemsRoute
   '/admin/erp/prices': typeof AdminErpPricesRoute
+  '/admin/erp/sales-orders': typeof AdminErpSalesOrdersRoute
   '/admin/homepage/preview': typeof AdminHomepagePreviewRoute
   '/admin/products/$id': typeof AdminProductsIdRouteWithChildren
   '/admin/products/categories': typeof AdminProductsCategoriesRoute
@@ -922,6 +931,7 @@ export interface FileRouteTypes {
     | '/admin/erp/customers'
     | '/admin/erp/items'
     | '/admin/erp/prices'
+    | '/admin/erp/sales-orders'
     | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
@@ -1015,6 +1025,7 @@ export interface FileRouteTypes {
     | '/admin/customers/create'
     | '/admin/erp/items'
     | '/admin/erp/prices'
+    | '/admin/erp/sales-orders'
     | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
@@ -1110,6 +1121,7 @@ export interface FileRouteTypes {
     | '/admin/erp/customers'
     | '/admin/erp/items'
     | '/admin/erp/prices'
+    | '/admin/erp/sales-orders'
     | '/admin/homepage/preview'
     | '/admin/products/$id'
     | '/admin/products/categories'
@@ -1493,6 +1505,13 @@ declare module '@tanstack/react-router' {
       path: '/erp/prices'
       fullPath: '/admin/erp/prices'
       preLoaderRoute: typeof AdminErpPricesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/erp/sales-orders': {
+      id: '/admin/erp/sales-orders'
+      path: '/erp/sales-orders'
+      fullPath: '/admin/erp/sales-orders'
+      preLoaderRoute: typeof AdminErpSalesOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/homepage/preview': {
@@ -2044,6 +2063,7 @@ interface AdminRouteChildren {
   AdminErpCustomersRoute: typeof AdminErpCustomersRouteWithChildren
   AdminErpItemsRoute: typeof AdminErpItemsRoute
   AdminErpPricesRoute: typeof AdminErpPricesRoute
+  AdminErpSalesOrdersRoute: typeof AdminErpSalesOrdersRoute
   AdminHomepagePreviewRoute: typeof AdminHomepagePreviewRoute
   AdminProductsIdRoute: typeof AdminProductsIdRouteWithChildren
   AdminProductsCategoriesRoute: typeof AdminProductsCategoriesRoute
@@ -2108,6 +2128,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminErpCustomersRoute: AdminErpCustomersRouteWithChildren,
   AdminErpItemsRoute: AdminErpItemsRoute,
   AdminErpPricesRoute: AdminErpPricesRoute,
+  AdminErpSalesOrdersRoute: AdminErpSalesOrdersRoute,
   AdminHomepagePreviewRoute: AdminHomepagePreviewRoute,
   AdminProductsIdRoute: AdminProductsIdRouteWithChildren,
   AdminProductsCategoriesRoute: AdminProductsCategoriesRoute,

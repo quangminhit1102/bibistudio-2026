@@ -1,5 +1,5 @@
 import type { AdminModule } from "../modules";
-import { Users, Package, Table2 } from "lucide-react";
+import { Users, Package, Table2, ReceiptText } from "lucide-react";
 
 export const erpActions = [
   "view",
@@ -10,6 +10,10 @@ export const erpActions = [
   "delete",
   "restore",
   "confirm",
+  "print",
+  "clone",
+  "vat_toggle",
+  "price_override",
   "edit",
   "hide",
   "unhide",
@@ -63,6 +67,13 @@ export const erpModule: AdminModule = {
       resource: "pricing",
       icon: Table2,
       permissionCodes: ["pricing.view", "customers.view", "sales_items.view"],
+    },
+    {
+      group: "erp",
+      label: "Phiếu bán",
+      path: "/admin/erp/sales-orders",
+      resource: "erp_sales",
+      icon: ReceiptText,
     },
   ],
 };

@@ -75,11 +75,17 @@ export function AdminLayout() {
   });
   const eligible =
     !!runtime.http &&
-    (can(session, "erp_customers", "view") || can(session, "sales_items", "view"));
-  const editingCustomer = useRouterState({
+    (can(session, "erp_customers", "view") ||
+      can(session, "sales_items", "view") ||
+      can(session, "erp_sales", "view"));
+  const editingErp = useRouterState({
     select: (s) => {
       const route = s.matches?.at(-1)?.routeId;
-      return route === "/admin/erp/customers/new" || route === "/admin/erp/customers/$id/edit";
+      return (
+        route === "/admin/erp/sales-orders" ||
+        route === "/admin/erp/customers/new" ||
+        route === "/admin/erp/customers/$id/edit"
+      );
     },
   });
   const availability = useQuery<{ ready: boolean }>({
@@ -94,7 +100,7 @@ export function AdminLayout() {
     queryFn: ({ signal, queryKey, client }) => {
       // Avoid an expired-token refresh while offline: failure would clear the session.
       if (
-        editingCustomer &&
+        editingErp &&
         !onlineManager.isOnline() &&
         client.getQueryData<{ ready: boolean }>(queryKey)?.ready
       )
@@ -112,12 +118,7 @@ export function AdminLayout() {
   const unavailable = pathname.startsWith("/admin/erp/") && !ready;
   const gateError = eligible && unavailable ? availability.error : null;
   // Only retain an already-authorized editor on transient revalidation errors.
-  const paused = !!(
-    editingCustomer &&
-    gateError &&
-    availability.data?.ready &&
-    allowRefresh(gateError)
-  );
+  const paused = !!(editingErp && gateError && availability.data?.ready && allowRefresh(gateError));
   const {
     groups: allowed,
     links,
