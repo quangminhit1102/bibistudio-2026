@@ -39,6 +39,7 @@ function checkHistory(
   if (!original || original.deleted_at !== null || (original.active !== 0 && original.active !== 1))
     throw invalid();
   for (const publication of publications) {
+    const coordinates = storedSource(publication);
     const source = readSnapshot(publication.payload);
     const evidence = readSnapshot(publication.evidence);
     const mapped = readSnapshot(publication.mapped_payload);
@@ -55,7 +56,8 @@ function checkHistory(
       mappedFingerprint(mapped) !== publication.fingerprint ||
       !matchesMappingSource(publication, "customer", evidence.source, mapped.source) ||
       !source.source ||
-      canonical(source.source) !== canonical(storedSource(publication)) ||
+      !coordinates ||
+      canonical(source.source) !== canonical(coordinates) ||
       publication.dataset_id !== first.dataset_id ||
       publication.fingerprint !== first.fingerprint ||
       mappedFingerprint(source) !== first.fingerprint ||

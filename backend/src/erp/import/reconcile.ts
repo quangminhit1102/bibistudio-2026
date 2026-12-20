@@ -253,13 +253,15 @@ async function load(
         if (sourceNeeded(cell)) cells.set(cellKey(row.sheet, r, row.column_ref), cell);
       } else {
         if (!kinds[kind] || !row.business_identity) throw fail();
+        const source = storedSource(row);
+        if (!source) throw fail();
         records.push({
           id: String(row.id),
           kind,
           payload,
           identity: row.business_identity,
           fingerprint: row.fingerprint,
-          source: storedSource(row),
+          source,
         } as Stored);
       }
       last = String(row.id);
@@ -320,7 +322,7 @@ async function load(
             [mapping.origin_batch, cursor],
           );
           if (!originRows.length) break;
-          for (const row of originRows) entries.push(importEntry(row));
+          for (const row of originRows) entries.push(importEntry(row, fail));
           cursor = String(originRows.at(-1)!.id);
         }
         const original = {

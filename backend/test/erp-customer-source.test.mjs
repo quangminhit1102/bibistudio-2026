@@ -12,6 +12,7 @@ import { mapWorkbook } from "../dist/erp/import/mapping.js";
 import { preflightWorkbook } from "../dist/erp/import/preflight.js";
 import { identityCandidates } from "../dist/erp/import/identity.js";
 import { stageWorkbook } from "../dist/erp/import/staging.js";
+import { storedSource } from "../dist/erp/import/reimport.js";
 import { reconcileBatch } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
 import { parseIntent } from "../dist/erp/customers/contracts.js";
@@ -227,6 +228,59 @@ test("activation requires continuous immutable Excel evidence and accepts audite
   assert.deepEqual(await f.counts(), before);
   await assert.rejects(reconcile(b), { status: 409 });
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_publications"), "1");
+});
+
+test("stored references accept only empty or canonical Excel columns through XFD", () => {
+  const ref = (column_ref) =>
+    storedSource({ sheet: "SP", row_no: 1, column_ref, token_ordinal: 0 });
+  for (const [text, n] of [
+    ["", null],
+    ["A", 1],
+    ["Z", 26],
+    ["AA", 27],
+    ["XFD", 16384],
+  ])
+    assert.equal(ref(text).column, n);
+  for (const text of [null, undefined, "@", "@A", "a", "A ", "A1", "XFE", "AAAA"])
+    assert.equal(ref(text), null);
+});
+
+test("malformed Excel columns cannot alias an empty customer column", async (t) => {
+  const { f, a, act } = await setup(t, true);
+  await act("deactivate", 2);
+  const request = {
+    batchId: await f.scalar("SELECT file_version_id FROM import_batches WHERE state=2"),
+    manifest: a.manifest,
+  };
+  assert.equal((await reconcileBatch(f, f.actor, request)).ok, true);
+  for (const [side, state] of [
+    ["mapped", 1],
+    ["published", 2],
+  ]) {
+    const row = await f.scalar(
+      "SELECT r.id FROM import_rows r JOIN import_batches b ON r.batch_id=b.id WHERE r.kind=0 AND b.state=?",
+      [state],
+    );
+    const [changed] = await f.pool.execute(
+      "UPDATE import_rows SET column_ref='@' WHERE id=? AND column_ref=''",
+      [row],
+    );
+    assert.equal(changed.changedRows, 1);
+    try {
+      await t.test(side + " column blocks activation", async () => {
+        await assert.rejects(act("activate", 3), { status: 409, code: "CUSTOMER_SOURCE" });
+      });
+      await t.test(side + " column blocks reconciliation", async () => {
+        await assert.rejects(reconcileBatch(f, f.actor, request), {
+          status: 409,
+          code: "RECONCILIATION_STALE",
+        });
+      });
+    } finally {
+      await f.pool.execute("UPDATE import_rows SET column_ref='' WHERE id=?", [row]);
+    }
+  }
+  assert.equal((await act("activate", 3)).state, "active");
 });
 
 test("activation checks both sides of every published customer identity", async (t) => {

@@ -15,11 +15,11 @@ export const IMPORT_KINDS = [
   "receipt_line",
 ] as const;
 
-export function storedSource(row: Record<string, unknown>): SourceRef {
-  const column = [...String(row.column_ref ?? "")].reduce(
-    (n, c) => n * 26 + c.charCodeAt(0) - 64,
-    0,
-  );
+export function storedSource(row: Record<string, unknown>): SourceRef | null {
+  const ref = row.column_ref;
+  if (typeof ref !== "string" || !/^[A-Z]{0,3}$/.test(ref)) return null;
+  const column = [...ref].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+  if (column > 16384) return null;
   return {
     sheet: String(row.sheet),
     row: Number(row.row_no),
@@ -41,18 +41,24 @@ export function matchesMappingSource(
     token_ordinal: mapping.source_token,
   });
   return (
+    source !== null &&
     canonical(evidenceSource) === canonical(source) &&
     canonical(payloadSource) === canonical(source) &&
     mapping.raw_identity === identityKey({ kind, source })
   );
 }
 
-export function importEntry(row: RowDataPacket): IdentityManifest["rows"][number] {
+export function importEntry(
+  row: RowDataPacket,
+  invalid: () => ApiError,
+): IdentityManifest["rows"][number] {
+  const source = storedSource(row);
+  if (!source) throw invalid();
   return {
     kind: IMPORT_KINDS[Number(row.kind)],
     businessId: row.business_identity,
     fingerprint: row.fingerprint,
-    source: storedSource(row),
+    source,
     ...(Number(row.kind) === 3 ? { hidden: String(row.visible) === "false" } : {}),
   } as IdentityManifest["rows"][number];
 }
@@ -67,6 +73,12 @@ export async function publishedDataset(c: PoolConnection, datasetId: BusinessId)
     "SELECT r.kind,r.sheet,r.row_no,r.column_ref,r.token_ordinal,r.business_identity,r.fingerprint,JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.visible')) visible,m.business_id,m.fingerprint mapped_fingerprint,m.reason,m.customer_id,m.sales_item_id,m.order_id,m.receipt_id FROM import_rows r LEFT JOIN erp_publication_entities e ON e.dataset_id=? AND e.source_version=? AND e.mapping_version=? AND e.business_id=r.business_identity AND e.publication_id=? LEFT JOIN legacy_mappings m ON m.id=e.mapping_id WHERE r.batch_id=? AND r.kind<7",
     [datasetId, head.source_version, head.mapping_version, head.publication_id, head.batch_id],
   );
+  const stale = () =>
+    new ApiError(
+      409,
+      "REIMPORT_PUBLISHED_BASELINE_STALE",
+      "Bằng chứng của workbook đã công bố không còn nguyên vẹn",
+    );
   const manifest: IdentityManifest = {
     datasetId: head.dataset_id,
     sourceSha256: head.file_sha256,
@@ -74,7 +86,9 @@ export async function publishedDataset(c: PoolConnection, datasetId: BusinessId)
     mappingVersion: head.mapping_version,
     importerVersion: head.importer_version,
     approvalRef: rows[0]?.reason,
-    rows: rows.map(importEntry).sort((a, b) => (identityKey(a) < identityKey(b) ? -1 : 1)),
+    rows: rows
+      .map((row) => importEntry(row, stale))
+      .sort((a, b) => (identityKey(a) < identityKey(b) ? -1 : 1)),
   };
   if (
     Number(head.state) !== 2 ||
@@ -91,11 +105,7 @@ export async function publishedDataset(c: PoolConnection, datasetId: BusinessId)
         (Number(r.kind) === 4 && r.receipt_id === null),
     )
   )
-    throw new ApiError(
-      409,
-      "REIMPORT_PUBLISHED_BASELINE_STALE",
-      "Bằng chứng của workbook đã công bố không còn nguyên vẹn",
-    );
+    throw stale();
   return {
     id: String(head.publication_id),
     batchId: head.file_version_id as BusinessId,
