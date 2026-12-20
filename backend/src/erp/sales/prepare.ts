@@ -393,13 +393,18 @@ export async function prepare(
   const before = clone ? undefined : old,
     oldLines = clone ? [] : previous;
   const stock = await impact(c, products, before, oldLines, version, lines, write);
-  if (write && stock.some((s) => s.requiresOverride)) {
-    if (!command.allowNegative)
+  const deficits = stock.filter((s) => s.requiresOverride);
+  const expectedNegatives = deficits
+    .map(({ itemId, before, after }) => ({ itemId, before, after }))
+    .sort((a, b) => a.itemId.localeCompare(b.itemId));
+  const negativeReview = deficits.length ? filterDigest(expectedNegatives) : undefined;
+  if (write && (negativeReview || command.negativeReview)) {
+    if (!command.allowNegative || command.negativeReview !== negativeReview)
       throw new ApiError(
         409,
         "STOCK_CONFLICT",
         "Tồn kho không đủ. Kiểm tra và xác nhận lại.",
-        stock.filter((s) => s.requiresOverride),
+        deficits,
       );
     await grant("stock.override");
   }
@@ -411,6 +416,8 @@ export async function prepare(
     header: clone ? undefined : header,
     oldLines,
     cloneFrom: clone ? header?.id : undefined,
+    allowNegative: command.allowNegative && !!negativeReview,
+    expectedNegatives,
     preview: {
       ...snapshot(
         { ...version, code: clone ? null : header?.code },
@@ -420,6 +427,7 @@ export async function prepare(
         })),
       ),
       stock,
+      negativeReview,
       changeBasis,
       previousCustomer: old?.customer_subtotal,
       previousLines: old?.line_subtotal,

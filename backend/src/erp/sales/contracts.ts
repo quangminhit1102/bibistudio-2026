@@ -39,6 +39,10 @@ const common = {
   key: id,
   reason: z.string().trim().min(1).max(500),
   allowNegative: z.boolean().default(false),
+  negativeReview: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 };
 const fields = {
   form,

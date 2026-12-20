@@ -107,7 +107,11 @@ test("ephemeral preview, sale-only access, strict DTO, exact VAT, pinned reprint
   await write(cmd("edit", { id, revision: 3, form: edit, keepPrices: true }));
   const show = cmd("unhide", { id, revision: 4 });
   await write(show, 409);
-  await write({ ...show, allowNegative: true });
+  await write({ ...show, allowNegative: true }, 409);
+  const approval = (await post(admin, "/preview", show)).negativeReview;
+  assert.ok(approval);
+  await write({ ...show, allowNegative: true, negativeReview: "0".repeat(64) }, 409);
+  await write({ ...show, allowNegative: true, negativeReview: approval });
   assert.equal(await stock(), "-1.0000");
   await write(cmd("void", { id, revision: 5 }));
   assert.equal(await stock(), "10.0000");
@@ -208,7 +212,12 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
   assert.equal(review.total, "228");
   await f.pool.query("UPDATE sales_items SET default_price=23,default_revision=2");
   assert.equal((await post(user, "", confirm, 409)).error.code, "PRICE_CHANGED");
-  const kept = { ...confirm, keepPrices: true, allowNegative: true };
+  const kept = {
+    ...confirm,
+    keepPrices: true,
+    allowNegative: true,
+    negativeReview: review.negativeReview,
+  };
   await post(user, "", kept, 403);
   await grant("stock.override");
   await post(user, "", { ...kept, reason: " " }, 400);

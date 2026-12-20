@@ -768,6 +768,7 @@ function SalesWorkspace() {
                       ...review.command,
                       reason: reason.trim(),
                       allowNegative: negative,
+                      negativeReview: negative ? review.data.negativeReview : undefined,
                       ...(review.command.form ? { acceptBasis: basis } : {}),
                     })
                   }

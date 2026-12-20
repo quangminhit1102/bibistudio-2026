@@ -191,6 +191,7 @@ test("confirm rechecks stale quote and requires separate stock consent and reaso
         ]);
       return {
         ...slip,
+        negativeReview: "reviewed-shortage",
         stock: [
           {
             itemId: "sku",
@@ -228,6 +229,7 @@ test("confirm rechecks stale quote and requires separate stock consent and reaso
     expect.objectContaining({
       action: "confirm",
       allowNegative: true,
+      negativeReview: "reviewed-shortage",
       reason: "Đã duyệt",
       keepPrices: true,
       id: slip.id,

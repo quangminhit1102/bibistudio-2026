@@ -53,6 +53,7 @@ export type Slip = Order &
     inferred?: string[];
   };
 export type Preview = Slip & {
+  negativeReview?: string;
   stock: {
     itemId: string;
     name: string;
@@ -77,6 +78,7 @@ export type Command = {
   revision?: number;
   form?: ReturnType<typeof payload>;
   allowNegative?: boolean;
+  negativeReview?: string;
   keepPrices?: boolean;
   acceptBasis?: boolean;
 };
