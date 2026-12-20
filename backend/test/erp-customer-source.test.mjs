@@ -167,8 +167,46 @@ async function setup(t, existing = false, reorder = false) {
       batchId: (await stageWorkbook(f, f.actor, i)).batchId,
       manifest: i.manifest,
     });
-  return { f, a, id, act, prepare, reconcile };
+  return { f, a, id, act, prepare, reconcile, batchId: first.batchId };
 }
+
+test("direct reconciliation accepts only audited native customer revisions after publication", async (t) => {
+  const { f, a, id, batchId, reconcile } = await setup(t);
+  const direct = () => reconcileBatch(f, f.actor, { batchId, manifest: a.manifest });
+  const save = async (raw) => {
+    const intent = parseIntent(raw);
+    const { token } = await previewCustomer(f.pool, f.actor, intent, f.config.jwtSecret);
+    const result = await saveCustomer(
+      f,
+      f.actor,
+      { key: randomUUID(), intent, token },
+      f.config.jwtSecret,
+    );
+    const checked = await direct();
+    assert.equal(checked.ok, true, raw.action + ": " + checked.pending.join(","));
+    return result;
+  };
+  let native = await save({
+    action: "create",
+    changes: { name: "Independent", kind: "company", vat: false },
+  });
+  for (const action of ["deactivate", "delete", "restore"]) {
+    native = await save({
+      action,
+      id: native.id,
+      expectedRevision: native.revision,
+      reason: "fixture",
+    });
+  }
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
+  assert.ok((await direct()).pending.includes("PUBLICATION_REVISION"));
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision-1 WHERE id=1");
+  await f.pool.query("DELETE FROM audit_logs WHERE action='erp.customers.restore'");
+  assert.ok((await direct()).pending.includes("PUBLICATION_REVISION"));
+  assert.equal((await reconcile(next(a))).ok, true);
+  await f.pool.execute("UPDATE customers SET name='changed' WHERE id=?", [id]);
+  await assert.rejects(direct(), { status: 409, code: "CUSTOMER_SOURCE" });
+});
 
 test("append does not reactivate customers or overwrite contacts", async (t) => {
   const { f, a, id, act, prepare, reconcile } = await setup(t, true);

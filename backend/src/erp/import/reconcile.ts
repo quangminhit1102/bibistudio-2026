@@ -1210,9 +1210,21 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
     ]);
     if (!asPrior && String(publication.data_revision) !== l.revision) {
       const [changes] = await c.execute<RowDataPacket[]>(
-        `SELECT COUNT(DISTINCT data_revision) n FROM erp_operations
-         WHERE data_revision>? AND data_revision<=? AND state=1
-           AND action IN ('pricing.customer','pricing.default','customers.update','customers.deactivate','customers.activate')`,
+        `SELECT COUNT(DISTINCT o.data_revision) n FROM erp_operations o
+         WHERE o.data_revision>? AND o.data_revision<=? AND o.state=1 AND (
+           o.action IN ('pricing.customer','pricing.default','customers.update','customers.deactivate','customers.activate')
+           OR (o.action IN ('customers.create','customers.delete','customers.restore')
+             AND o.to_revision=o.from_revision+1 AND EXISTS (
+               SELECT 1 FROM erp_master_versions h
+               JOIN customers c ON c.id=h.customer_id AND c.code_provenance='erp_native'
+               JOIN audit_logs a ON a.actor_id=h.actor_id AND a.target_type='erp' AND a.target_id=h.customer_id
+               WHERE a.action=CONCAT('erp.',o.action)
+                 AND JSON_UNQUOTE(JSON_EXTRACT(a.metadata,'$.operationId'))=o.public_id
+                 AND h.entity_type=0 AND h.customer_id=o.target_identity AND h.revision=o.to_revision
+                 AND h.actor_id=o.actor_identity AND h.entity_identity=o.target_identity
+                 AND JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.code_provenance'))='erp_native'
+             ))
+         )`,
         [publication.data_revision, l.revision],
       );
       if (BigInt(changes[0].n) !== BigInt(l.revision) - BigInt(publication.data_revision))
