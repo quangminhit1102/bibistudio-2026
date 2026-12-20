@@ -216,10 +216,21 @@ test("writes reject wrong routes, origins, unknown keys and oversized JSON", asy
   await f.send("", { ...cmd, key: "bad" }, 400);
   await f.send("", { ...cmd, revision: 1 }, 400);
   await f.send("/" + randomUUID(), cmd, 400);
-  const body = JSON.stringify(cmd).padEnd(32768);
+  const escapedAtLimit = (command) => {
+    const json = JSON.stringify(command).replaceAll("𠀀", "\\ud840\\udc00");
+    const bytes = Buffer.byteLength(json);
+    assert.ok(bytes > 32 * 1024 && bytes < 64 * 1024);
+    return json + " ".repeat(64 * 1024 - bytes);
+  };
+  const changes = { address: "𠀀".repeat(1000), notes: "𠀀".repeat(2000) };
+  const body = escapedAtLimit(
+    await f.command({ ...create, changes: { ...create.changes, ...changes } }),
+  );
   await f.send("", body + " ", 413);
   const { id } = await f.send("", body, 201);
-  const patch = await f.command(update(id, { phone: null }));
+  const patch = await f.command(
+    update(id, { address: "𠀀".repeat(999), notes: "𠀀".repeat(1999) }),
+  );
   await f.send("", patch, 400);
   await f.send("/" + randomUUID(), patch, 400);
   await f.send(
@@ -227,7 +238,7 @@ test("writes reject wrong routes, origins, unknown keys and oversized JSON", asy
     { ...patch, intent: { action: "delete", id, expectedRevision: 1, reason: "no" } },
     400,
   );
-  const payload = JSON.stringify(patch).padEnd(32768);
+  const payload = escapedAtLimit(patch);
   await f.send("/" + id, payload + " ", 413);
   await f.send("/" + id, payload, 200);
 });

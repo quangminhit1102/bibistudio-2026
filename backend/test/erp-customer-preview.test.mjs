@@ -65,7 +65,7 @@ async function setup(t) {
   return { ...f, base, post, add, existing };
 }
 
-test("preview accepts maximum Unicode fields through 32 KiB and rejects one more byte", async (t) => {
+test("preview accepts maximum Unicode fields through 64 KiB and rejects one more byte", async (t) => {
   const f = await setup(t);
   const label = "a".repeat(60);
   const text = "𠀀";
@@ -92,7 +92,9 @@ test("preview accepts maximum Unicode fields through 32 KiB and rejects one more
   assert.equal(other.status, 413);
   const result = await f.post(body);
   assert.equal(result.changes.find((x) => x.field === "notes").after, changes.notes);
-  const atLimit = body + " ".repeat(32 * 1024 - bytes);
+  const escaped = body.replaceAll(text, "\\ud840\\udc00");
+  assert.ok(Buffer.byteLength(escaped) > 32 * 1024);
+  const atLimit = escaped + " ".repeat(64 * 1024 - Buffer.byteLength(escaped));
   await f.post(atLimit);
   await f.post(atLimit + " ", 401, "");
   assert.equal((await f.post(atLimit + " ", 413)).error.code, "PAYLOAD_TOO_LARGE");

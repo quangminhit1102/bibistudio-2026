@@ -282,7 +282,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
     if (error.status === 413) {
       setTooLarge({
         intent: JSON.stringify(intent),
-        error: lookupError(error, "Yêu cầu vượt giới hạn 32 KiB. Hãy rút ngắn nội dung."),
+        error: lookupError(error, "Yêu cầu vượt giới hạn 64 KiB. Hãy rút ngắn nội dung."),
       });
       setStep({ kind: "form" });
       return;

@@ -344,7 +344,7 @@ test("413, preview outage and blockers never write", async () => {
   await start();
   request.mockRejectedValueOnce(new AdminHttpError(413, "BODY_LIMIT", "hidden"));
   click("Xem lại");
-  await screen.findByText(/32 KiB/);
+  await screen.findByText(/64 KiB/);
   fill(/Tên khách/, "Tên mới  ");
   expect(button("Xem lại")).toBeDisabled();
   fill(/Tên khách/, "Khác");
@@ -706,7 +706,7 @@ test("first save 413 has no prior uncertainty and still requires a changed inten
   await review();
   request.mockRejectedValueOnce(new AdminHttpError(413, "BODY_LIMIT", "size"));
   click("Lưu khách hàng");
-  await screen.findByText(/32 KiB/);
+  await screen.findByText(/64 KiB/);
   expect(button("Xem lại")).toBeDisabled();
   fill(/Tên khách/, "Sửa");
   expect(button("Xem lại")).toBeEnabled();

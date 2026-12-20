@@ -15,7 +15,7 @@ import { assertErpReady } from "../content/capability";
 import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
 
-export const customerBodyLimit = "32kb";
+const customerEditorLimit = "64kb";
 
 export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig) {
   const r = Router();
@@ -84,7 +84,7 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
     authenticate(auth),
     requirePermission("customers.view"),
     requireBrowserOrigin(config),
-    json({ limit: customerBodyLimit }),
+    json({ limit: customerEditorLimit, strict: true }),
     async (req, res) => {
       const intent = parseIntent(req.body);
       res.json(
@@ -112,7 +112,7 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       requirePermission("customers.view"),
       requirePermission("customers." + action),
       requireBrowserOrigin(config),
-      json({ limit: customerBodyLimit, strict: true }),
+      json({ limit: create || action === "update" ? customerEditorLimit : "32kb", strict: true }),
       async (req, res) => {
         const intent = req.body?.intent;
         if (
