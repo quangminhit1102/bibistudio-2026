@@ -103,6 +103,27 @@ test("new draft and direct confirmation require the reviewed customer revision",
   assert.equal(await f.scalar("SELECT vat_enabled FROM sales_order_versions"), "0");
 });
 
+test("draft-to-draft quote refresh keeps the saved price but an explicit override changes it", async (t) => {
+  const f = await draftFixture(t);
+  await f.save();
+  await f.price();
+  for (const [revision, unitPrice] of [
+    [1, "17"],
+    [2, "18"],
+  ]) {
+    const sourceLineId = await f.scalar(
+      "SELECT public_id FROM sales_line_versions ORDER BY id DESC LIMIT 1",
+    );
+    await f.save({ ...f.next, lines: [{ ...f.next.lines[0], sourceLineId, unitPrice }] }, revision);
+  }
+  assert.deepEqual(
+    (await f.rows("SELECT unit_price FROM sales_line_versions ORDER BY id")).map(
+      (row) => row.unit_price,
+    ),
+    ["19.0000", "19.0000", "18.0000"],
+  );
+});
+
 test("draft line prices survive refreshed quotes on confirmation", async (t) => {
   const f = await draftFixture(t);
   await f.save();

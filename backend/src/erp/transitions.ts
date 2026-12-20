@@ -522,11 +522,18 @@ export async function applyTransition(
               throw invalid();
             usedSourceLines.add(sourceId);
           }
+          const quote = quotes.get(input.salesItemId)!;
+          const quotedUnits = parseDecimal(quote.price, QUANTITY_PRICE);
+          const switched =
+            old && String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase();
+          const refreshedDraftQuote =
+            sourceLine &&
+            Number(old?.status) === 0 &&
+            (Number(sourceLine.default_revision) !== quote.defaultRevision ||
+              Number(sourceLine.cell_generation) !== quote.cellGeneration) &&
+            parseDecimal(input.unitPrice, QUANTITY_PRICE) === quotedUnits;
           const price =
-            old &&
-            (Number(old.status) === 0 ||
-              String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase()) &&
-            sourceLine
+            sourceLine && (switched || refreshedDraftQuote)
               ? sourceLine.unit_price
               : input.unitPrice;
           const units = parseDecimal(price, QUANTITY_PRICE);
@@ -534,8 +541,7 @@ export async function applyTransition(
             sourceLine && parseDecimal(sourceLine.unit_price, QUANTITY_PRICE) === units
               ? sourceLine
               : undefined;
-          const quote = quotes.get(input.salesItemId)!;
-          const matchesQuote = units === parseDecimal(quote.price, QUANTITY_PRICE);
+          const matchesQuote = units === quotedUnits;
           if (!stored && !matchesQuote) {
             if (!principal || !hasPermission(principal, "sales.price_override"))
               throw new ApiError(

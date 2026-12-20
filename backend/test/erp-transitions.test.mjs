@@ -680,6 +680,30 @@ async function actorWith(f, grants) {
   return { actor: await f.auth.authenticate(login.accessToken), role };
 }
 
+test("same-customer draft edits enforce price override and persist the requested price", async (t) => {
+  const f = await fixture(t);
+  const draft = { ...f.next, status: "draft" };
+  await f.run({ ...f.request, action: "edit" }, draft);
+  const sourceLineId = await f.scalar("SELECT public_id FROM sales_line_versions");
+  const edit = { ...f.request, action: "edit", key: randomUUID(), expectedRevision: 1 };
+  const changed = { ...draft, lines: [{ ...draft.lines[0], sourceLineId, unitPrice: "18" }] };
+  const { actor } = await actorWith(f, ["sales.edit"]);
+  await assert.rejects(f.run(edit, changed, actor), {
+    status: 403,
+    code: "PRICE_OVERRIDE_REQUIRED",
+  });
+  await f.run(edit, changed);
+  assert.deepEqual(
+    (await f.rows("SELECT unit_price,price_source FROM sales_line_versions ORDER BY id")).map(
+      (row) => [row.unit_price, Number(row.price_source)],
+    ),
+    [
+      ["19.0000", 0],
+      ["18.0000", 3],
+    ],
+  );
+});
+
 for (const extra of ["sales.hide", "stock.override"]) {
   test(`replay rechecks the operation's ${extra} grant`, async (t) => {
     const f = await fixture(t);
