@@ -186,8 +186,8 @@ function Impact({ data: s }: { data: Preview }) {
   );
 }
 export function Sales() {
-  const { key } = useSales();
-  return <SalesWorkspace key={JSON.stringify(key)} />;
+  const { workspaceKey } = useSales();
+  return <SalesWorkspace key={workspaceKey} />;
 }
 function SalesWorkspace() {
   const paused = useContext(CustomerEditorPaused);

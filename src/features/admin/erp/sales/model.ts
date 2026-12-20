@@ -153,14 +153,16 @@ export function errorText(e: unknown) {
 export function useSales() {
   const { session, http } = useAdmin();
   const principal = session?.kind === "http" ? session.principal : null;
+  const permissions = [...(principal?.permissions ?? [])].sort();
   return {
+    workspaceKey: JSON.stringify([session?.userId, permissions, principal?.fullAccess]),
     recoveryKey: "erp:sale:pending:" + session?.userId,
     key: [
       "bibi-admin",
       "sales",
       session?.userId,
       principal?.revision,
-      principal?.permissions,
+      permissions,
       principal?.fullAccess,
     ],
     can: (action: string) => canCode(session, "sales." + action),

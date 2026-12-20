@@ -9,10 +9,11 @@ vi.mock("../../src/features/admin/shared/forms/unsaved-guard", () => ({
   useUnsavedChanges: (dirty: boolean) => guard(dirty),
 }));
 const request = vi.fn();
+let revision = 1;
 const grants = ["sales.view"];
 vi.mock("../../src/features/admin/services/context", () => ({
   useAdmin: () => ({
-    session: { kind: "http", userId: "seller", principal: { permissions: grants } },
+    session: { kind: "http", userId: "seller", principal: { revision, permissions: [...grants] } },
     http: { request },
   }),
 }));
@@ -20,7 +21,8 @@ afterEach(() => {
   cleanup();
   sessionStorage.clear();
   request.mockReset();
-  grants.splice(1);
+  revision = 1;
+  grants.splice(0, grants.length, "sales.view");
   vi.restoreAllMocks();
 });
 const root = "/api/erp/sales-orders";
@@ -126,6 +128,16 @@ test("keyboard entry, customer switch retains quote, preview, frozen retry acros
   await user.type(quantity, "1{Enter}");
   await screen.findAllByText("19 ₫");
   expect(screen.getByLabelText("Tìm sản phẩm")).toHaveFocus();
+  client.removeQueries({ queryKey: ["bibi-admin"] });
+  revision++;
+  grants.reverse();
+  page.rerender(
+    <QueryClientProvider client={client}>
+      <Sales />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText("Xem lại phiếu")).toBeTruthy();
+  expect(screen.getAllByText("19 ₫").length).toBeGreaterThan(0);
   await user.click(screen.getByLabelText("Tìm khách hàng"));
   await user.click(await screen.findByRole("button", { name: /Khách B/ }));
   expect(screen.getByText(/giữ giá/i)).toBeTruthy();
