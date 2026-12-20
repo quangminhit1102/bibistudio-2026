@@ -338,6 +338,11 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.a-modal > .erp-prices,
+.erp-price-log {
+  padding: 16px;
+  min-width: 0;
+}
 .erp-price-history .a-btn,
 .erp-prices :is(input, button) {
   min-height: 44px;

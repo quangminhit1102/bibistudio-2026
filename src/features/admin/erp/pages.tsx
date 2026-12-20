@@ -329,38 +329,40 @@ function PriceHistory({ edit: { item, customer }, close }: { edit: Edit; close: 
       title="Lịch sử thay đổi"
       description={sku(item) + " · " + customerLabel(customer) + " · UTC"}
     >
-      {data.isPending ? (
-        <Skeleton />
-      ) : data.error ? (
-        <ErrorState error={lookupError(data.error)} onRetry={() => void data.refetch()} />
-      ) : (
-        <>
-          {data.data.history.length
-            ? data.data.history.map((h, i) => (
-                <p key={i}>
-                  {h.created} · {h.actor ?? "Không rõ người sửa"} · {h.name}{" "}
-                  {h.barcode ?? h.skuCode} ·{" "}
-                  {h.customerName
-                    ? [h.code, h.customerName].filter(Boolean).join(" · ")
-                    : "Giá mặc định"}
-                  <br />
-                  {money(h.beforePrice)} → {money(h.afterPrice)} · {h.reason}
-                </p>
-              ))
-            : "Chưa có thay đổi."}
-          {(offset > 0 || data.data.more) && (
-            <div className="erp-tools">
-              <Button disabled={!offset} onClick={() => page(offset - 50)}>
-                Trước
-              </Button>
-              Trang {offset / 50 + 1}
-              <Button disabled={!data.data.more} onClick={() => page(offset + 50)}>
-                Sau
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+      <div className="erp-price-log">
+        {data.isPending ? (
+          <Skeleton />
+        ) : data.error ? (
+          <ErrorState error={lookupError(data.error)} onRetry={() => void data.refetch()} />
+        ) : (
+          <>
+            {data.data.history.length
+              ? data.data.history.map((h, i) => (
+                  <p key={i}>
+                    {h.created} · {h.actor ?? "Không rõ người sửa"} · {h.name}{" "}
+                    {h.barcode ?? h.skuCode} ·{" "}
+                    {h.customerName
+                      ? [h.code, h.customerName].filter(Boolean).join(" · ")
+                      : "Giá mặc định"}
+                    <br />
+                    {money(h.beforePrice)} → {money(h.afterPrice)} · {h.reason}
+                  </p>
+                ))
+              : "Chưa có thay đổi."}
+            {(offset > 0 || data.data.more) && (
+              <div className="erp-tools">
+                <Button disabled={!offset} onClick={() => page(offset - 50)}>
+                  Trước
+                </Button>
+                Trang {offset / 50 + 1}
+                <Button disabled={!data.data.more} onClick={() => page(offset + 50)}>
+                  Sau
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </Modal>
   );
 }
