@@ -184,7 +184,7 @@ test("failed post-activation probe rolls app back while keeping DB writes and lo
         verifyDatabase: verifier.config.database,
         directory: join(root, "backups"),
         releaseId: release.manifest.releaseId,
-        flavor: "mariadb",
+        flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
         runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
       }),
     verifyReleaseProbe: async () => ({ ok: true }),
