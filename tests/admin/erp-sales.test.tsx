@@ -27,7 +27,7 @@ afterEach(() => {
 });
 const root = "/api/erp/sales-orders";
 const slip = {
-  id: "private-order",
+  id: "12345678-0000-0000-0000-000000000001",
   code: "PGH-01",
   name: "Khách B",
   revision: 2,
@@ -480,5 +480,60 @@ test.each([403, 409, 200])(
     expect(sessionStorage.length).toBe(0);
     expect(screen.getByText("Lập phiếu")).toBeTruthy();
     expect(request.mock.calls.some(([path]) => path === root)).toBe(false);
+  },
+);
+
+test("refreshing the original customer retains order VAT without toggle permission", async () => {
+  grants.push("sales.edit");
+  request.mockImplementation(async (path) => {
+    if (path.startsWith(root + "/customers"))
+      return { rows: [{ id: "b", name: "Tên mới", revision: 3, vat: 0, address: "Mới" }] };
+    if (path.startsWith(root + "?")) return { rows: [slip] };
+    return slip;
+  });
+  open();
+  fireEvent.click(await screen.findByText(slip.code));
+  fireEvent.click(await screen.findByText("Chỉnh sửa"));
+  fireEvent.click(screen.getByLabelText("Tìm khách hàng"));
+  fireEvent.click(await screen.findByRole("button", { name: /Tên mới/ }));
+  expect(screen.getByLabelText("Tính VAT 8%")).toBeDisabled();
+  expect(screen.getByLabelText("Tính VAT 8%")).toBeChecked();
+  fireEvent.click(screen.getByText("Xem lại phiếu"));
+  await waitFor(() =>
+    expect(
+      request.mock.calls.find(([url]) => url === root + "/preview")?.[1].body.form,
+    ).toMatchObject({ vat: true, customerRevision: 3, address: "Mới" }),
+  );
+});
+
+test.each([null, {}, { id: slip.id, revision: 0 }, { id: "bad", revision: 1 }])(
+  "invalid save and reconciliation pins retain the operation key: %j",
+  async (response) => {
+    grants.push("sales.hide", "sales.create");
+    let checks = 0;
+    request.mockImplementation(async (path) => {
+      if (path === root) return response;
+      if (path === root + "/reconcile")
+        return { saved: ++checks === 1 ? response : { id: slip.id, revision: 3 } };
+      if (path.startsWith(root + "?")) return { rows: [slip] };
+      return slip;
+    });
+    open();
+    fireEvent.click(await screen.findByText(slip.code));
+    fireEvent.click(await screen.findByText("Ẩn phiếu"));
+    fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Đối chiếu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ẩn phiếu" }));
+    await screen.findByText(/Chưa rõ kết quả/);
+    const key = request.mock.calls.find(([p]) => p === root)![1].body.key;
+    for (let i = 0; i < 2; i++) {
+      await waitFor(() => expect(screen.getByText("Kiểm tra kết quả")).toBeEnabled());
+      expect(sessionStorage.getItem("erp:sale:pending:seller")).toBe(key);
+      expect(screen.queryByText(/Đã lưu/)).toBeNull();
+      fireEvent.click(screen.getByText("Kiểm tra kết quả"));
+      await waitFor(() => expect(checks).toBe(i + 1));
+    }
+    await screen.findByText("Đã lưu · Lần 3");
+    expect(sessionStorage.length).toBe(0);
+    expect(request.mock.calls.filter(([p]) => p === root)).toHaveLength(1);
   },
 );

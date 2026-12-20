@@ -312,6 +312,13 @@ function SalesWorkspace() {
     cache.setQueryData(recovery, null);
   }
   function saved(pin: Pin) {
+    if (
+      typeof pin?.id !== "string" ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pin.id) ||
+      !Number.isSafeInteger(pin.revision) ||
+      pin.revision < 1
+    )
+      throw new Error("Kết quả lưu phiếu không hợp lệ.");
     forget();
     void cache.invalidateQueries({ queryKey: ["bibi-admin"], refetchType: "none" });
     go(pin);
@@ -324,8 +331,8 @@ function SalesWorkspace() {
     fail(undefined);
     try {
       const result = await api<{ saved: Pin | null }>("/reconcile", { key: marker });
-      if (result.saved) saved(result.saved);
-      else setChecked("missing");
+      if (result.saved === null) setChecked("missing");
+      else saved(result.saved);
     } catch (e) {
       if (
         e instanceof AdminHttpError &&
