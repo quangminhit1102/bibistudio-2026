@@ -1,11 +1,16 @@
-import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { CustomerList } from "@/features/admin/erp/customers/List";
 import { AdminProvider, useAdmin } from "@/features/admin/services/context";
 import { createHttpAuthService } from "@/features/admin/accounts/auth/http-service";
-import { createAdminHttp } from "@/lib/admin-http";
+import { AdminHttpError, createAdminHttp } from "@/lib/admin-http";
 import { profile } from "./helpers/http-client";
 
 const viewer = { ...profile, permissions: ["customers.view"] };
@@ -73,6 +78,7 @@ function setup() {
 }
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -149,10 +155,13 @@ test("revoking restore or view with unchanged revision discards private results"
 });
 
 test("Enter searches immediately; back restores filters, page, keyboard focus and scroll", async () => {
-  const { request, last, show } = setup();
+  const { request, last, show, admin } = setup();
+  const scrollTo = vi.fn();
+  vi.stubGlobal("scrollTo", scrollTo);
   const user = userEvent.setup();
   await screen.findByText(customer.name);
   request.mockResolvedValueOnce({ ...page, moreCustomers: true });
+  await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
   await user.type(screen.getByLabelText("Từ khóa"), "001{Enter}");
   expect(last().searchParams.get("q")).toBe("001");
   await user.click(await screen.findByRole("button", { name: "Tiếp theo" }));
@@ -162,12 +171,18 @@ test("Enter searches immediately; back restores filters, page, keyboard focus an
   await user.tab();
   expect(row).toHaveFocus();
   const scroll = screen.getByRole("region", { name: "Danh sách khách hàng" });
+  vi.stubGlobal("scrollY", 360);
   scroll.scrollTop = 170;
+  scroll.scrollLeft = 14;
   fireEvent.scroll(scroll);
   show(false);
+  vi.stubGlobal("scrollY", 0);
   show(true);
   const firstRowAfterBack = await screen.findByRole("row", { name: /Khách thử/ });
   expect(firstRowAfterBack).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Bộ lọc" })).toHaveAttribute("aria-expanded", "true");
+  expect(scrollTo).toHaveBeenCalledWith(0, 360);
+  expect(screen.getByRole("region", { name: "Danh sách khách hàng" }).scrollLeft).toBe(14);
   expect(screen.getByRole("region", { name: "Danh sách khách hàng" }).scrollTop).toBe(170);
   expect(screen.getByLabelText("Từ khóa")).toHaveValue("001");
   expect(last().searchParams.get("row")).toBe("50");
@@ -175,6 +190,15 @@ test("Enter searches immediately; back restores filters, page, keyboard focus an
   expect(screen.queryByText("Thêm khách hàng")).toBeNull();
   fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "excel_import" } });
   expect(last().searchParams.get("row")).toBe("0");
+  await screen.findByText(customer.name);
+  await act(() => admin().logout());
+  scrollTo.mockClear();
+  await act(() => admin().login({ username: "next", password: "" }));
+  await screen.findByText(customer.name);
+  expect(screen.getByRole("button", { name: "Bộ lọc" })).toHaveAttribute("aria-expanded", "false");
+  expect(scrollTo).not.toHaveBeenCalled();
+  expect(screen.getByRole("region", { name: "Danh sách khách hàng" }).scrollTop).toBe(0);
+  expect(screen.getByRole("row", { name: /Khách thử/ })).not.toHaveFocus();
 });
 
 test("empty last page steps back; retry and reset distinguish empty states", async () => {
@@ -217,18 +241,8 @@ test("mobile filters expand on demand and each card keeps code, contact, VAT and
   expect(cards[1]).toHaveTextContent("ERP");
 });
 
-test("list response follows the ERP read contract and detail keys are scoped", async () => {
+test("detail keys are scoped", async () => {
   const { customerKeys } = await import("@/features/admin/erp/customers/api");
-  type ServerPage = Awaited<
-    ReturnType<typeof import("../../backend/src/erp/customers/read").listCustomers>
-  >;
-  type ClientPage = Awaited<
-    ReturnType<
-      ReturnType<typeof import("@/features/admin/erp/customers/api").useCustomerApi>["getCustomers"]
-    >
-  >;
-  expectTypeOf<ServerPage>().toMatchTypeOf<ClientPage>();
-  expectTypeOf(page).toMatchTypeOf<ClientPage>();
   expect(customerKeys("one", customer.id)).toEqual([...customerKeys("one"), "detail", customer.id]);
   expect(customerKeys("one")).not.toEqual(customerKeys("two"));
 });
@@ -260,4 +274,49 @@ test("pending deleted results cannot cross a restore revocation", async () => {
   await act(async () => slow.resolve(deleted));
   expect(screen.queryByText("Khách cũ")).toBeNull();
   expect(JSON.stringify(query.getQueriesData({}))).not.toContain("Khách cũ");
+});
+
+test.each(["focus", "reconnect"])(
+  "%s does not retry 403 but resumes after manual recovery",
+  async (trigger) => {
+    const { request } = setup();
+    request.mockRejectedValueOnce(new AdminHttpError(403, "FORBIDDEN", "Không có quyền"));
+    const refresh = () =>
+      act(async () => {
+        if (trigger === "focus") {
+          focusManager.setFocused(false);
+          focusManager.setFocused(true);
+        } else {
+          onlineManager.setOnline(false);
+          onlineManager.setOnline(true);
+        }
+      });
+    try {
+      await screen.findByRole("alert");
+      await refresh();
+      expect(request).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByText("Thử lại"));
+      await screen.findByText(customer.name);
+      expect(request).toHaveBeenCalledTimes(2);
+      await refresh();
+      expect(request).toHaveBeenCalledTimes(3);
+    } finally {
+      focusManager.setFocused(undefined);
+      onlineManager.setOnline(true);
+    }
+  },
+);
+
+test("server error exposes only a safe lookup code, not details or SQL", async () => {
+  const { request } = setup();
+  request
+    .mockRejectedValueOnce(
+      new AdminHttpError(503, "SERVICE_UNAVAILABLE", "Lỗi dịch vụ", { reason: "private" }),
+    )
+    .mockRejectedValueOnce(new AdminHttpError(500, "bad code private", "SELECT private"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Mã tra cứu: SERVICE_UNAVAILABLE");
+  expect(screen.getByRole("alert")).not.toHaveTextContent("private");
+  fireEvent.click(screen.getByText("Thử lại"));
+  await screen.findByText("Không tải được dữ liệu");
+  expect(screen.getByRole("alert")).not.toHaveTextContent(/private|Mã tra cứu/);
 });

@@ -4,6 +4,7 @@
     "src/**/*.tsx",
     "site/**/*.ts",
     "site/**/*.tsx",
+    "tests/admin/erp-customer-list.contract.ts",
     "vite.config.ts",
     "eslint.config.js"
   ],

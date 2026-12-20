@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AdminHttpError } from "@/lib/admin-http";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge,
@@ -20,6 +21,19 @@ const states = {
 } as const;
 const pageSize = 50;
 
+function allowRefresh({ state }: { state: { error: Error | null } }) {
+  const { error } = state;
+  return !(error instanceof AdminHttpError && [401, 403, 404].includes(error.status));
+}
+
+function lookupError(error: Error) {
+  if (!(error instanceof AdminHttpError)) return error;
+  const message = error.status >= 500 ? "Dịch vụ tạm thời không khả dụng." : error.message;
+  const code =
+    typeof error.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code) ? error.code : null;
+  return new Error(code ? message + " Mã tra cứu: " + code : message);
+}
+
 export function CustomerList() {
   const { scope, restore, getCustomers } = useCustomerApi();
   return scope ? (
@@ -27,9 +41,22 @@ export function CustomerList() {
   ) : null;
 }
 
-type Position = { filter: Filter; focused?: string; top: number; left: number; windowY: number };
+type Position = {
+  filter: Filter;
+  expanded: boolean;
+  focused?: string;
+  top: number;
+  left: number;
+  windowY: number;
+};
 
-const initialPosition: Position = { filter: defaults, top: 0, left: 0, windowY: 0 };
+const initialPosition: Position = {
+  filter: defaults,
+  expanded: false,
+  top: 0,
+  left: 0,
+  windowY: 0,
+};
 
 function List({
   scope,
@@ -51,7 +78,7 @@ function List({
   const [saved] = useState(position ?? initialPosition);
   const [filter, setFilter] = useState(saved.filter);
   const [draft, setDraft] = useState(filter.q);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(saved.expanded);
   const container = useRef<HTMLDivElement>(null);
   const focused = useRef(saved.focused);
   const returning = useRef(true);
@@ -62,6 +89,8 @@ function List({
     queryFn: ({ signal }) => getCustomers(filter, signal),
     enabled: !pending,
     retry: false,
+    refetchOnWindowFocus: allowRefresh,
+    refetchOnReconnect: allowRefresh,
     gcTime: 0,
   });
   function change(next: Filter) {
@@ -104,6 +133,7 @@ function List({
         (old) =>
           old && {
             filter,
+            expanded,
             focused: focused.current,
             top: region?.scrollTop ?? 0,
             left: region?.scrollLeft ?? 0,
@@ -111,7 +141,7 @@ function List({
           },
       );
     };
-  }, [client, scope, filter, saved, pending, result.isSuccess]);
+  }, [client, scope, filter, expanded, saved, pending, result.isSuccess]);
 
   const filtered =
     filter.q || filter.status !== defaults.status || filter.source !== defaults.source;
@@ -175,7 +205,7 @@ function List({
         {pending || result.isPending ? (
           <Skeleton />
         ) : result.error ? (
-          <ErrorState error={result.error} onRetry={() => void result.refetch()} />
+          <ErrorState error={lookupError(result.error)} onRetry={() => void result.refetch()} />
         ) : result.data.customers.length ? (
           <>
             <div
