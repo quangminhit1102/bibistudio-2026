@@ -4,7 +4,20 @@ const resources: Record<
   { label: string; actions: string[]; actionLabels?: Record<string, string> }
 > = {
   sales_items: { label: "SKU kinh doanh", actions: ["view", "import"] },
-  customers: { label: "khách hàng ERP", actions: ["view", "import"] },
+  customers: {
+    label: "khách hàng ERP",
+    actions: [
+      "view",
+      "import",
+      "create",
+      "update",
+      "deactivate",
+      "activate",
+      "delete",
+      "restore",
+      "history",
+    ],
+  },
   pricing: { label: "giá bán ERP", actions: ["view", "update"] },
   sales: {
     label: "phiếu bán ERP",
@@ -87,6 +100,7 @@ const actions: Record<string, string> = {
   design: "Thiết kế",
   publish: "Xuất bản",
   delete: "Xóa",
+  restore: "Khôi phục",
   export: "Xuất dữ liệu",
   activate: "Kích hoạt",
   deactivate: "Ngừng hoạt động",

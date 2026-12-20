@@ -44,6 +44,32 @@ test("ERP grants use exact server codes without adding browser-only permission c
   }
 });
 
+test("customer grants do not inherit Website or import privileges", () => {
+  expect(can(session(["customer.update", "customers.import"]), "erp_customers", "update")).toBe(
+    false,
+  );
+  expect(resources).not.toContain("erp_customers");
+  for (const role of ["super-admin", "administrator", "manager", "editor", "viewer"])
+    expect(defaultPermissions(role).erp_customers).toBeUndefined();
+  for (const action of [
+    "create",
+    "update",
+    "deactivate",
+    "activate",
+    "delete",
+    "restore",
+    "history",
+  ] as const) {
+    const grant = `customers.${action}`;
+    const granted = session(["customers.view", grant]);
+    expect(can(granted, "erp_customers", action, undefined, enabled)).toBe(true);
+    expect(can(granted, "erp_customers", action, undefined, disabled)).toBe(false);
+    expect(can(session([grant]), "erp_customers", action, undefined, enabled)).toBe(false);
+    const revoked = session(["customers.view", "customers.import", `customer.${action}`]);
+    expect(can(revoked, "erp_customers", action, undefined, enabled)).toBe(false);
+  }
+});
+
 test("ERP foundation belongs only to Kinh doanh and grants no Website administration", () => {
   expect(adminWorkspaces).toEqual([
     { id: "website", label: "Website" },
