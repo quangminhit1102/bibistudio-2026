@@ -1,0 +1,182 @@
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { z } from "zod/v4";
+import { ApiError } from "../../http/errors";
+import { validate } from "../../http/validation";
+import { readScope } from "../read/context";
+import { normalizeSearchName } from "../pricing";
+import { formatDecimal, parseDecimal } from "../decimal";
+import { id } from "./write";
+
+const offset = z.coerce.number().int().min(0).max(10000000).default(0);
+const search = z.strictObject({ q: z.string().trim().max(191).default(""), offset });
+const status = ["draft", "confirmed", "void"] as const;
+const page = (rows: unknown[]) => ({ rows: rows.slice(0, 25), more: rows.length > 25 });
+const like = (q: string) => "%" + q.replace(/[=%_]/g, "=$&") + "%";
+const decimal = (v: unknown) =>
+  formatDecimal(parseDecimal(String(v ?? "0"), { precision: 65, scale: 4 }), 4);
+const local = (value: string) =>
+  new Date(+new Date(value.replace(" ", "T") + "Z") + 7 * 3600000).toISOString().slice(0, 19);
+type Kind = "receipt" | "adjustment";
+
+export async function inventory(c: PoolConnection, raw: unknown) {
+  const scope = readScope(c, "stock.view");
+  const {
+    q,
+    offset: start,
+    active,
+  } = validate(search.extend({ active: z.literal("1").optional() }), raw);
+  const [rows] = await c.query<RowDataPacket[]>(
+    `
+ SELECT s.id sku,s.public_id id,s.name,s.code,s.barcode,s.unit,s.active,s.archived_at,s.deleted_at,b.on_hand
+ FROM sales_items s LEFT JOIN erp_stock_balances b ON b.generation_id=? AND b.sales_item_id=s.id
+ WHERE ${active ? "s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL AND " : ""}
+ (CONCAT_WS(' ',s.name,s.code,s.barcode) LIKE ? ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
+ OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND k.raw_identity LIKE ? ESCAPE '='))
+ ORDER BY s.barcode=? DESC,s.name_search,s.id LIMIT 26 OFFSET ?`,
+    [scope.generation, like(q), like(normalizeSearchName(q)), like(q), q, start],
+  );
+  if (!rows.length) return page([]);
+  const ids = rows.map((r) => r.sku);
+  const [aliases] = await c.query<RowDataPacket[]>(
+    "SELECT sales_item_id,raw_identity FROM erp_report_keys WHERE sales_item_id IN (?) ORDER BY raw_identity",
+    [ids],
+  );
+  // Sum only the page's ERP-owned net movements, never order/report rows.
+  const [totals] = await c.query<RowDataPacket[]>(
+    `
+ SELECT sales_item_id,SUM(IF(receipt_id IS NULL,0,delta)) received,
+ SUM(IF(order_id IS NULL,0,-delta)) sold,SUM(IF(adjustment_id IS NULL,0,delta)) adjusted
+ FROM stock_movements WHERE sales_item_id IN (?) AND product_id IS NULL GROUP BY sales_item_id`,
+    [ids],
+  );
+  return page(
+    rows.map((r) => {
+      const t = totals.find((t) => t.sales_item_id === r.sku);
+      if (t && r.on_hand == null)
+        throw new ApiError(409, "STOCK_REBUILD_REQUIRED", "Thiếu số dư kho, cần đối soát.");
+      return {
+        id: r.id,
+        name: r.name,
+        barcode: r.barcode,
+        code: r.code,
+        unit: r.unit,
+        active: !!Number(r.active) && !r.archived_at && !r.deleted_at,
+        aliases: aliases.filter((a) => a.sales_item_id === r.sku).map((a) => a.raw_identity),
+        received: decimal(t?.received),
+        sold: decimal(t?.sold),
+        adjusted: decimal(t?.adjusted),
+        onHand: decimal(r.on_hand),
+      };
+    }),
+  );
+}
+export async function ledger(c: PoolConnection, raw: unknown) {
+  readScope(c, "stock.view");
+  const { itemId, offset: start } = validate(z.strictObject({ itemId: id, offset }), raw);
+  const [rows] = await c.query<RowDataPacket[]>(
+    `
+ SELECT m.id,m.delta,m.stock_before,m.stock_after,m.actor_name,m.posted_at,m.occurred_at,
+ IF(op.action='imports.document','Nhập từ Excel',m.reason) reason,op.target_type,op.to_revision,
+ COALESCE(r.code,a.code,o.code) code,COALESCE(r.public_id,a.public_id) documentId
+ FROM sales_items s JOIN stock_movements m ON m.sales_item_id=s.id
+ JOIN erp_operations op ON op.id=m.operation_id
+ LEFT JOIN stock_receipts r ON r.id=m.receipt_id LEFT JOIN stock_adjustments a ON a.id=m.adjustment_id LEFT JOIN sales_orders o ON o.id=m.order_id
+ WHERE s.public_id=? AND m.product_id IS NULL ORDER BY op.data_revision DESC,m.id DESC LIMIT 26 OFFSET ?`,
+    [itemId, start],
+  );
+  return page(
+    rows.map((r) => ({
+      id: r.id,
+      kind: ["sale", "receipt", "adjustment"][Number(r.target_type)],
+      code: r.code,
+      documentId: r.documentId,
+      revision: Number(r.to_revision),
+      actor: r.actor_name,
+      reason: r.reason,
+      posted: local(r.posted_at),
+      occurred: local(r.occurred_at),
+      before: decimal(r.stock_before),
+      after: decimal(r.stock_after),
+      delta: decimal(r.delta),
+    })),
+  );
+}
+function summary(r: RowDataPacket, kind: Kind) {
+  const imported = Number(r.source) === 1;
+  return {
+    id: r.documentId,
+    kind,
+    code: r.code,
+    revision: Number(r.revision),
+    currentRevision: Number(r.currentRevision),
+    day: local(r.occurred_at).slice(0, 10),
+    posted: local(r.created_at),
+    status: status[Number(r.status)],
+    imported,
+    actor: r.actor,
+    reason: imported && Number(r.revision) === 1 ? "Nhập từ Excel" : r.reason,
+    nonPosting: Number(r.non_posting) === 1,
+    direction: Number(r.direction) === 0 ? -1 : 1,
+  };
+}
+const fields =
+  "h.public_id documentId,h.source,h.code,h.revision currentRevision,v.*,u.display_name actor";
+export async function documents(c: PoolConnection, raw: unknown, kind: Kind, history?: string) {
+  readScope(c, "stock.view");
+  if (history) readScope(c, "stock.history");
+  const {
+    q,
+    status: state,
+    offset: start,
+  } = validate(search.extend({ status: z.enum(status).optional() }), raw);
+  const [rows] = await c.query<RowDataPacket[]>(
+    `
+ SELECT ${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON ${history ? "v." + kind + "_id=h.id" : "v.id=h.current_version_id"}
+ LEFT JOIN users u ON u.id=v.actor_id WHERE ${history ? "h.public_id=?" : "(h.code LIKE ? ESCAPE '=' OR v.notes LIKE ? ESCAPE '=' OR v.reason LIKE ? ESCAPE '=')"}
+ ${state ? " AND v.status=?" : ""} ORDER BY ${history ? "v.revision" : "v.occurred_at"} DESC,v.id DESC LIMIT 26 OFFSET ?`,
+    [
+      ...(history ? [history] : [like(q), like(q), like(q)]),
+      ...(state ? [status.indexOf(state)] : []),
+      start,
+    ],
+  );
+  return page(rows.map((r) => summary(r, kind)));
+}
+export async function detail(c: PoolConnection, raw: unknown, kind: Kind, documentId: string) {
+  const scope = readScope(c, "stock.view");
+  const { revision } = validate(
+    z.strictObject({ revision: z.coerce.number().int().positive().optional() }),
+    raw,
+  );
+  if (revision) readScope(c, "stock.history");
+  const [[row]] = await c.execute<RowDataPacket[]>(
+    `
+ SELECT ${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON v.${kind}_id=h.id
+ LEFT JOIN users u ON u.id=v.actor_id WHERE h.public_id=? AND v.revision=${revision ? "?" : "h.revision"}`,
+    revision ? [documentId, revision] : [documentId],
+  );
+  if (!row) throw new ApiError(404, "NOT_FOUND", "Không tìm thấy phiếu.");
+  const [lines] = await c.execute<RowDataPacket[]>(
+    `
+ SELECT l.*,s.public_id itemId,s.code,b.on_hand,JSON_UNQUOTE(JSON_EXTRACT(l.field_provenance,'$.rawKey')) rawKey
+ FROM ${kind}_line_versions l JOIN sales_items s ON s.id=l.sales_item_id
+ LEFT JOIN erp_stock_balances b ON b.sales_item_id=s.id AND b.generation_id=?
+ WHERE l.version_id=? ORDER BY l.line_no`,
+    [scope.generation, row.id],
+  );
+  return {
+    ...summary(row, kind),
+    notes: row.notes ?? "",
+    lines: lines.map((l) => ({
+      itemId: l.itemId,
+      code: l.code,
+      name: l.name_snapshot,
+      barcode: l.barcode_snapshot,
+      unit: l.unit_snapshot,
+      qty: decimal(l.qty),
+      onHand: decimal(l.on_hand),
+      nonPosting: Number(l.non_posting) === 1,
+      rawKey: l.rawKey,
+    })),
+  };
+}

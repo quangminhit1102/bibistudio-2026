@@ -21,7 +21,7 @@ const contracts = {
     "void",
     "history",
   ],
-  stock: ["view", "confirm", "void", "adjust", "override"],
+  stock: ["view", "receive", "update_receipt", "confirm", "void", "history", "adjust", "override"],
   pricing: ["view", "update", "history"],
   sales_items: ["view", "import"],
   customers: [

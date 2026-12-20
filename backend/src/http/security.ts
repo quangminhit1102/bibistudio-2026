@@ -61,6 +61,8 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
         )) ||
       (req.method === "POST" &&
         /^\/api\/erp\/sales-orders(?:\/(?:preview|quotes))?\/?$/i.test(req.path)) ||
+      (req.method === "POST" &&
+        /^\/api\/erp\/stock-(?:receipts|adjustments)\/?$/i.test(req.path)) ||
       (req.method === "POST" && /^\/api\/posts\/?$/i.test(req.path)) ||
       (req.method === "PUT" && /^\/api\/posts\/[^/]+\/?$/i.test(req.path)) ||
       (req.method === "POST" &&
