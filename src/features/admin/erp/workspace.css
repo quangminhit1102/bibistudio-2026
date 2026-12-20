@@ -338,6 +338,7 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.erp-price-history .a-btn,
 .erp-prices :is(input, button) {
   min-height: 44px;
   min-width: 44px;
@@ -373,6 +374,12 @@
   display: none;
 }
 @media (max-width: 767px) {
+  .erp-prices .erp-scroll button,
+  .erp-prices .erp-tools .a-btn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
   .erp-prices .erp-scroll {
     max-height: none;
     border: 0;

@@ -49,7 +49,8 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
     if (
       (req.method === "PUT" &&
         /^\/api\/(?:profile|accounts\/[a-f0-9-]{36})\/avatar\/?$/i.test(req.path)) ||
-      (req.method === "POST" && /^\/api\/(?:media|customers\/import)\/?$/i.test(req.path)) ||
+      (req.method === "POST" &&
+        /^\/api\/(?:media|customers\/import|erp\/prices)\/?$/i.test(req.path)) ||
       (req.method === "POST" &&
         /^\/api\/erp\/customers(?:\/preview|\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/(?:activate|deactivate|delete|restore))?\/?$/i.test(
           req.path,

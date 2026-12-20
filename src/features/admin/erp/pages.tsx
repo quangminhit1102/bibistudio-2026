@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, skipToken, useQueryClient } from "@tanstack/react-query";
 import { useAdmin } from "../services/context";
 import { canCode } from "../accounts/permissions";
@@ -43,19 +43,22 @@ type Result = {
   moreCustomers: boolean;
   moreItems: boolean;
   cells?: Cell[];
-  history?: Entry[];
 };
 type Edit = { item: Item; customer?: Customer; cell?: Cell };
 const titles = { items: "Sản phẩm", prices: "Bảng giá" };
 export const Items = () => <Workspace page="items" />;
 export function Prices() {
   const { session, http } = useAdmin();
-  if (
+  const cache = useQueryClient();
+  const denied =
     !http ||
     session?.kind !== "http" ||
-    !["pricing.view", "sales_items.view", "customers.view"].every((code) => canCode(session, code))
-  )
-    return <p role="alert">Bạn không có quyền xem bảng giá.</p>;
+    !["pricing.view", "sales_items.view", "customers.view"].every((code) => canCode(session, code));
+  const noWrite = denied || !canCode(session, "pricing.update");
+  useEffect(() => {
+    if (noWrite) cache.removeQueries({ queryKey: ["bibi-admin", "price-draft"] });
+  }, [cache, noWrite]);
+  if (denied) return <p role="alert">Bạn không có quyền xem bảng giá.</p>;
   return (
     <Workspace
       key={JSON.stringify([
@@ -83,7 +86,10 @@ function Workspace({ page }: { page: keyof typeof titles }) {
   const matrix = page === "prices";
   const [filters, set] = useState({ row: 0, column: 0, q: "", customer: "", status: "all" });
 
-  const [history, show] = useState(false);
+  const [browse, toggle] = useState(false);
+  const [history, show] = useState<Edit>();
+  const canHistory = matrix && canCode(session, "pricing.history");
+  const browsing = canHistory && browse;
   const params = new URLSearchParams({
     ...filters,
     row: String(filters.row),
@@ -108,6 +114,11 @@ function Workspace({ page }: { page: keyof typeof titles }) {
     gcTime: 0,
   });
   const { items = [], customers = [], cells = [] } = data.data ?? {};
+  const cache = useQueryClient();
+  useEffect(() => {
+    if (matrix && !allowRefresh(data.error))
+      cache.removeQueries({ queryKey: ["bibi-admin", "price-draft"] });
+  }, [cache, matrix, data.error]);
   const draft = usePriceDraft(
     matrix && !data.isPending && canCode(session, "pricing.update") && allowRefresh(data.error),
   );
@@ -130,17 +141,17 @@ function Workspace({ page }: { page: keyof typeof titles }) {
     );
     return (
       <td key={customer?.id ?? "default"} className={cell?.price ? "erp-custom" : "erp-fallback"}>
-        {draft.enabled ? (
+        {browsing || draft.enabled ? (
           <button
-            disabled={draft.locked || (!pending && draft.full)}
+            disabled={!browsing && (draft.locked || (!pending && draft.full))}
             aria-label={[
-              sku(item),
+              browsing ? "Xem lịch sử " + sku(item) : sku(item),
               customerLabel(customer),
               source,
               label,
               pending ? "Có nháp" : "",
             ].join(" · ")}
-            onClick={() => draft.select(edit)}
+            onClick={() => (browsing ? show(edit) : draft.select(edit))}
           >
             {content}
           </button>
@@ -177,8 +188,14 @@ function Workspace({ page }: { page: keyof typeof titles }) {
     <section className={matrix ? "erp-panel erp-prices" : "erp-panel"}>
       <div className="erp-tools">
         <h1>{titles[page]}</h1>
-        {matrix && canCode(session, "pricing.history") && !!data.data?.history && !data.error && (
-          <Button onClick={() => show(true)}>Lịch sử thay đổi</Button>
+        {canHistory && !data.error && (
+          <Button
+            aria-pressed={browsing}
+            variant={browsing ? "primary" : "outline"}
+            onClick={() => toggle(!browse)}
+          >
+            Lịch sử thay đổi
+          </Button>
         )}
         <Button onClick={() => void data.refetch()}>Tải lại</Button>
       </div>
@@ -187,6 +204,12 @@ function Workspace({ page }: { page: keyof typeof titles }) {
           ? "Chỉ hiển thị khách và sản phẩm đang hoạt động. Giá mới không thay đổi phiếu đã lập."
           : "Dữ liệu kinh doanh · Chỉ xem"}
       </p>
+      {browsing && (
+        <p role="status">
+          Chọn một ô để xem lịch sử giá.{" "}
+          <Button onClick={() => toggle(false)}>Thoát lịch sử</Button>
+        </p>
+      )}
       {matrix && draft.panel}
       <form
         className="erp-tools"
@@ -271,30 +294,74 @@ function Workspace({ page }: { page: keyof typeof titles }) {
           {!items.length && <p>Không có dữ liệu phù hợp.</p>}
           {matrix && !customers.length && <p>Không có khách hàng phù hợp.</p>}
           {pager("row", data.data.moreItems)}
-          <Modal
-            open={history && !!data.data.history && canCode(session, "pricing.history")}
-            onOpenChange={show}
-            className="erp-price-history"
-            title="Lịch sử thay đổi"
-            description="Tối đa 50 thay đổi gần nhất trên toàn bảng · UTC"
-          >
-            {data.data.history?.length
-              ? data.data.history.map((h, i) => (
-                  <p key={i}>
-                    {h.created} · {h.actor ?? "Không rõ người sửa"} · {h.name}{" "}
-                    {h.barcode ?? h.skuCode} ·{" "}
-                    {h.customerName
-                      ? [h.code, h.customerName].filter(Boolean).join(" · ")
-                      : "Giá mặc định"}
-                    <br />
-                    {money(h.beforePrice)} → {money(h.afterPrice)} · {h.reason}
-                  </p>
-                ))
-              : "Chưa có thay đổi."}
-          </Modal>
+          {history && browsing && <PriceHistory edit={history} close={() => show(undefined)} />}
         </>
       )}
     </section>
+  );
+}
+
+function PriceHistory({ edit: { item, customer }, close }: { edit: Edit; close: () => void }) {
+  const { http, session } = useAdmin();
+  const [offset, page] = useState(0);
+  const params = new URLSearchParams({
+    itemId: item.id,
+    ...(customer ? { customerId: customer.id } : {}),
+    offset: String(offset),
+  });
+  const data = useQuery({
+    queryKey: ["bibi-admin", "erp", session?.userId, "price-history", params.toString()],
+    queryFn: ({ signal }) =>
+      http!.request<{ history: Entry[]; more: boolean }>("/api/erp/prices/history?" + params, {
+        signal,
+        retryOnUnauthorized: false,
+      }),
+    retry: false,
+    gcTime: 0,
+  });
+  return (
+    <Modal
+      open
+      onOpenChange={(v) => {
+        if (!v) close();
+      }}
+      className="erp-price-history"
+      title="Lịch sử thay đổi"
+      description={sku(item) + " · " + customerLabel(customer) + " · UTC"}
+    >
+      {data.isPending ? (
+        <Skeleton />
+      ) : data.error ? (
+        <ErrorState error={lookupError(data.error)} onRetry={() => void data.refetch()} />
+      ) : (
+        <>
+          {data.data.history.length
+            ? data.data.history.map((h, i) => (
+                <p key={i}>
+                  {h.created} · {h.actor ?? "Không rõ người sửa"} · {h.name}{" "}
+                  {h.barcode ?? h.skuCode} ·{" "}
+                  {h.customerName
+                    ? [h.code, h.customerName].filter(Boolean).join(" · ")
+                    : "Giá mặc định"}
+                  <br />
+                  {money(h.beforePrice)} → {money(h.afterPrice)} · {h.reason}
+                </p>
+              ))
+            : "Chưa có thay đổi."}
+          {(offset > 0 || data.data.more) && (
+            <div className="erp-tools">
+              <Button disabled={!offset} onClick={() => page(offset - 50)}>
+                Trước
+              </Button>
+              Trang {offset / 50 + 1}
+              <Button disabled={!data.data.more} onClick={() => page(offset + 50)}>
+                Sau
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </Modal>
   );
 }
 
@@ -335,8 +402,17 @@ function usePriceDraft(enabled: boolean) {
     gcTime: Infinity,
   });
   const opener = useRef<HTMLElement | null>(null);
-  const [rows, stage] = useState<Draft[]>([]);
-  const [reason, explain] = useState("");
+  const draftKey = ["bibi-admin", "price-draft", ...queryKey.slice(2)];
+  type Staged = Pick<Review, "rows" | "reason">;
+  const { data: staged } = useQuery<Staged | null>({
+    queryKey: draftKey,
+    queryFn: skipToken,
+    gcTime: Infinity,
+  });
+  const { rows, reason } = staged ?? { rows: [], reason: "" };
+  const stage = (next: Draft[], note = reason) =>
+    cache.setQueryData(draftKey, next.length ? { rows: next, reason: note } : null);
+  const removeButtons = useRef(new Map<Draft, HTMLButtonElement>());
   const [edit, select] = useState<Edit>();
   const [review, confirm] = useState<Review>();
   const [error, fail] = useState<Error>();
@@ -348,6 +424,7 @@ function usePriceDraft(enabled: boolean) {
   function check(next: Draft[], note = reason) {
     if (!edit && document.activeElement instanceof HTMLElement)
       opener.current = document.activeElement;
+    collapse(false);
     fail(undefined);
     confirm({ rows: next, reason: note.trim(), key: crypto.randomUUID() });
   }
@@ -373,7 +450,6 @@ function usePriceDraft(enabled: boolean) {
       cache.setQueryData(queryKey, null);
       confirm(undefined);
       stage([]);
-      explain("");
       notify(n);
       void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] });
     } catch (e) {
@@ -384,15 +460,14 @@ function usePriceDraft(enabled: boolean) {
         ![408, 429].includes(e.status) &&
         (!previous || e.status === 409 || !allowRefresh(e))
       ) {
+        collapse(false);
         cache.setQueryData(queryKey, null);
         if (!allowRefresh(e)) {
           stage([]);
-          explain("");
           confirm(undefined);
           if (e.status !== 401) void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] });
         } else {
-          stage(command.rows);
-          explain(command.reason);
+          stage(command.rows, command.reason);
           confirm(command);
         }
         fail(e);
@@ -423,7 +498,6 @@ function usePriceDraft(enabled: boolean) {
           <Button
             onClick={() => {
               stage([]);
-              explain("");
               fail(undefined);
             }}
           >
@@ -439,9 +513,8 @@ function usePriceDraft(enabled: boolean) {
           fallback={find({ item: edit.item })?.price ?? edit.item.defaultPrice}
           close={() => select(undefined)}
           apply={(price, review, note) => {
-            explain(note);
             const next = [...rows.filter((r) => !same(r, edit)), { ...edit, price }];
-            stage(next);
+            stage(next, note);
             select(undefined);
             fail(undefined);
             if (review) check(next, note);
@@ -462,7 +535,7 @@ function usePriceDraft(enabled: boolean) {
           }}
         >
           <div className="erp-panel erp-prices">
-            {current.rows.map((row) => {
+            {current.rows.map((row, index) => {
               const { item, customer, cell, price } = row;
               const fallback =
                 current.rows.find((r) => r.item.id === item.id && !r.customer)?.price ??
@@ -480,12 +553,21 @@ function usePriceDraft(enabled: boolean) {
                   </p>
                   {!pending && (
                     <Button
+                      aria-label={"Bỏ ô này · " + sku(item) + " · " + customerLabel(customer)}
+                      ref={(node) => {
+                        if (node) removeButtons.current.set(row, node);
+                        else removeButtons.current.delete(row);
+                      }}
                       onClick={() => {
                         const next = current.rows.filter((r) => r !== row);
-                        stage(next);
-                        confirm(undefined);
+                        stage(next, current.reason);
+                        if (next.length) {
+                          removeButtons.current
+                            .get(next[Math.min(index, next.length - 1)])
+                            ?.focus();
+                          confirm({ ...current, rows: next, key: crypto.randomUUID() });
+                        } else confirm(undefined);
                         fail(undefined);
-                        if (!next.length) explain("");
                       }}
                     >
                       Bỏ ô này
@@ -498,10 +580,10 @@ function usePriceDraft(enabled: boolean) {
               <p>Lý do: {pending.reason}</p>
             ) : (
               <Reason
-                value={reason}
+                value={current.reason}
                 onChange={(value) => {
-                  explain(value);
-                  confirm({ ...current, reason: value.trim() });
+                  stage(current.rows, value);
+                  confirm({ ...current, reason: value });
                 }}
               />
             )}
@@ -522,9 +604,9 @@ function usePriceDraft(enabled: boolean) {
               )}
               <Button
                 variant="primary"
-                disabled={!current.reason || stale}
+                disabled={!current.reason.trim() || stale}
                 loading={pending?.busy}
-                onClick={() => void save(current)}
+                onClick={() => void save({ ...current, reason: current.reason.trim() })}
               >
                 {pending ? (pending.busy ? "Đang lưu…" : "Thử lại cùng yêu cầu") : "Lưu"}
               </Button>

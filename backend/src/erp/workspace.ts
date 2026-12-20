@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod/v4";
 import type { AuthPrincipal } from "../auth/service";
-import { hasPermission } from "../authorization/permissions";
 import { parseNativePrice } from "./decimal";
 import { validate } from "../http/validation";
 import type { BusinessId, EngineContext } from "./contracts";
@@ -77,24 +76,40 @@ WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? 
           [...ids, ...skus],
         )
       : [];
-  if (!hasPermission(readScope(c, "pricing.view").principal, "pricing.history"))
-    return { ...result, cells };
-  const history = await rows(`
+  return { ...result, cells };
+}
+
+const historyQuery = z.strictObject({ itemId: z.guid(), customerId: z.guid().optional(), offset });
+export async function priceHistory(c: PoolConnection, raw: unknown) {
+  for (const p of [...views.prices, "pricing.history"]) readScope(c, p);
+  const { itemId, customerId, offset: start } = validate(historyQuery, raw);
+  const sql = customerId
+    ? `
     SELECT s.name,s.barcode,s.code skuCode,c.code,c.name customerName,h.before_price beforePrice,
-      h.after_price afterPrice,CASE WHEN o.action='imports.publish' OR h.reason LIKE 'excel-origin:%'
+      h.after_price afterPrice,CASE WHEN o.action='imports.publish' OR (h.operation_id IS NULL AND h.reason LIKE 'excel-origin:%')
       THEN 'Nhập từ Excel' ELSE h.reason END reason,h.created_at created,u.display_name actor
     FROM customer_price_versions h JOIN sales_items s ON s.id=h.sales_item_id
     JOIN customers c ON c.id=h.customer_id LEFT JOIN users u ON u.id=h.actor_id
-    LEFT JOIN erp_operations o ON o.id=h.operation_id WHERE ${erpCustomerScope("c", false)}
-    UNION ALL
-    SELECT s.name,s.barcode,s.code,NULL,NULL,JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.defaultPrice')),
-      JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.defaultPrice')),
-      CASE WHEN h.reason LIKE 'excel-origin:%' THEN 'Nhập từ Excel' ELSE h.reason END,h.created_at,u.display_name
+    LEFT JOIN erp_operations o ON o.id=h.operation_id
+    WHERE s.public_id=? AND c.id=? AND ${erpCustomerScope("c", false)}
+    ORDER BY h.created_at DESC,h.generation DESC`
+    : `
+    SELECT s.name,s.barcode,s.code skuCode,NULL code,NULL customerName,
+      JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.defaultPrice')) beforePrice,
+      JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.defaultPrice')) afterPrice,
+      CASE WHEN h.reason LIKE 'excel-origin:%' AND NOT EXISTS (
+        SELECT 1 FROM erp_operations o WHERE o.target_identity=h.entity_identity
+        AND o.action='pricing.default' AND o.state=1 AND o.to_revision=JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.defaultRevision'))
+      ) THEN 'Nhập từ Excel' ELSE h.reason END reason,h.created_at created,u.display_name actor
     FROM erp_master_versions h JOIN sales_items s ON s.id=h.sales_item_id LEFT JOIN users u ON u.id=h.actor_id
-    WHERE h.entity_type=1 AND JSON_EXTRACT(h.before_snapshot,'$.defaultPrice') IS NOT NULL
+    WHERE s.public_id=? AND h.entity_type=1 AND JSON_EXTRACT(h.before_snapshot,'$.defaultPrice') IS NOT NULL
       AND JSON_EXTRACT(h.after_snapshot,'$.defaultPrice') IS NOT NULL
-    ORDER BY created DESC LIMIT 50`);
-  return { ...result, cells, history };
+    ORDER BY h.created_at DESC,h.id DESC`;
+  const [rows] = await c.execute<RowDataPacket[]>(
+    sql + ` LIMIT 51 OFFSET ${start}`,
+    customerId ? [itemId, customerId] : [itemId],
+  );
+  return { history: rows.slice(0, 50), more: rows.length > 50 };
 }
 
 const fields = {

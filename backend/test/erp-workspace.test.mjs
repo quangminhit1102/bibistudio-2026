@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { withErpRead } from "../dist/erp/read/context.js";
-import { workspace, changePrice } from "../dist/erp/workspace.js";
+import { workspace, changePrice, priceHistory } from "../dist/erp/workspace.js";
 
 test("native customers participate in pricing but stopped customers cannot receive new prices", async (t) => {
   const f = await createErpFixture(t);
@@ -25,13 +25,17 @@ test("native customers participate in pricing but stopped customers cannot recei
   await save(0);
   await f.pool.query("UPDATE customers SET active=0");
   await assert.rejects(save(1), { status: 409 });
+  const history = () =>
+    withErpRead(f, f.actor, f.config.jwtSecret, (c) =>
+      priceHistory(c, { itemId: matrix.items[0].id, customerId: f.ids.customer }),
+    );
   const stopped = await read("prices");
   assert.equal(stopped.customers.length, 0);
-  assert.equal(stopped.history[0].code, matrix.customers[0].code);
+  assert.equal((await history()).history[0].code, matrix.customers[0].code);
   await f.pool.query("UPDATE customers SET active=1, deleted_at=NOW(3)");
   await assert.rejects(save(1), { status: 409 });
   assert.equal((await read("customers")).customers.length, 0);
-  assert.equal((await read("prices")).history.length, 0);
+  assert.equal((await history()).history.length, 0);
 });
 
 test("workspace preserves independent SKUs, prices, audit and stale generations", async (t) => {
@@ -92,8 +96,11 @@ test("workspace preserves independent SKUs, prices, audit and stale generations"
   await save({ key: randomUUID(), price: "0", generation: 1 });
   const matrix = await read("prices");
   assert.equal(matrix.cells[0].price, null);
-  assert.equal(matrix.history.length, 2);
-  assert.equal(matrix.history[0].reason, "test price");
+  const { history } = await withErpRead(f, f.actor, f.config.jwtSecret, (c) =>
+    priceHistory(c, { itemId: sku.id, customerId: f.ids.customer }),
+  );
+  assert.equal(history.length, 2);
+  assert.equal(history[0].reason, "test price");
   for (const price of ["", "0", "-1", "1.23456", "1e3", "1000000001"])
     await assert.rejects(save({ key: randomUUID(), customerId: null, price }), { status: 400 });
   await save({ key: randomUUID(), customerId: null, price: "123" });

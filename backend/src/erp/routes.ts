@@ -10,7 +10,7 @@ import { saveCustomer } from "./customers/write";
 import { customerTab, tabGrants, type Tab } from "./customers/tabs";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, withErpRead } from "./read/context";
-import { views, workspace, changePrice } from "./workspace";
+import { views, workspace, changePrice, priceHistory } from "./workspace";
 import { erpReady } from "../content/capability";
 import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
@@ -119,6 +119,18 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       },
     );
   }
+  r.get(
+    "/erp/prices/history",
+    authenticate(auth),
+    ...views.prices.map((p) => requirePermission(p)),
+    requirePermission("pricing.history"),
+    async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      res.json(
+        await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => priceHistory(c, req.query)),
+      );
+    },
+  );
   r.post(
     "/erp/prices",
     authenticate(auth),

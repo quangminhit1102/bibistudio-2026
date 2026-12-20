@@ -89,6 +89,7 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
         path,
         {
           body,
+          rawBody,
           method = body ? "POST" : "GET",
           status = 200,
           origin = f.config.allowedOrigins[0],
@@ -102,7 +103,7 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
             "X-Bibi-Request": "1",
             ...(token && { Authorization: "Bearer " + token }),
           },
-          body: JSON.stringify(body),
+          body: rawBody ?? JSON.stringify(body),
         });
         if (path.startsWith("/api/erp/customers"))
           assert.match(response.headers.get("cache-control"), /private, no-store/);

@@ -142,9 +142,16 @@ test("reset review and shortcut reflect the staged default; history is permissio
   });
   open();
   fireEvent.click(await screen.findByText("Lịch sử thay đổi"));
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: /KH1.*14 ₫/ }));
+  await screen.findByText(/Minh/);
+  expect(request.mock.calls[1][0]).toBe(
+    "/api/erp/prices/history?itemId=private-id&customerId=kh&offset=0",
+  );
   expect(screen.getByRole("dialog")).toHaveTextContent("Minh · Sổ M1 · An");
   expect(screen.getByRole("dialog")).toHaveTextContent("1,2 ₫ → Mặc định");
   fireEvent.click(screen.getByLabelText("Đóng"));
+  fireEvent.click(screen.getByText("Lịch sử thay đổi"));
   fireEvent.click(screen.getByRole("button", { name: /12,8 ₫/ }));
   fireEvent.change(screen.getByLabelText(/Giá \(₫\)/), { target: { value: "7.25" } });
   fireEvent.click(screen.getByText("Thêm vào bản nháp"));
@@ -193,4 +200,83 @@ test("keyboard editing explains invalid fields and returns focus without submitt
   await waitFor(() => expect(trigger).toHaveFocus());
   expect(request).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/Xem bản nháp/)).toBeInTheDocument();
+});
+
+test.each([400, 409])("Escape while saving reopens review on delayed %i", async (status) => {
+  let reject!: (e: Error) => void;
+  request.mockResolvedValueOnce(matrix).mockImplementationOnce(
+    () =>
+      new Promise((_, r) => {
+        reject = r;
+      }),
+  );
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: /KH1.*12,8/ }));
+  fireEvent.change(screen.getByLabelText("Lý do"), { target: { value: "Giảm giá" } });
+  fireEvent.click(screen.getByText("Xem và lưu"));
+  fireEvent.click(screen.getByText("Lưu"));
+  await userEvent.keyboard("{Escape}");
+  await screen.findByText(/Kiểm tra yêu cầu/);
+  reject(new AdminHttpError(status, "CONFLICT", "Conflict"));
+  await screen.findByRole("alert");
+  expect(screen.getByRole("dialog")).toHaveAccessibleName("Xác nhận thay đổi");
+  expect(screen.getByLabelText("Lý do")).toHaveValue("Giảm giá");
+  if (status === 409) expect(screen.getByText("Lưu")).toBeDisabled();
+});
+
+test("narrow matrix with long labels retains draft across routes and removal transfers focus", async () => {
+  vi.stubGlobal("innerWidth", 320);
+  const name = "An".repeat(100);
+  request.mockResolvedValue({ ...matrix, customers: [{ ...matrix.customers[0], name }] });
+  const client = new QueryClient();
+  const page = open(client);
+  expect(await screen.findByText("Sản phẩm")).toBeInTheDocument();
+  for (const button of screen.getAllByRole("button", { name: /12,8 ₫/ })) {
+    fireEvent.click(button);
+    fireEvent.change(screen.getByLabelText("Lý do"), { target: { value: "Giữ lại" } });
+    fireEvent.click(screen.getByText("Thêm vào bản nháp"));
+  }
+  page.unmount();
+  open(client);
+  fireEvent.click(await screen.findByText(/Xem bản nháp \(2/));
+  expect(screen.getByLabelText("Lý do")).toHaveValue("Giữ lại");
+  const first = screen.getByRole("button", { name: /Bỏ ô này.*Sổ.*Giá mặc định/ });
+  first.focus();
+  await userEvent.keyboard("{Enter}");
+  const last = screen.getByRole("button", { name: /Bỏ ô này.*Sổ.*KH1/ });
+  expect(last).toHaveAccessibleName(new RegExp(name));
+  expect(last).toHaveFocus();
+  vi.unstubAllGlobals();
+});
+
+test("revoked access clears staged prices before returning", async () => {
+  const client = new QueryClient();
+  request.mockResolvedValue(matrix);
+  const page = open(client);
+  fireEvent.click(await screen.findByRole("button", { name: /KH1.*12,8/ }));
+  fireEvent.click(screen.getByText("Thêm vào bản nháp"));
+  await screen.findByText(/Xem bản nháp/);
+  page.unmount();
+  grants.pop();
+  const read = open(client);
+  await screen.findByText("Sản phẩm");
+  read.unmount();
+  grants.push("pricing.update");
+  open(client);
+  await screen.findByText("Sản phẩm");
+  expect(screen.queryByText(/Xem bản nháp/)).toBeNull();
+});
+test("read-only default history is paginated on demand without a customer", async () => {
+  grants.splice(3, 1, "pricing.history");
+  request
+    .mockResolvedValueOnce(matrix)
+    .mockResolvedValueOnce({ history: [], more: true })
+    .mockResolvedValueOnce({ history: [], more: false });
+  open();
+  fireEvent.click(await screen.findByText("Lịch sử thay đổi"));
+  fireEvent.click(screen.getByRole("button", { name: /Xem lịch sử.*Giá mặc định/ }));
+  fireEvent.click(await screen.findByText("Sau"));
+  await screen.findByText("Trang 2");
+  expect(request.mock.calls[2][0]).toBe("/api/erp/prices/history?itemId=private-id&offset=50");
+  expect(request.mock.calls[2][1].retryOnUnauthorized).toBe(false);
 });

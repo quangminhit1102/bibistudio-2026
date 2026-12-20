@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 
 const path = "/api/erp/prices";
+const history = ({ itemId, customerId }) =>
+  path + "/history?itemId=" + itemId + (customerId ? "&customerId=" + customerId : "");
 async function setup(t) {
   const f = await createErpFixture(t);
   await f.seed("masters");
@@ -76,7 +78,9 @@ test("pricing HTTP: strict decimals, inherited resets, batch replay and per-cell
   const matrix = await admin(path);
   assert.equal(matrix.items[0].defaultPrice, "1000000000.0000");
   assert.equal(matrix.cells[0].price, "0.0001");
-  assert.equal(matrix.history.length, 2);
+  assert.equal(matrix.history, undefined);
+  assert.equal((await admin(history(base))).history.length, 1);
+  assert.equal((await admin(history(cell))).history.length, 1);
   assert.equal(
     await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'erp.pricing.%'"),
     "2",
@@ -99,7 +103,10 @@ test("pricing HTTP: strict decimals, inherited resets, batch replay and per-cell
   const after = await admin(path);
   assert.equal(after.cells[0].price, null);
   assert.equal(after.cells[0].generation, "2");
-  assert.equal(after.history.find((h) => h.afterPrice === null).beforePrice, "0.0001");
+  assert.equal(
+    (await admin(history(cell))).history.find((h) => h.afterPrice === null).beforePrice,
+    "0.0001",
+  );
   await save({ ...reset, key: randomUUID(), generation: 2 }, 409);
   await save({ ...reset, key: randomUUID(), price: "0.01" }, 409);
   await save({ ...reset, key: randomUUID(), generation: 2, price: "0.01" });
@@ -107,7 +114,7 @@ test("pricing HTTP: strict decimals, inherited resets, batch replay and per-cell
   await f.pool.query(
     "UPDATE customer_price_versions SET reason='excel-origin:private; reconcile:private',operation_id=NULL",
   );
-  assert.doesNotMatch(JSON.stringify((await admin(path)).history), /private/);
+  assert.doesNotMatch(JSON.stringify(await admin(history(cell))), /private/);
   assert.deepEqual(await snapshots(), saved);
 });
 
@@ -118,6 +125,7 @@ test("two editors: stale cell rolls back all prices, evidence and data revision"
   const body = { ...command, ...cell };
   await user(path, { body });
   assert.equal((await user(path)).history, undefined);
+  await user(history(cell), { status: 403 });
   const digest = async () =>
     Promise.all(
       [
@@ -133,7 +141,7 @@ test("two editors: stale cell rolls back all prices, evidence and data revision"
   assert.deepEqual(await digest(), before);
   assert.equal((await admin(path)).items[0].defaultPrice, "19.0000");
   await f.pool.query(
-    "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id='pricing.update'",
+    "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id='customers.view'",
   );
   await user(path, { body, status: 403 });
 });
@@ -161,4 +169,56 @@ test("matrix keys use the customer identity returned by the server", async (t) =
   assert.equal(matrix.cells[0].customerId, matrix.customers[0].id);
   assert.equal(matrix.cells[0].itemId, matrix.items[0].id);
   assert.equal((await admin(path + "?customer=not-found")).cells.length, 0);
+});
+
+test("price history pages are stable for ties and preserve manual reasons", async (t) => {
+  const { f, admin, cell, base, command } = await setup(t);
+  const reason = "excel-origin:adjustment";
+  await admin(path, { body: { ...command, reason, changes: [cell, base] } });
+  assert.equal((await admin(history(base))).history[0].reason, reason);
+  for (let n = 2; n <= 52; n++)
+    await f.pool.execute(
+      "INSERT INTO customer_price_versions(customer_id,sales_item_id,generation,before_state,after_state,after_price,reason) VALUES(?,1,?,0,1,1,?)",
+      [cell.customerId, n, String(n)],
+    );
+  await f.pool.query("UPDATE customer_price_versions SET created_at='2026-01-01'");
+  const first = await admin(history(cell));
+  assert.equal(first.more, true);
+  const second = await admin(history(cell) + "&offset=50");
+  assert.equal(second.more, false);
+  assert.deepEqual(
+    [...first.history, ...second.history].map((h) => h.reason),
+    [...Array.from({ length: 51 }, (_, i) => String(52 - i)), reason],
+  );
+  assert.equal((await admin(history(base))).history.length, 1);
+});
+test("price POST accepts up to 32 KiB only", async (t) => {
+  const { admin, cell, command } = await setup(t);
+  const body = { ...command, ...cell, reason: "ASCII" };
+  for (const size of [17408, 32768, 32769])
+    await admin(path, {
+      body,
+      rawBody: JSON.stringify(body).padEnd(size, " "),
+      status: size > 32768 ? 413 : 200,
+    });
+});
+test("concurrent retries commit once", async (t) => {
+  const { f, admin, cell, base, command } = await setup(t);
+  const save = () => admin(path, { body: { ...command, changes: [cell, base] } });
+  assert.deepEqual(await Promise.all([save(), save()]), [{ count: 2 }, { count: 2 }]);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customer_price_versions"), "1");
+  assert.equal((await admin(history(base))).history.length, 1);
+});
+test("default vs override races serialize or reject the stale override", async (t) => {
+  const { admin, cell, base, command } = await setup(t);
+  const [a, b] = await Promise.all(
+    [base, cell].map((row) =>
+      admin(path, { body: { ...row, ...command, key: randomUUID() }, status: null }),
+    ),
+  );
+  assert.equal(a.status, 200);
+  assert.ok([200, 409].includes(b.status));
+  const matrix = await admin(path);
+  assert.equal(matrix.items[0].defaultRevision, "2");
+  assert.equal(matrix.cells.length, b.status === 200 ? 1 : 0);
 });
