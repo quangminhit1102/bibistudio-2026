@@ -2,6 +2,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import type { BusinessId } from "../contracts";
 import { canonical, mappedFingerprint, uuid } from "../import/identity";
+import { matchesMappingSource, storedSource } from "../import/reimport";
 import { contactFields, originalSnapshot, readSnapshot } from "./read";
 
 const invalid = () =>
@@ -52,7 +53,9 @@ function checkHistory(
       !mapped?.source ||
       mapped.businessId !== customer.id ||
       mappedFingerprint(mapped) !== publication.fingerprint ||
-      canonical(evidence.source) !== canonical(mapped.source) ||
+      !matchesMappingSource(publication, "customer", evidence.source, mapped.source) ||
+      !source.source ||
+      canonical(source.source) !== canonical(storedSource(publication)) ||
       publication.dataset_id !== first.dataset_id ||
       publication.fingerprint !== first.fingerprint ||
       mappedFingerprint(source) !== first.fingerprint ||
@@ -110,8 +113,19 @@ export async function verifyCustomerSources(c: PoolConnection, ids: string[]): P
     );
     // A reordered workbook may reuse an approved source row from an earlier staged batch.
     // Keep broken links visible so a later publication cannot substitute for missing evidence.
+    const [broken] = await c.execute<RowDataPacket[]>(
+      `SELECT e.publication_id FROM erp_publication_entities e
+       JOIN erp_publications p ON p.id=e.publication_id
+       LEFT JOIN import_rows r ON r.batch_id=p.batch_id AND r.kind=0 AND r.business_identity=e.business_id
+       WHERE e.business_id IN (${marks})
+       GROUP BY e.publication_id,e.business_id HAVING COUNT(r.id)<>1 LIMIT 1`,
+      part,
+    );
+    if (broken.length) throw invalid();
     const [published] = await c.execute<RowDataPacket[]>(
-      `SELECT r.business_identity,r.payload,r.fingerprint,b.dataset_id,m.evidence,s.payload mapped_payload,p.actor_id,o.reason,o.created_at
+      `SELECT r.business_identity,r.payload,r.fingerprint,r.sheet,r.row_no,r.column_ref,r.token_ordinal,
+              b.dataset_id,m.evidence,m.raw_identity,s.payload mapped_payload,s.sheet source_sheet,
+              s.row_no source_row,s.column_ref source_column,s.token_ordinal source_token,p.actor_id,o.reason,o.created_at
        FROM import_rows r JOIN import_batches b ON b.id=r.batch_id
        JOIN erp_publications p ON p.batch_id=b.id
        LEFT JOIN erp_operations o ON o.id=p.operation_id AND o.action='imports.publish' AND o.state=1

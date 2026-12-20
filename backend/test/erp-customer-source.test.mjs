@@ -229,11 +229,59 @@ test("activation requires continuous immutable Excel evidence and accepts audite
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_publications"), "1");
 });
 
+test("activation checks both sides of every published customer identity", async (t) => {
+  const { f, a, id, act, prepare } = await setup(t, true);
+  await act("deactivate", 2);
+  await publishBatch(f, f.actor, await prepare(next(a)));
+  const intent = parseIntent({ id, action: "activate", expectedRevision: 3, reason: "fixture" });
+  const c = await f.pool.getConnection();
+  try {
+    for (const [name, ...statements] of [
+      [
+        "published row drift",
+        "UPDATE import_rows SET row_no=99 WHERE kind=0 AND batch_id=(SELECT MIN(batch_id) FROM erp_publications)",
+      ],
+      [
+        "mapped row drift",
+        "UPDATE import_rows SET row_no=99 WHERE kind=0 AND batch_id NOT IN (SELECT batch_id FROM erp_publications)",
+      ],
+      [
+        "mapping raw identity drift",
+        "UPDATE legacy_mappings SET raw_identity='wrong' WHERE business_id=?",
+      ],
+      [
+        "missing later customer row",
+        "UPDATE import_rows SET business_identity=NULL WHERE business_identity=? AND batch_id=(SELECT MAX(batch_id) FROM erp_publications)",
+      ],
+      [
+        "native label with detached customer links",
+        "UPDATE customers SET code_provenance='erp_native' WHERE id=?",
+        "UPDATE legacy_mappings SET customer_id=NULL WHERE business_id=?",
+      ],
+    ])
+      await t.test(name, async () => {
+        await c.beginTransaction();
+        try {
+          for (const sql of statements) {
+            const [result] = await c.query(sql, [id]);
+            assert.ok(result.changedRows > 0);
+          }
+          const preview = await previewCustomer(c, f.actor, intent, f.config.jwtSecret);
+          assert.equal(preview.blockers[0]?.code, "CUSTOMER_SOURCE");
+        } finally {
+          await c.rollback();
+        }
+      });
+  } finally {
+    c.release();
+  }
+});
+
 test("stop after reconciliation blocks locked publication without partial writes", async (t) => {
   const { f, a, act, prepare } = await setup(t);
   const input = await prepare(next(a, true));
   const before = await f.counts();
-  const connected = Promise.withResolvers();
+  const lockAttempt = Promise.withResolvers();
   let publication;
   // Start a second real writer while the stop still holds its transaction locks.
   f.writerPool = {
@@ -245,14 +293,26 @@ test("stop after reconciliation blocks locked publication without partial writes
         const writerPool = {
           async getConnection() {
             const other = await f.pool.getConnection();
-            connected.resolve();
+            const query = other.query.bind(other);
+            other.query = (sql, ...args) => {
+              const result = query(sql, ...args);
+              if (sql.includes("GET_LOCK(CONCAT('bibi-rbac:")) {
+                other.query = query;
+                lockAttempt.resolve();
+              }
+              return result;
+            };
             return other;
           },
         };
         publication = assert.rejects(publishBatch({ ...f, writerPool }, f.actor, input), {
           status: 409,
+          code: "ERP_REIMPORT_REVIEW_REQUIRED",
         });
-        await connected.promise;
+        await Promise.race([
+          lockAttempt.promise,
+          publication.then(() => assert.fail("publication ended before lock attempt")),
+        ]);
         await commit();
       };
       return c;

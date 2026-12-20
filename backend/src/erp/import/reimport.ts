@@ -2,7 +2,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import type { BusinessId } from "../contracts";
 import type { IdentityManifest, MappedOrder, SourceRef } from "./contracts";
-import { diffManifests, digest, identityKey } from "./identity";
+import { canonical, diffManifests, digest, identityKey } from "./identity";
 import { SOURCE_SHEETS } from "./preflight";
 
 export const IMPORT_KINDS = [
@@ -15,18 +15,44 @@ export const IMPORT_KINDS = [
   "receipt_line",
 ] as const;
 
+export function storedSource(row: Record<string, unknown>): SourceRef {
+  const column = [...String(row.column_ref ?? "")].reduce(
+    (n, c) => n * 26 + c.charCodeAt(0) - 64,
+    0,
+  );
+  return {
+    sheet: String(row.sheet),
+    row: Number(row.row_no),
+    column: column || null,
+    tokenOrdinal: Number(row.token_ordinal) || null,
+  };
+}
+
+export function matchesMappingSource(
+  mapping: RowDataPacket,
+  kind: (typeof IMPORT_KINDS)[number],
+  evidenceSource: unknown,
+  payloadSource: unknown,
+) {
+  const source = storedSource({
+    sheet: mapping.source_sheet,
+    row_no: mapping.source_row,
+    column_ref: mapping.source_column,
+    token_ordinal: mapping.source_token,
+  });
+  return (
+    canonical(evidenceSource) === canonical(source) &&
+    canonical(payloadSource) === canonical(source) &&
+    mapping.raw_identity === identityKey({ kind, source })
+  );
+}
+
 export function importEntry(row: RowDataPacket): IdentityManifest["rows"][number] {
-  const column = [...String(row.column_ref)].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
   return {
     kind: IMPORT_KINDS[Number(row.kind)],
     businessId: row.business_identity,
     fingerprint: row.fingerprint,
-    source: {
-      sheet: row.sheet,
-      row: Number(row.row_no),
-      column: column || null,
-      tokenOrdinal: Number(row.token_ordinal) || null,
-    },
+    source: storedSource(row),
     ...(Number(row.kind) === 3 ? { hidden: String(row.visible) === "false" } : {}),
   } as IdentityManifest["rows"][number];
 }

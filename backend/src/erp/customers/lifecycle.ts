@@ -109,8 +109,11 @@ export async function checkLifecycle(
       blockers.push("CUSTOMER_INCOMPLETE");
     else {
       const [links] = await c.execute<RowDataPacket[]>(
-        "SELECT 1 FROM legacy_mappings WHERE customer_id=? AND entity_type=0 LIMIT 1",
-        [id],
+        `SELECT 1 WHERE EXISTS(SELECT 1 FROM legacy_mappings WHERE entity_type=0 AND (customer_id=? OR business_id=?))
+        OR EXISTS(SELECT 1 FROM erp_publication_entities WHERE business_id=?)
+        OR EXISTS(SELECT 1 FROM erp_master_versions WHERE entity_type=0 AND (customer_id=? OR entity_identity=?)
+          AND JSON_UNQUOTE(JSON_EXTRACT(after_snapshot,'$.code_provenance'))='excel_import')`,
+        [id, id, id, id, id],
       );
       if (links.length) blockers.push("CUSTOMER_SOURCE");
     }

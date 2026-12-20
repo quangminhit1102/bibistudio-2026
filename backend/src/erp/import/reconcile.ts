@@ -27,6 +27,8 @@ import { verifyCustomerSources } from "../customers/source";
 import { legacyBarcode } from "./preflight";
 import {
   importEntry,
+  matchesMappingSource,
+  storedSource,
   IMPORT_KINDS as kinds,
   publishedDataset,
   requireActiveOrderCustomers,
@@ -128,11 +130,6 @@ function fresh(): ScopeTotals {
     reportOnlyQty: 0n,
     reportOnlyAmount: 0n,
   };
-}
-function columnNumber(value: string) {
-  let n = 0;
-  for (const c of value) n = n * 26 + c.charCodeAt(0) - 64;
-  return n;
 }
 function cellKey(sheet: string, row: number, column: string) {
   return JSON.stringify([sheet, row, column]);
@@ -262,12 +259,7 @@ async function load(
           payload,
           identity: row.business_identity,
           fingerprint: row.fingerprint,
-          source: {
-            sheet: row.sheet,
-            row: r,
-            column: row.column_ref ? columnNumber(row.column_ref) : null,
-            tokenOrdinal: ordinal || null,
-          },
+          source: storedSource(row),
         } as Stored);
       }
       last = String(row.id);
@@ -350,23 +342,14 @@ async function load(
           fingerprint: string;
           hidden?: boolean;
         }>(mapping.evidence),
-        origin = json<Payloads[keyof Payloads]>(mapping.source_payload),
-        originSource = {
-          sheet: mapping.source_sheet,
-          row: Number(mapping.source_row),
-          column: mapping.source_column ? columnNumber(mapping.source_column) : null,
-          tokenOrdinal: Number(mapping.source_token) || null,
-        };
+        origin = json<Payloads[keyof Payloads]>(mapping.source_payload);
       if (
         !entry ||
         !entry.source ||
         entry.kind !== kinds[r.kind] ||
         entry.businessId !== r.identity ||
         entry.fingerprint !== r.fingerprint ||
-        canonical(entry.source) !== canonical(originSource) ||
-        canonical(origin.source) !== canonical(originSource) ||
-        mapping.raw_identity !==
-          identityKey({ kind: entry.kind as (typeof kinds)[number], source: entry.source }) ||
+        !matchesMappingSource(mapping, kinds[r.kind], entry.source, origin.source) ||
         !mapping.approved_by ||
         !mapping.approved_at ||
         !mapping.reason?.trim() ||
