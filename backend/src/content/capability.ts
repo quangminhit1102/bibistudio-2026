@@ -1,3 +1,4 @@
+import { lstatSync, readFileSync } from "node:fs";
 import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { Pool, PoolConnection } from "mysql2/promise";
@@ -9,6 +10,18 @@ export interface ContentCapability {
   compatibleMax: 9;
   migrateTarget: 8 | 9;
   erpWrites: boolean;
+}
+
+// HTTP can restrict the packaged profile, never promote it. Private CLI uses the profile alone.
+export function httpContentCapability(): ContentCapability | undefined {
+  const file = resolve(__dirname, "../../erp-module.json");
+  try {
+    if (lstatSync(file).isFile() && JSON.parse(readFileSync(file, "utf8")) === true)
+      return undefined;
+  } catch {
+    // Missing or invalid site metadata leaves Website available on the rollback floor.
+  }
+  return { requiredMin: 8, compatibleMax: 9, migrateTarget: 8, erpWrites: false };
 }
 
 export function validateContentCapability(value: unknown): ContentCapability {

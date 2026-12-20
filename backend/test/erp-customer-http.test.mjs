@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { createDatabaseFixture } from "./helpers/database.mjs";
 import { bridge } from "./helpers/native-backup.mjs";
@@ -41,6 +41,46 @@ async function command(client, intent) {
   assert.deepEqual(duplicates, []);
   return { intent, token, key: randomUUID() };
 }
+
+test("ERP9 HTTP readiness follows packaged site modules independently of schema and grants", async (t) => {
+  const f = await createErpFixture(t);
+  await f.pool.query("DELETE FROM role_permissions WHERE role_id='system-user'");
+  for (const grant of [
+    "customers.view",
+    "customers.create",
+    "customers.update",
+    "customers.history",
+  ])
+    await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [grant]);
+  const siteDir = await mkdtemp(resolve("tests/fixtures/erp-off-"));
+  t.after(() => rm(siteDir, { recursive: true, force: true }));
+  await cp("tests/fixtures/site-blank", siteDir, { recursive: true });
+  const config = join(siteDir, "site.config.ts");
+  await writeFile(config, (await readFile(config, "utf8")).replace('"erp",', ""));
+  const { user: enabled } = await f.http();
+  assert.deepEqual(await enabled(availability), { ready: true });
+  const body = await command(enabled, create);
+  const { user: off, admin } = await f.http({ siteDir });
+  assert.deepEqual(await off(availability), { ready: false });
+  assert.equal((await admin(website)).total, 0);
+  await off(base, { status: 503 });
+  await off(base + "/preview", { body: create, status: 503 });
+  await off(base, { body, status: 503 });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers"), "0");
+  const saved = await enabled(base, { body, status: 201 });
+  const path = base + "/" + saved.id;
+  assert.equal((await enabled(path)).id, saved.id);
+  await off(path, { status: 503 });
+  await off(path + "/history", { status: 503 });
+  const patch = await command(enabled, change(saved, "update", { phone: "009" }));
+  await off(path, { method: "PATCH", body: patch, status: 503 });
+  assert.equal((await enabled(path)).revision, 1);
+  for (const marker of [null, '"true"', "invalid"]) {
+    const { admin: closed } = await f.http({ marker });
+    assert.deepEqual(await closed(availability), { ready: false });
+    await closed(base, { status: 503 });
+  }
+});
 
 test("customer lifecycle from HTTP to immutable history", async (t) => {
   const f = await createErpFixture(t);

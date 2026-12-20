@@ -27,6 +27,7 @@ import { avatarRoutes } from "./profile/avatar-routes";
 import { visitorControlsRoutes } from "./visitors/controls-routes";
 import { createVisitorControlsService } from "./visitors/controls-service";
 import { visitorControlsSchemaStatus } from "./visitors/controls-schema";
+import { httpContentCapability } from "./content/capability";
 import { contentSchemaStatus } from "./content/schema";
 import { contentRoutes } from "./content/routes";
 import { createContentService } from "./content/service";
@@ -267,7 +268,15 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
   if (auth && authConfig && options.db)
     app.use(
       "/api",
-      erpRoutes({ pool: options.db, clock: options.clock ?? systemClock }, auth, authConfig),
+      erpRoutes(
+        {
+          pool: options.db,
+          clock: options.clock ?? systemClock,
+          contentCapability: httpContentCapability(),
+        },
+        auth,
+        authConfig,
+      ),
     );
   if (auth && authConfig && options.db && options.profiles) {
     const service = createProfileService({

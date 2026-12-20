@@ -20,6 +20,7 @@ import {
   validateEnglishContentAsset,
 } from "./generate-content-translations.mjs";
 import { prepareCountryDataset } from "./prepare-geoip.mjs";
+import { loadSiteConfig } from "./site-html.mjs";
 import { writeSeoSite } from "./seo-site.mjs";
 import seoRouting from "../ops/seo-routing.cjs";
 import { validateResponsiveAssets } from "./responsive-images.mjs";
@@ -248,7 +249,10 @@ export async function buildRelease({
   );
   return { archive, checksumFile, manifest, bundleDir };
 }
-export async function writeContentProfile(backend, profile) {
+export async function writeContentProfile(backend, profile, siteDir) {
+  const { admin } = await loadSiteConfig(siteDir);
+  const enabled = Array.isArray(admin?.modules) && admin.modules.includes("erp");
+  await writeFile(join(backend, "erp-module.json"), JSON.stringify(enabled) + "\n");
   await writeFile(
     join(backend, "content-capability.json"),
     JSON.stringify(contentMetadata.contentCapability(profile), null, 2) + "\n",

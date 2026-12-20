@@ -61,16 +61,17 @@ export async function createErpFixture(t, { erp = true, content = true } = {}) {
       result[name] = Number(await scalar(`SELECT COUNT(*) FROM \`${name}\``));
     return result;
   }
-  async function http({ erp = true } = {}) {
+  async function http({ erp = true, siteDir = "tests/fixtures/site-blank", marker } = {}) {
     // createApp reads its packaged capability. Never switch the checkout or another test to ERP9.
     const root = fileURLToPath(new URL("../../", import.meta.url));
     const dir = await mkdtemp(join(root, ".customer-http-"));
     t.after(() => rm(dir, { recursive: true, force: true }));
     for (const name of ["dist", "content-migrations"])
       await cp(join(root, name), join(dir, name), { recursive: true });
-    const capability = join(dir, "content-capability.json");
-    if (erp) await writeFile(capability, JSON.stringify(erpCapability));
-    else await cp(join(root, "content-capability.json"), capability);
+    const { writeContentProfile } = await import("../../../scripts/build.mjs");
+    await writeContentProfile(dir, erp ? "erp9" : "r0", siteDir);
+    if (marker === null) await rm(join(dir, "erp-module.json"), { force: true });
+    else if (marker !== undefined) await writeFile(join(dir, "erp-module.json"), marker);
     const { createApp } = await import(pathToFileURL(join(dir, "dist/app.js")));
     const app = createApp(
       { releaseId: "test", sourceSha: "test" },
