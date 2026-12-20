@@ -27,8 +27,8 @@ const form = z.strictObject({
   lines: z
     .array(
       z.union([
-        z.strictObject({ ...line, quote: z.string().max(1500) }),
-        z.strictObject({ ...line, price: positive }),
+        z.strictObject({ ...line, copiedFrom: id.optional(), quote: z.string().max(1500) }),
+        z.strictObject({ ...line, copiedFrom: id.optional(), price: positive }),
         z.strictObject({ ...line, itemId: id.nullable(), source: id }),
       ]),
     )
@@ -59,6 +59,7 @@ export const command = z.discriminatedUnion("action", [
 ]);
 export type Command = z.infer<typeof command>;
 export type SaleForm = z.infer<typeof form>;
+export const recoveryRequest = z.strictObject({ key: id });
 export const quoteRequest = z.strictObject({
   customerId: id,
   itemIds: z.array(id).min(1).max(1000),

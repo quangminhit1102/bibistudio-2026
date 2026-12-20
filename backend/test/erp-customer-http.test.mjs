@@ -406,7 +406,9 @@ test("append-only reimport preserves HTTP contacts, stop state and immutable ord
   for (const order of before.items) {
     assert.deepEqual(Object.keys(order).sort(), [
       "code",
+      "customerSubtotal",
       "grandTotal",
+      "lineSubtotal",
       "occurredAt",
       "status",
       "visible",

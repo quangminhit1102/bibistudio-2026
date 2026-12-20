@@ -915,6 +915,15 @@ test("approved dual and zero evidence: line print, VAT-only metadata, explicit c
     [randomUUID()],
   );
   await approve(f, "order_id", await f.scalar("SELECT id FROM sales_orders"));
+  const inferred = { inferred: true };
+  await f.pool.execute(
+    "UPDATE sales_order_versions SET field_provenance=JSON_SET(field_provenance,'$.companyHeader',JSON_EXTRACT(?,'$'),'$.template',JSON_EXTRACT(?,'$'),'$.vatEnabled',JSON_EXTRACT(?,'$'))",
+    Array(3).fill(JSON.stringify(inferred)),
+  );
+  await f.pool.execute(
+    "UPDATE sales_line_versions SET field_provenance=?,barcode_snapshot='SKU',raw_key='SKU' WHERE line_no=1",
+    [JSON.stringify({ name: inferred, unit: inferred })],
+  );
   const { admin } = await f.http(),
     path = "/api/erp/sales-orders",
     id = f.request.documentId;
@@ -939,6 +948,41 @@ test("approved dual and zero evidence: line print, VAT-only metadata, explicit c
     reason: "Sửa địa chỉ",
     form: form(historical),
   };
+  for (const action of ["edit", "clone"]) {
+    const converted = {
+      ...edit,
+      action,
+      form: { ...edit.form, vat: true, lines: [{ ...edit.form.lines[0], qty: "3" }] },
+    };
+    const retained = await admin(path + "/preview", { body: converted });
+    assert.deepEqual(retained.inferred, ["VAT", "Đơn vị", "Mẫu in"]);
+    assert.deepEqual(retained.lines[0].inferred, ["Tên", "Đơn vị tính", "Mã"]);
+    const repriced = await admin(path + "/preview", {
+      body: {
+        ...converted,
+        form: {
+          ...converted.form,
+          lines: [
+            {
+              itemId: historical.lines[0].itemId,
+              qty: "3",
+              price: "30",
+              copiedFrom: historical.lines[0].id,
+              barcode: "Mới",
+            },
+          ],
+        },
+      },
+    });
+    assert.deepEqual(repriced.lines[0].inferred, ["Tên", "Đơn vị tính"]);
+    assert.equal(repriced.lines[0].price, "30");
+  }
+  const barcodeEdit = structuredClone(edit);
+  barcodeEdit.form.lines[0].barcode = "Mới";
+  assert.deepEqual((await admin(path + "/preview", { body: barcodeEdit })).lines[0].inferred, [
+    "Tên",
+    "Đơn vị tính",
+  ]);
   await admin(path, { body: edit });
   const modified = await get();
   assert.equal(modified.total, "76");
@@ -951,8 +995,21 @@ test("approved dual and zero evidence: line print, VAT-only metadata, explicit c
   financial.form.lines.pop();
   const preview = await admin(path + "/preview", { body: financial });
   assert.equal(preview.changeBasis, true);
+  const checkLabels = (s) => {
+    assert.deepEqual(s.inferred, ["Đơn vị", "Mẫu in"]);
+    assert.deepEqual(s.lines[0].inferred, ["Tên", "Đơn vị tính", "Mã"]);
+  };
+  checkLabels(preview);
   await admin(path, { body: { ...financial, acceptBasis: true } });
   const native = await get();
+  checkLabels(native);
+  checkLabels(await admin(path + "/" + id + "/print?revision=3"));
+  const corrected = form(native);
+  corrected.lines[0].unit = "Bộ";
+  const next = await admin(path + "/preview", {
+    body: { ...financial, revision: 3, form: corrected },
+  });
+  assert.deepEqual(next.lines[0].inferred, ["Tên", "Mã"]);
   assert.equal(native.total, "57");
   assert.equal(native.customerSubtotal, "57");
   assert.equal((await admin(path + "/" + id + "/print?revision=1")).total, "82.08");

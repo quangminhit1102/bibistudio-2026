@@ -1,3 +1,4 @@
+import { totals } from "../sales/words";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
@@ -643,7 +644,7 @@ export async function publishBatch(
         if (order.snapshot.vatEnabled.value === null) throw conflict();
         const subtotal = parseDecimal(order.customerSubtotal, SUBTOTAL),
           lines = parseDecimal(order.lineSubtotal, SUBTOTAL),
-          vat = order.snapshot.vatEnabled.value ? subtotal * 8n : 0n,
+          print = totals(order.lineSubtotal, order.snapshot.vatEnabled.value),
           legacy = subtotal !== lines;
         if (legacy && (!order.legacyResolution || !order.exceptionRefs.length)) throw conflict();
         version = await insert(c, "sales_order_versions", {
@@ -657,8 +658,7 @@ export async function publishBatch(
           line_subtotal: order.lineSubtotal,
           customer_subtotal: order.customerSubtotal,
           discrepancy: formatDecimal(subtotal - lines, 8),
-          vat_amount: formatDecimal(vat, 10),
-          grand_total: formatDecimal(subtotal * 100n + vat, 10),
+          ...print,
           calc_mode: legacy ? 1 : 0,
           legacy_resolution: legacy ? order.legacyResolution : null,
           approval_ref: reference,
@@ -669,8 +669,6 @@ export async function publishBatch(
               : JSON.stringify(order.snapshot.companyHeader),
           template_version: order.snapshot.template.value,
           calculation_version: "excel-cached-v1",
-          words_rule_version: order.snapshot.wordsRuleVersion.value,
-          amount_in_words: order.snapshot.amountInWords.value,
         });
       } else {
         const receipt = source as MappedReceipt,

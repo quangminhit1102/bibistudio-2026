@@ -1159,7 +1159,7 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
   );
   for (const r of receiptPointers) pending.add(`LIVE_RECEIPT_POINTER:${r.id}`);
   const [invalidTotals] = await c.execute<RowDataPacket[]>(
-    "SELECT o.id FROM sales_orders o JOIN sales_order_versions v ON v.id=o.current_version_id WHERE v.vat_amount<>IF(v.vat_enabled=1,v.customer_subtotal*v.vat_rate,0) OR v.grand_total<>v.customer_subtotal+v.vat_amount",
+    "SELECT o.id FROM sales_orders o JOIN sales_order_versions v ON v.id=o.current_version_id WHERE (v.vat_amount<>IF(v.vat_enabled=1,v.line_subtotal*v.vat_rate,0) OR v.grand_total<>v.line_subtotal+v.vat_amount) AND NOT (v.legacy_stored_subtotal IS NOT NULL AND v.words_rule_version IS NULL AND v.vat_amount=IF(v.vat_enabled=1,v.customer_subtotal*v.vat_rate,0) AND v.grand_total=v.customer_subtotal+v.vat_amount)",
   );
   for (const r of invalidTotals) pending.add(`LIVE_ORDER_TOTALS:${r.id}`);
   const [[publication]] = await c.execute<RowDataPacket[]>(

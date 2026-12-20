@@ -1,12 +1,12 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import { validate } from "../../http/validation";
-import { parseDecimal, formatDecimal, SUBTOTAL } from "../decimal";
+import { parseDecimal, formatDecimal } from "../decimal";
 import { erpCustomerScope } from "../customers/scope";
 import { readScope } from "../read/context";
 import { normalizeSearchName } from "../pricing";
 import { filters, search } from "./contracts";
-import { words } from "./words";
+import { totals } from "./words";
 
 export type RecordData = Record<string, unknown>;
 export const json = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value);
@@ -29,15 +29,12 @@ function customerName(v: RecordData) {
   const snap = json(v.customer_snapshot);
   return snap?.name ?? snap?.value ?? "Chưa xác định";
 }
-export function totals(subtotal: string, vat: boolean) {
-  const n = parseDecimal(subtotal, SUBTOTAL),
-    tax = vat ? n * 8n : 0n;
-  const grand_total = formatDecimal(n * 100n + tax, 10);
-  return { vat_amount: formatDecimal(tax, 10), grand_total, ...words(grand_total) };
-}
 export function summary(v: RecordData) {
   const vat = Number(v.vat_enabled) === 1;
-  const amounts = totals(String(v.line_subtotal), vat);
+  const amounts =
+    v.words_rule_version && v.grand_total != null && v.vat_amount != null
+      ? { grand_total: decimal(v.grand_total, 10), vat_amount: decimal(v.vat_amount, 10) }
+      : totals(String(v.line_subtotal), vat);
   return {
     id: v.orderPublicId ?? null,
     code: v.code ?? null,
@@ -63,7 +60,7 @@ function inferred(record: RecordData, labels: Record<string, string>) {
 }
 export function snapshot(v: RecordData, lines: RecordData[]) {
   const base = summary(v);
-  const amounts = totals(base.subtotal, base.vat);
+  const amounts = v.amount_in_words && v.words_rule_version ? v : totals(base.subtotal, base.vat);
   const company = json(v.company_header);
   return {
     ...base,
@@ -90,7 +87,9 @@ export function snapshot(v: RecordData, lines: RecordData[]) {
       amount: decimal(l.line_total, 8),
       inferred: [
         ...inferred(l, { name: "Tên", unit: "Đơn vị tính" }),
-        ...(l.raw_key && l.barcode_snapshot ? ["Mã"] : []),
+        ...((json(l.field_provenance)?.barcode?.inferred ?? (l.raw_key && l.barcode_snapshot))
+          ? ["Mã"]
+          : []),
       ],
       priceCustomerId: l.price_customer_id ?? null,
       priceSource: ["default", "custom", "excel", "manual"][Number(l.price_source)],
@@ -133,7 +132,7 @@ export async function list(
     void: "v.status=2",
   }[status];
   const [rows] = await c.query<RowDataPacket[]>(
-    `SELECT o.public_id orderPublicId,o.code,v.revision,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
+    `SELECT o.public_id orderPublicId,o.code,v.revision,v.created_at,v.grand_total,v.vat_amount,v.words_rule_version,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
  IF(o.source=1 AND v.revision=1,'Nhập từ Excel',v.reason) reason,u.display_name actor
  FROM sales_orders o JOIN sales_order_versions v ON ${history ? "v.order_id=o.id" : "v.id=o.current_version_id"} LEFT JOIN users u ON u.id=v.actor_id
  WHERE ${history ? "o.public_id=?" : "(o.code LIKE ? ESCAPE '=' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value'))) LIKE ? ESCAPE '=')"} AND ${state}
@@ -141,7 +140,10 @@ export async function list(
     history ? [id, offset] : [like(q), like(q), offset],
   );
   return page(
-    rows.map((r) => ({ ...summary(r), ...(history ? { actor: r.actor, reason: r.reason } : {}) })),
+    rows.map((r) => ({
+      ...summary(r),
+      ...(history ? { actor: r.actor, reason: r.reason, createdAt: r.created_at } : {}),
+    })),
   );
 }
 export async function load(c: PoolConnection, id: string, revision?: number, write = false) {
