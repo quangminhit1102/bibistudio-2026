@@ -1385,3 +1385,145 @@ test.each([401, 403, "logout"] as const)(
     );
   },
 );
+
+test("empty last page retains saved status through a failed fallback and manual read retry", async () => {
+  const { fixture } = await fromInactiveList();
+  const { request, succeed } = await deleteDuringHistory(fixture);
+  request
+    .mockResolvedValueOnce({ customers: [], moreCustomers: false })
+    .mockRejectedValueOnce(new Error("network"));
+  await act(async () => succeed());
+  const msg = await screen.findByText(/NETWORK_ERROR/);
+  expect(msg.textContent).toContain("Đã lưu, chưa tải được hồ sơ mới.");
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Other");
+  expect(fixture.writes()).toHaveLength(1);
+  expect(screen.getByLabelText("Trạng thái")).toHaveValue("inactive");
+});
+test("missing row refills the page before advancing by 50", async () => {
+  const { request, customer } = setup("inactive", ["delete"], true);
+  await screen.findByText("Chưa có khách hàng");
+  const rows = Array.from({ length: 52 }, (_, i) => ({
+    ...customer,
+    id: id.slice(0, -3) + String(i + 1).padStart(3, "0"),
+    code: String(i + 1).padStart(3, "0"),
+    name: "Customer " + (i + 1),
+  }));
+  const refill = Promise.withResolvers<void>();
+  const original = request.getMockImplementation()!;
+  request.mockImplementation((path, opts) => {
+    if (path === detail) return Promise.reject(missingCustomer());
+    if (!path.startsWith(base + "?")) return original(path, opts);
+    const row = Number(new URL(path, "https://example.test").searchParams.get("row"));
+    return refill.promise.then(() => ({
+      customers: rows.slice(row, row + 50).map(({ allowedActions, ...other }) => other),
+      moreCustomers: rows.length > row + 50,
+    }));
+  });
+  request.mockResolvedValueOnce({
+    customers: rows.slice(0, 50).map(({ allowedActions, ...other }) => other),
+    moreCustomers: true,
+  });
+  fireEvent.change(screen.getByLabelText("Trạng thái"), {
+    target: { value: "inactive" },
+  });
+  await screen.findByText("Customer 1");
+  rows.shift();
+  await menu();
+  await screen.findByText("Không tìm thấy khách");
+  expect(screen.queryByText("Customer 1")).toBeNull();
+  expect(button("Tiếp theo")).toBeDisabled();
+  button("Thao tác 002").focus();
+  await act(async () => refill.resolve());
+  await screen.findByText("Customer 51");
+  expect(button("Thao tác 002")).toHaveFocus();
+  expect(screen.getByLabelText("Trạng thái")).toHaveValue("inactive");
+  fireEvent.click(button("Tiếp theo"));
+  await screen.findByText("Customer 52");
+  expect(screen.queryByText("Customer 1")).toBeNull();
+});
+test("confirmed list delete without restore hides the row during refresh and rejects stale data", async () => {
+  const { request, customer } = setup("inactive", ["delete"], true);
+  await screen.findByText("Chưa có khách hàng");
+  const { allowedActions, ...summary } = customer;
+  request.mockResolvedValueOnce({ customers: [summary], moreCustomers: false });
+  fireEvent.change(screen.getByLabelText("Trạng thái"), {
+    target: { value: "inactive" },
+  });
+  await open("Xóa");
+  const confirm = await review();
+  const stale = Promise.withResolvers<unknown>();
+  request
+    .mockResolvedValueOnce({ id, code: "001", state: "deleted", revision: 5 })
+    .mockReturnValueOnce(stale.promise);
+  fireEvent.click(confirm);
+  await screen.findByText("Đã xóa 001.");
+  await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toMatch(/customers\?/));
+  expect(screen.queryByText(customer.name)).toBeNull();
+  await act(async () => stale.resolve({ customers: [summary], moreCustomers: false }));
+  await screen.findByText("Không tìm thấy khách phù hợp");
+  expect(screen.queryByText(customer.name)).toBeNull();
+});
+test.each([401, 403])(
+  "list denial %s clears private filters without refetching",
+  async (status) => {
+    const { fixture } = await fromInactiveList();
+    const { request, succeed } = await deleteDuringHistory(fixture);
+    const client = fixture.router.options.context.queryClient;
+    const reads = () => request.mock.calls.filter(([path]) => path.startsWith(base + "?")).length;
+    const before = reads();
+    request.mockRejectedValueOnce(new AdminHttpError(status, "DENIED", "Denied"));
+    await act(async () => succeed());
+    await screen.findByText(/DENIED/);
+    expect(screen.getByLabelText("Từ khóa")).toHaveValue("");
+    expect(screen.getByLabelText("Nguồn")).toHaveValue("all");
+    expect(screen.getByLabelText("Trạng thái")).toHaveValue("active");
+    expect(button("Bộ lọc")).toHaveAttribute("aria-expanded", "false");
+    expect(JSON.stringify(client.getQueriesData({}))).not.toContain("search-term");
+    expect(reads()).toBe(before + 1);
+    fireEvent.click(button("Thử lại"));
+    await screen.findByText("Other");
+    expect(reads()).toBe(before + 2);
+  },
+);
+test("empty last page returns to the previous page with the same search and status", async () => {
+  const { fixture } = await fromInactiveList();
+  const { request, succeed, customer } = await deleteDuringHistory(fixture);
+  request.mockResolvedValueOnce({ customers: [], moreCustomers: false }).mockResolvedValueOnce({
+    customers: [{ ...customer, id: otherId, code: "002" }],
+    moreCustomers: false,
+  });
+  await act(async () => succeed());
+  await screen.findByText(/Trang 1/);
+  expect(screen.getByLabelText("Từ khóa")).toHaveValue("search-term");
+  expect(screen.getByLabelText("Trạng thái")).toHaveValue("inactive");
+});
+
+test("deleting the only row on page two waits for refresh before fallback", async () => {
+  const { request, customer, writes } = setup("inactive", ["delete"], true);
+  await screen.findByText("Chưa có khách hàng");
+  const { allowedActions, ...summary } = customer;
+  request
+    .mockResolvedValueOnce({
+      customers: [{ ...summary, id: otherId, code: "002" }],
+      moreCustomers: true,
+    })
+    .mockResolvedValueOnce({ customers: [summary], moreCustomers: false });
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Tiếp theo" }));
+  await open("Xóa");
+  const confirm = await review();
+  const page = Promise.withResolvers<unknown>();
+  request
+    .mockResolvedValueOnce({ id, code: "001", state: "deleted", revision: 5 })
+    .mockReturnValueOnce(page.promise)
+    .mockRejectedValueOnce(new Error("network"));
+  fireEvent.click(confirm);
+  await screen.findByText("Đã xóa 001.");
+  expect(screen.queryByText(customer.name)).toBeNull();
+  expect(request.mock.calls.at(-1)?.[0]).toContain("row=50");
+  await act(async () => page.resolve({ customers: [], moreCustomers: false }));
+  await screen.findByText(/Đã lưu, chưa tải được hồ sơ mới/);
+  expect(request.mock.calls.at(-1)?.[0]).toContain("row=0");
+  expect(writes()).toHaveLength(1);
+});

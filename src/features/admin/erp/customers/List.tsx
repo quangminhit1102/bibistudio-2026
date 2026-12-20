@@ -16,6 +16,7 @@ import {
   failure,
   lookupError,
   missingCustomer,
+  removeListRow,
   customerKeys,
   states,
   useCustomerApi,
@@ -61,7 +62,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
     gcTime: Infinity,
     initialData: initialPosition,
   });
-  const [saved] = useState(position ?? initialPosition);
+  const [saved, setSaved] = useState(position ?? initialPosition);
   const [filter, setFilter] = useState(saved.filter);
   const [draft, setDraft] = useState(filter.q);
   const [expanded, setExpanded] = useState(saved.expanded);
@@ -93,31 +94,42 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
     gcTime: 0,
   });
   const { close, resetRead } = actions;
+  const { refetch } = result;
+  useLayoutEffect(() => {
+    if (result.data && !result.data.customers.some((row) => row.id === focused.current))
+      focused.current = undefined;
+  }, [result.data]);
   useLayoutEffect(() => {
     resetRead(result.error || pending ? undefined : result.data?.customers);
   }, [resetRead, result.error, result.data, pending]);
   const notify = useNotice();
   const missing = api.missing;
   useLayoutEffect(() => {
-    if (!missing) return;
+    if (!missing?.id) return;
     if (actions.dialog?.option.customer.id.toLowerCase() === missing.id) close();
     if (focused.current?.toLowerCase() === missing.id) focused.current = undefined;
     const queryKey = [...customerKeys(scope), "list", filter];
-    void client.cancelQueries({ queryKey });
+    removeListRow(client, scope, missing.id);
     const page = client.getQueryData<Awaited<ReturnType<typeof getCustomers>>>(queryKey);
     if (!page) {
       setReadDenial({ error: missing.error, listOnly: true });
       return;
     }
-    client.setQueryData(queryKey, {
-      ...page,
-      customers: page.customers.filter((row) => row.id.toLowerCase() !== missing.id),
-    });
+    if (page.moreCustomers && !pending) void refetch();
     notify(missing.error.message, "error");
-  }, [missing, actions.dialog, close, client, scope, filter, notify]);
+  }, [missing, actions.dialog, close, client, scope, filter, notify, pending, refetch]);
   useLayoutEffect(() => {
     if (!result.error || allowRefresh(result.error)) return;
-    setReadDenial({ error: lookupError(result.error), listOnly: missingCustomer(result.error) });
+    const listOnly = missingCustomer(result.error);
+    setReadDenial({ error: lookupError(result.error), listOnly });
+    if (!listOnly) {
+      returning.current = false;
+      setSaved(initialPosition);
+      setFilter(defaults);
+      setDraft("");
+      setExpanded(false);
+      setAfterSave(false);
+    }
     close();
     focused.current = undefined;
   }, [result.error, close]);
@@ -127,9 +139,6 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
         queryKey: readDenial.listOnly ? [...customerKeys(scope), "list"] : customerKeys(scope),
       });
   }, [client, scope, readDenial]);
-  useEffect(() => {
-    if (result.isSuccess && !result.isFetching) setAfterSave(false);
-  }, [result.isSuccess, result.isFetching, result.dataUpdatedAt]);
   function change(next: Filter) {
     setAfterSave(false);
     setReadDenial(undefined);
@@ -148,10 +157,25 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
   }, [pending, q, filter]);
 
   useEffect(() => {
-    if (!pending && result.isSuccess && !result.data.customers.length && filter.row) {
-      change({ ...filter, row: filter.row - pageSize });
-    }
-  }, [filter, pending, result.isSuccess, result.data]);
+    if (pending || readDenial || !result.isSuccess || result.isFetching) return;
+    // A save can start its refresh in a layout effect after this render.
+    if (client.isFetching({ queryKey: [...customerKeys(scope), "list", filter] })) return;
+    if (!result.data.customers.length && filter.row) {
+      returning.current = false;
+      focused.current = undefined;
+      setFilter({ ...filter, row: filter.row - pageSize });
+    } else setAfterSave(false);
+  }, [
+    client,
+    scope,
+    filter,
+    pending,
+    readDenial,
+    result.isSuccess,
+    result.isFetching,
+    result.data,
+    result.dataUpdatedAt,
+  ]);
 
   useLayoutEffect(() => {
     const region = container.current;
@@ -315,7 +339,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
               </Button>
               Trang {filter.row / pageSize + 1}
               <Button
-                disabled={!result.data.moreCustomers}
+                disabled={!result.data.moreCustomers || result.isFetching}
                 onClick={() => change({ ...filter, row: filter.row + pageSize })}
               >
                 Tiếp theo

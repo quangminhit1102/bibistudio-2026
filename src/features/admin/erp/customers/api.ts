@@ -206,13 +206,33 @@ export function missingCustomer(error: Error) {
   );
 }
 
+type CustomerPage = { customers: Summary[]; moreCustomers: boolean };
+type ListPage = CustomerPage & { removed?: { id: string; revision: number }[] };
+
+export function removeListRow(client: QueryClient, scope: string, id: string) {
+  const queryKey = [...customerKeys(scope), "list"];
+  void client.cancelQueries({ queryKey });
+  client.setQueriesData<ListPage>({ queryKey }, (page) => {
+    const row = page?.customers.find((customer) => customer.id.toLowerCase() === id);
+    if (!page || !row) return;
+    return {
+      ...page,
+      customers: page.customers.filter((customer) => customer !== row),
+      removed: [...(page.removed ?? []), { id, revision: row.revision }],
+    };
+  });
+  clearRowFocus(client, scope, id);
+}
+
+function clearRowFocus(client: QueryClient, scope: string, id: string) {
+  client.setQueryData<Position>([...customerKeys(scope), "position"], (position) =>
+    position?.focused?.toLowerCase() === id ? { ...position, focused: undefined } : undefined,
+  );
+}
+
 function purge(client: QueryClient, scope: string, id?: string, inactiveOnly = false) {
   const queryKey = customerKeys(scope);
-  // A missing customer invalidates row focus, not the session's list navigation.
-  if (id)
-    client.setQueryData<Position>([...queryKey, "position"], (position) =>
-      position?.focused?.toLowerCase() === id ? { ...position, focused: undefined } : undefined,
-    );
+  if (id) clearRowFocus(client, scope, id);
   client.removeQueries({
     queryKey,
     predicate: (query) => {
@@ -284,12 +304,26 @@ export function useCustomerApi(currentId?: string) {
     },
     [client, scope],
   );
-  function getCustomers(filter: Filter, signal: AbortSignal) {
+  async function getCustomers(filter: Filter, signal: AbortSignal): Promise<ListPage> {
     const params = new URLSearchParams({ ...filter, row: String(filter.row) });
-    return http!.request<{ customers: Summary[]; moreCustomers: boolean }>(
-      "/api/erp/customers?" + params,
-      { signal, retryOnUnauthorized: false },
+    const page = await http!.request<CustomerPage>("/api/erp/customers?" + params, {
+      signal,
+      retryOnUnauthorized: false,
+    });
+    const removed = client.getQueryData<ListPage>([
+      ...customerKeys(scope!),
+      "list",
+      filter,
+    ])?.removed;
+    if (!removed) return page;
+    const customers = page.customers.filter(
+      (row) =>
+        !removed.some((item) => item.id === row.id.toLowerCase() && row.revision <= item.revision),
     );
+    if (customers.length === page.customers.length) return page;
+    // A stale, short page cannot safely advance by a full offset.
+    if (page.moreCustomers) throw new Error("Stale customer page");
+    return { ...page, customers, removed };
   }
   const access = {
     prices: can(session, "pricing", "view") && can(session, "sales_items", "view"),
@@ -541,6 +575,8 @@ export function useCustomerActions({
       return "uncertain";
     }
     client.removeQueries({ queryKey: key });
+    if (!error && command.intent.action === "delete" && !api.restore)
+      removeListRow(client, api.scope!, command.intent.id.toLowerCase());
     // A background editor read can replace a dirty form with an error.
     const predicate = (query: Query) => query.queryKey.at(-1) !== "edit";
     if (!error)
