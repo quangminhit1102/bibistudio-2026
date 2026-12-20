@@ -101,7 +101,7 @@ function readSnapshot(value: unknown): Snapshot | null {
   return data && typeof data === "object" && !Array.isArray(data) ? data : null;
 }
 
-async function excelOrigin(c: PoolConnection, customer: Summary) {
+export async function excelOrigin(c: PoolConnection, customer: Pick<Summary, "id" | "revision">) {
   // Only known Website versions may precede the original Excel snapshot.
   const [[version]] = await c.execute<RowDataPacket[]>(
     `SELECT id,revision,before_snapshot,after_snapshot FROM erp_master_versions

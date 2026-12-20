@@ -4,9 +4,11 @@ import type { AuthConfig } from "../config";
 import { authenticate, requirePermission } from "../authorization/middleware";
 import { requireBrowserOrigin } from "../http/security";
 import { customerDetail } from "./customers/read";
+import { parseIntent } from "./customers/contracts";
+import { previewCustomer } from "./customers/preview";
 import { customerTab, tabGrants, type Tab } from "./customers/tabs";
 import type { BusinessId, EngineContext } from "./contracts";
-import { withErpRead } from "./read/context";
+import { readScope, withErpRead } from "./read/context";
 import { views, workspace, changePrice } from "./workspace";
 import { assertErpReady } from "../content/capability";
 import { hasPermission } from "../authorization/permissions";
@@ -73,6 +75,22 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       },
     );
   }
+  r.post(
+    "/erp/customers/preview",
+    authenticate(auth),
+    requirePermission("customers.view"),
+    requireBrowserOrigin(config),
+    json({ limit: "16kb" }),
+    async (req, res) => {
+      const intent = parseIntent(req.body);
+      res.json(
+        await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => {
+          const { principal } = readScope(c, "customers.view");
+          return previewCustomer(c, { ...req.auth!, principal }, intent, config.jwtSecret);
+        }),
+      );
+    },
+  );
   r.post(
     "/erp/prices",
     authenticate(auth),
