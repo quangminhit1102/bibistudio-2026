@@ -317,6 +317,42 @@ test("server error exposes only a safe lookup code, not details or SQL", async (
   expect(await screen.findByRole("alert")).toHaveTextContent("Mã tra cứu: SERVICE_UNAVAILABLE");
   expect(screen.getByRole("alert")).not.toHaveTextContent("private");
   fireEvent.click(screen.getByText("Thử lại"));
-  await screen.findByText("Không tải được dữ liệu");
-  expect(screen.getByRole("alert")).not.toHaveTextContent(/private|Mã tra cứu/);
+  await screen.findByText(/Mã tra cứu: HTTP_500/);
+  expect(screen.getByRole("alert")).not.toHaveTextContent(/private|SELECT/);
+});
+
+test("offline filter change attempts once and reconnect fetches only the new filter", async () => {
+  const { request, last } = setup();
+  await screen.findByText(customer.name);
+  request.mockClear();
+  request.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(empty);
+  onlineManager.setOnline(false);
+  try {
+    fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+    expect(screen.queryByText(customer.name)).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mã tra cứu: NETWORK_ERROR");
+    expect(screen.queryByLabelText("Đang tải")).toBeNull();
+    expect(screen.getByRole("button", { name: "Thử lại" })).toBeEnabled();
+    expect(request).toHaveBeenCalledTimes(1);
+    await act(async () => onlineManager.setOnline(true));
+    await screen.findByText("Không tìm thấy khách phù hợp");
+    expect(last().searchParams.get("source")).toBe("erp_native");
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(customer.name)).toBeNull();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+test("network exception uses localized copy and stable code; manual retry recovers", async () => {
+  const { request } = setup();
+  request.mockRejectedValueOnce(new TypeError("Failed to fetch /private"));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Không thể kết nối máy chủ. Mã tra cứu: NETWORK_ERROR");
+  expect(alert).not.toHaveTextContent(/Failed to fetch|private/);
+  fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+  await screen.findByText(customer.name);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).toBeNull();
 });

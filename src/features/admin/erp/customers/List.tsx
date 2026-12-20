@@ -27,11 +27,14 @@ function allowRefresh({ state }: { state: { error: Error | null } }) {
 }
 
 function lookupError(error: Error) {
-  if (!(error instanceof AdminHttpError)) return error;
+  if (!(error instanceof AdminHttpError))
+    return new Error("Không thể kết nối máy chủ. Mã tra cứu: NETWORK_ERROR");
   const message = error.status >= 500 ? "Dịch vụ tạm thời không khả dụng." : error.message;
   const code =
-    typeof error.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code) ? error.code : null;
-  return new Error(code ? message + " Mã tra cứu: " + code : message);
+    typeof error.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code)
+      ? error.code
+      : `HTTP_${error.status}`;
+  return new Error(`${message} Mã tra cứu: ${code}`);
 }
 
 export function CustomerList() {
@@ -88,6 +91,7 @@ function List({
     queryKey: [...keys, "list", filter],
     queryFn: ({ signal }) => getCustomers(filter, signal),
     enabled: !pending,
+    networkMode: "offlineFirst",
     retry: false,
     refetchOnWindowFocus: allowRefresh,
     refetchOnReconnect: allowRefresh,
