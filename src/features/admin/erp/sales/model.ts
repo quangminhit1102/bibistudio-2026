@@ -43,6 +43,7 @@ export type Order = Pin & {
 export type Slip = Order &
   Form & {
     currentRevision: number;
+    customerVat?: boolean | null;
     subtotal: string;
     vatAmount: string;
     customerSubtotal: string;

@@ -258,6 +258,7 @@ test("historical selection is read-only, clone reuses the pinned line, reprice i
     revision: 1,
     legacy: true,
     customerSubtotal: "21",
+    customerVat: false,
     inferred: ["Địa chỉ"],
   };
   request.mockImplementation(async (path, opts) => {
@@ -289,7 +290,7 @@ test("historical selection is read-only, clone reuses the pinned line, reprice i
     action: "clone",
     id: slip.id,
     revision: 1,
-    form: { lines: [expect.objectContaining({ source: "private-line" })] },
+    form: { vat: false, lines: [expect.objectContaining({ source: "private-line" })] },
   });
   await user.click(screen.getByRole("button", { name: "Quay lại" }));
   await user.click(screen.getByText("Áp lại giá"));

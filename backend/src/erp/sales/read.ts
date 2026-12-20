@@ -168,8 +168,15 @@ export async function detail(c: PoolConnection, id: string, revision?: number, p
   if (print) readScope(c, "sales.print");
   const { old, header, lines } = await load(c, id, revision);
   if (String(header.revision) !== String(old.revision)) readScope(c, "sales.history");
+  const sale = snapshot({ ...old, code: header.code, orderPublicId: header.public_id }, lines);
+  if (print) return sale;
+  const [[customer]] = await c.execute<RowDataPacket[]>(
+    `SELECT vat_enabled FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} AND active=1`,
+    [old.customer_id],
+  );
   return {
-    ...snapshot({ ...old, code: header.code, orderPublicId: header.public_id }, lines),
-    ...(print ? {} : { currentRevision: Number(header.revision) }),
+    ...sale,
+    currentRevision: Number(header.revision),
+    customerVat: customer ? Number(customer.vat_enabled) === 1 : null,
   };
 }

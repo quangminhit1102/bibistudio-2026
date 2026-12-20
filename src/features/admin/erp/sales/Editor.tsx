@@ -166,7 +166,7 @@ function Picker({
   );
 }
 
-function initial(mode: Mode, s?: Slip): Form {
+function initial(mode: Mode, canToggleVat: boolean, s?: Slip): Form {
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(
     new Date(),
   );
@@ -176,7 +176,7 @@ function initial(mode: Mode, s?: Slip): Form {
     customerId: s?.customerId ?? null,
     customerRevision: s?.customerRevision ?? null,
     address: s?.address ?? "",
-    vat: s?.vat ?? false,
+    vat: (mode === "clone" && !canToggleVat ? s?.customerVat : s?.vat) ?? false,
     notes: s?.notes ?? "",
     lines: s?.lines ?? [],
   };
@@ -196,7 +196,7 @@ export function Editor({
   back: () => void;
 }) {
   const { api, can } = useSales();
-  const [form, set] = useState(() => initial(mode, order));
+  const [form, set] = useState(() => initial(mode, can("vat_toggle"), order));
   const [selected, select] = useState<Option>(),
     [qty, count] = useState("1"),
     [busy, wait] = useState(false),

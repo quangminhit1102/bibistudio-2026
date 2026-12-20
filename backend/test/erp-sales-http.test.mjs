@@ -203,6 +203,9 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
   const [saved, replayed] = await Promise.all([post(user, "", staged), post(user, "", staged)]);
   assert.deepEqual(saved, replayed);
   const { id } = saved;
+  const overridden = await user(path + "/" + id);
+  assert.equal(overridden.vat, false);
+  assert.equal(overridden.customerVat, true);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_report_keys"), "1");
   assert.equal((await user(path + "?status=draft&q=PGH-")).rows[0].id, id);
   await user(path + "/" + id + "/versions", { status: 403 });
