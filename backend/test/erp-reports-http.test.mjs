@@ -172,3 +172,86 @@ test("synthetic baseline shape: 23 × 12, 70 distinct keys, 67 endings and separ
   assert.equal(r.c, "910383000");
   assert.equal(r.difference, "3800000");
 });
+
+test("preview matches trimmed customer names but keeps independent customer IDs in reports", async () => {
+  const { summarize } = await import("../dist/erp/reports/current.js");
+  const order = { day: "2026-01-01", customer: "A ", c: "10", lines: [] };
+  const both = [order, { ...order, customer: "A" }];
+  assert.equal(summarize(both, ["1", "2"]).customers.length, 2);
+  assert.deepEqual(
+    summarize(both).customers.map((x) => [x.key, x.amount]),
+    [["A", "20"]],
+  );
+});
+
+test("preview reconciles every ERP and Excel SKU including untouched, missing and ambiguous balances", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const { admin, user } = await f.http();
+  const { xlsx } = await import("../dist/erp/reports/excel.js");
+  const book = (names) =>
+    xlsx({
+      "Khách Hàng": [["KH"]],
+      SP: [["SP"], ["1", "P", "001", "cái", "1"]],
+      "Nhập Kho": [["NK"]],
+      "Tồn Kho": [["TK"], [], [], ...names.map((n) => ["", "", n, "", "0", "0", "0"])],
+      "Lịch Sử Đơn Hàng": [["LS"], ["2026-01-01T00:00:00", "A", "19", "fixture-sku,1,19|", "True"]],
+    });
+  const upload = (names, client = admin, status = 200) =>
+    client(rec + "/preview?year=2026", {
+      method: "POST",
+      rawBody: book(names),
+      contentType,
+      status,
+    });
+  await f.pool.query("UPDATE sales_items SET name='Q'");
+  await f.pool.query("UPDATE erp_stock_balances SET on_hand=18");
+  await f.pool.query("UPDATE customers SET name='A '");
+  const customerId = f.ids.customer,
+    itemId = await f.scalar("SELECT public_id FROM sales_items");
+  const sale = "/api/erp/sales-orders";
+  const [quote] = (await admin(sale + "/quotes", { body: { customerId, itemIds: [itemId] } })).rows;
+  const form = {
+    customerId,
+    customerRevision: 1,
+    day: "2026-01-01",
+    address: "A",
+    notes: "",
+    vat: true,
+    lines: [{ itemId, qty: "1", quote: quote.token }],
+  };
+  const write = (action, fields) =>
+    admin(sale, { body: { action, ...fields, key: randomUUID(), reason: "Test" } });
+  await write("confirm", await write("create", { form }));
+  for (const name of ["P", "D", "D", "R"])
+    await f.pool.query(
+      "INSERT INTO sales_items(public_id,name,name_search,default_price,active) VALUES(?,?,?,1,1)",
+      [randomUUID(), name, name],
+    );
+  const data = await upload(["P", "X", "D", "R", "R"]);
+  const rows = (name) => data.stock.filter((r) => r.name === name);
+  assert.deepEqual(
+    rows("Q").map((r) => [r.row, r.ending, r.erp, r.status]),
+    [[null, null, "17", "missing_excel"]],
+  );
+  assert.deepEqual(
+    rows("P").map((r) => [r.erp, r.difference, r.status]),
+    [["0", "0", "matched"]],
+  );
+  assert.equal(rows("X")[0].status, "missing_erp");
+  assert.equal(rows("D").length, 3);
+  assert.equal(rows("R").length, 3);
+  for (const [name, status] of [
+    ["D", "ambiguous_erp"],
+    ["R", "ambiguous_excel"],
+  ])
+    assert.ok(rows(name).every((r) => r.status === status && r.difference === null));
+  assert.deepEqual(data.differences, []);
+  assert.equal((await upload([])).stock.length, 5);
+  await f.pool.query(
+    "INSERT INTO role_permissions VALUES('system-user','imports.preview'),('system-user','imports.reconcile'),('system-user','reports.view')",
+  );
+  assert.deepEqual((await upload(["P"], user)).stock, []);
+  await f.pool.query("DELETE FROM erp_stock_balances WHERE sales_item_id=1");
+  await upload(["Q"], admin, 409);
+});

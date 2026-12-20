@@ -8,6 +8,15 @@ import { Gate, Grid, Status, Totals, Orders, OrderDetail, Raw } from "./shared";
 import { vnDay, usePrivate, value, type Summary, type Order } from "./model";
 
 type Pair = { excel: string | null; erp: string | null; difference: string | null };
+const stockLabel = {
+  matched: "Khớp",
+  different: "Lệch tồn",
+  missing_excel: "Thiếu bên Excel",
+  missing_erp: "Thiếu bên ERP",
+  ambiguous_excel: "Trùng khóa Excel",
+  ambiguous_erp: "Trùng khóa ERP",
+  ambiguous_both: "Trùng khóa cả hai bên",
+};
 type Preview = {
   year: string;
   hash: string;
@@ -25,10 +34,11 @@ type Preview = {
   differences: (Pair & { key: string; field: string })[];
   canStock: boolean;
   stock: {
-    row: number;
+    row: number | null;
+    status: keyof typeof stockLabel;
     name: string;
     code: string | null;
-    ending: string;
+    ending: string | null;
     erp: string | null;
     difference: string | null;
   }[];
@@ -158,6 +168,7 @@ function Upload({ http }: { http: AdminHttpClient }) {
 function ComparisonView({ data: x }: { data: Preview }) {
   const [order, show] = useState<Order>();
   const [onlyDifferences, filter] = useState(false);
+  const [stockExceptions, showExceptions] = useState(false);
   if (x.issues.length)
     return (
       <>
@@ -231,25 +242,42 @@ function ComparisonView({ data: x }: { data: Preview }) {
       <h3>Tồn cuối · Không lọc theo năm bán</h3>
       <p>
         So sánh cột G đã lưu với tồn ERP hiện tại theo tên và mã vạch. Không kiểm tra lịch sử nhập
-        xuất. — là thiếu hoặc trùng, không coi là khớp.
+        xuất. Khi trùng tên và mã vạch, từng dòng được giữ riêng để kiểm tra, không tự ghép. Dấu —
+        không phải số 0.
       </p>
       {!x.canStock ? (
         <p>Cần quyền xem kho để đối chiếu.</p>
       ) : (
-        <Grid
-          title="Tồn cuối theo dòng"
-          rows={x.stock}
-          columns={["Ô", "Tên", "Mã", "Excel", "ERP", "Chênh"]}
-          search={(i) => i.name + " " + i.code}
-          cells={(i) => [
-            "Tồn Kho!G" + i.row,
-            i.name,
-            i.code ?? "—",
-            value(i.ending),
-            value(i.erp),
-            value(i.difference),
-          ]}
-        />
+        <>
+          <label className="erp-tools">
+            <input
+              type="checkbox"
+              checked={stockExceptions}
+              onChange={(e) => showExceptions(e.target.checked)}
+            />
+            Chỉ xem tồn chưa khớp
+          </label>
+          <Grid
+            key={String(stockExceptions)}
+            title="Tồn cuối theo dòng"
+            rows={stockExceptions ? x.stock.filter((i) => i.status !== "matched") : x.stock}
+            columns={["Nguồn", "Kết quả", "Tên", "Mã vạch", "Excel", "ERP", "Chênh"]}
+            search={(i) => [i.name, i.code, stockLabel[i.status]].join(" ")}
+            cells={(i) => [
+              i.row === null ? "ERP" : "Tồn Kho!G" + i.row,
+              i.status === "matched" ? (
+                stockLabel[i.status]
+              ) : (
+                <strong>{stockLabel[i.status]}</strong>
+              ),
+              i.name,
+              i.code ?? "—",
+              value(i.ending),
+              value(i.erp),
+              value(i.difference),
+            ]}
+          />
+        </>
       )}
     </>
   );

@@ -228,3 +228,39 @@ test("authenticated preview posts raw workbook instead of JSON; export rejects o
   valid = true;
   expect((await client.downloadReport(query, signal)).type).toBe(mime);
 });
+
+test("stock comparison labels missing sides and ambiguous keys without fabricating Excel cells", async () => {
+  const user = userEvent.setup();
+  permissions.push("imports.reconcile", "imports.preview", "stock.view");
+  request.mockResolvedValueOnce({ revision: "1", rows: [] });
+  previewWorkbook.mockResolvedValue({
+    issues: [],
+    excel: report,
+    erp: report,
+    differences: [],
+    canStock: true,
+    stock: [
+      { row: null, name: "Q", erp: "17", ending: null, status: "missing_excel" },
+      { row: 4, name: "X", erp: null, ending: "0", status: "missing_erp" },
+      { row: 5, name: "D", erp: null, ending: "0", status: "ambiguous_erp" },
+      { row: 6, name: "R", erp: null, ending: "0", status: "ambiguous_excel" },
+      { row: 7, name: "P", erp: "0", ending: "0", difference: "0", status: "matched" },
+    ],
+  });
+  render(<Reconciliation />);
+  await user.upload(screen.getByLabelText("Tệp Excel"), new File(["test"], "test.xlsx"));
+  await user.click(screen.getByRole("button", { name: "So sánh" }));
+  const grid = await screen.findByRole("table", { name: "Tồn cuối theo dòng" });
+  for (const label of [
+    "Thiếu bên Excel",
+    "Thiếu bên ERP",
+    "Trùng khóa ERP",
+    "Trùng khóa Excel",
+    "Khớp",
+  ])
+    expect(grid).toHaveTextContent(label);
+  expect(grid).not.toHaveTextContent("Gnull");
+  expect(grid).toHaveTextContent("17");
+  await user.click(screen.getByRole("checkbox", { name: "Chỉ xem tồn chưa khớp" }));
+  expect(screen.getByRole("table", { name: "Tồn cuối theo dòng" })).not.toHaveTextContent("Khớp");
+});
