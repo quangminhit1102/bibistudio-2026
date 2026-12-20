@@ -152,13 +152,16 @@ export function CustomerReview({
 export function CompareEdits({
   latest,
   changes,
+  selected,
+  setSelected,
   onApply,
 }: {
   latest: Detail;
   changes: Partial<Editable>;
-  onApply: (selected: (keyof Editable)[]) => void;
+  selected: (keyof Editable)[];
+  setSelected: (selected: (keyof Editable)[]) => void;
+  onApply: () => void;
 }) {
-  const [selected, setSelected] = useState<(keyof Editable)[]>([]);
   return (
     <Card>
       <h2>Khách đã được cập nhật.</h2>
@@ -194,7 +197,7 @@ export function CompareEdits({
             </dl>
           </div>
         ))}
-      <Button onClick={() => onApply(selected)}>Áp dụng lựa chọn</Button>
+      <Button onClick={onApply}>Áp dụng lựa chọn</Button>
     </Card>
   );
 }

@@ -172,7 +172,7 @@ test("review changes before any write and preserve failed edits", async () => {
   expect(writes().slice(1)).toEqual([first, first]);
 });
 test("revision conflict requires selecting edits against fresh data", async () => {
-  const { request } = setup(edit);
+  const { request } = setup(edit, undefined, true);
   await screen.findByLabelText(/Tên khách/);
   expect(button("Xem lại")).toBeDisabled();
   fill(/Tên khách/, "Tên mới");
@@ -188,6 +188,9 @@ test("revision conflict requires selecting edits against fresh data", async () =
   click("So sánh bản mới");
   await screen.findByText("Bản mới", { selector: "dd" });
   fireEvent.click(screen.getByRole("checkbox", { name: /Tên khách/ }));
+  await loseGate(request);
+  click("Thử lại");
+  expect(await screen.findByRole("checkbox", { name: /Tên khách/ })).toBeChecked();
   click("Áp dụng lựa chọn");
   expect(field(/Tên khách/)).toHaveValue("Tên mới");
   expect(field(/Điện thoại/)).toHaveValue("0123");
@@ -204,6 +207,12 @@ test("revision conflict requires selecting edits against fresh data", async () =
       },
     }),
   );
+  request.mockRejectedValueOnce(new AdminHttpError(409, "CUSTOMER_REVISION", "Xung đột"));
+  click("Lưu thay đổi");
+  await screen.findByRole("button", { name: "So sánh bản mới" });
+  request.mockResolvedValueOnce({ ...customer, revision: 6 });
+  click("So sánh bản mới");
+  expect(await screen.findByRole("checkbox", { name: /Tên khách/ })).not.toBeChecked();
 });
 test("exact routes require both view and action", async () => {
   const { session, request } = setup(create, ["customers.view", "customers.update"]);
@@ -364,6 +373,29 @@ async function loseGate(request: ReturnType<typeof setup>["request"], status = 5
   expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
   expect(document.body.textContent).not.toContain("Tên mới");
 }
+test("field feedback received during outage focuses the invalid control after resume", async () => {
+  const { request } = setup(create, undefined, true);
+  await start();
+  let fail!: () => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = () =>
+          reject(
+            new AdminHttpError(400, "INVALID_CUSTOMER_INTENT", "invalid", {
+              fields: [{ field: "email", code: "invalid", message: "Email không hợp lệ." }],
+            }),
+          );
+      }),
+  );
+  click("Xem lại");
+  await loseGate(request);
+  await act(async () => fail());
+  expect(screen.queryByLabelText(/Email/)).toBeNull();
+  click("Thử lại");
+  await screen.findByRole("link", { name: /Email không hợp lệ/ });
+  expect(field(/Email/)).toHaveFocus();
+});
 test("shell refocus outage hides draft then restores original edit revision", async () => {
   const { request } = setup(edit, undefined, true);
   await screen.findByLabelText(/Tên khách/);
@@ -620,20 +652,64 @@ test("blank contact clears to null, reason required and bounded on edit", async 
     expect.objectContaining({ body: expect.objectContaining({ changes: { phone: null } }) }),
   );
 });
-test("a rate-limited retry of an unknown save keeps the original key", async () => {
+test.each([
+  [413, "BODY_LIMIT"],
+  [429, "TOO_MANY_REQUESTS"],
+  [400, "INVALID_CUSTOMER_COMMAND"],
+  [409, "GATEWAY_CONFLICT"],
+] as const)(
+  "retry rejected before lookup (%i) retains warning and exact command",
+  async (status, code) => {
+    const { request, writes } = setup(create, undefined, true);
+    await start();
+    await review();
+    request.mockRejectedValueOnce(new Error("network"));
+    click("Lưu khách hàng");
+    await screen.findByText(/Chưa xác nhận được kết quả lưu/);
+    request.mockRejectedValueOnce(new AdminHttpError(status, code, "Thử lại sau."));
+    click("Thử lại");
+    await screen.findByText(new RegExp(code));
+    expect(screen.getByText(/Chưa xác nhận được kết quả lưu/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Xem lại" })).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Website" }));
+    await screen.findByRole("dialog");
+    expect(screen.getByText(/có thể đã được lưu/)).toBeVisible();
+    click("Thử lại cùng yêu cầu");
+    await screen.findByRole("tab", { name: "Thông tin" });
+    expect(writes().slice(1)).toEqual([writes()[0], writes()[0]]);
+  },
+);
+test.each([
+  [401, "DENIED", /Đăng nhập lại/],
+  [403, "DENIED", /Không có quyền/],
+  [404, "DENIED", /Không tìm thấy khách/],
+  [409, "OPERATION_RESULT_EXPIRED", /OPERATION_RESULT_EXPIRED/],
+  [409, "CUSTOMER_PREVIEW_CHANGED", /CUSTOMER_PREVIEW_CHANGED/],
+] as const)("recovery ends on %i %s", async (status, code, message) => {
   const { request, writes } = setup();
   await start();
   await review();
   request.mockRejectedValueOnce(new Error("network"));
   click("Lưu khách hàng");
   await screen.findByText(/Chưa xác nhận được kết quả lưu/);
-  request.mockRejectedValueOnce(new AdminHttpError(429, "TOO_MANY_REQUESTS", "Thử lại sau."));
+  request.mockRejectedValueOnce(new AdminHttpError(status, code, "error"));
   click("Thử lại");
-  await screen.findByText(/TOO_MANY_REQUESTS/);
-  expect(screen.queryByRole("button", { name: "Xem lại" })).toBeNull();
-  click("Thử lại");
-  await screen.findByRole("tab", { name: "Thông tin" });
-  expect(writes().slice(1)).toEqual([writes()[0], writes()[0]]);
+  await screen.findByText(message);
+  expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  if (code === "CUSTOMER_PREVIEW_CHANGED") expect(field(/Tên khách/)).toHaveValue(" Tên mới ");
+  else expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
+  expect(writes()).toEqual([writes()[0], writes()[0]]);
+});
+test("first save 413 has no prior uncertainty and still requires a changed intent", async () => {
+  const { request } = setup();
+  await start();
+  await review();
+  request.mockRejectedValueOnce(new AdminHttpError(413, "BODY_LIMIT", "size"));
+  click("Lưu khách hàng");
+  await screen.findByText(/32 KiB/);
+  expect(button("Xem lại")).toBeDisabled();
+  fill(/Tên khách/, "Sửa");
+  expect(button("Xem lại")).toBeEnabled();
 });
 test("edit commit invalidates other ERP reads and opens the returned profile without resending", async () => {
   const { query, request, writes, router } = setup(edit);

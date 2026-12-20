@@ -163,11 +163,36 @@ type Step =
   | { kind: "retryPreview"; intent: Intent; error: Error; previous?: Preview }
   | { kind: "uncertain"; command: Command; error: Error }
   | { kind: "conflict"; error: Error }
-  | { kind: "compare"; latest: Detail }
+  | { kind: "compare"; latest: Detail; selected: (keyof Editable)[] }
   | { kind: "stop"; error: Error }
   | { kind: "denied"; error: Error }
   | { kind: "saved"; result: Result };
 type Work = "preview" | "save" | "compare";
+
+// Only known operation lookup or subsequent business conflicts settle a lost response.
+const lookupConflicts = new Set([
+  "IDEMPOTENCY_CONFLICT",
+  "OPERATION_RESULT_EXPIRED",
+  "OPERATION_INCOMPLETE",
+  "OPERATION_AUDIT_CONFLICT",
+  "CUSTOMER_REVISION",
+  "CUSTOMER_PREVIEW_CHANGED",
+  "CUSTOMER_CODE_CONFLICT",
+  "CUSTOMER_FIELD_LOCKED",
+  "CUSTOMER_DUPLICATE",
+  "CUSTOMER_UNCHANGED",
+  "CUSTOMER_STATE",
+  "CUSTOMER_SOURCE",
+  "CUSTOMER_DRAFT",
+]);
+
+function definitiveFailure(error: unknown, recovering: boolean): error is AdminHttpError {
+  if (!(error instanceof AdminHttpError)) return false;
+  if (!allowRefresh(error)) return true;
+  if (recovering) return error.status === 409 && lookupConflicts.has(error.code);
+  return error.status < 500 && ![408, 429].includes(error.status);
+}
+
 function Editor({ api, customer }: { api: Api; customer?: Detail }) {
   const paused = useContext(CustomerEditorPaused);
   const navigate = useNavigate();
@@ -219,11 +244,12 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
     focusError.current = keys.find((k) => next[k]);
   }
   useLayoutEffect(() => {
-    if (focusError.current) {
-      document.getElementById("customer-" + focusError.current)?.focus();
-      focusError.current = undefined;
-    }
-  }, [errors]);
+    if (paused || busy || !focusError.current) return;
+    const control = document.getElementById("customer-" + focusError.current);
+    if (!control) return;
+    control.focus();
+    focusError.current = undefined;
+  }, [errors, paused, busy]);
   function problem(k: Key, value: string) {
     if (
       k !== "reason" &&
@@ -296,12 +322,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       if (mounted.current) success(data);
     } catch (error) {
       if (!mounted.current) return;
-      if (
-        error instanceof AdminHttpError &&
-        error.status < 500 &&
-        ![408, 429].includes(error.status)
-      )
-        failed(error);
+      if (definitiveFailure(error, step.kind === "uncertain")) failed(error);
       else setStep(retry(lookupError(error instanceof Error ? error : new Error())));
     } finally {
       running.current = false;
@@ -332,7 +353,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       (latest) => {
         if (!editable(latest, base!.id))
           setStep({ kind: "denied", error: new Error("Không thể chỉnh sửa khách hàng này.") });
-        else setStep({ kind: "compare", latest });
+        else setStep({ kind: "compare", latest, selected: [] });
       },
       (error) => ({ kind: "conflict", error }),
     );
@@ -404,10 +425,12 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
           <CompareEdits
             latest={step.latest}
             changes={changes}
-            onApply={(selected) => {
+            selected={step.selected}
+            setSelected={(selected) => setStep({ ...step, selected })}
+            onApply={() => {
               const next = initial(step.latest);
               next.reason = draft.reason;
-              for (const k of selected) next[k] = draft[k];
+              for (const k of step.selected) next[k] = draft[k];
               setBase(step.latest);
               setDraft(next);
               setErrors({});
@@ -578,7 +601,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         .querySelector<HTMLElement>(".erp-editor :is(input,select,textarea):enabled")
         ?.focus();
   }, [step.kind, submitted, paused]);
-  const mayHaveSaved = busy === "save" || step.kind === "uncertain";
+  const mayHaveSaved = busy === "save" || step.kind === "uncertain" || step.kind === "stop";
   return (
     <div className="erp-panel" aria-busy={!!busy}>
       {!paused && content()}
@@ -589,9 +612,11 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
           className="erp-edit-confirm"
           title={mayHaveSaved ? "Chưa xác nhận kết quả lưu" : "Bỏ thay đổi chưa lưu?"}
           description={
-            mayHaveSaved
-              ? "Thay đổi có thể đã được lưu. Rời trang sẽ mất khả năng thử lại cùng yêu cầu. Không tạo yêu cầu mới khi chưa kiểm tra kết quả."
-              : "Nội dung đang chỉnh sửa sẽ không được lưu."
+            step.kind === "stop"
+              ? "Thay đổi có thể đã được lưu. Kiểm tra kết quả trước khi tạo yêu cầu mới."
+              : mayHaveSaved
+                ? "Thay đổi có thể đã được lưu. Rời trang sẽ mất khả năng thử lại cùng yêu cầu. Không tạo yêu cầu mới khi chưa kiểm tra kết quả."
+                : "Nội dung đang chỉnh sửa sẽ không được lưu."
           }
           onOpenChange={(open) => {
             if (!open) guard.reset();
