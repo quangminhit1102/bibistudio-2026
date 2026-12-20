@@ -93,7 +93,10 @@ export function CustomerActions({
         "allowedActions" in customer ? customer : await api.detail(customer.id, signal);
       if (signal.aborted) return;
       if (detail.id !== customer.id || (detail.state === "deleted" && !api.restore))
-        return onDenied(new AdminHttpError(404, "CUSTOMER_NOT_FOUND", "Không tìm thấy khách"));
+        return onDenied(
+          new AdminHttpError(404, "CUSTOMER_NOT_FOUND", "Không tìm thấy khách"),
+          customer.id,
+        );
       // allowedActions omits some business restrictions. Only preview explains them.
       const actions = transitions[detail.state].filter(api.permitted);
       const next = await Promise.all(
@@ -105,7 +108,7 @@ export function CustomerActions({
               // Promise.all may already have rejected on a sibling's transient error.
               if (!signal.aborted && error instanceof Error && !allowRefresh(error)) {
                 controller.abort();
-                onDenied(error);
+                onDenied(error, customer.id);
               }
               throw error;
             });
@@ -122,7 +125,7 @@ export function CustomerActions({
     } catch (e) {
       if (signal.aborted) return;
       const error = e instanceof Error ? e : new Error();
-      if (!allowRefresh(error)) onDenied(error);
+      if (!allowRefresh(error)) onDenied(error, customer.id);
       else setProblem(failure(error));
     }
   }
@@ -258,7 +261,7 @@ export function CustomerConfirmation({
       const error = e instanceof Error ? e : new Error();
       const outcome = command && settle(command, mounted.current, error, step.kind === "uncertain");
       if (!mounted.current || (command && !outcome)) return;
-      if (!allowRefresh(error)) return onDenied(error);
+      if (!allowRefresh(error)) return onDenied(error, customer.id);
       if (command && outcome === "uncertain") {
         setStep({
           kind: "uncertain",

@@ -539,9 +539,13 @@ test("editor detail denial purges recovery before returning to a slow list", asy
   expect(writes()).toHaveLength(1);
 });
 
-test.each(["same", "different"])(
-  "late denial cannot clear a new command for a %s account",
-  async (account) => {
+test.each([
+  ["same", 403],
+  ["different", 403],
+  ["same", 404],
+] as const)(
+  "late denial cannot clear a new command for a %s account (%i)",
+  async (account, status) => {
     const { reject, admin, request, controls, writes } = await navigatingRetry();
     if (account === "different") {
       await act(() => admin().logout());
@@ -558,7 +562,11 @@ test.each(["same", "different"])(
     fireEvent.click(await review());
     await screen.findByText(/Chưa xác nhận được kết quả lưu/);
     await user().keyboard("{Escape}");
-    await act(async () => reject(new AdminHttpError(403, "DENIED", "Không có quyền")));
+    await act(async () =>
+      reject(
+        status === 404 ? missingCustomer() : new AdminHttpError(403, "DENIED", "Không có quyền"),
+      ),
+    );
     fireEvent.click(button("Thử lại"));
     await screen.findByText("Đã ngừng sử dụng 001.");
     expect(writes()).toHaveLength(4);
@@ -597,7 +605,7 @@ test("a denied ERP availability check retires pending lifecycle data while away"
   expect(writes()).toHaveLength(1);
 });
 
-test.each(["success", "conflict", "denial"])(
+test.each(["success", "conflict", "denial", "missing"])(
   "late %s while another customer has a dirty editor",
   async (outcome) => {
     const { router, request, resolve, reject, customer } = await navigatingRetry(true);
@@ -616,6 +624,7 @@ test.each(["success", "conflict", "denial"])(
         resolve({ id, code: customer.code, revision: 5, state: "inactive" });
       else if (outcome === "conflict")
         reject(new AdminHttpError(409, "CUSTOMER_REVISION", "Changed"));
+      else if (outcome === "missing") reject(missingCustomer());
       else reject(new AdminHttpError(403, "DENIED", "Denied"));
     });
     if (outcome === "denial") {
@@ -657,3 +666,135 @@ test.each([true, false])(
     expect(writes()).toHaveLength(0);
   },
 );
+
+const otherId = id.slice(0, -1) + "2";
+const missingCustomer = () => new AdminHttpError(404, "CUSTOMER_NOT_FOUND", "Not found");
+
+test.each(["edit", "profile"])(
+  "unrelated missing %s preserves exact pending command",
+  async (page) => {
+    const { router, request, writes } = await collapsedRecovery(true);
+    request.mockRejectedValueOnce(missingCustomer());
+    await act(() =>
+      router.navigate({
+        to: page === "edit" ? "/admin/erp/customers/$id/edit" : "/admin/erp/customers/$id",
+        params: { id: otherId },
+      }),
+    );
+    await screen.findByText("Không tìm thấy khách");
+    await act(() => router.navigate({ to: list }));
+    await screen.findByText("Nhà sách thử");
+    expect(writes()).toHaveLength(1);
+    expect(button("Thao tác 001")).toBeDisabled();
+    fireEvent.click(button("Thử lại"));
+    await screen.findByText("Chưa có khách hàng");
+    expect(writes()).toEqual([writes()[0], writes()[0]]);
+  },
+);
+
+test.each(["edit", "profile"])("missing B on %s recheck preserves A recovery", async (page) => {
+  const { router, request, writes, customer } = await collapsedRecovery(true);
+  request.mockResolvedValueOnce({ ...customer, id: otherId, code: "002", name: "Other" });
+  await act(() =>
+    router.navigate({
+      to: page === "edit" ? "/admin/erp/customers/$id/edit" : "/admin/erp/customers/$id",
+      params: { id: otherId },
+    }),
+  );
+  request.mockRejectedValueOnce(missingCustomer());
+  if (page === "edit") {
+    fireEvent.change(await screen.findByLabelText(/Tên khách/), {
+      target: { value: "Updated other" },
+    });
+    fireEvent.change(screen.getByLabelText(/Lý do/), { target: { value: "Change" } });
+    fireEvent.click(button("Xem lại"));
+  } else {
+    await screen.findByRole("heading", { name: "Other" });
+    await act(() =>
+      router.options.context.queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey.includes(otherId),
+      }),
+    );
+  }
+  await screen.findByText("Không tìm thấy khách");
+  await act(() => router.navigate({ to: list }));
+  await screen.findByText("Nhà sách thử");
+  expect(writes()).toHaveLength(1);
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Chưa có khách hàng");
+  expect(writes()).toEqual([writes()[0], writes()[0]]);
+});
+
+test.each(["edit", "profile", "list"])(
+  "late missing A clears its private data on %s",
+  async (page) => {
+    const { router, reject, writes } = await navigatingRetry(true);
+    if (page === "edit") {
+      await act(() => router.navigate({ to: "/admin/erp/customers/$id/edit", params: { id } }));
+      await screen.findByLabelText(/Tên khách/);
+    } else if (page === "profile") {
+      await act(() => router.navigate({ to: "/admin/erp/customers/$id", params: { id } }));
+      await screen.findByRole("heading", { name: "Nhà sách thử" });
+    }
+    await act(async () => reject(missingCustomer()));
+    await screen.findByText("Không tìm thấy khách");
+    expect(JSON.stringify(router.options.context.queryClient.getQueriesData({}))).not.toMatch(
+      /Kiểm tra|Nhà sách thử/,
+    );
+    expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+    expect(writes()).toHaveLength(2);
+  },
+);
+
+test("list menu missing A removes only A, keeping other rows usable", async () => {
+  const { request, writes, customer } = setup("active", ["deactivate"], true);
+  await screen.findByText("Nhà sách thử");
+  request.mockResolvedValueOnce({
+    customers: [customer, { ...customer, id: otherId, code: "002", name: "Other" }],
+    moreCustomers: false,
+  });
+  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+  await screen.findByText("Other");
+  request.mockRejectedValueOnce(missingCustomer());
+  await menu();
+  await screen.findByText("Không tìm thấy khách");
+  expect(screen.queryByText("Nhà sách thử")).toBeNull();
+  expect(button("Thao tác 002")).toBeEnabled();
+  expect(writes()).toHaveLength(0);
+});
+
+test("untargeted missing list response cannot retire an uncertain command", async () => {
+  const { router, request, writes } = await collapsedRecovery();
+  request.mockRejectedValueOnce(missingCustomer());
+  await act(() => router.navigate({ to: list }));
+  await screen.findByText(/CUSTOMER_NOT_FOUND/);
+  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Nhà sách thử");
+  expect(writes()).toHaveLength(1);
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Chưa có khách hàng");
+  expect(writes()).toEqual([writes()[0], writes()[0]]);
+});
+
+test("missing A during a slow list load cannot restore its stale row", async () => {
+  const { request, router, customer, writes } = await collapsedRecovery();
+  let release!: (page: unknown) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  await act(() => router.navigate({ to: list }));
+  request.mockRejectedValueOnce(missingCustomer());
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Không tìm thấy khách");
+  await act(async () => release({ customers: [customer], moreCustomers: false }));
+  expect(screen.queryByText(customer.name)).toBeNull();
+  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  customer.state = "deleted";
+  fireEvent.click(button("Thử lại"));
+  await screen.findByText("Chưa có khách hàng");
+  expect(writes()).toHaveLength(2);
+});

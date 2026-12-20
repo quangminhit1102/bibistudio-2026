@@ -137,8 +137,8 @@ function Information({ customer: c }: { customer: Detail }) {
 const readOptions = { networkMode: "offlineFirst", retry: false, gcTime: 0 } as const;
 type Api = ReturnType<typeof useCustomerApi>;
 export function CustomerProfile() {
-  const api = useCustomerApi();
   const { id } = Route.useParams();
+  const api = useCustomerApi(id);
   if (api.denial) return <ErrorState error={api.denial} />;
   if (!api.scope) return null;
   return (
@@ -159,29 +159,23 @@ type ProfileProps = { id: string; scope: string; api: Api };
 type DenialHandler = { onDenied: (error: Error, tab?: Tab) => void };
 
 function GuardedProfile(props: ProfileProps) {
-  const [denial, setDenial] = useState<Error>();
   const [revoked, setRevoked] = useState<Tab[]>([]);
   const [reset, setReset] = useState<Tab>();
   const client = useQueryClient();
   const { scope, id } = props;
   useLayoutEffect(() => {
-    if (!denial && !reset) return;
-    client.removeQueries({ queryKey: customerKeys(scope, denial ? undefined : id) });
     if (reset) {
+      client.removeQueries({ queryKey: customerKeys(scope, id) });
       setRevoked((previous) => [...previous, reset]);
       setReset(undefined);
     }
-  }, [client, scope, id, reset, denial]);
+  }, [client, scope, id, reset]);
   function deny(error: Error, tab?: Tab) {
     if (tab && error instanceof AdminHttpError && error.status === 403) setReset(tab);
-    else setDenial(error);
+    else props.api.denyAccess(error, id);
   }
   if (reset) return <Skeleton />;
-  return denial ? (
-    <ErrorState error={failure(denial)} />
-  ) : (
-    <Profile key={revoked.length} {...props} revoked={revoked} onDenied={deny} />
-  );
+  return <Profile key={revoked.length} {...props} revoked={revoked} onDenied={deny} />;
 }
 
 function useDenial(error: Error | null, onDenied: DenialHandler["onDenied"], tab?: Tab) {
@@ -212,7 +206,6 @@ function Profile({
   const actionsMenu = useCustomerActions({
     id,
     api,
-    onDenied,
     refresh,
     onSaved: (action) => {
       if (action === "delete") {

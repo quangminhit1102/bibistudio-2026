@@ -116,7 +116,7 @@ export function EditCustomer() {
   return <CustomerEditor id={Route.useParams().id} />;
 }
 export function CustomerEditor({ id }: { id?: string }) {
-  const api = useCustomerApi();
+  const api = useCustomerApi(id ?? "");
   if (api.denial) return <ErrorState error={api.denial} />;
   if (!api.scope || !(id === undefined ? api.create : api.update))
     return <ErrorState error={new Error("Không có quyền")} />;
@@ -142,9 +142,9 @@ function LoadEditor({ id, api }: { id: string; api: Api }) {
   });
   useLayoutEffect(() => {
     if (result.error && !allowRefresh(result.error)) {
-      denyAccess(result.error);
+      denyAccess(result.error, id);
     }
-  }, [denyAccess, result.error]);
+  }, [denyAccess, id, result.error]);
   if (paused && (result.error || !result.data || !editable(result.data, id))) return null;
   if (result.error)
     return (
@@ -262,7 +262,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       setTooLarge(undefined);
       setErrors({});
       setStep({ kind: "denied", error: failure(error) });
-      client.removeQueries({ queryKey: customerKeys(api.scope!) });
+      api.denyAccess(error, base?.id);
       return;
     }
     const details = error.details as { fields?: unknown };

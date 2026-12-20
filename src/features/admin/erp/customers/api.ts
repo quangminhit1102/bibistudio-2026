@@ -187,7 +187,33 @@ export function customerKeys(sessionId: string, id?: string): readonly string[] 
   return id ? [...root, "detail", id.toLowerCase()] : root;
 }
 
-export function useCustomerApi() {
+type Denial = { error: Error; id?: string };
+
+export function missingCustomer(error: Error) {
+  return (
+    error instanceof AdminHttpError && error.status === 404 && error.code === "CUSTOMER_NOT_FOUND"
+  );
+}
+
+function purge(client: QueryClient, scope: string, id?: string, inactiveOnly = false) {
+  const queryKey = customerKeys(scope);
+  client.removeQueries({
+    queryKey,
+    predicate: (query) => {
+      if (inactiveOnly && query.getObserversCount()) return false;
+      if (!id) return true;
+      const [kind, customerId] = query.queryKey.slice(queryKey.length);
+      if (kind === "detail") return customerId === id;
+      if (kind === "lifecycle")
+        return (query.state.data as Recovery | undefined)?.command.intent.id.toLowerCase() === id;
+      // The active list drops just the missing row, keeping other rows usable.
+      if (kind === "list" || kind === "position") return !query.getObserversCount();
+      return kind === "denial";
+    },
+  });
+}
+
+export function useCustomerApi(currentId?: string) {
   const { http, session } = useAdmin();
   const client = useQueryClient();
   const principal = session?.kind === "http" ? session.principal : null;
@@ -208,27 +234,37 @@ export function useCustomerApi() {
   }, [client, scope]);
   // Observe settlement across route changes without creating cache entries on editor visits.
   const cache = client.getQueryCache();
-  const lifecycle = useSyncExternalStore(
-    useCallback((notify) => cache.subscribe(notify), [cache]),
+  const subscribe = useCallback((notify: () => void) => cache.subscribe(notify), [cache]);
+  const pending = useSyncExternalStore(
+    subscribe,
     () =>
-      scope
-        ? client.getQueryData<Recovery | Error>([...customerKeys(scope), "lifecycle"])
-        : undefined,
+      scope ? client.getQueryData<Recovery>([...customerKeys(scope), "lifecycle"]) : undefined,
     () => undefined,
   );
-  const [denial, setDenial] = useState<{ scope: string; error: Error }>();
+  // A missing record must not replace another customer's pending command.
+  const notice = useSyncExternalStore(
+    subscribe,
+    () => (scope ? client.getQueryData<Denial>([...customerKeys(scope), "denial"]) : undefined),
+    () => undefined,
+  );
+  const [denial, setDenial] = useState<Denial & { scope: string }>();
   useLayoutEffect(() => {
-    if (scope && lifecycle instanceof Error) {
-      setDenial({ scope, error: lifecycle });
-      client.removeQueries({ queryKey: customerKeys(scope) });
+    if (!notice && denial?.id && denial.id !== currentId?.toLowerCase()) setDenial(undefined);
+    if (scope && notice) {
+      if (!notice.id || notice.id === currentId?.toLowerCase()) setDenial({ scope, ...notice });
+      purge(client, scope, notice.id);
     }
-  }, [scope, lifecycle, client]);
+  }, [scope, notice, currentId, client, denial?.id]);
+  const blocked = notice ?? (denial?.scope === scope ? denial : undefined);
   const denyAccess = useCallback(
-    (error: Error) => {
+    (error: Error, customerId?: string) => {
       if (!scope) return;
-      const queryKey = customerKeys(scope);
-      client.removeQueries({ queryKey, predicate: (query) => !query.getObserversCount() });
-      client.setQueryData([...queryKey, "lifecycle"], failure(error));
+      const id = missingCustomer(error) ? customerId?.toLowerCase() : undefined;
+      purge(client, scope, id, true);
+      client.setQueryData<Denial>([...customerKeys(scope), "denial"], {
+        error: failure(error),
+        id,
+      });
     },
     [client, scope],
   );
@@ -286,11 +322,11 @@ export function useCustomerApi() {
   }
   return {
     scope,
-    denial:
-      lifecycle instanceof Error ? lifecycle : denial?.scope === scope ? denial.error : undefined,
+    denial: !blocked?.id || blocked.id === currentId?.toLowerCase() ? blocked?.error : undefined,
+    missing: notice?.id ? notice : undefined,
     denyAccess,
     availability: ["bibi-admin", "erp-availability", principal?.id, principal?.revision] as const,
-    pending: lifecycle instanceof Error ? undefined : lifecycle,
+    pending,
     preview,
     save,
     permitted: (action: LifecycleIntent["action"]) => can(session, "erp_customers", action),
@@ -331,13 +367,11 @@ function retainRecovery(client: QueryClient, key: string[], availability: readon
 
 export function useCustomerActions({
   api,
-  onDenied,
   onSaved,
   refresh,
   id,
 }: {
   api: ReturnType<typeof useCustomerApi>;
-  onDenied: (error: Error) => void;
   onSaved: (action: LifecycleIntent["action"]) => void;
   refresh: () => void;
   id?: string;
@@ -360,18 +394,10 @@ export function useCustomerActions({
     };
   }
   const current = selected ?? recovery();
-  function deny(error: Error) {
-    setSelected(undefined);
-    client.removeQueries({ queryKey: customerKeys(api.scope!) });
-    onDenied(error);
-  }
   const close = useCallback(() => setSelected(undefined), []);
   function begin(command: Command<LifecycleIntent>, code: string, retry: boolean) {
-    const previous = client.getQueryData<Recovery | Error>(key);
-    if (
-      previous instanceof Error ||
-      (retry ? !previous || previous.busy || previous.command.key !== command.key : !!previous)
-    )
+    const previous = client.getQueryData<Recovery>(key);
+    if (retry ? !previous || previous.busy || previous.command.key !== command.key : !!previous)
       return false;
     if (current?.recovery) setSelected(current);
     // Keep the exact command only in this login's memory, even while off-route.
@@ -385,11 +411,11 @@ export function useCustomerActions({
     error?: Error,
     retry = false,
   ) {
-    const live = client.getQueryData<Recovery | Error>(key);
-    if (!live || live instanceof Error || live.command.key !== command.key || !live.busy) return;
+    const live = client.getQueryData<Recovery>(key);
+    if (!live || live.command.key !== command.key || !live.busy) return;
     const queryKey = customerKeys(api.scope!);
     if (error && !allowRefresh(error)) {
-      api.denyAccess(error);
+      api.denyAccess(error, command.intent.id);
       return;
     }
     if (error && !definitiveFailure(error, retry)) {
@@ -414,11 +440,17 @@ export function useCustomerActions({
   return {
     close,
     active: !!current,
-    menu: { api, onDenied: deny, refresh, disabled: !!pending || !!selected, select: setSelected },
+    menu: {
+      api,
+      onDenied: api.denyAccess,
+      refresh,
+      disabled: !!pending || !!selected,
+      select: setSelected,
+    },
     dialog: current && {
       ...current,
       api,
-      onDenied: deny,
+      onDenied: api.denyAccess,
       refresh,
       begin,
       settle,

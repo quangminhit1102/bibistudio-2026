@@ -9,11 +9,13 @@ import {
   ErrorState,
   PageTitle,
   Skeleton,
+  useNotice,
 } from "../../shared/ui/primitives";
 import {
   allowRefresh,
   failure,
   lookupError,
+  missingCustomer,
   customerKeys,
   states,
   useCustomerApi,
@@ -53,8 +55,7 @@ const initialPosition: Position = {
 function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustomerApi> }) {
   const { create, restore, getCustomers } = api;
   const client = useQueryClient();
-  const [denial, setDenial] = useState<Error>();
-  const [readDenial, setReadDenial] = useState<Error>();
+  const [readDenial, setReadDenial] = useState<{ error: Error; listOnly: boolean }>();
   const keys = customerKeys(scope);
   const [afterSave, setAfterSave] = useState(
     () => client.getQueryData([...keys, "listSaved"]) === true,
@@ -83,7 +84,6 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
   }
   const actions = useCustomerActions({
     api,
-    onDenied: setDenial,
     refresh,
     onSaved: () => {
       setAfterSave(true);
@@ -95,20 +95,42 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
     refetchOnWindowFocus: !actions.active,
     queryKey: [...keys, "list", filter],
     queryFn: ({ signal }) => getCustomers(filter, signal),
-    enabled: (query) => !denial && !readDenial && !pending && allowRefresh(query.state.error),
+    enabled: (query) => !readDenial && !pending && allowRefresh(query.state.error),
     networkMode: "offlineFirst",
     retry: false,
     gcTime: 0,
   });
   const { close } = actions;
+  const notify = useNotice();
+  const missing = api.missing;
+  useLayoutEffect(() => {
+    if (!missing) return;
+    if (actions.dialog?.option.customer.id.toLowerCase() === missing.id) close();
+    if (focused.current?.toLowerCase() === missing.id) focused.current = undefined;
+    const queryKey = [...customerKeys(scope), "list", filter];
+    void client.cancelQueries({ queryKey });
+    const page = client.getQueryData<Awaited<ReturnType<typeof getCustomers>>>(queryKey);
+    if (!page) {
+      setReadDenial({ error: missing.error, listOnly: true });
+      return;
+    }
+    client.setQueryData(queryKey, {
+      ...page,
+      customers: page.customers.filter((row) => row.id.toLowerCase() !== missing.id),
+    });
+    notify(missing.error.message, "error");
+  }, [missing, actions.dialog, close, client, scope, filter, notify]);
   useLayoutEffect(() => {
     if (!result.error || allowRefresh(result.error)) return;
-    setReadDenial(result.error);
+    setReadDenial({ error: lookupError(result.error), listOnly: missingCustomer(result.error) });
     close();
     focused.current = undefined;
   }, [result.error, close]);
   useLayoutEffect(() => {
-    if (readDenial) client.removeQueries({ queryKey: customerKeys(scope) });
+    if (readDenial)
+      client.removeQueries({
+        queryKey: readDenial.listOnly ? [...customerKeys(scope), "list"] : customerKeys(scope),
+      });
   }, [client, scope, readDenial]);
   useEffect(() => {
     if (result.isSuccess && !result.isFetching) setAfterSave(false);
@@ -165,7 +187,6 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
     };
   }, [client, scope, filter, expanded, saved, pending, result.isSuccess]);
 
-  if (denial) return <ErrorState error={failure(denial)} />;
   const filtered =
     filter.q || filter.status !== defaults.status || filter.source !== defaults.source;
   return (
@@ -238,7 +259,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
           </Button>
         </form>
         {readDenial && !pending ? (
-          <ErrorState error={lookupError(readDenial)} onRetry={() => setReadDenial(undefined)} />
+          <ErrorState error={readDenial.error} onRetry={() => setReadDenial(undefined)} />
         ) : pending || result.isPending ? (
           <Skeleton />
         ) : result.error ? (
