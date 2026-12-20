@@ -76,7 +76,7 @@ export function summarize(source: ReportOrder[], customerIds?: string[]) {
     const month = Number(order.day.slice(5, 7)) - 1,
       value = units(order.c);
     const id = customerIds?.[index] ?? order.customer.trim();
-    const customer = customers.get(id) ?? bucket(order.customer, order.customer);
+    const customer = customers.get(id) ?? bucket(customerIds ? order.customer : id, order.customer);
     customers.set(id, customer);
     customer.months[month] += value;
     customer.amount += value;

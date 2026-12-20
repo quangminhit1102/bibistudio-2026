@@ -1,4 +1,5 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { ApiError } from "../../http/errors";
 import { parseDecimal, SUBTOTAL, QUANTITY_PRICE } from "../decimal";
 import { type Workbook, type ImportIssue, IMPORT_LIMITS } from "../import/contracts";
 import {
@@ -171,28 +172,6 @@ export async function comparison(c: PoolConnection, data: ReturnType<typeof prev
   const excel = summarize(orders),
     erp = summarize(current.orders);
   const canStock = hasPermission(scope.principal, "stock.view");
-  const balances = new Map<string, string | null>();
-  const identity = (name: string, code: string | null) => JSON.stringify([name.trim(), code]);
-  if (canStock && stock.length) {
-    const [rows] = await c.execute<RowDataPacket[]>(
-      `SELECT s.name,s.barcode,b.on_hand FROM sales_items s LEFT JOIN erp_stock_balances b ON b.sales_item_id=s.id AND b.generation_id=?`,
-      [scope.generation],
-    );
-    for (const r of rows) {
-      const key = identity(r.name, r.barcode);
-      balances.set(
-        key,
-        balances.has(key) || r.on_hand === null ? null : quantity(units(r.on_hand, 4)),
-      );
-    }
-  }
-  const seen = new Set<string>(),
-    duplicate = new Set<string>();
-  for (const s of stock) {
-    const key = identity(s.name, s.code);
-    if (seen.has(key)) duplicate.add(key);
-    seen.add(key);
-  }
   return {
     issues,
     year,
@@ -202,14 +181,91 @@ export async function comparison(c: PoolConnection, data: ReturnType<typeof prev
     erp: { c: erp.c, d: erp.d, qty: erp.qty, difference: erp.difference },
     differences: compare(excel, erp),
     canStock,
-    stock: stock.map((s) => {
-      const key = identity(s.name, s.code),
-        value = duplicate.has(key) ? null : (balances.get(key) ?? null);
-      return {
-        ...s,
-        erp: value,
-        difference: value === null ? null : quantity(units(s.ending, 4) - units(value, 4)),
-      };
-    }),
+    stock: canStock ? await compareStock(c, stock, scope.generation) : [],
   };
+}
+
+type StockIdentity = Pick<Balance, "name" | "code">;
+type StockComparison = StockIdentity & {
+  row: number | null;
+  ending: string | null;
+  erp: string | null;
+  difference: string | null;
+  status:
+    | "missing_erp"
+    | "missing_excel"
+    | "ambiguous_excel"
+    | "ambiguous_erp"
+    | "ambiguous_both"
+    | "matched"
+    | "different";
+};
+
+async function compareStock(c: PoolConnection, stock: Balance[], generation: string) {
+  const [rows] = await c.execute<RowDataPacket[]>(
+    `
+ SELECT s.name,s.barcode,b.on_hand,
+   b.on_hand IS NULL AND EXISTS (
+     SELECT 1 FROM stock_movements m WHERE m.sales_item_id=s.id AND m.product_id IS NULL
+   ) missing_balance
+ FROM sales_items s
+ LEFT JOIN erp_stock_balances b ON b.sales_item_id=s.id AND b.generation_id=?
+ ORDER BY s.name_search,s.id`,
+    [generation],
+  );
+  const groups = new Map<
+    string,
+    { excel: Balance[]; erp: (StockIdentity & { amount: string })[] }
+  >();
+  function group(name: string, code: string | null) {
+    const key = JSON.stringify([name.trim(), code]);
+    if (!groups.has(key)) groups.set(key, { excel: [], erp: [] });
+    return groups.get(key)!;
+  }
+  for (const item of stock) group(item.name, item.code).excel.push(item);
+  for (const r of rows) {
+    if (Number(r.missing_balance))
+      throw new ApiError(
+        409,
+        "STOCK_REBUILD_REQUIRED",
+        "Thiếu số dư kho cho " +
+          r.name +
+          " dù đã phát sinh biến động. Cần đối soát kho trước khi so sánh.",
+      );
+    group(r.name, r.barcode).erp.push({
+      name: r.name,
+      code: r.barcode,
+      amount: quantity(units(r.on_hand ?? "0", 4)),
+    });
+  }
+  const result: StockComparison[] = [];
+  for (const { excel, erp } of groups.values()) {
+    if (excel.length === 1 && erp.length === 1) {
+      const item = excel[0],
+        amount = erp[0].amount;
+      const delta = units(item.ending, 4) - units(amount, 4);
+      result.push({
+        ...item,
+        erp: amount,
+        difference: quantity(delta),
+        status: delta === 0n ? "matched" : "different",
+      });
+      continue;
+    }
+    // Keep ambiguous rows on their own side. Pairing by position would invent a match.
+    const status =
+      excel.length > 1
+        ? erp.length > 1
+          ? "ambiguous_both"
+          : "ambiguous_excel"
+        : erp.length > 1
+          ? "ambiguous_erp"
+          : excel.length
+            ? "missing_erp"
+            : "missing_excel";
+    for (const item of excel) result.push({ ...item, status, erp: null, difference: null });
+    for (const { name, code, amount } of erp)
+      result.push({ name, code, status, row: null, ending: null, erp: amount, difference: null });
+  }
+  return result;
 }
