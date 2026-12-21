@@ -89,6 +89,18 @@ test("lost SKU response retains exactly the submitted barcode, price and key acr
     ]),
   );
 });
+test("a missing unit does not block code-only edits", async () => {
+  grants.push("sales_items.update");
+  request.mockResolvedValue({ items: [{ ...item, unit: null }], total: 1 });
+  open();
+  fireEvent.click(await screen.findByText("Sửa"));
+  expect(screen.getByLabelText("Đơn vị")).not.toBeRequired();
+  fireEvent.change(screen.getByLabelText("Mã SKU"), { target: { value: "NEW" } });
+  fireEvent.click(screen.getByText("Lưu"));
+  await waitFor(() =>
+    expect(request.mock.calls[1][1].body).toMatchObject({ code: "NEW", unit: null }),
+  );
+});
 test("edit keeps dirty values on Escape and returns focus on explicit discard", async () => {
   grants.push("sales_items.update");
   request.mockResolvedValue({ items: [item], total: 1 });

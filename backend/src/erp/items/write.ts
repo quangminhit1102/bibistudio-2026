@@ -42,7 +42,12 @@ const existing = {
 };
 const command = z.discriminatedUnion("action", [
   create.extend({ action: z.literal("create"), key }),
-  z.strictObject({ action: z.literal("update"), ...existing, ...fields }),
+  z.strictObject({
+    action: z.literal("update"),
+    ...existing,
+    ...fields,
+    unit: text(64).nullable(),
+  }),
   z.strictObject({ action: z.enum(["activate", "deactivate", "delete"]), ...existing }),
 ]);
 type Input = z.infer<typeof command>;
@@ -164,6 +169,8 @@ async function writeItem(c: AuthorizedErpTransaction, input: Input): Promise<Res
   const before = action === "create" ? null : await snapshot(c, targetId);
   if (before && (before.deleted_at || String(before.revision) !== String(fromRevision)))
     throw staleRead();
+  if (input.action === "update" && input.unit === null && before?.unit != null)
+    throw new ApiError(400, "INVALID_INPUT", "Vui lòng nhập đơn vị.");
   if (
     before &&
     input.action !== "create" &&

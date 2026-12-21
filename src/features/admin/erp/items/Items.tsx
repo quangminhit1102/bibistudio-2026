@@ -48,7 +48,7 @@ type Command = {
   expectedRevision?: number;
   code?: string;
   name?: string;
-  unit?: string;
+  unit?: string | null;
   barcode?: string | null;
   defaultPrice?: string;
 };
@@ -207,7 +207,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
     if (editing) {
       body.name = value("name");
       body.code = value("code");
-      body.unit = value("unit");
+      body.unit = value("unit") || null;
       body.barcode = value("barcode") || null;
       if (!item) {
         const price = value("defaultPrice").replace(",", ".");
@@ -377,11 +377,15 @@ function ItemTable({ identity }: { identity: unknown[] }) {
             {editing && (
               <>
                 {(["code", "name", "unit", "barcode"] as const).map((key) => (
-                  <Field key={key} label={labels[key]} required={key !== "barcode"}>
+                  <Field
+                    key={key}
+                    label={labels[key]}
+                    required={key !== "barcode" && !(key === "unit" && item?.unit === null)}
+                  >
                     <input
                       aria-label={labels[key]}
                       name={key}
-                      required={key !== "barcode"}
+                      required={key !== "barcode" && !(key === "unit" && item?.unit === null)}
                       maxLength={{ code: 96, name: 255, unit: 64, barcode: 128 }[key]}
                       defaultValue={pending?.body[key] ?? item?.[key] ?? ""}
                       disabled={!!pending || discard}

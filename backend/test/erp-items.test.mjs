@@ -143,3 +143,23 @@ test("SKU search, stable sorted pages and transaction-scoped import rollback", a
   );
   assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "12");
 });
+test("SKU code edits preserve a missing unit but cannot erase an existing one", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin } = await f.http();
+  const { id } = await admin(path, { body: create });
+  const body = {
+    action: "update",
+    ...fields,
+    code: "NEW",
+    unit: null,
+    id,
+    key: randomUUID(),
+    expectedRevision: 1,
+  };
+  await admin(path, { body, status: 400 });
+  await f.pool.execute("UPDATE sales_items SET unit=NULL WHERE public_id=?", [id]);
+  await admin(path, { body });
+  const [row] = (await admin(path)).items;
+  assert.equal(row.code, "NEW");
+  assert.equal(row.unit, null);
+});
