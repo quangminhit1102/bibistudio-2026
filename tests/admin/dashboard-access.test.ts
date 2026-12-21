@@ -14,6 +14,13 @@ it("Editor receives aggregate KPIs without raw customer, visitor, account or aud
       presetRange("30"),
     );
     expect(result.business.count).toBe(2);
+    const after = await loadDashboard(
+      store,
+      { userId: "user-3", roleId: "editor" },
+      presetRange("30"),
+      true,
+    );
+    expect(after.business.count).toBe(0);
     expect(result.business.selected).toEqual([]);
     expect(result.business.byCustomer).toEqual([]);
     expect(result.visitors).toEqual([]);

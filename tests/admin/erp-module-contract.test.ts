@@ -222,3 +222,13 @@ test("ready ERP replaces Website business links and direct addresses, R0 keeps i
   }
   expect(canAccessAdminPath(dual, "/admin/customers", undefined, false)).toBe(true);
 });
+test("Website-only roles lose legacy business paths after site cutover, without ERP access", () => {
+  const web = session(["customer.view", "sales_slip.view", "product.view"]);
+  expect(canAccessAdminPath(web, "/admin/customers", undefined, false, true)).toBe(false);
+  expect(canAccessAdminPath(web, "/admin/erp/customers", undefined, false, true)).toBe(false);
+  expect(
+    workspaceNavigation(web, "/admin", undefined, false, true).groups.flatMap((g) =>
+      g.items.map((i) => i.path),
+    ),
+  ).not.toContain("/admin/customers");
+});

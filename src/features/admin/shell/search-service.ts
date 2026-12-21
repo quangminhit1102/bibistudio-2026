@@ -23,6 +23,7 @@ export async function searchAdmin(
   term: string,
   signal?: AbortSignal,
   http?: AdminHttpClient,
+  cutover = false,
 ) {
   if (session?.kind !== "http") await ensureDataset(store, "users");
   const role =
@@ -44,6 +45,7 @@ export async function searchAdmin(
       });
   }
   for (const entity of Object.keys(paths) as (keyof typeof paths)[]) {
+    if (cutover && (entity === "customers" || entity === "purchaseSlips")) continue;
     if (session?.kind === "http" && entity === "users") continue;
     const resource = resourceForEntity(entity);
     if (!can(session, resource, "view", role)) continue;

@@ -1,4 +1,6 @@
 import { NotificationSummary } from "../../notifications/header-menu";
+import { BusinessCutover } from "../../shell/cutover";
+import { useContext } from "react";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAnalytics } from "../../analytics/hooks";
@@ -16,6 +18,7 @@ import { moduleEnabled } from "../../modules";
 import type { AdminModuleId } from "@/platform/site-contract";
 /** A block about a module the site has switched off is left out, whatever the role. */
 function Module({ id, children }: { id: AdminModuleId; children: ReactNode }) {
+  if (useContext(BusinessCutover) && (id === "sales" || id === "inventory")) return null;
   return moduleEnabled(id) ? children : null;
 }
 function Access({ resource, children }: { resource: Resource; children: ReactNode }) {
@@ -36,12 +39,13 @@ export default function Dashboard() {
   });
   const [anchor] = useState(() => new Date());
   const [range, setRange] = useState(() => businessRange("30", anchor));
-  const report = useAnalytics(range, true);
+  const cutover = useContext(BusinessCutover);
+  const report = useAnalytics(range, true, cutover);
   return (
     <>
       <PageTitle title="Bảng điều khiển" description="Một góc nhìn rõ ràng về hoạt động studio." />
       {/* With a signed-in server session the range only filters purchase slips. */}
-      {(!server || moduleEnabled("sales")) && (
+      {!cutover && (!server || moduleEnabled("sales")) && (
         <DateFilter
           value={range}
           onChange={setRange}
@@ -136,50 +140,52 @@ export default function Dashboard() {
                 <Module id="sales">
                   <ChartCard title="Doanh thu ghi nhận theo ngày" data={b.trend} />
                 </Module>
-                <Access resource="sales">
-                  <Card>
-                    <div className="a-card-head">
-                      <h2>Phiếu mua hàng gần đây</h2>
-                      <Link className="a-btn a-btn-sm a-btn-ghost" to="/admin/sales/slips">
-                        Xem tất cả →
-                      </Link>
-                    </div>
-                    <div className="a-table-wrap">
-                      <table className="a-table" style={{ minWidth: 300 }}>
-                        <tbody>
-                          {b.selected
-                            .slice()
-                            .sort((a, c) => c.createdAt.localeCompare(a.createdAt))
-                            .slice(0, 6)
-                            .map((o) => (
-                              <tr key={o.id}>
-                                <td>
-                                  <Link to={("/admin/sales/slips/" + o.number) as "/admin"}>
-                                    <strong>{o.number}</strong>
-                                    <small>{o.customerSnapshot.name}</small>
-                                  </Link>
-                                </td>
-                                <td>{money(o.total)}</td>
-                                <td>
-                                  <Badge
-                                    tone={
-                                      o.status === "saved"
-                                        ? "success"
-                                        : o.status === "void"
-                                          ? "error"
-                                          : "neutral"
-                                    }
-                                  >
-                                    {o.status === "saved" ? "Đã lưu" : "Đã hủy"}
-                                  </Badge>
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </Card>
-                </Access>
+                <Module id="sales">
+                  <Access resource="sales">
+                    <Card>
+                      <div className="a-card-head">
+                        <h2>Phiếu mua hàng gần đây</h2>
+                        <Link className="a-btn a-btn-sm a-btn-ghost" to="/admin/sales/slips">
+                          Xem tất cả →
+                        </Link>
+                      </div>
+                      <div className="a-table-wrap">
+                        <table className="a-table" style={{ minWidth: 300 }}>
+                          <tbody>
+                            {b.selected
+                              .slice()
+                              .sort((a, c) => c.createdAt.localeCompare(a.createdAt))
+                              .slice(0, 6)
+                              .map((o) => (
+                                <tr key={o.id}>
+                                  <td>
+                                    <Link to={("/admin/sales/slips/" + o.number) as "/admin"}>
+                                      <strong>{o.number}</strong>
+                                      <small>{o.customerSnapshot.name}</small>
+                                    </Link>
+                                  </td>
+                                  <td>{money(o.total)}</td>
+                                  <td>
+                                    <Badge
+                                      tone={
+                                        o.status === "saved"
+                                          ? "success"
+                                          : o.status === "void"
+                                            ? "error"
+                                            : "neutral"
+                                      }
+                                    >
+                                      {o.status === "saved" ? "Đã lưu" : "Đã hủy"}
+                                    </Badge>
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </Card>
+                  </Access>
+                </Module>
               </div>
               <div className="a-grid-2">
                 <Module id="sales">

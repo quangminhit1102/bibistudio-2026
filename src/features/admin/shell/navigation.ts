@@ -49,13 +49,14 @@ export function workspaceNavigation(
   pathname: string,
   role?: Role,
   ready = true,
+  cutover = ready && filterNavigation(session, role).some((g) => g.id === "erp"),
 ) {
   const all = filterNavigation(session, role);
   const menus = {
     website: all
       .filter((g) => g.id !== "erp")
       .map((g) =>
-        ready && session?.kind === "http" && all.some((x) => x.id === "erp")
+        cutover && session?.kind === "http"
           ? { ...g, items: g.items.filter((i) => !replacementPath(i.path)) }
           : g,
       )
@@ -95,16 +96,11 @@ export function canAccessAdminPath(
   pathname: string,
   role?: Role,
   ready = true,
+  cutover = ready && filterNavigation(session, role).some((g) => g.id === "erp"),
 ): boolean {
   if (["/admin", "/admin/"].includes(pathname)) return !!session;
   if (disabledAdminPath(pathname)) return false;
-  if (
-    ready &&
-    session?.kind === "http" &&
-    replacementPath(pathname) &&
-    filterNavigation(session, role).some((g) => g.id === "erp")
-  )
-    return false;
+  if (cutover && session?.kind === "http" && replacementPath(pathname)) return false;
   if (pathname === "/admin/erp" || pathname.startsWith("/admin/erp/")) {
     if (!ready) return false;
     const path = pathname.replace(/\/$/, "");

@@ -5,7 +5,13 @@ import { useAdmin, useRole } from "../services/context";
 import { searchAdmin } from "./search-service";
 import { Modal, Skeleton, ErrorState, EmptyState } from "../shared/ui/primitives";
 
-export default function GlobalSearch({ onClose }: { onClose: () => void }) {
+export default function GlobalSearch({
+  onClose,
+  cutover = false,
+}: {
+  onClose: () => void;
+  cutover?: boolean;
+}) {
   const runtime = useAdmin();
   const role = useRole();
   const navigate = useNavigate();
@@ -19,6 +25,7 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
     queryKey: [
       "bibi-admin",
       "search",
+      cutover,
       term,
       runtime.session?.userId,
       runtime.session?.kind === "http"
@@ -27,7 +34,7 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
     ],
     enabled: (runtime.session?.kind === "http" || !role.isPending) && term.trim().length > 1,
     queryFn: ({ signal }) =>
-      searchAdmin(runtime.store, runtime.session, term, signal, runtime.http),
+      searchAdmin(runtime.store, runtime.session, term, signal, runtime.http, cutover),
   });
   return (
     <Modal
@@ -36,7 +43,11 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
         if (!open) onClose();
       }}
       title="Tìm trong workspace"
-      description="Tìm sản phẩm, khách mua hàng, phiếu mua hàng, bài viết và người dùng."
+      description={
+        cutover
+          ? "Tìm sản phẩm, bài viết và người dùng."
+          : "Tìm sản phẩm, khách mua hàng, phiếu mua hàng, bài viết và người dùng."
+      }
     >
       <div className="a-dialog-body">
         <input

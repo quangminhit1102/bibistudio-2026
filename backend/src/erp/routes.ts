@@ -74,7 +74,9 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       Object.values(views).some((codes) =>
         codes.every((code) => hasPermission(req.auth!.principal, code)),
       );
-    res.json({ ready: allowed && (await erpReady(ctx.pool, ctx.contentCapability)) });
+    const site = req.query.site === "1";
+    const cutover = (allowed || site) && (await erpReady(ctx.pool, ctx.contentCapability));
+    res.json({ ready: allowed && cutover, ...(site ? { cutover } : {}) });
   });
   r.use("/erp/customers", (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");

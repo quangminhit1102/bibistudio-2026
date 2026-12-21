@@ -59,6 +59,7 @@ test("availability distinguishes interrupted schema probes from definitive denia
     assert.ok(!JSON.stringify(result).includes("private"));
   }
   failAt = "no failure";
+  assert.deepEqual(await user(availability + "?site=1"), { ready: false, cutover: true });
   assert.deepEqual(await admin(availability), { ready: true });
   await f.pool.query("UPDATE content_schema_migrations SET state='dirty' WHERE version=9");
   assert.deepEqual(await admin(availability), { ready: false });

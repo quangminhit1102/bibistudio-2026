@@ -8,6 +8,7 @@ import { hasPermission, assertPermission } from "../dist/authorization/permissio
 
 const contracts = {
   sales: [
+    "export",
     "view",
     "import",
     "create",
@@ -22,10 +23,21 @@ const contracts = {
     "void",
     "history",
   ],
-  stock: ["view", "receive", "update_receipt", "confirm", "void", "history", "adjust", "override"],
+  stock: [
+    "export",
+    "view",
+    "receive",
+    "update_receipt",
+    "confirm",
+    "void",
+    "history",
+    "adjust",
+    "override",
+  ],
   pricing: ["view", "update", "history", "export"],
   sales_items: ["view", "import", "create", "update", "deactivate", "activate", "delete", "export"],
   customers: [
+    "export",
     "view",
     "import",
     "create",
@@ -74,6 +86,7 @@ test("customer grants do not inherit Website or import privileges", async (t) =>
     "create",
     "deactivate",
     "delete",
+    "export",
     "history",
     "import",
     "restore",
