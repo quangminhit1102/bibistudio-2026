@@ -28,6 +28,7 @@ export async function inventory(c: PoolConnection, raw: unknown) {
   const {
     q,
     offset: start,
+    export: csv,
     active,
     state,
     from,
@@ -39,6 +40,7 @@ export async function inventory(c: PoolConnection, raw: unknown) {
     search
       .extend({
         ...tableOptions,
+        export: z.literal("1").optional(),
         sort: z.enum(["code", "name", "unit", "onHand"]).optional(),
         active: z.literal("1").optional(),
         state: z.enum(["active", "inactive"]).optional(),
@@ -48,6 +50,7 @@ export async function inventory(c: PoolConnection, raw: unknown) {
       .refine((x) => !x.from || !x.to || x.from <= x.to),
     raw,
   );
+  if (csv) readScope(c, "stock.export");
   const [rows] = await c.query<RowDataPacket[]>(
     `
  SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}s.id sku,s.public_id id,s.name,s.code,s.barcode,s.unit,s.active,s.archived_at,s.deleted_at,b.on_hand

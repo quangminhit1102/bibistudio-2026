@@ -1,3 +1,4 @@
+import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
 import { createContext, useContext } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -305,6 +306,20 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
           />
         ) : result.data.customers.length ? (
           <MenuContext.Provider value={actions.menu}>
+            <PageCsv<Summary>
+              resource="customers"
+              path={"customers?" + new URLSearchParams({ ...filter, row: String(filter.row) })}
+              fields={{
+                Mã: (r) => r.code,
+                "Khách hàng": (r) => r.name,
+                "Điện thoại": (r) => r.phone,
+                "Địa chỉ": (r) => r.address,
+                Email: (r) => r.email,
+                VAT: (r) => (r.vat ? "Có" : "Không"),
+                "Trạng thái": (r) =>
+                  ({ active: "Hoạt động", inactive: "Ngừng", deleted: "Đã xóa" })[r.state],
+              }}
+            />
             <DataTable<Summary>
               hideSearch
               selectable={false}

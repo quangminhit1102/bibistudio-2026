@@ -1,3 +1,4 @@
+import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
 import { ServerTable } from "../ServerTable";
 import { pagingParams, type Paging } from "../paging";
@@ -157,73 +158,89 @@ function Orders({
           </Button>
         </p>
       ) : (
-        <ServerTable<Order>
-          filter={paging}
-          change={setPaging}
-          data={result.data}
-          columns={[
-            {
-              accessorKey: "code",
-              header: history ? "Phiên bản" : "Mã phiếu",
-              enableSorting: !history,
-              enableHiding: false,
-              cell: ({ row: { original: s } }) => (
-                <Button variant="outline" onClick={() => select(s)}>
-                  {history ? "Lần " + s.revision : s.code}
-                </Button>
-              ),
-            },
-            {
-              accessorKey: "day",
-              header: "Ngày",
-              enableSorting: !history,
-              cell: ({ row: { original: s } }) =>
-                history && s.createdAt
-                  ? new Date(s.createdAt.replace(" ", "T") + "Z").toLocaleString("vi-VN", {
-                      timeZone: "Asia/Ho_Chi_Minh",
-                    })
-                  : day(s.day),
-            },
-            {
-              accessorKey: "name",
-              header: "Khách hàng",
-              size: 220,
-              enableSorting: !history,
-              cell: ({ row: { original: s } }) => (
-                <>
-                  {s.name}
-                  {history && (
-                    <small>
-                      {s.actor} · {s.reason}
-                    </small>
-                  )}
-                </>
-              ),
-            },
-            {
-              accessorKey: "status",
-              header: "Trạng thái",
-              enableSorting: !history,
-              cell: ({ row: { original: s } }) => (
-                <span className="sale-state" data-active={s.status === "confirmed" && s.visible}>
-                  {state(s)}
-                </span>
-              ),
-            },
-            {
-              accessorKey: "vat",
-              header: "VAT",
-              enableSorting: !history,
-              cell: ({ row }) => (row.original.vat ? "8%" : "Không"),
-            },
-            {
-              accessorKey: "total",
-              header: "Tổng tiền",
-              enableSorting: false,
-              cell: ({ row }) => <b>{money(row.original.total)}</b>,
-            },
-          ]}
-        />
+        <>
+          {!history && (
+            <PageCsv<Order>
+              resource="sales"
+              path={"sales-orders" + path}
+              fields={{
+                "Mã phiếu": (r) => r.code,
+                Ngày: (r) => r.day,
+                "Khách hàng": (r) => r.name,
+                "Trạng thái": state,
+                VAT: (r) => (r.vat ? "8%" : "Không"),
+                "Tổng tiền": (r) => r.total,
+              }}
+            />
+          )}
+          <ServerTable<Order>
+            filter={paging}
+            change={setPaging}
+            data={result.data}
+            columns={[
+              {
+                accessorKey: "code",
+                header: history ? "Phiên bản" : "Mã phiếu",
+                enableSorting: !history,
+                enableHiding: false,
+                cell: ({ row: { original: s } }) => (
+                  <Button variant="outline" onClick={() => select(s)}>
+                    {history ? "Lần " + s.revision : s.code}
+                  </Button>
+                ),
+              },
+              {
+                accessorKey: "day",
+                header: "Ngày",
+                enableSorting: !history,
+                cell: ({ row: { original: s } }) =>
+                  history && s.createdAt
+                    ? new Date(s.createdAt.replace(" ", "T") + "Z").toLocaleString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                      })
+                    : day(s.day),
+              },
+              {
+                accessorKey: "name",
+                header: "Khách hàng",
+                size: 220,
+                enableSorting: !history,
+                cell: ({ row: { original: s } }) => (
+                  <>
+                    {s.name}
+                    {history && (
+                      <small>
+                        {s.actor} · {s.reason}
+                      </small>
+                    )}
+                  </>
+                ),
+              },
+              {
+                accessorKey: "status",
+                header: "Trạng thái",
+                enableSorting: !history,
+                cell: ({ row: { original: s } }) => (
+                  <span className="sale-state" data-active={s.status === "confirmed" && s.visible}>
+                    {state(s)}
+                  </span>
+                ),
+              },
+              {
+                accessorKey: "vat",
+                header: "VAT",
+                enableSorting: !history,
+                cell: ({ row }) => (row.original.vat ? "8%" : "Không"),
+              },
+              {
+                accessorKey: "total",
+                header: "Tổng tiền",
+                enableSorting: false,
+                cell: ({ row }) => <b>{money(row.original.total)}</b>,
+              },
+            ]}
+          />
+        </>
       )}
     </div>
   );

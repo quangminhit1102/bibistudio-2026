@@ -393,6 +393,7 @@ test("stock tables sort on the server and expose Website columns", async () => {
   request.mockResolvedValue({ rows: [sku], total: 1 });
   mount(Stock);
   fireEvent.click(await button("Tồn hiện tại"));
+  expect(screen.queryByText("Xuất CSV trang này")).toBeNull();
   fireEvent.click(await button("Cột"));
   expect(await screen.findByRole("checkbox", { name: "Đơn vị" })).toBeChecked();
   fireEvent.click(await button("Số dư"));
@@ -401,4 +402,16 @@ test("stock tables sort on the server and expose Website columns", async () => {
   expect(request.mock.calls.at(-1)![0]).toContain("from=2026-01-01");
   fireEvent.change(screen.getByLabelText("Trạng thái SKU"), { target: { value: "inactive" } });
   expect(request.mock.calls.at(-1)![0]).toContain("state=inactive");
+});
+
+test("CSV requires stock.export and rechecks permission with the filtered page", async () => {
+  grants.push("stock.export");
+  request.mockResolvedValue({ rows: [sku], total: 1 });
+  mount(Stock);
+  fireEvent.click(await button("Tồn hiện tại"));
+  const csv = await button("Xuất CSV trang này");
+  request.mockRejectedValueOnce(new Error("revoked"));
+  fireEvent.click(csv);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Không thể xuất CSV");
+  expect(request.mock.calls.at(-1)![0]).toMatch(/^\/api\/erp\/stock\?.*&export=1$/);
 });

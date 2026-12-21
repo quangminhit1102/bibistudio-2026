@@ -122,7 +122,19 @@ export async function list(
           );
     return page(rows);
   }
-  const { q, offset, status, sort, direction, limit, vat, from, to } = validate(filters, raw);
+  const {
+    q,
+    offset,
+    status,
+    sort,
+    direction,
+    limit,
+    vat,
+    from,
+    to,
+    export: csv,
+  } = validate(filters, raw);
+  if (csv) readScope(c, "sales.export");
   const history = kind === "history";
   if (history) readScope(c, "sales.history");
   const state = {

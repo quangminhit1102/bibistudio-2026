@@ -23,6 +23,8 @@ test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledge
   await anonymous(stock, { status: 401 });
   await user(stock, { status: 403 });
   await grant("view");
+  await user(stock + "?export=1", { status: 403 });
+  assert.deepEqual(await admin(stock + "?export=1"), await admin(stock));
   assert.equal((await user("/api/erp/availability")).ready, true);
   const before = await f.rows("SELECT id,stock,reserved FROM products");
   const write = (body, status = 200) => user(receipts, { body, status });

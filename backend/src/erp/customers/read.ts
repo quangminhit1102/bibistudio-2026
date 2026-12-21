@@ -39,6 +39,7 @@ const search = z
   .refine((value) => Array.from(value).length <= 100)
   .default("");
 const query = z.strictObject({
+  export: z.literal("1").optional(),
   row: offset,
   limit: z.enum(["10", "20", "50", "100"]).default("50").transform(Number),
   sort: z
@@ -69,6 +70,7 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
   const where = [scope(c), "CONCAT_WS(' ',code,name,address,phone) LIKE ? ESCAPE '='"];
   const parsed = query.safeParse(raw);
   if (!parsed.success) throw invalidFilter(String(parsed.error.issues[0].path[0] ?? "query"));
+  if (parsed.data.export) readScope(c, "customers.export");
   const { row, q, status, source, limit, sort, direction, vat } = parsed.data;
   const values = ["%" + q.replace(/[=%_]/g, "=$&") + "%"];
   if (vat !== "all") where.push(vat === "yes" ? "vat_enabled=1" : "vat_enabled=0");

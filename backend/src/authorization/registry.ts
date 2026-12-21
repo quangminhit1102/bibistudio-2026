@@ -10,6 +10,7 @@ const resources: Record<
   customers: {
     label: "khách hàng ERP",
     actions: [
+      "export",
       "view",
       "import",
       "create",
@@ -25,6 +26,7 @@ const resources: Record<
   sales: {
     label: "phiếu bán ERP",
     actions: [
+      "export",
       "view",
       "import",
       "create",
@@ -43,6 +45,7 @@ const resources: Record<
   stock: {
     label: "kho ERP",
     actions: [
+      "export",
       "view",
       "receive",
       "update_receipt",

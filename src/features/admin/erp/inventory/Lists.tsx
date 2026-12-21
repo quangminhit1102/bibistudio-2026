@@ -1,3 +1,4 @@
+import { PageCsv } from "../PageCsv";
 import { ServerTable } from "../ServerTable";
 import { pagingParams } from "../paging";
 import { useState, type ReactNode } from "react";
@@ -276,89 +277,107 @@ export function Inventory({
         offset={filter.offset}
         change={(offset) => set({ ...filter, offset })}
         table={(data) => (
-          <ServerTable<Sku>
-            data={data}
-            filter={filter}
-            change={(next) => set({ ...filter, ...next })}
-            columns={[
-              {
-                accessorKey: "name",
-                header: "Sản phẩm",
-                enableHiding: false,
-                size: 220,
-                cell: ({ row: { original: s } }) => (
-                  <>
-                    <strong>{identity(s)}</strong>
-                    {!s.active ? " Ngừng dùng" : ""}
-                    {!!s.aliases.length && <small>Mã gốc: {s.aliases.join(", ")}</small>}
-                  </>
-                ),
-              },
-              { accessorKey: "code", header: "Mã", cell: ({ row }) => row.original.code || "-" },
-              {
-                accessorKey: "unit",
-                header: "Đơn vị",
-                cell: ({ row }) => row.original.unit || "-",
-              },
-              ...(filter.from || filter.to
-                ? [
-                    {
-                      accessorKey: "opening",
-                      header: "Tồn đầu",
-                      enableSorting: false,
-                      accessorFn: (s: Sku) => num(s.opening ?? "0"),
-                    },
-                  ]
-                : []),
-              {
-                accessorKey: "received",
-                header: "Nhập",
-                enableSorting: false,
-                cell: ({ row }) => num(row.original.received),
-              },
-              {
-                accessorKey: "sold",
-                header: "Bán",
-                enableSorting: false,
-                cell: ({ row }) => num(row.original.sold),
-              },
-              {
-                accessorKey: "adjusted",
-                header: "Điều chỉnh kho",
-                enableSorting: false,
-                cell: ({ row }) => num(row.original.adjusted),
-              },
-              ...(filter.from || filter.to
-                ? [
-                    {
-                      accessorKey: "closing",
-                      header: "Tồn cuối",
-                      enableSorting: false,
-                      accessorFn: (s: Sku) => num(s.closing ?? "0"),
-                    },
-                  ]
-                : []),
-              {
-                accessorKey: "onHand",
-                header: "Số dư",
-                cell: ({ row }) => <Balance value={row.original.onHand} />,
-              },
-              {
-                id: "actions",
-                header: "Thao tác",
-                size: 220,
-                enableHiding: false,
-                cell: ({ row: { original: s } }) => (
-                  <div className="erp-tools">
-                    <Button onClick={() => ledger(s)}>Sổ kho</Button>
-                    {!readOnly && s.active && can("adjust") && (
-                      <Button onClick={() => adjust(s)}>Điều chỉnh</Button>
-                    )}
-                  </div>
-                ),
-              },
-            ]}
-          />
+          <>
+            <PageCsv<Sku>
+              resource="stock"
+              path={"stock?" + params(filter)}
+              fields={{
+                Mã: (r) => r.code,
+                "Sản phẩm": (r) => r.name,
+                "Đơn vị": (r) => r.unit,
+                ...(filter.from || filter.to
+                  ? { "Tồn đầu": (r: Sku) => r.opening, "Tồn cuối": (r: Sku) => r.closing }
+                  : {}),
+                Nhập: (r) => r.received,
+                Bán: (r) => r.sold,
+                "Điều chỉnh": (r) => r.adjusted,
+                "Số dư": (r) => r.onHand,
+              }}
+            />
+            <ServerTable<Sku>
+              data={data}
+              filter={filter}
+              change={(next) => set({ ...filter, ...next })}
+              columns={[
+                {
+                  accessorKey: "name",
+                  header: "Sản phẩm",
+                  enableHiding: false,
+                  size: 220,
+                  cell: ({ row: { original: s } }) => (
+                    <>
+                      <strong>{identity(s)}</strong>
+                      {!s.active ? " Ngừng dùng" : ""}
+                      {!!s.aliases.length && <small>Mã gốc: {s.aliases.join(", ")}</small>}
+                    </>
+                  ),
+                },
+                { accessorKey: "code", header: "Mã", cell: ({ row }) => row.original.code || "-" },
+                {
+                  accessorKey: "unit",
+                  header: "Đơn vị",
+                  cell: ({ row }) => row.original.unit || "-",
+                },
+                ...(filter.from || filter.to
+                  ? [
+                      {
+                        accessorKey: "opening",
+                        header: "Tồn đầu",
+                        enableSorting: false,
+                        accessorFn: (s: Sku) => num(s.opening ?? "0"),
+                      },
+                    ]
+                  : []),
+                {
+                  accessorKey: "received",
+                  header: "Nhập",
+                  enableSorting: false,
+                  cell: ({ row }) => num(row.original.received),
+                },
+                {
+                  accessorKey: "sold",
+                  header: "Bán",
+                  enableSorting: false,
+                  cell: ({ row }) => num(row.original.sold),
+                },
+                {
+                  accessorKey: "adjusted",
+                  header: "Điều chỉnh kho",
+                  enableSorting: false,
+                  cell: ({ row }) => num(row.original.adjusted),
+                },
+                ...(filter.from || filter.to
+                  ? [
+                      {
+                        accessorKey: "closing",
+                        header: "Tồn cuối",
+                        enableSorting: false,
+                        accessorFn: (s: Sku) => num(s.closing ?? "0"),
+                      },
+                    ]
+                  : []),
+                {
+                  accessorKey: "onHand",
+                  header: "Số dư",
+                  cell: ({ row }) => <Balance value={row.original.onHand} />,
+                },
+                {
+                  id: "actions",
+                  header: "Thao tác",
+                  size: 220,
+                  enableHiding: false,
+                  cell: ({ row: { original: s } }) => (
+                    <div className="erp-tools">
+                      <Button onClick={() => ledger(s)}>Sổ kho</Button>
+                      {!readOnly && s.active && can("adjust") && (
+                        <Button onClick={() => adjust(s)}>Điều chỉnh</Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </>
         )}
       />
     </div>

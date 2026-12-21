@@ -82,6 +82,7 @@ const rangeDay = z.iso
 export const filters = search
   .extend({
     ...tableOptions,
+    export: z.literal("1").optional(),
     sort: z.enum(["code", "day", "vat", "name", "status"]).optional(),
     vat: z.enum(["yes", "no"]).optional(),
     from: rangeDay,
