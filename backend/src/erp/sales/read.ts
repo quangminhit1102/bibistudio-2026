@@ -1,6 +1,7 @@
 import { tablePage } from "../read/table";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
+import { groupId } from "../sheet-import/identity";
 import { validate } from "../../http/validation";
 import { parseDecimal, formatDecimal } from "../decimal";
 import { erpCustomerScope } from "../customers/scope";
@@ -157,13 +158,13 @@ export async function list(
     `SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}o.public_id orderPublicId,o.code,v.revision,v.created_at,v.grand_total,v.vat_amount,v.words_rule_version,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
  IF(o.source=1 AND v.revision=1,'Nhập từ Excel',v.reason) reason,u.display_name actor
  FROM sales_orders o JOIN sales_order_versions v ON ${history ? "v.order_id=o.id" : "v.id=o.current_version_id"} LEFT JOIN users u ON u.id=v.actor_id
- WHERE ${history ? "o.public_id=?" : "(o.code LIKE ? ESCAPE '=' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value'))) LIKE ? ESCAPE '=')"} AND ${state}
+ WHERE ${history ? "o.public_id=?" : "(o.public_id=? OR o.code LIKE ? ESCAPE '=' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value'))) LIKE ? ESCAPE '=')"} AND ${state}
  ${vat ? "AND v.vat_enabled=?" : ""}
  ${from ? "AND v.occurred_at>=DATE_SUB(?,INTERVAL 7 HOUR)" : ""}
  ${to ? "AND v.occurred_at<DATE_ADD(?,INTERVAL 17 HOUR)" : ""}
  ORDER BY ${orderBy} ${direction ?? "desc"},v.id DESC LIMIT ? OFFSET ?`,
     [
-      ...(history ? [id] : [like(q), like(q)]),
+      ...(history ? [id] : [groupId(q), like(q), like(q)]),
       ...(vat ? [vat === "yes" ? 1 : 0] : []),
       ...(from ? [from + " 00:00:00"] : []),
       ...(to ? [to + " 00:00:00"] : []),

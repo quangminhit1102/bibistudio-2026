@@ -85,7 +85,7 @@ function Orders({
             Tìm phiếu
             <input
               type="search"
-              placeholder="Mã phiếu hoặc tên khách"
+              placeholder="Mã phiếu, mã nhóm Excel hoặc tên khách"
               value={q}
               maxLength={100}
               onChange={(e) => {

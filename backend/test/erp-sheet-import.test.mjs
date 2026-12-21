@@ -125,6 +125,8 @@ test("native masters and grouped draft only, replay, reconciliation and cross-fi
     saved: { count: 1 },
   });
   assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_orders"), "1");
+  assert.equal((await admin("/api/erp/sales-orders?q=P1")).rows.length, 1);
+  assert.equal((await admin("/api/erp/sales-orders?q=P2")).rows.length, 0);
   assert.equal(
     await f.scalar("SELECT COUNT(*) FROM sales_line_versions WHERE price_source=0"),
     "2",

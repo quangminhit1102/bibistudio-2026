@@ -21,7 +21,8 @@ import {
   type AuthorizedErpTransaction,
 } from "../transaction";
 import { parseSheet, templates, type Kind } from "./sheet";
-import { checkSheet, stableId, writeSheet } from "./write";
+import { stableId } from "./identity";
+import { checkSheet, writeSheet } from "./write";
 
 const hex = z.string().regex(/^[0-9a-f]{64}$/);
 const upload = z.strictObject({ file: z.string().min(1).max(1398104).base64() });

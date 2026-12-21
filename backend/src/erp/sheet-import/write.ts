@@ -1,3 +1,4 @@
+import { groupId } from "./identity";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { PrincipalDto } from "../../http/contracts";
@@ -17,19 +18,6 @@ import { customerIntent, issue, type Row, type Sheet } from "./sheet";
 
 type Settings = Proof & { company: string };
 type Draft = { id: BusinessId; group: string; cmd: Command };
-
-// The unique public ID reserves the group across files, sessions and operators.
-export function stableId(namespace: string, value: string) {
-  const hash = digest([namespace, value]);
-  return [
-    hash.slice(0, 8),
-    hash.slice(8, 12),
-    "4" + hash.slice(13, 16),
-    "8" + hash.slice(17, 20),
-    hash.slice(20, 32),
-  ].join("-") as BusinessId;
-}
-const groupId = (code: string) => stableId("sheet-sale/v1", code);
 
 async function checkMasters(c: PoolConnection, { rows, kind }: Sheet) {
   const errors = [];
