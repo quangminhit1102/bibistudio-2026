@@ -175,6 +175,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
     client,
     scope,
     filter,
+    pageSize,
     pending,
     readDenial,
     result.isSuccess,

@@ -397,4 +397,8 @@ test("stock tables sort on the server and expose Website columns", async () => {
   expect(await screen.findByRole("checkbox", { name: "Đơn vị" })).toBeChecked();
   fireEvent.click(await button("Số dư"));
   expect(request.mock.calls.at(-1)![0]).toContain("sort=onHand");
+  fireEvent.change(screen.getByLabelText("Từ ngày ghi sổ"), { target: { value: "2026-01-01" } });
+  expect(request.mock.calls.at(-1)![0]).toContain("from=2026-01-01");
+  fireEvent.change(screen.getByLabelText("Trạng thái SKU"), { target: { value: "inactive" } });
+  expect(request.mock.calls.at(-1)![0]).toContain("state=inactive");
 });

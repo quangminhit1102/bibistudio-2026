@@ -19,6 +19,8 @@ export type Sku = Product & {
   id: string;
   active: boolean;
   aliases: string[];
+  opening?: string;
+  closing?: string;
   received: string;
   sold: string;
   adjusted: string;
@@ -54,9 +56,12 @@ export type Movement = {
   delta: string;
 };
 export type Page<T> = { rows: T[]; total?: number; more: boolean };
-export type Filter = import("../ServerTable").Paging & {
+export type Filter = import("../paging").Paging & {
   q: string;
   offset: number;
+  from?: string;
+  to?: string;
+  state?: string;
   status?: string;
 };
 export type Draft = {

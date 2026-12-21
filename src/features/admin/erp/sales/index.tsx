@@ -1,5 +1,6 @@
 import { SheetImport } from "../sheet-import";
-import { ServerTable, pagingParams, type Paging } from "../ServerTable";
+import { ServerTable } from "../ServerTable";
+import { pagingParams, type Paging } from "../paging";
 import { Plus } from "lucide-react";
 import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useContext, useEffect, useRef, useState } from "react";

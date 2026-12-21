@@ -21,26 +21,38 @@ type Kind = "receipt" | "adjustment";
 
 export async function inventory(c: PoolConnection, raw: unknown) {
   const scope = readScope(c, "stock.view");
+  const day = z.iso
+    .date()
+    .refine((d) => d >= "1000-01-02" && d < "9999-12-31")
+    .optional();
   const {
     q,
     offset: start,
     active,
+    state,
+    from,
+    to,
     limit,
     sort,
     direction,
   } = validate(
-    search.extend({
-      ...tableOptions,
-      sort: z.enum(["code", "name", "unit", "onHand"]).optional(),
-      active: z.literal("1").optional(),
-    }),
+    search
+      .extend({
+        ...tableOptions,
+        sort: z.enum(["code", "name", "unit", "onHand"]).optional(),
+        active: z.literal("1").optional(),
+        state: z.enum(["active", "inactive"]).optional(),
+        from: day,
+        to: day,
+      })
+      .refine((x) => !x.from || !x.to || x.from <= x.to),
     raw,
   );
   const [rows] = await c.query<RowDataPacket[]>(
     `
  SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}s.id sku,s.public_id id,s.name,s.code,s.barcode,s.unit,s.active,s.archived_at,s.deleted_at,b.on_hand
  FROM sales_items s LEFT JOIN erp_stock_balances b ON b.generation_id=? AND b.sales_item_id=s.id
- WHERE ${active ? "s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL AND " : ""}
+ WHERE ${active || state === "active" ? "s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL AND " : state === "inactive" ? "(s.active=0 OR s.archived_at IS NOT NULL OR s.deleted_at IS NOT NULL) AND " : ""}
  (CONCAT_WS(' ',s.name,s.code,s.barcode) LIKE ? ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
  OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) AND k.raw_identity LIKE ? ESCAPE '='))
  ORDER BY ${sort ? { name: "s.name_search", code: "s.code", unit: "s.unit", onHand: "COALESCE(b.on_hand,0)" }[sort] : "s.barcode=? DESC,s.name_search"} ${direction ?? "asc"},s.id LIMIT ? OFFSET ?`,
@@ -60,13 +72,21 @@ export async function inventory(c: PoolConnection, raw: unknown) {
     "SELECT k.sales_item_id,k.raw_identity FROM erp_report_keys k JOIN sales_items s ON s.id=k.sales_item_id WHERE k.sales_item_id IN (?) AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) ORDER BY k.raw_identity",
     [ids],
   );
-  // Sum only the page's ERP-owned net movements, never order/report rows.
+  const bound = (date: string, offset: number) =>
+    new Date(Date.parse(date) + (offset * 24 - 7) * 3600000)
+      .toISOString()
+      .slice(0, 19)
+      .replace("T", " ");
+  const startTime = from ? bound(from, 0) : "1000-01-01 00:00:00";
+  const endTime = to ? bound(to, 1) : "9999-12-31 23:59:59";
+  // Filter the posting ledger, not document dates: reversals belong to their posting period.
   const [totals] = await c.query<RowDataPacket[]>(
     `
- SELECT sales_item_id,SUM(IF(receipt_id IS NULL,0,delta)) received,
- SUM(IF(order_id IS NULL,0,-delta)) sold,SUM(IF(adjustment_id IS NULL,0,delta)) adjusted
- FROM stock_movements WHERE sales_item_id IN (?) AND product_id IS NULL GROUP BY sales_item_id`,
-    [ids],
+ SELECT sales_item_id,SUM(IF(posted_at<?,delta,0)) opening,SUM(delta) closing,
+ SUM(IF(receipt_id IS NOT NULL AND posted_at>=?,delta,0)) received,
+ SUM(IF(order_id IS NOT NULL AND posted_at>=?,-delta,0)) sold,SUM(IF(adjustment_id IS NOT NULL AND posted_at>=?,delta,0)) adjusted
+ FROM stock_movements WHERE sales_item_id IN (?) AND product_id IS NULL AND posted_at<? GROUP BY sales_item_id`,
+    [startTime, startTime, startTime, startTime, ids, endTime],
   );
   return tablePage(
     rows.map((r) => {
@@ -81,6 +101,7 @@ export async function inventory(c: PoolConnection, raw: unknown) {
         unit: r.unit,
         active: !!Number(r.active) && !r.archived_at && !r.deleted_at,
         aliases: aliases.filter((a) => a.sales_item_id === r.sku).map((a) => a.raw_identity),
+        ...(from || to ? { opening: decimal(t?.opening), closing: decimal(t?.closing) } : {}),
         received: decimal(t?.received),
         sold: decimal(t?.sold),
         adjusted: decimal(t?.adjusted),

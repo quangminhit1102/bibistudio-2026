@@ -1,4 +1,5 @@
-import { ServerTable, pagingParams } from "../ServerTable";
+import { ServerTable } from "../ServerTable";
+import { pagingParams } from "../paging";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../shared/ui/primitives";
 import { day, num } from "../sales/model";
@@ -104,7 +105,40 @@ export function Search({
           </select>
         </label>
       )}
-      {(filter.q || filter.status) && (
+      {!kind && (
+        <>
+          <label>
+            Trạng thái SKU
+            <select
+              value={filter.state ?? ""}
+              onChange={(e) => set({ ...filter, state: e.target.value, offset: 0 })}
+            >
+              <option value="">Tất cả</option>
+              <option value="active">Hoạt động</option>
+              <option value="inactive">Ngừng dùng</option>
+            </select>
+          </label>
+          <label>
+            Từ ngày ghi sổ
+            <input
+              type="date"
+              max={filter.to}
+              value={filter.from ?? ""}
+              onChange={(e) => set({ ...filter, from: e.target.value, offset: 0 })}
+            />
+          </label>
+          <label>
+            Đến ngày ghi sổ
+            <input
+              type="date"
+              min={filter.from}
+              value={filter.to ?? ""}
+              onChange={(e) => set({ ...filter, to: e.target.value, offset: 0 })}
+            />
+          </label>
+        </>
+      )}
+      {(filter.q || filter.status || filter.state || filter.from || filter.to) && (
         <Button onClick={() => set({ q: "", offset: 0 })}>Xóa bộ lọc</Button>
       )}
     </div>
@@ -114,6 +148,9 @@ function params(f: Filter) {
   return new URLSearchParams({
     q: f.q,
     ...pagingParams(f),
+    ...(f.from ? { from: f.from } : {}),
+    ...(f.to ? { to: f.to } : {}),
+    ...(f.state ? { state: f.state } : {}),
     ...(f.status ? { status: f.status } : {}),
   });
 }
@@ -228,8 +265,11 @@ export function Inventory({
     <div className="stock-card">
       <Search filter={filter} set={set} />
       <small>
-        Nhập − Bán + Điều chỉnh = Tồn ERP. Không tính mã chỉ báo cáo. Hết ≤ 0 · Sắp hết ≤{" "}
-        {num(String(thresholds[0]))} · Vừa ≤ {num(String(thresholds[1]))} · Nhiều trên mức này.
+        {filter.from || filter.to
+          ? "Tồn đầu + Nhập − Bán + Điều chỉnh = Tồn cuối kỳ (ngày ghi sổ, giờ Việt Nam). Số dư là tồn hiện tại."
+          : "Nhập − Bán + Điều chỉnh = Tồn ERP."}{" "}
+        Không tính mã chỉ báo cáo. Hết ≤ 0 · Sắp hết ≤ {num(String(thresholds[0]))} · Vừa ≤{" "}
+        {num(String(thresholds[1]))} · Nhiều trên mức này.
       </small>
       <Results<Sku>
         path={"/stock?" + params(filter)}
@@ -255,7 +295,21 @@ export function Inventory({
                 ),
               },
               { accessorKey: "code", header: "Mã", cell: ({ row }) => row.original.code || "-" },
-              { accessorKey: "unit", header: "Đơn vị" },
+              {
+                accessorKey: "unit",
+                header: "Đơn vị",
+                cell: ({ row }) => row.original.unit || "-",
+              },
+              ...(filter.from || filter.to
+                ? [
+                    {
+                      accessorKey: "opening",
+                      header: "Tồn đầu",
+                      enableSorting: false,
+                      accessorFn: (s: Sku) => num(s.opening ?? "0"),
+                    },
+                  ]
+                : []),
               {
                 accessorKey: "received",
                 header: "Nhập",
@@ -274,6 +328,16 @@ export function Inventory({
                 enableSorting: false,
                 cell: ({ row }) => num(row.original.adjusted),
               },
+              ...(filter.from || filter.to
+                ? [
+                    {
+                      accessorKey: "closing",
+                      header: "Tồn cuối",
+                      enableSorting: false,
+                      accessorFn: (s: Sku) => num(s.closing ?? "0"),
+                    },
+                  ]
+                : []),
               {
                 accessorKey: "onHand",
                 header: "Số dư",

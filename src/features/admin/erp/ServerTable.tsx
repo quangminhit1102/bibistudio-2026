@@ -1,19 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { DataTable, type TableState } from "../shared/tables/data-table";
+import { DataTable } from "../shared/tables/data-table";
 
-export type Paging = {
-  offset: number;
-  limit?: number;
-  sort?: TableState["sort"];
-  columns?: TableState["columnVisibility"];
-};
-export function pagingParams({ offset, limit = 25, sort }: Paging) {
-  return {
-    offset: String(offset),
-    limit: String(limit),
-    ...(sort ? { sort: sort.field, direction: sort.direction } : {}),
-  };
-}
+import type { Paging } from "./paging";
 export function ServerTable<T extends { id: string }>({
   data,
   filter,

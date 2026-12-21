@@ -65,6 +65,17 @@ test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledge
   const balance = async () => (await user(stock)).rows[0];
   assert.equal((await balance()).onHand, "20.5");
   assert.equal((await balance()).received, "20.5");
+  await f.pool.query(
+    "UPDATE stock_movements SET posted_at='2026-12-19 17:00:00' WHERE sales_item_id IS NOT NULL",
+  );
+  const inPeriod = (await user(stock + "?from=2026-12-20&to=2026-12-20&state=active")).rows[0];
+  assert.equal(inPeriod.opening, "0");
+  assert.equal(inPeriod.closing, "20.5");
+  const after = (await user(stock + "?from=2026-12-21")).rows[0];
+  assert.equal(after.opening, "20.5");
+  assert.equal(after.received, "0");
+  assert.equal((await user(stock + "?state=inactive")).rows.length, 0);
+  await user(stock + "?from=2026-12-22&to=2026-12-21", { status: 400 });
   assert.equal(await f.scalar("SELECT COUNT(*) FROM receipt_movement_allocations"), "2");
   const move = cmd("adjust", { day, itemId, delta: "-20" });
   await adjust(move, 403);

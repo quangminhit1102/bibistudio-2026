@@ -204,3 +204,21 @@ test("business workspace has six destinations and no reconciliation UI", () => {
   expect(canAccessAdminPath(session(["reports.view"]), "/admin/erp/receipts")).toBe(false);
   expect(workspaceNavigation(session(["imports.reconcile"]), "/admin").links).toEqual([]);
 });
+test("ready ERP replaces Website business links and direct addresses, R0 keeps its own", () => {
+  const dual = session(["product.view", "customer.view", "sales_slip.view", "customers.view"]);
+  const paths = (ready: boolean) =>
+    workspaceNavigation(dual, "/admin", undefined, ready).groups.flatMap((g) =>
+      g.items.map((i) => i.path),
+    );
+  expect(paths(false)).toContain("/admin/customers");
+  for (const path of [
+    "/admin/products/inventory",
+    "/admin/customers",
+    "/admin/sales/slips",
+    "/admin/sales/reports",
+  ]) {
+    expect(paths(true)).not.toContain(path);
+    expect(canAccessAdminPath(dual, path, undefined, true)).toBe(false);
+  }
+  expect(canAccessAdminPath(dual, "/admin/customers", undefined, false)).toBe(true);
+});

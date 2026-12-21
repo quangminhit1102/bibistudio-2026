@@ -11,7 +11,12 @@ import { can } from "../accounts/permissions";
 import { Login } from "../accounts/pages/login";
 import { AccountMenu } from "./account-menu";
 import { AdminThemeContext } from "../shared/ui/admin-theme";
-import { workspaceNavigation, activeNavigationItem, canAccessAdminPath } from "./navigation";
+import {
+  workspaceNavigation,
+  activeNavigationItem,
+  canAccessAdminPath,
+  replacementPath,
+} from "./navigation";
 import { BriefcaseBusiness, Globe } from "lucide-react";
 import { useNavigationGroups } from "./navigation-groups";
 import { SidebarNavigation } from "./sidebar-navigation";
@@ -156,9 +161,16 @@ export function AdminLayout() {
       session &&
       (unavailable ||
         ["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname) ||
-        (pathname.startsWith("/admin/erp/") && !canAccessAdminPath(session, pathname, role.data)))
+        ((pathname.startsWith("/admin/erp/") || (ready && replacementPath(pathname))) &&
+          !canAccessAdminPath(session, pathname, role.data, ready)))
     ) {
-      void navigate({ to: home as "/admin", replace: true });
+      const target = ready && replacementPath(pathname);
+      void navigate({
+        to: (target && canAccessAdminPath(session, target, role.data, ready)
+          ? target
+          : home) as "/admin",
+        replace: true,
+      });
       return;
     }
     if (
@@ -167,7 +179,7 @@ export function AdminLayout() {
       ["/admin", "/admin/", "/admin/dashboard"].includes(pathname)
     )
       void navigate({ to: home as "/admin" });
-  }, [session, pathname, navigate, home, role.data, checking, unavailable, gateError]);
+  }, [session, pathname, navigate, home, role.data, checking, unavailable, gateError, ready]);
   const navGroups = useNavigationGroups(pathname);
   useEffect(() => {
     const q = matchMedia("(prefers-color-scheme: dark)");
@@ -194,7 +206,8 @@ export function AdminLayout() {
   const ownPreferences =
     (pathname.endsWith("/settings/profile") || pathname.endsWith("/settings/appearance")) &&
     !!session;
-  const forbidden = !ownPreferences && !canAccessAdminPath(runtime.session, pathname, role.data);
+  const forbidden =
+    !ownPreferences && !canAccessAdminPath(runtime.session, pathname, role.data, ready || paused);
   if (pathname.replace(/\/$/, "") === "/admin/homepage/preview") return <Outlet />;
   const nav = (
     <>
