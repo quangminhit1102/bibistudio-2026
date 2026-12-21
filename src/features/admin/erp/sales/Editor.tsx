@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "../../shared/ui/primitives";
@@ -27,10 +28,10 @@ type Option = {
   revision: number;
 };
 type Quote = {
-  token: string;
+  token?: string;
   itemId: string;
-  price: string;
-  source: "default" | "custom";
+  price: string | null;
+  source: "default" | "custom" | "manual";
   customerId: string;
 };
 function Picker({
@@ -245,11 +246,13 @@ export function Editor({
     fail("");
     try {
       const data = await api<Page<Quote>>("/quotes", { customerId, itemIds: targets });
+      if (data.rows.some((q) => q.source === "manual") && !can("price_override"))
+        return fail("Sản phẩm cần giá tay. Bạn không có quyền nhập giá tay.");
       function from(q: Quote, previous?: Line) {
         return {
           id: undefined,
           copiedFrom: previous?.id ?? previous?.copiedFrom,
-          price: q.price,
+          price: q.price ?? "",
           quote: q.token,
           priceSource: q.source,
           priceCustomerId: q.customerId,
@@ -404,6 +407,7 @@ export function Editor({
             onClick={() => quote()}
             disabled={!selected || lines.length >= 1000}
           >
+            <Plus size={16} aria-hidden />
             Thêm dòng
           </Button>
           {selected && (
@@ -474,7 +478,7 @@ export function Editor({
                   }
                 />
                 {!positive(l.price) && !(l.id && l.price === "0") && (
-                  <small>Nhập giá dương đến 1 tỷ, tối đa 4 số lẻ.</small>
+                  <small>Nhập giá tay dương đến 1 tỷ, tối đa 4 số lẻ.</small>
                 )}
               </label>
             ) : (

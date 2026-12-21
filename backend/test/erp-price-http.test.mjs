@@ -23,6 +23,46 @@ async function setup(t) {
   return { f, admin, user, anonymous, cell, base, command };
 }
 
+test("matrix export rights, save groups, history search and cell conflict evidence", async (t) => {
+  const { admin, f, user, cell, base, command } = await setup(t);
+  for (const code of ["pricing.view", "customers.view", "sales_items.view"])
+    await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [code]);
+  await user(path + "?export=1", { status: 403 });
+  const matrix = await admin(path + "?export=1&size=20");
+  assert.equal(matrix.itemCount, 1);
+  assert.ok(matrix.revision);
+  await admin(path, { body: { ...command, changes: [base, { ...cell, price: "X" }] } });
+  const log = await admin(path + "/history?q=" + encodeURIComponent(command.reason));
+  assert.equal(log.history.length, 2);
+  assert.ok(log.history[0].batch);
+  assert.equal(log.history[0].batch, log.history[1].batch);
+  await f.pool.execute("UPDATE sales_items SET revision=revision+1 WHERE public_id=?", [
+    base.itemId,
+  ]);
+  await f.pool.execute(
+    `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,sales_item_id,revision,before_snapshot,after_snapshot,actor_id,reason)
+    SELECT ?,entity_type,entity_identity,sales_item_id,revision+1,after_snapshot,after_snapshot,actor_id,'Renamed' FROM erp_master_versions WHERE entity_type=1`,
+    [randomUUID()],
+  );
+  assert.equal((await admin(history(base))).history.length, 1);
+  assert.equal((await admin(path + "/history?actor=absent")).history.length, 0);
+  assert.equal((await admin(path)).cells[0].price, "X");
+  const stale = await admin(path, {
+    body: {
+      ...command,
+      key: randomUUID(),
+      changes: [
+        { ...base, defaultRevision: 2 },
+        { ...cell, defaultRevision: 2 },
+      ],
+    },
+    status: null,
+  });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.data.error.details.index, 1);
+  assert.equal(stale.data.error.details.current, "X");
+});
+
 test("pricing HTTP: strict decimals, inherited resets, batch replay and per-cell audit", async (t) => {
   const { f, admin, cell, base, command } = await setup(t);
   const save = (body, status = 200) => admin(path, { body, status });

@@ -18,7 +18,7 @@ const resources: Record<
       "history",
     ],
   },
-  pricing: { label: "giá bán ERP", actions: ["view", "update", "history"] },
+  pricing: { label: "giá bán ERP", actions: ["view", "update", "history", "export"] },
   sales: {
     label: "phiếu bán ERP",
     actions: [

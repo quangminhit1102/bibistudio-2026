@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { createErpFixture } from "./helpers/erp.mjs";
 import { applyTransition, transitionPayloadHash } from "../dist/erp/transitions.js";
 import { rebuildErp } from "../dist/erp/rebuild.js";
+import { changePrice } from "../dist/erp/workspace.js";
+import { resolvePrices } from "../dist/erp/pricing.js";
 
 async function fixture(t) {
   const f = await createErpFixture(t);
@@ -41,6 +43,24 @@ async function fixture(t) {
   return { ...f, next, run, request };
 }
 const options = () => ({ chunkSize: 1, cancelled: () => false });
+
+test("X survives rebuild and cannot reprice posted lines", async (t) => {
+  const f = await fixture(t);
+  await changePrice(f, f.actor, {
+    itemId: await f.scalar("SELECT public_id FROM sales_items WHERE id=1"),
+    customerId: f.ids.customer,
+    price: "X",
+    generation: 0,
+    defaultRevision: 1,
+    key: randomUUID(),
+    reason: "Manual",
+  });
+  assert.equal((await rebuildErp(f, f.actor, options())).mismatches, 0);
+  const [price] = await resolvePrices(f.pool, f.ids.customer, ["1"]);
+  assert.equal(price.source, "manual");
+  assert.equal(price.price, null);
+  assert.equal(await f.scalar("SELECT unit_price FROM sales_line_versions LIMIT 1"), "19.0000");
+});
 
 test("rebuild concurrent tail is not lost and certification never swaps live generations", async (t) => {
   const f = await fixture(t);

@@ -33,6 +33,54 @@ async function setup(t, manifestId) {
   return { f, admin, user, anonymous, customerId, itemId, line, form, write };
 }
 
+test("X never signs a fallback, requires manual permission, survives a sale and resets", async (t) => {
+  const { f, admin, user, form, itemId, customerId, write } = await setup(t);
+  const cell = { itemId, customerId, price: "X", defaultRevision: 1, generation: 0 };
+  const prices = "/api/erp/prices";
+  const save = (patch = {}, status = 200) =>
+    admin(prices, { body: { key: randomUUID(), reason: "Thỏa thuận", ...cell, ...patch }, status });
+  await save({ customerId: null }, 400);
+  const draft = await write(cmd("create", { form }));
+  const original = await admin(path + "/" + draft.id);
+  await save();
+  const retained = { source: original.lines[0].id, itemId, qty: "2" };
+  await write(
+    cmd("edit", {
+      id: draft.id,
+      revision: draft.revision,
+      keepPrices: true,
+      form: { ...form, lines: [retained] },
+    }),
+    409,
+  );
+  await write(cmd("confirm", { id: draft.id, revision: draft.revision, keepPrices: true }), 409);
+  const quote = async () =>
+    (await post(admin, "/quotes", { customerId, itemIds: [itemId] })).rows[0];
+  const manual = await quote();
+  assert.equal(manual.source, "manual");
+  assert.equal(manual.price, null);
+  assert.equal(manual.token, undefined);
+  await write(cmd("create", { form, keepPrices: true }), 409);
+  const create = cmd("create", {
+    form: { ...form, lines: [{ itemId, qty: "1", price: "7.1256" }] },
+  });
+  for (const code of ["sales.view", "sales.create"])
+    await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [code]);
+  await post(user, "", create, 403);
+  const { id, revision } = await write(create);
+  await write(cmd("confirm", { id, revision }));
+  assert.equal((await admin(path + "/" + id)).subtotal, "7.1256");
+  assert.equal((await quote()).source, "manual");
+  await save({ price: "5" }, 409);
+  await save({ price: "0", generation: 1 });
+  assert.equal((await quote()).source, "default");
+  const { history } = await admin(
+    prices + "/history?itemId=" + itemId + "&customerId=" + customerId,
+  );
+  assert.equal(history[0].beforePrice, "X");
+  assert.equal(history[1].afterPrice, "X");
+});
+
 test("VBA literals including skipped groups, truncation and extended range", async () => {
   const { words } = await import("../dist/erp/sales/words.js");
   for (const [total, expected] of Object.entries({

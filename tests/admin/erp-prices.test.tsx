@@ -161,6 +161,57 @@ test("reset review and shortcut reflect the staged default; history is permissio
   fireEvent.click(screen.getByText("Xem và lưu"));
   expect(screen.getByRole("dialog")).toHaveTextContent("Giá riêng 14 ₫ → Mặc định 7,25 ₫");
 });
+test("Excel block, keyboard navigation, X, shared drafts across views and undo/redo", async () => {
+  request.mockResolvedValue(matrix);
+  open();
+  const [base, custom] = await screen.findAllByRole("button", { name: /12,8 ₫/ });
+  base.focus();
+  fireEvent.keyDown(base, { key: "ArrowRight" });
+  expect(custom).toHaveFocus();
+  const paste = (value: string) =>
+    fireEvent.paste(base, { clipboardData: { getData: () => value } });
+  paste("6,0001\t9.00001");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/KH1/);
+  expect(screen.queryByText(/Xem bản nháp/)).toBeNull();
+  paste("6,0001\tX\r\n");
+  await screen.findByText(/Xem bản nháp \(2/);
+  expect(custom).toHaveAccessibleName(/Nhập giá tay/);
+  fireEvent.click(screen.getByText("Theo khách hàng"));
+  fireEvent.click(screen.getByLabelText("Chỉ hiện giá riêng"));
+  expect(await screen.findByRole("button", { name: /KH1.*Nhập giá tay/ })).toBeVisible();
+  fireEvent.click(screen.getByText("Theo sản phẩm"));
+  fireEvent.click(screen.getByText("Hoàn tác"));
+  await screen.findByRole("button", { name: /KH1.*12,8/ });
+  fireEvent.click(screen.getByText("Làm lại"));
+  const x = await screen.findByRole("button", { name: /KH1.*Nhập giá tay/ });
+  fireEvent.keyDown(x, { key: "Delete" });
+  expect(await screen.findByRole("button", { name: /KH1.*6,0001/ })).toBeVisible();
+  expect(request.mock.calls.every(([, opt]) => !opt.body)).toBe(true);
+});
+test("right drawer groups saved versions only and shows Vietnam time", async () => {
+  grants.push("pricing.history");
+  request.mockResolvedValue({
+    ...matrix,
+    history: [
+      {
+        batch: "1",
+        created: "2026-02-01 19:15:00",
+        name: "Sổ",
+        beforePrice: "X",
+        afterPrice: null,
+        reason: "Giá mới",
+        actor: "A",
+      },
+    ],
+  });
+  open();
+  fireEvent.click(await screen.findByText("Tất cả thay đổi"));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveClass("a-modal-right");
+  expect(await screen.findByText(/02:15/)).toBeVisible();
+  expect(dialog).toHaveTextContent(/Nhập giá tay → Mặc định/);
+});
+
 test("missing view grants cannot load prices", () => {
   grants.splice(2, 1);
   try {
