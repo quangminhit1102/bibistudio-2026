@@ -271,3 +271,22 @@ test("manifest business IDs work for sales but cannot serve as retry keys", asyn
   const saved = await write(cmd("create", { form }));
   assert.equal((await admin(path + "/" + saved.id)).customerId, id);
 });
+
+test("Website slip filters use Vietnam days, VAT and stable server pagination", async (t) => {
+  const { admin, write, form } = await setup(t);
+  await write(cmd("create", { form }));
+  const list = await admin(
+    path + "?from=2026-12-20&to=2026-12-20&vat=yes&sort=code&direction=asc&limit=10",
+  );
+  assert.equal(list.total, 1);
+  assert.equal(list.rows[0].day, form.day);
+  for (const filter of ["from=2026-12-21", "to=2026-12-19", "vat=no"])
+    assert.equal((await admin(path + "?" + filter)).rows.length, 0);
+  for (const filter of [
+    "from=2026-02-30",
+    "sort=unknown",
+    "limit=500",
+    "from=2026-12-20&to=2026-12-19",
+  ])
+    await admin(path + "?" + filter, { status: 400 });
+});

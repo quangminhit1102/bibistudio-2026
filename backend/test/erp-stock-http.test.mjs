@@ -203,3 +203,14 @@ test("non-RFC manifest receipt identities are readable and voidable, but are not
   await admin(receipts, { body });
   assert.equal((await admin(path)).status, "void");
 });
+
+test("stock tables validate sort keys and paginate matching rows", async (t) => {
+  const { admin, itemId } = await setup(t);
+  const list = await admin(stock + "?sort=onHand&direction=desc&limit=10");
+  assert.equal(list.total, 1);
+  assert.equal(list.rows[0].id, itemId);
+  for (const route of [stock, receipts, adjustments]) {
+    await admin(route + "?sort=code&limit=20");
+    await admin(route + "?sort=invalid", { status: 400 });
+  }
+});

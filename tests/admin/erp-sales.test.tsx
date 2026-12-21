@@ -540,3 +540,21 @@ test.each([null, {}, { id: slip.id, revision: 0 }, { id: "bad", revision: 1 }])(
     expect(request.mock.calls.filter(([p]) => p === root)).toHaveLength(1);
   },
 );
+
+test("sales table sends date, VAT, sort and page size to the server", async () => {
+  request.mockResolvedValue({ rows: [slip], total: 1 });
+  open();
+  await screen.findByText(slip.code);
+  fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-12-01" } });
+  fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "yes" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Mã phiếu" }));
+  fireEvent.change(await screen.findByLabelText("Số dòng mỗi trang"), { target: { value: "10" } });
+  const q = new URL(request.mock.calls.at(-1)![0], "https://example.test").searchParams;
+  expect(Object.fromEntries(q)).toMatchObject({
+    from: "2026-12-01",
+    vat: "yes",
+    sort: "code",
+    limit: "10",
+    offset: "0",
+  });
+});

@@ -1,5 +1,5 @@
 import { test, vi, expect, afterEach } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stock, Receipts } from "@/features/admin/erp/inventory";
@@ -387,4 +387,14 @@ test.each([403, 409])("lookup %s never clears or retries an uncertain write", as
   expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
   expect(sessionStorage.length).toBe(1);
   expect(request.mock.calls.filter(([, opts]) => opts.body)).toHaveLength(1);
+});
+
+test("stock tables sort on the server and expose Website columns", async () => {
+  request.mockResolvedValue({ rows: [sku], total: 1 });
+  mount(Stock);
+  fireEvent.click(await button("Tồn hiện tại"));
+  fireEvent.click(await button("Cột"));
+  expect(await screen.findByRole("checkbox", { name: "Đơn vị" })).toBeChecked();
+  fireEvent.click(await button("Số dư"));
+  expect(request.mock.calls.at(-1)![0]).toContain("sort=onHand");
 });

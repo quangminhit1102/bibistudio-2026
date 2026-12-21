@@ -53,8 +53,12 @@ export type Movement = {
   after: string;
   delta: string;
 };
-export type Page<T> = { rows: T[]; more: boolean };
-export type Filter = { q: string; offset: number; status?: string };
+export type Page<T> = { rows: T[]; total?: number; more: boolean };
+export type Filter = import("../ServerTable").Paging & {
+  q: string;
+  offset: number;
+  status?: string;
+};
 export type Draft = {
   action: keyof typeof actions;
   doc?: Slip;

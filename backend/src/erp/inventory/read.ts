@@ -1,3 +1,4 @@
+import { tableOptions, tablePage } from "../read/table";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod/v4";
 import { ApiError } from "../../http/errors";
@@ -24,18 +25,36 @@ export async function inventory(c: PoolConnection, raw: unknown) {
     q,
     offset: start,
     active,
-  } = validate(search.extend({ active: z.literal("1").optional() }), raw);
+    limit,
+    sort,
+    direction,
+  } = validate(
+    search.extend({
+      ...tableOptions,
+      sort: z.enum(["code", "name", "unit", "onHand"]).optional(),
+      active: z.literal("1").optional(),
+    }),
+    raw,
+  );
   const [rows] = await c.query<RowDataPacket[]>(
     `
- SELECT s.id sku,s.public_id id,s.name,s.code,s.barcode,s.unit,s.active,s.archived_at,s.deleted_at,b.on_hand
+ SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}s.id sku,s.public_id id,s.name,s.code,s.barcode,s.unit,s.active,s.archived_at,s.deleted_at,b.on_hand
  FROM sales_items s LEFT JOIN erp_stock_balances b ON b.generation_id=? AND b.sales_item_id=s.id
  WHERE ${active ? "s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL AND " : ""}
  (CONCAT_WS(' ',s.name,s.code,s.barcode) LIKE ? ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
  OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) AND k.raw_identity LIKE ? ESCAPE '='))
- ORDER BY s.barcode=? DESC,s.name_search,s.id LIMIT 26 OFFSET ?`,
-    [scope.generation, like(q), like(normalizeSearchName(q)), like(q), q, start],
+ ORDER BY ${sort ? { name: "s.name_search", code: "s.code", unit: "s.unit", onHand: "COALESCE(b.on_hand,0)" }[sort] : "s.barcode=? DESC,s.name_search"} ${direction ?? "asc"},s.id LIMIT ? OFFSET ?`,
+    [
+      scope.generation,
+      like(q),
+      like(normalizeSearchName(q)),
+      like(q),
+      ...(sort ? [] : [q]),
+      (limit ?? 25) + 1,
+      start,
+    ],
   );
-  if (!rows.length) return page([]);
+  if (!rows.length) return tablePage([], limit, 0);
   const ids = rows.map((r) => r.sku);
   const [aliases] = await c.query<RowDataPacket[]>(
     "SELECT k.sales_item_id,k.raw_identity FROM erp_report_keys k JOIN sales_items s ON s.id=k.sales_item_id WHERE k.sales_item_id IN (?) AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) ORDER BY k.raw_identity",
@@ -49,7 +68,7 @@ export async function inventory(c: PoolConnection, raw: unknown) {
  FROM stock_movements WHERE sales_item_id IN (?) AND product_id IS NULL GROUP BY sales_item_id`,
     [ids],
   );
-  return page(
+  return tablePage(
     rows.map((r) => {
       const t = totals.find((t) => t.sales_item_id === r.sku);
       if (t && r.on_hand == null)
@@ -68,6 +87,8 @@ export async function inventory(c: PoolConnection, raw: unknown) {
         onHand: decimal(r.on_hand),
       };
     }),
+    limit,
+    rows[0]?.resultCount,
   );
 }
 export async function ledger(c: PoolConnection, raw: unknown) {
@@ -128,20 +149,35 @@ export async function documents(c: PoolConnection, raw: unknown, kind: Kind, his
   const {
     q,
     status: state,
+    limit,
+    sort,
+    direction,
     offset: start,
-  } = validate(search.extend({ status: z.enum(status).optional() }), raw);
+  } = validate(
+    search.extend({
+      ...tableOptions,
+      sort: z.enum(["code", "day", "status", "revision"]).optional(),
+      status: z.enum(status).optional(),
+    }),
+    raw,
+  );
   const [rows] = await c.query<RowDataPacket[]>(
     `
- SELECT ${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON ${history ? "v." + kind + "_id=h.id" : "v.id=h.current_version_id"}
+ SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON ${history ? "v." + kind + "_id=h.id" : "v.id=h.current_version_id"}
  LEFT JOIN users u ON u.id=v.actor_id WHERE ${history ? "h.public_id=?" : "(h.code LIKE ? ESCAPE '=' OR v.notes LIKE ? ESCAPE '=' OR v.reason LIKE ? ESCAPE '=')"}
- ${state ? " AND v.status=?" : ""} ORDER BY ${history ? "v.revision" : "v.occurred_at"} DESC,v.id DESC LIMIT 26 OFFSET ?`,
+ ${state ? " AND v.status=?" : ""} ORDER BY ${sort ? { code: "h.code", day: "v.occurred_at", status: "v.status", revision: "v.revision" }[sort] : history ? "v.revision" : "v.occurred_at"} ${direction ?? "desc"},v.id DESC LIMIT ? OFFSET ?`,
     [
       ...(history ? [history] : [like(q), like(q), like(q)]),
       ...(state ? [status.indexOf(state)] : []),
+      (limit ?? 25) + 1,
       start,
     ],
   );
-  return page(rows.map((r) => summary(r, kind)));
+  return tablePage(
+    rows.map((r) => summary(r, kind)),
+    limit,
+    rows[0]?.resultCount,
+  );
 }
 export async function detail(c: PoolConnection, raw: unknown, kind: Kind, documentId: string) {
   const scope = readScope(c, "stock.view");

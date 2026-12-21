@@ -1,3 +1,4 @@
+import { tablePage } from "../read/table";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import { validate } from "../../http/validation";
@@ -121,7 +122,7 @@ export async function list(
           );
     return page(rows);
   }
-  const { q, offset, status } = validate(filters, raw);
+  const { q, offset, status, sort, direction, limit, vat, from, to } = validate(filters, raw);
   const history = kind === "history";
   if (history) readScope(c, "sales.history");
   const state = {
@@ -131,19 +132,40 @@ export async function list(
     hidden: "v.status=1 AND v.visible=0",
     void: "v.status=2",
   }[status];
+  const orderBy = history
+    ? "v.revision"
+    : {
+        code: "o.code",
+        day: "v.occurred_at",
+        vat: "v.vat_enabled",
+        name: "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value')))",
+        status: "v.status",
+      }[sort ?? "day"];
   const [rows] = await c.query<RowDataPacket[]>(
-    `SELECT o.public_id orderPublicId,o.code,v.revision,v.created_at,v.grand_total,v.vat_amount,v.words_rule_version,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
+    `SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}o.public_id orderPublicId,o.code,v.revision,v.created_at,v.grand_total,v.vat_amount,v.words_rule_version,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
  IF(o.source=1 AND v.revision=1,'Nhập từ Excel',v.reason) reason,u.display_name actor
  FROM sales_orders o JOIN sales_order_versions v ON ${history ? "v.order_id=o.id" : "v.id=o.current_version_id"} LEFT JOIN users u ON u.id=v.actor_id
  WHERE ${history ? "o.public_id=?" : "(o.code LIKE ? ESCAPE '=' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value'))) LIKE ? ESCAPE '=')"} AND ${state}
- ORDER BY ${history ? "v.revision" : "v.occurred_at"} DESC,v.id DESC LIMIT 26 OFFSET ?`,
-    history ? [id, offset] : [like(q), like(q), offset],
+ ${vat ? "AND v.vat_enabled=?" : ""}
+ ${from ? "AND v.occurred_at>=DATE_SUB(?,INTERVAL 7 HOUR)" : ""}
+ ${to ? "AND v.occurred_at<DATE_ADD(?,INTERVAL 17 HOUR)" : ""}
+ ORDER BY ${orderBy} ${direction ?? "desc"},v.id DESC LIMIT ? OFFSET ?`,
+    [
+      ...(history ? [id] : [like(q), like(q)]),
+      ...(vat ? [vat === "yes" ? 1 : 0] : []),
+      ...(from ? [from + " 00:00:00"] : []),
+      ...(to ? [to + " 00:00:00"] : []),
+      (limit ?? 25) + 1,
+      offset,
+    ],
   );
-  return page(
+  return tablePage(
     rows.map((r) => ({
       ...summary(r),
       ...(history ? { actor: r.actor, reason: r.reason, createdAt: r.created_at } : {}),
     })),
+    limit,
+    rows[0]?.resultCount,
   );
 }
 export async function load(c: PoolConnection, id: string, revision?: number, write = false) {

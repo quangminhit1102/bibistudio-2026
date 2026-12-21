@@ -1,3 +1,4 @@
+import { tableOptions } from "../read/table";
 import { z } from "zod/v4";
 import { parseDecimal, QUANTITY_PRICE } from "../decimal";
 import { uuid } from "../import/identity";
@@ -74,7 +75,18 @@ export const search = z.strictObject({
   q: z.string().trim().max(100).default(""),
   offset: z.coerce.number().int().min(0).max(10000000).default(0),
 });
-export const filters = search.extend({
-  status: z.enum(["all", "draft", "confirmed", "hidden", "void"]).default("all"),
-});
+const rangeDay = z.iso
+  .date()
+  .refine((d) => d >= "1000-01-02" && d < "9999-12-31")
+  .optional();
+export const filters = search
+  .extend({
+    ...tableOptions,
+    sort: z.enum(["code", "day", "vat", "name", "status"]).optional(),
+    vat: z.enum(["yes", "no"]).optional(),
+    from: rangeDay,
+    to: rangeDay,
+    status: z.enum(["all", "draft", "confirmed", "hidden", "void"]).default("all"),
+  })
+  .refine((x) => !x.from || !x.to || x.from <= x.to);
 export const versionQuery = z.strictObject({ revision: z.coerce.number().int().positive() });

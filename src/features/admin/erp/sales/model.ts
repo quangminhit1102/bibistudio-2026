@@ -30,6 +30,7 @@ export type Form = {
 };
 export type Pin = { id: string; revision: number };
 export type Order = Pin & {
+  vat: boolean;
   code: string;
   name: string;
   day: string;
@@ -68,7 +69,7 @@ export type Preview = Slip & {
   previousCustomer?: string;
   previousLines?: string;
 };
-export type Page<T> = { rows: T[]; more: boolean };
+export type Page<T> = { rows: T[]; total?: number; more: boolean };
 export type Mode = "create" | "edit" | "clone";
 export type Action = Mode | "confirm" | "hide" | "unhide" | "void";
 export type Command = {

@@ -1,3 +1,4 @@
+import { ServerTable, pagingParams, type Paging } from "../ServerTable";
 import { Plus } from "lucide-react";
 import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -49,11 +50,22 @@ function Orders({
   const { key, api } = useSales();
   const [q, search] = useState(""),
     [status, filter] = useState("all"),
-    [offset, page] = useState(0);
+    [paging, setPaging] = useState<Paging>({ offset: 0 }),
+    [criteria, setCriteria] = useState({ vat: "", from: "", to: "" });
+  const page = (offset: number) => setPaging({ ...paging, offset });
+  function update(field: keyof typeof criteria, value: string) {
+    setCriteria({ ...criteria, [field]: value });
+    page(0);
+  }
   const path =
     (history ? "/" + history + "/versions" : "") +
     "?" +
-    new URLSearchParams({ q, status, offset: String(offset) });
+    new URLSearchParams({
+      q,
+      status,
+      ...pagingParams(paging),
+      ...Object.fromEntries(Object.entries(criteria).filter(([, v]) => v)),
+    });
   const result = useQuery({
     enabled: active,
     queryKey: [...key, path],
@@ -101,6 +113,36 @@ function Orders({
               ))}
             </select>
           </label>
+          <label>
+            Từ ngày
+            <input
+              type="date"
+              value={criteria.from}
+              max={criteria.to || undefined}
+              onChange={(e) => update("from", e.target.value)}
+            />
+          </label>
+          <label>
+            Đến ngày
+            <input
+              type="date"
+              value={criteria.to}
+              min={criteria.from || undefined}
+              onChange={(e) => update("to", e.target.value)}
+            />
+          </label>
+          <label>
+            VAT
+            <select
+              aria-label="Lọc VAT"
+              value={criteria.vat}
+              onChange={(e) => update("vat", e.target.value)}
+            >
+              <option value="">Tất cả</option>
+              <option value="yes">8%</option>
+              <option value="no">Không</option>
+            </select>
+          </label>
         </div>
       )}
       {result.isPending ? (
@@ -113,46 +155,73 @@ function Orders({
           </Button>
         </p>
       ) : (
-        <>
-          {!result.data.rows.length && <p>Chưa có phiếu phù hợp.</p>}
-          {result.data.rows.map((s) => (
-            <button className="sale-order" key={s.id + ":" + s.revision} onClick={() => select(s)}>
-              <span>
-                <b>{history ? "Lần " + s.revision : s.code}</b>
-                <small>
-                  {history && s.createdAt
-                    ? new Date(s.createdAt.replace(" ", "T") + "Z").toLocaleString("vi-VN", {
-                        timeZone: "Asia/Ho_Chi_Minh",
-                      })
-                    : day(s.day)}
-                </small>
-              </span>
-              <span>
-                {s.name}
-                {history && (
-                  <small>
-                    {s.actor} · {s.reason}
-                  </small>
-                )}
-              </span>
-              <span className="sale-state" data-active={s.status === "confirmed" && s.visible}>
-                {state(s)}
-              </span>
-              <b>{money(s.total)}</b>
-            </button>
-          ))}
-        </>
-      )}
-      {(offset > 0 || result.data?.more) && (
-        <div className="erp-tools">
-          <Button variant="outline" disabled={!offset} onClick={() => page(offset - 25)}>
-            Trước
-          </Button>
-          Trang {offset / 25 + 1}
-          <Button variant="outline" disabled={!result.data?.more} onClick={() => page(offset + 25)}>
-            Tiếp
-          </Button>
-        </div>
+        <ServerTable<Order>
+          filter={paging}
+          change={setPaging}
+          data={result.data}
+          columns={[
+            {
+              accessorKey: "code",
+              header: history ? "Phiên bản" : "Mã phiếu",
+              enableSorting: !history,
+              enableHiding: false,
+              cell: ({ row: { original: s } }) => (
+                <Button variant="outline" onClick={() => select(s)}>
+                  {history ? "Lần " + s.revision : s.code}
+                </Button>
+              ),
+            },
+            {
+              accessorKey: "day",
+              header: "Ngày",
+              enableSorting: !history,
+              cell: ({ row: { original: s } }) =>
+                history && s.createdAt
+                  ? new Date(s.createdAt.replace(" ", "T") + "Z").toLocaleString("vi-VN", {
+                      timeZone: "Asia/Ho_Chi_Minh",
+                    })
+                  : day(s.day),
+            },
+            {
+              accessorKey: "name",
+              header: "Khách hàng",
+              size: 220,
+              enableSorting: !history,
+              cell: ({ row: { original: s } }) => (
+                <>
+                  {s.name}
+                  {history && (
+                    <small>
+                      {s.actor} · {s.reason}
+                    </small>
+                  )}
+                </>
+              ),
+            },
+            {
+              accessorKey: "status",
+              header: "Trạng thái",
+              enableSorting: !history,
+              cell: ({ row: { original: s } }) => (
+                <span className="sale-state" data-active={s.status === "confirmed" && s.visible}>
+                  {state(s)}
+                </span>
+              ),
+            },
+            {
+              accessorKey: "vat",
+              header: "VAT",
+              enableSorting: !history,
+              cell: ({ row }) => (row.original.vat ? "8%" : "Không"),
+            },
+            {
+              accessorKey: "total",
+              header: "Tổng tiền",
+              enableSorting: false,
+              cell: ({ row }) => <b>{money(row.original.total)}</b>,
+            },
+          ]}
+        />
       )}
     </div>
   );

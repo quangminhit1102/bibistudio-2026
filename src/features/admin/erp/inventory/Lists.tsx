@@ -1,3 +1,4 @@
+import { ServerTable, pagingParams } from "../ServerTable";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../shared/ui/primitives";
 import { day, num } from "../sales/model";
@@ -31,20 +32,23 @@ export function Results<T>({
   path,
   offset,
   change,
+  table,
   render,
 }: {
   path: string;
   offset: number;
   change: (n: number) => void;
-  render: (rows: T[]) => ReactNode;
+  table?: (data: Page<T>) => ReactNode;
+  render?: (rows: T[]) => ReactNode;
 }) {
   const query = useRead<Page<T>>(path);
   if (query.isPending) return <p role="status">Đang tải…</p>;
   if (query.isError) return <Failure error={query.error} retry={() => query.refetch()} />;
+  if (table) return table(query.data);
   const { rows, more } = query.data;
   return (
     <>
-      {rows.length ? render(rows) : <p role="status">Không có kết quả phù hợp.</p>}
+      {rows.length ? render?.(rows) : <p role="status">Không có kết quả phù hợp.</p>}
       {(offset > 0 || more) && (
         <div className="erp-tools">
           <Button disabled={!offset} onClick={() => change(offset - 25)}>
@@ -109,7 +113,7 @@ export function Search({
 function params(f: Filter) {
   return new URLSearchParams({
     q: f.q,
-    offset: String(f.offset),
+    ...pagingParams(f),
     ...(f.status ? { status: f.status } : {}),
   });
 }
@@ -128,35 +132,73 @@ export function Documents({
         path={path}
         offset={filter.offset}
         change={(offset) => set({ ...filter, offset })}
-        render={(rows) =>
-          rows.map((r) => (
-            <div className="stock-row" key={r.id + ":" + r.revision}>
-              <div>
-                <strong>{r.code}</strong>
-                <small>
-                  {day(r.day)} · Lần {r.revision}
-                  {r.imported ? " · Excel" : ""}
-                </small>
-              </div>
-              <div>
-                {states[r.status]}
-                {r.nonPosting ? " · Không ghi kho" : ""}
-                <small>
-                  {r.actorIsLive ? "Tên hiện tại: " : ""}
-                  {r.actor} · {r.reason}
-                </small>
-                {history && <small>{dateTime(r.posted)}</small>}
-              </div>
-              <Button
-                onClick={() =>
-                  open({ id: r.id, kind, ...(history ? { revision: r.revision } : {}) })
-                }
-              >
-                {history ? "Xem lần " + r.revision : "Xem phiếu"}
-              </Button>
-            </div>
-          ))
-        }
+        table={(data) => (
+          <ServerTable<Summary>
+            data={data}
+            filter={filter}
+            change={(next) => set({ ...filter, ...next })}
+            columns={[
+              {
+                accessorKey: "code",
+                header: "Mã phiếu",
+                enableHiding: false,
+                cell: ({ row: { original: r } }) => (
+                  <strong>
+                    {r.code}
+                    {r.imported ? " · Excel" : ""}
+                  </strong>
+                ),
+              },
+              { accessorKey: "day", header: "Ngày", cell: ({ row }) => day(row.original.day) },
+              {
+                accessorKey: "revision",
+                header: "Phiên bản",
+                cell: ({ row: { original: r } }) => (
+                  <>
+                    Lần {r.revision}
+                    {history && <small>{dateTime(r.posted)}</small>}
+                  </>
+                ),
+              },
+              {
+                accessorKey: "status",
+                header: "Trạng thái",
+                cell: ({ row: { original: r } }) => (
+                  <>
+                    {states[r.status]}
+                    {r.nonPosting ? " · Không ghi kho" : ""}
+                  </>
+                ),
+              },
+              {
+                accessorKey: "actor",
+                header: "Người ghi",
+                enableSorting: false,
+                cell: ({ row: { original: r } }) => (
+                  <>
+                    {r.actorIsLive ? "Tên hiện tại: " : ""}
+                    {r.actor}
+                    <small>{r.reason}</small>
+                  </>
+                ),
+              },
+              {
+                id: "actions",
+                header: "Thao tác",
+                enableHiding: false,
+                cell: ({ row: { original: r } }) => (
+                  <Button
+                    onClick={() =>
+                      open({ id: r.id, kind, ...(history ? { revision: r.revision } : {}) })
+                    }
+                  >
+                    {history ? "Xem lần " + r.revision : "Xem phiếu"}
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        )}
       />
     </div>
   );
@@ -193,31 +235,67 @@ export function Inventory({
         path={"/stock?" + params(filter)}
         offset={filter.offset}
         change={(offset) => set({ ...filter, offset })}
-        render={(rows) =>
-          rows.map((s) => (
-            <div className="stock-row" key={s.id}>
-              <div>
-                <strong>{identity(s)}</strong> {s.unit}
-                <small>
-                  {s.code} {!s.active ? "Ngừng dùng" : ""}
-                </small>
-                {!!s.aliases.length && <small>Mã gốc: {s.aliases.join(", ")}</small>}
-              </div>
-              <div>
-                <Balance value={s.onHand} />
-                <small>
-                  Nhập {num(s.received)} · Bán {num(s.sold)} · Điều chỉnh {num(s.adjusted)}
-                </small>
-              </div>
-              <div className="erp-tools">
-                <Button onClick={() => ledger(s)}>Sổ kho</Button>
-                {!readOnly && s.active && can("adjust") && (
-                  <Button onClick={() => adjust(s)}>Điều chỉnh</Button>
-                )}
-              </div>
-            </div>
-          ))
-        }
+        table={(data) => (
+          <ServerTable<Sku>
+            data={data}
+            filter={filter}
+            change={(next) => set({ ...filter, ...next })}
+            columns={[
+              {
+                accessorKey: "name",
+                header: "Sản phẩm",
+                enableHiding: false,
+                size: 220,
+                cell: ({ row: { original: s } }) => (
+                  <>
+                    <strong>{identity(s)}</strong>
+                    {!s.active ? " Ngừng dùng" : ""}
+                    {!!s.aliases.length && <small>Mã gốc: {s.aliases.join(", ")}</small>}
+                  </>
+                ),
+              },
+              { accessorKey: "code", header: "Mã", cell: ({ row }) => row.original.code || "-" },
+              { accessorKey: "unit", header: "Đơn vị" },
+              {
+                accessorKey: "received",
+                header: "Nhập",
+                enableSorting: false,
+                cell: ({ row }) => num(row.original.received),
+              },
+              {
+                accessorKey: "sold",
+                header: "Bán",
+                enableSorting: false,
+                cell: ({ row }) => num(row.original.sold),
+              },
+              {
+                accessorKey: "adjusted",
+                header: "Điều chỉnh kho",
+                enableSorting: false,
+                cell: ({ row }) => num(row.original.adjusted),
+              },
+              {
+                accessorKey: "onHand",
+                header: "Số dư",
+                cell: ({ row }) => <Balance value={row.original.onHand} />,
+              },
+              {
+                id: "actions",
+                header: "Thao tác",
+                size: 220,
+                enableHiding: false,
+                cell: ({ row: { original: s } }) => (
+                  <div className="erp-tools">
+                    <Button onClick={() => ledger(s)}>Sổ kho</Button>
+                    {!readOnly && s.active && can("adjust") && (
+                      <Button onClick={() => adjust(s)}>Điều chỉnh</Button>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        )}
       />
     </div>
   );
