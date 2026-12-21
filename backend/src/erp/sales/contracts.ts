@@ -5,7 +5,7 @@ import { uuid } from "../import/identity";
 export const id = z.string().regex(uuid).toLowerCase();
 const retryKey = z.string().uuid().toLowerCase();
 const revision = z.number().int().positive();
-const positive = z
+export const positive = z
   .string()
   .regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,4})?$/)
   .refine((v) => {

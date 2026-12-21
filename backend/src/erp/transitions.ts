@@ -15,6 +15,7 @@ import {
 import { findOperation, commitOperation } from "./operations";
 import { writeErpAudit } from "./audit";
 import { requireErpPermission, requireErpTransaction, withErpWrite } from "./transaction";
+import type { AuthorizedErpTransaction } from "./transaction";
 import { applyStockDelta, type ExpectedNegative } from "./stock";
 import { applyRevenueChange } from "./revenue";
 import { resolvePrices, type ResolvedPrice } from "./pricing";
@@ -795,29 +796,36 @@ export async function applySaleCommand(
     ctx,
     actor,
     "sales." + request.action,
-    async (c) => {
-      const { actorId } = await requireErpTransaction(c);
-      const replay = transitionReplay(c, actorId, request, {
-        action: request.action,
-        targetId: request.documentId,
-        targetType: 0,
-      });
-      const previous = await replay();
-      if (previous) return previous;
-      if (request.expectedRevision) {
-        await c.execute("SELECT id FROM sales_orders WHERE public_id=? FOR UPDATE", [
-          request.documentId,
-        ]);
-        const committed = await replay();
-        if (committed) return committed;
-      }
-      const posting = await prepare(c);
-      if (String(posting.header?.revision ?? 0) !== String(request.expectedRevision))
-        throw conflict();
-      return persistTransition(c, request, posting, replay);
-    },
+    (c) => applySaleInTransaction(c, request, prepare),
     { shared: true, permissions: ["sales.view"] },
   );
+}
+
+export async function applySaleInTransaction(
+  c: AuthorizedErpTransaction,
+  request: BaseRequest & { kind: "sale"; action: string },
+  prepare: (c: PoolConnection) => Promise<Posting>,
+) {
+  await requireErpPermission(c, "sales.view");
+  await requireErpPermission(c, "sales." + request.action);
+  const { actorId } = await requireErpTransaction(c);
+  const replay = transitionReplay(c, actorId, request, {
+    action: request.action,
+    targetId: request.documentId,
+    targetType: 0,
+  });
+  const previous = await replay();
+  if (previous) return previous;
+  if (request.expectedRevision) {
+    await c.execute("SELECT id FROM sales_orders WHERE public_id=? FOR UPDATE", [
+      request.documentId,
+    ]);
+    const committed = await replay();
+    if (committed) return committed;
+  }
+  const posting = await prepare(c);
+  if (String(posting.header?.revision ?? 0) !== String(request.expectedRevision)) throw conflict();
+  return persistTransition(c, request, posting, replay);
 }
 async function persistTransition(
   c: PoolConnection,

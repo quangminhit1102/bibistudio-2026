@@ -1,4 +1,5 @@
 import { reportRoutes } from "./reports/routes";
+import { sheetRoutes } from "./sheet-import/routes";
 import { inventoryRoutes } from "./inventory/routes";
 import { salesRoutes } from "./sales/routes";
 import { Router, json } from "express";
@@ -23,6 +24,7 @@ const customerEditorLimit = "64kb";
 
 export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig, company = "") {
   const r = Router();
+  r.use("/erp/sheet-import", sheetRoutes(ctx, auth, config, company));
   r.use("/erp", reportRoutes(ctx, auth, config));
   r.use("/erp", inventoryRoutes(ctx, auth, config));
   r.use("/erp/sales-orders", salesRoutes(ctx, auth, config, company));
