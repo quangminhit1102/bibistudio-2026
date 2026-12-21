@@ -39,6 +39,13 @@ Theo Website: lọc năm/khách, tổng doanh thu, số phiếu, phiếu hủy, 
 Hộp thoại: tải mẫu .xlsx → chọn tệp → kiểm tra và xem trước → xác nhận → kết quả. Chỉ tạo mới mặc định, không ghi đè. Khách: mã/tên/loại/VAT và trường liên hệ. SKU: mã/tên/đơn vị/giá/mã vạch. Phiếu: mã nhóm phiếu, ngày, mã khách, VAT, SKU, số lượng, đơn giá, ghi chú; nhiều dòng chung mã tạo một phiếu, thông tin đầu phiếu phải khớp. Đề xuất nhập thành nháp, chỉ xác nhận riêng mới ghi kho. Không phải thay thế luồng di trú lịch sử Excel gốc.
 Kiểm tra giới hạn tệp, định dạng, trường bắt buộc, mã trùng, quan hệ, số, ngày, quyền, SKU hoạt động và điều kiện giá ở máy chủ. Trả trang tính, dòng gốc, cột, giá trị sai và cách sửa; tải danh sách lỗi an toàn. Có lỗi thì không nhập cả lô. Khi xác nhận kiểm tra lại dữ liệu và quyền, ghi nguyên khối, chống lặp theo tệp và mã nghiệp vụ; không chạy macro/công thức.
 
+## Quyết định sau rà soát
+- Sửa phiếu đã xác nhận theo quyền và quy tắc hiện tại: tạo phiên bản mới, ghi phần chênh lệch tồn/doanh thu trong một giao dịch; giữ nguyên phiên bản in cũ và dấu vết Excel. Không sửa đè hoặc bắt buộc hủy rồi lập lại.
+- Tổng doanh thu chính, biểu đồ tháng và top khách lấy C; tổng kết sản phẩm lấy D. Phiếu mới ghi C = D = tổng dòng trước VAT. Phiếu Excel giữ riêng hai cơ sở, không ép cân bằng; khi sửa giữ quy tắc tính lại ERP hiện có.
+- Đề xuất khi chạy song song: một giao dịch chỉ có một nguồn ghi. Mã nhóm phiếu nhập phải duy nhất giữa các tệp trong cùng sổ, không dùng số dòng làm mã chung. Không nhận lại mã đã nhập. Nếu chưa xác định được mã chung giữa Excel gốc và ERP, tách kỳ nhập hoặc ngừng ghi lô giao nhau đến khi kiểm tra xong; không suy đoán theo tên, ngày và số tiền.
+- Đề xuất nhập mẫu mới thành nháp, xác nhận riêng từng phiếu. Không xác nhận cả lô.
+- Đề xuất X chặn bán mới kể cả nhập giá tay. Hiện lại phiếu đã xác nhận giữ điều kiện cũ, kiểm tra quyền và số dư mới; không dùng hiện lại để thêm dòng bị chặn.
+
 ## Lộ trình đề xuất và nghiệm thu
 1. Khóa hợp đồng bảng, điều hướng, phân quyền, mẫu nhập và hồi quy Website. Làm Khách hàng trước để duyệt bố cục dùng chung.
 2. Sản phẩm và nhập SKU; kiểm tra mã trùng, trạng thái và dữ liệu tham chiếu.
