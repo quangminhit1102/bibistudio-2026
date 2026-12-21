@@ -1,3 +1,4 @@
+import { SheetImport } from "../sheet-import";
 import { useState, useEffect } from "react";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -292,12 +293,18 @@ function ItemTable({ identity }: { identity: unknown[] }) {
         title="Sản phẩm"
         description="Quản lý SKU kinh doanh. Tìm theo mã, tên hoặc mã vạch."
         actions={
-          can("create") && (
-            <Button variant="primary" onClick={() => open({ action: "create" })}>
-              <Plus size={16} aria-hidden />
-              Thêm mới
-            </Button>
-          )
+          <div className="a-actions">
+            <SheetImport
+              kind="items"
+              onSuccess={() => void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] })}
+            />
+            {can("create") && (
+              <Button variant="primary" onClick={() => open({ action: "create" })}>
+                <Plus size={16} aria-hidden />
+                Thêm mới
+              </Button>
+            )}
+          </div>
         }
       />
       {notice && <p role="status">{notice}</p>}

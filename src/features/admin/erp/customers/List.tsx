@@ -1,3 +1,4 @@
+import { SheetImport } from "../sheet-import";
 import { createContext, useContext } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "../../shared/tables/data-table";
@@ -218,11 +219,17 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
       <PageTitle
         title="Khách hàng"
         actions={
-          create && (
-            <Link className="a-btn a-btn-primary a-btn-md" to="/admin/erp/customers/new">
-              <Plus size={16} aria-hidden /> Thêm khách hàng
-            </Link>
-          )
+          <div className="a-actions">
+            <SheetImport
+              kind="customers"
+              onSuccess={() => void client.invalidateQueries({ queryKey: keys })}
+            />
+            {create && (
+              <Link className="a-btn a-btn-primary a-btn-md" to="/admin/erp/customers/new">
+                <Plus size={16} aria-hidden /> Thêm khách hàng
+              </Link>
+            )}
+          </div>
         }
       />
       {actions.dialog && !readDenial && allowRefresh(result.error) && (

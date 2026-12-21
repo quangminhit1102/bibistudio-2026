@@ -120,3 +120,11 @@ test("delete requires confirmation and displays a server link blocker", async ()
     expectedRevision: 2,
   });
 });
+
+test("items opens its scoped Excel importer", async () => {
+  grants.push("sales_items.create", "sales_items.import");
+  request.mockResolvedValue({ items: [], rows: [], total: 0 });
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Import Excel" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent("Chỉ tạo mới");
+});

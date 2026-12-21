@@ -558,3 +558,11 @@ test("sales table sends date, VAT, sort and page size to the server", async () =
     offset: "0",
   });
 });
+
+test("sales opens its scoped Excel importer", async () => {
+  grants.push("sales.create", "sales.import");
+  request.mockResolvedValue({ items: [], rows: [], total: 0 });
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Import Excel" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent("Chỉ tạo mới");
+});

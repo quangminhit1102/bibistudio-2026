@@ -1,3 +1,4 @@
+import { SheetImport } from "../sheet-import";
 import { ServerTable, pagingParams, type Paging } from "../ServerTable";
 import { Plus } from "lucide-react";
 import { CustomerEditorPaused } from "../../shell/editor-gate";
@@ -498,6 +499,12 @@ function SalesWorkspace() {
         <h1 ref={title} tabIndex={-1}>
           {heading}
         </h1>
+        {!pin && !mode && !unresolved && !busy && !paused && (
+          <SheetImport
+            kind="sales"
+            onSuccess={() => void cache.invalidateQueries({ queryKey: key })}
+          />
+        )}
         {!pin && !mode && !unresolved && can("create") && (
           <Button
             variant="primary"
