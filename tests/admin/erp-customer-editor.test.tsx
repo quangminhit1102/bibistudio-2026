@@ -126,6 +126,7 @@ test("review changes before any write and preserve failed edits", async () => {
   expect(field(/VAT/)).toHaveValue("");
   await start();
   fill(/Điện thoại/, " 012.34 ");
+  fill(/Mã số thuế/, " 001-02 ");
   await review();
   expect(writes()).toHaveLength(0);
   expect(request).toHaveBeenCalledWith(
@@ -135,7 +136,13 @@ test("review changes before any write and preserve failed edits", async () => {
       retryOnUnauthorized: false,
       body: {
         action: "create",
-        changes: { name: "Tên mới", kind: "company", vat: false, phone: "012.34" },
+        changes: {
+          name: "Tên mới",
+          kind: "company",
+          vat: false,
+          phone: "012.34",
+          taxCode: "001-02",
+        },
       },
     }),
   );

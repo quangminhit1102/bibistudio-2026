@@ -52,6 +52,7 @@ function initial(c?: Detail): Draft {
     email: c?.email ?? "",
     phone: c?.phone ?? "",
     address: c?.address ?? "",
+    taxCode: c?.taxCode ?? "",
     notes: c?.notes ?? "",
     reason: "",
   };
@@ -96,6 +97,10 @@ function validate(key: Key, raw: string) {
       break;
     case "address":
       if (n > 1000) return "Địa chỉ không quá 1.000 ký tự.";
+      break;
+    case "taxCode":
+      if (/\p{Cc}/u.test(raw)) return "Mã số thuế chứa ký tự điều khiển.";
+      if (n > 50) return "Mã số thuế không quá 50 ký tự.";
       break;
     case "notes":
       if (n > 2000) return "Ghi chú không quá 2.000 ký tự.";

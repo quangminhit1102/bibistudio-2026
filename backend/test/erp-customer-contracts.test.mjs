@@ -3,6 +3,14 @@ import test from "node:test";
 import { parseIntent } from "../dist/erp/customers/contracts.js";
 import { ApiError } from "../dist/http/errors.js";
 
+test("tax code preserves zeros and distinguishes clear from omission", () => {
+  assert.equal(parseIntent(create({ taxCode: " 001-02 " })).changes.taxCode, "001-02");
+  for (const taxCode of [" ", null])
+    assert.equal(parseIntent(update({ taxCode })).changes.taxCode, null);
+  assert.equal(Object.hasOwn(parseIntent(update({ name: "An" })).changes, "taxCode"), false);
+  for (const taxCode of ["a".repeat(51), "0\n1", "\t123", 123]) invalid(update({ taxCode }));
+});
+
 const required = { name: "An", kind: "individual", vat: false };
 const create = (changes) => ({ action: "create", changes: { ...required, ...changes } });
 const existing = {

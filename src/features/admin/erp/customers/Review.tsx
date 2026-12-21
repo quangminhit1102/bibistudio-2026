@@ -188,7 +188,7 @@ export function CompareEdits({
             <dl>
               <div>
                 <dt>Bản mới</dt>
-                <dd>{show(k, latest[k])}</dd>
+                <dd>{show(k, latest[k] ?? null)}</dd>
               </div>
               <div>
                 <dt>Đang sửa</dt>

@@ -51,6 +51,7 @@ export const states = {
 export type Detail = Omit<Summary, "vat"> & {
   kind: "individual" | "company" | "bookstore";
   vat: boolean;
+  taxCode?: string | null;
   notes: string | null;
   extra: Record<string, string | number | boolean | null> | null;
   updatedAt: string;
@@ -91,6 +92,7 @@ type Version = {
       | "email"
       | "representative"
       | "address"
+      | "taxCode"
       | "notes"
       | "vat"
       | "state";
@@ -102,7 +104,7 @@ export type Page = { items: (Price | Order | Version)[]; nextCursor: string | nu
 
 export type Editable = Pick<
   Detail,
-  "name" | "kind" | "vat" | "phone" | "email" | "address" | "representative" | "notes"
+  "name" | "kind" | "vat" | "phone" | "email" | "address" | "representative" | "taxCode" | "notes"
 >;
 export type Intent = { keepSeparate?: boolean } & (
   | {
@@ -142,6 +144,7 @@ export const labels = {
   phone: "Điện thoại",
   email: "Email",
   address: "Địa chỉ",
+  taxCode: "Mã số thuế",
   notes: "Ghi chú",
   reason: "Lý do thay đổi",
   state: "Trạng thái",
@@ -154,6 +157,7 @@ export const fields = [
   "phone",
   "email",
   "address",
+  "taxCode",
   "notes",
 ] as const;
 

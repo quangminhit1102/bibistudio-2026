@@ -42,6 +42,41 @@ async function command(client, intent) {
   return { intent, token, key: randomUUID() };
 }
 
+test("tax code changes preserve private extras", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin, user } = await f.http();
+  const intent = { ...create, changes: { ...create.changes, taxCode: "001-02" } };
+  const first = await admin(base, { body: await command(admin, intent), status: 201 });
+  const path = base + "/" + first.id;
+  await f.pool.query(
+    "UPDATE customers SET extra=JSON_SET(extra,'$.other','private-key') WHERE id=?",
+    [first.id],
+  );
+  const detail = await admin(path);
+  assert.equal(detail.taxCode, "001-02");
+  assert.equal(detail.extra, null);
+  const body = await command(admin, change(first, "update", { taxCode: "003" }));
+  await user(path, { method: "PATCH", body, status: 403 });
+  const next = await admin(path, { method: "PATCH", body });
+  assert.equal((await admin(path)).taxCode, "003");
+  const history = await admin(path + "/history");
+  assert.deepEqual(history.items[0].changes, [
+    { field: "taxCode", before: "001-02", after: "003" },
+  ]);
+  assert.ok(!JSON.stringify(history).includes("private-key"));
+  await admin(path, {
+    method: "PATCH",
+    body: await command(admin, change(next, "update", { taxCode: null })),
+  });
+  assert.equal((await admin(path)).taxCode, null);
+  assert.equal(
+    await f.scalar("SELECT JSON_UNQUOTE(JSON_EXTRACT(extra,'$.other')) FROM customers WHERE id=?", [
+      first.id,
+    ]),
+    "private-key",
+  );
+});
+
 test("availability distinguishes interrupted schema probes from definitive denials", async (t) => {
   const f = await createErpFixture(t);
   const { admin, user } = await f.http();
@@ -160,6 +195,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
     kind,
     vat: false,
     notes: null,
+    taxCode: null,
     extra: null,
     updatedAt: detail.updatedAt,
     lockedFields: ["code", "source"],

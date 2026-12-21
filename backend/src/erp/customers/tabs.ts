@@ -9,7 +9,7 @@ import {
   sealCustomerCursor,
   staleRead,
 } from "../read/context";
-import { invalidFilter, visibleCustomer } from "./read";
+import { invalidFilter, readSnapshot, visibleCustomer } from "./read";
 import type { Action } from "./contracts";
 
 export const tabGrants = {
@@ -38,6 +38,13 @@ function orderRange({ from, to }: z.output<typeof orders>, now: Date) {
 
 function snapshot(value: unknown) {
   const row = typeof value === "string" ? JSON.parse(value) : value;
+  // MariaDB stores nested JSON as text in historical snapshots.
+  let taxCode: unknown;
+  try {
+    taxCode = readSnapshot(row?.extra)?.taxCode;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
   const text = (key: string) => (typeof row?.[key] === "string" ? (row[key] as string) : null);
   return {
     code: text("code"),
@@ -48,6 +55,7 @@ function snapshot(value: unknown) {
     representative: text("representative"),
     address: text("address"),
     notes: text("notes"),
+    taxCode: typeof taxCode === "string" ? taxCode : null,
     vat: row?.vat_enabled == null ? null : Boolean(Number(row.vat_enabled)),
     state: row?.deleted_at
       ? "deleted"

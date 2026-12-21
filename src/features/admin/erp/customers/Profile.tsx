@@ -40,6 +40,7 @@ const fields = {
   phone: "Điện thoại",
   email: "Email",
   address: "Địa chỉ",
+  taxCode: "Mã số thuế",
   notes: "Ghi chú",
   code: "Mã",
   vat: "VAT",
@@ -107,6 +108,7 @@ function Information({ customer: c }: { customer: Detail }) {
             {row("phone")}
             {row("email")}
             {row("address")}
+            {row("taxCode")}
             {row("notes")}
             {customers.extraFields.map((f) => (
               <div key={f.key}>

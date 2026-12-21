@@ -59,8 +59,8 @@ async function persist(
     const fields = intent.changes;
     try {
       await c.execute(
-        `INSERT INTO customers(id,code,code_provenance,name,kind,vat_enabled,vat_rate,phone,email,address,representative,notes,active,revision,created_at,updated_at)
-         VALUES(?,?,'erp_native',?,?,?,?,?,?,?,?,?,1,1,NOW(3),NOW(3))`,
+        `INSERT INTO customers(id,code,code_provenance,name,kind,vat_enabled,vat_rate,phone,email,address,representative,notes,extra,active,revision,created_at,updated_at)
+         VALUES(?,?,'erp_native',?,?,?,?,?,?,?,?,?,?,1,1,NOW(3),NOW(3))`,
         [
           id,
           code ?? "ERP-" + id,
@@ -73,6 +73,7 @@ async function persist(
           fields.address ?? null,
           fields.representative ?? null,
           fields.notes ?? null,
+          fields.taxCode ? JSON.stringify({ taxCode: fields.taxCode }) : null,
         ],
       );
     } catch (error) {
@@ -99,6 +100,14 @@ async function persist(
       if (value !== undefined) {
         assignments.push(field + "=?");
         values.push(value);
+      }
+    }
+    if (fields.taxCode !== undefined) {
+      if (fields.taxCode === null) {
+        assignments.push("extra=JSON_REMOVE(extra,'$.taxCode')");
+      } else {
+        assignments.push("extra=JSON_SET(COALESCE(extra,JSON_OBJECT()),'$.taxCode',?)");
+        values.push(fields.taxCode);
       }
     }
     if (fields.vat !== undefined) {

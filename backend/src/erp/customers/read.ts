@@ -99,12 +99,15 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
   };
 }
 
-type ProfileRow = Summary & Pick<Detail, "kind" | "notes" | "updatedAt">;
+export const taxCodeColumn = `CASE WHEN JSON_TYPE(JSON_EXTRACT(extra, '$.taxCode')) = 'STRING'
+  THEN JSON_UNQUOTE(JSON_EXTRACT(extra, '$.taxCode')) END AS taxCode`;
+
+type ProfileRow = Summary & Pick<Detail, "kind" | "notes" | "taxCode" | "updatedAt">;
 export async function visibleCustomer(c: PoolConnection, id: BusinessId) {
   const where = scope(c);
   if (!validId(id)) throw invalidFilter("id");
   const [[row]] = await c.execute<(RowDataPacket & ProfileRow)[]>(
-    `SELECT ${columns},kind,notes,updated_at updatedAt FROM customers WHERE id=? AND ${where}`,
+    `SELECT ${columns},kind,notes,${taxCodeColumn},updated_at updatedAt FROM customers WHERE id=? AND ${where}`,
     [id],
   );
   if (!row) throw new ApiError(404, "CUSTOMER_NOT_FOUND", "Không tìm thấy khách hàng.");
@@ -188,7 +191,7 @@ export async function customerDetail(c: PoolConnection, id: BusinessId): Promise
   if (row.source === "erp_native" && row.state === "inactive") actions.push("delete");
   const lockedFields = ["code", "source"];
   if (row.source === "excel_import") {
-    lockedFields.push("name", "kind", "address", "vat");
+    lockedFields.push("name", "kind", "address", "vat", "taxCode");
     const original = await excelOrigin(c, row);
     for (const field of contactFields) if (original?.[field] !== null) lockedFields.push(field);
   }

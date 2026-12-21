@@ -120,6 +120,7 @@ test("tab access prevents network calls and counts", async () => {
   expect(screen.getAllByRole("tab")).toHaveLength(1);
   expect(screen.queryByRole("tab", { name: "Giá riêng" })).toBeNull();
   expect(request.mock.calls.map(([url]) => url)).toEqual([base]);
+  expect(screen.getByText("Mã số thuế").nextElementSibling).toHaveTextContent("-");
   expect(screen.getAllByText("-").length).toBeGreaterThan(0);
   expect(screen.getByText(/chưa xác minh/i)).toBeVisible();
   expect(screen.getByText("012345")).toBeVisible();

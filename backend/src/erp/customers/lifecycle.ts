@@ -2,6 +2,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import type { BusinessId } from "../contracts";
 import type { Fields, Intent, Source, State } from "./contracts";
+import { taxCodeColumn } from "./read";
 import { verifyCustomerSource } from "./source";
 import { erpCustomerScope } from "./scope";
 
@@ -67,13 +68,25 @@ export async function loadProfile(
   includeDeleted: boolean,
   intent: Exclude<Intent, { action: "create" }>,
 ) {
-  const [[row]] = await c.execute<(RowDataPacket & Profile)[]>(
-    `SELECT ${identity},kind,vat_enabled vat,address,notes,representative,revision,code_provenance source
+  const [[row]] = await c.execute<(RowDataPacket & Profile & { extraType: string | null })[]>(
+    `SELECT ${identity},kind,vat_enabled vat,address,notes,representative,${taxCodeColumn},JSON_TYPE(extra) extraType,revision,code_provenance source
      FROM customers WHERE id=? AND ${erpCustomerScope("customers", includeDeleted)}`,
     [intent.id],
   );
   if (!row) throw new ApiError(404, "CUSTOMER_NOT_FOUND", "Không tìm thấy khách hàng.");
-  return { ...row, vat: Boolean(row.vat) };
+  const { extraType, ...profile } = row;
+  if (
+    intent.action === "update" &&
+    intent.changes.taxCode !== undefined &&
+    extraType !== null &&
+    extraType !== "OBJECT"
+  )
+    throw new ApiError(
+      409,
+      "CUSTOMER_EXTRA_INVALID",
+      "Không thể cập nhật mã số thuế với dữ liệu mở rộng hiện tại.",
+    );
+  return { ...profile, vat: Boolean(row.vat) };
 }
 
 export async function checkLifecycle(

@@ -38,6 +38,11 @@ const fields = z.strictObject({
   ),
   address: optionalText(1000, "Địa chỉ không quá 1.000 ký tự."),
   representative: optionalText(255, "Tên người đại diện không quá 255 ký tự."),
+  taxCode: z
+    .string()
+    .refine((value) => !/\p{Cc}/u.test(value), "Mã số thuế chứa ký tự điều khiển.")
+    .nullable()
+    .pipe(optionalText(50, "Mã số thuế không quá 50 ký tự.")),
   notes: optionalText(2000, "Ghi chú không quá 2.000 ký tự."),
   // No site fields are server-approved yet. Never replace stored extras with an empty patch.
   extra: z.strictObject({}),
@@ -79,6 +84,7 @@ const create = z
         email: true,
         address: true,
         representative: true,
+        taxCode: true,
         notes: true,
         extra: true,
       })

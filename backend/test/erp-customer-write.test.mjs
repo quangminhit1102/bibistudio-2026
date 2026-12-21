@@ -53,6 +53,19 @@ async function setup(t) {
   return { ...f, send, command, revision };
 }
 
+test("tax code refuses unsafe extra data and stale revisions", async (t) => {
+  const f = await setup(t);
+  const { id } = await f.send("", await f.command(create), 201);
+  const body = await f.command(update(id, { taxCode: "001" }));
+  await f.pool.query("UPDATE customers SET extra=JSON_ARRAY(1) WHERE id=?", [id]);
+  await f.send("/" + id, body, 409);
+  assert.equal(await f.scalar("SELECT revision FROM customers WHERE id=?", [id]), "1");
+  await f.pool.query("UPDATE customers SET extra=JSON_QUOTE('legacy') WHERE id=?", [id]);
+  await f.send("/" + id, body, 409);
+  await f.pool.query("UPDATE customers SET extra=NULL,revision=2 WHERE id=?", [id]);
+  await f.send("/" + id, body, 409);
+});
+
 test("two concurrent creates and a late replay commit once", async (t) => {
   const f = await setup(t);
   const cmd = await f.command(create);
