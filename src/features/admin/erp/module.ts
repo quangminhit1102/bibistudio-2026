@@ -1,14 +1,5 @@
 import type { AdminModule } from "../modules";
-import {
-  Users,
-  Package,
-  Table2,
-  ReceiptText,
-  PackagePlus,
-  Warehouse,
-  ChartNoAxesCombined,
-  FileSpreadsheet,
-} from "lucide-react";
+import { Users, Package, Table2, ReceiptText, Warehouse, ChartNoAxesCombined } from "lucide-react";
 
 export const erpActions = [
   "view",
@@ -81,17 +72,10 @@ export const erpModule: AdminModule = {
     },
     {
       group: "erp",
-      label: "Phiếu bán",
+      label: "Phiếu mua hàng",
       path: "/admin/erp/sales-orders",
       resource: "erp_sales",
       icon: ReceiptText,
-    },
-    {
-      group: "erp",
-      label: "Nhập kho",
-      path: "/admin/erp/receipts",
-      resource: "stock",
-      icon: PackagePlus,
     },
     {
       group: "erp",
@@ -102,18 +86,10 @@ export const erpModule: AdminModule = {
     },
     {
       group: "erp",
-      label: "Báo cáo",
+      label: "Báo cáo kinh doanh",
       path: "/admin/erp/reports",
       resource: "reports",
       icon: ChartNoAxesCombined,
-    },
-    {
-      group: "erp",
-      label: "Đối soát Excel",
-      path: "/admin/erp/reconciliation",
-      resource: "imports",
-      icon: FileSpreadsheet,
-      permissionCodes: ["imports.reconcile"],
     },
   ],
 };

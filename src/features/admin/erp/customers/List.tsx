@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -215,7 +216,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
         actions={
           create && (
             <Link className="a-btn a-btn-primary a-btn-md" to="/admin/erp/customers/new">
-              Thêm khách hàng
+              <Plus size={16} aria-hidden /> Thêm khách hàng
             </Link>
           )
         }

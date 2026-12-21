@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "../../shared/ui/primitives";
@@ -404,7 +405,7 @@ export function Editor({
             onClick={() => quote()}
             disabled={!selected || lines.length >= 1000}
           >
-            Thêm dòng
+            <Plus size={16} aria-hidden /> Thêm dòng
           </Button>
           {selected && (
             <Button

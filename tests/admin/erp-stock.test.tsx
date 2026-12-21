@@ -75,7 +75,7 @@ test("stock-only menu, decimal thresholds and read-only", async () => {
     workspaceNavigation(session, "/admin/erp/stock").groups.flatMap((g) =>
       g.items.map((i) => i.path),
     ),
-  ).toEqual(["/admin/erp/receipts", "/admin/erp/stock"]);
+  ).toEqual(["/admin/erp/stock"]);
   expect(canAccessAdminPath(session, "/admin/erp/stock", undefined, false)).toBe(false);
   request.mockResolvedValue({ rows: [sku] });
   mount(Stock);

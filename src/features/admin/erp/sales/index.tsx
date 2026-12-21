@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -416,7 +417,7 @@ function SalesWorkspace() {
       ? { create: "Lập phiếu bán", edit: "Chỉnh sửa phiếu", clone: "Nhân bản phiếu" }[mode]
       : order
         ? order.code
-        : "Phiếu bán";
+        : "Phiếu mua hàng";
   const printButton = can("print") && (
     <Button variant="outline" onClick={print}>
       {printFailed ? "Thử in lại" : review ? "In nháp" : "In A4"}
@@ -437,7 +438,7 @@ function SalesWorkspace() {
               edit({ mode: "create" });
             }}
           >
-            Lập phiếu
+            <Plus size={16} aria-hidden /> Lập phiếu
           </Button>
         )}
         {pin && !mode && !review && (

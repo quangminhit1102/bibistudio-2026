@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AdminHttpError } from "@/lib/admin-http";
@@ -227,7 +228,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               })
             }
           >
-            Lập phiếu nhập
+            <Plus size={16} aria-hidden /> Lập phiếu nhập
           </Button>
         ) : null}
       </div>
@@ -376,15 +377,28 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               <Ledger sku={ledger} open={go} />
             ) : (
               <>
-                {!receipts && (
-                  <div className="erp-tools">
+                <nav className="erp-tools" aria-label="Quản lý kho">
+                  {receipts ? (
+                    <a className="a-btn a-btn-outline a-btn-md" href="/admin/erp/stock">
+                      Tồn hiện tại
+                    </a>
+                  ) : (
                     <Button
                       aria-pressed={!adjustments}
                       variant={!adjustments ? "primary" : "outline"}
                       onClick={() => showAdjustments(false)}
                     >
-                      Theo SKU
+                      Tồn hiện tại
                     </Button>
+                  )}
+                  <a
+                    className={"a-btn a-btn-md " + (receipts ? "a-btn-primary" : "a-btn-outline")}
+                    href="/admin/erp/receipts"
+                    aria-current={receipts ? "page" : undefined}
+                  >
+                    Phiếu nhập
+                  </a>
+                  {!receipts && (
                     <Button
                       aria-pressed={adjustments}
                       variant={adjustments ? "primary" : "outline"}
@@ -392,8 +406,8 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                     >
                       Phiếu điều chỉnh
                     </Button>
-                  </div>
-                )}
+                  )}
+                </nav>
                 {receipts || adjustments ? (
                   <Documents
                     kind={receipts ? "receipt" : "adjustment"}

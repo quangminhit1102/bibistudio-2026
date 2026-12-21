@@ -85,10 +85,8 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
       { path: "/admin/erp/items" },
       { path: "/admin/erp/prices" },
       { path: "/admin/erp/sales-orders" },
-      { path: "/admin/erp/receipts" },
       { path: "/admin/erp/stock" },
       { path: "/admin/erp/reports" },
-      { path: "/admin/erp/reconciliation" },
     ],
   });
   for (const id of ["accounts", "audit", "settings", "content", "products", "sales", "customers"])
@@ -122,7 +120,6 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
     "../../src/routes/admin.erp.items.tsx",
     "../../src/routes/admin.erp.prices.tsx",
     "../../src/routes/admin.erp.receipts.tsx",
-    "../../src/routes/admin.erp.reconciliation.tsx",
     "../../src/routes/admin.erp.reports.tsx",
     "../../src/routes/admin.erp.sales-orders.tsx",
     "../../src/routes/admin.erp.stock.tsx",
@@ -190,15 +187,20 @@ test("sales-only navigation is available without pricing, customers or stock", (
   expect(canAccessAdminPath(seller, path, undefined, false)).toBe(false);
   expect(canAccessAdminPath(session(["sales_slip.view"]), path)).toBe(false);
 });
-test("reports-only and reconciliation-only grant separate destinations", () => {
+test("business workspace has six destinations and no reconciliation UI", () => {
+  expect(erpModule.items.map((i) => i.label)).toEqual([
+    "Khách hàng",
+    "Sản phẩm",
+    "Bảng giá",
+    "Phiếu mua hàng",
+    "Tồn kho",
+    "Báo cáo kinh doanh",
+  ]);
   if (!moduleEnabled("erp")) return;
-  for (const [code, path] of [
-    ["reports.view", "reports"],
-    ["imports.reconcile", "reconciliation"],
-  ]) {
-    const actor = session([code]);
-    expect(workspaceNavigation(actor, "/admin").home).toBe("/admin/erp/" + path);
-    expect(canAccessAdminPath(actor, "/admin/erp/" + path)).toBe(true);
-    expect(canAccessAdminPath(actor, "/admin/erp/" + path, undefined, false)).toBe(false);
-  }
+  const actor = session(["reports.view", "imports.reconcile", "stock.view"]);
+  expect(canAccessAdminPath(actor, "/admin/erp/reconciliation")).toBe(false);
+  expect(canAccessAdminPath(actor, "/admin/erp/reports")).toBe(true);
+  expect(canAccessAdminPath(actor, "/admin/erp/receipts")).toBe(true);
+  expect(canAccessAdminPath(session(["reports.view"]), "/admin/erp/receipts")).toBe(false);
+  expect(workspaceNavigation(session(["imports.reconcile"]), "/admin").links).toEqual([]);
 });

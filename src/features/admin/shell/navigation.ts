@@ -98,9 +98,10 @@ export function canAccessAdminPath(
       return can(session, "erp_customers", "update");
     const profile =
       path.startsWith(customers + "/") && isCustomerId(path.slice(customers.length + 1));
+    const destination = path === "/admin/erp/receipts" ? "/admin/erp/stock" : path;
     const item = navigation
       .find((g) => g.id === "erp")
-      ?.items.find((i) => i.path === (profile ? customers : path));
+      ?.items.find((i) => i.path === (profile ? customers : destination));
     return !!item && navigationItemAllowed(session, item, role);
   }
   const items = navigation.flatMap((group) => group.items);
