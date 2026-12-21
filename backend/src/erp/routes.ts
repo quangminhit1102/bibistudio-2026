@@ -10,6 +10,7 @@ import { customerDetail } from "./customers/read";
 import { parseIntent } from "./customers/contracts";
 import { previewCustomer } from "./customers/preview";
 import { saveCustomer } from "./customers/write";
+import { saveItem } from "./items/write";
 import { customerTab, tabGrants, type Tab } from "./customers/tabs";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, withErpRead } from "./read/context";
@@ -81,6 +82,16 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       },
     );
   }
+  r.post(
+    "/erp/items",
+    authenticate(auth),
+    requirePermission("sales_items.view"),
+    requireBrowserOrigin(config),
+    async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      res.json(await saveItem(ctx, req.auth!, req.body));
+    },
+  );
   r.post(
     "/erp/customers/preview",
     authenticate(auth),

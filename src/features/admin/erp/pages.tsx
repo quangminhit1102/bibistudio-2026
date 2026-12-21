@@ -46,7 +46,7 @@ type Result = {
 };
 type Edit = { item: Item; customer?: Customer; cell?: Cell };
 const titles = { items: "Sản phẩm", prices: "Bảng giá" };
-export const Items = () => <Workspace page="items" />;
+export { Items } from "./items/Items";
 export function Prices() {
   const { session, http } = useAdmin();
   const cache = useQueryClient();

@@ -958,12 +958,14 @@ async function importedPrice(
        AND o.target_identity=s.public_id AND o.actor_id=v.actor_id AND o.reason=v.reason
        AND o.from_revision=v.generation-1 AND o.to_revision=v.generation AND o.state=1
      WHERE v.customer_id=? AND v.sales_item_id=? ORDER BY v.generation`
-      : `SELECT v.revision,JSON_UNQUOTE(JSON_EXTRACT(v.before_snapshot,'$.defaultPrice')) oldPrice,
+      : `SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.defaultRevision')),v.revision) revision,
+       JSON_UNQUOTE(JSON_EXTRACT(v.before_snapshot,'$.defaultPrice')) oldPrice,
        JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.defaultPrice')) newPrice,o.public_id operation
      FROM erp_master_versions v LEFT JOIN erp_operations o ON o.target_identity=v.entity_identity
        AND o.action='pricing.default' AND o.actor_id=v.actor_id AND o.reason=v.reason
-       AND o.from_revision=v.revision-1 AND o.to_revision=v.revision AND o.state=1
-     WHERE v.sales_item_id=? ORDER BY v.revision`,
+       AND o.from_revision=JSON_UNQUOTE(JSON_EXTRACT(v.before_snapshot,'$.defaultRevision'))
+       AND o.to_revision=JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.defaultRevision')) AND o.state=1
+     WHERE v.sales_item_id=? AND JSON_EXTRACT(v.after_snapshot,'$.defaultPrice') IS NOT NULL ORDER BY v.revision`,
     custom ? [row.customer_id, row.sales_item_id] : [row.sales_item_id],
   );
   const units = (value: string | null) =>
@@ -1213,6 +1215,17 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
         `SELECT COUNT(DISTINCT o.data_revision) n FROM erp_operations o
          WHERE o.data_revision>? AND o.data_revision<=? AND o.state=1 AND (
            o.action IN ('pricing.customer','pricing.default','customers.update','customers.deactivate','customers.activate')
+           OR (o.action IN ('sales_items.create','sales_items.update','sales_items.activate','sales_items.deactivate','sales_items.delete')
+             AND o.to_revision=o.from_revision+1 AND EXISTS (
+               SELECT 1 FROM erp_master_versions h
+               JOIN sales_items s ON s.id=h.sales_item_id AND s.public_id=h.entity_identity
+               JOIN audit_logs a ON a.actor_id=h.actor_id AND a.target_type='erp' AND a.target_id=s.public_id
+               WHERE a.action=CONCAT('erp.',o.action)
+                 AND JSON_UNQUOTE(JSON_EXTRACT(a.metadata,'$.operationId'))=o.public_id
+                 AND h.entity_type=1 AND h.revision=o.to_revision
+                 AND h.actor_id=o.actor_identity AND h.entity_identity=o.target_identity
+                 AND JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.public_id'))=s.public_id
+             ))
            OR (o.action IN ('customers.create','customers.delete','customers.restore')
              AND o.to_revision=o.from_revision+1 AND EXISTS (
                SELECT 1 FROM erp_master_versions h

@@ -15,6 +15,7 @@ import { stageWorkbook } from "../dist/erp/import/staging.js";
 import { reconcileBatch, verifyReconcileReceipt } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
 import { changePrice } from "../dist/erp/workspace.js";
+import { saveItem } from "../dist/erp/items/write.js";
 import { source } from "./helpers/erp-import-source.mjs";
 test("whole-workbook reimport only publishes additions and blocks edits or missing rows", async (t) => {
   const f = await createErpFixture(t);
@@ -172,6 +173,17 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   const [pair] = await f.rows(
     "SELECT s.public_id itemId,p.customer_id customerId FROM customer_prices p JOIN sales_items s ON s.id=p.sales_item_id WHERE s.active=1",
   );
+  const [sku] = await f.rows("SELECT name,unit,barcode FROM sales_items WHERE public_id=?", [
+    pair.itemId,
+  ]);
+  await saveItem(f, f.actor, {
+    action: "update",
+    id: pair.itemId,
+    expectedRevision: 1,
+    key: randomUUID(),
+    code: "NEW-CODE",
+    ...sku,
+  });
   for (const customerId of [pair.customerId, null]) {
     await changePrice(f, f.actor, {
       key: randomUUID(),
