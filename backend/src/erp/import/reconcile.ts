@@ -1,3 +1,4 @@
+import { manualJoin } from "../pricing";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
@@ -954,7 +955,7 @@ async function importedPrice(
     custom
       ? `SELECT v.generation revision,v.before_price oldPrice,v.after_price newPrice,o.public_id operation
      FROM customer_price_versions v JOIN sales_items s ON s.id=v.sales_item_id
-     LEFT JOIN erp_operations o ON o.id=v.operation_id AND o.action='pricing.customer'
+     LEFT JOIN erp_operations o ON o.id=v.operation_id AND (o.action='pricing.customer' OR (o.action='pricing.manual' AND v.after_price IS NULL))
        AND o.target_identity=s.public_id AND o.actor_id=v.actor_id AND o.reason=v.reason
        AND o.from_revision=v.generation-1 AND o.to_revision=v.generation AND o.state=1
      WHERE v.customer_id=? AND v.sales_item_id=? ORDER BY v.generation`
@@ -1030,10 +1031,10 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
     for (const saved of checked.retainedPrices ?? []) retainedPrices.push(saved);
     const [cells] = await c.execute<RowDataPacket[]>(
       `SELECT r.business_identity business_id,pc.customer_id,CAST(pc.sales_item_id AS CHAR) sales_item_id,
-        pc.generation price_revision,p.price FROM import_rows r
+        pc.generation price_revision,p.price,manual.id manualId FROM import_rows r
        JOIN sales_items s ON s.public_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.salesItemId')))
        JOIN price_cells pc ON pc.sales_item_id=s.id AND pc.customer_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.customerId')))
-       LEFT JOIN customer_prices p ON p.sales_item_id=s.id AND p.customer_id=pc.customer_id
+       ${manualJoin} LEFT JOIN customer_prices p ON p.sales_item_id=s.id AND p.customer_id=pc.customer_id
        WHERE r.batch_id=? AND r.kind=2 ORDER BY r.id`,
       [l.batch.id],
     );
@@ -1052,12 +1053,12 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       await importedPrice(c, cell, true, pending, proof, saved);
       retainedPrices.push(saved);
       const excel = priceText(incoming.price);
-      if (excel !== saved.price) {
+      if (cell.manualId || excel !== saved.price) {
         (computed.result.priceDifferences ??= []).push({
           row: incoming.source.row,
           column: incoming.source.column,
           excel,
-          erp: saved.price,
+          erp: cell.manualId ? "X" : saved.price,
         });
       }
     }
@@ -1214,7 +1215,7 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       const [changes] = await c.execute<RowDataPacket[]>(
         `SELECT COUNT(DISTINCT o.data_revision) n FROM erp_operations o
          WHERE o.data_revision>? AND o.data_revision<=? AND o.state=1 AND (
-           o.action IN ('pricing.customer','pricing.default','customers.update','customers.deactivate','customers.activate')
+           o.action IN ('pricing.customer','pricing.manual','pricing.default','customers.update','customers.deactivate','customers.activate')
            OR (o.action IN ('sales_items.create','sales_items.update','sales_items.activate','sales_items.deactivate','sales_items.delete')
              AND o.to_revision=o.from_revision+1 AND EXISTS (
                SELECT 1 FROM erp_master_versions h

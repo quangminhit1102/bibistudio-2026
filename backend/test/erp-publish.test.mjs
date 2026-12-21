@@ -16,6 +16,7 @@ import { reconcileBatch, verifyReconcileReceipt } from "../dist/erp/import/recon
 import { publishBatch } from "../dist/erp/import/publish.js";
 import { changePrice } from "../dist/erp/workspace.js";
 import { saveItem } from "../dist/erp/items/write.js";
+import { resolvePrices } from "../dist/erp/pricing.js";
 import { source } from "./helpers/erp-import-source.mjs";
 test("whole-workbook reimport only publishes additions and blocks edits or missing rows", async (t) => {
   const f = await createErpFixture(t);
@@ -390,15 +391,24 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   const report = await preview();
   assert.equal(report.ok, true, JSON.stringify(report.pending));
   assert.deepEqual(report.priceDifferences, [{ row: 2, column: 8, excel: "99", erp: "77" }]);
-  await edit(1, "78");
+  await edit(1, "X");
+  assert.deepEqual((await preview()).priceDifferences, [
+    { row: 2, column: 8, excel: "99", erp: "X" },
+  ]);
   assert.notEqual((await preview()).receiptHash, report.receiptHash);
   await publish(next);
+  const skuId = await f.scalar("SELECT id FROM sales_items WHERE public_id=?", [pair.itemId]);
+  assert.equal((await resolvePrices(f.pool, customerId, [String(skuId)]))[0].source, "manual");
+  assert.equal((await preview()).ok, true);
+  await edit(2, "78");
   assert.equal(
     await f.scalar("SELECT price FROM customer_prices WHERE customer_id=?", [customerId]),
     "78.0000",
   );
   assert.equal((await preview()).ok, true);
-  await edit(2, "0");
+  await edit(3, "X");
+  assert.equal((await preview()).ok, true);
+  await edit(4, "0");
   assert.equal((await preview()).ok, true);
   await f.pool.execute(
     "UPDATE customer_price_versions SET reason='incorrect' WHERE generation=1 AND customer_id=?",

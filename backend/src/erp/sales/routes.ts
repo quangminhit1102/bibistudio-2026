@@ -69,7 +69,10 @@ export function salesRoutes(
         return {
           rows: prices.map((q) => ({
             ...q,
-            token: sign({ secret: config.jwtSecret, actor: principal.id }, q),
+            token:
+              q.source === "manual"
+                ? undefined
+                : sign({ secret: config.jwtSecret, actor: principal.id }, q),
           })),
         };
       }),

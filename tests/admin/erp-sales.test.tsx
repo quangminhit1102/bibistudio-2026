@@ -67,6 +67,39 @@ function open(client = new QueryClient()) {
     </QueryClientProvider>,
   );
 }
+test.each([true, false])(
+  "X requires manual price permission (%s) and never substitutes a default",
+  async (allowed) => {
+    grants.push("sales.create");
+    if (allowed) grants.push("sales.price_override");
+    request.mockImplementation(async (path) => {
+      if (path.startsWith(root + "/customers"))
+        return { rows: [{ name: "Khách A", id: "a", revision: 1, vat: 1 }] };
+      if (path.startsWith(root + "/items"))
+        return { rows: [{ id: "sku", name: "Bút", barcode: "BT28", unit: "Cây" }] };
+      if (path === root + "/quotes")
+        return { rows: [{ itemId: "sku", customerId: "a", source: "manual", price: null }] };
+      return { rows: [] };
+    });
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByText("Lập phiếu"));
+    await user.click(screen.getByLabelText("Tìm khách hàng"));
+    await user.click(await screen.findByRole("button", { name: /Khách A/ }));
+    await user.click(screen.getByLabelText("Tìm sản phẩm"));
+    await user.click(await screen.findByRole("button", { name: /Bút/ }));
+    await user.click(screen.getByText("Thêm dòng"));
+    if (!allowed) {
+      expect(await screen.findByRole("alert")).toHaveTextContent(/quyền nhập giá tay/);
+      return;
+    }
+    const field = await screen.findByLabelText(/Đơn giá dòng 1/);
+    expect(field).toHaveValue("");
+    await user.type(field, "7,1234");
+    expect(field).toHaveValue("7.1234");
+  },
+);
+
 test("read only and no ERP 401 replay", async () => {
   request.mockRejectedValue(new AdminHttpError(401, "UNAUTHENTICATED", "Đăng nhập lại"));
   open();

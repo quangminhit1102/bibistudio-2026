@@ -70,7 +70,8 @@ export async function quotes(
   products.forEach(active);
   const requested = products;
   products = [...new Map(products.map((p) => [p.id, p])).values()];
-  const result: Quote[] = [];
+  const result: (Quote | (Omit<Quote, "price" | "source"> & { source: "manual"; price: null }))[] =
+    [];
   for (let i = 0; i < products.length; i += 100) {
     const part = products.slice(i, i + 100);
     const prices = await resolvePrices(

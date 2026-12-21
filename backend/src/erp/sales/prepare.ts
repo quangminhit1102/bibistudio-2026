@@ -1,3 +1,4 @@
+import { manualJoin } from "../pricing";
 import { totals } from "./words";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -224,6 +225,30 @@ export async function prepare(
   )
     await grant("sales.vat_toggle");
   if (inputs?.some(({ l }) => "price" in l)) await grant("sales.price_override");
+  // Recheck the destination pair even for retained quotes, clones and changed customers.
+  if (customerId && (action === "confirm" || (inputs && !same))) {
+    const linesToCheck =
+      inputs?.map(({ l, source }) => ({
+        itemId: l.itemId,
+        manual: "price" in l || Number(source?.price_source) === 3,
+      })) ?? previous.map((l) => ({ itemId: l.itemId, manual: Number(l.price_source) === 3 }));
+    const ids = uniq(linesToCheck.map((l) => l.itemId));
+    if (ids.length) {
+      const [required] = await c.execute<RowDataPacket[]>(
+        `SELECT s.public_id itemId,s.name FROM price_cells pc JOIN sales_items s ON s.id=pc.sales_item_id ${manualJoin}
+        WHERE pc.customer_id=? AND s.public_id IN (${marks(ids)}) AND manual.id IS NOT NULL`,
+        [customerId, ...ids],
+      );
+      if (required.length) {
+        const missingPrice = required.find((p) =>
+          linesToCheck.some((l) => l.itemId === p.itemId && !l.manual),
+        );
+        if (missingPrice)
+          throw new ApiError(409, "MANUAL_PRICE_REQUIRED", "Nhập giá tay: " + missingPrice.name);
+        await grant("sales.price_override");
+      }
+    }
+  }
   if (checked.length && !("keepPrices" in command && command.keepPrices)) {
     const changed: RecordData[] = [];
     for (const id of uniq(checked.map((q) => q.customerId))) {

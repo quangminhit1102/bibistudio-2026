@@ -1,0 +1,151 @@
+.price-page .price-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding: 12px;
+  border: 1px solid var(--a-border);
+  border-radius: 12px;
+  background: var(--a-surface);
+  box-shadow: 0 -3px 12px #00000009;
+}
+.price-page .price-actions strong {
+  margin-left: auto;
+}
+.price-page .erp-tools label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.price-page input[type="checkbox"] {
+  display: inline;
+  width: 18px;
+  min-width: 18px;
+}
+.price-columns {
+  position: relative;
+}
+.price-columns summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+}
+.price-columns > div {
+  position: absolute;
+  z-index: 4;
+  max-height: 42vh;
+  overflow: auto;
+  width: min(300px, 75vw);
+  padding: 10px;
+  background: var(--a-surface);
+  border: 1px solid var(--a-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #0002;
+}
+.price-page .erp-scroll td {
+  min-width: 145px;
+  padding: 4px 8px;
+}
+.price-page .erp-scroll td.price-dirty {
+  box-shadow: inset 0 0 0 2px #d97706;
+  background: var(--a-hover);
+}
+.price-page .erp-scroll td.price-manual,
+.price-conflict {
+  color: var(--a-red);
+}
+.price-page .erp-scroll .erp-fallback {
+  background: var(--a-hover);
+}
+.price-page .erp-scroll td button:focus {
+  outline: 2px solid var(--a-text);
+  outline-offset: -2px;
+}
+.price-page .erp-scroll td button {
+  scroll-margin: 100px 0 0 350px;
+}
+.price-page .erp-scroll th:first-child {
+  width: 190px;
+  min-width: 190px;
+  max-width: 190px;
+}
+.price-page .erp-scroll table {
+  table-layout: fixed;
+}
+.price-page .erp-scroll th:not(:first-child) {
+  width: 175px;
+}
+.price-page .erp-scroll .price-grid tr > :nth-child(2) {
+  left: 190px;
+  position: sticky;
+  background-color: var(--a-surface);
+  border-right: 1px solid var(--a-border);
+}
+.price-page .erp-scroll .price-grid thead tr > :nth-child(2) {
+  z-index: 2;
+}
+.price-page .erp-scroll .price-grid tr > :first-child {
+  z-index: 1;
+}
+.price-page .erp-scroll .price-grid thead tr > :first-child {
+  z-index: 3;
+}
+.price-page .erp-scroll td {
+  white-space: normal;
+}
+.price-page .erp-scroll td small {
+  font-size: 12px;
+}
+.price-page .erp-scroll td.price-manual button {
+  white-space: normal;
+}
+.price-page .erp-scroll th button {
+  text-align: left;
+}
+.price-page .erp-scroll .price-list th {
+  width: auto;
+}
+.erp-price-history .erp-price-log {
+  overflow: auto;
+  display: block;
+}
+.erp-price-history .erp-price-log article {
+  margin-top: 20px;
+}
+@media (max-width: 767px) {
+  .price-page .erp-scroll {
+    max-height: 60vh;
+  }
+  .price-page .erp-scroll table {
+    display: table;
+  }
+  .price-page .erp-scroll thead {
+    display: table-header-group;
+  }
+  .price-page .erp-scroll tbody {
+    display: table-row-group;
+  }
+  .price-page .erp-scroll tbody tr {
+    display: table-row;
+  }
+  .price-page .erp-scroll tr th:first-child {
+    position: sticky;
+    left: 0;
+    min-width: 115px;
+    max-width: 115px;
+    width: 115px;
+  }
+  .price-page .erp-scroll .price-grid tr > :nth-child(2) {
+    left: auto;
+  }
+  .price-page .erp-scroll td button {
+    scroll-margin-left: 120px;
+  }
+  .price-page .price-actions {
+    position: static;
+  }
+  .erp-price-history.a-modal-right {
+    width: 100vw;
+    max-width: 100vw;
+  }
+}

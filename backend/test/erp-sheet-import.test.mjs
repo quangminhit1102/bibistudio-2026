@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
@@ -186,4 +187,30 @@ test("sales import rechecks overrides on commit and replay; no Website lookups",
   await revoke();
   await attempt(403);
   await user(path("sales", "reconcile"), { body: { hash }, status: 403 });
+});
+
+test("sheet draft on X uses manual price even if equal to the default and preserves X", async (t) => {
+  const { f, admin, batch } = await setup(t);
+  await (await batch("customers", customer)).commit();
+  await (await batch("items", sku)).commit();
+  const customerId = await f.scalar("SELECT id FROM customers WHERE code='K1'");
+  const itemId = await f.scalar("SELECT public_id FROM sales_items WHERE code='S1'");
+  await admin("/api/erp/prices", {
+    body: {
+      key: randomUUID(),
+      reason: "Nhập tay",
+      itemId,
+      customerId,
+      price: "X",
+      defaultRevision: 1,
+      generation: 0,
+    },
+  });
+  await (await batch("sales", sale)).commit();
+  assert.equal(await f.scalar("SELECT price_source FROM sales_line_versions"), "3");
+  assert.equal(await f.scalar("SELECT status FROM sales_order_versions"), "0");
+  const { rows } = await admin("/api/erp/sales-orders/quotes", {
+    body: { customerId, itemIds: [itemId] },
+  });
+  assert.equal(rows[0].source, "manual");
 });

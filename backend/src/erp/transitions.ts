@@ -525,7 +525,8 @@ export async function applyTransition(
             usedSourceLines.add(sourceId);
           }
           const quote = quotes.get(input.salesItemId)!;
-          const quotedUnits = parseDecimal(quote.price, QUANTITY_PRICE);
+          const quotedUnits =
+            quote.price === null ? null : parseDecimal(quote.price, QUANTITY_PRICE);
           const switched =
             old && String(old.customer_id).toLowerCase() !== next.customerId!.toLowerCase();
           const useQuote = input.priceIntent === "use_quote";
@@ -551,7 +552,9 @@ export async function applyTransition(
               ? sourceLine
               : undefined;
           const matchesQuote = units === quotedUnits;
-          if (!stored && !matchesQuote) {
+          if (quote.source === "manual" && stored && Number(stored.price_source) !== 3)
+            throw new ApiError(409, "MANUAL_PRICE_REQUIRED", "Nhập giá tay cho sản phẩm này.");
+          if ((!stored || quote.source === "manual") && !matchesQuote) {
             if (!principal || !hasPermission(principal, "sales.price_override"))
               throw new ApiError(
                 403,

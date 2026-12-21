@@ -5,11 +5,17 @@ import { parseDecimal, parseNativePrice, formatDecimal, QUANTITY_PRICE } from ".
 
 export type ResolvedPrice = {
   salesItemId: InternalId;
-  price: Decimal;
-  source: "default" | "custom";
+
   defaultRevision: number;
   cellGeneration: number;
-};
+} & ({ price: Decimal; source: "default" | "custom" } | { price: null; source: "manual" });
+
+// X is the committed action of this exact generation, not a numeric price.
+// Version and operation survive result compaction and aggregate rebuilds.
+export const manualJoin = `
+ LEFT JOIN customer_price_versions pv ON pv.customer_id=pc.customer_id AND pv.sales_item_id=pc.sales_item_id AND pv.generation=pc.generation
+ LEFT JOIN erp_operations manual ON manual.id=pv.operation_id AND manual.action='pricing.manual' AND manual.state=1`;
+
 interface PriceRow extends RowDataPacket {
   salesItemId: string;
   defaultPrice: string | null;
@@ -65,9 +71,10 @@ export async function resolvePrices(
   const ids = [...new Set(skuIds)];
   if (ids.length === 0) return [];
   const [rows] = await c.execute<PriceRow[]>(
-    `SELECT CAST(s.id AS CHAR) salesItemId,s.default_price defaultPrice,CAST(s.default_revision AS CHAR) defaultRevision,p.price customPrice,CAST(COALESCE(pc.generation,0) AS CHAR) cellGeneration
+    `SELECT CAST(s.id AS CHAR) salesItemId,s.default_price defaultPrice,CAST(s.default_revision AS CHAR) defaultRevision,manual.id manualId,p.price customPrice,CAST(COALESCE(pc.generation,0) AS CHAR) cellGeneration
      FROM sales_items s JOIN customers c ON c.id=? AND c.active=1 AND c.deleted_at IS NULL
      LEFT JOIN price_cells pc ON pc.sales_item_id=s.id AND pc.customer_id=c.id
+     ${manualJoin}
      LEFT JOIN customer_prices p ON p.sales_item_id=s.id AND p.customer_id=c.id
      WHERE s.id IN (${ids.map(() => "?").join(",")}) AND s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL`,
     [customerId, ...ids],
@@ -87,8 +94,12 @@ export async function resolvePrices(
     const price = custom ? parseNativePrice(row.customPrice!) : defaultPrice;
     resolved.set(row.salesItemId, {
       salesItemId: row.salesItemId as InternalId,
-      price: formatDecimal(price, QUANTITY_PRICE.scale),
-      source: custom ? "custom" : "default",
+      ...(row.manualId
+        ? { price: null, source: "manual" as const }
+        : {
+            price: formatDecimal(price, QUANTITY_PRICE.scale),
+            source: custom ? ("custom" as const) : ("default" as const),
+          }),
       defaultRevision: revision(row.defaultRevision, 1),
       cellGeneration: revision(row.cellGeneration, 0),
     });

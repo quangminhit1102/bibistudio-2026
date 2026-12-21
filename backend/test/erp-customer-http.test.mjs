@@ -147,6 +147,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
   const { kind, ...row } = summary;
   assert.deepEqual(await admin(base + "?q=00123"), {
     customers: [row],
+    total: 1,
     moreCustomers: false,
     items: [],
     moreItems: false,
