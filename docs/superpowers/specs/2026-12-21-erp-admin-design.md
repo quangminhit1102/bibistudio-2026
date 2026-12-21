@@ -23,7 +23,7 @@ Một danh sách và một biểu mẫu như Khách mua hàng. Bỏ bộ lọc, 
 Mã SKU duy nhất, tên, đơn vị, mã vạch dạng chữ giữ số 0 đầu, giá mặc định dương, trạng thái. Tìm mã/tên/mã vạch, lọc hoạt động/ngừng/đã xóa. Thêm, sửa, ngừng, kích hoạt, xóa mềm có xác nhận; nếu còn tồn, giá riêng hay chứng từ thì chặn xóa và chỉ rõ liên kết. Không xóa sổ hoặc sửa lịch sử. Không cho chọn SKU ngừng trên phiếu mới; chặn ngừng khi còn tồn hoặc nháp cần xử lý. Giá khi tạo mới đi cùng lần lưu; thay giá sau đó qua Bảng giá.
 
 ## 3 · Bảng giá
-Giữ ba chế độ từ HTML Minh gửi: lưới SKU × khách, theo khách (chỉ giá riêng), theo sản phẩm (lọc loại khách). Tìm và chọn cột, ghim SKU/giá mặc định, xuất CSV có cảnh báo nếu chứa nháp. Chọn ô, Enter/nhấp đúp/gõ số, Tab/mũi tên, dán khối Excel, hoàn tác/làm lại, hủy, đếm ô sửa. Nháp chung xuyên chế độ, trang và bộ lọc. Giá chính xác đến 4 chữ số thập phân, không sao chép cách làm tròn của mẫu. Trống/Delete/0 ở giá riêng = theo mặc định; mặc định không cho xóa hoặc nhập 0. X = Không bán là trạng thái riêng của cặp khách–SKU, không phải miễn phí. Đề xuất chặn cả giá nhập tay trên phiếu mới/nháp khi xác nhận, kể cả đổi khách, nhân bản, import; không thay phiếu đã ghi. Cần duyệt quy tắc mới và lưu trữ có phiên bản trước triển khai.
+Giữ ba chế độ từ HTML Minh gửi: lưới SKU × khách, theo khách (chỉ giá riêng), theo sản phẩm (lọc loại khách). Tìm và chọn cột, ghim SKU/giá mặc định, xuất CSV có cảnh báo nếu chứa nháp. Chọn ô, Enter/nhấp đúp/gõ số, Tab/mũi tên, dán khối Excel, hoàn tác/làm lại, hủy, đếm ô sửa. Nháp chung xuyên chế độ, trang và bộ lọc. Giá chính xác đến 4 chữ số thập phân, không sao chép cách làm tròn của mẫu. Trống/Delete/0 ở giá riêng = theo mặc định; mặc định không cho xóa hoặc nhập 0. X = Nhập giá tay trên phiếu cho cặp khách–SKU, không phải giá 0. Không tự lấy giá mặc định. Giữ quyền ghi đè, kiểm tra giá dương khi xác nhận và lưu lịch sử. Giá tay trên phiếu không sửa bảng giá.
 Chỉ Lưu mới ghi cả lô trong một giao dịch; lỗi một ô không ghi ô khác, chỉ đúng ô, giữ nháp, cho so sánh bản mới, không tự ghi đè. Không âm thầm chia lô. Ngăn lịch sử nhóm theo lần lưu mới nhất, giờ Việt Nam, người sửa, lý do, khách/SKU, giá và trạng thái trước → sau; tìm kiếm, lọc ngày/người, phân trang, không hiển thị nháp như đã lưu.
 
 ## 4 · Phiếu mua hàng
@@ -44,12 +44,12 @@ Kiểm tra giới hạn tệp, định dạng, trường bắt buộc, mã trùn
 - Tổng doanh thu chính, biểu đồ tháng và top khách lấy C; tổng kết sản phẩm lấy D. Phiếu mới ghi C = D = tổng dòng trước VAT. Phiếu Excel giữ riêng hai cơ sở, không ép cân bằng; khi sửa giữ quy tắc tính lại ERP hiện có.
 - Đề xuất khi chạy song song: một giao dịch chỉ có một nguồn ghi. Mã nhóm phiếu nhập phải duy nhất giữa các tệp trong cùng sổ, không dùng số dòng làm mã chung. Không nhận lại mã đã nhập. Nếu chưa xác định được mã chung giữa Excel gốc và ERP, tách kỳ nhập hoặc ngừng ghi lô giao nhau đến khi kiểm tra xong; không suy đoán theo tên, ngày và số tiền.
 - Đề xuất nhập mẫu mới thành nháp, xác nhận riêng từng phiếu. Không xác nhận cả lô.
-- Đề xuất X chặn bán mới kể cả nhập giá tay. Hiện lại phiếu đã xác nhận giữ điều kiện cũ, kiểm tra quyền và số dư mới; không dùng hiện lại để thêm dòng bị chặn.
+- Minh chốt X vẫn cho phép nhập giá tay. Hiện lại phiếu đã xác nhận giữ điều kiện cũ, kiểm tra quyền và số dư mới.
 
 ## Lộ trình đề xuất và nghiệm thu
 1. Khóa hợp đồng bảng, điều hướng, phân quyền, mẫu nhập và hồi quy Website. Làm Khách hàng trước để duyệt bố cục dùng chung.
 2. Sản phẩm và nhập SKU; kiểm tra mã trùng, trạng thái và dữ liệu tham chiếu.
-3. Bảng giá, lịch sử và Không bán sau duyệt; kiểm tra dán nhiều ô, đổi tab, xung đột hai người và mất phản hồi.
+3. Bảng giá, lịch sử và nhập giá tay; kiểm tra dán nhiều ô, đổi tab, xung đột hai người và mất phản hồi.
 4. Phiếu, nhập nháp, VAT, in A4, giá và tồn. So sánh với luồng Website và quy tắc VBA.
 5. Tồn kho rồi báo cáo. Kiểm thử xuyên suốt từ một phiếu đến sổ và hai tổng doanh thu trước/sau ẩn, hủy.
 6. Sau duyệt từng phần mới gỡ lối vào cũ. Đánh giá độc lập từng bước và toàn nhánh. Kiểm tra MariaDB/MySQL, Admin hai cấu hình site, Chrome desktop/390 px, sáng/tối, bàn phím, quyền thiếu, mất mạng và nhập lỗi. Dữ liệu giả; không triển khai production. Excel desktop, máy in thật, hiệu năng, sao lưu và quay lui là kiểm chứng riêng.
