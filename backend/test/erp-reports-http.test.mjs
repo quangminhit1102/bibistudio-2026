@@ -64,7 +64,11 @@ test("reports-only: current revisions, exact amounts, no repeated C, safe workbo
   await user(download, { status: 403 });
   assert.equal((await user(path + query)).c, "19");
   await f.pool.query("INSERT INTO role_permissions VALUES('system-user','reports.export')");
-  await write("hide", confirmed);
+  const hidden = await write("hide", confirmed);
+  await write("void", await write("unhide", hidden));
+  const voided = await user(path + query);
+  assert.equal(voided.customerOptions[0].id, customerId);
+  assert.equal((await user(path + query + "&customerId=" + customerId)).voidCount, 1);
   assert.equal((await user(path + query)).products.length, 0);
   await user(path + "/export" + query + "&revision=" + data.revision, { status: 409 });
   await f.pool.query("DELETE FROM role_permissions WHERE permission_id='reports.view'");

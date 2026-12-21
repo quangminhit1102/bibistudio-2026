@@ -100,6 +100,9 @@ function Importer({
     setPending(null);
   }
   function finish(count: number) {
+    const expected = sessionStorage.getItem(storageKey)?.split(":")[1];
+    if (!Number.isSafeInteger(count) || count < 1 || (expected && Number(expected) !== count))
+      throw new Error("INVALID_IMPORT_RESULT");
     clearPending();
     setFile(undefined);
     setPreview(undefined);
@@ -127,9 +130,11 @@ function Importer({
         ).toBlob();
         if (!signal.aborted) download(blob, "loi-" + kind);
       } else if (action === "reconcile") {
-        const { saved } = await post<{ saved: { count: number } | null }>({ hash: pending });
+        const { saved } = await post<{ saved: { count: number } | null }>({
+          hash: pending?.split(":")[0],
+        });
         if (signal.aborted) return;
-        if (saved) finish(saved.count);
+        if (saved !== null) finish(saved.count);
         else {
           clearPending();
           setError("Chưa thấy kết quả. Chỉ thử lại đúng tệp đã kiểm tra để tránh nhập trùng.");
@@ -142,14 +147,14 @@ function Importer({
           const result = await post<Preview>({ file: data });
           if (!signal.aborted) setPreview(result);
         } else if (preview?.token && !preview.errors.length) {
-          sessionStorage.setItem(storageKey, preview.hash);
+          sessionStorage.setItem(storageKey, preview.hash + ":" + preview.count);
           const result = await post<{ count: number }>({ file: data, token: preview.token });
           if (!signal.aborted) finish(result.count);
         }
       }
     } catch (e) {
       if (signal.aborted) return;
-      const known = e instanceof AdminHttpError && e.status < 500;
+      const known = e instanceof AdminHttpError && e.status < 500 && ![408, 429].includes(e.status);
       if (action === "commit" && preview) {
         if (!known) {
           setPending(preview.hash);

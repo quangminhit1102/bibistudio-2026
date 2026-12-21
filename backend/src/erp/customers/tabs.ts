@@ -1,3 +1,4 @@
+import { manualJoin } from "../pricing";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
 import type { BusinessId } from "../contracts";
@@ -123,9 +124,10 @@ export async function customerTab(
   if (tab === "prices") {
     [rows] = await c.execute<RowDataPacket[]>(
       `SELECT s.name_search atKey,CAST(s.id AS CHAR) cursorId,
-      s.code,s.barcode,s.name,s.unit,s.default_price defaultPrice,p.price
-      FROM customer_prices p JOIN sales_items s ON s.id=p.sales_item_id
-      WHERE p.customer_id=? ${cursor ? "AND (s.name_search>? OR (s.name_search=? AND s.id>?))" : ""}
+      s.code,s.barcode,s.name,s.unit,s.default_price defaultPrice,CASE WHEN manual.id IS NOT NULL THEN 'X' ELSE CAST(p.price AS CHAR) END price
+      FROM price_cells pc JOIN sales_items s ON s.id=pc.sales_item_id ${manualJoin}
+      LEFT JOIN customer_prices p ON p.customer_id=pc.customer_id AND p.sales_item_id=pc.sales_item_id
+      WHERE pc.customer_id=? AND (p.price IS NOT NULL OR manual.id IS NOT NULL) ${cursor ? "AND (s.name_search>? OR (s.name_search=? AND s.id>?))" : ""}
       ORDER BY s.name_search,s.id LIMIT 21`,
       [id, ...tail],
     );

@@ -177,6 +177,18 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   const [sku] = await f.rows("SELECT name,unit,barcode FROM sales_items WHERE public_id=?", [
     pair.itemId,
   ]);
+  await assert.rejects(
+    saveItem(f, f.actor, {
+      action: "update",
+      id: pair.itemId,
+      expectedRevision: 1,
+      key: randomUUID(),
+      code: "NEW-CODE",
+      ...sku,
+      name: "Other SKU",
+    }),
+    { code: "ITEM_WORKBOOK_LOCKED" },
+  );
   await saveItem(f, f.actor, {
     action: "update",
     id: pair.itemId,

@@ -84,3 +84,24 @@ test("lost response reconciles by file after remount without a new write", async
   expect(request.mock.calls[2][1].body).toEqual({ hash: preview.hash });
   expect(onSuccess).toHaveBeenCalledOnce();
 });
+test("unverified import counts never clear pending state, even after reload", async () => {
+  request
+    .mockResolvedValueOnce(preview)
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ saved: { count: 2 } })
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ saved: { count: 1 } });
+  const page = open();
+  upload();
+  fireEvent.click(await screen.findByText(/Xác nhận nhập/));
+  await screen.findByText("Tra cứu kết quả");
+  page.unmount();
+  open();
+  for (let i = 0; i < 2; i++) {
+    fireEvent.click(screen.getByText("Tra cứu kết quả"));
+    await screen.findByText(/Không thể hoàn tất/);
+    expect(onSuccess).not.toHaveBeenCalled();
+  }
+  fireEvent.click(screen.getByText("Tra cứu kết quả"));
+  expect(await screen.findByRole("status")).toHaveTextContent("1 phiếu nháp");
+});

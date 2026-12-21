@@ -32,6 +32,12 @@ test("matrix export rights, save groups, history search and cell conflict eviden
   assert.equal(matrix.itemCount, 1);
   assert.ok(matrix.revision);
   await admin(path, { body: { ...command, changes: [base, { ...cell, price: "X" }] } });
+  assert.deepEqual(await admin(path + "/reconcile", { body: { key: command.key } }), {
+    saved: true,
+  });
+  assert.deepEqual(await admin("/api/erp/items/reconcile", { body: { key: command.key } }), {
+    saved: false,
+  });
   const log = await admin(path + "/history?q=" + encodeURIComponent(command.reason));
   assert.equal(log.history.length, 2);
   assert.ok(log.history[0].batch);

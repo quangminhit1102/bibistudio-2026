@@ -214,3 +214,19 @@ test("sheet draft on X uses manual price even if equal to the default and preser
   });
   assert.equal(rows[0].source, "manual");
 });
+test("authenticated sheet bodies larger than the global JSON limit reach validation and commit", async (t) => {
+  const { admin } = await setup(t);
+  const body = upload(
+    "items",
+    ...Array.from({ length: 100 }, (_, i) => [
+      "T" + i,
+      Array.from({ length: 5 }, () => randomUUID()).join(""),
+      "A",
+      1,
+    ]),
+  );
+  assert.ok(body.file.length > 16384);
+  const { token, errors } = await admin(path("items", "preview"), { body });
+  assert.deepEqual(errors, []);
+  assert.equal((await admin(path("items", "commit"), { body: { ...body, token } })).count, 100);
+});

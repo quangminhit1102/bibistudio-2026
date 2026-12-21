@@ -144,9 +144,9 @@ export async function currentReport(
   const bounds = [stamp(from, 0), stamp(to, 1)];
   const periodClause = "o.occurred_at>=? AND o.occurred_at<?";
   const [options] = await c.execute<RowDataPacket[]>(
-    `SELECT o.customer_id id,MAX(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value')))) name
+    `SELECT o.customer_id id,MAX(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.code'))) code,MAX(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value')))) name
  FROM erp_order_current o JOIN sales_order_versions v ON v.id=o.current_version_id
- WHERE o.status=1 AND o.visible=1 AND ${periodClause} AND o.customer_id IS NOT NULL GROUP BY o.customer_id ORDER BY name,o.customer_id LIMIT 10001`,
+ WHERE ((o.status=1 AND o.visible=1) OR o.status=2) AND ${periodClause} AND o.customer_id IS NOT NULL GROUP BY o.customer_id ORDER BY name,o.customer_id LIMIT 10001`,
     bounds,
   );
   const customerClause = customerId ? " AND o.customer_id=?" : "";

@@ -112,7 +112,7 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
             )}
             {r?.customerOptions?.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.name} · {x.id.slice(-6)}
+                {x.name || "-"} · {x.code || "-"}
               </option>
             ))}
           </select>

@@ -1,3 +1,4 @@
+import { useSaveMarker } from "../useSaveMarker";
 import { SheetImport } from "../sheet-import";
 import { useState, useEffect } from "react";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -131,6 +132,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
     queryFn: skipToken,
     gcTime: Infinity,
   });
+  const marker = useSaveMarker("items", !!pending);
   const current = pending?.edit ?? edit;
   const item = current && current.action !== "create" ? current.item : undefined;
   const editing = current?.action === "create" || current?.action === "update";
@@ -158,6 +160,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
       stale
     )
       return;
+    if (!marker.begin(body.key)) return;
     cache.setQueryData(recovery, { edit: current, body, busy: true });
     setError(undefined);
     try {
@@ -173,6 +176,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
       )
         throw new Error();
       if (live()?.body.key !== body.key) return;
+      marker.clear(body.key);
       cache.setQueryData(recovery, null);
       open();
       setNotice("Đã lưu sản phẩm.");
@@ -180,6 +184,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
     } catch (e) {
       if (live()?.body.key !== body.key) return;
       if (e instanceof AdminHttpError && e.status < 500 && ![408, 429].includes(e.status)) {
+        marker.clear(body.key);
         cache.setQueryData(recovery, null);
         if ([401, 403, 404].includes(e.status)) open();
         else setEdit(current);
@@ -287,8 +292,10 @@ function ItemTable({ identity }: { identity: unknown[] }) {
 
     return columns;
   });
+  if (marker.blocked) return marker.panel;
   return (
     <div className="erp-items">
+      {marker.panel}
       <PageTitle
         title="Sản phẩm"
         description="Quản lý SKU kinh doanh. Tìm theo mã, tên hoặc mã vạch."

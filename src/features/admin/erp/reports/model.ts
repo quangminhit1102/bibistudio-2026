@@ -24,7 +24,7 @@ export type Order = {
 };
 export type Report = Summary & {
   voidCount: number;
-  customerOptions: { id: string; name: string }[];
+  customerOptions: { code?: string | null; id: string; name: string }[];
   customerId?: string;
   revision: string;
   from: string;

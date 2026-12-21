@@ -6,7 +6,7 @@ import { ApiError } from "../../http/errors";
 import { validate } from "../../http/validation";
 import type { BusinessId, EngineContext } from "../contracts";
 import { parseNativePrice } from "../decimal";
-import { normalizeSearchName } from "../pricing";
+import { manualJoin, normalizeSearchName } from "../pricing";
 import { filterDigest, staleRead } from "../read/context";
 import {
   type AuthorizedErpTransaction,
@@ -60,14 +60,15 @@ async function checkLinks(c: AuthorizedErpTransaction, id: string, deleting: boo
     `SELECT
  EXISTS(SELECT 1 FROM erp_stock_balances b JOIN erp_aggregate_control a ON a.active_generation_id=b.generation_id WHERE a.id=1 AND b.sales_item_id=? AND b.on_hand<>0) stock,
  EXISTS(SELECT 1 FROM customer_prices WHERE sales_item_id=?) prices,
+ EXISTS(SELECT 1 FROM price_cells pc ${manualJoin} WHERE pc.sales_item_id=? AND manual.id IS NOT NULL) manualPrice,
  EXISTS(SELECT 1 FROM sales_line_versions l JOIN sales_order_versions v ON v.id=l.order_version_id JOIN sales_orders o ON o.id=v.order_id WHERE l.sales_item_id=? ${deleting ? "" : "AND o.current_version_id=v.id AND v.status=0"}) sales,
  EXISTS(SELECT 1 FROM receipt_line_versions l JOIN receipt_versions v ON v.id=l.version_id JOIN stock_receipts r ON r.id=v.receipt_id WHERE l.sales_item_id=? ${deleting ? "" : "AND r.current_version_id=v.id AND v.status=0"}) receipts,
  EXISTS(SELECT 1 FROM adjustment_line_versions l JOIN adjustment_versions v ON v.id=l.version_id JOIN stock_adjustments a ON a.id=v.adjustment_id WHERE l.sales_item_id=? ${deleting ? "" : "AND a.current_version_id=v.id AND v.status=0"}) adjustments`,
-    [id, id, id, id, id],
+    [id, id, id, id, id, id],
   );
   const blockers = [];
   if (Number(links.stock)) blockers.push("tồn kho");
-  if (deleting && Number(links.prices)) blockers.push("giá riêng");
+  if (deleting && (Number(links.prices) || Number(links.manualPrice))) blockers.push("giá riêng");
   const draft = deleting ? "" : " nháp";
   if (Number(links.sales)) blockers.push("phiếu mua hàng" + draft);
   if (Number(links.receipts)) blockers.push("phiếu nhập" + draft);
@@ -163,6 +164,25 @@ async function writeItem(c: AuthorizedErpTransaction, input: Input): Promise<Res
   const before = action === "create" ? null : await snapshot(c, targetId);
   if (before && (before.deleted_at || String(before.revision) !== String(fromRevision)))
     throw staleRead();
+  if (
+    before &&
+    input.action !== "create" &&
+    (input.action !== "update" ||
+      input.name !== before.name ||
+      input.unit !== before.unit ||
+      input.barcode !== before.barcode)
+  ) {
+    const [published] = await c.execute<RowDataPacket[]>(
+      "SELECT 1 FROM legacy_mappings m JOIN erp_publication_entities p ON p.mapping_id=m.id WHERE m.entity_type=1 AND m.sales_item_id=? LIMIT 1",
+      [before.id],
+    );
+    if (published.length)
+      throw new ApiError(
+        409,
+        "ITEM_WORKBOOK_LOCKED",
+        "Sản phẩm đang đối soát với Excel. Chỉ có thể đổi mã SKU và cập nhật giá ở Bảng giá.",
+      );
+  }
   await persist(c, targetId, input, before);
   const after = await snapshot(c, targetId);
   const reason = reasons[action];

@@ -14,6 +14,7 @@ vi.mock("../../src/features/admin/services/context", () => ({
 }));
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   request.mockReset();
   grants.splice(1);
 });
@@ -127,4 +128,18 @@ test("items opens its scoped Excel importer", async () => {
   open();
   fireEvent.click(await screen.findByRole("button", { name: "Import Excel" }));
   expect(await screen.findByRole("dialog")).toHaveTextContent("Chỉ tạo mới");
+});
+test("reload reconciles actor's items marker without replaying a write", async () => {
+  const key = crypto.randomUUID();
+  sessionStorage.setItem("erp-items:staff", key);
+  request.mockImplementation(async (url, opts) =>
+    url.endsWith("/reconcile") ? { saved: true } : { items: [], total: 0 },
+  );
+  open();
+  fireEvent.click(await screen.findByText("Tra cứu lần lưu"));
+  await waitFor(() => expect(sessionStorage.getItem("erp-items:staff")).toBeNull());
+  expect(request).toHaveBeenCalledWith(
+    "/api/erp/items/reconcile",
+    expect.objectContaining({ body: { key } }),
+  );
 });

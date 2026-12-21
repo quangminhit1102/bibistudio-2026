@@ -543,8 +543,12 @@ function Records({ page }: { page: Page }) {
             <strong>{item.name}</strong> · SKU {item.code || item.barcode || missing} ·{" "}
             {item.unit || missing}
             <div>
-              {item.price ? "Giá riêng: " + money(item.price) : "Dùng giá mặc định của sản phẩm"} ·
-              Mặc định: {money(item.defaultPrice)}
+              {item.price === "X"
+                ? "Nhập giá tay"
+                : item.price
+                  ? "Giá riêng: " + money(item.price)
+                  : "Dùng giá mặc định của sản phẩm"}{" "}
+              · Mặc định: {money(item.defaultPrice)}
             </div>
           </li>
         );

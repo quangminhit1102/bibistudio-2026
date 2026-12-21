@@ -1,3 +1,7 @@
+import type { RowDataPacket } from "mysql2/promise";
+import { withErpWrite, requireErpTransaction } from "./transaction";
+import { recoveryRequest } from "./sales/contracts";
+import { validate } from "../http/validation";
 import { reportRoutes } from "./reports/routes";
 import { sheetRoutes } from "./sheet-import/routes";
 import { inventoryRoutes } from "./inventory/routes";
@@ -24,6 +28,38 @@ const customerEditorLimit = "64kb";
 
 export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig, company = "") {
   const r = Router();
+  for (const kind of ["items", "prices"] as const) {
+    const grants = views[kind];
+    r.post(
+      "/erp/" + kind + "/reconcile",
+      authenticate(auth),
+      requireBrowserOrigin(config),
+      ...grants.map((p) => requirePermission(p)),
+      async (req, res) => {
+        const { key } = validate(recoveryRequest, req.body);
+        res.set("Cache-Control", "private, no-store");
+        res.json(
+          await withErpWrite(
+            ctx,
+            req.auth!,
+            grants[0],
+            async (c) => {
+              const { actorId } = await requireErpTransaction(c);
+              const [[row]] = await c.execute<RowDataPacket[]>(
+                "SELECT action FROM erp_operations WHERE actor_identity=? AND client_key=? AND state=1 FOR UPDATE",
+                [actorId, key],
+              );
+              return {
+                saved:
+                  !!row && row.action.startsWith(kind === "items" ? "sales_items." : "pricing."),
+              };
+            },
+            { permissions: grants.slice(1) },
+          ),
+        );
+      },
+    );
+  }
   r.use("/erp/sheet-import", sheetRoutes(ctx, auth, config, company));
   r.use("/erp", reportRoutes(ctx, auth, config));
   r.use("/erp", inventoryRoutes(ctx, auth, config));

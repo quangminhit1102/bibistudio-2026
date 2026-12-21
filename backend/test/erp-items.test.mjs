@@ -20,6 +20,9 @@ test("SKU HTTP: strict decimals, duplicate keys, revision, lifecycle and replay"
   for (const defaultPrice of ["0", "-1", "1e2", 1, "0.00001", "1000000001"])
     await save({ ...create, defaultPrice }, 400);
   const result = await save(create);
+  const lookup = { body: { key: create.key } };
+  assert.deepEqual(await admin(path + "/reconcile", lookup), { saved: true });
+  assert.deepEqual(await user(path + "/reconcile", lookup), { saved: false });
   assert.deepEqual(await save(create), result);
   assert.equal((await save({ ...create, name: "Khác" }, 409)).error.code, "IDEMPOTENCY_CONFLICT");
   for (const change of [{ barcode: null }, { code: "B" }])
@@ -78,6 +81,27 @@ test("SKU links: nonzero balance, customer prices and draft receipts", async (t)
     },
   });
   await blocked("delete", /giá riêng/);
+  for (const [generation, price] of [
+    [1, "X"],
+    [2, "0"],
+  ]) {
+    await admin("/api/erp/prices", {
+      body: {
+        itemId: id,
+        customerId: f.ids.customer,
+        price,
+        defaultRevision: 1,
+        generation,
+        reason: "Test",
+        key: randomUUID(),
+      },
+    });
+    const tab = await admin("/api/erp/customers/" + f.ids.customer + "/prices");
+    if (price === "X") {
+      assert.equal(tab.items[0].price, "X");
+      await blocked("delete", /giá riêng/);
+    } else assert.deepEqual(tab.items, []);
+  }
   await f.pool.query("INSERT INTO stock_receipts(public_id,code,source) VALUES(UUID(),'P01',0)");
   await f.pool.query(
     "INSERT INTO receipt_versions(public_id,receipt_id,revision,status,occurred_at,field_provenance,reason) VALUES(UUID(),1,1,0,NOW(),'{}','Test')",

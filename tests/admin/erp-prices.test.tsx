@@ -14,6 +14,7 @@ vi.mock("../../src/features/admin/services/context", () => ({
 }));
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   request.mockReset();
   grants.splice(3, Infinity, "pricing.update");
 });
@@ -330,4 +331,18 @@ test("read-only default history is paginated on demand without a customer", asyn
   await screen.findByText("Trang 2");
   expect(request.mock.calls[2][0]).toBe("/api/erp/prices/history?itemId=private-id&offset=50");
   expect(request.mock.calls[2][1].retryOnUnauthorized).toBe(false);
+});
+test("reload reconciles actor's prices marker without replaying a write", async () => {
+  const key = crypto.randomUUID();
+  sessionStorage.setItem("erp-prices:staff", key);
+  request.mockImplementation(async (url, opts) =>
+    url.endsWith("/reconcile") ? { saved: true } : matrix,
+  );
+  open();
+  fireEvent.click(await screen.findByText("Tra cứu lần lưu"));
+  await waitFor(() => expect(sessionStorage.getItem("erp-prices:staff")).toBeNull());
+  expect(request).toHaveBeenCalledWith(
+    "/api/erp/prices/reconcile",
+    expect.objectContaining({ body: { key } }),
+  );
 });

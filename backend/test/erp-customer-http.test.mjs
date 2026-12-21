@@ -219,7 +219,7 @@ test("Website customers cannot enter ERP or receive direct price writes", async 
   };
   assert.equal(
     (await admin("/api/erp/prices", { body: price, status: 409 })).error.code,
-    "ERP_READ_CHANGED",
+    "PRICE_CONFLICT",
   );
   assert.equal(await f.scalar("SELECT COUNT(*) FROM price_cells"), "0");
   await admin("/api/erp/prices", {
