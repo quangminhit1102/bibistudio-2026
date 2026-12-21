@@ -30,6 +30,7 @@ test("matrix export rights, save groups, history search and cell conflict eviden
   await user(path + "?export=1", { status: 403 });
   const matrix = await admin(path + "?export=1&size=20");
   assert.equal(matrix.itemCount, 1);
+  assert.equal((await admin(path + "?only=first")).itemCount, 0);
   assert.ok(matrix.revision);
   await admin(path, { body: { ...command, changes: [base, { ...cell, price: "X" }] } });
   assert.deepEqual(await admin(path + "/reconcile", { body: { key: command.key } }), {
@@ -53,6 +54,7 @@ test("matrix export rights, save groups, history search and cell conflict eviden
   assert.equal((await admin(history(base))).history.length, 1);
   assert.equal((await admin(path + "/history?actor=absent")).history.length, 0);
   assert.equal((await admin(path)).cells[0].price, "X");
+  assert.equal((await admin(path + "?only=" + cell.customerId)).itemCount, 1);
   const stale = await admin(path, {
     body: {
       ...command,

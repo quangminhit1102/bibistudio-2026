@@ -65,6 +65,7 @@ function Workspace() {
   const { row, column, desc, ...search } = filters;
   const params = new URLSearchParams({
     ...search,
+    ...(only && view === 1 ? { only: client || "first" } : {}),
     row: String(row),
     column: String(column),
     ...(desc ? { desc: "1" } : {}),
@@ -101,7 +102,12 @@ function Workspace() {
   function pager(field: "row" | "column", count: number, step: number) {
     const offset = filters[field];
     const last = Math.max(0, Math.ceil(count / step) - 1) * step;
-    const go = (n: number) => set({ ...filters, [field]: n });
+    const go = (n: number) =>
+      set({
+        ...filters,
+        ...(field === "column" && only && view === 1 ? { row: 0 } : {}),
+        [field]: n,
+      });
     return (
       <div
         className="erp-tools"
@@ -203,7 +209,10 @@ function Workspace() {
             key={label}
             aria-pressed={view === i}
             variant={view === i ? "primary" : "outline"}
-            onClick={() => switchTo(i)}
+            onClick={() => {
+              switchTo(i);
+              if (only) set({ ...filters, row: 0 });
+            }}
           >
             {label}
           </Button>
@@ -238,7 +247,7 @@ function Workspace() {
         <select
           aria-label="Loại khách"
           value={filters.kind}
-          onChange={(e) => set({ ...filters, kind: e.target.value, column: 0 })}
+          onChange={(e) => set({ ...filters, kind: e.target.value, column: 0, row: 0 })}
         >
           <option value="">Mọi loại khách</option>
           {Object.entries(kinds).map(([k, v]) => (
@@ -295,7 +304,10 @@ function Workspace() {
                 <select
                   aria-label="Khách hàng"
                   value={activeClient?.id ?? ""}
-                  onChange={(e) => choose(e.target.value)}
+                  onChange={(e) => {
+                    choose(e.target.value);
+                    set({ ...filters, row: 0 });
+                  }}
                 >
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -307,7 +319,10 @@ function Workspace() {
                   <input
                     type="checkbox"
                     checked={only}
-                    onChange={(e) => toggleOnly(e.target.checked)}
+                    onChange={(e) => {
+                      toggleOnly(e.target.checked);
+                      set({ ...filters, row: 0 });
+                    }}
                   />
                   Chỉ hiện giá riêng
                 </label>

@@ -179,9 +179,10 @@ test("Excel block, keyboard navigation, X, shared drafts across views and undo/r
   expect(custom).toHaveAccessibleName(/Nhập giá tay/);
   fireEvent.click(screen.getByText("Theo khách hàng"));
   fireEvent.click(screen.getByLabelText("Chỉ hiện giá riêng"));
+  expect(request.mock.calls.at(-1)![0]).toContain("only=first");
   expect(await screen.findByRole("button", { name: /KH1.*Nhập giá tay/ })).toBeVisible();
   fireEvent.click(screen.getByText("Theo sản phẩm"));
-  fireEvent.click(screen.getByText("Hoàn tác"));
+  fireEvent.click(await screen.findByText("Hoàn tác"));
   await screen.findByRole("button", { name: /KH1.*12,8/ });
   fireEvent.click(screen.getByText("Làm lại"));
   const x = await screen.findByRole("button", { name: /KH1.*Nhập giá tay/ });

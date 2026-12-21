@@ -31,6 +31,7 @@ const query = z.strictObject({
   sort: z.enum(["name", "code", "defaultPrice", "barcode"]).default("name"),
   desc: z.literal("1").optional(),
   export: z.literal("1").optional(),
+  only: z.union([z.literal("first"), z.guid()]).optional(),
   row: offset,
   column: offset,
   q: z.string().max(100).default(""),
@@ -55,6 +56,7 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
     sort,
     desc,
     export: csv,
+    only,
   } = validate(query, raw);
   const matrix = page === "prices";
   const state = matrix ? "active" : status;
@@ -76,13 +78,23 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
   }[sort];
   const customerFilter = `WHERE ${erpCustomerScope("customers", false)} AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ${stateSql("active=1")} ${kind ? "AND kind=?" : ""}`;
   const customerArgs = [pattern(customer), ...(kind ? [kind] : [])];
-  const itemFilter = `WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")}`;
+  let itemFilter = `WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")}`;
   const itemArgs = [pattern(q), pattern(normalizeSearchName(q))];
   const customerLimit = 10;
   const customers = await rows(
     `SELECT id,code,name,kind FROM customers ${customerFilter} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${column}`,
     customerArgs,
   );
+  if (matrix && only) {
+    const client = customers.slice(0, customerLimit).find((c) => c.id === only) ?? customers[0];
+    if (!client) itemFilter += " AND 0=1";
+    else {
+      itemFilter += ` AND EXISTS (SELECT 1 FROM price_cells pc ${manualJoin}
+        LEFT JOIN customer_prices v ON v.customer_id=pc.customer_id AND v.sales_item_id=pc.sales_item_id
+        WHERE pc.sales_item_id=sales_items.id AND pc.customer_id=? AND (manual.id IS NOT NULL OR v.price IS NOT NULL))`;
+      itemArgs.push(client.id);
+    }
+  }
   const items = await rows(
     `SELECT public_id id,code,name,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,active,archived_at archived,deleted_at deleted,CAST(revision AS CHAR) revision FROM sales_items
 ${itemFilter} ORDER BY ${order} ${desc ? "DESC" : "ASC"},id LIMIT ${limit + 1} OFFSET ${row}`,
