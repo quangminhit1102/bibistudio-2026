@@ -1,0 +1,20 @@
+.erp-items .a-table :is(td, th):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--a-surface);
+  z-index: 1;
+  max-width: 36vw;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.erp-item-modal .a-actions {
+  margin-top: 18px;
+}
+@media (max-width: 600px) {
+  .a-modal.erp-item-modal {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+}

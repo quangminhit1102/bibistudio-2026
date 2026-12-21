@@ -3,7 +3,10 @@ const resources: Record<
   string,
   { label: string; actions: string[]; actionLabels?: Record<string, string> }
 > = {
-  sales_items: { label: "SKU kinh doanh", actions: ["view", "import"] },
+  sales_items: {
+    label: "SKU kinh doanh",
+    actions: ["view", "import", "create", "update", "deactivate", "activate", "delete", "export"],
+  },
   customers: {
     label: "khách hàng ERP",
     actions: [
