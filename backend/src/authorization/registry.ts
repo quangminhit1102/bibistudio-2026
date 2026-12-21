@@ -23,6 +23,7 @@ const resources: Record<
     label: "phiếu bán ERP",
     actions: [
       "view",
+      "import",
       "create",
       "clone",
       "print",

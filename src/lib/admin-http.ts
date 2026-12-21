@@ -52,7 +52,7 @@ interface Grant {
 }
 const aborted = () => new DOMException("Phiên đã thay đổi", "AbortError");
 const unauthenticated = () => new AdminHttpError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập lại");
-async function encodeBase64(blob: Blob): Promise<string> {
+export async function encodeBase64(blob: Blob): Promise<string> {
   if (blob.size > 2097152)
     throw new AdminHttpError(413, "PAYLOAD_TOO_LARGE", "Dùng ảnh tối đa 2 MiB");
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -328,6 +328,11 @@ export function createAdminHttp(options: Options = {}) {
             ? "application/vnd.ms-excel.sheet.macroEnabled.12"
             : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ),
+      }),
+    downloadSheetTemplate: (kind: "customers" | "items" | "sales", signal: AbortSignal) =>
+      authorizedRequest<Blob>("/api/erp/sheet-import/" + kind + "/template", {
+        signal,
+        readBlob: "xlsx",
       }),
     downloadReport: (query: URLSearchParams, signal: AbortSignal) =>
       authorizedRequest<Blob>("/api/erp/reports/export?" + query, { signal, readBlob: "xlsx" }),

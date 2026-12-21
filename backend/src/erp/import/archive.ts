@@ -15,7 +15,7 @@ type Entry = {
 };
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
-function directory(bytes: Uint8Array): Entry[] {
+function directory(bytes: Uint8Array, maxInflated: number): Entry[] {
   if (bytes.length > IMPORT_LIMITS.compressed) throw fileLimit();
   if (bytes.length < 22) throw invalidFile();
   const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -78,7 +78,7 @@ function directory(bytes: Uint8Array): Entry[] {
       end: 0,
     };
     total += entry.inflated;
-    if (total > IMPORT_LIMITS.inflated) throw fileLimit();
+    if (total > maxInflated) throw fileLimit();
     entries.push(entry);
     cursor += 46 + length + extra + comment;
   }
@@ -134,10 +134,11 @@ function directory(bytes: Uint8Array): Entry[] {
 export async function inspectArchive(
   bytes: Uint8Array,
   signal?: AbortSignal,
+  maxInflated: number = IMPORT_LIMITS.inflated,
 ): Promise<Map<string, Uint8Array>> {
   try {
     checkCancelled(signal);
-    const entries = directory(bytes),
+    const entries = directory(bytes, maxInflated),
       byName = new Map(entries.map((e) => [e.name, e])),
       seen = new Set<string>(),
       parts = new Map<string, Uint8Array>();
@@ -158,7 +159,7 @@ export async function inspectArchive(
         checkCancelled(signal);
         inflated += data.length;
         size += data.length;
-        if (inflated > IMPORT_LIMITS.inflated) {
+        if (inflated > maxInflated) {
           file.terminate();
           throw fileLimit();
         }

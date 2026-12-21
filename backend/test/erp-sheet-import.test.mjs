@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
+import { xlsx } from "../dist/erp/reports/excel.js";
+import { parseSheet, templates } from "../dist/erp/sheet-import/sheet.js";
+import { createErpFixture } from "./helpers/erp.mjs";
+
+const file = (kind, ...rows) => {
+  const { sheet, headers } = templates[kind];
+  return xlsx({ [sheet]: [headers, ...rows] });
+};
+const sku = ["S1", "Sổ", "Cuốn", "12.3456", "0012"];
+const customer = ["K1", "Lan", "Cá nhân", "Có", "0123456789"];
+const sale = ["P1", "2026-12-20", "K1", "Có", "S1", "1.5", "12.3456", "Giao sáng"];
+
+test("strict separate templates, text barcodes, original coordinates and exact decimals", async () => {
+  const bytes = file("items", sku, [], ["S1", "B", "C", 0, 12]);
+  const { rows, errors } = await parseSheet("items", bytes);
+  assert.deepEqual(rows[0].values, sku);
+  assert.deepEqual(
+    errors.map((e) => e.column).sort(),
+    ["Mã SKU", "Giá mặc định", "Mã vạch"].sort(),
+  );
+  assert.ok(errors.every((e) => e.row === 4 && e.sheet === "Sản phẩm" && e.message));
+  await assert.rejects(parseSheet("customers", bytes));
+  await assert.rejects(parseSheet("items", file("items")));
+  await assert.rejects(parseSheet("items", Buffer.alloc(1024 * 1024 + 1)), { status: 413 });
+  assert.deepEqual((await parseSheet("customers", file("customers", customer))).errors, []);
+  assert.deepEqual((await parseSheet("sales", file("sales", sale, sale))).errors, []);
+  const bad = await parseSheet(
+    "sales",
+    file("sales", sale, ["P1", "2026-02-30", "K2", "No", "S1", "0", "1.00001"]),
+  );
+  assert.ok(bad.errors.length >= 5);
+});
+test("reject macros and never import cached formula values", async () => {
+  const parts = unzipSync(file("items", ["S", "A", "B", 10]));
+  await assert.rejects(
+    parseSheet("items", zipSync({ ...parts, "xl/vbaProject.bin": strToU8("test") })),
+  );
+  const path = "xl/worksheets/sheet1.xml";
+  parts[path] = strToU8(strFromU8(parts[path]).replace("<v>10", "<f>5+5</f><v>10"));
+  const { errors } = await parseSheet("items", zipSync(parts));
+  assert.equal(errors[0].column, "Giá mặc định");
+  parts[path] = strToU8(strFromU8(parts[path]).replace("<v>10</v>", ""));
+  const uncached = await parseSheet("items", zipSync(parts));
+  assert.equal(uncached.errors[0].value, "=5+5");
+  assert.equal(uncached.errors[0].row, 2);
+});
+test("bound rows and expanded archive, reject decoded control characters", async () => {
+  await assert.rejects(parseSheet("items", file("items", ...Array(201).fill(sku))), {
+    status: 413,
+  });
+  const parts = unzipSync(file("items", sku));
+  await assert.rejects(
+    parseSheet("items", zipSync({ ...parts, junk: new Uint8Array(4 * 1024 * 1024) })),
+    { status: 413 },
+  );
+  const { errors } = await parseSheet("items", file("items", ["S\0", "B", "C", 1]));
+  assert.equal(errors[0].column, "Mã SKU");
+});
+const path = (kind, action) => "/api/erp/sheet-import/" + kind + "/" + action;
+const upload = (kind, ...rows) => ({ file: file(kind, ...rows).toString("base64") });
+async function setup(t) {
+  const f = await createErpFixture(t);
+  const { admin, user, anonymous } = await f.http();
+  const preview = (kind, ...rows) => admin(path(kind, "preview"), { body: upload(kind, ...rows) });
+  async function batch(kind, ...rows) {
+    const body = upload(kind, ...rows);
+    const { token, hash, errors } = await admin(path(kind, "preview"), { body });
+    assert.deepEqual(errors, []);
+    assert.ok(token);
+    return {
+      hash,
+      commit: (status = 200) => admin(path(kind, "commit"), { body: { ...body, token }, status }),
+    };
+  }
+  return { f, admin, user, anonymous, preview, batch };
+}
+test("all import endpoints require ERP rights, valid file and matching preview", async (t) => {
+  const { f, admin, user, anonymous, preview, batch } = await setup(t);
+  for (const kind of Object.keys(templates)) {
+    await anonymous(path(kind, "template"), { status: 401 });
+    const sample = await admin(path(kind, "template"), { binary: true });
+    assert.ok(unzipSync(sample)["xl/workbook.xml"]);
+    await user(path(kind, "template"), { status: 403 });
+    for (const action of ["commit", "preview", "reconcile"])
+      await user(path(kind, action), { body: {}, status: 403 });
+  }
+  const invalid = await preview("customers", customer, ["K2", "An", "Cá nhân", "Có", "abc"]);
+  assert.equal(invalid.errors[0].column, "Điện thoại");
+  assert.ok(!invalid.token);
+  await admin(path("customers", "commit"), {
+    body: { ...upload("customers", customer), token: "0".repeat(64) },
+    status: 409,
+  });
+  const stale = await batch("customers", customer);
+  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1");
+  await stale.commit(409);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers"), "0");
+});
+test("native masters and grouped draft only, replay, reconciliation and cross-file duplicates", async (t) => {
+  const { f, admin, batch, preview } = await setup(t);
+  assert.equal((await preview("sales", sale)).errors.length, 2);
+  for (const [kind, row] of [
+    ["customers", customer],
+    ["items", sku],
+  ]) {
+    const job = await batch(kind, row);
+    assert.deepEqual(await job.commit(), { count: 1, replayed: false });
+    assert.deepEqual(await job.commit(), { count: 1, replayed: true });
+    assert.ok((await preview(kind, row)).errors.length);
+  }
+  assert.equal(await f.scalar("SELECT barcode FROM sales_items"), "0012");
+  assert.equal(
+    await f.scalar("SELECT phone FROM customers WHERE code_provenance='erp_native'"),
+    "0123456789",
+  );
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_master_versions"), "2");
+  const job = await batch("sales", sale, sale);
+  assert.deepEqual(await job.commit(), { count: 1, replayed: false });
+  assert.deepEqual(await job.commit(), { count: 1, replayed: true });
+  assert.deepEqual(await admin(path("sales", "reconcile"), { body: { hash: job.hash } }), {
+    saved: { count: 1 },
+  });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_orders"), "1");
+  assert.equal(
+    await f.scalar("SELECT COUNT(*) FROM sales_line_versions WHERE price_source=0"),
+    "2",
+  );
+  assert.equal(await f.scalar("SELECT status FROM sales_order_versions"), "0");
+  assert.equal(
+    Number(await f.scalar("SELECT customer_subtotal FROM sales_order_versions")),
+    37.0368,
+  );
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_customer_month"), "0");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_stock_balances WHERE on_hand<>0"), "0");
+  assert.equal((await preview("sales", sale)).errors[0].column, "Mã nhóm phiếu");
+  await f.pool.query("UPDATE sales_items SET active=0");
+  assert.equal((await preview("sales", ["P2", ...sale.slice(1)])).errors[0].column, "Mã SKU");
+});
+test("DB exception after the first create rolls back versions, operations and masters", async (t) => {
+  const { f, batch } = await setup(t);
+  const job = await batch("customers", customer, ["K2", ...customer.slice(1)]);
+  await f.pool.query(
+    "CREATE TRIGGER reject_second BEFORE INSERT ON customers FOR EACH ROW BEGIN IF NEW.code='K2' THEN SIGNAL SQLSTATE '45000'; END IF; END",
+  );
+  await job.commit(503);
+  for (const table of ["customers", "erp_operations", "erp_master_versions"])
+    assert.equal(await f.scalar("SELECT COUNT(*) FROM " + table), "0");
+  await f.pool.query("DROP TRIGGER reject_second");
+  assert.equal((await job.commit()).count, 2);
+});
+test("sales import rechecks overrides on commit and replay; no Website lookups", async (t) => {
+  const { f, user, batch, preview } = await setup(t);
+  await (await batch("customers", customer)).commit();
+  await (await batch("items", sku)).commit();
+  await f.pool.query("UPDATE customers SET code_provenance='legacy_internal'");
+  assert.equal((await preview("sales", sale)).errors[0].column, "Mã khách");
+  await f.pool.query("UPDATE customers SET code_provenance='erp_native'");
+  const grant = async (...codes) => {
+    for (const p of codes)
+      await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [p]);
+  };
+  await grant("sales.view", "sales.create");
+  const data = upload("sales", ["P2", sale[1], "K1", "Không", "S1", "1", "30"]);
+  const check = (status = 200) => user(path("sales", "preview"), { body: data, status });
+  await check(403);
+  await grant("sales.import");
+  assert.equal((await check()).errors[0].column, "VAT");
+  await grant("sales.vat_toggle");
+  assert.equal((await check()).errors[0].column, "Đơn giá");
+  await grant("sales.price_override");
+  const { token, hash } = await check();
+  const attempt = (status) => user(path("sales", "commit"), { body: { ...data, token }, status });
+  const revoke = () =>
+    f.pool.query(
+      "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id='sales.price_override'",
+    );
+  await revoke();
+  await attempt(422);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_orders"), "0");
+  await grant("sales.price_override");
+  await attempt(200);
+  assert.equal(await f.scalar("SELECT price_source FROM sales_line_versions"), "3");
+  await revoke();
+  await attempt(403);
+  await user(path("sales", "reconcile"), { body: { hash }, status: 403 });
+});

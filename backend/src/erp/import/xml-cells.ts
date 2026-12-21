@@ -119,6 +119,7 @@ export function readWorksheet(
   xml: string,
   sheet: string,
   sharedStrings: string[],
+  template = false,
 ): { cells: Cell[]; rowCount: number; maxRow: number; maxColumn: number } {
   const cells: Cell[] = [],
     seen = new Set<string>(),
@@ -133,6 +134,7 @@ export function readWorksheet(
     inline = "",
     seenValue = false,
     seenFormula = false;
+  let expanded = 0;
   walkXml(xml, "s:worksheet", {
     open(name, attrs, path) {
       const local = name.split(":").at(-1);
@@ -171,7 +173,7 @@ export function readWorksheet(
         maxColumn = Math.max(maxColumn, position.column);
         if (position.row !== row) throw invalidFile();
         seen.add(attrs.r);
-        if (seen.size > IMPORT_LIMITS.cells) throw fileLimit();
+        if (seen.size > (template ? 5000 : IMPORT_LIMITS.cells)) throw fileLimit();
         const type = attrs.t ?? "n";
         if (!["n", "s", "str", "inlineStr", "b", "e", "d"].includes(type)) throw invalidFile();
         cell = { sheet, address: attrs.r, type, value: null, formula: null, rawPartHash: hash };
@@ -208,7 +210,7 @@ export function readWorksheet(
     close(name, path) {
       if (name !== "s:c" || !cell || path.length !== 4 || path.at(-2) !== "s:row") return;
       cell.formula = seenFormula ? formula : null;
-      if (seenFormula && (!seenValue || (value === "" && cell.type !== "str")))
+      if (!template && seenFormula && (!seenValue || (value === "" && cell.type !== "str")))
         throw new ApiError(
           400,
           "FORMULA_CACHE_REQUIRED",
@@ -234,6 +236,8 @@ export function readWorksheet(
           Buffer.byteLength(cell.formula ?? "", "utf8") >
         IMPORT_LIMITS.cellBytes
       )
+        throw fileLimit();
+      if (template && (expanded += (cell.value?.length ?? 0) + formula.length) > 300000)
         throw fileLimit();
       if (cell.value !== null) {
         let tokens = 0;

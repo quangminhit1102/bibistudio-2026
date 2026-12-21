@@ -56,7 +56,12 @@ function targetPart(source: string, target: string): string {
 
 export async function readWorkbook(
   input: AsyncIterable<Uint8Array>,
-  options: { extension: ".xlsm" | ".xlsx"; contentType: string; signal?: AbortSignal },
+  options: {
+    extension: ".xlsm" | ".xlsx";
+    contentType: string;
+    signal?: AbortSignal;
+    templateSheet?: string;
+  },
 ): Promise<Workbook> {
   try {
     const mime =
@@ -93,7 +98,11 @@ export async function readWorkbook(
     if (used) chunks.push(pending.subarray(0, used));
     const bytes = Buffer.concat(chunks, size);
     chunks.length = 0;
-    const rawParts = await inspectArchive(bytes, options.signal);
+    const rawParts = await inspectArchive(
+      bytes,
+      options.signal,
+      options.templateSheet ? 4 * 1024 * 1024 : undefined,
+    );
     const parsedParts = new Set<string>();
     const required = (part: string) => {
       const bytes = rawParts.get(part);
@@ -246,6 +255,8 @@ export async function readWorkbook(
         }
       },
     });
+    if (options.templateSheet && (sheets.length !== 1 || sheets[0].name !== options.templateSheet))
+      throw invalidFile();
     const cells: Workbook["cells"] = [],
       worksheets: typeof sheets = [];
     let gridCells = 0,
@@ -259,7 +270,7 @@ export async function readWorkbook(
       const part = targetPart(workbookPart, rs[0].target),
         raw = rawParts.get(part);
       if (!raw) throw invalidFile();
-      const parsed = readWorksheet(required(part), sheet.name, strings),
+      const parsed = readWorksheet(required(part), sheet.name, strings, !!options.templateSheet),
         partHash = digest(raw);
       sourceRows += parsed.rowCount;
       if (sourceRows > IMPORT_LIMITS.rows) throw fileLimit();
@@ -279,7 +290,21 @@ export async function readWorkbook(
       await yieldTurn();
     }
     checkCancelled(options.signal);
-    if (worksheets.length) {
+    if (options.templateSheet) {
+      if (
+        worksheets.length !== 1 ||
+        externalRelationships.length ||
+        [...rawParts.keys()].some((part) => /\.bin$|macrosheets|vbaProject/i.test(part)) ||
+        !required("[Content_Types].xml").includes(
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+        )
+      )
+        throw invalidFile();
+      // Only raw XML cells are needed for the bounded HTTP template, not a second display grid.
+      for (const cell of cells)
+        if (["s", "inlineStr", "str"].includes(cell.type))
+          cell.displayValue = displayEquivalent(cell.value);
+    } else if (worksheets.length) {
       const projection: Record<string, Uint8Array> = Object.create(null);
       let changed = false;
       for (const [part, raw] of rawParts) {

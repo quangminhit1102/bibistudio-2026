@@ -1,0 +1,14 @@
+.erp-sheet-modal .erp-scroll {
+  max-height: 38svh;
+}
+.erp-sheet-modal .erp-scroll th:first-child {
+  min-width: 64px;
+}
+@media (max-width: 600px) {
+  .admin-root .erp-sheet-modal {
+    width: 100vw;
+    height: 100svh;
+    max-height: none;
+    border-radius: 0;
+  }
+}
