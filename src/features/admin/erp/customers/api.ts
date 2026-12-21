@@ -25,11 +25,15 @@ export type Summary = {
 export type Filter = {
   q: string;
   row: number;
-  source: Summary["source"] | "all";
+  vat: "all" | "yes" | "no";
+  limit?: string;
+  sort?: string;
+  direction?: "asc" | "desc";
   status: Summary["state"] | "all" | "hidden";
 };
 
 export type Position = {
+  columns?: Record<string, boolean>;
   filter: Filter;
   expanded: boolean;
   focused?: string;
@@ -208,7 +212,7 @@ export function missingCustomer(error: Error) {
   );
 }
 
-type CustomerPage = { customers: Summary[]; moreCustomers: boolean };
+type CustomerPage = { total: number; customers: Summary[]; moreCustomers: boolean };
 type ListPage = CustomerPage & { removed?: { id: string; revision: number }[] };
 
 export function removeListRow(client: QueryClient, scope: string, id: string) {

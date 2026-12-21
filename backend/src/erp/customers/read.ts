@@ -40,6 +40,12 @@ const search = z
   .default("");
 const query = z.strictObject({
   row: offset,
+  limit: z.enum(["10", "20", "50", "100"]).default("50").transform(Number),
+  sort: z
+    .enum(["code", "name", "phone", "address", "email", "representative", "vat", "state"])
+    .default("code"),
+  direction: z.enum(["asc", "desc"]).default("asc"),
+  vat: z.enum(["yes", "no", "all"]).default("all"),
   q: search,
   // The shared workspace sends both matrix controls even on the customer page.
   column: offset,
@@ -63,8 +69,9 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
   const where = [scope(c), "CONCAT_WS(' ',code,name,address,phone) LIKE ? ESCAPE '='"];
   const parsed = query.safeParse(raw);
   if (!parsed.success) throw invalidFilter(String(parsed.error.issues[0].path[0] ?? "query"));
-  const { row, q, status, source } = parsed.data;
+  const { row, q, status, source, limit, sort, direction, vat } = parsed.data;
   const values = ["%" + q.replace(/[=%_]/g, "=$&") + "%"];
+  if (vat !== "all") where.push(vat === "yes" ? "vat_enabled=1" : "vat_enabled=0");
   if (source !== "all") {
     where.push("code_provenance=?");
     values.push(source);
@@ -75,11 +82,19 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
   } else if (status !== "all") {
     where.push("deleted_at IS NULL", status === "active" ? "active=1" : "active=0");
   }
-  const [rows] = await c.execute<(RowDataPacket & Summary)[]>(
-    `SELECT ${columns} FROM customers WHERE ${where.join(" AND ")} ORDER BY code,id LIMIT 51 OFFSET ${row}`,
+  const [[count]] = await c.execute<RowDataPacket[]>(
+    `SELECT COUNT(*) total FROM customers WHERE ${where.join(" AND ")}`,
     values,
   );
-  return { customers: rows.slice(0, 50), moreCustomers: rows.length > 50 };
+  const [rows] = await c.execute<(RowDataPacket & Summary)[]>(
+    `SELECT ${columns} FROM customers WHERE ${where.join(" AND ")} ORDER BY ${sort} ${direction},id LIMIT ${limit} OFFSET ${row}`,
+    values,
+  );
+  return {
+    customers: rows,
+    moreCustomers: row + limit < Number(count.total),
+    total: Number(count.total),
+  };
 }
 
 type ProfileRow = Summary & Pick<Detail, "kind" | "notes" | "updatedAt">;

@@ -480,7 +480,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         label={labels[k]}
         required={required}
         error={errors[k]}
-        description={locked ? "Trường do Excel quản lý. Cần đối soát thay đổi nguồn." : undefined}
+        description={locked ? "Trường đã khóa, không thể chỉnh sửa trực tiếp." : undefined}
       >
         {k === "kind" ? (
           <select {...props}>
@@ -519,13 +519,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       >
         <PageTitle
           title={base ? "Chỉnh sửa khách hàng" : "Thêm khách hàng"}
-          description={
-            base
-              ? base.code +
-                " · " +
-                (base.source === "excel_import" ? "Excel đã nhập" : "ERP tạo mới")
-              : "ERP tạo mới · Mã sẽ được cấp sau khi lưu"
-          }
+          description={base ? base.code : "Mã sẽ được cấp sau khi lưu"}
         />
         {current.error && <ErrorState error={current.error} />}
         {requireChange && <ErrorState error={tooLarge.error} />}

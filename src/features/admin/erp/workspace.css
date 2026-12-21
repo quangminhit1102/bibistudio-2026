@@ -104,18 +104,18 @@
 .erp-customers #customer-filters {
   max-width: 100%;
 }
-.erp-customers input {
+.erp-customers input[type="search"] {
   flex: 1 1 250px;
   min-width: 0;
 }
-.erp-customers :is(input, select, .a-btn) {
+.erp-customers :is(input[type="search"], select, .a-btn) {
   min-height: 44px;
 }
 .erp-customers .erp-toggle,
 .erp-customers .erp-mobile-label {
   display: none;
 }
-.erp-customers .erp-scroll table {
+.erp-customers .a-table-wrap table {
   font-size: inherit;
   line-height: 1.5;
 }
@@ -147,7 +147,7 @@
     width: 100%;
     min-width: 0;
   }
-  .erp-customers .erp-scroll {
+  .erp-customers .a-table-wrap {
     max-height: none;
     border: 0;
     border-radius: 0;
@@ -180,19 +180,19 @@
   }
 }
 
-.erp-customers .erp-scroll a,
+.erp-customers .a-table-wrap a,
 .erp-profile :is(.a-btn, input) {
   min-height: 44px;
   min-width: 44px;
 }
-.erp-customers .erp-scroll a {
+.erp-customers .a-table-wrap a {
   display: inline-flex;
   align-items: center;
   text-decoration: underline;
   text-underline-offset: 3px;
   max-width: 100%;
 }
-.erp-customers .erp-scroll a:focus-visible,
+.erp-customers .a-table-wrap a:focus-visible,
 .erp-profile :focus-visible {
   outline: 2px solid var(--a-text);
   outline-offset: 2px;

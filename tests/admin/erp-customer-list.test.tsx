@@ -101,13 +101,13 @@ test("old results cannot survive logout or a filter change", async () => {
   expect(Object.fromEntries(last().searchParams)).toEqual({
     q: "Đào",
     row: "0",
-    source: "all",
+    vat: "all",
     status: "active",
   });
   expect(window.location.search).toBe("");
   vi.useRealTimers();
-  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
-  expect(last().searchParams.get("source")).toBe("erp_native");
+  fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "yes" } });
+  expect(last().searchParams.get("vat")).toBe("yes");
   expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
   await act(async () => slow.resolve(deleted));
   await screen.findByText(customer.name);
@@ -164,11 +164,11 @@ test("Enter searches immediately; back restores filters, page, keyboard focus an
   await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
   await user.type(screen.getByLabelText("Từ khóa"), "001{Enter}");
   expect(last().searchParams.get("q")).toBe("001");
-  await user.click(await screen.findByRole("button", { name: "Tiếp theo" }));
+  await user.click(await screen.findByRole("button", { name: "Trang sau" }));
   expect(last().searchParams.get("row")).toBe("50");
   const row = await screen.findByRole("row", { name: /Khách thử/ });
   screen.getByRole("button", { name: "Tìm kiếm" }).focus();
-  await user.tab();
+  for (let step = 0; step < 20 && document.activeElement !== row; step++) await user.tab();
   expect(row).toHaveFocus();
   const scroll = screen.getByRole("region", { name: "Danh sách khách hàng" });
   vi.stubGlobal("scrollY", 360);
@@ -188,7 +188,7 @@ test("Enter searches immediately; back restores filters, page, keyboard focus an
   expect(last().searchParams.get("row")).toBe("50");
   expect(screen.queryByRole("link")).toBeNull();
   expect(screen.queryByText("Thêm khách hàng")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "excel_import" } });
+  fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "no" } });
   expect(last().searchParams.get("row")).toBe("0");
   await screen.findByText(customer.name);
   await act(() => admin().logout());
@@ -208,7 +208,7 @@ test("empty last page steps back; retry and reset distinguish empty states", asy
     .mockResolvedValueOnce(empty)
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValue(empty);
-  fireEvent.click(await screen.findByText("Tiếp theo"));
+  fireEvent.click(await screen.findByLabelText("Trang sau"));
   await screen.findByRole("alert");
   expect(last().searchParams.get("row")).toBe("0");
   fireEvent.click(screen.getByText("Thử lại"));
@@ -235,10 +235,11 @@ test("mobile filters expand on demand and each card keeps code, contact, VAT and
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   const cards = await screen.findAllByRole("row", { name: /Khách thử|Khách khác/ });
   expect(cards).toHaveLength(2);
-  for (const text of ["001", "0123456", "8%", "Excel", "Đang hoạt động"])
+  for (const text of ["001", "0123456", "8%", "Đang hoạt động"])
     expect(cards[0]).toHaveTextContent(text);
   expect(cards[1]).toHaveTextContent("Đã ngừng");
-  expect(cards[1]).toHaveTextContent("ERP");
+  expect(cards[1]).not.toHaveTextContent("ERP");
+  expect(cards[0]).not.toHaveTextContent("Excel");
 });
 
 test("detail keys are scoped", async () => {
@@ -287,10 +288,10 @@ test.each([401, 403, 404])(
     fireEvent.change(search, { target: { value: "" } });
     expect(request).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("alert")).toHaveTextContent("DENIED");
-    fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+    fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "yes" } });
     await screen.findByText(customer.name);
     expect(request).toHaveBeenCalledTimes(2);
-    expect(last().searchParams.get("source")).toBe("erp_native");
+    expect(last().searchParams.get("vat")).toBe("yes");
   },
 );
 
@@ -349,7 +350,7 @@ test("offline filter change attempts once and reconnect fetches only the new fil
   request.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(empty);
   onlineManager.setOnline(false);
   try {
-    fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+    fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "yes" } });
     expect(screen.queryByText(customer.name)).toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("alert")).toHaveTextContent("Mã tra cứu: NETWORK_ERROR");
@@ -358,7 +359,7 @@ test("offline filter change attempts once and reconnect fetches only the new fil
     expect(request).toHaveBeenCalledTimes(1);
     await act(async () => onlineManager.setOnline(true));
     await screen.findByText("Không tìm thấy khách phù hợp");
-    expect(last().searchParams.get("source")).toBe("erp_native");
+    expect(last().searchParams.get("vat")).toBe("yes");
     expect(request).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(customer.name)).toBeNull();
   } finally {
@@ -376,4 +377,19 @@ test("network exception uses localized copy and stable code; manual retry recove
   await screen.findByText(customer.name);
   expect(request).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("one customer table without source labels supports sorting and column selection", async () => {
+  const { last } = setup();
+  await screen.findByText(customer.name);
+  expect(screen.queryByLabelText("Nguồn")).toBeNull();
+  expect(screen.queryByText("Excel đã nhập")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Cột" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Điện thoại" }));
+  expect(screen.queryByText(customer.phone)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tên khách hàng" }));
+  expect(last().searchParams.get("sort")).toBe("name");
+  await screen.findByText(customer.name);
+  fireEvent.change(screen.getByLabelText("Số dòng mỗi trang"), { target: { value: "10" } });
+  expect(last().searchParams.get("limit")).toBe("10");
 });

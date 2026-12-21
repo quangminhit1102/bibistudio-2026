@@ -1,3 +1,6 @@
+import { createContext, useContext } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable } from "../../shared/tables/data-table";
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
@@ -29,8 +32,7 @@ import {
 import { CustomerActions, CustomerConfirmation } from "./Actions";
 import "../workspace.css";
 
-const defaults: Filter = { q: "", row: 0, source: "all", status: "active" };
-const pageSize = 50;
+const defaults: Filter = { q: "", row: 0, vat: "all", status: "active" };
 
 export function CustomerList() {
   const api = useCustomerApi();
@@ -65,6 +67,8 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
   });
   const [saved, setSaved] = useState(position ?? initialPosition);
   const [filter, setFilter] = useState(saved.filter);
+  const pageSize = Number(filter.limit ?? 50);
+  const [columns, setColumns] = useState(saved.columns);
   const [draft, setDraft] = useState(filter.q);
   const [expanded, setExpanded] = useState(saved.expanded);
   const container = useRef<HTMLDivElement>(null);
@@ -197,6 +201,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
         (old) =>
           old && {
             filter,
+            columns,
             expanded,
             focused: focused.current,
             top: region?.scrollTop ?? 0,
@@ -205,10 +210,9 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
           },
       );
     };
-  }, [client, scope, filter, expanded, saved, pending, result.isSuccess]);
+  }, [client, scope, filter, columns, expanded, saved, pending, result.isSuccess]);
 
-  const filtered =
-    filter.q || filter.status !== defaults.status || filter.source !== defaults.source;
+  const filtered = filter.q || filter.status !== defaults.status || filter.vat !== defaults.vat;
   return (
     <section className="erp-panel erp-customers">
       <PageTitle
@@ -250,15 +254,15 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
           </Button>
           <div id="customer-filters" className="erp-tools" data-expanded={expanded}>
             <select
-              aria-label="Nguồn"
-              value={filter.source}
+              aria-label="Lọc VAT"
+              value={filter.vat}
               onChange={(e) =>
-                change({ ...filter, q, source: e.target.value as Filter["source"], row: 0 })
+                change({ ...filter, q, vat: e.target.value as Filter["vat"], row: 0 })
               }
             >
-              <option value="all">Mọi nguồn ERP</option>
-              <option value="erp_native">ERP tạo mới</option>
-              <option value="excel_import">Excel đã nhập</option>
+              <option value="all">Tất cả VAT</option>
+              <option value="yes">Có VAT</option>
+              <option value="no">Không VAT</option>
             </select>
             <select
               aria-label="Trạng thái"
@@ -292,61 +296,54 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
             onRetry={() => void result.refetch()}
           />
         ) : result.data.customers.length ? (
-          <>
-            <div
-              className="erp-scroll"
-              role="region"
-              aria-label="Danh sách khách hàng"
-              ref={container}
-            >
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "Mã",
-                      "Tên và nguồn",
-                      "Điện thoại",
-                      "Địa chỉ",
-                      "VAT",
-                      "Trạng thái",
-                      "Thao tác",
-                    ].map((h) => (
-                      <th key={h} scope="col">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.data.customers.map((customer) => (
-                    <CustomerRow
-                      key={customer.id}
-                      customer={customer}
-                      actions={<CustomerActions customer={customer} {...actions.menu} />}
-                      onFocus={() => {
-                        focused.current = customer.id;
-                      }}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="erp-tools">
-              <Button
-                disabled={!filter.row}
-                onClick={() => change({ ...filter, row: filter.row - pageSize })}
-              >
-                Trước
-              </Button>
-              Trang {filter.row / pageSize + 1}
-              <Button
-                disabled={!result.data.moreCustomers || result.isFetching}
-                onClick={() => change({ ...filter, row: filter.row + pageSize })}
-              >
-                Tiếp theo
-              </Button>
-            </div>
-          </>
+          <MenuContext.Provider value={actions.menu}>
+            <DataTable<Summary>
+              hideSearch
+              selectable={false}
+              pagingDisabled={result.isFetching}
+              scrollRegion={{ ref: container, label: "Danh sách khách hàng" }}
+              result={{
+                items: result.data.customers,
+                total:
+                  result.data.total ??
+                  filter.row +
+                    (result.data.moreCustomers ? pageSize + 1 : result.data.customers.length),
+                page: filter.row / pageSize + 1,
+                pageSize,
+              }}
+              state={{
+                page: filter.row / pageSize + 1,
+                pageSize,
+                search: q,
+                filters: {},
+                columnVisibility: columns,
+                sort: filter.sort
+                  ? { field: filter.sort, direction: filter.direction ?? "asc" }
+                  : undefined,
+              }}
+              onStateChange={(next) => {
+                if (next.columnVisibility !== columns) {
+                  setColumns(next.columnVisibility);
+                  return;
+                }
+                change({
+                  ...filter,
+                  row: (next.page - 1) * next.pageSize,
+                  limit: String(next.pageSize),
+                  sort: next.sort?.field ?? "code",
+                  direction: next.sort?.direction ?? "asc",
+                });
+              }}
+              rowProps={(c) => ({
+                tabIndex: 0,
+                "data-id": c.id,
+                onFocus: () => {
+                  focused.current = c.id;
+                },
+              })}
+              columns={customerColumns}
+            />
+          </MenuContext.Provider>
         ) : filter.row ? (
           <Skeleton />
         ) : filtered ? (
@@ -363,42 +360,68 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
   );
 }
 
-function CustomerRow({
-  customer: c,
-  onFocus,
-  actions,
-}: {
-  actions: React.ReactNode;
-  customer: Summary;
-  onFocus: () => void;
-}) {
-  const [label, tone] = states[c.state];
+function CustomerLink({ customer: c, name = false }: { customer: Summary; name?: boolean }) {
   const router = useRouter({ warn: false });
-  const link = (text: string) =>
-    router ? (
-      <Link to="/admin/erp/customers/$id" params={{ id: c.id }} onClick={onFocus}>
-        {text}
-      </Link>
-    ) : (
-      text
-    );
-  return (
-    <tr tabIndex={0} onFocus={onFocus} data-id={c.id}>
-      <th scope="row">{link(c.code)}</th>
-      <td>
-        <strong>{link(c.name)}</strong>
-        <small>{c.source === "erp_native" ? "ERP tạo mới" : "Excel đã nhập"}</small>
-      </td>
-      <td>{c.phone || "—"}</td>
-      <td>{c.address || "—"}</td>
-      <td>
-        <span className="erp-mobile-label">VAT: </span>
-        {c.vat ? "8%" : "Không"}
-      </td>
-      <td>
-        <Badge tone={tone}>{label}</Badge>
-      </td>
-      <td>{actions}</td>
-    </tr>
+  const label = name ? c.name : c.code;
+  return router ? (
+    <Link
+      to="/admin/erp/customers/$id"
+      params={{ id: c.id }}
+      onClick={(e) => e.currentTarget.closest("tr")?.focus({ preventScroll: true })}
+    >
+      {label}
+    </Link>
+  ) : (
+    label
   );
 }
+
+const MenuContext = createContext<ReturnType<typeof useCustomerActions>["menu"] | null>(null);
+const customerColumns: ColumnDef<Summary, unknown>[] = [
+  {
+    accessorKey: "code",
+    header: "Mã",
+    enableHiding: false,
+    cell: ({ row }) => <CustomerLink customer={row.original} />,
+  },
+  {
+    accessorKey: "name",
+    header: "Tên khách hàng",
+    size: 210,
+    enableHiding: false,
+    cell: ({ row }) => (
+      <strong>
+        <CustomerLink customer={row.original} name />
+      </strong>
+    ),
+  },
+  { accessorKey: "phone", header: "Điện thoại", cell: ({ row }) => row.original.phone || "-" },
+  { accessorKey: "address", header: "Địa chỉ", cell: ({ row }) => row.original.address || "-" },
+  { accessorKey: "email", header: "Email", cell: ({ row }) => row.original.email || "-" },
+  {
+    accessorKey: "vat",
+    header: "VAT",
+    cell: ({ row }) => (
+      <>
+        <span className="erp-mobile-label">VAT: </span>
+        {row.original.vat ? "8%" : "Không"}
+      </>
+    ),
+  },
+  {
+    accessorKey: "state",
+    header: "Trạng thái",
+    cell: ({ row }) => {
+      const [label, tone] = states[row.original.state];
+      return <Badge tone={tone}>{label}</Badge>;
+    },
+  },
+  {
+    id: "actions",
+    header: "Thao tác",
+    enableHiding: false,
+    cell: function ActionCell({ row }) {
+      return <CustomerActions customer={row.original} {...useContext(MenuContext)!} />;
+    },
+  },
+];

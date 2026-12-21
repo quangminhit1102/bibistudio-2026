@@ -53,6 +53,11 @@ test("deleted records and child tabs require their own grants", async (t) => {
   const { body: page } = await limited("?status=all");
   assert.equal(page.customers.length, 50);
   assert.equal(page.moreCustomers, true);
+  const sorted = await limited("?vat=no&sort=name&direction=desc&limit=10");
+  assert.equal(sorted.body.total, 50);
+  assert.equal(sorted.body.customers.length, 10);
+  assert.equal(sorted.body.customers[0].code, "A9");
+  assert.equal((await limited("?sort=secret")).status, 400);
   assert.equal(page.customers[0].code, "A0");
   assert.equal((await limited("?status=all&row=50")).body.customers.length, 1);
   assert.equal((await limited("?status=deleted")).status, 403);

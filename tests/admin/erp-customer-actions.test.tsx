@@ -473,11 +473,11 @@ test.each(["list", "profile"])("%s denial purges recovery before another filter"
   await screen.findByText("Nhà sách thử");
   if (page === "list") {
     deny();
-    fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+    fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "yes" } });
     await screen.findByText(/DENIED/);
     expect(JSON.stringify(client.getQueriesData({}))).not.toMatch(/Kiểm tra|Nhà sách thử/);
   }
-  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "excel_import" } });
+  fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "no" } });
   await screen.findByText("Nhà sách thử");
   expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
   expect(button("Thao tác 001")).toBeEnabled();
@@ -560,7 +560,7 @@ test.each([
       await act(() => admin().login({ username: "next", password: "" }));
     } else {
       request.mockRejectedValueOnce(new AdminHttpError(403, "DENIED", "Không có quyền"));
-      fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+      fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "yes" } });
       await screen.findByText(/DENIED/);
       fireEvent.click(button("Thử lại"));
     }
@@ -761,7 +761,7 @@ test("list menu missing A removes only A, keeping other rows usable", async () =
     customers: [customer, { ...customer, id: otherId, code: "002", name: "Other" }],
     moreCustomers: false,
   });
-  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+  fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "yes" } });
   await screen.findByText("Other");
   request.mockRejectedValueOnce(missingCustomer());
   await menu();
@@ -1295,9 +1295,9 @@ async function fromInactiveList(focusOther = false) {
   );
   fireEvent.click(button("Bộ lọc"));
   fireEvent.change(screen.getByLabelText("Từ khóa"), { target: { value: "search-term" } });
-  fireEvent.change(screen.getByLabelText("Nguồn"), { target: { value: "erp_native" } });
+  fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "yes" } });
   fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
-  fireEvent.click(await screen.findByRole("button", { name: "Tiếp theo" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
   await screen.findByText(/Trang 2/);
   const region = await screen.findByRole("region", { name: "Danh sách khách hàng" });
   region.scrollTop = 175;
@@ -1342,7 +1342,7 @@ test.each(["normal", "missing", "other focus"])(
     const params = new URL(listReads().at(-1)![0], "https://example.test").searchParams;
     expect(Object.fromEntries(params)).toMatchObject({
       status: "inactive",
-      source: "erp_native",
+      vat: "yes",
       q: "search-term",
       row: "50",
     });
@@ -1432,13 +1432,13 @@ test("missing row refills the page before advancing by 50", async () => {
   await menu();
   await screen.findByText("Không tìm thấy khách");
   expect(screen.queryByText("Customer 1")).toBeNull();
-  expect(button("Tiếp theo")).toBeDisabled();
+  expect(button("Trang sau")).toBeDisabled();
   button("Thao tác 002").focus();
   await act(async () => refill.resolve());
   await screen.findByText("Customer 51");
   expect(button("Thao tác 002")).toHaveFocus();
   expect(screen.getByLabelText("Trạng thái")).toHaveValue("inactive");
-  fireEvent.click(button("Tiếp theo"));
+  fireEvent.click(button("Trang sau"));
   await screen.findByText("Customer 52");
   expect(screen.queryByText("Customer 1")).toBeNull();
 });
@@ -1476,7 +1476,7 @@ test.each([401, 403])(
     await act(async () => succeed());
     await screen.findByText(/DENIED/);
     expect(screen.getByLabelText("Từ khóa")).toHaveValue("");
-    expect(screen.getByLabelText("Nguồn")).toHaveValue("all");
+    expect(screen.getByLabelText("Lọc VAT")).toHaveValue("all");
     expect(screen.getByLabelText("Trạng thái")).toHaveValue("active");
     expect(button("Bộ lọc")).toHaveAttribute("aria-expanded", "false");
     expect(JSON.stringify(client.getQueriesData({}))).not.toContain("search-term");
@@ -1510,7 +1510,7 @@ test("deleting the only row on page two waits for refresh before fallback", asyn
     })
     .mockResolvedValueOnce({ customers: [summary], moreCustomers: false });
   fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
-  fireEvent.click(await screen.findByRole("button", { name: "Tiếp theo" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
   await open("Xóa");
   const confirm = await review();
   const page = Promise.withResolvers<unknown>();
