@@ -1,3 +1,4 @@
+import { DataTable, type TableState } from "../../shared/tables/data-table";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../shared/ui/primitives";
 import { type AdminHttpClient } from "@/lib/admin-http";
@@ -53,28 +54,40 @@ export function Status({
   if (state.loading) return <p role="status">Đang xử lý trên máy chủ…</p>;
   return null;
 }
+function compareReportValues(a: string, b: string) {
+  if (!/^-?\d+(?:\.\d+)?$/.test(a) || !/^-?\d+(?:\.\d+)?$/.test(b))
+    return a.localeCompare(b, "vi", { numeric: true });
+  const [ai, af = ""] = a.split("."),
+    [bi, bf = ""] = b.split(".");
+  const scale = Math.max(af.length, bf.length);
+  const diff = BigInt(ai + af.padEnd(scale, "0")) - BigInt(bi + bf.padEnd(scale, "0"));
+  return diff < 0n ? -1 : diff > 0n ? 1 : 0;
+}
+
 export function Grid<T>({
   title,
   columns,
   rows,
   cells,
   search,
+  values,
 }: {
   title: string;
   columns: string[];
   rows: T[];
   cells: (row: T) => ReactNode[];
   search?: (row: T) => string;
+  values?: (row: T) => string[];
 }) {
-  const [q, filter] = useState(""),
-    [index, page] = useState(0);
+  const [q, filter] = useState("");
+  const [state, set] = useState<TableState>({ page: 1, pageSize: 25, filters: {}, search: "" });
   const found =
     search && q
       ? rows.filter((r) =>
           search(r).toLocaleLowerCase("vi").includes(q.trim().toLocaleLowerCase("vi")),
         )
       : rows;
-  const start = index * 25;
+  const items = found.map((row, i) => ({ id: String(i), row, values: values?.(row) }));
   return (
     <div className="rp-grid">
       <div className="erp-tools">
@@ -89,7 +102,7 @@ export function Grid<T>({
             value={q}
             onChange={(e) => {
               filter(e.target.value);
-              page(0);
+              set({ ...state, page: 1 });
             }}
           />
         )}
@@ -97,47 +110,26 @@ export function Grid<T>({
       {!found.length ? (
         <p>Không có dòng phù hợp.</p>
       ) : (
-        <div tabIndex={0} role="region" aria-label={title} className="erp-scroll">
-          <table aria-label={title}>
-            <thead>
-              <tr>
-                {columns.map((col) => (
-                  <th scope="col" key={col}>
-                    {col}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {found.slice(start, start + 25).map((row, i) => (
-                <tr key={start + i}>
-                  {cells(row).map((item, j) =>
-                    j ? (
-                      <td key={j}>{item}</td>
-                    ) : (
-                      <th key={j} scope="row">
-                        {item}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {found.length > 25 && (
-        <div className="erp-tools">
-          <Button disabled={!index} onClick={() => page(index - 1)}>
-            Trước
-          </Button>
-          <span aria-live="polite">
-            Trang {index + 1} / {Math.ceil(found.length / 25)}
-          </span>
-          <Button disabled={start + 25 >= found.length} onClick={() => page(index + 1)}>
-            Tiếp
-          </Button>
-        </div>
+        <DataTable<(typeof items)[number]>
+          hideSearch
+          selectable={false}
+          tableLabel={title}
+          clientRows={items}
+          state={state}
+          onStateChange={set}
+          result={{ items, total: items.length, page: state.page, pageSize: state.pageSize }}
+          columns={columns.map((header, j) => ({
+            header,
+            id: String(j),
+            enableHiding: j !== 0,
+            enableSorting: !!values,
+            sortDescFirst: false,
+            accessorFn: (r) => r.values?.[j] ?? "",
+            sortingFn: (a, b, id) => compareReportValues(a.getValue(id), b.getValue(id)),
+            cell: ({ row }) => cells(row.original.row)[j],
+            size: j === 0 ? 220 : 140,
+          }))}
+        />
       )}
     </div>
   );
@@ -168,6 +160,7 @@ export function Orders({ orders, select }: { orders: Order[]; select: (o: Order)
     <Grid
       title="Phiếu trong kỳ"
       rows={orders}
+      values={(o) => [o.code, o.day, o.customer, o.origin, o.c, o.d, o.difference]}
       columns={["Phiếu", "Ngày", "Khách hàng", "Nguồn", "C", "D", "C − D"]}
       search={(o) => [o.code, o.day, o.customer, o.origin, ...o.lines.map((l) => l.key)].join(" ")}
       cells={(o) => [
@@ -197,6 +190,7 @@ export function OrderDetail({ order }: { order: Order }) {
       <Grid
         title="Chi tiết D"
         rows={order.lines}
+        values={(l) => [l.key, l.name, l.qty, l.amount, l.sku ?? ""]}
         columns={["Khóa gốc", "Tên lưu trên phiếu", "Số lượng", "Thành tiền", "Nhóm kho"]}
         cells={(l) => [
           <Raw text={l.key} />,

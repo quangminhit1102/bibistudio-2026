@@ -279,3 +279,20 @@ test("Excel requires reports.export and genuine native-looking Excel keys remain
   render(<Reports />);
   expect(await screen.findByRole("button", { name: "Xuất Excel" })).toBeVisible();
 });
+
+test("Website report columns sort exact totals and support page sizes", async () => {
+  const user = userEvent.setup();
+  request.mockResolvedValueOnce({
+    ...report,
+    customers: [
+      { name: "A", amount: "100", months },
+      { name: "B", amount: "9", months },
+    ],
+  });
+  render(<Reports />);
+  await user.click(await screen.findByRole("button", { name: "Tổng C" }));
+  expect(screen.getAllByRole("row")[1]).toHaveTextContent("B");
+  await user.selectOptions(screen.getByLabelText("Số dòng mỗi trang"), "10");
+  await user.click(screen.getByRole("button", { name: "Cột" }));
+  expect(screen.getByRole("checkbox", { name: "Tổng C" })).toBeChecked();
+});

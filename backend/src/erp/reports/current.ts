@@ -1,7 +1,7 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import { formatDecimal, parseDecimal } from "../decimal";
-import { badRead, dateValue, onlyKeys, readScope, staleRead } from "../read/context";
+import { validId, badRead, dateValue, onlyKeys, readScope, staleRead } from "../read/context";
 
 export const units = (value: string, scale = 8) => parseDecimal(value, { precision: 65, scale });
 export const money = (v: bigint) => formatDecimal(v, 8);
@@ -132,15 +132,30 @@ export async function currentReport(
   input: Record<string, unknown>,
   comparisonKeys: string[] = [],
 ) {
+  const { customerId, ...dates } = input;
+  if (customerId !== undefined && !validId(customerId)) throw badRead();
   const scope = readScope(c, "reports.view"),
-    { from, to } = period(input);
+    { from, to } = period(dates);
   const stamp = (day: string, offset: number) =>
     new Date(Date.parse(day) + (offset * 24 - 7) * 3600000)
       .toISOString()
       .slice(0, 23)
       .replace("T", " ");
   const bounds = [stamp(from, 0), stamp(to, 1)];
-  const range = "o.status=1 AND o.visible=1 AND o.occurred_at>=? AND o.occurred_at<?";
+  const periodClause = "o.occurred_at>=? AND o.occurred_at<?";
+  const [options] = await c.execute<RowDataPacket[]>(
+    `SELECT o.customer_id id,MAX(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value')))) name
+ FROM erp_order_current o JOIN sales_order_versions v ON v.id=o.current_version_id
+ WHERE o.status=1 AND o.visible=1 AND ${periodClause} AND o.customer_id IS NOT NULL GROUP BY o.customer_id ORDER BY name,o.customer_id LIMIT 10001`,
+    bounds,
+  );
+  const customerClause = customerId ? " AND o.customer_id=?" : "";
+  if (typeof customerId === "string") bounds.push(customerId);
+  const [[counts]] = await c.execute<RowDataPacket[]>(
+    `SELECT COUNT(*) total FROM erp_order_current o WHERE o.status=2 AND ${periodClause}${customerClause}`,
+    bounds,
+  );
+  const range = "o.status=1 AND o.visible=1 AND " + periodClause + customerClause;
   const [headers] = await c.execute<RowDataPacket[]>(
     `SELECT o.order_id,h.code,h.source,o.revision,o.customer_id,v.customer_snapshot,o.occurred_at,o.customer_subtotal,o.line_subtotal,v.legacy_stored_subtotal
  FROM erp_order_current o JOIN sales_orders h ON h.id=o.order_id
@@ -226,6 +241,9 @@ export async function currentReport(
   return {
     from,
     to,
+    voidCount: Number(counts.total),
+    customerOptions: options,
+    customerId: typeof customerId === "string" ? customerId : undefined,
     basis: { customer: "legacy_customer_C", product: "product_D", versions: "current_versions" },
     revision: scope.revision,
     timezone: "Asia/Ho_Chi_Minh",

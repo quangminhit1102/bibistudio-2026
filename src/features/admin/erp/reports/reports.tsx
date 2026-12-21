@@ -35,6 +35,7 @@ export function Reports() {
 }
 function Dashboard({ http }: { http: AdminHttpClient }) {
   const { session } = useAdmin();
+  const [customerId, chooseCustomer] = useState("");
   const [mode, setMode] = useState(periods[0]),
     [day, setDay] = useState(vnDay),
     [end, setEnd] = useState(vnDay);
@@ -44,6 +45,7 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
   function load() {
     download.reset();
     const query = new URLSearchParams(range(mode, day, end));
+    if (customerId) query.set("customerId", customerId);
     void run((signal) => http.request("/api/erp/reports?" + query, { signal }));
   }
   useEffect(() => {
@@ -58,7 +60,15 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
     if (!r) return;
     const { from, to, revision } = r;
     void download.run(async (signal) => {
-      const file = await http.downloadReport(new URLSearchParams({ from, to, revision }), signal);
+      const file = await http.downloadReport(
+        new URLSearchParams({
+          from,
+          to,
+          revision,
+          ...(r.customerId ? { customerId: r.customerId } : {}),
+        }),
+        signal,
+      );
       signal.throwIfAborted();
       const link = document.createElement("a");
       link.download = "bao-cao-" + from + "-" + to + ".xlsx";
@@ -90,6 +100,20 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
           <select value={mode} onChange={(e) => setMode(e.target.value)}>
             {periods.map((p) => (
               <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Lọc khách hàng
+          <select value={customerId} onChange={(e) => chooseCustomer(e.target.value)}>
+            <option value="">Tất cả khách hàng</option>
+            {customerId && !r?.customerOptions?.some((x) => x.id === customerId) && (
+              <option value={customerId}>Khách đã chọn</option>
+            )}
+            {r?.customerOptions?.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name} · {x.id.slice(-6)}
+              </option>
             ))}
           </select>
         </label>
@@ -251,7 +275,8 @@ function Results({ r }: { r: Report }) {
     <>
       <p role="status">
         {date(r.from)} – {date(r.to)} · Giờ Việt Nam · Phiên dữ liệu {r.revision} ·{" "}
-        {r.orders.length} phiếu xác nhận đang hiện
+        {r.orders.length} phiếu xác nhận đang hiện · {r.voidCount ?? 0} phiếu hủy{" "}
+        {r.customerId && " · Đang lọc theo khách"}
       </p>
       <Totals data={r} />
       {r.from.slice(0, 4) !== r.to.slice(0, 4) && (
@@ -290,6 +315,7 @@ function Results({ r }: { r: Report }) {
                 title="Doanh thu khách hàng (C)"
                 columns={["Tên trên phiếu gần nhất", "Tổng C", ...months]}
                 rows={r.customers}
+                values={(x) => [x.name, x.amount, ...x.months]}
                 search={(x) => x.name}
                 cells={(x) => [x.name, num(x.amount), ...x.months.map(num)]}
               />
@@ -311,6 +337,13 @@ function Results({ r }: { r: Report }) {
                   title="Sản phẩm (D)"
                   columns={["Khóa gốc", "Nhóm kho", "Số lượng", "Tổng D", ...months]}
                   rows={r.products}
+                  values={(x) => [
+                    x.key,
+                    x.sku ?? "",
+                    x.qty,
+                    x.amount,
+                    ...(measure === "Doanh thu" ? x.months : x.quantities),
+                  ]}
                   search={(x) => [x.key, x.name, x.sku].join(" ")}
                   cells={(x) => [
                     <>

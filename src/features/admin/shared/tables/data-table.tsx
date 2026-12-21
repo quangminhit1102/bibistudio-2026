@@ -46,6 +46,7 @@ export function DataTable<T extends { id: string }>({
   mobileRow,
   pageSizes = [10, 20, 50, 100],
   rowProps,
+  tableLabel,
   hideSearch = false,
   scrollRegion,
   pagingDisabled = false,
@@ -64,6 +65,7 @@ export function DataTable<T extends { id: string }>({
   selectable?: boolean;
   mobileRow?: (row: T) => ReactNode;
   pageSizes?: number[];
+  tableLabel?: string;
   hideSearch?: boolean;
   pagingDisabled?: boolean;
   scrollRegion?: { label: string; ref: React.Ref<HTMLDivElement> };
@@ -201,7 +203,7 @@ export function DataTable<T extends { id: string }>({
           role={scrollRegion ? "region" : undefined}
           aria-label={scrollRegion?.label ?? "Bảng dữ liệu có thể cuộn ngang"}
         >
-          <table className="a-table">
+          <table aria-label={tableLabel} className="a-table">
             <thead>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>

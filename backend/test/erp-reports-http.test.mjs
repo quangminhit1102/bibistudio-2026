@@ -42,6 +42,10 @@ test("reports-only: current revisions, exact amounts, no repeated C, safe workbo
   assert.equal((await user(path + query)).orders.length, 0);
   const confirmed = await write("confirm", pin);
   const data = await user(path + query);
+  assert.equal(data.voidCount, 0);
+  assert.equal((await user(path + query + "&customerId=" + data.customerOptions[0].id)).c, "19");
+  assert.equal((await user(path + query + "&customerId=" + randomUUID())).orders.length, 0);
+  await user(path + query + "&customerId=bad", { status: 400 });
   assert.equal(data.c, "19");
   assert.equal(data.d, "19");
   assert.equal(data.qty, "1");
