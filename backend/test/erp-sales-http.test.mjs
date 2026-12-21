@@ -320,6 +320,52 @@ test("manifest business IDs work for sales but cannot serve as retry keys", asyn
   assert.equal((await admin(path + "/" + saved.id)).customerId, id);
 });
 
+test("exact customer filter separates namesakes before paging and preserves CSV permissions", async (t) => {
+  const { f, admin, user, form, write, customerId, itemId } = await setup(t);
+  const other = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at) VALUES(?,'ALT','ERP customer','individual',1,'erp_native',NOW(3),NOW(3))",
+    [other],
+  );
+  const [quote] = (await post(admin, "/quotes", { customerId: other, itemIds: [itemId] })).rows;
+  await write(
+    cmd("create", {
+      form: { ...form, customerId: other, lines: [{ itemId, qty: "1", quote: quote.token }] },
+    }),
+  );
+  const legacy = await write(cmd("create", { form }));
+  await f.pool.execute(
+    "UPDATE sales_order_versions v JOIN sales_orders o ON v.id=o.current_version_id SET v.customer_id=NULL,o.customer_id=NULL WHERE o.public_id=?",
+    [legacy.id],
+  );
+  for (let i = 0; i < 10; i++) await write(cmd("create", { form }));
+  await f.pool.execute("UPDATE customers SET active=0 WHERE id=?", [other]);
+  const options = await admin(path + "/customer-options?q=ERP");
+  assert.deepEqual(options.rows.map((r) => r.id).sort(), [customerId, other].sort());
+  assert.deepEqual((await admin(path + "/customer-options?q=ALT")).rows, [
+    { id: other, code: "ALT", name: "ERP customer" },
+  ]);
+  const filter = "?limit=10&from=2026-12-20&to=2026-12-20&vat=yes&status=draft&customerId=" + other;
+  const filtered = await admin(path + filter);
+  assert.equal(filtered.total, 1);
+  assert.deepEqual(
+    filtered.rows.map((row) => row.customerId),
+    [other],
+  );
+  assert.equal((await admin(path + "?limit=10")).total, 12);
+  assert.equal((await admin(path + "?customerId=" + other + "&vat=no")).rows.length, 0);
+  await admin(path + "?customerId=invalid", { status: 400 });
+  await user(path + "/customer-options", { status: 403 });
+  await f.pool.query(
+    "INSERT INTO role_permissions VALUES('system-user','sales.view'),('system-user','sales.export')",
+  );
+  assert.deepEqual(await user(path + filter + "&export=1"), filtered);
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id='sales.export'",
+  );
+  await user(path + filter + "&export=1", { status: 403 });
+});
+
 test("Website slip filters use Vietnam days, VAT and stable server pagination", async (t) => {
   const { admin, write, form } = await setup(t);
   await write(cmd("create", { form }));

@@ -30,6 +30,7 @@ import {
 } from "./model";
 import { Document } from "./Paper";
 import { Editor } from "./Editor";
+import { CustomerFilter } from "./CustomerFilter";
 import "../workspace.css";
 import "./sales.css";
 
@@ -54,7 +55,7 @@ function Orders({
   const [q, search] = useState(""),
     [status, filter] = useState("all"),
     [paging, setPaging] = useState<Paging>({ offset: 0 }),
-    [criteria, setCriteria] = useState({ vat: "", from: "", to: "" });
+    [criteria, setCriteria] = useState({ vat: "", from: "", to: "", customerId: "" });
   const page = (offset: number) => setPaging({ ...paging, offset });
   function update(field: keyof typeof criteria, value: string) {
     setCriteria({ ...criteria, [field]: value });
@@ -94,6 +95,7 @@ function Orders({
               }}
             />
           </label>
+          <CustomerFilter onChange={(id) => update("customerId", id)} />
           <label>
             Trạng thái
             <select

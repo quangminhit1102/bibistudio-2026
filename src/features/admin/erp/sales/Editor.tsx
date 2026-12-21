@@ -24,8 +24,8 @@ type Option = {
   barcode?: string;
   unit?: string;
   address?: string;
-  vat: number;
-  revision: number;
+  vat?: number;
+  revision?: number;
 };
 type Quote = {
   token?: string;
@@ -34,13 +34,15 @@ type Quote = {
   source: "default" | "custom" | "manual";
   customerId: string;
 };
-function Picker({
+export function Picker({
+  filter = false,
   customer = false,
   choose,
   input,
 }: {
   customer?: boolean;
-  choose: (v: Option) => void;
+  filter?: boolean;
+  choose: (v: Option, label: string) => void;
   input?: RefObject<HTMLInputElement | null>;
 }) {
   const { api, key } = useSales();
@@ -48,8 +50,8 @@ function Picker({
     [q, search] = useState(""),
     [index, mark] = useState(0),
     [offset, page] = useState(0);
-  const kind = customer ? "customers" : "items";
-  const label = customer ? "Tìm khách hàng" : "Tìm sản phẩm";
+  const kind = filter ? "customer-options" : customer ? "customers" : "items";
+  const label = filter ? "Khách hàng" : customer ? "Tìm khách hàng" : "Tìm sản phẩm";
   const results = useQuery({
     queryKey: [...key, kind, q, offset],
     queryFn: ({ signal }) =>
@@ -65,8 +67,17 @@ function Picker({
     gcTime: 0,
   });
   const rows = results.data?.rows ?? [];
+  function optionLabel(row: Option) {
+    const details = [row.code, row.barcode, row.unit].filter(Boolean);
+    const duplicate = rows.some(
+      (other) => other.id !== row.id && other.name === row.name && other.code === row.code,
+    );
+    if (filter && (!row.code || duplicate || offset > 0 || results.data?.more))
+      details.push(row.id);
+    return details.join(" · ");
+  }
   function pick(v: Option) {
-    choose(v);
+    choose(v, optionLabel(v));
     search("");
     page(0);
     mark(0);
@@ -87,7 +98,7 @@ function Picker({
           aria-label={label}
           autoComplete="off"
           maxLength={100}
-          placeholder={customer ? "Mã hoặc tên khách" : "Quét mã, nhập tên hoặc mã hàng"}
+          placeholder={customer || filter ? "Mã hoặc tên khách" : "Quét mã, nhập tên hoặc mã hàng"}
           value={q}
           onClick={() => show(true)}
           onFocus={() => show(true)}
@@ -135,7 +146,7 @@ function Picker({
                 aria-current={i === index}
                 onClick={() => pick(r)}
               >
-                {r.name} <small>{[r.code, r.barcode, r.unit].filter(Boolean).join(" · ")}</small>
+                {r.name} <small>{optionLabel(r)}</small>
               </button>
             ))
           )}

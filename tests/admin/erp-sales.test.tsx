@@ -2,6 +2,7 @@ import { test, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import * as csvFiles from "../../src/features/admin/shared/lib/text";
 import { Sales } from "../../src/features/admin/erp/sales";
 import { AdminHttpError } from "../../src/lib/admin-http";
 const guard = vi.fn((_dirty: boolean) => ({ status: "idle" }));
@@ -334,6 +335,55 @@ test("historical selection is read-only, clone reuses the pinned line, reprice i
     copiedFrom: "private-line",
   });
   expect(request.mock.calls.at(-1)?.[1].body.form.lines[0]).not.toHaveProperty("source");
+});
+
+test("changing the customer filter discards a late CSV response", async () => {
+  grants.push("sales.export");
+  const download = vi.spyOn(csvFiles, "downloadBlob").mockImplementation(() => {});
+  const pending = Promise.withResolvers<{ rows: (typeof slip)[] }>();
+  request.mockImplementation(async (url: string) => {
+    if (url.includes("export=1")) return pending.promise;
+    if (url.includes("/customer-options")) return { rows: [{ id: "a", code: "KH01", name: "An" }] };
+    return { rows: [slip] };
+  });
+  open();
+  fireEvent.click(await screen.findByText("Xuất CSV trang này"));
+  fireEvent.change(screen.getByLabelText("Khách hàng"), { target: { value: "An" } });
+  fireEvent.click(await screen.findByRole("button", { name: /An.*KH01/ }));
+  await waitFor(() => expect(request.mock.calls.at(-1)![0]).toContain("customerId=a"));
+  pending.resolve({ rows: [slip] });
+  await screen.findByText("Xuất CSV trang này");
+  expect(download).not.toHaveBeenCalled();
+});
+
+test("exact customer filter resets paging and shares its criteria with CSV", async () => {
+  grants.push("sales.export");
+  request.mockImplementation(async (url: string) =>
+    url.includes("/customer-options")
+      ? {
+          rows: [
+            { id: "a", code: "KH01", name: "An" },
+            { id: "b", code: "KH02", name: "An" },
+          ],
+          more: false,
+        }
+      : { rows: [slip], total: 30, more: true },
+  );
+  open();
+  const selected = () => new URL(request.mock.calls.at(-1)![0], "http://localhost").searchParams;
+  fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
+  await waitFor(() => expect(selected().get("offset")).toBe("25"));
+  fireEvent.change(screen.getByLabelText("Khách hàng"), { target: { value: "An" } });
+  fireEvent.click(await screen.findByRole("button", { name: /An.*KH02/ }));
+  await waitFor(() => expect(selected().get("customerId")).toBe("b"));
+  expect(selected().get("offset")).toBe("0");
+  request.mockRejectedValueOnce(new Error("revoked"));
+  fireEvent.click(await screen.findByText("Xuất CSV trang này"));
+  await screen.findByText(/Không thể xuất CSV/);
+  expect(selected().get("customerId")).toBe("b");
+  expect(selected().get("export")).toBe("1");
+  fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc khách hàng" }));
+  await waitFor(() => expect(selected().has("customerId")).toBe(false));
 });
 
 test("back from hide clears the reason before void; list filter survives detail", async () => {

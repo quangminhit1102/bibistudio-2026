@@ -28,7 +28,7 @@ export function salesRoutes(
     requirePermission("sales.view"),
   );
   const body = [requireBrowserOrigin(config), json({ limit: "2mb", strict: true })];
-  for (const kind of ["customers", "items", "orders", "history"] as const) {
+  for (const kind of ["customers", "customer-options", "items", "orders", "history"] as const) {
     const path = kind === "orders" ? "/" : kind === "history" ? "/:id/versions" : "/" + kind;
     r.get(path, async (req, res) => {
       res.json(

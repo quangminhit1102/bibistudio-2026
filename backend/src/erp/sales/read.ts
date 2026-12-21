@@ -105,10 +105,31 @@ export function snapshot(v: RecordData, lines: RecordData[]) {
 export async function list(
   c: PoolConnection,
   raw: unknown,
-  kind: "customers" | "items" | "orders" | "history",
+  kind: "customers" | "customer-options" | "items" | "orders" | "history",
   id?: string,
 ) {
   readScope(c, "sales.view");
+  if (kind === "customer-options") {
+    const { q, offset } = validate(search, raw);
+    // Historical customers remain selectable even after deactivation.
+    const [rows] = await c.query<RowDataPacket[]>(
+      `WITH ranked AS (
+         SELECT v.customer_id AS id, v.customer_snapshot,
+           ROW_NUMBER() OVER (PARTITION BY v.customer_id ORDER BY v.created_at DESC, v.id DESC) AS position_in_customer
+         FROM sales_orders o JOIN sales_order_versions v ON v.id=o.current_version_id
+         WHERE v.customer_id IS NOT NULL
+       ), options_by_id AS (
+         SELECT id, JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.code')) AS code,
+           COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.name')),
+                    JSON_UNQUOTE(JSON_EXTRACT(customer_snapshot,'$.value')), 'Chưa xác định') AS name
+         FROM ranked WHERE position_in_customer=1
+       )
+       SELECT id, code, name FROM options_by_id
+       WHERE CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ORDER BY name,code,id LIMIT 26 OFFSET ?`,
+      [like(q), offset],
+    );
+    return page(rows);
+  }
   if (kind === "customers" || kind === "items") {
     const { q, offset } = validate(search, raw);
     const [rows] =
@@ -133,11 +154,13 @@ export async function list(
     vat,
     from,
     to,
+    customerId,
     export: csv,
   } = validate(filters, raw);
   if (csv) readScope(c, "sales.export");
   const history = kind === "history";
   if (history) readScope(c, "sales.history");
+  const selectedCustomer = history ? undefined : customerId;
   const state = {
     all: "1",
     draft: "v.status=0",
@@ -159,12 +182,14 @@ export async function list(
  IF(o.source=1 AND v.revision=1,'Nhập từ Excel',v.reason) reason,u.display_name actor
  FROM sales_orders o JOIN sales_order_versions v ON ${history ? "v.order_id=o.id" : "v.id=o.current_version_id"} LEFT JOIN users u ON u.id=v.actor_id
  WHERE ${history ? "o.public_id=?" : "(o.public_id=? OR o.code LIKE ? ESCAPE '=' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value'))) LIKE ? ESCAPE '=')"} AND ${state}
+ ${selectedCustomer ? "AND v.customer_id=?" : ""}
  ${vat ? "AND v.vat_enabled=?" : ""}
  ${from ? "AND v.occurred_at>=DATE_SUB(?,INTERVAL 7 HOUR)" : ""}
  ${to ? "AND v.occurred_at<DATE_ADD(?,INTERVAL 17 HOUR)" : ""}
  ORDER BY ${orderBy} ${direction ?? "desc"},v.id DESC LIMIT ? OFFSET ?`,
     [
       ...(history ? [id] : [groupId(q), like(q), like(q)]),
+      ...(selectedCustomer ? [selectedCustomer] : []),
       ...(vat ? [vat === "yes" ? 1 : 0] : []),
       ...(from ? [from + " 00:00:00"] : []),
       ...(to ? [to + " 00:00:00"] : []),
