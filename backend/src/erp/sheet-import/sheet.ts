@@ -1,0 +1,196 @@
+import { Readable } from "node:stream";
+import { z } from "zod";
+import { ApiError } from "../../http/errors";
+import { parseIntent } from "../customers/contracts";
+import { fileLimit, invalidFile } from "../import/contracts";
+import { readWorkbook } from "../import/workbook";
+import { cellCoordinates } from "../import/xml-cells";
+import { excelMime } from "../reports/excel";
+import { positive } from "../sales/contracts";
+
+export const templates = {
+  customers: {
+    sheet: "Khách hàng",
+    headers: [
+      "Mã khách",
+      "Tên khách",
+      "Loại khách",
+      "VAT",
+      "Điện thoại",
+      "Email",
+      "Địa chỉ",
+      "Người đại diện",
+      "Ghi chú",
+    ],
+  },
+  items: {
+    sheet: "Sản phẩm",
+    headers: ["Mã SKU", "Tên sản phẩm", "Đơn vị", "Giá mặc định", "Mã vạch"],
+  },
+  sales: {
+    sheet: "Phiếu mua hàng",
+    headers: [
+      "Mã nhóm phiếu",
+      "Ngày",
+      "Mã khách",
+      "VAT",
+      "Mã SKU",
+      "Số lượng",
+      "Đơn giá",
+      "Ghi chú",
+    ],
+  },
+};
+export type Kind = keyof typeof templates;
+export type Row = { row: number; values: string[] };
+export type Issue = { sheet: string; row: number; column: string; value: string; message: string };
+export function issue(kind: Kind, r: Row, index: number, message: string): Issue {
+  const { sheet, headers } = templates[kind];
+  return { sheet, row: r.row, column: headers[index], value: r.values[index], message };
+}
+const types = new Map([
+  ["Cá nhân", "individual"],
+  ["Công ty", "company"],
+  ["Nhà sách", "bookstore"],
+]);
+const fields = [
+  "code",
+  "name",
+  "kind",
+  "vat",
+  "phone",
+  "email",
+  "address",
+  "representative",
+  "notes",
+];
+export function customerIntent([
+  ,
+  name,
+  type,
+  vat,
+  phone,
+  email,
+  address,
+  representative,
+  notes,
+]: string[]) {
+  const intent = parseIntent({
+    action: "create",
+    changes: {
+      name,
+      kind: types.get(type),
+      vat: vat === "Có",
+      phone,
+      email,
+      address,
+      representative,
+      notes,
+    },
+    keepSeparate: true,
+    reason: "Nhập Excel theo mã khách riêng",
+  });
+  if (intent.action !== "create") throw invalidFile();
+  return intent;
+}
+function excelDay(value: string, date1904: boolean) {
+  if (!/^\d{1,7}$/.test(value)) return "";
+  const serial = Number(value);
+  if (!date1904 && (serial === 60 || !serial)) return "";
+  const day = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, serial < 60 ? 31 : 30);
+  return new Date(day + serial * 86400000).toISOString().slice(0, 10);
+}
+export async function parseSheet(kind: Kind, bytes: Uint8Array) {
+  if (bytes.length > 1024 * 1024) throw fileLimit();
+  const { headers, sheet } = templates[kind];
+  const book = await readWorkbook(Readable.from([bytes]), {
+    extension: ".xlsx",
+    contentType: excelMime,
+    templateSheet: sheet,
+  });
+  const grid = new Map<number, Row>();
+  const errors: Issue[] = [];
+  for (const cell of book.cells) {
+    const { row, column } = cellCoordinates(cell.address);
+    const index = column - 1;
+    let value = (cell.displayValue ?? cell.value ?? "").trim();
+    if (!value && cell.formula === null) continue;
+    if (row > 201) throw fileLimit();
+    if (column > headers.length) throw invalidFile();
+    const record = grid.get(row) ?? { row, values: Array(headers.length).fill("") };
+    grid.set(row, record);
+    const date = kind === "sales" && index === 1;
+    const numeric = kind === "items" ? index === 3 : kind === "sales" && [5, 6].includes(index);
+    if (date && cell.type === "n") value = excelDay(value, book.date1904) || value;
+    record.values[index] = cell.formula === null ? value : "=" + cell.formula;
+    if (cell.formula !== null)
+      errors.push(issue(kind, record, index, "Thay công thức bằng giá trị."));
+    else if (
+      (kind === "items" && /\p{Cc}/u.test(value)) ||
+      /(?![\n\r\t])[\p{Cc}\p{Cs}\ufffe\uffff]/u.test(value)
+    )
+      errors.push(issue(kind, record, index, "Xóa ký tự điều khiển không hợp lệ."));
+    else if (
+      !["s", "inlineStr", "str"].includes(cell.type) &&
+      !(cell.type === "n" && (date || numeric)) &&
+      !(date && cell.type === "d")
+    )
+      errors.push(issue(kind, record, index, "Định dạng ô là văn bản để giữ nguyên giá trị."));
+  }
+  if (headers.some((h, i) => grid.get(1)?.values[i] !== h)) throw invalidFile();
+  grid.delete(1);
+  const rows = [...grid.values()];
+  if (!rows.length) throw new ApiError(400, "EMPTY_SHEET", "Mẫu chưa có dòng dữ liệu.");
+  const codes = new Map<string, Row>(),
+    barcodes = new Set<string>();
+  for (const r of rows) {
+    const v = r.values;
+    const add = (index: number, message: string) => errors.push(issue(kind, r, index, message));
+    const required = (index: number, max: number) => {
+      if (!v[index] || v[index].length > max) add(index, `Nhập từ 1 đến ${max} ký tự.`);
+    };
+    const decimal = (index: number) => {
+      if (!positive.safeParse(v[index]).success)
+        add(index, "Nhập số dương đến 1 tỷ, tối đa 4 chữ số thập phân.");
+    };
+    required(0, kind === "customers" ? 64 : 96);
+    const first = codes.get(v[0]);
+    if (first && kind !== "sales") add(0, "Mã bị trùng trong tệp.");
+    if (!first) codes.set(v[0], r);
+    if (kind !== "items" && !["Có", "Không"].includes(v[3])) add(3, "Nhập Có hoặc Không.");
+    if (kind === "customers") {
+      try {
+        customerIntent(v);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== "INVALID_CUSTOMER_INTENT") throw e;
+        for (const { field, message } of (
+          e.details as { fields: { field: string; message: string }[] }
+        ).fields)
+          add(fields.indexOf(field), message);
+      }
+    } else if (kind === "items") {
+      required(1, 255);
+      required(2, 64);
+      decimal(3);
+      if (v[4]) {
+        required(4, 128);
+        if (barcodes.has(v[4])) add(4, "Mã vạch bị trùng trong tệp.");
+        barcodes.add(v[4]);
+      }
+    } else {
+      required(2, 64);
+      required(4, 96);
+      decimal(5);
+      decimal(6);
+      if (!z.iso.date().safeParse(v[1]).success || v[1] < "1000-01-02")
+        add(1, "Nhập ngày hợp lệ dạng NĂM-THÁNG-NGÀY.");
+      if (v[7].length > 4000) add(7, "Ghi chú tối đa 4.000 ký tự.");
+      if (first)
+        for (const i of [1, 2, 3, 7])
+          if (first.values[i] !== v[i])
+            add(i, "Thông tin phải giống nhau trong cùng mã nhóm phiếu.");
+    }
+  }
+  return { kind, headers, rows, errors, hash: book.sha256, count: codes.size };
+}
+export type Sheet = Awaited<ReturnType<typeof parseSheet>>;

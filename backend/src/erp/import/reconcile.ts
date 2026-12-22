@@ -1,3 +1,4 @@
+import { manualJoin } from "../pricing";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
@@ -954,16 +955,18 @@ async function importedPrice(
     custom
       ? `SELECT v.generation revision,v.before_price oldPrice,v.after_price newPrice,o.public_id operation
      FROM customer_price_versions v JOIN sales_items s ON s.id=v.sales_item_id
-     LEFT JOIN erp_operations o ON o.id=v.operation_id AND o.action='pricing.customer'
+     LEFT JOIN erp_operations o ON o.id=v.operation_id AND (o.action='pricing.customer' OR (o.action='pricing.manual' AND v.after_price IS NULL))
        AND o.target_identity=s.public_id AND o.actor_id=v.actor_id AND o.reason=v.reason
        AND o.from_revision=v.generation-1 AND o.to_revision=v.generation AND o.state=1
      WHERE v.customer_id=? AND v.sales_item_id=? ORDER BY v.generation`
-      : `SELECT v.revision,JSON_UNQUOTE(JSON_EXTRACT(v.before_snapshot,'$.defaultPrice')) oldPrice,
+      : `SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.defaultRevision')),v.revision) revision,
+       JSON_UNQUOTE(JSON_EXTRACT(v.before_snapshot,'$.defaultPrice')) oldPrice,
        JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.defaultPrice')) newPrice,o.public_id operation
      FROM erp_master_versions v LEFT JOIN erp_operations o ON o.target_identity=v.entity_identity
        AND o.action='pricing.default' AND o.actor_id=v.actor_id AND o.reason=v.reason
-       AND o.from_revision=v.revision-1 AND o.to_revision=v.revision AND o.state=1
-     WHERE v.sales_item_id=? ORDER BY v.revision`,
+       AND o.from_revision=JSON_UNQUOTE(JSON_EXTRACT(v.before_snapshot,'$.defaultRevision'))
+       AND o.to_revision=JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.defaultRevision')) AND o.state=1
+     WHERE v.sales_item_id=? AND JSON_EXTRACT(v.after_snapshot,'$.defaultPrice') IS NOT NULL ORDER BY v.revision`,
     custom ? [row.customer_id, row.sales_item_id] : [row.sales_item_id],
   );
   const units = (value: string | null) =>
@@ -1028,10 +1031,10 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
     for (const saved of checked.retainedPrices ?? []) retainedPrices.push(saved);
     const [cells] = await c.execute<RowDataPacket[]>(
       `SELECT r.business_identity business_id,pc.customer_id,CAST(pc.sales_item_id AS CHAR) sales_item_id,
-        pc.generation price_revision,p.price FROM import_rows r
+        pc.generation price_revision,p.price,manual.id manualId FROM import_rows r
        JOIN sales_items s ON s.public_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.salesItemId')))
        JOIN price_cells pc ON pc.sales_item_id=s.id AND pc.customer_id=LOWER(JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.customerId')))
-       LEFT JOIN customer_prices p ON p.sales_item_id=s.id AND p.customer_id=pc.customer_id
+       ${manualJoin} LEFT JOIN customer_prices p ON p.sales_item_id=s.id AND p.customer_id=pc.customer_id
        WHERE r.batch_id=? AND r.kind=2 ORDER BY r.id`,
       [l.batch.id],
     );
@@ -1050,12 +1053,12 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       await importedPrice(c, cell, true, pending, proof, saved);
       retainedPrices.push(saved);
       const excel = priceText(incoming.price);
-      if (excel !== saved.price) {
+      if (cell.manualId || excel !== saved.price) {
         (computed.result.priceDifferences ??= []).push({
           row: incoming.source.row,
           column: incoming.source.column,
           excel,
-          erp: saved.price,
+          erp: cell.manualId ? "X" : saved.price,
         });
       }
     }
@@ -1159,7 +1162,7 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
   );
   for (const r of receiptPointers) pending.add(`LIVE_RECEIPT_POINTER:${r.id}`);
   const [invalidTotals] = await c.execute<RowDataPacket[]>(
-    "SELECT o.id FROM sales_orders o JOIN sales_order_versions v ON v.id=o.current_version_id WHERE v.vat_amount<>IF(v.vat_enabled=1,v.customer_subtotal*v.vat_rate,0) OR v.grand_total<>v.customer_subtotal+v.vat_amount",
+    "SELECT o.id FROM sales_orders o JOIN sales_order_versions v ON v.id=o.current_version_id WHERE (v.vat_amount<>IF(v.vat_enabled=1,v.line_subtotal*v.vat_rate,0) OR v.grand_total<>v.line_subtotal+v.vat_amount) AND NOT (v.legacy_stored_subtotal IS NOT NULL AND v.words_rule_version IS NULL AND v.vat_amount=IF(v.vat_enabled=1,v.customer_subtotal*v.vat_rate,0) AND v.grand_total=v.customer_subtotal+v.vat_amount)",
   );
   for (const r of invalidTotals) pending.add(`LIVE_ORDER_TOTALS:${r.id}`);
   const [[publication]] = await c.execute<RowDataPacket[]>(
@@ -1212,7 +1215,18 @@ async function assess(c: PoolConnection, l: Loaded, asPrior = false) {
       const [changes] = await c.execute<RowDataPacket[]>(
         `SELECT COUNT(DISTINCT o.data_revision) n FROM erp_operations o
          WHERE o.data_revision>? AND o.data_revision<=? AND o.state=1 AND (
-           o.action IN ('pricing.customer','pricing.default','customers.update','customers.deactivate','customers.activate')
+           o.action IN ('pricing.customer','pricing.manual','pricing.default','customers.update','customers.deactivate','customers.activate')
+           OR (o.action IN ('sales_items.create','sales_items.update','sales_items.activate','sales_items.deactivate','sales_items.delete')
+             AND o.to_revision=o.from_revision+1 AND EXISTS (
+               SELECT 1 FROM erp_master_versions h
+               JOIN sales_items s ON s.id=h.sales_item_id AND s.public_id=h.entity_identity
+               JOIN audit_logs a ON a.actor_id=h.actor_id AND a.target_type='erp' AND a.target_id=s.public_id
+               WHERE a.action=CONCAT('erp.',o.action)
+                 AND JSON_UNQUOTE(JSON_EXTRACT(a.metadata,'$.operationId'))=o.public_id
+                 AND h.entity_type=1 AND h.revision=o.to_revision
+                 AND h.actor_id=o.actor_identity AND h.entity_identity=o.target_identity
+                 AND JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.public_id'))=s.public_id
+             ))
            OR (o.action IN ('customers.create','customers.delete','customers.restore')
              AND o.to_revision=o.from_revision+1 AND EXISTS (
                SELECT 1 FROM erp_master_versions h
@@ -1716,4 +1730,98 @@ export async function verifyReconcileReceipt(
   return withErpWrite(ctx, actor, "imports.reconcile", (c) =>
     verifyReconcileReceiptInTransaction(c, batchId, receiptHash),
   );
+}
+
+// Inspection never creates a run. A prior receipt can attest its archived source
+// and decisions, not the current ledger or eligibility for a new publication.
+export async function inspectReceipt(c: PoolConnection, batchId: BusinessId, hash: string) {
+  const l = await load(c, batchId);
+  const [[row]] = await c.execute<RowDataPacket[]>(
+    `SELECT r.evidence,r.data_revision,p.data_revision published,p.approval,p.source_sha256,p.mapping_version,o.data_revision operation_revision
+ FROM reconciliation_runs r LEFT JOIN erp_publications p ON p.reconciliation_run_id=r.id AND p.batch_id=r.batch_id LEFT JOIN erp_operations o ON o.id=p.operation_id
+ WHERE r.batch_id=? AND r.receipt_hash=? LOCK IN SHARE MODE`,
+    [l.batch.id, hash],
+  );
+  if (!row) throw fail();
+  const saved = json<ReturnType<typeof evidence>>(row.evidence);
+  if (
+    saved.receiptVersion !== RECEIPT ||
+    saved.baselineVersion !== BASELINE ||
+    saved.datasetId !== l.batch.dataset_id ||
+    saved.importerVersion !== l.batch.importer_version ||
+    digest(saved) !== hash ||
+    saved.batchId !== batchId ||
+    saved.dataRevision !== String(row.data_revision) ||
+    saved.sourceSha256 !== l.batch.file_sha256 ||
+    saved.sourceVersion !== l.batch.source_version ||
+    saved.mappingVersion !== l.batch.mapping_version ||
+    saved.manifestHash !== l.batch.manifest_sha256 ||
+    saved.sourceDigest !== l.sourceDigest ||
+    saved.rowStateDigest !== l.rowStateDigest ||
+    saved.approvalHash !== digest(l.approval) ||
+    saved.preflightHash !== digest(l.preflight)
+  )
+    throw fail();
+  if (
+    row.published !== null &&
+    (Number(l.batch.state) !== 2 ||
+      row.source_sha256 !== saved.sourceSha256 ||
+      String(row.published) !== String(row.operation_revision) ||
+      BigInt(row.published) > BigInt(l.revision) ||
+      json<{ endingOnly: boolean }>(row.approval)?.endingOnly !== true ||
+      row.mapping_version !== saved.mappingVersion ||
+      BigInt(row.published) <= BigInt(saved.dataRevision) ||
+      json<{ reconcileReceiptHash: string }>(row.approval)?.reconcileReceiptHash !== hash)
+  )
+    throw fail();
+  const live = saved.dataRevision === l.revision;
+  const assessment = live ? (await assess(c, l)).computed : saved;
+  const verified = await checkSaved(
+    c,
+    { ...l, revision: saved.dataRevision },
+    hash,
+    assessment,
+    row.published !== null,
+  );
+  const sources = new Map(l.records.map((r) => [r.id, r]));
+  const skus = new Map(
+    l.records
+      .filter((r) => r.kind === 1)
+      .map((r) => [r.identity.toLowerCase(), "SP!B" + r.source.row + " · " + r.payload.name]),
+  );
+  const exceptions = assessment.exceptions.map((x) => {
+    const record = sources.get(x.sourceId);
+    if (!record) throw fail();
+    const { sheet, row, tokenOrdinal } = record.source;
+    return {
+      sheet,
+      row,
+      tokenOrdinal,
+      kind: x.kind,
+      expected: x.expected,
+      actual: x.actual,
+      reference: x.reference,
+      key: record.kind === 5 ? record.payload.rawKey : null,
+      qty: record.kind === 5 ? record.payload.qty : null,
+    };
+  });
+  const stock = verified.comparisons.stock.map((item) => {
+    const [id, field] = item.key.split(":");
+    return { ...item, key: (skus.get(id.toLowerCase()) ?? "SKU chưa xác định") + ":" + field };
+  });
+  return {
+    live,
+    revision: l.revision,
+    published: row.published === null ? null : String(row.published),
+    exceptions,
+    year: l.cells.get(cellKey(SHEETS.orders, 2, "G"))?.value?.match(/(\d{4})\s*$/)?.[1],
+    result: {
+      ...verified,
+      stockMismatches: verified.stockMismatches.map(
+        (id) => skus.get(id.toLowerCase()) ?? "SKU chưa xác định",
+      ),
+      pending: verified.pending.map((p) => p.split(":")[0]),
+      comparisons: { ...verified.comparisons, stock },
+    },
+  };
 }

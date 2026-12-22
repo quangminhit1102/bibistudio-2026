@@ -52,6 +52,7 @@ function initial(c?: Detail): Draft {
     email: c?.email ?? "",
     phone: c?.phone ?? "",
     address: c?.address ?? "",
+    taxCode: c?.taxCode ?? "",
     notes: c?.notes ?? "",
     reason: "",
   };
@@ -96,6 +97,10 @@ function validate(key: Key, raw: string) {
       break;
     case "address":
       if (n > 1000) return "Địa chỉ không quá 1.000 ký tự.";
+      break;
+    case "taxCode":
+      if (/\p{Cc}/u.test(raw)) return "Mã số thuế chứa ký tự điều khiển.";
+      if (n > 50) return "Mã số thuế không quá 50 ký tự.";
       break;
     case "notes":
       if (n > 2000) return "Ghi chú không quá 2.000 ký tự.";
@@ -480,7 +485,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         label={labels[k]}
         required={required}
         error={errors[k]}
-        description={locked ? "Trường do Excel quản lý. Cần đối soát thay đổi nguồn." : undefined}
+        description={locked ? "Trường đã khóa, không thể chỉnh sửa trực tiếp." : undefined}
       >
         {k === "kind" ? (
           <select {...props}>
@@ -519,13 +524,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       >
         <PageTitle
           title={base ? "Chỉnh sửa khách hàng" : "Thêm khách hàng"}
-          description={
-            base
-              ? base.code +
-                " · " +
-                (base.source === "excel_import" ? "Excel đã nhập" : "ERP tạo mới")
-              : "ERP tạo mới · Mã sẽ được cấp sau khi lưu"
-          }
+          description={base ? base.code : "Mã sẽ được cấp sau khi lưu"}
         />
         {current.error && <ErrorState error={current.error} />}
         {requireChange && <ErrorState error={tooLarge.error} />}

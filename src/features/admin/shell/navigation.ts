@@ -38,15 +38,29 @@ export function filterNavigation(session: DemoSession | null, role?: Role): Navi
     }))
     .filter((g) => g.items.length > 0);
 }
+export function replacementPath(path: string) {
+  if (/^\/admin\/customers(?:\/|$)/.test(path)) return "/admin/erp/customers";
+  if (/^\/admin\/products\/inventory(?:\/|$)/.test(path)) return "/admin/erp/stock";
+  if (/^\/admin\/sales\/reports(?:\/|$)/.test(path)) return "/admin/erp/reports";
+  if (/^\/admin\/sales(?:\/|$)/.test(path)) return "/admin/erp/sales-orders";
+}
 export function workspaceNavigation(
   session: DemoSession | null,
   pathname: string,
   role?: Role,
   ready = true,
+  cutover = ready && filterNavigation(session, role).some((g) => g.id === "erp"),
 ) {
   const all = filterNavigation(session, role);
   const menus = {
-    website: all.filter((g) => g.id !== "erp"),
+    website: all
+      .filter((g) => g.id !== "erp")
+      .map((g) =>
+        cutover && session?.kind === "http"
+          ? { ...g, items: g.items.filter((i) => !replacementPath(i.path)) }
+          : g,
+      )
+      .filter((g) => g.items.length),
     business: ready ? all.filter((g) => g.id === "erp") : [],
   };
   const links = adminWorkspaces.flatMap((w) => {
@@ -82,9 +96,11 @@ export function canAccessAdminPath(
   pathname: string,
   role?: Role,
   ready = true,
+  cutover = ready && filterNavigation(session, role).some((g) => g.id === "erp"),
 ): boolean {
   if (["/admin", "/admin/"].includes(pathname)) return !!session;
   if (disabledAdminPath(pathname)) return false;
+  if (cutover && session?.kind === "http" && replacementPath(pathname)) return false;
   if (pathname === "/admin/erp" || pathname.startsWith("/admin/erp/")) {
     if (!ready) return false;
     const path = pathname.replace(/\/$/, "");
@@ -98,9 +114,10 @@ export function canAccessAdminPath(
       return can(session, "erp_customers", "update");
     const profile =
       path.startsWith(customers + "/") && isCustomerId(path.slice(customers.length + 1));
+    const destination = path === "/admin/erp/receipts" ? "/admin/erp/stock" : path;
     const item = navigation
       .find((g) => g.id === "erp")
-      ?.items.find((i) => i.path === (profile ? customers : path));
+      ?.items.find((i) => i.path === (profile ? customers : destination));
     return !!item && navigationItemAllowed(session, item, role);
   }
   const items = navigation.flatMap((group) => group.items);

@@ -25,11 +25,15 @@ export type Summary = {
 export type Filter = {
   q: string;
   row: number;
-  source: Summary["source"] | "all";
+  vat: "all" | "yes" | "no";
+  limit?: string;
+  sort?: string;
+  direction?: "asc" | "desc";
   status: Summary["state"] | "all" | "hidden";
 };
 
 export type Position = {
+  columns?: Record<string, boolean>;
   filter: Filter;
   expanded: boolean;
   focused?: string;
@@ -47,6 +51,7 @@ export const states = {
 export type Detail = Omit<Summary, "vat"> & {
   kind: "individual" | "company" | "bookstore";
   vat: boolean;
+  taxCode?: string | null;
   notes: string | null;
   extra: Record<string, string | number | boolean | null> | null;
   updatedAt: string;
@@ -70,6 +75,8 @@ type Order = {
   status: 0 | 1 | 2;
   visible: boolean;
   grandTotal: string;
+  customerSubtotal: string;
+  lineSubtotal: string;
 };
 type Version = {
   createdAt: string;
@@ -85,6 +92,7 @@ type Version = {
       | "email"
       | "representative"
       | "address"
+      | "taxCode"
       | "notes"
       | "vat"
       | "state";
@@ -96,7 +104,7 @@ export type Page = { items: (Price | Order | Version)[]; nextCursor: string | nu
 
 export type Editable = Pick<
   Detail,
-  "name" | "kind" | "vat" | "phone" | "email" | "address" | "representative" | "notes"
+  "name" | "kind" | "vat" | "phone" | "email" | "address" | "representative" | "taxCode" | "notes"
 >;
 export type Intent = { keepSeparate?: boolean } & (
   | {
@@ -136,6 +144,7 @@ export const labels = {
   phone: "Điện thoại",
   email: "Email",
   address: "Địa chỉ",
+  taxCode: "Mã số thuế",
   notes: "Ghi chú",
   reason: "Lý do thay đổi",
   state: "Trạng thái",
@@ -148,6 +157,7 @@ export const fields = [
   "phone",
   "email",
   "address",
+  "taxCode",
   "notes",
 ] as const;
 
@@ -206,7 +216,7 @@ export function missingCustomer(error: Error) {
   );
 }
 
-type CustomerPage = { customers: Summary[]; moreCustomers: boolean };
+type CustomerPage = { total: number; customers: Summary[]; moreCustomers: boolean };
 type ListPage = CustomerPage & { removed?: { id: string; revision: number }[] };
 
 export function removeListRow(client: QueryClient, scope: string, id: string) {

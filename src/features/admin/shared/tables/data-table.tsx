@@ -46,6 +46,10 @@ export function DataTable<T extends { id: string }>({
   mobileRow,
   pageSizes = [10, 20, 50, 100],
   rowProps,
+  tableLabel,
+  hideSearch = false,
+  scrollRegion,
+  pagingDisabled = false,
 }: {
   columns: ColumnDef<T, unknown>[];
   result: ListResult<T>;
@@ -61,6 +65,10 @@ export function DataTable<T extends { id: string }>({
   selectable?: boolean;
   mobileRow?: (row: T) => ReactNode;
   pageSizes?: number[];
+  tableLabel?: string;
+  hideSearch?: boolean;
+  pagingDisabled?: boolean;
+  scrollRegion?: { label: string; ref: React.Ref<HTMLDivElement> };
   rowProps?: (row: T) => HTMLAttributes<HTMLTableRowElement>;
 }) {
   const [localSelection, setLocalSelection] = useState<RowSelectionState>({});
@@ -123,19 +131,21 @@ export function DataTable<T extends { id: string }>({
   return (
     <>
       <div className="a-toolbar">
-        <div style={{ position: "relative", flex: "1 1 180px", maxWidth: 300 }}>
-          <Search
-            size={15}
-            style={{ position: "absolute", left: 10, top: 12, color: "var(--a-muted)" }}
-          />
-          <input
-            style={{ paddingLeft: 33 }}
-            aria-label="Tìm trong bảng"
-            placeholder="Tìm kiếm…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
+        {!hideSearch && (
+          <div style={{ position: "relative", flex: "1 1 180px", maxWidth: 300 }}>
+            <Search
+              size={15}
+              style={{ position: "absolute", left: 10, top: 12, color: "var(--a-muted)" }}
+            />
+            <input
+              style={{ paddingLeft: 33 }}
+              aria-label="Tìm trong bảng"
+              placeholder="Tìm kiếm…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
+        )}
         <Button onClick={() => setShowColumns((v) => !v)} aria-expanded={showColumns}>
           <Columns3 size={14} />
           Cột
@@ -189,9 +199,11 @@ export function DataTable<T extends { id: string }>({
         <div
           className={`a-table-wrap${mobileRow ? " a-responsive-table" : ""}`}
           tabIndex={0}
-          aria-label="Bảng dữ liệu có thể cuộn ngang"
+          ref={scrollRegion?.ref}
+          role={scrollRegion ? "region" : undefined}
+          aria-label={scrollRegion?.label ?? "Bảng dữ liệu có thể cuộn ngang"}
         >
-          <table className="a-table">
+          <table aria-label={tableLabel} className="a-table">
             <thead>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
@@ -332,7 +344,7 @@ export function DataTable<T extends { id: string }>({
           <Button
             size="sm"
             aria-label="Trang sau"
-            disabled={state.page >= pages}
+            disabled={pagingDisabled || state.page >= pages}
             onClick={() => onStateChange({ ...state, page: state.page + 1 })}
           >
             <ChevronRight size={15} />
@@ -340,7 +352,7 @@ export function DataTable<T extends { id: string }>({
           <Button
             size="sm"
             aria-label="Trang cuối"
-            disabled={state.page >= pages}
+            disabled={pagingDisabled || state.page >= pages}
             onClick={() => onStateChange({ ...state, page: pages })}
           >
             <ChevronsRight size={15} />

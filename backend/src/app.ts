@@ -276,6 +276,7 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
         },
         auth,
         authConfig,
+        options.seo?.site.name ?? "",
       ),
     );
   if (auth && authConfig && options.db && options.profiles) {

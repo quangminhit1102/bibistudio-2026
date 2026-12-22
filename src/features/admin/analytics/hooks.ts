@@ -3,7 +3,7 @@ import { useAdmin, useRole } from "../services/context";
 import { requirePermission } from "../accounts/permissions";
 import { aggregateAnalytics, previousRange, type DateRange } from "./aggregate";
 import { loadDashboard } from "../dashboard/service";
-export function useAnalytics(range: DateRange, includeBusiness = false) {
+export function useAnalytics(range: DateRange, includeBusiness = false, cutover = false) {
   const runtime = useAdmin();
   const role = useRole();
   return useQuery({
@@ -12,12 +12,13 @@ export function useAnalytics(range: DateRange, includeBusiness = false) {
       "analytics-report",
       range,
       includeBusiness,
+      cutover,
       runtime.session?.userId,
       runtime.session?.roleId,
     ],
     enabled: !!runtime.session && (runtime.session.kind === "http" || !role.isPending),
     queryFn: async () => {
-      if (includeBusiness) return loadDashboard(runtime.store, runtime.session, range);
+      if (includeBusiness) return loadDashboard(runtime.store, runtime.session, range, cutover);
       requirePermission(
         runtime.session,
         includeBusiness ? "dashboard" : "analytics",

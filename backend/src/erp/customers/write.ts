@@ -9,6 +9,9 @@ import { digest, uuid } from "../import/identity";
 import {
   commitOperation,
   findOperation,
+  requireErpPermission,
+  type AuthorizedErpTransaction,
+  type OperationInput,
   requireErpTransaction,
   withErpWrite,
   writeErpAudit,
@@ -45,16 +48,22 @@ async function snapshot(c: PoolConnection, id: BusinessId, includeDeleted: boole
   return row;
 }
 
-async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorId: BusinessId) {
+async function persist(
+  c: PoolConnection,
+  id: BusinessId,
+  intent: Intent,
+  actorId: BusinessId,
+  code?: string,
+) {
   if (intent.action === "create") {
     const fields = intent.changes;
     try {
       await c.execute(
-        `INSERT INTO customers(id,code,code_provenance,name,kind,vat_enabled,vat_rate,phone,email,address,representative,notes,active,revision,created_at,updated_at)
-         VALUES(?,?,'erp_native',?,?,?,?,?,?,?,?,?,1,1,NOW(3),NOW(3))`,
+        `INSERT INTO customers(id,code,code_provenance,name,kind,vat_enabled,vat_rate,phone,email,address,representative,notes,extra,active,revision,created_at,updated_at)
+         VALUES(?,?,'erp_native',?,?,?,?,?,?,?,?,?,?,1,1,NOW(3),NOW(3))`,
         [
           id,
-          "ERP-" + id,
+          code ?? "ERP-" + id,
           fields.name,
           fields.kind,
           Number(fields.vat),
@@ -64,6 +73,7 @@ async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorI
           fields.address ?? null,
           fields.representative ?? null,
           fields.notes ?? null,
+          fields.taxCode ? JSON.stringify({ taxCode: fields.taxCode }) : null,
         ],
       );
     } catch (error) {
@@ -90,6 +100,14 @@ async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorI
       if (value !== undefined) {
         assignments.push(field + "=?");
         values.push(value);
+      }
+    }
+    if (fields.taxCode !== undefined) {
+      if (fields.taxCode === null) {
+        assignments.push("extra=JSON_REMOVE(extra,'$.taxCode')");
+      } else {
+        assignments.push("extra=JSON_SET(COALESCE(extra,JSON_OBJECT()),'$.taxCode',?)");
+        values.push(fields.taxCode);
       }
     }
     if (fields.vat !== undefined) {
@@ -160,37 +178,74 @@ export async function saveCustomer(
       if (current.duplicates.length && !("keepSeparate" in intent && intent.keepSeparate))
         throw new ApiError(409, "CUSTOMER_DUPLICATE", "Xác nhận lưu riêng khách hàng.");
 
-      await persist(c, targetId, intent, actorId);
-      const after = await snapshot(c, targetId, intent.action === "delete");
-      const result: Result = {
-        id: targetId,
-        code: after.code,
-        revision: after.revision,
-        state: after.deleted_at ? "deleted" : after.active ? "active" : "inactive",
-      };
-      await c.execute(
-        `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,before_snapshot,after_snapshot,actor_id,reason)
-       VALUES(?,0,?,?,?,?,?,?,?)`,
-        [
-          randomUUID(),
-          targetId,
-          targetId,
-          result.revision,
-          before ? JSON.stringify(before) : null,
-          JSON.stringify(after),
-          actorId,
-          intent.reason,
-        ],
-      );
-      const operationId = await commitOperation(c, { ...op, result });
-      await c.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
-      await c.execute(
-        "UPDATE erp_operations SET reason=?,data_revision=(SELECT data_revision FROM erp_aggregate_control WHERE id=1) WHERE public_id=?",
-        [intent.reason, operationId],
-      );
-      await writeErpAudit(c, { ...op, operationId });
-      return result;
+      return recordCustomer(c, op, intent, before);
     },
     { permissions: ["customers.view"] },
   );
+}
+
+export async function createImportedCustomer(
+  c: AuthorizedErpTransaction,
+  code: string,
+  intent: Extract<Intent, { action: "create" }>,
+  key: string,
+) {
+  for (const p of ["customers.view", "customers.create", "customers.import"])
+    await requireErpPermission(c, p);
+  const { actorId } = await requireErpTransaction(c);
+  return recordCustomer(
+    c,
+    {
+      actorId,
+      key,
+      targetId: randomUUID() as BusinessId,
+      action: "customers.create",
+      payloadHash: digest({ code, intent }),
+      fromRevision: 0,
+      toRevision: 1,
+    },
+    intent,
+    null,
+    code,
+  );
+}
+
+async function recordCustomer(
+  c: AuthorizedErpTransaction,
+  op: OperationInput & { actorId: BusinessId },
+  intent: Intent,
+  before: RowDataPacket | null,
+  code?: string,
+) {
+  const { actorId, targetId } = op;
+  await persist(c, targetId, intent, actorId, code);
+  const after = await snapshot(c, targetId, intent.action === "delete");
+  const result: Result = {
+    id: targetId,
+    code: after.code,
+    revision: after.revision,
+    state: after.deleted_at ? "deleted" : after.active ? "active" : "inactive",
+  };
+  await c.execute(
+    `INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,customer_id,revision,before_snapshot,after_snapshot,actor_id,reason)
+       VALUES(?,0,?,?,?,?,?,?,?)`,
+    [
+      randomUUID(),
+      targetId,
+      targetId,
+      result.revision,
+      before ? JSON.stringify(before) : null,
+      JSON.stringify(after),
+      actorId,
+      intent.reason,
+    ],
+  );
+  const operationId = await commitOperation(c, { ...op, result });
+  await c.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
+  await c.execute(
+    "UPDATE erp_operations SET reason=?,data_revision=(SELECT data_revision FROM erp_aggregate_control WHERE id=1) WHERE public_id=?",
+    [intent.reason, operationId],
+  );
+  await writeErpAudit(c, { ...op, operationId });
+  return result;
 }

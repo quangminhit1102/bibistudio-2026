@@ -53,6 +53,11 @@ test("deleted records and child tabs require their own grants", async (t) => {
   const { body: page } = await limited("?status=all");
   assert.equal(page.customers.length, 50);
   assert.equal(page.moreCustomers, true);
+  const sorted = await limited("?vat=no&sort=name&direction=desc&limit=10");
+  assert.equal(sorted.body.total, 50);
+  assert.equal(sorted.body.customers.length, 10);
+  assert.equal(sorted.body.customers[0].code, "A9");
+  assert.equal((await limited("?sort=secret")).status, 400);
   assert.equal(page.customers[0].code, "A0");
   assert.equal((await limited("?status=all&row=50")).body.customers.length, 1);
   assert.equal((await limited("?status=deleted")).status, 403);
@@ -152,6 +157,11 @@ test("history returns only safe customer differences, tied dates page stably and
       ],
     );
   }
+  // An older revision may have a later wall-clock time after a clock correction.
+  await f.pool.execute(
+    "UPDATE erp_master_versions SET created_at='2026-01-02' WHERE customer_id=? AND revision=1",
+    [f.id],
+  );
   const path = "/" + f.id + "/history";
   const first = await f.get(path);
   assert.equal(first.status, 200);

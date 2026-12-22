@@ -42,6 +42,43 @@ async function command(client, intent) {
   return { intent, token, key: randomUUID() };
 }
 
+test("tax code changes preserve private extras", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin, user } = await f.http();
+  const intent = { ...create, changes: { ...create.changes, taxCode: "001-02" } };
+  const first = await admin(base, { body: await command(admin, intent), status: 201 });
+  const path = base + "/" + first.id;
+  await f.pool.query(
+    "UPDATE customers SET extra=JSON_SET(extra,'$.other','private-key') WHERE id=?",
+    [first.id],
+  );
+  const detail = await admin(path);
+  assert.equal(detail.taxCode, "001-02");
+  assert.equal(detail.extra, null);
+  const body = await command(admin, change(first, "update", { taxCode: "003" }));
+  await user(path, { method: "PATCH", body, status: 403 });
+  const next = await admin(path, { method: "PATCH", body });
+  assert.equal((await admin(path)).taxCode, "003");
+  const history = await admin(path + "/history");
+  assert.equal(history.items.length, 2);
+  assert.equal(history.items[0].action, "update");
+  assert.deepEqual(history.items[0].changes, [
+    { field: "taxCode", before: "001-02", after: "003" },
+  ]);
+  assert.ok(!JSON.stringify(history).includes("private-key"));
+  await admin(path, {
+    method: "PATCH",
+    body: await command(admin, change(next, "update", { taxCode: null })),
+  });
+  assert.equal((await admin(path)).taxCode, null);
+  assert.equal(
+    await f.scalar("SELECT JSON_UNQUOTE(JSON_EXTRACT(extra,'$.other')) FROM customers WHERE id=?", [
+      first.id,
+    ]),
+    "private-key",
+  );
+});
+
 test("availability distinguishes interrupted schema probes from definitive denials", async (t) => {
   const f = await createErpFixture(t);
   const { admin, user } = await f.http();
@@ -59,6 +96,7 @@ test("availability distinguishes interrupted schema probes from definitive denia
     assert.ok(!JSON.stringify(result).includes("private"));
   }
   failAt = "no failure";
+  assert.deepEqual(await user(availability + "?site=1"), { ready: false, cutover: true });
   assert.deepEqual(await admin(availability), { ready: true });
   await f.pool.query("UPDATE content_schema_migrations SET state='dirty' WHERE version=9");
   assert.deepEqual(await admin(availability), { ready: false });
@@ -147,6 +185,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
   const { kind, ...row } = summary;
   assert.deepEqual(await admin(base + "?q=00123"), {
     customers: [row],
+    total: 1,
     moreCustomers: false,
     items: [],
     moreItems: false,
@@ -158,6 +197,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
     kind,
     vat: false,
     notes: null,
+    taxCode: null,
     extra: null,
     updatedAt: detail.updatedAt,
     lockedFields: ["code", "source"],
@@ -218,7 +258,7 @@ test("Website customers cannot enter ERP or receive direct price writes", async 
   };
   assert.equal(
     (await admin("/api/erp/prices", { body: price, status: 409 })).error.code,
-    "ERP_READ_CHANGED",
+    "PRICE_CONFLICT",
   );
   assert.equal(await f.scalar("SELECT COUNT(*) FROM price_cells"), "0");
   await admin("/api/erp/prices", {
@@ -406,7 +446,9 @@ test("append-only reimport preserves HTTP contacts, stop state and immutable ord
   for (const order of before.items) {
     assert.deepEqual(Object.keys(order).sort(), [
       "code",
+      "customerSubtotal",
       "grandTotal",
+      "lineSubtotal",
       "occurredAt",
       "status",
       "visible",

@@ -3,10 +3,14 @@ const resources: Record<
   string,
   { label: string; actions: string[]; actionLabels?: Record<string, string> }
 > = {
-  sales_items: { label: "SKU kinh doanh", actions: ["view", "import"] },
+  sales_items: {
+    label: "SKU kinh doanh",
+    actions: ["view", "import", "create", "update", "deactivate", "activate", "delete", "export"],
+  },
   customers: {
     label: "khách hàng ERP",
     actions: [
+      "export",
       "view",
       "import",
       "create",
@@ -18,13 +22,42 @@ const resources: Record<
       "history",
     ],
   },
-  pricing: { label: "giá bán ERP", actions: ["view", "update"] },
+  pricing: { label: "giá bán ERP", actions: ["view", "update", "history", "export"] },
   sales: {
     label: "phiếu bán ERP",
-    actions: ["view", "confirm", "edit", "hide", "unhide", "void", "history"],
+    actions: [
+      "export",
+      "view",
+      "import",
+      "create",
+      "clone",
+      "print",
+      "price_override",
+      "vat_toggle",
+      "confirm",
+      "edit",
+      "hide",
+      "unhide",
+      "void",
+      "history",
+    ],
   },
-  stock: { label: "kho ERP", actions: ["view", "confirm", "void", "adjust", "override"] },
-  reports: { label: "báo cáo ERP", actions: ["view"] },
+  stock: {
+    label: "kho ERP",
+    actions: [
+      "export",
+      "view",
+      "receive",
+      "update_receipt",
+      "confirm",
+      "void",
+      "history",
+      "adjust",
+      "override",
+    ],
+    actionLabels: { receive: "Lập phiếu nhập", update_receipt: "Sửa phiếu nhập nháp" },
+  },
+  reports: { label: "báo cáo ERP", actions: ["view", "export"] },
   imports: { label: "dữ liệu ERP", actions: ["preview", "map", "commit", "reconcile"] },
   catalogue_erp: { label: "liên kết catalogue ERP", actions: ["read"] },
   customer_access: {
@@ -79,6 +112,10 @@ const resources: Record<
   components: { label: "thành phần giao diện", actions: ["view"] },
 };
 const actions: Record<string, string> = {
+  clone: "Nhân bản",
+  print: "In",
+  price_override: "Sửa đơn giá",
+  vat_toggle: "Bật/tắt VAT",
   confirm: "Xác nhận",
   edit: "Chỉnh sửa",
   hide: "Ẩn",

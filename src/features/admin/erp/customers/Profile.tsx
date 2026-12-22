@@ -32,7 +32,7 @@ import "../workspace.css";
 
 const labels = { info: "Thông tin", prices: "Giá riêng", orders: "Phiếu bán", history: "Thay đổi" };
 const related: Tab[] = ["prices", "orders", "history"];
-const missing = "Chưa cung cấp";
+const missing = "-";
 const fields = {
   name: "Tên khách",
   kind: "Loại khách",
@@ -40,9 +40,9 @@ const fields = {
   phone: "Điện thoại",
   email: "Email",
   address: "Địa chỉ",
+  taxCode: "Mã số thuế",
   notes: "Ghi chú",
   code: "Mã",
-  source: "Nguồn",
   vat: "VAT",
   state: "Trạng thái",
   updatedAt: "Cập nhật lần cuối",
@@ -73,7 +73,6 @@ function display(field: string, value: unknown) {
   if (field === "kind") return customerKinds.find((k) => k.value === value)?.label ?? missing;
   if (field === "state" && (value === "active" || value === "inactive" || value === "deleted"))
     return states[value][0];
-  if (field === "source") return value === "excel_import" ? "Excel đã nhập" : "ERP tạo mới";
   if (field === "updatedAt") return date(String(value));
   if (typeof value === "boolean") return value ? (field === "vat" ? "8%" : "Có") : "Không";
   return String(value);
@@ -87,9 +86,7 @@ function Information({ customer: c }: { customer: Detail }) {
         </dt>
         <dd>
           {display(key, c[key])}
-          {key === "kind" && c.source === "excel_import" && (
-            <small>Loại mặc định khi nhập, chưa xác minh</small>
-          )}
+          {key === "kind" && c.source === "excel_import" && <small>Loại khách chưa xác minh</small>}
         </dd>
       </div>
     );
@@ -111,6 +108,7 @@ function Information({ customer: c }: { customer: Detail }) {
             {row("phone")}
             {row("email")}
             {row("address")}
+            {row("taxCode")}
             {row("notes")}
             {customers.extraFields.map((f) => (
               <div key={f.key}>
@@ -125,7 +123,6 @@ function Information({ customer: c }: { customer: Detail }) {
         <h2>Hồ sơ</h2>
         <dl>
           {row("code")}
-          {row("source")}
           {row("vat")}
           {row("updatedAt")}
           {row("revision")}
@@ -300,7 +297,7 @@ function Profile({
     <>
       <PageTitle
         title={c.name}
-        description={c.code + " · " + display("source", c.source)}
+        description={c.code}
         actions={
           <>
             <Badge tone={tone}>{state}</Badge>
@@ -533,7 +530,13 @@ function Records({ page }: { page: Page }) {
               <div className="erp-tools">
                 <Badge>{["Nháp", "Đã xác nhận", "Đã hủy"][item.status]}</Badge>
                 <Badge>{item.visible ? "Hiện" : "Ẩn"}</Badge>
-                <strong>{money(item.grandTotal)}</strong>
+                <strong>Tổng in: {money(item.grandTotal)}</strong>
+                {item.customerSubtotal !== item.lineSubtotal && (
+                  <span>
+                    Doanh thu khách (C): {money(item.customerSubtotal)} · Tổng dòng trước VAT (D):{" "}
+                    {money(item.lineSubtotal)}
+                  </span>
+                )}
               </div>
             </li>
           );
@@ -542,8 +545,12 @@ function Records({ page }: { page: Page }) {
             <strong>{item.name}</strong> · SKU {item.code || item.barcode || missing} ·{" "}
             {item.unit || missing}
             <div>
-              {item.price ? "Giá riêng: " + money(item.price) : "Dùng giá mặc định của sản phẩm"} ·
-              Mặc định: {money(item.defaultPrice)}
+              {item.price === "X"
+                ? "Nhập giá tay"
+                : item.price
+                  ? "Giá riêng: " + money(item.price)
+                  : "Dùng giá mặc định của sản phẩm"}{" "}
+              · Mặc định: {money(item.defaultPrice)}
             </div>
           </li>
         );

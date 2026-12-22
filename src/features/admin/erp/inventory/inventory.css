@@ -1,0 +1,138 @@
+.stock-panel fieldset,
+.stock-card,
+.stock-picker,
+.stock-panel label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stock-panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.stock-panel {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.stock-card {
+  background: var(--a-surface);
+  border: 1px solid var(--a-border);
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: 14px;
+  gap: 18px;
+}
+.stock-panel h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.stock-panel label {
+  font-size: 13px;
+  gap: 5px;
+  font-weight: 550;
+}
+.stock-panel .erp-tools label {
+  flex: 1 1 185px;
+}
+.stock-panel textarea {
+  background: var(--a-surface);
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  padding: 10px;
+  resize: vertical;
+}
+.stock-panel :is(input, textarea, select):focus-visible,
+.stock-panel button:focus-visible {
+  outline: 2px solid var(--a-accent, currentColor);
+  outline-offset: 2px;
+}
+.stock-panel [aria-invalid="true"] {
+  border-color: #dc2626;
+}
+.stock-panel [role="alert"],
+.stock-ok,
+.stock-panel .stock-override {
+  background: #ef444410;
+  padding: 12px;
+  border-radius: 8px;
+  border-left: 4px solid #e15353;
+}
+.stock-panel .stock-override {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.stock-ok {
+  background: #10b98114;
+  border-color: #059669;
+}
+.stock-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 1fr) minmax(130px, auto);
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--a-border);
+  padding-top: 16px;
+}
+.stock-row small,
+.stock-options small {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.stock-options {
+  max-height: 200px;
+  overflow: auto;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+}
+.stock-options button {
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  padding: 10px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stock-options button:is(:hover, [aria-current="true"]) {
+  background: var(--a-hover);
+  box-shadow: inset 3px 0 currentColor;
+}
+.stock-band {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #64748b22;
+  border-left: 4px solid #94a3b8;
+}
+.stock-band.low {
+  background: #ef44441a;
+  border-color: #ef4444;
+}
+.stock-band.medium {
+  background: #facc1524;
+  border-color: #eab308;
+}
+.stock-band.high {
+  background: #22c55e1c;
+  border-color: #16a34a;
+}
+@media (max-width: 850px) {
+  .stock-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .stock-row > .a-btn {
+    justify-self: start;
+  }
+  .stock-panel :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .stock-panel .a-btn {
+    min-height: 42px;
+  }
+}

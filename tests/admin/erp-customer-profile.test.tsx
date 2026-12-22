@@ -120,7 +120,8 @@ test("tab access prevents network calls and counts", async () => {
   expect(screen.getAllByRole("tab")).toHaveLength(1);
   expect(screen.queryByRole("tab", { name: "Giá riêng" })).toBeNull();
   expect(request.mock.calls.map(([url]) => url)).toEqual([base]);
-  expect(screen.getAllByText("Chưa cung cấp").length).toBeGreaterThan(0);
+  expect(screen.getByText("Mã số thuế").nextElementSibling).toHaveTextContent("-");
+  expect(screen.getAllByText("-").length).toBeGreaterThan(0);
   expect(screen.getByText(/chưa xác minh/i)).toBeVisible();
   expect(screen.getByText("012345")).toBeVisible();
   expect(canAccessAdminPath(admin().session, path)).toBe(true);
@@ -133,7 +134,7 @@ test("real list links open profile and return to the same filter, page, row and 
   const user = userEvent.setup();
   await screen.findByRole("link", { name: detail.code });
   await user.type(screen.getByLabelText("Từ khóa"), "001{Enter}");
-  await user.click(await screen.findByRole("button", { name: "Tiếp theo" }));
+  await user.click(await screen.findByRole("button", { name: "Trang sau" }));
   const link = await screen.findByRole("link", { name: detail.name });
   expect(link).toHaveAttribute("href", path);
   const region = screen.getByRole("region");

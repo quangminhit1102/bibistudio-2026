@@ -26,10 +26,13 @@ type Allocation = {
   name: string;
 };
 
+export type ExpectedNegative = { itemId: string; before: string; after: string };
 export async function applyStockDelta(
   c: PoolConnection,
   operationId: BusinessId,
   deltas: Effect[],
+  allowNegative = true,
+  expectedNegatives?: readonly ExpectedNegative[],
 ): Promise<void> {
   const { actorId, now, principal: authorizedPrincipal } = await requireErpTransaction(c);
   const [op] = await projectionRows(c, "erp_operations", operationId, true);
@@ -140,6 +143,8 @@ export async function applyStockDelta(
     const [users] = await c.execute<UserRow[]>("SELECT * FROM users WHERE id=?", [actorId]);
     principal = await resolvePrincipal(c, users[0]);
   }
+  const reviewed = new Map(expectedNegatives?.map((row) => [row.itemId, row]));
+  if (expectedNegatives && reviewed.size !== expectedNegatives.length) throw fail();
   for (const sku of [...expected.keys()].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))) {
     let balance = projectionBalance(c, String(control.active_generation_id), sku);
     if (!balance) {
@@ -173,8 +178,35 @@ export async function applyStockDelta(
     const after = before + delta;
     const afterText = formatDecimal(after, 4);
     parseDecimal(afterText, stockSpec);
-    if (after < 0n && (!hasPermission(principal, "stock.override") || !op.reason?.trim()))
-      throw new ApiError(409, "STOCK_CONFLICT", "Không đủ tồn kho; cần quyền cho phép âm và lý do");
+    const denied =
+      after < 0n &&
+      (!allowNegative || !hasPermission(principal, "stock.override") || !op.reason?.trim());
+    if (denied || (expectedNegatives && (after < 0n || reviewed.size))) {
+      const [[item]] = await c.execute<RowDataPacket[]>(
+        "SELECT public_id itemId,name,barcode,code FROM sales_items WHERE id=?",
+        [sku],
+      );
+      const approval = reviewed.get(item.itemId);
+      const matched =
+        after < 0n
+          ? approval &&
+            parseDecimal(approval.before, stockSpec) === before &&
+            parseDecimal(approval.after, stockSpec) === after
+          : !approval;
+      if (denied || !matched)
+        throw new ApiError(
+          409,
+          "STOCK_CONFLICT",
+          "Số dư không khớp xác nhận âm kho. Vui lòng kiểm tra lại.",
+          {
+            ...item,
+            before: formatDecimal(before, 4),
+            delta: formatDecimal(delta, 4),
+            after: afterText,
+          },
+        );
+      reviewed.delete(item.itemId);
+    }
     if (after < 0n) await requireErpPermission(c, "stock.override");
     const movement = randomUUID();
     const perSku = allocations.filter((a) => a.sku === sku);
@@ -289,4 +321,6 @@ export async function applyStockDelta(
         [afterText, op.id, op.data_revision, control.active_generation_id, sku],
       );
   }
+  if (reviewed.size)
+    throw new ApiError(409, "STOCK_CONFLICT", "Tác động kho đã thay đổi. Vui lòng xem lại.");
 }

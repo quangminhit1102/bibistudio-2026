@@ -644,6 +644,7 @@ test("receipt void applies the same aggregate negative-stock guard and visibilit
   await f.pool.execute("INSERT INTO roles(id,name) VALUES(?,'void only')", [role]);
   await f.pool.execute("INSERT INTO user_roles VALUES(?,?)", [user, role]);
   await f.pool.execute("INSERT INTO role_permissions VALUES(?,'stock.void')", [role]);
+  await f.pool.execute("INSERT INTO role_permissions VALUES(?,'stock.view')", [role]);
   const login = await f.auth.login({ username: "user01", password: f.secrets.userPassword });
   const actor = await f.auth.authenticate(login.accessToken);
   const before = await f.counts();
@@ -901,4 +902,134 @@ test("state-only snapshots keep unsafe JSON numbers numeric and lossless", async
     ),
     lines,
   );
+});
+
+test("approved dual and zero evidence: line print, VAT-only metadata, explicit conversion", async (t) => {
+  const f = await fixture(t);
+  await f.run({ ...f.request, action: "edit" }, { ...f.next, status: "draft" });
+  await f.pool.query("UPDATE sales_orders SET source=1,business_identity=public_id");
+  await f.pool.query(
+    "UPDATE sales_order_versions SET status=1,visible=0,customer_subtotal=77,legacy_stored_subtotal=77,discrepancy=1,calc_mode=1,legacy_resolution='approved',approval_ref='reviewed'",
+  );
+  await f.pool.execute(
+    "INSERT INTO sales_line_versions(public_id,order_version_id,order_id,line_no,sales_item_id,report_key_id,stock_policy,qty,unit_price,line_total,name_snapshot,field_provenance,price_source) SELECT ?,order_version_id,order_id,2,sales_item_id,report_key_id,0,2,0,0,'Legacy','{}',2 FROM sales_line_versions LIMIT 1",
+    [randomUUID()],
+  );
+  await approve(f, "order_id", await f.scalar("SELECT id FROM sales_orders"));
+  const inferred = { inferred: true };
+  await f.pool.execute(
+    "UPDATE sales_order_versions SET field_provenance=JSON_SET(field_provenance,'$.companyHeader',JSON_EXTRACT(?,'$'),'$.template',JSON_EXTRACT(?,'$'),'$.vatEnabled',JSON_EXTRACT(?,'$'),'$.address',JSON_EXTRACT(?,'$'))",
+    Array(4).fill(JSON.stringify(inferred)),
+  );
+  await f.pool.execute(
+    "UPDATE sales_line_versions SET field_provenance=?,barcode_snapshot='SKU',raw_key='SKU' WHERE line_no=1",
+    [JSON.stringify({ name: inferred, unit: inferred })],
+  );
+  const { admin } = await f.http(),
+    path = "/api/erp/sales-orders",
+    id = f.request.documentId;
+  const get = () => admin(path + "/" + id);
+  const historical = await get();
+  assert.equal(historical.total, "82.08");
+  assert.equal(historical.customerSubtotal, "77");
+  const form = (v) => ({
+    customerId: f.ids.customer,
+    customerRevision: 1,
+    day: "2026-11-05",
+    vat: false,
+    address: "Địa chỉ",
+    notes: "Ghi chú",
+    lines: v.lines.map((l) => ({ itemId: l.itemId, source: l.id, qty: l.qty })),
+  });
+  const edit = {
+    key: randomUUID(),
+    id,
+    revision: 1,
+    action: "edit",
+    reason: "Sửa địa chỉ",
+    form: form(historical),
+  };
+  for (const action of ["edit", "clone"]) {
+    const converted = {
+      ...edit,
+      action,
+      form: { ...edit.form, vat: true, lines: [{ ...edit.form.lines[0], qty: "3" }] },
+    };
+    const retained = await admin(path + "/preview", { body: converted });
+    assert.deepEqual(retained.inferred, ["VAT", "Đơn vị", "Mẫu in"]);
+    assert.deepEqual(retained.lines[0].inferred, ["Tên", "Đơn vị tính", "Mã"]);
+    const repriced = await admin(path + "/preview", {
+      body: {
+        ...converted,
+        form: {
+          ...converted.form,
+          lines: [
+            {
+              itemId: historical.lines[0].itemId,
+              qty: "3",
+              price: "30",
+              copiedFrom: historical.lines[0].id,
+              barcode: "Mới",
+            },
+          ],
+        },
+      },
+    });
+    assert.deepEqual(repriced.lines[0].inferred, ["Tên", "Đơn vị tính"]);
+    assert.equal(repriced.lines[0].price, "30");
+  }
+  const other = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,address,kind,code_provenance,vat_enabled,created_at,updated_at) VALUES(?,'OTHER','Khách B',?,'individual','erp_native',1,NOW(3),NOW(3))",
+    [other, historical.address],
+  );
+  const switched = {
+    ...edit,
+    form: {
+      ...edit.form,
+      customerId: other,
+      vat: true,
+      address: historical.address,
+      lines: edit.form.lines.slice(0, 1),
+    },
+  };
+  const switchPreview = await admin(path + "/preview", { body: switched });
+  assert.deepEqual(switchPreview.inferred, ["Đơn vị", "Mẫu in"]);
+  assert.equal(switchPreview.name, "Khách B");
+  const barcodeEdit = structuredClone(edit);
+  barcodeEdit.form.lines[0].barcode = "Mới";
+  assert.deepEqual((await admin(path + "/preview", { body: barcodeEdit })).lines[0].inferred, [
+    "Tên",
+    "Đơn vị tính",
+  ]);
+  await admin(path, { body: edit });
+  const modified = await get();
+  assert.equal(modified.total, "76");
+  assert.equal(modified.customerSubtotal, "77");
+  const financial = { ...edit, revision: 2, key: randomUUID(), form: form(modified) };
+  await admin(path, { body: { ...financial, action: "clone" }, status: 422 });
+  financial.form.lines[0].qty = "3";
+  await admin(path, { body: financial, status: 409 });
+  await admin(path, { body: { ...financial, acceptBasis: true }, status: 422 });
+  financial.form.lines.pop();
+  const preview = await admin(path + "/preview", { body: financial });
+  assert.equal(preview.changeBasis, true);
+  const checkLabels = (s) => {
+    assert.deepEqual(s.inferred, ["Đơn vị", "Mẫu in"]);
+    assert.deepEqual(s.lines[0].inferred, ["Tên", "Đơn vị tính", "Mã"]);
+  };
+  checkLabels(preview);
+  await admin(path, { body: { ...financial, acceptBasis: true } });
+  const native = await get();
+  checkLabels(native);
+  checkLabels(await admin(path + "/" + id + "/print?revision=3"));
+  const corrected = form(native);
+  corrected.lines[0].unit = "Bộ";
+  const next = await admin(path + "/preview", {
+    body: { ...financial, revision: 3, form: corrected },
+  });
+  assert.deepEqual(next.lines[0].inferred, ["Tên", "Mã"]);
+  assert.equal(native.total, "57");
+  assert.equal(native.customerSubtotal, "57");
+  assert.equal((await admin(path + "/" + id + "/print?revision=1")).total, "82.08");
 });

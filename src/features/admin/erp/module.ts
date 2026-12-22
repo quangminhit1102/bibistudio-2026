@@ -1,5 +1,5 @@
 import type { AdminModule } from "../modules";
-import { Users, Package, Table2 } from "lucide-react";
+import { Users, Package, Table2, ReceiptText, Warehouse, ChartNoAxesCombined } from "lucide-react";
 
 export const erpActions = [
   "view",
@@ -10,11 +10,17 @@ export const erpActions = [
   "delete",
   "restore",
   "confirm",
+  "print",
+  "clone",
+  "vat_toggle",
+  "price_override",
   "edit",
   "hide",
   "unhide",
   "void",
   "history",
+  "receive",
+  "update_receipt",
   "adjust",
   "override",
   "import",
@@ -63,6 +69,27 @@ export const erpModule: AdminModule = {
       resource: "pricing",
       icon: Table2,
       permissionCodes: ["pricing.view", "customers.view", "sales_items.view"],
+    },
+    {
+      group: "erp",
+      label: "Phiếu mua hàng",
+      path: "/admin/erp/sales-orders",
+      resource: "erp_sales",
+      icon: ReceiptText,
+    },
+    {
+      group: "erp",
+      label: "Tồn kho",
+      path: "/admin/erp/stock",
+      resource: "stock",
+      icon: Warehouse,
+    },
+    {
+      group: "erp",
+      label: "Báo cáo kinh doanh",
+      path: "/admin/erp/reports",
+      resource: "reports",
+      icon: ChartNoAxesCombined,
     },
   ],
 };

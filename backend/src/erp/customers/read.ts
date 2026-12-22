@@ -39,7 +39,14 @@ const search = z
   .refine((value) => Array.from(value).length <= 100)
   .default("");
 const query = z.strictObject({
+  export: z.literal("1").optional(),
   row: offset,
+  limit: z.enum(["10", "20", "50", "100"]).default("50").transform(Number),
+  sort: z
+    .enum(["code", "name", "phone", "address", "email", "representative", "vat", "state"])
+    .default("code"),
+  direction: z.enum(["asc", "desc"]).default("asc"),
+  vat: z.enum(["yes", "no", "all"]).default("all"),
   q: search,
   // The shared workspace sends both matrix controls even on the customer page.
   column: offset,
@@ -63,8 +70,10 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
   const where = [scope(c), "CONCAT_WS(' ',code,name,address,phone) LIKE ? ESCAPE '='"];
   const parsed = query.safeParse(raw);
   if (!parsed.success) throw invalidFilter(String(parsed.error.issues[0].path[0] ?? "query"));
-  const { row, q, status, source } = parsed.data;
+  if (parsed.data.export) readScope(c, "customers.export");
+  const { row, q, status, source, limit, sort, direction, vat } = parsed.data;
   const values = ["%" + q.replace(/[=%_]/g, "=$&") + "%"];
+  if (vat !== "all") where.push(vat === "yes" ? "vat_enabled=1" : "vat_enabled=0");
   if (source !== "all") {
     where.push("code_provenance=?");
     values.push(source);
@@ -75,19 +84,30 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
   } else if (status !== "all") {
     where.push("deleted_at IS NULL", status === "active" ? "active=1" : "active=0");
   }
-  const [rows] = await c.execute<(RowDataPacket & Summary)[]>(
-    `SELECT ${columns} FROM customers WHERE ${where.join(" AND ")} ORDER BY code,id LIMIT 51 OFFSET ${row}`,
+  const [[count]] = await c.execute<RowDataPacket[]>(
+    `SELECT COUNT(*) total FROM customers WHERE ${where.join(" AND ")}`,
     values,
   );
-  return { customers: rows.slice(0, 50), moreCustomers: rows.length > 50 };
+  const [rows] = await c.execute<(RowDataPacket & Summary)[]>(
+    `SELECT ${columns} FROM customers WHERE ${where.join(" AND ")} ORDER BY ${sort} ${direction},id LIMIT ${limit} OFFSET ${row}`,
+    values,
+  );
+  return {
+    customers: rows,
+    moreCustomers: row + limit < Number(count.total),
+    total: Number(count.total),
+  };
 }
 
-type ProfileRow = Summary & Pick<Detail, "kind" | "notes" | "updatedAt">;
+export const taxCodeColumn = `CASE WHEN JSON_TYPE(JSON_EXTRACT(extra, '$.taxCode')) = 'STRING'
+  THEN JSON_UNQUOTE(JSON_EXTRACT(extra, '$.taxCode')) END AS taxCode`;
+
+type ProfileRow = Summary & Pick<Detail, "kind" | "notes" | "taxCode" | "updatedAt">;
 export async function visibleCustomer(c: PoolConnection, id: BusinessId) {
   const where = scope(c);
   if (!validId(id)) throw invalidFilter("id");
   const [[row]] = await c.execute<(RowDataPacket & ProfileRow)[]>(
-    `SELECT ${columns},kind,notes,updated_at updatedAt FROM customers WHERE id=? AND ${where}`,
+    `SELECT ${columns},kind,notes,${taxCodeColumn},updated_at updatedAt FROM customers WHERE id=? AND ${where}`,
     [id],
   );
   if (!row) throw new ApiError(404, "CUSTOMER_NOT_FOUND", "Không tìm thấy khách hàng.");
@@ -171,7 +191,7 @@ export async function customerDetail(c: PoolConnection, id: BusinessId): Promise
   if (row.source === "erp_native" && row.state === "inactive") actions.push("delete");
   const lockedFields = ["code", "source"];
   if (row.source === "excel_import") {
-    lockedFields.push("name", "kind", "address", "vat");
+    lockedFields.push("name", "kind", "address", "vat", "taxCode");
     const original = await excelOrigin(c, row);
     for (const field of contactFields) if (original?.[field] !== null) lockedFields.push(field);
   }

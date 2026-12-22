@@ -84,12 +84,17 @@ test("preview accepts maximum Unicode fields through 64 KiB and rejects one more
   });
   const bytes = Buffer.byteLength(body);
   assert.ok(bytes > 16 * 1024);
-  const other = await fetch(f.base + "/api/erp/prices", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body,
-  });
-  assert.equal(other.status, 413);
+  for (const [path, status] of [
+    ["/api/erp/prices", 401],
+    ["/api/erp/items", 413],
+  ]) {
+    const response = await fetch(f.base + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+    assert.equal(response.status, status, path);
+  }
   const result = await f.post(body);
   assert.equal(result.changes.find((x) => x.field === "notes").after, changes.notes);
   const escaped = body.replaceAll(text, "\\ud840\\udc00");

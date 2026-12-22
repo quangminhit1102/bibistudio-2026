@@ -11,6 +11,7 @@ export function source({
   extraLines = 0,
   extraCustomers = 0,
   extraReportKeys = 0,
+  dual = false,
   zeroReceipts = 0,
 } = {}) {
   const S = {
@@ -67,9 +68,9 @@ export function source({
       col === "A" ? "d" : col === "C" ? "n" : col === "E" ? "b" : "inlineStr",
     );
   for (const [col, v] of Object.entries({
-    A: "2026-07-03T00:00:00",
+    A: dual ? "2026-07-03T12:30:00" : "2026-07-03T00:00:00",
     B: "Customer",
-    C: "3060000",
+    C: dual ? "3060001" : "3060000",
     D: "a11,300,2200|8938565196437,200,12000|",
     E: "1",
   }))
@@ -97,7 +98,7 @@ export function source({
             return { value: c.value, type: c.type };
           }),
           false,
-          "2026-07-02T17:00:00.000Z",
+          dual ? "2026-07-03T05:30:00.000Z" : "2026-07-02T17:00:00.000Z",
         ]),
       )
       .digest("hex"),
@@ -170,7 +171,7 @@ export function source({
   };
   replace(S.orders, "D2", "00123,3,2|".repeat(1 + extraLines));
   replace(S.orders, "C2", 6 * (1 + extraLines));
-  replace(S.orders, "N4", 3060006 + 6 * (extraOrders + extraLines));
+  replace(S.orders, "N4", 3060006 + Number(dual) + 6 * (extraOrders + extraLines));
   replace(S.orders, "I36", 3 * (1 + extraOrders + extraLines));
   replace(S.orders, "J36", 6 * (1 + extraOrders + extraLines));
   replace(S.receipts, "F4", 5 + 3 * (extraOrders + extraLines));
@@ -222,7 +223,11 @@ export function source({
       Array.from({ length: extraReportKeys }, (_, n) => `EXTRA${n},1,2|`).join(""),
   );
   replace(S.orders, "C2", 6 * (1 + extraLines) + extraReportKeys * 2);
-  replace(S.orders, "N4", 3060006 + 6 * (extraOrders + extraLines) + extraReportKeys * 2);
+  replace(
+    S.orders,
+    "N4",
+    3060006 + Number(dual) + 6 * (extraOrders + extraLines) + extraReportKeys * 2,
+  );
   for (let n = 0; n < zeroReceipts; n++) {
     const row = n + 5;
     for (const column of ["A", "B", "C", "D", "E", "F"]) {

@@ -1,3 +1,11 @@
+import type { RowDataPacket } from "mysql2/promise";
+import { withErpWrite, requireErpTransaction } from "./transaction";
+import { recoveryRequest } from "./sales/contracts";
+import { validate } from "../http/validation";
+import { reportRoutes } from "./reports/routes";
+import { sheetRoutes } from "./sheet-import/routes";
+import { inventoryRoutes } from "./inventory/routes";
+import { salesRoutes } from "./sales/routes";
 import { Router, json } from "express";
 import type { AuthService } from "../auth/service";
 import type { AuthConfig } from "../config";
@@ -7,24 +15,68 @@ import { customerDetail } from "./customers/read";
 import { parseIntent } from "./customers/contracts";
 import { previewCustomer } from "./customers/preview";
 import { saveCustomer } from "./customers/write";
+import { saveItem } from "./items/write";
 import { customerTab, tabGrants, type Tab } from "./customers/tabs";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, withErpRead } from "./read/context";
-import { views, workspace, changePrice } from "./workspace";
+import { views, workspace, changePrice, priceHistory } from "./workspace";
 import { erpReady } from "../content/capability";
 import { hasPermission } from "../authorization/permissions";
 import { ApiError } from "../http/errors";
 
 const customerEditorLimit = "64kb";
 
-export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig) {
+export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig, company = "") {
   const r = Router();
+  for (const kind of ["items", "prices"] as const) {
+    const grants = views[kind];
+    r.post(
+      "/erp/" + kind + "/reconcile",
+      authenticate(auth),
+      requireBrowserOrigin(config),
+      ...grants.map((p) => requirePermission(p)),
+      async (req, res) => {
+        const { key } = validate(recoveryRequest, req.body);
+        res.set("Cache-Control", "private, no-store");
+        res.json(
+          await withErpWrite(
+            ctx,
+            req.auth!,
+            grants[0],
+            async (c) => {
+              const { actorId } = await requireErpTransaction(c);
+              const [[row]] = await c.execute<RowDataPacket[]>(
+                "SELECT action FROM erp_operations WHERE actor_identity=? AND client_key=? AND state=1 FOR UPDATE",
+                [actorId, key],
+              );
+              return {
+                saved:
+                  !!row && row.action.startsWith(kind === "items" ? "sales_items." : "pricing."),
+              };
+            },
+            { permissions: grants.slice(1) },
+          ),
+        );
+      },
+    );
+  }
+  r.use("/erp/sheet-import", sheetRoutes(ctx, auth, config, company));
+  r.use("/erp", reportRoutes(ctx, auth, config));
+  r.use("/erp", inventoryRoutes(ctx, auth, config));
+  r.use("/erp/sales-orders", salesRoutes(ctx, auth, config, company));
   r.get("/erp/availability", authenticate(auth), async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const allowed = Object.values(views).some((codes) =>
-      codes.every((code) => hasPermission(req.auth!.principal, code)),
-    );
-    res.json({ ready: allowed && (await erpReady(ctx.pool, ctx.contentCapability)) });
+    const allowed =
+      hasPermission(req.auth!.principal, "stock.view") ||
+      hasPermission(req.auth!.principal, "reports.view") ||
+      hasPermission(req.auth!.principal, "imports.reconcile") ||
+      hasPermission(req.auth!.principal, "sales.view") ||
+      Object.values(views).some((codes) =>
+        codes.every((code) => hasPermission(req.auth!.principal, code)),
+      );
+    const site = req.query.site === "1";
+    const cutover = (allowed || site) && (await erpReady(ctx.pool, ctx.contentCapability));
+    res.json({ ready: allowed && cutover, ...(site ? { cutover } : {}) });
   });
   r.use("/erp/customers", (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");
@@ -70,6 +122,16 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       },
     );
   }
+  r.post(
+    "/erp/items",
+    authenticate(auth),
+    requirePermission("sales_items.view"),
+    requireBrowserOrigin(config),
+    async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      res.json(await saveItem(ctx, req.auth!, req.body));
+    },
+  );
   r.post(
     "/erp/customers/preview",
     authenticate(auth),
@@ -119,13 +181,25 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       },
     );
   }
+  r.get(
+    "/erp/prices/history",
+    authenticate(auth),
+    ...views.prices.map((p) => requirePermission(p)),
+    requirePermission("pricing.history"),
+    async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      res.json(
+        await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => priceHistory(c, req.query)),
+      );
+    },
+  );
   r.post(
     "/erp/prices",
     authenticate(auth),
     requirePermission("pricing.update"),
     ...views.prices.map((p) => requirePermission(p)),
     requireBrowserOrigin(config),
-    json({ limit: "8kb" }),
+    json({ limit: "32kb" }),
     async (req, res) => {
       res.json(await changePrice(ctx, req.auth!, req.body));
     },

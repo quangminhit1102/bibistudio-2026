@@ -1,5 +1,7 @@
+import { moduleEnabled } from "../modules";
 import { useEffect, useState, lazy, Suspense, type CSSProperties } from "react";
 import { useSidebarResize } from "./sidebar-resize";
+import { BusinessCutover } from "./cutover";
 import { CustomerEditorPaused } from "./editor-gate";
 import { allowRefresh, lookupError, AdminHttpError } from "@/lib/admin-http";
 import { onlineManager, useQuery } from "@tanstack/react-query";
@@ -11,7 +13,12 @@ import { can } from "../accounts/permissions";
 import { Login } from "../accounts/pages/login";
 import { AccountMenu } from "./account-menu";
 import { AdminThemeContext } from "../shared/ui/admin-theme";
-import { workspaceNavigation, activeNavigationItem, canAccessAdminPath } from "./navigation";
+import {
+  workspaceNavigation,
+  activeNavigationItem,
+  canAccessAdminPath,
+  replacementPath,
+} from "./navigation";
 import { BriefcaseBusiness, Globe } from "lucide-react";
 import { useNavigationGroups } from "./navigation-groups";
 import { SidebarNavigation } from "./sidebar-navigation";
@@ -75,55 +82,84 @@ export function AdminLayout() {
   });
   const eligible =
     !!runtime.http &&
-    (can(session, "erp_customers", "view") || can(session, "sales_items", "view"));
-  const editingCustomer = useRouterState({
+    (can(session, "erp_customers", "view") ||
+      can(session, "sales_items", "view") ||
+      can(session, "stock", "view") ||
+      can(session, "reports", "view") ||
+      can(session, "imports", "reconcile") ||
+      can(session, "erp_sales", "view"));
+  const editingErp = useRouterState({
     select: (s) => {
       const route = s.matches?.at(-1)?.routeId;
-      return route === "/admin/erp/customers/new" || route === "/admin/erp/customers/$id/edit";
+      return (
+        route === "/admin/erp/receipts" ||
+        route === "/admin/erp/stock" ||
+        route === "/admin/erp/sales-orders" ||
+        route === "/admin/erp/customers/new" ||
+        route === "/admin/erp/customers/$id/edit"
+      );
     },
   });
-  const availability = useQuery<{ ready: boolean }>({
+  const probe = moduleEnabled("erp") && !!runtime.http && session?.kind === "http";
+  const availability = useQuery<{ ready: boolean; cutover?: boolean }>({
     queryKey: [
       "bibi-admin",
       "erp-availability",
       session?.userId,
       session?.kind === "http" ? session.principal.revision : null,
     ],
-    enabled: (q) => eligible && allowRefresh(q.state.error),
+    enabled: (q) => probe && allowRefresh(q.state.error),
     networkMode: "offlineFirst",
     queryFn: ({ signal, queryKey, client }) => {
       // Avoid an expired-token refresh while offline: failure would clear the session.
       if (
-        editingCustomer &&
+        editingErp &&
         !onlineManager.isOnline() &&
         client.getQueryData<{ ready: boolean }>(queryKey)?.ready
       )
         throw new Error("Offline");
-      return runtime.http!.request<{ ready: boolean }>("/api/erp/availability", {
-        signal,
-        retryOnUnauthorized: false,
-      });
+      return runtime.http!.request<{ ready: boolean; cutover?: boolean }>(
+        eligible ? "/api/erp/availability" : "/api/erp/availability?site=1",
+        {
+          signal,
+          retryOnUnauthorized: false,
+        },
+      );
     },
     retry: false,
     gcTime: 0,
   });
   const ready = eligible && availability.isSuccess && availability.data.ready;
-  const checking = eligible && availability.isPending;
+  const checking = probe && availability.isPending;
+  const cutover =
+    probe &&
+    (availability.isError ||
+      checking ||
+      (availability.data?.cutover ?? availability.data?.ready) === true);
   const unavailable = pathname.startsWith("/admin/erp/") && !ready;
   const gateError = eligible && unavailable ? availability.error : null;
   // Only retain an already-authorized editor on transient revalidation errors.
-  const paused = !!(
-    editingCustomer &&
-    gateError &&
-    availability.data?.ready &&
-    allowRefresh(gateError)
-  );
+  const salesUser =
+    pathname === "/admin/erp/sales-orders" && can(session, "erp_sales", "view")
+      ? session?.userId
+      : undefined;
+  const [authorizedSales, rememberSales] = useState<string>();
+  const recheckingSales =
+    !!salesUser &&
+    authorizedSales === salesUser &&
+    (checking || (!!gateError && allowRefresh(gateError)));
+  useEffect(() => {
+    if (!recheckingSales) rememberSales(ready ? salesUser : undefined);
+  }, [ready, salesUser, recheckingSales]);
+  const paused =
+    recheckingSales ||
+    !!(editingErp && gateError && availability.data?.ready && allowRefresh(gateError));
   const {
     groups: allowed,
     links,
     current,
     home,
-  } = workspaceNavigation(session, pathname, role.data, ready);
+  } = workspaceNavigation(session, pathname, role.data, ready, cutover);
   const business = current === "business";
   const canSearch =
     !business &&
@@ -136,9 +172,16 @@ export function AdminLayout() {
       session &&
       (unavailable ||
         ["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname) ||
-        (pathname.startsWith("/admin/erp/") && !canAccessAdminPath(session, pathname, role.data)))
+        ((pathname.startsWith("/admin/erp/") || (cutover && replacementPath(pathname))) &&
+          !canAccessAdminPath(session, pathname, role.data, ready, cutover)))
     ) {
-      void navigate({ to: home as "/admin", replace: true });
+      const target = ready && replacementPath(pathname);
+      void navigate({
+        to: (target && canAccessAdminPath(session, target, role.data, ready)
+          ? target
+          : home) as "/admin",
+        replace: true,
+      });
       return;
     }
     if (
@@ -147,7 +190,18 @@ export function AdminLayout() {
       ["/admin", "/admin/", "/admin/dashboard"].includes(pathname)
     )
       void navigate({ to: home as "/admin" });
-  }, [session, pathname, navigate, home, role.data, checking, unavailable, gateError]);
+  }, [
+    session,
+    pathname,
+    navigate,
+    home,
+    role.data,
+    checking,
+    unavailable,
+    gateError,
+    ready,
+    cutover,
+  ]);
   const navGroups = useNavigationGroups(pathname);
   useEffect(() => {
     const q = matchMedia("(prefers-color-scheme: dark)");
@@ -174,7 +228,9 @@ export function AdminLayout() {
   const ownPreferences =
     (pathname.endsWith("/settings/profile") || pathname.endsWith("/settings/appearance")) &&
     !!session;
-  const forbidden = !ownPreferences && !canAccessAdminPath(runtime.session, pathname, role.data);
+  const forbidden =
+    !ownPreferences &&
+    !canAccessAdminPath(runtime.session, pathname, role.data, ready || paused, cutover);
   if (pathname.replace(/\/$/, "") === "/admin/homepage/preview") return <Outlet />;
   const nav = (
     <>
@@ -316,9 +372,11 @@ export function AdminLayout() {
                       error={new Error("Vai trò hiện tại không có quyền truy cập module này.")}
                     />
                   ) : (
-                    <CustomerEditorPaused.Provider value={paused}>
-                      <Outlet />
-                    </CustomerEditorPaused.Provider>
+                    <BusinessCutover.Provider value={cutover}>
+                      <CustomerEditorPaused.Provider value={paused}>
+                        <Outlet />
+                      </CustomerEditorPaused.Provider>
+                    </BusinessCutover.Provider>
                   )}
                 </main>
                 <footer className="a-app-footer">
@@ -335,7 +393,7 @@ export function AdminLayout() {
               </Modal>
               {search && canSearch && (
                 <Suspense fallback={<Skeleton />}>
-                  <GlobalSearch onClose={() => setSearch(false)} />
+                  <GlobalSearch cutover={cutover} onClose={() => setSearch(false)} />
                 </Suspense>
               )}
             </div>

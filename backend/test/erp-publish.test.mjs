@@ -15,6 +15,8 @@ import { stageWorkbook } from "../dist/erp/import/staging.js";
 import { reconcileBatch, verifyReconcileReceipt } from "../dist/erp/import/reconcile.js";
 import { publishBatch } from "../dist/erp/import/publish.js";
 import { changePrice } from "../dist/erp/workspace.js";
+import { saveItem } from "../dist/erp/items/write.js";
+import { resolvePrices } from "../dist/erp/pricing.js";
 import { source } from "./helpers/erp-import-source.mjs";
 test("whole-workbook reimport only publishes additions and blocks edits or missing rows", async (t) => {
   const f = await createErpFixture(t);
@@ -142,6 +144,27 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
     return { batch, input };
   };
   const first = await publish(a);
+  await t.test(
+    "reports distinguish the published receipt from live aliases and revisions",
+    async () => {
+      const { admin } = await f.http();
+      const [batch] = (await admin("/api/erp/reconciliation")).rows;
+      assert.equal(batch.hash, first.input.reconcileReceiptHash);
+      const detail = await admin("/api/erp/reconciliation/verify", {
+        body: { batchId: batch.batchId, hash: batch.hash },
+      });
+      assert.equal(detail.live, false);
+      const report = await admin("/api/erp/reports?from=2026-01-01&to=2026-12-31");
+      assert.equal(detail.published, report.revision);
+      assert.equal(report.onlyQty, "500");
+      assert.equal(report.onlyAmount, "3060000");
+      assert.equal(report.c, detail.result.customerSubtotal);
+      assert.equal(report.d, detail.result.productSubtotal);
+      assert.equal(report.qty, detail.result.revenueQty);
+      assert.equal(report.products.length, detail.result.productKeysCompared);
+      assert.ok(report.orders.every((o) => o.origin === "Excel"));
+    },
+  );
   assert.ok(Number(await f.scalar("SELECT COUNT(*) FROM sale_movement_allocations")) >= 10);
   const orderIds = await f.rows("SELECT public_id FROM sales_orders ORDER BY id");
   const before = await f.counts();
@@ -151,6 +174,29 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   const [pair] = await f.rows(
     "SELECT s.public_id itemId,p.customer_id customerId FROM customer_prices p JOIN sales_items s ON s.id=p.sales_item_id WHERE s.active=1",
   );
+  const [sku] = await f.rows("SELECT name,unit,barcode FROM sales_items WHERE public_id=?", [
+    pair.itemId,
+  ]);
+  await assert.rejects(
+    saveItem(f, f.actor, {
+      action: "update",
+      id: pair.itemId,
+      expectedRevision: 1,
+      key: randomUUID(),
+      code: "NEW-CODE",
+      ...sku,
+      name: "Other SKU",
+    }),
+    { code: "ITEM_WORKBOOK_LOCKED" },
+  );
+  await saveItem(f, f.actor, {
+    action: "update",
+    id: pair.itemId,
+    expectedRevision: 1,
+    key: randomUUID(),
+    code: "NEW-CODE",
+    ...sku,
+  });
   for (const customerId of [pair.customerId, null]) {
     await changePrice(f, f.actor, {
       key: randomUUID(),
@@ -357,15 +403,24 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   const report = await preview();
   assert.equal(report.ok, true, JSON.stringify(report.pending));
   assert.deepEqual(report.priceDifferences, [{ row: 2, column: 8, excel: "99", erp: "77" }]);
-  await edit(1, "78");
+  await edit(1, "X");
+  assert.deepEqual((await preview()).priceDifferences, [
+    { row: 2, column: 8, excel: "99", erp: "X" },
+  ]);
   assert.notEqual((await preview()).receiptHash, report.receiptHash);
   await publish(next);
+  const skuId = await f.scalar("SELECT id FROM sales_items WHERE public_id=?", [pair.itemId]);
+  assert.equal((await resolvePrices(f.pool, customerId, [String(skuId)]))[0].source, "manual");
+  assert.equal((await preview()).ok, true);
+  await edit(2, "78");
   assert.equal(
     await f.scalar("SELECT price FROM customer_prices WHERE customer_id=?", [customerId]),
     "78.0000",
   );
   assert.equal((await preview()).ok, true);
-  await edit(2, "0");
+  await edit(3, "X");
+  assert.equal((await preview()).ok, true);
+  await edit(4, "0");
   assert.equal((await preview()).ok, true);
   await f.pool.execute(
     "UPDATE customer_price_versions SET reason='incorrect' WHERE generation=1 AND customer_id=?",
@@ -381,6 +436,7 @@ test("publication query growth batches operation reads projections and line allo
     [0, 20, 0, 0],
     [0, 0, 20, 20],
     [0, 0, 0, 0, 3],
+    [0, 0, 0, 0, 1],
   ])
     await t.test(
       `${extraOrders} extra orders and ${extraLines} extra lines; ${zeroReceipts} non-posting receipts`,
@@ -493,7 +549,27 @@ test("publication query growth batches operation reads projections and line allo
           manifest: i.manifest,
         });
         assert.equal(post.ok, true);
-        if (zeroReceipts) {
+        if (zeroReceipts === 1) {
+          const { admin } = await f.http();
+          const path = "/api/erp/stock-receipts";
+          const { id, revision } = (await admin(path)).rows.find((r) => r.nonPosting);
+          const before = await f.scalar("SELECT COUNT(*) FROM stock_movements");
+          const body = {
+            action: "void",
+            id,
+            revision,
+            key: randomUUID(),
+            reason: "Hủy chứng từ không ghi kho",
+          };
+          const detail = await admin(path + "/" + id);
+          assert.equal(detail.lines[0].qty, "0");
+          assert.ok(detail.lines[0].rawKey);
+          await admin(path, { body });
+          const after = await admin(path + "/" + id);
+          assert.equal(after.status, "void");
+          assert.deepEqual(after.lines, detail.lines);
+          assert.equal(await f.scalar("SELECT COUNT(*) FROM stock_movements"), before);
+        } else if (zeroReceipts) {
           assert.equal(
             await f.scalar("SELECT COUNT(*) FROM receipt_line_versions WHERE non_posting=1"),
             "3",
@@ -561,7 +637,7 @@ for (const scenario of [
       reservedCode =
         typeof scenario === "string" && scenario.startsWith("reserved-") ? scenario.slice(9) : null;
     const f = await createErpFixture(t),
-      i = source({ negative, reservedCode });
+      i = source({ negative, reservedCode, dual: negative });
     const reorder = async () => {
       if (scenario === "reordered") {
         await stageWorkbook(f, f.actor, i);
@@ -989,7 +1065,7 @@ for (const scenario of [
     assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "2.0000");
     assert.equal(
       await f.scalar("SELECT customer_subtotal FROM erp_customer_month"),
-      "3060006.00000000",
+      negative ? "3060007.00000000" : "3060006.00000000",
     );
     assert.equal(
       await f.scalar("SELECT SUM(vat_amount) FROM sales_order_versions"),
@@ -999,6 +1075,30 @@ for (const scenario of [
       await f.scalar("SELECT SUM(grand_total) FROM sales_order_versions"),
       negative ? "3304806.4800000000" : "3060006.0000000000",
     );
+    assert.equal(
+      await f.scalar(
+        "SELECT COUNT(*) FROM sales_order_versions WHERE amount_in_words IS NOT NULL AND words_rule_version='excel_compat_v1'",
+      ),
+      "2",
+    );
+    if (negative) {
+      const { admin } = await f.http();
+      const orders = await admin(
+        "/api/erp/customers/" +
+          i.mapped.customers[0].businessId +
+          "/orders?from=2026-07-01&to=2026-07-31",
+      );
+      const imported = orders.items.find((o) => o.customerSubtotal === "3060001.00000000");
+      assert.equal(imported.grandTotal, "3304800.0000000000");
+      const pinned = await admin(
+        "/api/erp/sales-orders/" + i.mapped.orders[1].businessId + "/print?revision=1",
+      );
+      assert.equal(pinned.total, "3304800");
+      assert.equal(
+        pinned.words,
+        await f.scalar("SELECT amount_in_words FROM sales_order_versions WHERE discrepancy<>0"),
+      );
+    }
     const retry = await publishBatch(f, f.actor, input);
     assert.equal(retry.replayed, true);
     assert.equal(retry.dataRevision, result.dataRevision);
@@ -1096,6 +1196,90 @@ for (const scenario of [
       }
       assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_publications"), "1");
     });
+    if (scenario === false)
+      await t.test("published report-only sales reverse revenue without moving a SKU", async () => {
+        const { admin } = await f.http();
+        const id = await f.scalar(
+          "SELECT o.public_id FROM sales_orders o JOIN sales_line_versions l ON l.order_version_id=o.current_version_id WHERE stock_policy=1 LIMIT 1",
+        );
+        const path = "/api/erp/sales-orders";
+        const copy = await admin(path + "/" + id + "/print?revision=1");
+        assert.equal(copy.legacy, true);
+        assert.equal(
+          copy.lines.every((l) => l.reportOnly),
+          true,
+        );
+        for (const [action, revision] of [
+          ["hide", 1],
+          ["unhide", 2],
+        ]) {
+          await admin(path, {
+            body: { action, revision, id, key: randomUUID(), reason: "Kiểm tra đối soát" },
+          });
+          assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "2.0000");
+          assert.equal(
+            await f.scalar("SELECT customer_subtotal FROM erp_customer_month"),
+            action === "hide" ? "6.00000000" : "3060006.00000000",
+          );
+        }
+      });
+    if (negative)
+      await t.test(
+        "notes-only edit preserves frozen print, inferred fields and separate customer basis",
+        async () => {
+          const { admin } = await f.http();
+          const path = "/api/erp/sales-orders";
+          const id = i.mapped.orders[1].businessId;
+          const print = (n) => admin(path + "/" + id + "/print?revision=" + n);
+          const v1 = await print(1);
+          const form = {
+            customerId: v1.customerId,
+            customerRevision: v1.customerRevision,
+            day: v1.day,
+            address: v1.address,
+            vat: v1.vat,
+            notes: "Giao sáng",
+            lines: v1.lines.map((l) => ({ source: l.id, qty: l.qty, itemId: l.itemId })),
+          };
+          const body = {
+            id,
+            key: randomUUID(),
+            action: "edit",
+            revision: 1,
+            reason: "Cập nhật ghi chú",
+            form,
+          };
+          for (const v of [
+            await admin(path + "/preview", { body }),
+            await admin(path, { body }).then(() => print(2)),
+          ]) {
+            for (const field of [
+              "name",
+              "customerRevision",
+              "address",
+              "total",
+              "vatAmount",
+              "words",
+              "wordsRule",
+              "inferred",
+              "subtotal",
+              "customerSubtotal",
+            ])
+              assert.deepEqual(v[field], v1[field], field);
+          }
+          assert.deepEqual(await print(1), v1);
+          assert.equal(
+            await f.scalar(
+              "SELECT COUNT(*) FROM sales_order_versions WHERE discrepancy<>0 AND occurred_at='2026-07-03 05:30:00'",
+            ),
+            "2",
+          );
+          assert.equal(
+            await f.scalar("SELECT customer_subtotal FROM erp_customer_month"),
+            "3060007.00000000",
+          );
+        },
+      );
     await t.test("changed replay payload and revoked sessions cannot return results", async () => {
       await assert.rejects(
         publishBatch(f, f.actor, { ...input, expectedMappingVersion: "changed" }),

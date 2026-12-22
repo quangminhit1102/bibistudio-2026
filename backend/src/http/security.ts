@@ -47,9 +47,14 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
   app.use((req, res, next) => {
     // Large envelopes are bounded and parsed only after authentication/preflight.
     if (
+      (req.method === "POST" &&
+        /^\/api\/erp\/sheet-import\/(?:customers|items|sales)\/(?:preview|commit)\/?$/i.test(
+          req.path,
+        )) ||
       (req.method === "PUT" &&
         /^\/api\/(?:profile|accounts\/[a-f0-9-]{36})\/avatar\/?$/i.test(req.path)) ||
-      (req.method === "POST" && /^\/api\/(?:media|customers\/import)\/?$/i.test(req.path)) ||
+      (req.method === "POST" &&
+        /^\/api\/(?:media|customers\/import|erp\/prices)\/?$/i.test(req.path)) ||
       (req.method === "POST" &&
         /^\/api\/erp\/customers(?:\/preview|\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/(?:activate|deactivate|delete|restore))?\/?$/i.test(
           req.path,
@@ -58,6 +63,10 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
         /^\/api\/erp\/customers\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/?$/i.test(
           req.path,
         )) ||
+      (req.method === "POST" &&
+        /^\/api\/erp\/sales-orders(?:\/(?:preview|quotes))?\/?$/i.test(req.path)) ||
+      (req.method === "POST" &&
+        /^\/api\/erp\/stock-(?:receipts|adjustments)\/?$/i.test(req.path)) ||
       (req.method === "POST" && /^\/api\/posts\/?$/i.test(req.path)) ||
       (req.method === "PUT" && /^\/api\/posts\/[^/]+\/?$/i.test(req.path)) ||
       (req.method === "POST" &&

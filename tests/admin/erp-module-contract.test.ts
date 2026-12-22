@@ -84,6 +84,9 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
       { path: "/admin/erp/customers" },
       { path: "/admin/erp/items" },
       { path: "/admin/erp/prices" },
+      { path: "/admin/erp/sales-orders" },
+      { path: "/admin/erp/stock" },
+      { path: "/admin/erp/reports" },
     ],
   });
   for (const id of ["accounts", "audit", "settings", "content", "products", "sales", "customers"])
@@ -116,6 +119,10 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
     "../../src/routes/admin.erp.customers.tsx",
     "../../src/routes/admin.erp.items.tsx",
     "../../src/routes/admin.erp.prices.tsx",
+    "../../src/routes/admin.erp.receipts.tsx",
+    "../../src/routes/admin.erp.reports.tsx",
+    "../../src/routes/admin.erp.sales-orders.tsx",
+    "../../src/routes/admin.erp.stock.tsx",
   ]);
 });
 
@@ -168,4 +175,60 @@ test("legacy grants do not imply ERP imports", () => {
       false,
     );
   }
+});
+test("sales-only navigation is available without pricing, customers or stock", () => {
+  if (!moduleEnabled("erp")) return;
+  const path = "/admin/erp/sales-orders",
+    seller = session(["sales.view"]);
+  expect(workspaceNavigation(seller, path).links).toEqual([
+    { id: "business", label: "Kinh doanh", path },
+  ]);
+  expect(canAccessAdminPath(seller, path)).toBe(true);
+  expect(canAccessAdminPath(seller, path, undefined, false)).toBe(false);
+  expect(canAccessAdminPath(session(["sales_slip.view"]), path)).toBe(false);
+});
+test("business workspace has six destinations and no reconciliation UI", () => {
+  expect(erpModule.items.map((i) => i.label)).toEqual([
+    "Khách hàng",
+    "Sản phẩm",
+    "Bảng giá",
+    "Phiếu mua hàng",
+    "Tồn kho",
+    "Báo cáo kinh doanh",
+  ]);
+  if (!moduleEnabled("erp")) return;
+  const actor = session(["reports.view", "imports.reconcile", "stock.view"]);
+  expect(canAccessAdminPath(actor, "/admin/erp/reconciliation")).toBe(false);
+  expect(canAccessAdminPath(actor, "/admin/erp/reports")).toBe(true);
+  expect(canAccessAdminPath(actor, "/admin/erp/receipts")).toBe(true);
+  expect(canAccessAdminPath(session(["reports.view"]), "/admin/erp/receipts")).toBe(false);
+  expect(workspaceNavigation(session(["imports.reconcile"]), "/admin").links).toEqual([]);
+});
+test("ready ERP replaces Website business links and direct addresses, R0 keeps its own", () => {
+  const dual = session(["product.view", "customer.view", "sales_slip.view", "customers.view"]);
+  const paths = (ready: boolean) =>
+    workspaceNavigation(dual, "/admin", undefined, ready).groups.flatMap((g) =>
+      g.items.map((i) => i.path),
+    );
+  expect(paths(false)).toContain("/admin/customers");
+  for (const path of [
+    "/admin/products/inventory",
+    "/admin/customers",
+    "/admin/sales/slips",
+    "/admin/sales/reports",
+  ]) {
+    expect(paths(true)).not.toContain(path);
+    expect(canAccessAdminPath(dual, path, undefined, true)).toBe(false);
+  }
+  expect(canAccessAdminPath(dual, "/admin/customers", undefined, false)).toBe(true);
+});
+test("Website-only roles lose legacy business paths after site cutover, without ERP access", () => {
+  const web = session(["customer.view", "sales_slip.view", "product.view"]);
+  expect(canAccessAdminPath(web, "/admin/customers", undefined, false, true)).toBe(false);
+  expect(canAccessAdminPath(web, "/admin/erp/customers", undefined, false, true)).toBe(false);
+  expect(
+    workspaceNavigation(web, "/admin", undefined, false, true).groups.flatMap((g) =>
+      g.items.map((i) => i.path),
+    ),
+  ).not.toContain("/admin/customers");
 });

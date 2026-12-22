@@ -25,12 +25,13 @@ export async function loadDashboard(
   store: AdminStore,
   session: DemoSession | null,
   range: DateRange,
+  cutover = false,
 ) {
   const active = await authorizeOperation(store, session, "dashboard", "view");
   const serverIdentity = session?.kind === "http";
   await Promise.all([
     ...(serverIdentity ? [] : [ensureDataset(store, "sessions"), ensureDataset(store, "users")]),
-    ensureDataset(store, "purchaseSlips"),
+    ...(cutover ? [] : [ensureDataset(store, "purchaseSlips")]),
     ensureDataset(store, "notifications"),
   ]);
   const role =
@@ -40,8 +41,8 @@ export async function loadDashboard(
     await Promise.all([
       serverIdentity ? [] : store.list("visitors"),
       serverIdentity ? [] : store.list("sessions"),
-      store.list("purchaseSlips"),
-      store.list("customers"),
+      cutover ? [] : store.list("purchaseSlips"),
+      cutover ? [] : store.list("customers"),
       store.list("products"),
       serverIdentity ? [] : store.list("users"),
       serverIdentity ? [] : store.list("audit"),

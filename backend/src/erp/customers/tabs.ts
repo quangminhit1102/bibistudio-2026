@@ -1,3 +1,4 @@
+import { manualJoin } from "../pricing";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
 import type { BusinessId } from "../contracts";
@@ -8,7 +9,7 @@ import {
   sealCustomerCursor,
   staleRead,
 } from "../read/context";
-import { invalidFilter, visibleCustomer } from "./read";
+import { invalidFilter, readSnapshot, visibleCustomer } from "./read";
 import type { Action } from "./contracts";
 
 export const tabGrants = {
@@ -37,6 +38,13 @@ function orderRange({ from, to }: z.output<typeof orders>, now: Date) {
 
 function snapshot(value: unknown) {
   const row = typeof value === "string" ? JSON.parse(value) : value;
+  // MariaDB stores nested JSON as text in historical snapshots.
+  let taxCode: unknown;
+  try {
+    taxCode = readSnapshot(row?.extra)?.taxCode;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
   const text = (key: string) => (typeof row?.[key] === "string" ? (row[key] as string) : null);
   return {
     code: text("code"),
@@ -47,6 +55,7 @@ function snapshot(value: unknown) {
     representative: text("representative"),
     address: text("address"),
     notes: text("notes"),
+    taxCode: typeof taxCode === "string" ? taxCode : null,
     vat: row?.vat_enabled == null ? null : Boolean(Number(row.vat_enabled)),
     state: row?.deleted_at
       ? "deleted"
@@ -87,7 +96,12 @@ export async function customerTab(
   if (!parsed.success) throw invalidFilter(String(parsed.error.issues[0].path[0] ?? "query"));
   const range = tab === "orders" ? orderRange(parsed.data, now) : null;
   const customer = await visibleCustomer(c, id);
-  const filter = filterDigest({ id: customer.id, tab, range });
+  const filter = filterDigest({
+    id: customer.id,
+    tab,
+    range,
+    ...(tab === "history" ? { order: "revision" } : {}),
+  });
   const binding = {
     kind: "customer-tab",
     filter,
@@ -123,16 +137,18 @@ export async function customerTab(
   if (tab === "prices") {
     [rows] = await c.execute<RowDataPacket[]>(
       `SELECT s.name_search atKey,CAST(s.id AS CHAR) cursorId,
-      s.code,s.barcode,s.name,s.unit,s.default_price defaultPrice,p.price
-      FROM customer_prices p JOIN sales_items s ON s.id=p.sales_item_id
-      WHERE p.customer_id=? ${cursor ? "AND (s.name_search>? OR (s.name_search=? AND s.id>?))" : ""}
+      s.code,s.barcode,s.name,s.unit,s.default_price defaultPrice,CASE WHEN manual.id IS NOT NULL THEN 'X' ELSE CAST(p.price AS CHAR) END price
+      FROM price_cells pc JOIN sales_items s ON s.id=pc.sales_item_id ${manualJoin}
+      LEFT JOIN customer_prices p ON p.customer_id=pc.customer_id AND p.sales_item_id=pc.sales_item_id
+      WHERE pc.customer_id=? AND (p.price IS NOT NULL OR manual.id IS NOT NULL) ${cursor ? "AND (s.name_search>? OR (s.name_search=? AND s.id>?))" : ""}
       ORDER BY s.name_search,s.id LIMIT 21`,
       [id, ...tail],
     );
   } else if (range) {
     [rows] = await c.execute<RowDataPacket[]>(
       `SELECT o.occurred_at atKey,CAST(o.order_id AS CHAR) cursorId,
-      h.code,v.status,v.visible,v.grand_total grandTotal FROM erp_order_current o
+      h.code,v.status,v.visible,v.customer_subtotal customerSubtotal,v.line_subtotal lineSubtotal,
+      CAST(IF(v.words_rule_version IS NULL,v.line_subtotal*IF(v.vat_enabled=1,1.08,1),v.grand_total) AS DECIMAL(46,10)) grandTotal FROM erp_order_current o
       JOIN sales_orders h ON h.id=o.order_id AND h.current_version_id=o.current_version_id
       JOIN sales_order_versions v ON v.id=o.current_version_id AND v.customer_id=o.customer_id
       WHERE o.customer_id=? AND o.occurred_at>=? AND o.occurred_at<?
@@ -142,7 +158,7 @@ export async function customerTab(
     );
   } else {
     [rows] = await c.execute<RowDataPacket[]>(
-      `SELECT h.created_at atKey,CAST(h.id AS CHAR) cursorId,
+      `SELECT h.created_at atKey,CAST(h.revision AS CHAR) cursorId,
       CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.code_provenance')) IN ('excel_import','erp_native')
         THEN h.before_snapshot ELSE NULL END before_snapshot,
       h.after_snapshot,
@@ -154,9 +170,9 @@ export async function customerTab(
       ) THEN 'Nhập từ Excel' ELSE h.reason END reason,u.display_name actor
       FROM erp_master_versions h LEFT JOIN users u ON u.id=h.actor_id
       WHERE h.entity_type=0 AND h.customer_id=? AND JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.code_provenance')) IN ('excel_import','erp_native')
-      ${cursor ? "AND (h.created_at<? OR (h.created_at=? AND h.id<?))" : ""}
-      ORDER BY h.created_at DESC,h.id DESC LIMIT 21`,
-      [id, id, ...tail],
+      ${cursor ? "AND h.revision<?" : ""}
+      ORDER BY h.revision DESC LIMIT 21`,
+      [id, id, ...(cursor ? [String(cursor.id)] : [])],
     );
   }
   const items = rows.slice(0, 20).map((row) => {
@@ -168,6 +184,8 @@ export async function customerTab(
         status: row.status,
         visible: Boolean(row.visible),
         grandTotal: row.grandTotal,
+        customerSubtotal: row.customerSubtotal,
+        lineSubtotal: row.lineSubtotal,
       };
     return {
       code: row.code,

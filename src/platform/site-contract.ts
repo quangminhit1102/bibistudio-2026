@@ -77,7 +77,7 @@ export type SiteConfig = {
   };
   fonts: { href: string }[];
   preconnect?: { href: string; crossOrigin?: boolean }[];
-  admin: { title: string; modules: AdminModuleId[] };
+  admin: { title: string; modules: AdminModuleId[]; stockThresholds?: [number, number] };
 };
 
 type LocalizedShareImage = ShareImage & { altTranslations?: Record<string, string> };
@@ -138,6 +138,15 @@ export function defineSite(config: SiteConfig): SiteConfig {
   if (config.locales.length === 0) fail("locales", "must list at least one locale");
   if (!config.locales.includes(config.defaultLocale))
     fail("defaultLocale", "must be one of locales");
+  const thresholds = config.admin.stockThresholds;
+  if (
+    thresholds &&
+    (!Array.isArray(thresholds) ||
+      thresholds.length !== 2 ||
+      thresholds.some((v) => !Number.isSafeInteger(v) || v <= 0) ||
+      thresholds[0] >= thresholds[1])
+  )
+    fail("admin.stockThresholds", "must be two increasing positive integers");
   indexableLocalesFor(config);
   const detection = config.i18n?.autoDetect;
   if (detection && !config.locales.includes(detection.fallbackLocale))

@@ -1,0 +1,418 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createErpFixture } from "./helpers/erp.mjs";
+
+const path = "/api/erp/sales-orders";
+const post = (client, endpoint, body, status = 200) => client(path + endpoint, { body, status });
+const cmd = (action, extra = {}) => ({
+  key: randomUUID(),
+  reason: "Khách đặt hàng",
+  action,
+  ...extra,
+});
+async function setup(t, manifestId) {
+  const f = await createErpFixture(t);
+  if (manifestId) f.ids.customer = manifestId;
+  await f.seed("masters");
+  const { admin, user, anonymous } = await f.http();
+  const customerId = f.ids.customer;
+  const [{ id: itemId }] = (await admin(path + "/items")).rows;
+  const [quote] = (await post(admin, "/quotes", { customerId, itemIds: [itemId] })).rows;
+  const line = { itemId, qty: "1", quote: quote.token };
+  const form = {
+    customerId,
+    customerRevision: 1,
+    day: "2026-12-20",
+    address: "Hà Nội",
+    notes: "Gửi sáng",
+    vat: true,
+    lines: [line],
+  };
+  const write = (body, status) => post(admin, "", body, status);
+  return { f, admin, user, anonymous, customerId, itemId, line, form, write };
+}
+
+test("X never signs a fallback, requires manual permission, survives a sale and resets", async (t) => {
+  const { f, admin, user, form, itemId, customerId, write } = await setup(t);
+  const cell = { itemId, customerId, price: "X", defaultRevision: 1, generation: 0 };
+  const prices = "/api/erp/prices";
+  const save = (patch = {}, status = 200) =>
+    admin(prices, { body: { key: randomUUID(), reason: "Thỏa thuận", ...cell, ...patch }, status });
+  await save({ customerId: null }, 400);
+  const draft = await write(cmd("create", { form }));
+  const original = await admin(path + "/" + draft.id);
+  await save();
+  const retained = { source: original.lines[0].id, itemId, qty: "2" };
+  await write(
+    cmd("edit", {
+      id: draft.id,
+      revision: draft.revision,
+      keepPrices: true,
+      form: { ...form, lines: [retained] },
+    }),
+    409,
+  );
+  await write(cmd("confirm", { id: draft.id, revision: draft.revision, keepPrices: true }), 409);
+  const quote = async () =>
+    (await post(admin, "/quotes", { customerId, itemIds: [itemId] })).rows[0];
+  const manual = await quote();
+  assert.equal(manual.source, "manual");
+  assert.equal(manual.price, null);
+  assert.equal(manual.token, undefined);
+  await write(cmd("create", { form, keepPrices: true }), 409);
+  const create = cmd("create", {
+    form: { ...form, lines: [{ itemId, qty: "1", price: "7.1256" }] },
+  });
+  for (const code of ["sales.view", "sales.create"])
+    await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [code]);
+  await post(user, "", create, 403);
+  const { id, revision } = await write(create);
+  await write(cmd("confirm", { id, revision }));
+  assert.equal((await admin(path + "/" + id)).subtotal, "7.1256");
+  assert.equal((await quote()).source, "manual");
+  await save({ price: "5" }, 409);
+  await save({ price: "0", generation: 1 });
+  assert.equal((await quote()).source, "default");
+  const { history } = await admin(
+    prices + "/history?itemId=" + itemId + "&customerId=" + customerId,
+  );
+  assert.equal(history[0].beforePrice, "X");
+  assert.equal(history[1].afterPrice, "X");
+});
+
+test("VBA literals including skipped groups, truncation and extended range", async () => {
+  const { words } = await import("../dist/erp/sales/words.js");
+  for (const [total, expected] of Object.entries({
+    0: "không đồng",
+    "-0.9": "không đồng",
+    15: "Mười lăm đồng",
+    21: "Hai mười mốt đồng",
+    105: "Một trăm lẻ năm đồng",
+    1000001: "Một triệu không nghìn không trăm một đồng",
+    "-15.99": "âm Mười lăm đồng",
+    2147483647:
+      "Hai tỷ một trăm bốn mười bảy triệu bốn trăm tám mười ba nghìn sáu trăm bốn mười bảy đồng",
+    2147483648:
+      "Hai tỷ một trăm bốn mười bảy triệu bốn trăm tám mười ba nghìn sáu trăm bốn mười tám đồng",
+    "1000000000000000000000": "Một nghìn tỷ tỷ đồng",
+  }))
+    assert.equal(words(total).amount_in_words, expected);
+  assert.equal(words("2147483648").words_rule_version, "extended_v2");
+});
+
+test("ephemeral preview, sale-only access, strict DTO, exact VAT, pinned reprint, net stock and replay", async (t) => {
+  const { f, admin, user, anonymous, form, line, write } = await setup(t);
+  await anonymous(path, { status: 401 });
+  await user(path, { status: 403 });
+  const create = cmd("create", { form });
+  const count = () => f.scalar("SELECT COUNT(*) FROM sales_orders");
+  const stock = () => f.scalar("SELECT on_hand FROM erp_stock_balances");
+  const preview = await post(admin, "/preview", create);
+  assert.equal(preview.total, "20.52");
+  assert.equal(preview.words, "Hai mười đồng");
+  assert.equal(await count(), "0");
+  const many = {
+    ...create,
+    form: { ...form, lines: Array(1000).fill({ ...line, qty: "0.0001" }) },
+  };
+  assert.equal((await post(admin, "/preview", many)).subtotal, "1.9");
+  for (const endpoint of ["/preview", "/quotes", ""])
+    await post(admin, endpoint, { ...many, pad: "a".repeat(3 * 1024 * 1024) }, 413);
+  await write({ ...many, form: { ...many.form, lines: [...many.form.lines, line] } }, 400);
+  const huge = await post(admin, "/preview", {
+    ...create,
+    form: {
+      ...form,
+      lines: Array(1000).fill({ itemId: line.itemId, qty: "1000000000", price: "1000000000" }),
+    },
+  });
+  assert.equal(huge.total, "1080000000000000000000");
+  assert.equal(huge.wordsRule, "extended_v2");
+  assert.equal(await count(), "0");
+  for (const qty of ["1e2", 0, "0", "1.00001", "1000000001"])
+    await write({ ...create, form: { ...form, lines: [{ ...line, qty }] } }, 400);
+  await write({ ...create, form: { ...form, total: "10" } }, 400);
+  await write({ ...create, form: { ...form, lines: [{ ...line, quote: line.quote + "X" }] } }, 400);
+  const { id, revision } = await write(create);
+  assert.equal(revision, 1);
+  assert.equal(await stock(), "10.0000");
+  assert.equal((await write(create)).id, id);
+  await write({ ...create, reason: "khác" }, 409);
+  const confirm = cmd("confirm", { id, revision });
+  assert.equal((await write(confirm)).revision, 2);
+  await write(confirm);
+  await write({ ...confirm, key: randomUUID() }, 409);
+  assert.equal(await stock(), "9.0000");
+  const pinned = () => admin(path + "/" + id + "/print?revision=2");
+  const copy = await pinned();
+  assert.equal(copy.words, preview.words);
+  await f.pool.query("UPDATE sales_items SET name='Mới',default_price=20,default_revision=2");
+  await write(cmd("hide", { id, revision: 2 }));
+  assert.equal(await stock(), "10.0000");
+  const hidden = await admin(path + "/" + id);
+  const edit = { ...form, lines: [{ itemId: line.itemId, qty: "11", source: hidden.lines[0].id }] };
+  await write(cmd("edit", { id, revision: 3, form: edit }), 409);
+  await write(cmd("edit", { id, revision: 3, form: edit, keepPrices: true }));
+  const show = cmd("unhide", { id, revision: 4 });
+  await write(show, 409);
+  await write({ ...show, allowNegative: true }, 409);
+  const approval = (await post(admin, "/preview", show)).negativeReview;
+  assert.ok(approval);
+  await write({ ...show, allowNegative: true, negativeReview: "0".repeat(64) }, 409);
+  await write({ ...show, allowNegative: true, negativeReview: approval });
+  assert.equal(await stock(), "-1.0000");
+  await write(cmd("void", { id, revision: 5 }));
+  assert.equal(await stock(), "10.0000");
+  await write(cmd("void", { id, revision: 6 }), 409);
+  assert.deepEqual(await pinned(), copy);
+  assert.equal((await admin(path + "/" + id + "/versions")).rows.length, 6);
+  await write(
+    cmd("clone", {
+      id,
+      revision: 2,
+      form: { ...edit, lines: [{ ...edit.lines[0], source: copy.lines[0].id }] },
+    }),
+    409,
+  );
+  const clone = await write(
+    cmd("clone", {
+      id,
+      revision: 2,
+      keepPrices: true,
+      form: { ...edit, lines: [{ ...edit.lines[0], source: copy.lines[0].id }] },
+    }),
+  );
+  assert.notEqual(clone.id, id);
+  assert.equal((await admin(path + "/" + clone.id)).subtotal, "209");
+  assert.equal(await stock(), "10.0000");
+});
+
+test("quote bound to actor, SKU and original customer across switch; stale retention explicit; replay rechecks grants", async (t) => {
+  const { f, user, admin, customerId, itemId, line, form, write } = await setup(t);
+  const other = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at) VALUES(?,'ALT','Khách B','individual',0,'erp_native',NOW(3),NOW(3))",
+    [other],
+  );
+  await f.pool.query("UPDATE sales_items SET default_price=20,default_revision=2");
+  const switched = cmd("create", { form: { ...form, customerId: other, vat: false } });
+  await write(switched, 409);
+  const saved = await write({ ...switched, keepPrices: true });
+  const order = await admin(path + "/" + saved.id);
+  assert.equal(order.lines[0].priceCustomerId, customerId);
+  assert.equal(order.total, "19");
+  for (const p of ["sales.view", "sales.create", "sales.price_override"])
+    await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [p]);
+  assert.equal((await user("/api/erp/availability")).ready, true);
+  await post(user, "", cmd("create", { form }), 400);
+  const create = cmd("create", {
+    form: { ...form, lines: [{ itemId, qty: "1", price: "1.2345" }] },
+  });
+  await post(user, "/preview?print=1", create, 403);
+  const { id } = await post(user, "", create);
+  const recovery = { key: create.key };
+  assert.deepEqual(await post(user, "/reconcile", recovery), { saved: { id, revision: 1 } });
+  assert.deepEqual(await post(admin, "/reconcile", recovery), { saved: null });
+  await post(user, "/reconcile", { ...recovery, id }, 400);
+  assert.equal((await user(path + "/" + id)).vatAmount, "0.09876");
+  await user(path + "/" + id + "/print?revision=1", { status: 403 });
+  await f.pool.query("DELETE FROM role_permissions WHERE permission_id='sales.price_override'");
+  await post(user, "", create, 403);
+  await post(user, "/reconcile", recovery, 403);
+  await post(
+    user,
+    "",
+    cmd("create", { form: { ...form, lines: [{ itemId, qty: "1", price: "0" }] } }),
+    400,
+  );
+});
+
+test("cashier: native report key, exact search, explicit VAT, current quote and negative stock permissions", async (t) => {
+  const { f, user, customerId, itemId, form } = await setup(t);
+  await f.pool.query("DELETE FROM erp_report_keys");
+  const grant = async (code) =>
+    f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [code]);
+  for (const code of ["sales.view", "sales.create", "sales.confirm"]) await grant(code);
+  const customer = (await user(path + "/customers")).rows.find((r) => r.id === customerId);
+  assert.equal(customer.revision, 1);
+  assert.equal((await user(path + "/items?q=so%20tay")).rows[0].id, itemId);
+  const [q] = (await post(user, "/quotes", { customerId, itemIds: [itemId] })).rows;
+  assert.equal(q.salesItemId, undefined);
+  const entry = { itemId, qty: "6", quote: q.token };
+  const staged = cmd("create", { form: { ...form, vat: false, lines: [entry, entry] } });
+  await post(user, "", staged, 403);
+  await grant("sales.vat_toggle");
+  const preview = await post(user, "/preview", staged);
+  assert.equal(preview.stock.length, 1);
+  assert.equal(preview.stock[0].short, true);
+  assert.equal(preview.stock[0].delta, "0");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_report_keys"), "0");
+  const [saved, replayed] = await Promise.all([post(user, "", staged), post(user, "", staged)]);
+  assert.deepEqual(saved, replayed);
+  const { id } = saved;
+  const overridden = await user(path + "/" + id);
+  assert.equal(overridden.vat, false);
+  assert.equal(overridden.customerVat, true);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_report_keys"), "1");
+  assert.equal((await user(path + "?status=draft&q=PGH-")).rows[0].id, id);
+  await user(path + "/" + id + "/versions", { status: 403 });
+  const confirm = cmd("confirm", saved);
+  const review = await post(user, "/preview", confirm);
+  assert.equal(review.stock[0].after, "-2");
+  assert.equal(review.stock[0].requiresOverride, true);
+  assert.equal(review.total, "228");
+  await f.pool.query("UPDATE sales_items SET default_price=23,default_revision=2");
+  assert.equal((await post(user, "", confirm, 409)).error.code, "PRICE_CHANGED");
+  const kept = {
+    ...confirm,
+    keepPrices: true,
+    allowNegative: true,
+    negativeReview: review.negativeReview,
+  };
+  await post(user, "", kept, 403);
+  await grant("stock.override");
+  await post(user, "", { ...kept, reason: " " }, 400);
+  await post(user, "", kept);
+  assert.equal(
+    (await user(path + "?status=confirmed&q=" + encodeURIComponent(customer.name))).rows[0].total,
+    "228",
+  );
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "-2.0000");
+  await user(path + "/" + id + "?revision=1", { status: 403 });
+  await f.pool.query("DELETE FROM role_permissions WHERE permission_id='stock.override'");
+  await post(user, "", kept, 403);
+});
+
+test("reselected customer snapshots the reviewed name, revision and address together", async (t) => {
+  const { f, admin, form, write, itemId } = await setup(t);
+  const { id, revision } = await write(cmd("create", { form }));
+  const print = (n) => admin(path + "/" + id + "/print?revision=" + n);
+  const original = await print(1);
+  await f.pool.query("UPDATE customers SET name='Đã đổi tên', address='Huế', revision=2");
+  const edit = cmd("edit", {
+    id,
+    revision,
+    form: {
+      ...form,
+      address: "Huế",
+      lines: [{ source: original.lines[0].id, itemId, qty: "1" }],
+    },
+  });
+  await write(edit, 409);
+  edit.form.customerRevision = 2;
+  const check = (s) =>
+    assert.deepEqual([s.name, s.customerRevision, s.address], ["Đã đổi tên", 2, "Huế"]);
+  check(await post(admin, "/preview", edit));
+  await write(edit);
+  await f.pool.query("UPDATE customers SET name='Khác', address='Hà Nội', revision=3");
+  check(await admin(path + "/" + id));
+  check(await print(2));
+  assert.deepEqual(await print(1), original);
+  const options = await admin(path + "/customer-options");
+  assert.deepEqual(
+    options.rows.map((row) => row.name),
+    ["Đã đổi tên"],
+  );
+  assert.deepEqual((await admin(path + "/customer-options?q=ERP")).rows, []);
+});
+
+test("customer option pages contain each matching ID exactly once", async (t) => {
+  const { f, admin, form, write, itemId } = await setup(t);
+  const ids = Array.from({ length: 26 }, () => randomUUID());
+  for (const [i, customerId] of ids.entries()) {
+    await f.pool.execute(
+      "INSERT INTO customers(id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at) VALUES(?,?,'Cùng tên','individual',1,'erp_native',NOW(3),NOW(3))",
+      [customerId, "PAGE-" + String(i).padStart(2, "0")],
+    );
+    await write(
+      cmd("create", { form: { ...form, customerId, lines: [{ itemId, qty: "1", price: "19" }] } }),
+    );
+  }
+  const first = await admin(path + "/customer-options?q=PAGE-");
+  const second = await admin(path + "/customer-options?q=PAGE-&offset=25");
+  assert.equal(first.more, true);
+  assert.equal(second.more, false);
+  assert.deepEqual(
+    first.rows.map((row) => row.id),
+    ids.slice(0, 25),
+  );
+  assert.deepEqual(
+    second.rows.map((row) => row.id),
+    ids.slice(25),
+  );
+});
+
+test("manifest business IDs work for sales but cannot serve as retry keys", async (t) => {
+  const id = "12345678-0000-0000-0000-000000000001";
+  const { admin, form, write } = await setup(t, id);
+  await post(admin, "/reconcile", { key: id }, 400);
+  await write(cmd("create", { form, key: id }), 400);
+  const saved = await write(cmd("create", { form }));
+  assert.equal((await admin(path + "/" + saved.id)).customerId, id);
+});
+
+test("exact customer filter separates namesakes before paging and preserves CSV permissions", async (t) => {
+  const { f, admin, user, form, write, customerId, itemId } = await setup(t);
+  const other = randomUUID();
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at) VALUES(?,'ALT','ERP customer','individual',1,'erp_native',NOW(3),NOW(3))",
+    [other],
+  );
+  const [quote] = (await post(admin, "/quotes", { customerId: other, itemIds: [itemId] })).rows;
+  await write(
+    cmd("create", {
+      form: { ...form, customerId: other, lines: [{ itemId, qty: "1", quote: quote.token }] },
+    }),
+  );
+  const legacy = await write(cmd("create", { form }));
+  await f.pool.execute(
+    "UPDATE sales_order_versions v JOIN sales_orders o ON v.id=o.current_version_id SET v.customer_id=NULL,o.customer_id=NULL WHERE o.public_id=?",
+    [legacy.id],
+  );
+  for (let i = 0; i < 10; i++) await write(cmd("create", { form }));
+  await f.pool.execute("UPDATE customers SET active=0 WHERE id=?", [other]);
+  const options = await admin(path + "/customer-options?q=ERP");
+  assert.deepEqual(options.rows.map((r) => r.id).sort(), [customerId, other].sort());
+  assert.deepEqual((await admin(path + "/customer-options?q=ALT")).rows, [
+    { id: other, code: "ALT", name: "ERP customer" },
+  ]);
+  const filter = "?limit=10&from=2026-12-20&to=2026-12-20&vat=yes&status=draft&customerId=" + other;
+  const filtered = await admin(path + filter);
+  assert.equal(filtered.total, 1);
+  assert.deepEqual(
+    filtered.rows.map((row) => row.customerId),
+    [other],
+  );
+  assert.equal((await admin(path + "?limit=10")).total, 12);
+  assert.equal((await admin(path + "?customerId=" + other + "&vat=no")).rows.length, 0);
+  await admin(path + "?customerId=invalid", { status: 400 });
+  await user(path + "/customer-options", { status: 403 });
+  await f.pool.query(
+    "INSERT INTO role_permissions VALUES('system-user','sales.view'),('system-user','sales.export')",
+  );
+  assert.deepEqual(await user(path + filter + "&export=1"), filtered);
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id='sales.export'",
+  );
+  await user(path + filter + "&export=1", { status: 403 });
+});
+
+test("Website slip filters use Vietnam days, VAT and stable server pagination", async (t) => {
+  const { admin, write, form } = await setup(t);
+  await write(cmd("create", { form }));
+  const list = await admin(
+    path + "?from=2026-12-20&to=2026-12-20&vat=yes&sort=code&direction=asc&limit=10",
+  );
+  assert.equal(list.total, 1);
+  assert.equal(list.rows[0].day, form.day);
+  for (const filter of ["from=2026-12-21", "to=2026-12-19", "vat=no"])
+    assert.equal((await admin(path + "?" + filter)).rows.length, 0);
+  for (const filter of [
+    "from=2026-02-30",
+    "sort=unknown",
+    "limit=500",
+    "from=2026-12-20&to=2026-12-19",
+  ])
+    await admin(path + "?" + filter, { status: 400 });
+});
