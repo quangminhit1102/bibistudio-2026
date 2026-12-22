@@ -96,7 +96,12 @@ export async function customerTab(
   if (!parsed.success) throw invalidFilter(String(parsed.error.issues[0].path[0] ?? "query"));
   const range = tab === "orders" ? orderRange(parsed.data, now) : null;
   const customer = await visibleCustomer(c, id);
-  const filter = filterDigest({ id: customer.id, tab, range });
+  const filter = filterDigest({
+    id: customer.id,
+    tab,
+    range,
+    ...(tab === "history" ? { order: "revision" } : {}),
+  });
   const binding = {
     kind: "customer-tab",
     filter,
@@ -153,7 +158,7 @@ export async function customerTab(
     );
   } else {
     [rows] = await c.execute<RowDataPacket[]>(
-      `SELECT h.created_at atKey,CAST(h.id AS CHAR) cursorId,
+      `SELECT h.created_at atKey,CAST(h.revision AS CHAR) cursorId,
       CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(h.before_snapshot,'$.code_provenance')) IN ('excel_import','erp_native')
         THEN h.before_snapshot ELSE NULL END before_snapshot,
       h.after_snapshot,
@@ -165,9 +170,9 @@ export async function customerTab(
       ) THEN 'Nhập từ Excel' ELSE h.reason END reason,u.display_name actor
       FROM erp_master_versions h LEFT JOIN users u ON u.id=h.actor_id
       WHERE h.entity_type=0 AND h.customer_id=? AND JSON_UNQUOTE(JSON_EXTRACT(h.after_snapshot,'$.code_provenance')) IN ('excel_import','erp_native')
-      ${cursor ? "AND (h.created_at<? OR (h.created_at=? AND h.id<?))" : ""}
-      ORDER BY h.created_at DESC,h.id DESC LIMIT 21`,
-      [id, id, ...tail],
+      ${cursor ? "AND h.revision<?" : ""}
+      ORDER BY h.revision DESC LIMIT 21`,
+      [id, id, ...(cursor ? [String(cursor.id)] : [])],
     );
   }
   const items = rows.slice(0, 20).map((row) => {

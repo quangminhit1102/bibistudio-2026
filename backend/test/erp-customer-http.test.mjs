@@ -61,8 +61,8 @@ test("tax code changes preserve private extras", async (t) => {
   assert.equal((await admin(path)).taxCode, "003");
   const history = await admin(path + "/history");
   assert.equal(history.items.length, 2);
-  const edited = history.items.find((entry) => entry.action === "update");
-  assert.deepEqual(edited.changes, [
+  assert.equal(history.items[0].action, "update");
+  assert.deepEqual(history.items[0].changes, [
     { field: "taxCode", before: "001-02", after: "003" },
   ]);
   assert.ok(!JSON.stringify(history).includes("private-key"));

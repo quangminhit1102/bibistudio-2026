@@ -157,6 +157,11 @@ test("history returns only safe customer differences, tied dates page stably and
       ],
     );
   }
+  // An older revision may have a later wall-clock time after a clock correction.
+  await f.pool.execute(
+    "UPDATE erp_master_versions SET created_at='2026-01-02' WHERE customer_id=? AND revision=1",
+    [f.id],
+  );
   const path = "/" + f.id + "/history";
   const first = await f.get(path);
   assert.equal(first.status, 200);
