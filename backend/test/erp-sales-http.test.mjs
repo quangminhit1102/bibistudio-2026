@@ -309,6 +309,38 @@ test("reselected customer snapshots the reviewed name, revision and address toge
   check(await admin(path + "/" + id));
   check(await print(2));
   assert.deepEqual(await print(1), original);
+  const options = await admin(path + "/customer-options");
+  assert.deepEqual(
+    options.rows.map((row) => row.name),
+    ["Đã đổi tên"],
+  );
+  assert.deepEqual((await admin(path + "/customer-options?q=ERP")).rows, []);
+});
+
+test("customer option pages contain each matching ID exactly once", async (t) => {
+  const { f, admin, form, write, itemId } = await setup(t);
+  const ids = Array.from({ length: 26 }, () => randomUUID());
+  for (const [i, customerId] of ids.entries()) {
+    await f.pool.execute(
+      "INSERT INTO customers(id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at) VALUES(?,?,'Cùng tên','individual',1,'erp_native',NOW(3),NOW(3))",
+      [customerId, "PAGE-" + String(i).padStart(2, "0")],
+    );
+    await write(
+      cmd("create", { form: { ...form, customerId, lines: [{ itemId, qty: "1", price: "19" }] } }),
+    );
+  }
+  const first = await admin(path + "/customer-options?q=PAGE-");
+  const second = await admin(path + "/customer-options?q=PAGE-&offset=25");
+  assert.equal(first.more, true);
+  assert.equal(second.more, false);
+  assert.deepEqual(
+    first.rows.map((row) => row.id),
+    ids.slice(0, 25),
+  );
+  assert.deepEqual(
+    second.rows.map((row) => row.id),
+    ids.slice(25),
+  );
 });
 
 test("manifest business IDs work for sales but cannot serve as retry keys", async (t) => {

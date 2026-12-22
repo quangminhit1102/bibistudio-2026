@@ -337,6 +337,31 @@ test("historical selection is read-only, clone reuses the pinned line, reprice i
   expect(request.mock.calls.at(-1)?.[1].body.form.lines[0]).not.toHaveProperty("source");
 });
 
+test("revoking sales.export discards a pending CSV response", async () => {
+  grants.push("sales.export");
+  const download = vi.spyOn(csvFiles, "downloadBlob").mockImplementation(() => {});
+  const pending = Promise.withResolvers<{ rows: (typeof slip)[] }>();
+  request.mockImplementation(async (url: string) =>
+    url.includes("export=1") ? pending.promise : { rows: [slip] },
+  );
+  const client = new QueryClient();
+  const page = open(client);
+  fireEvent.click(await screen.findByText("Xuất CSV trang này"));
+  const signal = request.mock.calls.at(-1)![1].signal;
+  grants.pop();
+  revision++;
+  page.rerender(
+    <QueryClientProvider client={client}>
+      <Sales />
+    </QueryClientProvider>,
+  );
+  expect(signal.aborted).toBe(true);
+  pending.resolve({ rows: [slip] });
+  await screen.findByText(slip.code);
+  expect(screen.queryByText("Xuất CSV trang này")).toBeNull();
+  expect(download).not.toHaveBeenCalled();
+});
+
 test("changing the customer filter discards a late CSV response", async () => {
   grants.push("sales.export");
   const download = vi.spyOn(csvFiles, "downloadBlob").mockImplementation(() => {});

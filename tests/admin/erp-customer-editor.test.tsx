@@ -127,7 +127,12 @@ test("review changes before any write and preserve failed edits", async () => {
   await start();
   fill(/Điện thoại/, " 012.34 ");
   fill(/Mã số thuế/, " 001-02 ");
+  request.mockResolvedValueOnce({
+    ...reviewed,
+    changes: [...reviewed.changes, { field: "taxCode", before: null, after: "001-02" }],
+  });
   await review();
+  expect(screen.getByText("Mã số thuế").nextElementSibling).toHaveTextContent("001-02");
   expect(writes()).toHaveLength(0);
   expect(request).toHaveBeenCalledWith(
     preview,
