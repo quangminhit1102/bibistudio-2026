@@ -1,6 +1,6 @@
 # ERP Customer Tax Code and Sales Filter Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Lưu mã số thuế trong hồ sơ và lọc phiếu bán theo đúng khách ERP.
 
@@ -31,7 +31,7 @@
 
 **Interfaces:** parseIntent nhận changes.taxCode?: string | null. Hồ sơ và lịch sử trả taxCode: string | null. Dùng giao dịch và quyền sửa hiện hành.
 
-- [ ] Thêm test chuẩn hóa và giới hạn trong erp-customer-contracts.test.mjs.
+- [x] Thêm test chuẩn hóa và giới hạn trong erp-customer-contracts.test.mjs.
 
 ```js
 test("tax code preserves zeros and distinguishes clear from omission", () => {
@@ -42,12 +42,12 @@ test("tax code preserves zeros and distinguishes clear from omission", () => {
 });
 ```
 
-- [ ] Trong test ghi và HTTP, kiểm tra bảo toàn khóa riêng khi sửa và xóa, từ chối JSON mảng, sửa phiên bản cũ hoặc thiếu quyền. Kiểm tra mã trước và sau trong lịch sử, dữ liệu riêng không ra API. Trong test giao diện, kiểm tra nhãn Mã số thuế, giá trị 001-02 ở xác nhận, dấu - ở hồ sơ cũ.
-- [ ] Chạy `npm --prefix backend run build` và `node --test backend/test/erp-customer-contracts.test.mjs`. Xác nhận API cũ từ chối taxCode.
-- [ ] Thêm trường tùy chọn trong contracts, kiểm ký tự điều khiển trước trim và tối đa 50 điểm mã sau trim. Dùng JSON_SET/JSON_REMOVE trong write dưới khóa bản ghi, kiểm JSON_TYPE trước khi sửa. Đọc riêng khóa taxCode trong read, lifecycle và tabs, đưa vào diff preview. Giữ giới hạn sửa của khách nguồn Excel.
-- [ ] Đồng bộ kiểu, nhãn, danh sách trường, kiểm tra và khởi tạo trong api, Editor và Profile. Gửi thay đổi chỉ khi người dùng sửa.
-- [ ] Chạy lại build và `node --test backend/test/erp-customer-*.test.mjs` trên từng DB, chạy `npm run test:admin -- tests/admin/erp-customer- --maxWorkers=1`. Yêu cầu các ca trên đạt.
-- [ ] Commit theo danh sách tệp với thông điệp `feat: preserve ERP customer tax codes through review and history`.
+- [x] Trong test ghi và HTTP, kiểm tra bảo toàn khóa riêng khi sửa và xóa, từ chối JSON mảng, sửa phiên bản cũ hoặc thiếu quyền. Kiểm tra mã trước và sau trong lịch sử, dữ liệu riêng không ra API. Trong test giao diện, kiểm tra nhãn Mã số thuế, giá trị 001-02 ở xác nhận, dấu - ở hồ sơ cũ.
+- [x] Chạy `npm --prefix backend run build` và `node --test backend/test/erp-customer-contracts.test.mjs`. Xác nhận API cũ từ chối taxCode.
+- [x] Thêm trường tùy chọn trong contracts, kiểm ký tự điều khiển trước trim và tối đa 50 điểm mã sau trim. Dùng JSON_SET/JSON_REMOVE trong write dưới khóa bản ghi, kiểm JSON_TYPE trước khi sửa. Đọc riêng khóa taxCode trong read, lifecycle và tabs, đưa vào diff preview. Giữ giới hạn sửa của khách nguồn Excel.
+- [x] Đồng bộ kiểu, nhãn, danh sách trường, kiểm tra và khởi tạo trong api, Editor và Profile. Gửi thay đổi chỉ khi người dùng sửa.
+- [x] Chạy lại build và `node --test backend/test/erp-customer-*.test.mjs` trên từng DB, chạy `npm run test:admin -- tests/admin/erp-customer- --maxWorkers=1`. Yêu cầu các ca trên đạt.
+- [x] Commit theo danh sách tệp với thông điệp `feat: preserve ERP customer tax codes through review and history`.
 
 ### Task 2: Lọc phiếu theo ID
 
@@ -55,7 +55,7 @@ test("tax code preserves zeros and distinguishes clear from omission", () => {
 
 **Interfaces:** GET /api/erp/sales-orders/customer-options?q=&offset=0 dùng sales.view, trả Page<{id:string,code:string|null,name:string}>. GET /api/erp/sales-orders nhận customerId tùy chọn theo schema id. Dùng cùng đường dẫn danh sách cho PageCsv.
 
-- [ ] Tạo hai khách cùng tên, ngừng một khách sau khi lập phiếu, thêm phiếu thiếu ID. Kiểm tra lựa chọn mới nhất, phân trang, ngày, VAT, tổng dòng, quyền xuất và lịch sử. Trong test giao diện kiểm tra chọn, xóa, trang đầu và URL xuất.
+- [x] Tạo hai khách cùng tên, ngừng một khách sau khi lập phiếu, thêm phiếu thiếu ID. Kiểm tra lựa chọn mới nhất, phân trang, ngày, VAT, tổng dòng, quyền xuất và lịch sử. Trong test giao diện kiểm tra chọn, xóa, trang đầu và URL xuất.
 
 ```js
 assert.deepEqual(filtered.rows.map(row => row.customerId), [customerId]);
@@ -64,8 +64,14 @@ expect(query.get("customerId")).toBe(slip.customerId);
 expect(query.get("offset")).toBe("0");
 ```
 
-- [ ] Chạy `npm run test:admin -- tests/admin/erp-sales.test.tsx`, xác nhận thiếu ô lọc Khách hàng.
-- [ ] Đăng ký customer-options trước /:id. Trong list dùng ROW_NUMBER theo customer_id, thứ tự created_at và id giảm dần trên các phiên bản hiện hành. Chọn dòng đầu rồi tìm mã hoặc tên, sắp ổn định, đọc 26 dòng cho trang 25. Với danh sách thêm điều kiện tham số v.customer_id = ? trước COUNT và LIMIT. Lịch sử độc lập.
-- [ ] CustomerFilter dùng useSales và React Query theo từ khóa và offset, phân biệt nhãn trùng bằng ID. Trong index đưa ID vào criteria, đặt lại offset và dùng chung truy vấn với CSV. Kiểm tra lại quyền sales.export trên máy chủ.
-- [ ] Build backend rồi chạy `node --test backend/test/erp-sales-http.test.mjs` trên từng DB. Chạy `npm run test:admin -- tests/admin/erp- --maxWorkers=1` và `node scripts/check.mjs static` với nguồn LF. Yêu cầu mã thoát 0, báo riêng mọi ca bị chặn.
-- [ ] Commit theo danh sách tệp với thông điệp `feat: filter ERP sales and CSV by exact customer identity`.
+- [x] Chạy `npm run test:admin -- tests/admin/erp-sales.test.tsx`, xác nhận thiếu ô lọc Khách hàng.
+- [x] Đăng ký customer-options trước /:id. Trong list dùng ROW_NUMBER theo customer_id, thứ tự created_at và id giảm dần trên các phiên bản hiện hành. Chọn dòng đầu rồi tìm mã hoặc tên, sắp ổn định, đọc 26 dòng cho trang 25. Với danh sách thêm điều kiện tham số v.customer_id = ? trước COUNT và LIMIT. Lịch sử độc lập.
+- [x] CustomerFilter dùng useSales và React Query theo từ khóa và offset, phân biệt nhãn trùng bằng ID. Trong index đưa ID vào criteria, đặt lại offset và dùng chung truy vấn với CSV. Kiểm tra lại quyền sales.export trên máy chủ.
+- [x] Build backend rồi chạy `node --test backend/test/erp-sales-http.test.mjs` trên từng DB. Chạy `npm run test:admin -- tests/admin/erp- --maxWorkers=1` và `node scripts/check.mjs static` với nguồn LF. Yêu cầu mã thoát 0, báo riêng mọi ca bị chặn.
+- [x] Commit theo danh sách tệp với thông điệp `feat: filter ERP sales and CSV by exact customer identity`.
+
+## Kết quả kiểm tra cục bộ ngày 22/12/2026
+
+- Đã hoàn thành hai phần tại 2654968 và 4f0d417. Sau rà soát, 2a573e4 chuyển phân trang lịch sử sang số phiên bản để giữ đúng thứ tự khi đồng hồ thay đổi. 5c70455 bổ sung kiểm thử xác nhận mã số thuế, 26 khách trùng tên và thu hồi quyền khi đang xuất CSV.
+- Build backend và kiểm tra tĩnh trên bản dùng LF đều đạt. Giao diện ERP đạt 285/285 với giới hạn 20 giây mỗi ca. Tệp từng quá 5 giây đạt 4/4 khi chạy riêng với giới hạn mặc định.
+- API bán hàng đạt 10/10 trên mỗi hệ quản trị. Nhóm khách hàng đạt 63/63 trên MariaDB và 62/63 trên MySQL ở lần chạy chung. Nhóm đối soát MySQL đạt 19/19 khi chạy riêng, gồm ca dừng sau đối soát từng trả 409 CUSTOMER_SOURCE. Chưa xác định nguyên nhân lỗi gián đoạn.
