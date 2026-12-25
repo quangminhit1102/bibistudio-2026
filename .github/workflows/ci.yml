@@ -179,7 +179,22 @@ jobs:
       - run: npm ci
       - run: node node_modules/playwright/cli.js install --with-deps chromium
       - run: docker pull php:8.4-cli@sha256:d63e8b80cd4c6cfd01cfa7c910522e299cdc7ca1a2b6d6563db48df3c17e6c55
-      - run: npm run build
+      - name: Build selected content profile
+        env:
+          RELEASE_PROFILE: ${{ vars.BIBI_CONTENT_PROFILE || 'r0' }}
+          AUTO_DEPLOY: ${{ vars.AUTO_DEPLOY }}
+        run: |
+          case "$RELEASE_PROFILE" in
+            r0) npm run build ;;
+            erp9)
+              if [ "$AUTO_DEPLOY" != "false" ]; then
+                echo "::error::Set AUTO_DEPLOY=false before building ERP9 for manual promotion"
+                exit 1
+              fi
+              npm run build -- --content-profile erp9
+              ;;
+            *) echo "::error::Unknown content profile"; exit 1 ;;
+          esac
       - run: node scripts/visitor-context-bundle-check.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: failure()
