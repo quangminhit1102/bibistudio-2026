@@ -6,6 +6,11 @@ import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
 import { createProfileAuthFixture } from "./helpers/profile-fixture.mjs";
+import { readContentCapability } from "../../backend/dist/content/capability.js";
+import {
+  migrateContentAssets,
+  readContentMigrationAssets,
+} from "../../backend/dist/content/schema.js";
 import { migrateVisitorContext } from "../../backend/dist/visitors/context-schema.js";
 import { previewRelease } from "../../scripts/preview.mjs";
 
@@ -26,6 +31,12 @@ test(
     const f = await createProfileAuthFixture({ after: (fn) => cleanup.push(fn) });
     let preview, browser;
     try {
+      // The isolated fixture starts on R0. Match the release before probing the real bundle.
+      const capability = await readContentCapability(join(bundle, "backend"));
+      if (capability.erpWrites) {
+        const assets = await readContentMigrationAssets(join(bundle, "backend/content-migrations"));
+        await migrateContentAssets(f.pool, assets, capability);
+      }
       await migrateVisitorContext(f.pool, join(bundle, "backend/visitor-context-migrations"));
       const secret = randomBytes(32).toString("base64url");
       preview = await previewRelease(bundle, {
