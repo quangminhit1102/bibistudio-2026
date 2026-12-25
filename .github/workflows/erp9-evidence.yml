@@ -1,0 +1,72 @@
+name: ERP9 isolated evidence
+on:
+  push:
+    branches: [evidence/erp9-c4f14b9]
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      BIBI_TEST_DB_HOST: 127.0.0.1
+      BIBI_TEST_DB_PASSWORD: ci-test-only
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: c4f14b9568e12e5cd3267f83ab1e5db6ce866c53
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: |
+          npm ci
+          npm --prefix backend ci
+          npm --prefix backend run build
+          mkdir -p "$RUNNER_TEMP/proofs"
+      - name: Rehearse recovery and measure sequentially
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/proofs"
+          failed=0
+          receipts=()
+          for engine in mariadb mysql; do
+            export BIBI_TEST_DB_FLAVOR="$engine"
+            if [[ $engine == mariadb ]]; then
+              port=33384
+              container=bibi-auth-test-mariadb-20261104
+              owner=admin-auth-mariadb-20261104
+              image=mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
+            else
+              port=33385
+              container=bibi-erp-review-mysql8413
+              owner=erp-p1-task3-review
+              image=mysql:8.4.13
+            fi
+            export BIBI_TEST_DB_CONTAINER="$container" BIBI_TEST_DB_PORT="$port"
+            docker run -d --name "$container" --label bibi.owner="$owner" -p "127.0.0.1:$port:3306" -e MYSQL_ROOT_HOST=% -e MYSQL_ROOT_PASSWORD="$BIBI_TEST_DB_PASSWORD" "$image"
+            ready() { node -e 'require("./backend/node_modules/mysql2/promise").createConnection({host:"127.0.0.1",port:+process.env.BIBI_TEST_DB_PORT,user:"root",password:process.env.BIBI_TEST_DB_PASSWORD}).then(c=>c.end())'; }
+            for n in {1..90}; do ready 2>/dev/null && break; sleep 2; done
+            ready
+            BIBI_REQUIRE_ERP_P1_ACCEPTANCE=1 node --test backend/test/erp-p1-acceptance.test.mjs || failed=1
+            node scripts/erp-p1-load.mjs --verify-harness || exit 1
+            for scale in 10 100; do
+              years=1
+              if [[ $scale == 100 ]]; then years=5; fi
+              file="$out/$engine-$scale.json"
+              node scripts/erp-p1-load.mjs --scale "$scale" --years "$years" --seconds 1800 --seed 20261213 --output "$file" || failed=1
+              receipts+=("$file")
+            done
+          done
+          export BIBI_ERP_P1_LOAD_RECEIPTS=$(IFS=,; echo "${receipts[*]}")
+          node scripts/erp-p1-acceptance.mjs --output "$out/acceptance.json" || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: synthetic-erp9-c4f14b9
+          path: ${{ runner.temp }}/proofs/*.json
+          retention-days: 7
+          if-no-files-found: error
