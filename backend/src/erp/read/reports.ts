@@ -39,9 +39,19 @@ export async function readMonthly(
     months.map(() => `${select} WHERE generation_id=? AND month_start=?`).join(" UNION ALL "),
     months.flatMap((month) => [scope.generation, month]),
   );
-  const publicKeys = new Map<string, Id>();
-  if (!customer) {
-    const ids = [...new Set(rows.map(({ entityKey }) => String(entityKey)))];
+  // A key can occur in up to 60 months. Sort the distinct keys once, then
+  // append to each month in that order within the same read snapshot.
+  const groups = new Map<string, RowDataPacket[]>();
+  for (const row of rows) {
+    const group = groups.get(row.entityKey);
+    if (group) group.push(row);
+    else groups.set(row.entityKey, [row]);
+  }
+  const ordered: { key: Id; group: RowDataPacket[] }[] = [];
+  if (customer) {
+    for (const [key, group] of groups) ordered.push({ key: key as Id, group });
+  } else {
+    const ids = [...groups.keys()];
     for (let n = 0; n < ids.length; n += 500) {
       const batch = ids.slice(n, n + 500);
       const [keys] = await c.execute<RowDataPacket[]>(
@@ -50,23 +60,30 @@ export async function readMonthly(
          FROM JSON_TABLE(?, '$[*]' COLUMNS(id BIGINT UNSIGNED PATH '$')) requested`,
         [JSON.stringify(batch)],
       );
-      for (const key of keys) publicKeys.set(key.internalId, key.publicId);
-    }
-    for (const row of rows) {
-      const publicId = publicKeys.get(row.entityKey);
-      if (!publicId) throw staleRead();
-      row.entityKey = publicId;
+      const publicKeys = new Map(keys.map((k) => [k.internalId, k.publicId]));
+      for (const id of batch) {
+        const key = publicKeys.get(id);
+        if (!key) throw staleRead();
+        ordered.push({ key, group: groups.get(id)! });
+      }
     }
   }
-  rows.sort(
-    (a, b) =>
-      String(a.month).localeCompare(String(b.month)) ||
-      String(a.entityKey).localeCompare(String(b.entityKey)),
-  );
-  return rows.map((r) => ({
-    key: r.entityKey as Id,
-    month: r.month,
-    amount: String(r.amount),
-    qty: r.qty === null ? null : String(r.qty),
-  }));
+  ordered.sort((a, b) => a.key.localeCompare(b.key));
+  type Result = { key: Id; month: string; amount: Decimal; qty: Decimal | null };
+  const buckets = new Map(months.map((month) => [month, [] as Result[]]));
+  for (const { key, group } of ordered) {
+    for (const row of group) {
+      const bucket = buckets.get(row.month);
+      if (!bucket) throw staleRead();
+      bucket.push({
+        key,
+        month: row.month,
+        amount: String(row.amount),
+        qty: row.qty === null ? null : String(row.qty),
+      });
+    }
+  }
+  const result: Result[] = [];
+  for (const bucket of buckets.values()) for (const row of bucket) result.push(row);
+  return result;
 }
