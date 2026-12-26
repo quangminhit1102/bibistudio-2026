@@ -1,3 +1,4 @@
+import { examples } from "./sheet";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, json } from "express";
 import type { RowDataPacket } from "mysql2/promise";
@@ -77,7 +78,7 @@ export function sheetRoutes(
       res
         .type(excelMime)
         .attachment(kind + ".xlsx")
-        .send(xlsx({ [sheet]: [headers] }));
+        .send(xlsx({ [sheet]: [headers, ...examples[kind]] }));
     });
     r.use(path, requireBrowserOrigin(config), json({ limit: "1400kb", strict: true }));
     r.post(path + "/reconcile", async (req, res) => {

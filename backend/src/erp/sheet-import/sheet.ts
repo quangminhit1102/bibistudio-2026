@@ -194,3 +194,19 @@ export async function parseSheet(kind: Kind, bytes: Uint8Array) {
   return { kind, headers, rows, errors, hash: book.sha256, count: codes.size };
 }
 export type Sheet = Awaited<ReturnType<typeof parseSheet>>;
+
+export const examples: Record<Kind, string[][]> = {
+  customers: [
+    ["DEMO-KH01", "Nhà sách Mẫu", "Nhà sách", "Có", "", "", "", "", "Dữ liệu mẫu"],
+    ["DEMO-KH02", "Công ty Mẫu", "Công ty", "Không", "", "", "", "", "Dữ liệu mẫu"],
+  ],
+  items: [
+    ["DEMO-SP01", "Sổ mẫu", "Quyển", "25000", "0000000000017"],
+    ["DEMO-SP02", "Thiệp mẫu", "Tờ", "5000", "0000000000024"],
+  ],
+  sales: [
+    ["DEMO-P01", "2026-12-01", "DEMO-KH01", "Có", "DEMO-SP01", "2", "25000", "Phiếu mẫu"],
+    ["DEMO-P01", "2026-12-01", "DEMO-KH01", "Có", "DEMO-SP02", "1", "5000", "Phiếu mẫu"],
+    ["DEMO-P02", "2026-12-02", "DEMO-KH02", "Không", "DEMO-SP02", "3", "5000", "Phiếu mẫu"],
+  ],
+};
