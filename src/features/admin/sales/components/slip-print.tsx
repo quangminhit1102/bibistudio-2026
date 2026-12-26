@@ -45,17 +45,22 @@ export default function SlipPrint({ slip, onClose }: { slip: PurchaseSlip; onClo
 
 export function PrintEditor({
   initial,
+  order,
+  locked = false,
   warnings,
   onClose,
 }: {
   initial: PrintDraft;
+  order?: import("../print-document").OrderAmounts;
+  locked?: boolean;
   warnings: string[];
   onClose: () => void;
 }) {
   const [draft, updateDraft] = useState(() => structuredClone(initial));
   const [viewOnly, setViewOnly] = useState(
     () =>
-      typeof window.matchMedia === "function" && window.matchMedia("(max-width:1000px)").matches,
+      locked ||
+      (typeof window.matchMedia === "function" && window.matchMedia("(max-width:1000px)").matches),
   );
   const [loaded, setLoaded] = useState("");
   function setDraft(value: SetStateAction<PrintDraft>) {
@@ -71,6 +76,12 @@ export function PrintEditor({
     lines = useRef<HTMLDivElement>(null);
   const result = useMemo(() => {
     try {
+      if (order)
+        return {
+          totals: { total: Number(order.total) },
+          html: printDocument(draft, order),
+          error: "",
+        };
       return { totals: calculatePrintTotals(draft), html: printDocument(draft), error: "" };
     } catch (error) {
       return {
@@ -79,7 +90,7 @@ export function PrintEditor({
         error: error instanceof Error ? error.message : "Kiểm tra thông tin bản in.",
       };
     }
-  }, [draft]);
+  }, [draft, order]);
   useEffect(() => {
     const area = preview.current;
     if (!area || typeof ResizeObserver === "undefined") return;
@@ -142,21 +153,29 @@ export function PrintEditor({
       <header className="a-print-toolbar">
         <div>
           <h1>In phiếu giao hàng</h1>
-          <p>Chỉ chỉnh bản in · Phiếu gốc và báo cáo được giữ nguyên</p>
+          <p>
+            {locked
+              ? "Bản đã lưu · Chỉ xem và in"
+              : "Chỉ chỉnh bản in · Phiếu gốc và báo cáo được giữ nguyên"}
+          </p>
         </div>
         <div className="a-actions">
           <Button onClick={onClose}>Quay lại phiếu</Button>
-          <Button onClick={() => setViewOnly((v) => !v)}>
-            {viewOnly ? "Chỉnh thông tin" : "Chỉ xem phiếu"}
-          </Button>
-          <Button
-            onClick={() => {
-              setDraft(structuredClone(initial));
-              setPrintError("");
-            }}
-          >
-            Khôi phục dữ liệu phiếu
-          </Button>
+          {!locked && (
+            <>
+              <Button onClick={() => setViewOnly((v) => !v)}>
+                {viewOnly ? "Chỉnh thông tin" : "Chỉ xem phiếu"}
+              </Button>
+              <Button
+                onClick={() => {
+                  setDraft(structuredClone(initial));
+                  setPrintError("");
+                }}
+              >
+                Khôi phục dữ liệu phiếu
+              </Button>
+            </>
+          )}
           <Button
             variant="primary"
             disabled={!result.html || loaded !== result.html}
@@ -191,39 +210,41 @@ export function PrintEditor({
               <div className="a-print-inputs">
                 {text("Tên khách hàng", "customer")}
                 {text("Địa chỉ nhận hàng", "customerAddress", true)}
-                <Field label="Ngày trên phiếu">
-                  <input
-                    aria-label="Ngày trên phiếu"
-                    type="date"
-                    value={draft.date}
-                    onChange={(e) => field("date", e.target.value)}
-                  />
-                </Field>
-                {text("Số phiếu (có thể bỏ trống)", "number")}
-                <div className="a-print-pair">
-                  <Field label="Tính VAT">
-                    <select
-                      aria-label="Tính VAT"
-                      value={draft.vat ? "yes" : "no"}
-                      onChange={(e) => field("vat", e.target.value === "yes")}
-                    >
-                      <option value="yes">Có VAT</option>
-                      <option value="no">Không VAT</option>
-                    </select>
-                  </Field>
-                  <Field label="Thuế suất (%)">
+                <fieldset style={{ display: "contents" }} disabled={!!order}>
+                  <Field label="Ngày trên phiếu">
                     <input
-                      aria-label="Thuế suất VAT"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      disabled={!draft.vat}
-                      value={draft.vatRate}
-                      onChange={(e) => field("vatRate", e.target.value)}
+                      aria-label="Ngày trên phiếu"
+                      type="date"
+                      value={draft.date}
+                      onChange={(e) => field("date", e.target.value)}
                     />
                   </Field>
-                </div>
+                  {text("Số phiếu (có thể bỏ trống)", "number")}
+                  <div className="a-print-pair">
+                    <Field label="Tính VAT">
+                      <select
+                        aria-label="Tính VAT"
+                        value={draft.vat ? "yes" : "no"}
+                        onChange={(e) => field("vat", e.target.value === "yes")}
+                      >
+                        <option value="yes">Có VAT</option>
+                        <option value="no">Không VAT</option>
+                      </select>
+                    </Field>
+                    <Field label="Thuế suất (%)">
+                      <input
+                        aria-label="Thuế suất VAT"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        disabled={!draft.vat}
+                        value={draft.vatRate}
+                        onChange={(e) => field("vatRate", e.target.value)}
+                      />
+                    </Field>
+                  </div>
+                </fieldset>
                 <small>
                   Đơn giá chưa VAT. Tiền thuế được cộng thêm và làm tròn đến đồng. Kiểm tra thuế
                   suất trước khi in.
@@ -232,97 +253,99 @@ export function PrintEditor({
             </details>
             <details open>
               <summary>2. Sản phẩm trên bản in</summary>
-              <div ref={lines}>
-                {draft.items.map((item, i) => (
-                  <div className="a-print-line" key={item.id}>
-                    <header>
-                      <strong>Dòng {i + 1}</strong>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Xóa dòng ${i + 1}`}
-                        onClick={() =>
-                          setDraft((d) => ({
-                            ...d,
-                            items: d.items.filter((v) => v.id !== item.id),
-                          }))
-                        }
-                      >
-                        Xóa
-                      </Button>
-                    </header>
-                    <Field label="Mã hàng">
-                      <input
-                        aria-label={`Mã hàng dòng ${i + 1}`}
-                        value={item.code}
-                        maxLength={100}
-                        onChange={(e) => line(item.id, "code", e.target.value)}
-                      />
-                    </Field>
-                    <Field label="Sản phẩm">
-                      <input
-                        aria-label={`Sản phẩm dòng ${i + 1}`}
-                        value={item.name}
-                        maxLength={500}
-                        onChange={(e) => line(item.id, "name", e.target.value)}
-                      />
-                    </Field>
-                    <div className="a-print-pair">
-                      <Field label="Đơn vị">
+              <fieldset style={{ display: "contents" }} disabled={!!order}>
+                <div ref={lines}>
+                  {draft.items.map((item, i) => (
+                    <div className="a-print-line" key={item.id}>
+                      <header>
+                        <strong>Dòng {i + 1}</strong>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Xóa dòng ${i + 1}`}
+                          onClick={() =>
+                            setDraft((d) => ({
+                              ...d,
+                              items: d.items.filter((v) => v.id !== item.id),
+                            }))
+                          }
+                        >
+                          Xóa
+                        </Button>
+                      </header>
+                      <Field label="Mã hàng">
                         <input
-                          aria-label={`Đơn vị dòng ${i + 1}`}
-                          value={item.unit}
-                          maxLength={50}
-                          onChange={(e) => line(item.id, "unit", e.target.value)}
+                          aria-label={`Mã hàng dòng ${i + 1}`}
+                          value={item.code}
+                          maxLength={100}
+                          onChange={(e) => line(item.id, "code", e.target.value)}
                         />
                       </Field>
-                      <Field label="Số lượng">
+                      <Field label="Sản phẩm">
                         <input
-                          aria-label={`Số lượng dòng ${i + 1}`}
+                          aria-label={`Sản phẩm dòng ${i + 1}`}
+                          value={item.name}
+                          maxLength={500}
+                          onChange={(e) => line(item.id, "name", e.target.value)}
+                        />
+                      </Field>
+                      <div className="a-print-pair">
+                        <Field label="Đơn vị">
+                          <input
+                            aria-label={`Đơn vị dòng ${i + 1}`}
+                            value={item.unit}
+                            maxLength={50}
+                            onChange={(e) => line(item.id, "unit", e.target.value)}
+                          />
+                        </Field>
+                        <Field label="Số lượng">
+                          <input
+                            aria-label={`Số lượng dòng ${i + 1}`}
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={item.quantity}
+                            onChange={(e) => line(item.id, "quantity", e.target.value)}
+                          />
+                        </Field>
+                      </div>
+                      <Field label="Đơn giá chưa VAT (VND)">
+                        <input
+                          aria-label={`Đơn giá dòng ${i + 1}`}
                           type="number"
-                          min="1"
+                          min="0"
                           step="1"
-                          value={item.quantity}
-                          onChange={(e) => line(item.id, "quantity", e.target.value)}
+                          value={item.price}
+                          onChange={(e) => line(item.id, "price", e.target.value)}
                         />
                       </Field>
                     </div>
-                    <Field label="Đơn giá chưa VAT (VND)">
-                      <input
-                        aria-label={`Đơn giá dòng ${i + 1}`}
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={item.price}
-                        onChange={(e) => line(item.id, "price", e.target.value)}
-                      />
-                    </Field>
-                  </div>
-                ))}
-              </div>
-              <Button
-                disabled={draft.items.length >= 100}
-                onClick={() => {
-                  focusNew.current = true;
-                  setDraft((d) => ({
-                    ...d,
-                    items: [
-                      ...d.items,
-                      {
-                        id: crypto.randomUUID(),
-                        productId: "",
-                        code: "",
-                        name: "",
-                        unit: "cuốn",
-                        quantity: 1,
-                        price: 0,
-                      },
-                    ],
-                  }));
-                }}
-              >
-                Thêm dòng sản phẩm
-              </Button>
+                  ))}
+                </div>
+                <Button
+                  disabled={draft.items.length >= 100}
+                  onClick={() => {
+                    focusNew.current = true;
+                    setDraft((d) => ({
+                      ...d,
+                      items: [
+                        ...d.items,
+                        {
+                          id: crypto.randomUUID(),
+                          productId: "",
+                          code: "",
+                          name: "",
+                          unit: "cuốn",
+                          quantity: 1,
+                          price: 0,
+                        },
+                      ],
+                    }));
+                  }}
+                >
+                  Thêm dòng sản phẩm
+                </Button>
+              </fieldset>
             </details>
             <details>
               <summary>3. Đơn vị giao hàng</summary>
