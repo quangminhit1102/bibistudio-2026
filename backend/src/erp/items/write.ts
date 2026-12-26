@@ -1,3 +1,4 @@
+import { applyPrices, views } from "../workspace";
 import { randomUUID } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
 import { z } from "zod/v4";
@@ -45,6 +46,12 @@ const command = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("update"),
     ...existing,
+    priceChange: z
+      .strictObject({
+        price: create.shape.defaultPrice,
+        defaultRevision: existing.expectedRevision,
+      })
+      .optional(),
     ...fields,
     unit: text(64).nullable(),
   }),
@@ -206,7 +213,19 @@ async function writeItem(c: AuthorizedErpTransaction, input: Input): Promise<Res
       reason,
     ],
   );
-  const result = { id: targetId, revision: op.toRevision };
+  const priceChange = input.action === "update" ? input.priceChange : undefined;
+  if (priceChange) {
+    parseNativePrice(priceChange.price);
+    await applyPrices(c, {
+      key: randomUUID(),
+      itemId: targetId,
+      customerId: null,
+      generation: 0,
+      ...priceChange,
+      reason: "Sửa giá mặc định tại Sản phẩm",
+    });
+  }
+  const result = { id: targetId, revision: op.toRevision + (priceChange ? 1 : 0) };
   const operationId = await commitOperation(c, { ...op, result });
   await c.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
   await c.execute(
@@ -230,6 +249,9 @@ export async function createItem(
 export async function saveItem(ctx: EngineContext, actor: AuthPrincipal, raw: unknown) {
   const input = validate(command, raw);
   return withErpWrite(ctx, actor, "sales_items." + input.action, (c) => writeItem(c, input), {
-    permissions: ["sales_items.view"],
+    permissions:
+      input.action === "update" && input.priceChange
+        ? [...views.prices, "pricing.update"]
+        : ["sales_items.view"],
   });
 }
