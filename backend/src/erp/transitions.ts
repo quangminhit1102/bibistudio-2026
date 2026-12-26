@@ -552,9 +552,13 @@ export async function applyTransition(
               ? sourceLine
               : undefined;
           const matchesQuote = units === quotedUnits;
-          if (quote.source === "manual" && stored && Number(stored.price_source) !== 3)
-            throw new ApiError(409, "MANUAL_PRICE_REQUIRED", "Nhập giá tay cho sản phẩm này.");
-          if ((!stored || quote.source === "manual") && !matchesQuote) {
+          if (quote.source === "manual")
+            throw new ApiError(
+              409,
+              "ITEM_NOT_FOR_SALE",
+              "Không bán sản phẩm này cho khách đã chọn.",
+            );
+          if (!stored && !matchesQuote) {
             if (!principal || !hasPermission(principal, "sales.price_override"))
               throw new ApiError(
                 403,

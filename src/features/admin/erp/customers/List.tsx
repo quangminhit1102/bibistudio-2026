@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "../../shared/tables/data-table";
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -285,7 +286,10 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
               {restore && <option value="deleted">Đã xóa</option>}
               <option value="all">Tất cả</option>
             </select>
-            <Button onClick={reset}>Đặt lại</Button>
+            <Button onClick={reset} title="Khôi phục bộ lọc">
+              <RotateCcw size={15} aria-hidden />
+              Đặt lại
+            </Button>
           </div>
           <Button type="submit" variant="primary">
             Tìm kiếm
@@ -385,7 +389,13 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
 
 function CustomerLink({ customer: c, name = false }: { customer: Summary; name?: boolean }) {
   const router = useRouter({ warn: false });
-  const label = name ? c.name : c.code;
+  const label = name ? (
+    c.name
+  ) : /^ERP-[a-f0-9]{8}-[a-f0-9-]{27}$/i.test(c.code) ? (
+    <span title={c.code}>KH-{c.code.slice(4, 12).toUpperCase()}</span>
+  ) : (
+    c.code
+  );
   return router ? (
     <Link
       to="/admin/erp/customers/$id"

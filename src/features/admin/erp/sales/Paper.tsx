@@ -5,7 +5,7 @@ export function Totals({
   data,
   vat,
 }: {
-  data: { total: string; subtotal: string; vatAmount: string };
+  data: { total: string; subtotal: string; vatAmount: string; vatRate?: number };
   vat: boolean;
 }) {
   return (
@@ -14,7 +14,7 @@ export function Totals({
       <dd>{money(data.subtotal)}</dd>
       {vat && (
         <>
-          <dt>VAT 8%</dt>
+          <dt>VAT {data.vatRate ?? 8}%</dt>
           <dd>{money(data.vatAmount)}</dd>
         </>
       )}

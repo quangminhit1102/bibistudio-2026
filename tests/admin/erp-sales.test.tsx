@@ -69,7 +69,7 @@ function open(client = new QueryClient()) {
   );
 }
 test.each([true, false])(
-  "X requires manual price permission (%s) and never substitutes a default",
+  "X blocks even with manual price permission (%s) and never substitutes a default",
   async (allowed) => {
     grants.push("sales.create");
     if (allowed) grants.push("sales.price_override");
@@ -90,14 +90,8 @@ test.each([true, false])(
     await user.click(screen.getByLabelText("Tìm sản phẩm"));
     await user.click(await screen.findByRole("button", { name: /Bút/ }));
     await user.click(screen.getByText("Thêm dòng"));
-    if (!allowed) {
-      expect(await screen.findByRole("alert")).toHaveTextContent(/quyền nhập giá tay/);
-      return;
-    }
-    const field = await screen.findByLabelText(/Đơn giá dòng 1/);
-    expect(field).toHaveValue("");
-    await user.type(field, "7,1234");
-    expect(field).toHaveValue("7.1234");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Không bán/);
+    expect(screen.queryByLabelText(/Đơn giá dòng 1/)).toBeNull();
   },
 );
 
@@ -216,16 +210,18 @@ test("print retry fetches only the pinned revision and omits VAT when off", asyn
   fireEvent.click(await screen.findByText("PGH-01"));
   fireEvent.click(await screen.findByText("In A4"));
   fireEvent.click(await screen.findByText("Thử in lại"));
-  await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
-  const paper = document.querySelector(".sale-paper");
-  expect(paper).toHaveTextContent("Mười chín đồng");
-  expect(paper).not.toHaveTextContent("VAT");
+  const paper = (await screen.findByTitle("Phiếu giao hàng xem trước")).getAttribute("srcdoc");
+  expect(paper).toContain("Mười chín đồng");
+  expect(paper).toContain("PHIẾU GIAO HÀNG");
+  expect(paper).not.toContain("VAT");
+  expect(screen.queryByText("Chỉnh thông tin")).toBeNull();
+  expect(print).not.toHaveBeenCalled();
   expect(tries).toBe(2);
   expect(request.mock.calls.every(([, o]) => !o.body)).toBe(true);
 });
 
-test("confirm rechecks stale quote and requires separate stock consent and reason", async () => {
-  grants.push("sales.confirm", "stock.override");
+test("confirm rechecks stale quote and requires stock consent without a separate grant", async () => {
+  grants.push("sales.confirm");
   const user = userEvent.setup();
   const draft = { ...slip, status: "draft" };
   const posts: unknown[] = [];
@@ -319,7 +315,7 @@ test("historical selection is read-only, clone reuses the pinned line, reprice i
   expect(screen.queryByText("Hủy phiếu")).toBeNull();
   await user.click(screen.getByText("Nhân bản"));
   await user.click(screen.getByText("Xem lại phiếu"));
-  expect(await screen.findByRole("button", { name: "Lưu bản sao" })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: "Lưu bản sao" })).toBeEnabled();
   expect(request.mock.calls.at(-1)?.[1].body).toMatchObject({
     action: "clone",
     id: slip.id,
@@ -513,7 +509,7 @@ test("stock conflict shows affected item and refreshes preview without resubmitt
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận bán" }));
   expect(await screen.findByText(/Bút đỏ: tồn/)).toBeTruthy();
   fireEvent.click(screen.getByText("Cập nhật tồn và xem lại"));
-  expect(await screen.findByText(/Cần quyền cho phép tồn âm/)).toBeTruthy();
+  expect(await screen.findByLabelText(/Cho phép tồn âm/)).not.toBeChecked();
   expect(writes).toBe(1);
 });
 
@@ -673,4 +669,16 @@ test("sales opens its scoped Excel importer", async () => {
   open();
   fireEvent.click(await screen.findByRole("button", { name: "Import Excel" }));
   expect(await screen.findByRole("dialog")).toHaveTextContent("Chỉ tạo mới");
+});
+
+import { stockHints, cart, type Form } from "../../src/features/admin/erp/sales/model";
+test("duplicate SKU consumes shared availability and VAT changes per slip", () => {
+  const form = {
+    vat: true,
+    vatRate: 10,
+    lines: [1, 2].map(() => ({ itemId: "a", onHand: "10.0000", qty: "6", price: "100" })),
+  } as Form;
+  expect(stockHints(form.lines)).toEqual(["Tồn kho 10 · Thiếu 2", "Tồn kho 10 · Thiếu 2"]);
+  expect(cart(form)?.total).toBe("1320.0000000000");
+  expect(cart({ ...form, vat: false })?.total).toBe("1200.0000000000");
 });

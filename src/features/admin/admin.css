@@ -39,8 +39,30 @@
   font-weight: 600;
   font-size: 13px;
 }
-.admin-root .a-workspaces a:has(svg:only-child) {
+.admin-root .a-sidebar[data-rail="true"] {
+  padding-inline: 4px;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+.admin-root .a-sidebar[data-rail="true"] .a-workspaces {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline: 0;
+  padding: 3px;
+  gap: 4px;
+}
+.admin-root
+  .a-sidebar[data-rail="true"]
+  :is(.a-workspaces a, .a-nav-panel .a-nav-link, .a-wordmark) {
   justify-content: center;
+  padding-inline: 0;
+  min-width: 0;
+}
+.admin-root .a-sidebar[data-rail="true"] :is(.a-workspaces a, .a-nav-panel .a-nav-link) {
+  min-height: 44px;
+}
+.admin-root .a-workspaces svg {
+  flex: none;
 }
 .admin-root .a-workspaces a.selected,
 .admin-root .a-workspaces a:hover {

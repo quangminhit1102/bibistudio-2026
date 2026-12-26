@@ -27,7 +27,9 @@ type Option = {
   vat?: number;
   revision?: number;
 };
+import { stockHints } from "./model";
 type Quote = {
+  onHand?: string;
   token?: string;
   itemId: string;
   price: string | null;
@@ -189,6 +191,7 @@ function initial(mode: Mode, canToggleVat: boolean, s?: Slip): Form {
     customerRevision: s?.customerRevision ?? null,
     address: s?.address ?? "",
     vat: (mode === "clone" && !canToggleVat ? s?.customerVat : s?.vat) ?? false,
+    vatRate: mode === "clone" && !canToggleVat ? 8 : (s?.vatRate ?? 8),
     notes: s?.notes ?? "",
     lines: s?.lines ?? [],
   };
@@ -239,6 +242,7 @@ export function Editor({
   function edit(i: number, values: Partial<Line>) {
     update({ lines: lines.map((l, j) => (i === j ? { ...l, ...values } : l)) });
   }
+  const hints = stockHints(lines);
   async function quote(index?: number | "all") {
     const add = index === undefined && selected;
     if (!customerId) return fail("Chọn khách hàng trước khi lấy giá.");
@@ -257,14 +261,15 @@ export function Editor({
     fail("");
     try {
       const data = await api<Page<Quote>>("/quotes", { customerId, itemIds: targets });
-      if (data.rows.some((q) => q.source === "manual") && !can("price_override"))
-        return fail("Sản phẩm cần giá tay. Bạn không có quyền nhập giá tay.");
+      if (data.rows.some((q) => q.source === "manual"))
+        return fail("Sản phẩm được đánh dấu X · Không bán cho khách hàng này.");
       function from(q: Quote, previous?: Line) {
         return {
           id: undefined,
           copiedFrom: previous?.id ?? previous?.copiedFrom,
           price: q.price ?? "",
           quote: q.token,
+          onHand: q.onHand,
           priceSource: q.source,
           priceCustomerId: q.customerId,
         };
@@ -320,6 +325,12 @@ export function Editor({
                 name: c.name,
                 customerId: c.id,
                 customerRevision: Number(c.revision),
+                vatRate:
+                  c.id === form.customerId
+                    ? form.vatRate
+                    : mode === "edit" && c.id === order?.customerId
+                      ? (order.vatRate ?? 8)
+                      : 8,
                 vat:
                   mode === "edit" && order?.customerId === c.id
                     ? form.customerId === c.id
@@ -378,10 +389,35 @@ export function Editor({
               type="checkbox"
               checked={form.vat}
               disabled={!can("vat_toggle")}
-              onChange={(e) => update({ vat: e.target.checked })}
+              onChange={(e) =>
+                update({
+                  vat: e.target.checked,
+                  vatRate:
+                    Number.isInteger(form.vatRate) && form.vatRate! >= 0 && form.vatRate! <= 100
+                      ? form.vatRate
+                      : 8,
+                })
+              }
             />{" "}
-            Tính VAT 8%
+            Tính VAT {form.vatRate ?? 8}%
           </label>
+          {form.vat && (
+            <label>
+              Thuế suất (%)
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                value={Number.isNaN(form.vatRate) ? "" : (form.vatRate ?? 8)}
+                disabled={!can("vat_toggle")}
+                aria-invalid={
+                  !Number.isInteger(form.vatRate) || form.vatRate! < 0 || form.vatRate! > 100
+                }
+                onChange={(e) => update({ vatRate: e.target.valueAsNumber })}
+              />
+            </label>
+          )}
         </div>
       </div>
       <div className="sale-card">
@@ -444,6 +480,7 @@ export function Editor({
                 {l.barcode} · {l.unit} · {source[l.priceSource]}{" "}
                 {l.priceCustomerId && l.priceCustomerId !== customerId && " · Khách trước"}
               </small>
+              {hints[i] && <small role="status">{hints[i]}</small>}
               <details>
                 <summary>Thông tin in</summary>
                 {(["name", "barcode", "unit"] as const).map((field, j) => (

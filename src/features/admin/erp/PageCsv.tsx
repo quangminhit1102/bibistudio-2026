@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useAdmin } from "../services/context";
 import { canCode } from "../accounts/permissions";
+import { Download } from "lucide-react";
 import { Button } from "../shared/ui/primitives";
 import { makeCsv, downloadBlob } from "../shared/lib/text";
 
@@ -58,8 +59,14 @@ export function PageCsv<T>({
   }
   return (
     <>
-      <Button variant="outline" disabled={busy} onClick={save}>
-        Xuất CSV trang này
+      <Button
+        size="sm"
+        style={{ width: "fit-content", justifySelf: "start" }}
+        variant="outline"
+        disabled={busy}
+        onClick={save}
+      >
+        <Download size={15} aria-hidden /> Xuất CSV trang này
       </Button>
       {failed && <p role="alert">Không thể xuất CSV. Kiểm tra quyền và tải lại danh sách.</p>}
     </>

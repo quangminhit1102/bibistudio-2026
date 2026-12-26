@@ -93,7 +93,7 @@ export function PriceInput({
           {cell?.price ? " Nhập 0 để bỏ giá riêng." : ""}
         </p>
         <Reason value={reason} onChange={explain} />
-        {customer && <Button onClick={() => set("X")}>X · Nhập giá tay trên phiếu</Button>}
+        {customer && <Button onClick={() => set("X")}>X · Không bán</Button>}
         {(cell?.price || (customer && initial)) && (
           <Button onClick={() => set("0")}>Dùng mặc định · {money(fallback)}</Button>
         )}

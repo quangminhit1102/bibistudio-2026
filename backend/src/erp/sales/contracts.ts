@@ -27,6 +27,7 @@ const form = z.strictObject({
   address: z.string().max(2000),
   notes: z.string().max(4000),
   vat: z.boolean(),
+  vatRate: z.number().int().min(0).max(100).optional(),
   lines: z
     .array(
       z.union([

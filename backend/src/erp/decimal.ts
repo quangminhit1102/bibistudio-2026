@@ -93,6 +93,7 @@ export function parseNativePrice(value: Decimal): bigint {
 export function calculateMoney(
   lines: { qty: Decimal; unitPrice: Decimal }[],
   vatEnabled: boolean,
+  vatRate = 8,
 ): Money {
   if (!Array.isArray(lines) || lines.length === 0)
     throw new ApiError(400, "INVALID_LINES", "Phiếu phải có ít nhất một dòng sản phẩm");
@@ -108,7 +109,7 @@ export function calculateMoney(
     const price = parseNativePrice(line.unitPrice);
     subtotal = bounded(subtotal + bounded(qty * price, LINE_AMOUNT), SUBTOTAL);
   }
-  const vat = bounded(vatEnabled ? subtotal * 8n : 0n, TOTAL);
+  const vat = bounded(vatEnabled ? subtotal * BigInt(vatRate) : 0n, TOTAL);
   const total = bounded(subtotal * 100n + vat, TOTAL);
   return {
     subtotal: formatDecimal(subtotal, 8),

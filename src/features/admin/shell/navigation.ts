@@ -71,6 +71,7 @@ export function workspaceNavigation(
   const current = links.find((w) => w.id === requested) ?? links[0];
   return {
     links,
+    menus,
     groups: current ? menus[current.id] : [],
     current: current?.id,
     home: current?.path ?? "/admin/settings/profile",

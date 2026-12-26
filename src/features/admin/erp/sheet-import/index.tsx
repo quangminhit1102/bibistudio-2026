@@ -220,6 +220,10 @@ function Importer({
                   <Download size={16} />
                   Tải mẫu Excel
                 </Button>
+                <small>
+                  Mẫu có dữ liệu DEMO. Xóa các dòng mẫu trước khi nhập thật. Khi thử trên môi trường
+                  kiểm thử, nhập khách hàng và sản phẩm trước phiếu.
+                </small>
                 <input
                   type="file"
                   accept=".xlsx"

@@ -202,6 +202,137 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
     ask(false);
     if (guard.status === "blocked") guard.reset();
   }
+  const adjusting = draft?.action === "adjust" && !pending;
+  const content = !pending?.busy && (
+    <>
+      {failure && (
+        <div role="alert" tabIndex={-1} ref={alert}>
+          {errorText(failure)}
+          {conflict && (
+            <p>
+              {identity(conflict)} · Tồn {num(conflict.before)} → {num(conflict.after)}. Số dư đã
+              cập nhật.{" "}
+              {draft?.action === "adjust"
+                ? "Kiểm tra số lượng rồi xem lại."
+                : "Bổ sung tồn hoặc xem lại để xác nhận âm kho nếu được cấp quyền."}
+            </p>
+          )}
+          {stale && (
+            <p>
+              Đóng bản đang sửa để tải phiên bản hiện tại. Hãy sao chép thay đổi cần giữ trước khi
+              đóng.
+            </p>
+          )}
+          {failure instanceof AdminHttpError &&
+            Array.isArray(failure.details) &&
+            failure.details.slice(0, 5).map(({ field, message }, i) => (
+              <p key={i}>
+                {String(field).replace(/^lines\.(\d+)\..*/, (_, n) => "Dòng " + (Number(n) + 1))}:{" "}
+                {message}
+              </p>
+            ))}
+        </div>
+      )}
+      <fieldset disabled={paused}>
+        {draft ? (
+          review ? (
+            <Review
+              draft={draft}
+              back={() => preview(false)}
+              submit={(allow) => submit(draft, payload(draft, allow))}
+            />
+          ) : (
+            <Editor
+              draft={draft}
+              change={change}
+              review={() => {
+                memory.set(draft);
+                preview(true);
+              }}
+            />
+          )
+        ) : pin ? (
+          <Detail
+            readOnly={!!pending}
+            pin={pin}
+            open={go}
+            start={(doc, action) =>
+              change({
+                action,
+                doc,
+                day: doc.day,
+                lines: doc.lines,
+                notes: doc.notes,
+                direction: doc.direction,
+                reason: "",
+              })
+            }
+          />
+        ) : ledger ? (
+          <Ledger sku={ledger} open={go} />
+        ) : (
+          <>
+            <nav className="erp-tools" aria-label="Quản lý kho">
+              {receipts ? (
+                <a className="a-btn a-btn-outline a-btn-md" href="/admin/erp/stock">
+                  Tồn hiện tại
+                </a>
+              ) : (
+                <Button
+                  aria-pressed={!adjustments}
+                  variant={!adjustments ? "primary" : "outline"}
+                  onClick={() => showAdjustments(false)}
+                >
+                  Tồn hiện tại
+                </Button>
+              )}
+              <a
+                className={"a-btn a-btn-md " + (receipts ? "a-btn-primary" : "a-btn-outline")}
+                href="/admin/erp/receipts"
+                aria-current={receipts ? "page" : undefined}
+              >
+                Phiếu nhập
+              </a>
+              {!receipts && (
+                <Button
+                  aria-pressed={adjustments}
+                  variant={adjustments ? "primary" : "outline"}
+                  onClick={() => showAdjustments(true)}
+                >
+                  Phiếu điều chỉnh
+                </Button>
+              )}
+            </nav>
+            {receipts || adjustments ? (
+              <Documents
+                kind={receipts ? "receipt" : "adjustment"}
+                filter={docs}
+                set={filterDocs}
+                open={go}
+              />
+            ) : (
+              <Inventory
+                readOnly={!!pending}
+                filter={inventory}
+                set={filterInventory}
+                ledger={showLedger}
+                adjust={(s) =>
+                  change({
+                    action: "adjust",
+                    lines: [{ ...s, itemId: s.id, qty: "" }],
+                    direction: 1,
+                    day: today(),
+                    notes: "",
+                    reason: "",
+                  })
+                }
+              />
+            )}
+          </>
+        )}
+      </fieldset>
+    </>
+  );
   return (
     <section className="erp-panel stock-panel" aria-busy={pending?.busy}>
       <div className="erp-tools">
@@ -209,7 +340,9 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
           {title}
         </h1>
         {draft ? (
-          <Button onClick={() => ask(true)}>Đóng</Button>
+          adjusting ? null : (
+            <Button onClick={() => ask(true)}>Đóng</Button>
+          )
         ) : pin ? (
           <Button onClick={() => go()}>{ledger ? "Về sổ kho" : "Về danh sách"}</Button>
         ) : ledger ? (
@@ -305,138 +438,19 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
           )}
         </div>
       )}
-      {!pending?.busy && (
-        <>
-          {failure && (
-            <div role="alert" tabIndex={-1} ref={alert}>
-              {errorText(failure)}
-              {conflict && (
-                <p>
-                  {identity(conflict)} · Tồn {num(conflict.before)} → {num(conflict.after)}. Số dư
-                  đã cập nhật.{" "}
-                  {draft?.action === "adjust"
-                    ? "Kiểm tra số lượng rồi xem lại."
-                    : "Bổ sung tồn hoặc xem lại để xác nhận âm kho nếu được cấp quyền."}
-                </p>
-              )}
-              {stale && (
-                <p>
-                  Đóng bản đang sửa để tải phiên bản hiện tại. Hãy sao chép thay đổi cần giữ trước
-                  khi đóng.
-                </p>
-              )}
-              {failure instanceof AdminHttpError &&
-                Array.isArray(failure.details) &&
-                failure.details.slice(0, 5).map(({ field, message }, i) => (
-                  <p key={i}>
-                    {String(field).replace(
-                      /^lines\.(\d+)\..*/,
-                      (_, n) => "Dòng " + (Number(n) + 1),
-                    )}
-                    : {message}
-                  </p>
-                ))}
-            </div>
-          )}
-          <fieldset disabled={paused}>
-            {draft ? (
-              review ? (
-                <Review
-                  draft={draft}
-                  back={() => preview(false)}
-                  submit={(allow) => submit(draft, payload(draft, allow))}
-                />
-              ) : (
-                <Editor
-                  draft={draft}
-                  change={change}
-                  review={() => {
-                    memory.set(draft);
-                    preview(true);
-                  }}
-                />
-              )
-            ) : pin ? (
-              <Detail
-                readOnly={!!pending}
-                pin={pin}
-                open={go}
-                start={(doc, action) =>
-                  change({
-                    action,
-                    doc,
-                    day: doc.day,
-                    lines: doc.lines,
-                    notes: doc.notes,
-                    direction: doc.direction,
-                    reason: "",
-                  })
-                }
-              />
-            ) : ledger ? (
-              <Ledger sku={ledger} open={go} />
-            ) : (
-              <>
-                <nav className="erp-tools" aria-label="Quản lý kho">
-                  {receipts ? (
-                    <a className="a-btn a-btn-outline a-btn-md" href="/admin/erp/stock">
-                      Tồn hiện tại
-                    </a>
-                  ) : (
-                    <Button
-                      aria-pressed={!adjustments}
-                      variant={!adjustments ? "primary" : "outline"}
-                      onClick={() => showAdjustments(false)}
-                    >
-                      Tồn hiện tại
-                    </Button>
-                  )}
-                  <a
-                    className={"a-btn a-btn-md " + (receipts ? "a-btn-primary" : "a-btn-outline")}
-                    href="/admin/erp/receipts"
-                    aria-current={receipts ? "page" : undefined}
-                  >
-                    Phiếu nhập
-                  </a>
-                  {!receipts && (
-                    <Button
-                      aria-pressed={adjustments}
-                      variant={adjustments ? "primary" : "outline"}
-                      onClick={() => showAdjustments(true)}
-                    >
-                      Phiếu điều chỉnh
-                    </Button>
-                  )}
-                </nav>
-                {receipts || adjustments ? (
-                  <Documents
-                    kind={receipts ? "receipt" : "adjustment"}
-                    filter={docs}
-                    set={filterDocs}
-                    open={go}
-                  />
-                ) : (
-                  <Inventory
-                    readOnly={!!pending}
-                    filter={inventory}
-                    set={filterInventory}
-                    ledger={showLedger}
-                    adjust={(s) =>
-                      change({
-                        action: "adjust",
-                        lines: [{ ...s, itemId: s.id, qty: "" }],
-                        direction: 1,
-                        day: today(),
-                        notes: "",
-                        reason: "",
-                      })
-                    }
-                  />
-                )}
-              </>
-            )}
-          </fieldset>
-        </>
+      {adjusting ? (
+        <Modal
+          open
+          title={title}
+          onOpenChange={(open) => {
+            if (!open) ask(true);
+          }}
+          className="stock-adjust-dialog"
+        >
+          <div className="a-dialog-body erp-panel stock-panel">{content}</div>
+        </Modal>
+      ) : (
+        content
       )}
       {modal && (
         <Modal

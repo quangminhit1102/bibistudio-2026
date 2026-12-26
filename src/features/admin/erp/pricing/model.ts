@@ -38,7 +38,7 @@ export type Result = {
 };
 export type Edit = { item: Item; customer?: Customer; cell?: Cell };
 export function money(value: string | null) {
-  if (value === "X") return "X · Nhập giá tay";
+  if (value === "X") return "X · Không bán";
   if (value === null) return "Mặc định";
   if (!/^\d{1,14}(?:\.\d{1,4})?$/.test(value)) return "Không xác định";
   const [whole, part] = value.split(".");
@@ -65,4 +65,4 @@ export function normalize(raw: string, customer: boolean) {
   return value;
 }
 export const source = (value?: string | null) =>
-  value === "X" ? "Nhập giá tay" : value && value !== "0" ? "Giá riêng" : "Mặc định";
+  value === "X" ? "Không bán" : value && value !== "0" ? "Giá riêng" : "Mặc định";

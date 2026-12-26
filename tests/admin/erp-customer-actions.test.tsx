@@ -203,10 +203,10 @@ test("list loads detail on demand and sends only the confirmed intent once", asy
   const { request, writes } = setup("active", ["deactivate"], true);
   await screen.findByText("Nhà sách thử");
   expect(request.mock.calls.some(([p]) => p === detail)).toBe(false);
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   expect(
     screen.getByText(
-      "Ngừng sử dụng 001? Không thể chọn khách này cho phiếu mới. Giá và phiếu cũ được giữ lại.",
+      "Ngừng hoạt động 001? Không thể chọn khách này cho phiếu mới. Giá và phiếu cũ được giữ lại.",
     ),
   ).toBeVisible();
   const confirm = await review();
@@ -260,7 +260,7 @@ test("draft blocker appears in menu and confirmation without private fields", as
       number: privateDraftNumber,
     } as (typeof controls.blockers)[number],
   ];
-  await open("Ngừng sử dụng — " + draft);
+  await open("Ngừng hoạt động — " + draft);
   expect(await screen.findByText(draft)).toBeVisible();
   expect(screen.queryByText(new RegExp(privateDraftNumber))).toBeNull();
   expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
@@ -299,7 +299,7 @@ test.each([
 ])("second tab or changed dependencies invalidate confirmation: %s", async (code, message) => {
   const { controls, writes } = setup("active");
   controls.errors = [new AdminHttpError(409, code, message)];
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   const confirm = await review();
   controls.blockers = [{ code: "CUSTOMER_DRAFT", message: draft }];
   fireEvent.click(confirm);
@@ -307,7 +307,7 @@ test.each([
   expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
   expect(writes()).toHaveLength(1);
   fireEvent.click(button("Quay lại"));
-  await open("Ngừng sử dụng — " + draft);
+  await open("Ngừng hoạt động — " + draft);
   expect(writes()).toHaveLength(1);
 });
 test.each([true, false])(
@@ -315,7 +315,7 @@ test.each([true, false])(
   async (fromList) => {
     const { controls, writes } = setup("active", ["deactivate"], fromList);
     controls.errors = [new AdminHttpError(403, "FORBIDDEN", "private")];
-    await open("Ngừng sử dụng");
+    await open("Ngừng hoạt động");
     fireEvent.click(await review());
     expect(await screen.findByText("Không có quyền")).toBeVisible();
     expect(screen.queryByText("Nhà sách thử")).toBeNull();
@@ -324,7 +324,7 @@ test.each([true, false])(
 );
 test("failed post-commit reload retries only reads", async () => {
   const { controls, writes } = setup("active");
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   controls.failRead = true;
   fireEvent.click(await review());
   await screen.findByText(/Đã lưu, chưa tải được hồ sơ mới/);
@@ -336,7 +336,7 @@ test("failed post-commit reload retries only reads", async () => {
 
 test("stale tab must load the newer revision before another review", async () => {
   const { customer, writes } = setup("active");
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   const confirm = await review();
   customer.revision++;
   customer.name = "Bản mới";
@@ -348,7 +348,7 @@ test("stale tab must load the newer revision before another review", async () =>
 });
 test("expired preview keeps the reason but cannot be submitted", async () => {
   const { controls, writes } = setup("active");
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   controls.expiresAt = "2000-01-01";
   fireEvent.click(await review());
   await screen.findByText(/đã hết hạn/);
@@ -357,7 +357,7 @@ test("expired preview keeps the reason but cannot be submitted", async () => {
 });
 test("reason review catches a new draft and never enables a write", async () => {
   const { controls, writes } = setup("active");
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   const reason = screen.getByLabelText(/Lý do thay đổi/);
   fireEvent.change(reason, { target: { value: "a".repeat(501) } });
   fireEvent.click(button("Xem lại"));
@@ -374,7 +374,7 @@ test("reason review catches a new draft and never enables a write", async () => 
 test("a lost reply remains recoverable from the list after leaving the profile", async () => {
   const { controls, router, writes } = setup("active");
   controls.errors = [new Error("lost")];
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   fireEvent.click(await review());
   await screen.findByText(/Chưa xác nhận được kết quả lưu/);
   await user().keyboard("{Escape}");
@@ -388,7 +388,7 @@ test("a lost reply remains recoverable from the list after leaving the profile",
 test("the menu works from the keyboard after asynchronous preflight", async () => {
   setup("active");
   const trigger = await menu();
-  await screen.findByRole("menuitem", { name: "Ngừng sử dụng" });
+  await screen.findByRole("menuitem", { name: "Ngừng hoạt động" });
   await user().keyboard("{ArrowDown}{Enter}");
   await screen.findByRole("dialog");
   await waitFor(() => expect(button("Quay lại")).toHaveFocus());
@@ -419,11 +419,11 @@ async function collapsedRecovery(edit = false) {
   const fixture = setup("active", edit ? ["deactivate", "update"] : undefined);
   if (edit) fixture.customer.allowedActions = ["update"];
   fixture.controls.errors = [new Error("lost")];
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   fireEvent.click(await review());
   await screen.findByText(/Chưa xác nhận được kết quả lưu/);
   await user().keyboard("{Escape}");
-  await screen.findByText("Ngừng sử dụng · 001");
+  await screen.findByText("Ngừng hoạt động · 001");
   return fixture;
 }
 
@@ -479,7 +479,7 @@ test.each(["list", "profile"])("%s denial purges recovery before another filter"
   }
   fireEvent.change(screen.getByLabelText("Lọc VAT"), { target: { value: "no" } });
   await screen.findByText("Nhà sách thử");
-  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(screen.queryByText("Ngừng hoạt động · 001")).toBeNull();
   expect(button("Thao tác 001")).toBeEnabled();
   expect(writes()).toHaveLength(1);
 });
@@ -519,7 +519,7 @@ test("late success clears recovery and refreshes the current list", async () => 
   customer.state = "inactive";
   await act(async () => resolve({ id, code: customer.code, revision: 5, state: customer.state }));
   await screen.findByText("Chưa có khách hàng");
-  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(screen.queryByText("Ngừng hoạt động · 001")).toBeNull();
   expect(writes()).toHaveLength(2);
 });
 
@@ -542,7 +542,7 @@ test("editor detail denial purges recovery before returning to a slow list", asy
   request.mockImplementationOnce(() => new Promise(() => {}));
   await act(() => router.navigate({ to: list }));
   await screen.findByRole("heading", { name: "Khách hàng" });
-  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(screen.queryByText("Ngừng hoạt động · 001")).toBeNull();
   expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
   expect(writes()).toHaveLength(1);
 });
@@ -566,7 +566,7 @@ test.each([
     }
     await screen.findByText("Nhà sách thử");
     controls.errors = [new Error("new loss")];
-    await open("Ngừng sử dụng");
+    await open("Ngừng hoạt động");
     fireEvent.click(await review());
     await screen.findByText(/Chưa xác nhận được kết quả lưu/);
     await user().keyboard("{Escape}");
@@ -589,7 +589,7 @@ test("late definitive conflict retires the exact command", async () => {
     reject(new AdminHttpError(409, "CUSTOMER_REVISION", "Khách đã được cập nhật.")),
   );
   await waitFor(() => expect(button("Thao tác 001")).toBeEnabled());
-  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(screen.queryByText("Ngừng hoạt động · 001")).toBeNull();
   expect(writes()).toHaveLength(2);
 });
 
@@ -749,7 +749,7 @@ test.each(["edit", "profile", "list"])(
     expect(JSON.stringify(router.options.context.queryClient.getQueriesData({}))).not.toMatch(
       /Kiểm tra|Nhà sách thử/,
     );
-    expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+    expect(screen.queryByText("Ngừng hoạt động · 001")).toBeNull();
     expect(writes()).toHaveLength(2);
   },
 );
@@ -776,7 +776,7 @@ test("untargeted missing list response cannot retire an uncertain command", asyn
   request.mockRejectedValueOnce(missingCustomer());
   await act(() => router.navigate({ to: list }));
   await screen.findByText(/CUSTOMER_NOT_FOUND/);
-  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(screen.queryByText("Ngừng hoạt động · 001")).toBeNull();
   fireEvent.click(button("Thử lại"));
   await screen.findByText("Nhà sách thử");
   expect(writes()).toHaveLength(1);
@@ -800,7 +800,7 @@ test("missing A during a slow list load cannot restore its stale row", async () 
   await screen.findByText("Không tìm thấy khách");
   await act(async () => release({ customers: [customer], moreCustomers: false }));
   expect(screen.queryByText(customer.name)).toBeNull();
-  expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+  expect(screen.queryByText("Ngừng hoạt động · 001")).toBeNull();
   customer.state = "deleted";
   fireEvent.click(button("Thử lại"));
   await screen.findByText("Chưa có khách hàng");
@@ -875,7 +875,7 @@ test.each(["profile", "list", "in-flight", "late success"])(
     const inFlight = scenario === "in-flight" || scenario === "late success";
     const { request, customer, writes, retryRead, finishWrite, rejectWrite } = await failedRefetch(
       "active",
-      "Ngừng sử dụng",
+      "Ngừng hoạt động",
       fromList,
       inFlight,
     );
@@ -891,14 +891,14 @@ test.each(["profile", "list", "in-flight", "late success"])(
           finishWrite({ id, code: customer.code, state: customer.state, revision: 5 }),
         );
         await screen.findByText("Đã ngừng");
-        expect(screen.queryByText("Ngừng sử dụng · 001")).toBeNull();
+        expect(screen.queryByText("Ngừng hoạt động · 001")).toBeNull();
         expect(screen.queryByRole("dialog")).toBeNull();
         expect(writes()).toHaveLength(1);
         return;
       }
       await act(async () => rejectWrite(new Error("lost")));
     }
-    await screen.findByText("Ngừng sử dụng · 001");
+    await screen.findByText("Ngừng hoạt động · 001");
     expect(writes()).toHaveLength(1);
     fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
     await screen.findByText("Đã ngừng sử dụng 001.");
@@ -912,8 +912,8 @@ for (const timing of ["before", "after"]) {
     ["inactive", "Xóa", "delete", "Đã xóa 001.", false],
     ["inactive", "Mở lại", "activate", "Đã mở lại 001.", false],
     ["deleted", "Khôi phục", "restore", "Đã khôi phục 001 ở trạng thái ngừng.", false],
-    ["active", "Ngừng sử dụng", "deactivate", "Đã ngừng sử dụng 001.", false],
-    ["active", "Ngừng sử dụng", "deactivate", "Đã ngừng sử dụng 001.", true],
+    ["active", "Ngừng hoạt động", "deactivate", "Đã ngừng sử dụng 001.", false],
+    ["active", "Ngừng hoạt động", "deactivate", "Đã ngừng sử dụng 001.", true],
   ] as const)(
     "late success " + timing + " read retry: %s %s (%s, %s, list=%s)",
     async (state, label, action, notice, fromList) => {
@@ -973,7 +973,7 @@ test.each([true, false])(
       fromList,
       "/~vhplasti",
     );
-    await open(fromList ? "Ngừng sử dụng" : "Xóa");
+    await open(fromList ? "Ngừng hoạt động" : "Xóa");
     fireEvent.click(await review());
     await waitFor(() => expect(router.history.location.pathname).toBe("/~vhplasti" + list));
     expect(
@@ -1042,7 +1042,7 @@ test.each([
 ])("draft conflict survives read reset (list=%s retryFirst=%s)", async (fromList, retryFirst) => {
   const { rejectWrite, retryRead, writes } = await failedRefetch(
     "active",
-    "Ngừng sử dụng",
+    "Ngừng hoạt động",
     fromList,
   );
   if (retryFirst) await retryRead();
@@ -1107,7 +1107,7 @@ async function interruptedReview(
         queryKey: ["bibi-admin", "erp", "customers"],
       });
     });
-  await open("Ngừng sử dụng");
+  await open("Ngừng hoạt động");
   const delayed = Promise.withResolvers<unknown>();
   if (pendingPreview) {
     request.mockReturnValueOnce(delayed.promise);
@@ -1146,7 +1146,7 @@ for (const reset of ["profile", "list", "changed", "tab"] as const) {
       const { writes } = await interruptedReview(reset, false);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       await waitFor(() => expect(button("Thao tác 001")).toHaveFocus());
-      await open(reset === "profile" || reset === "changed" ? "Mở lại" : "Ngừng sử dụng");
+      await open(reset === "profile" || reset === "changed" ? "Mở lại" : "Ngừng hoạt động");
       expect(screen.getByLabelText(/Lý do thay đổi/)).toHaveValue("");
       await user().keyboard("{Escape}");
       await waitFor(() => expect(button("Thao tác 001")).toHaveFocus());
@@ -1158,7 +1158,7 @@ test.each(["new selection", "session", "navigation", "late success"])(
   "discarded reason preview cannot override %s",
   async (mode) => {
     const { delayed, writes, admin, router } = await interruptedReview("profile", true);
-    if (mode === "new selection") await open("Ngừng sử dụng");
+    if (mode === "new selection") await open("Ngừng hoạt động");
     if (mode === "session") {
       await act(() => admin().logout());
       await act(() => admin().login({ username: "next", password: "" }));
@@ -1193,14 +1193,14 @@ test.each([true, false])(
       void query.invalidateQueries({ queryKey: ["bibi-admin", "erp", "customers"] });
     });
     await menu();
-    await screen.findByRole("menuitem", { name: "Ngừng sử dụng" });
+    await screen.findByRole("menuitem", { name: "Ngừng hoạt động" });
     const updated = { ...customer, name: "Tên mới", revision: 5, state: "inactive" };
     await act(async () =>
       read.resolve(fromList ? { customers: [updated], moreCustomers: false } : updated),
     );
     await screen.findAllByText("Tên mới");
     await waitFor(() =>
-      expect(screen.queryByRole("menuitem", { name: "Ngừng sử dụng" })).toBeNull(),
+      expect(screen.queryByRole("menuitem", { name: "Ngừng hoạt động" })).toBeNull(),
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(writes()).toHaveLength(0);

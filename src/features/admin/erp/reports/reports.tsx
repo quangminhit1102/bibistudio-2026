@@ -159,6 +159,7 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
           <RefreshCw size={15} /> Xem báo cáo
         </Button>
       </form>
+      <AnnualCustomers http={http} />
       <Status state={state} retry={load} />
       <Status state={download} />
       {download.data && <p role="status">{download.data}</p>}
@@ -296,6 +297,7 @@ function Results({ r }: { r: Report }) {
       ) : (
         <>
           <Charts r={r} />
+          <Ranking r={r} />
           <section className="rp-box">
             <div className="erp-tools">
               {["Khách hàng", "Sản phẩm", "Phiếu bán", "Chênh lệch", "Chỉ báo cáo"].map((t) => (
@@ -385,5 +387,218 @@ function Results({ r }: { r: Report }) {
         </>
       )}
     </>
+  );
+}
+
+function Ranking({ r }: { r: Report }) {
+  const [metric, choose] = useState<"qty" | "amount">("qty");
+  const [query, search] = useState("");
+  const rows = r.products
+    .filter((p) => (p.key + " " + p.name).toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => Number(b[metric]) - Number(a[metric]))
+    .slice(0, 10);
+  const max = Math.max(1, ...rows.map((p) => Math.abs(Number(p[metric]))));
+  return (
+    <section className="rp-box">
+      <div className="erp-tools">
+        <h2>Top 10 sản phẩm</h2>
+        <input
+          type="search"
+          aria-label="Lọc xếp hạng sản phẩm"
+          placeholder="Tên hoặc mã hàng"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <select
+          aria-label="Xếp hạng theo"
+          value={metric}
+          onChange={(e) => choose(e.target.value === "qty" ? "qty" : "amount")}
+        >
+          <option value="qty">Số lượng bán</option>
+          <option value="amount">Doanh thu trước VAT</option>
+        </select>
+      </div>
+      {!rows.length && <p>Không có sản phẩm phù hợp.</p>}
+      {rows.map((p) => (
+        <div key={p.key} style={{ marginBlock: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <span>
+              {p.name} · {p.key}
+            </span>
+            <strong>{metric === "qty" ? num(p.qty) : money(p.amount)}</strong>
+          </div>
+          <div
+            aria-hidden
+            style={{
+              height: 7,
+              borderRadius: 8,
+              background: "var(--rp-0)",
+              width: (Math.max(0, Number(p[metric])) / max) * 100 + "%",
+            }}
+          />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+type Annual = {
+  years: number[];
+  customers: { id: string; code: string; name: string; amounts: string[] }[];
+};
+function AnnualCustomers({ http }: { http: AdminHttpClient }) {
+  const year = Number(vnDay().slice(0, 4));
+  const [first, start] = useState(String(year - 2)),
+    [last, end] = useState(String(year)),
+    [q, search] = useState(""),
+    [buyer, select] = useState("");
+  const state = usePrivate<Annual>();
+  const data = state.data;
+  const matches =
+    data?.customers.filter((x) =>
+      (x.code + " " + x.name).toLocaleLowerCase("vi").includes(q.trim().toLocaleLowerCase("vi")),
+    ) ?? [];
+  const rows = matches.filter((x) => !buyer || buyer === "id:" + x.id);
+  const sums =
+    data?.years.map((_, i) =>
+      rows.reduce((s, x) => {
+        const v = x.amounts[i];
+        const [whole, frac = ""] = v.split(".");
+        return s + BigInt(whole + frac.padEnd(8, "0"));
+      }, 0n),
+    ) ?? [];
+  const peak = sums.reduce((a, x) => (x > a ? x : a), 1n);
+  return (
+    <details className="rp-box">
+      <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+        So sánh doanh thu khách hàng nhiều năm
+      </summary>
+      <p>
+        Phiếu xác nhận · Trước VAT · Giờ Việt Nam · Chọn tối đa 10 năm. Bộ lọc riêng cho phần so
+        sánh.
+      </p>
+      <form
+        className="erp-tools"
+        onSubmit={(e) => {
+          e.preventDefault();
+          select("");
+          search("");
+          void state.run((signal) =>
+            http.request("/api/erp/reports/years?" + new URLSearchParams({ first, last }), {
+              signal,
+            }),
+          );
+        }}
+      >
+        <label>
+          Từ năm
+          <input
+            type="number"
+            required
+            min="1001"
+            max="9998"
+            value={first}
+            onChange={(e) => {
+              start(e.target.value);
+              state.reset();
+            }}
+          />
+        </label>
+        <label>
+          Đến năm
+          <input
+            type="number"
+            required
+            min={Number(first)}
+            max={Math.min(9998, Number(first) + 9)}
+            value={last}
+            onChange={(e) => {
+              end(e.target.value);
+              state.reset();
+            }}
+          />
+        </label>
+        <Button type="submit" disabled={state.loading}>
+          So sánh
+        </Button>
+      </form>
+      <Status state={state} />
+      {data && (
+        <>
+          <div className="erp-tools">
+            <input
+              aria-label="Tìm khách nhiều năm"
+              type="search"
+              placeholder="Mã hoặc tên khách"
+              value={q}
+              onChange={(e) => {
+                search(e.target.value);
+                select("");
+              }}
+            />
+            <select
+              aria-label="Chọn khách nhiều năm"
+              value={buyer}
+              onChange={(e) => select(e.target.value)}
+            >
+              <option value="">Tất cả khách phù hợp</option>
+              {matches.map((x) => (
+                <option key={x.id} value={"id:" + x.id}>
+                  {x.name} · {x.code || x.id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {!rows.length ? (
+            <p>Không có khách phù hợp.</p>
+          ) : (
+            <>
+              {data.years.map((y, i) => (
+                <div
+                  key={y}
+                  style={{
+                    display: "grid",
+                    alignItems: "center",
+                    gap: 12,
+                    gridTemplateColumns: "44px 1fr auto",
+                    marginBlock: 12,
+                  }}
+                >
+                  <b>{y}</b>
+                  <span
+                    style={{
+                      background: "var(--rp-0)",
+                      height: 12,
+                      borderRadius: 6,
+                      width: Math.max(0, Number((sums[i] * 10000n) / peak) / 100) + "%",
+                    }}
+                  />
+                  <strong>
+                    {num(
+                      (sums[i] < 0n ? "-" : "") +
+                        (sums[i] < 0n ? -sums[i] : sums[i])
+                          .toString()
+                          .padStart(9, "0")
+                          .replace(/(\d{8})$/, ".$1"),
+                    )}{" "}
+                    ₫
+                  </strong>
+                </div>
+              ))}
+              <Grid
+                title="Doanh thu theo năm (₫)"
+                columns={["Khách hàng", ...data.years.map(String)]}
+                rows={rows}
+                cells={(x) => [
+                  x.name + " · " + (x.code || x.id.slice(0, 8)),
+                  ...x.amounts.map((v) => num(v)),
+                ]}
+                values={(x) => [x.name, ...x.amounts]}
+              />
+            </>
+          )}
+        </>
+      )}
+    </details>
   );
 }

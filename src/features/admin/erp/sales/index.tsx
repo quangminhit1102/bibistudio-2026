@@ -5,7 +5,8 @@ import { pagingParams, type Paging } from "../paging";
 import { Plus } from "lucide-react";
 import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useContext, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { PrintEditor } from "../../sales/components/slip-print";
+import { site } from "@/platform/site";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUnsavedChanges } from "../../shared/forms/unsaved-guard";
 import { Button, Modal } from "../../shared/ui/primitives";
@@ -144,7 +145,7 @@ function Orders({
               onChange={(e) => update("vat", e.target.value)}
             >
               <option value="">Tất cả</option>
-              <option value="yes">8%</option>
+              <option value="yes">Có VAT</option>
               <option value="no">Không</option>
             </select>
           </label>
@@ -170,7 +171,7 @@ function Orders({
                 Ngày: (r) => r.day,
                 "Khách hàng": (r) => r.name,
                 "Trạng thái": state,
-                VAT: (r) => (r.vat ? "8%" : "Không"),
+                VAT: (r) => (r.vat ? (r.vatRate ?? 8) + "%" : "Không"),
                 "Tổng tiền": (r) => r.total,
               }}
             />
@@ -232,7 +233,7 @@ function Orders({
                 accessorKey: "vat",
                 header: "VAT",
                 enableSorting: !history,
-                cell: ({ row }) => (row.original.vat ? "8%" : "Không"),
+                cell: ({ row }) => (row.original.vat ? (row.original.vatRate ?? 8) + "%" : "Không"),
               },
               {
                 accessorKey: "total",
@@ -282,7 +283,7 @@ export function Sales() {
 }
 function SalesWorkspace() {
   const paused = useContext(CustomerEditorPaused);
-  const { key, can, api, override, recoveryKey } = useSales();
+  const { key, can, api, recoveryKey } = useSales();
   const [marker, mark] = useState(() => {
     try {
       return sessionStorage.getItem(recoveryKey);
@@ -349,13 +350,6 @@ function SalesWorkspace() {
   useEffect(() => {
     if (error || (pending && !pending.busy)) alert.current?.focus();
   }, [error, pending]);
-  useEffect(() => {
-    function done() {
-      render(undefined);
-    }
-    window.addEventListener("afterprint", done);
-    return () => window.removeEventListener("afterprint", done);
-  }, []);
   function clear() {
     note("");
     show(undefined);
@@ -487,8 +481,7 @@ function SalesWorkspace() {
       const slip = review
         ? await api<Slip>("/preview?print=1", review.command)
         : await api<Slip>("/" + order!.id + "/print?revision=" + order!.revision);
-      flushSync(() => render({ slip, preview: !!review }));
-      window.print();
+      render({ slip, preview: !!review });
     } catch (e) {
       render(undefined);
       failed(true);
@@ -508,6 +501,49 @@ function SalesWorkspace() {
       : order
         ? order.code
         : "Phiếu mua hàng";
+  if (paper && can("print")) {
+    const s = paper.slip;
+    return (
+      <PrintEditor
+        initial={{
+          company: s.company || site.company?.legalName || site.name,
+          companyAddress: site.company?.address ?? "",
+          phone: site.contact?.phone ?? "",
+          title: "PHIẾU GIAO HÀNG",
+          customer: s.name,
+          customerAddress: s.address ?? "",
+          date: s.day,
+          number: s.code ?? "",
+          vat: s.vat,
+          vatRate: String(s.vatRate ?? 8),
+          receiverRole: "Người nhận hàng",
+          receiverName: "",
+          issuerRole: "Người lập phiếu",
+          issuerName: "",
+          signatureHint: "Ký và ghi rõ họ tên",
+          items: s.lines.map((l, i) => ({
+            id: String(i),
+            productId: l.itemId ?? "",
+            code: l.barcode ?? "",
+            name: l.name,
+            unit: l.unit ?? "",
+            quantity: l.qty,
+            price: l.price,
+          })),
+        }}
+        locked={!paper.preview && s.status !== "draft"}
+        order={{
+          subtotal: s.subtotal,
+          vatAmount: s.vatAmount,
+          total: s.total,
+          words: s.words,
+          amounts: s.lines.map((l) => l.amount ?? "—"),
+        }}
+        warnings={[]}
+        onClose={() => render(undefined)}
+      />
+    );
+  }
   const printButton = can("print") && (
     <Button variant="outline" onClick={print}>
       {printFailed ? "Thử in lại" : review ? "In nháp" : "In A4"}
@@ -834,27 +870,26 @@ function SalesWorkspace() {
                   Xác nhận đổi cơ sở tính hai báo cáo
                 </label>
               )}
-              {shortage &&
-                (override ? (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={negative}
-                      onChange={(e) => allow(e.target.checked)}
-                    />{" "}
-                    Cho phép tồn âm với lý do bên dưới
-                  </label>
-                ) : (
-                  <p role="alert">Thiếu hàng. Cần quyền cho phép tồn âm.</p>
-                ))}
+              {shortage && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={negative}
+                    onChange={(e) => allow(e.target.checked)}
+                  />{" "}
+                  Cho phép tồn âm · Tôi đã kiểm tra số lượng thiếu và vẫn muốn tiếp tục.
+                </label>
+              )}
               <label>
                 Lý do
                 <input
                   value={reason}
-                  required
                   maxLength={500}
                   onChange={(e) => note(e.target.value)}
-                  placeholder="Nội dung ghi vào lịch sử phiếu"
+                  required={["void", "hide", "unhide"].includes(action)}
+                  placeholder={
+                    ["void", "hide", "unhide"].includes(action) ? "Bắt buộc" : "Không bắt buộc"
+                  }
                 />
               </label>
               <div className="erp-tools">
@@ -865,12 +900,16 @@ function SalesWorkspace() {
                 <Button
                   variant={action === "void" ? "destructive" : "primary"}
                   disabled={
-                    !reason.trim() || (shortage && !negative) || (review.data.changeBasis && !basis)
+                    (["void", "hide", "unhide"].includes(action) && !reason.trim()) ||
+                    (shortage && !negative) ||
+                    (review.data.changeBasis && !basis)
                   }
                   onClick={() =>
                     submit({
                       ...review.command,
-                      reason: reason.trim(),
+                      reason:
+                        reason.trim() ||
+                        actions[review.command.action] + (negative ? " · Đã xác nhận tồn âm" : ""),
                       allowNegative: negative,
                       negativeReview: negative ? review.data.negativeReview : undefined,
                       ...(review.command.form ? { acceptBasis: basis } : {}),
@@ -884,7 +923,6 @@ function SalesWorkspace() {
           </>
         )}
       </fieldset>
-      {paper && <Document slip={paper.slip} paper preview={paper.preview} />}
     </section>
   );
 }

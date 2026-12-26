@@ -1,13 +1,14 @@
 import { useSaveMarker } from "../useSaveMarker";
 import { SheetImport } from "../sheet-import";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import { useAdmin } from "../../services/context";
 import { canCode } from "../../accounts/permissions";
 import { DataTable, type TableState } from "../../shared/tables/data-table";
-import { Button, Card, Field, Modal, PageTitle } from "../../shared/ui/primitives";
+import { Pencil, CirclePause, CirclePlay, Trash2 } from "lucide-react";
+import { ActionMenu, Button, Card, Field, Modal, PageTitle } from "../../shared/ui/primitives";
 import { makeCsv, downloadBlob } from "../../shared/lib/text";
 import { AdminHttpError } from "../../../../lib/admin-http";
 import "./items.css";
@@ -24,7 +25,7 @@ const states = { active: "Hoạt động", inactive: "Ngừng", deleted: "Đã x
 const actions = {
   create: "Thêm mới",
   update: "Sửa",
-  deactivate: "Ngừng",
+  deactivate: "Ngừng hoạt động",
   activate: "Kích hoạt",
   delete: "Xóa",
 };
@@ -36,6 +37,7 @@ type Item = {
   barcode: string | null;
   unit: string | null;
   defaultPrice: string;
+  defaultRevision: string;
   state: keyof typeof states;
 };
 type Result = { items: Item[]; total: number };
@@ -51,6 +53,7 @@ type Command = {
   unit?: string | null;
   barcode?: string | null;
   defaultPrice?: string;
+  priceChange?: { price: string; defaultRevision: number };
 };
 type Pending = { body: Command; busy: boolean; edit: Edit };
 const path = "/api/erp/items";
@@ -135,9 +138,13 @@ function ItemTable({ identity }: { identity: unknown[] }) {
   const marker = useSaveMarker("items", !!pending);
   const current = pending?.edit ?? edit;
   const item = current && current.action !== "create" ? current.item : undefined;
+  const priceEditable =
+    item?.state === "active" &&
+    ["pricing.update", "pricing.view", "customers.view"].every((p) => canCode(session, p));
   const editing = current?.action === "create" || current?.action === "update";
   const stale =
     error instanceof AdminHttpError && error.status === 409 && error.code !== "ITEM_DUPLICATE";
+  const actionTrigger = useRef<HTMLButtonElement | null>(null);
   function open(next?: Edit) {
     setEdit(next);
     setError(undefined);
@@ -172,7 +179,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
       if (
         !result?.id ||
         (body.id && body.id !== result.id) ||
-        result.revision !== (body.expectedRevision ?? 0) + 1
+        result.revision !== (body.expectedRevision ?? 0) + (body.priceChange ? 2 : 1)
       )
         throw new Error();
       if (live()?.body.key !== body.key) return;
@@ -209,7 +216,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
       body.code = value("code");
       body.unit = value("unit") || null;
       body.barcode = value("barcode") || null;
-      if (!item) {
+      if (!item || priceEditable) {
         const price = value("defaultPrice").replace(",", ".");
         if (
           !/^(0|[1-9]\d{0,9})(?:\.\d{1,4})?$/.test(price) ||
@@ -225,7 +232,9 @@ function ItemTable({ identity }: { identity: unknown[] }) {
           );
           return;
         }
-        body.defaultPrice = price;
+        if (!item) body.defaultPrice = price;
+        else if (Number(item.defaultPrice) !== Number(price))
+          body.priceChange = { price, defaultRevision: Number(item.defaultRevision) };
       }
     }
     void save(body);
@@ -269,25 +278,38 @@ function ItemTable({ identity }: { identity: unknown[] }) {
         header: "Thao tác",
         enableSorting: false,
         enableHiding: false,
-        cell: ({ row: { original: item } }) =>
-          item.state === "deleted" ? (
+        cell: function RowMenu({ row: { original: item } }) {
+          const trigger = useRef<HTMLButtonElement>(null);
+          return item.state === "deleted" ? (
             "-"
           ) : (
-            <div className="a-actions">
-              {rowActions
+            <ActionMenu
+              triggerRef={trigger}
+              label={"Thao tác " + item.name}
+              items={rowActions
                 .filter(
                   (a) =>
                     can(a) &&
                     !(a === "activate" && item.state === "active") &&
                     !(a === "deactivate" && item.state === "inactive"),
                 )
-                .map((action) => (
-                  <Button key={action} size="sm" onClick={() => open({ item, action })}>
-                    {actions[action]}
-                  </Button>
-                ))}
-            </div>
-          ),
+                .map((action) => ({
+                  label: actions[action],
+                  icon: {
+                    update: <Pencil size={16} />,
+                    activate: <CirclePlay size={16} />,
+                    deactivate: <CirclePause size={16} />,
+                    delete: <Trash2 size={16} />,
+                  }[action],
+                  danger: action === "delete",
+                  onSelect: () => {
+                    actionTrigger.current = trigger.current;
+                    open({ item, action });
+                  },
+                }))}
+            />
+          );
+        },
       });
 
     return columns;
@@ -354,6 +376,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
       </Card>
       {current && (
         <Modal
+          returnFocus={item ? actionTrigger : undefined}
           open
           title={actions[current.action] + " sản phẩm"}
           className="erp-item-modal"
@@ -392,7 +415,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                     />
                   </Field>
                 ))}
-                {item ? (
+                {item && !priceEditable ? (
                   <p>Giá mặc định: {display(item, "defaultPrice")}. Thay đổi tại Bảng giá.</p>
                 ) : (
                   <Field label={labels.defaultPrice} required>
@@ -401,7 +424,11 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                       aria-label={labels.defaultPrice}
                       required
                       inputMode="decimal"
-                      defaultValue={pending?.body.defaultPrice}
+                      defaultValue={
+                        pending?.body.priceChange?.price ??
+                        pending?.body.defaultPrice ??
+                        item?.defaultPrice
+                      }
                       disabled={!!pending || discard}
                     />
                   </Field>

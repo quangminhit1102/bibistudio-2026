@@ -1,3 +1,5 @@
+import { useRouter } from "@tanstack/react-router";
+import { Pencil, CirclePause, CirclePlay, Trash2, Undo2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { AdminHttpError } from "@/lib/admin-http";
 import { ActionMenu, Button, ConfirmDialog, ErrorState, Field } from "../../shared/ui/primitives";
@@ -29,7 +31,7 @@ const targets = {
   restore: "inactive",
 } as const;
 const labels = {
-  deactivate: "Ngừng sử dụng",
+  deactivate: "Ngừng hoạt động",
   activate: "Mở lại",
   delete: "Xóa",
   restore: "Khôi phục",
@@ -37,7 +39,7 @@ const labels = {
 
 function questions(code: string) {
   return {
-    deactivate: `Ngừng sử dụng ${code}? Không thể chọn khách này cho phiếu mới. Giá và phiếu cũ được giữ lại.`,
+    deactivate: `Ngừng hoạt động ${code}? Không thể chọn khách này cho phiếu mới. Giá và phiếu cũ được giữ lại.`,
     activate: `Mở lại ${code}? Giá riêng cũ sẽ có hiệu lực trở lại.`,
     delete: `Xóa ${code} khỏi danh sách sử dụng? Có thể khôi phục.`,
     restore: `Khôi phục ${code}? Khách vẫn ngừng hoạt động cho đến khi mở lại.`,
@@ -69,6 +71,8 @@ export function CustomerActions({
     }
   }, [customer.id, disabled, focusId]);
   const pending = useRef<AbortController | null>(null);
+  const router = useRouter({ warn: false });
+  const [editable, setEditable] = useState(false);
   const [options, setOptions] = useState<LifecycleOption[]>([]);
   const [problem, setProblem] = useState<Error>();
   useLayoutEffect(() => () => pending.current?.abort(), []);
@@ -78,6 +82,7 @@ export function CustomerActions({
     const controller = new AbortController();
     pending.current = controller;
     const { signal } = controller;
+    setEditable(false);
     setOptions([]);
     setProblem(undefined);
     try {
@@ -112,7 +117,13 @@ export function CustomerActions({
         }),
       );
       if (signal.aborted) return;
-      if (!next.length) setProblem(new Error("Khách đã được cập nhật."));
+      const edit =
+        !!router &&
+        api.update &&
+        detail.state !== "deleted" &&
+        detail.allowedActions.includes("update");
+      setEditable(edit);
+      if (!edit && !next.length) setProblem(new Error("Khách đã được cập nhật."));
       setOptions(next);
     } catch (e) {
       if (signal.aborted) return;
@@ -121,7 +132,11 @@ export function CustomerActions({
       else setProblem(failure(error));
     }
   }
-  if (!transitions[customer.state].some(api.permitted)) return null;
+  if (
+    !(router && api.update && customer.state !== "deleted") &&
+    !transitions[customer.state].some(api.permitted)
+  )
+    return null;
   const sourceVersion = lifecycleVersion(customer);
   return (
     <ActionMenu
@@ -132,12 +147,33 @@ export function CustomerActions({
       className="erp-customer-menu"
       onOpenChange={(open) => void load(open)}
       items={
-        options.length
-          ? options.map((option) => ({
-              label: labels[option.action] + (option.blocked ? " — " + option.blocked : ""),
-              onSelect: () => select({ option, trigger, sourceVersion }),
-              danger: option.action === "delete" && !option.blocked,
-            }))
+        options.length || editable
+          ? [
+              ...(editable
+                ? [
+                    {
+                      label: "Sửa",
+                      icon: <Pencil size={16} />,
+                      onSelect: () =>
+                        void router.navigate({
+                          to: "/admin/erp/customers/$id/edit",
+                          params: { id: customer.id },
+                        }),
+                    },
+                  ]
+                : []),
+              ...options.map((option) => ({
+                icon: {
+                  activate: <CirclePlay size={16} />,
+                  deactivate: <CirclePause size={16} />,
+                  delete: <Trash2 size={16} />,
+                  restore: <Undo2 size={16} />,
+                }[option.action],
+                label: labels[option.action] + (option.blocked ? " — " + option.blocked : ""),
+                onSelect: () => select({ option, trigger, sourceVersion }),
+                danger: option.action === "delete" && !option.blocked,
+              })),
+            ]
           : problem
             ? [{ label: problem.message + " Tải lại", onSelect: refresh }]
             : [{ label: "Đang kiểm tra…", disabled: true, onSelect: () => {} }]

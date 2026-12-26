@@ -1,3 +1,4 @@
+import { ApiError } from "../../http/errors";
 import { groupId } from "./identity";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -98,6 +99,8 @@ async function checkSales(
         price = r.values[6],
         q = prices[i],
         itemId = products[i].public_id;
+      if (q.source === "manual")
+        throw new ApiError(409, "ITEM_NOT_FOR_SALE", "Không bán sản phẩm này cho khách đã chọn.");
       if (
         q.price !== null &&
         parseDecimal(q.price, QUANTITY_PRICE) === parseDecimal(price, QUANTITY_PRICE)

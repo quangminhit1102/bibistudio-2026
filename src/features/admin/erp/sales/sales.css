@@ -288,3 +288,34 @@
     padding: 8mm 0 24mm;
   }
 }
+.sale-picker .sale-options {
+  top: calc(100% + 6px);
+  padding: 6px;
+  box-shadow: 0 12px 30px #0001;
+}
+.sale-options > p {
+  margin: 0;
+  padding: 12px;
+  color: var(--a-muted);
+  font-size: 14px;
+}
+@media (min-width: 1100px) {
+  .sales fieldset.sale-editor:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 30%);
+    align-items: start;
+  }
+  .sale-editor > .sale-grid {
+    grid-column: 1/-1;
+  }
+  .sale-editor > .sale-card:last-child {
+    position: sticky;
+    top: 82px;
+  }
+  .sale-editor > .sale-card:last-child .erp-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .sale-editor > .sale-card:last-child button {
+    width: 100%;
+  }
+}

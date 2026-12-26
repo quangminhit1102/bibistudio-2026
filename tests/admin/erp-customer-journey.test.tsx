@@ -210,7 +210,7 @@ test("customer lifecycle from HTTP to immutable history", async () => {
   await screen.findByText("00123");
 
   for (const [label, action, expectedRevision] of [
-    ["Ngừng sử dụng", "deactivate", 2],
+    ["Ngừng hoạt động", "deactivate", 2],
     ["Xóa", "delete", 3],
     ["Khôi phục", "restore", 4],
     ["Mở lại", "activate", 5],

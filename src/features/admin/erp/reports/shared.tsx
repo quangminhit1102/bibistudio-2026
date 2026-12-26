@@ -160,9 +160,33 @@ export function Orders({ orders, select }: { orders: Order[]; select: (o: Order)
     <Grid
       title="Phiếu trong kỳ"
       rows={orders}
-      values={(o) => [o.code, o.day, o.customer, o.origin, o.c, o.d, o.difference]}
-      columns={["Phiếu", "Ngày", "Khách hàng", "Nguồn", "C", "D", "C − D"]}
-      search={(o) => [o.code, o.day, o.customer, o.origin, ...o.lines.map((l) => l.key)].join(" ")}
+      values={(o) => [
+        o.code,
+        o.day,
+        o.customer,
+        o.origin,
+        o.lines.map((l) => l.name).join(" "),
+        o.vat ? "Có" : "Không",
+        o.total ?? "",
+        o.c,
+        o.d,
+        o.difference,
+      ]}
+      columns={[
+        "Phiếu",
+        "Ngày",
+        "Khách hàng",
+        "Nguồn",
+        "Sản phẩm · SL × đơn giá",
+        "VAT",
+        "Tổng phiếu (₫)",
+        "C",
+        "D",
+        "C − D",
+      ]}
+      search={(o) =>
+        [o.code, o.day, o.customer, o.origin, ...o.lines.map((l) => l.key + " " + l.name)].join(" ")
+      }
       cells={(o) => [
         <button type="button" onClick={() => select(o)}>
           {o.code}
@@ -170,6 +194,15 @@ export function Orders({ orders, select }: { orders: Order[]; select: (o: Order)
         date(o.day),
         o.customer,
         o.origin + (o.version ? " · v" + o.version : ""),
+        <div>
+          {o.lines.map((l, i) => (
+            <div key={i}>
+              {l.name} · {num(l.qty)} × {l.price == null ? "—" : num(l.price)}
+            </div>
+          ))}
+        </div>,
+        o.vat == null ? "—" : o.vat ? "Có" : "Không",
+        o.total == null ? "—" : num(o.total),
         num(o.c),
         num(o.d),
         num(o.difference),

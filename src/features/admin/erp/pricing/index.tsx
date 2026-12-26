@@ -176,15 +176,15 @@ function Workspace() {
     <section className="erp-panel erp-prices price-page">
       <header className="erp-tools">
         <h1>Bảng giá theo khách hàng</h1>
-        <span>VND (₫)</span>
+        <span>Đơn vị · VND (₫)</span>
         {canHistory && !data.error && (
           <>
             <Button variant="outline" aria-pressed={browse} onClick={() => toggle(!browse)}>
               <History size={16} />
-              Lịch sử thay đổi
+              Lịch sử từng ô
             </Button>
             <Button variant="outline" onClick={() => show("all")}>
-              Tất cả thay đổi
+              Lịch sử thay đổi
             </Button>
           </>
         )}
@@ -234,9 +234,10 @@ function Workspace() {
       >
         <input
           name="q"
+          autoComplete="off"
           maxLength={100}
           aria-label="Tìm sản phẩm"
-          placeholder="Tên, mã SKU, mã vạch"
+          placeholder="Tìm sản phẩm / mã vạch…"
         />
         <input
           name="customer"
@@ -360,8 +361,11 @@ function Workspace() {
             desc={desc}
           />
           {pager("row", itemCount, Number(filters.size))}
-          <p>
-            Ô xám: theo mặc định · Đậm: giá riêng · Viền màu: chưa lưu · X: nhập giá tay trên phiếu.
+          <p className="price-key">
+            <span>Giá mặc định</span>
+            <b>Giá riêng</b>
+            <span>Đã sửa, chưa lưu</span>
+            <span>X · Không bán</span>
           </p>
           {draft.enabled && (
             <p>

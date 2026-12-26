@@ -3,6 +3,7 @@ import { canCode } from "../../accounts/permissions";
 import { AdminHttpError, lookupError } from "../../../../lib/admin-http";
 
 export type Line = {
+  onHand?: string;
   id?: string;
   copiedFrom?: string;
   itemId: string | null;
@@ -26,11 +27,13 @@ export type Form = {
   address: string;
   notes: string;
   vat: boolean;
+  vatRate?: number;
   lines: Line[];
 };
 export type Pin = { id: string; revision: number };
 export type Order = Pin & {
   vat: boolean;
+  vatRate?: number;
   code: string;
   name: string;
   day: string;
@@ -126,13 +129,18 @@ function scaled(n: bigint, d: number) {
 }
 export function cart(form: Form) {
   if (form.lines.some((l) => !positive(l.qty) || !(positive(l.price) || l.price === "0"))) return;
+  const rate =
+    Number.isInteger(form.vatRate) && form.vatRate! >= 0 && form.vatRate! <= 100
+      ? form.vatRate!
+      : 8;
   const amounts = form.lines.map((l) => units(l.qty) * units(l.price));
   const sub = amounts.reduce((v, n) => v + n, 0n);
   return {
+    vatRate: rate,
     amounts: amounts.map((n) => scaled(n, 8)),
     subtotal: scaled(sub, 8),
-    total: scaled(sub * (form.vat ? 108n : 100n), 10),
-    vatAmount: scaled(form.vat ? sub * 8n : 0n, 10),
+    total: scaled(sub * (form.vat ? 100n + BigInt(rate) : 100n), 10),
+    vatAmount: scaled(form.vat ? sub * BigInt(rate) : 0n, 10),
   };
 }
 export function payload({ name: _, lines, ...fields }: Form) {
@@ -170,7 +178,7 @@ export function useSales() {
       principal?.fullAccess,
     ],
     can: (action: string) => canCode(session, "sales." + action),
-    override: canCode(session, "stock.override"),
+
     api: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
       http!.request<T>("/api/erp/sales-orders" + path, {
         retryOnUnauthorized: false,
@@ -178,4 +186,22 @@ export function useSales() {
         signal,
       }),
   };
+}
+
+export function stockHints(lines: Line[]) {
+  const balances = new Map<string, string>(),
+    requested = new Map<string, bigint>();
+  for (const l of lines) {
+    if (!l.itemId) continue;
+    if (l.onHand != null) balances.set(l.itemId, l.onHand);
+    if (positive(l.qty)) requested.set(l.itemId, (requested.get(l.itemId) ?? 0n) + units(l.qty));
+  }
+  return lines.map((l) => {
+    const available = l.itemId && balances.get(l.itemId);
+    if (!available || !l.itemId) return;
+    const missing = (requested.get(l.itemId) ?? 0n) - units(available);
+    return (
+      "Tồn kho " + num(available) + (missing > 0n ? " · Thiếu " + num(scaled(missing, 4)) : "")
+    );
+  });
 }

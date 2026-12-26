@@ -415,3 +415,20 @@
     color: var(--a-text);
   }
 }
+.erp-panel input[type="search"],
+.sale-picker input[type="search"],
+.erp-price-history input[type="search"] {
+  min-height: 40px;
+  border-radius: 10px;
+  padding-inline: 12px;
+  border: 1px solid var(--a-border);
+  background: var(--a-surface);
+  color: var(--a-text);
+  max-width: 100%;
+}
+.erp-panel input[type="search"]:focus,
+.sale-picker input[type="search"]:focus,
+.erp-price-history input[type="search"]:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}

@@ -4,6 +4,7 @@ import { num } from "../sales/model";
 export type Summary = { c: string; d: string; difference: string; qty: string };
 type Entry = { name: string; months: string[]; amount: string };
 type Line = {
+  price?: string;
   key: string;
   name: string;
   qty: string;
@@ -12,6 +13,8 @@ type Line = {
   policy: "only" | "mapped" | "unknown";
 };
 export type Order = {
+  vat?: boolean;
+  total?: string;
   code: string;
   day: string;
   customer: string;
