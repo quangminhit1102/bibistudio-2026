@@ -161,10 +161,24 @@ test("SKU replacement allocates both versions and preserves posting-time balance
     occurredAt: "2025-01-01T00:00:00Z",
     lines: [{ ...f.next.lines[0], salesItemId: "2", reportKeyId: report, qty: "3" }],
   };
+  const inserts = [];
+  const getConnection = f.pool.getConnection.bind(f.pool);
+  const spy = t.mock.method(f.pool, "getConnection", async () => {
+    const c = await getConnection();
+    const execute = c.execute.bind(c);
+    t.mock.method(c, "execute", (sql, ...args) => {
+      const table = /^INSERT INTO (stock_movements|sale_movement_allocations)\(/i.exec(sql);
+      if (table) inserts.push(table[1]);
+      return execute(sql, ...args);
+    });
+    return c;
+  });
   const edit = await f.run(
     { ...f.request, key: randomUUID(), action: "edit", expectedRevision: 1 },
     next,
   );
+  spy.mock.restore();
+  assert.deepEqual(inserts, ["stock_movements", "sale_movement_allocations"]);
   assert.deepEqual(edit.movements, [
     { salesItemId: "1", qty: "4" },
     { salesItemId: "2", qty: "-3" },

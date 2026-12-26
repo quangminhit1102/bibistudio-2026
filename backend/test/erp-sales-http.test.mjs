@@ -416,3 +416,43 @@ test("Website slip filters use Vietnam days, VAT and stable server pagination", 
   ])
     await admin(path + "?" + filter, { status: 400 });
 });
+
+test("same-name company and bookstore keep distinct stock and pre-tax totals", async (t) => {
+  const { f, admin, form, customerId, itemId, write } = await setup(t);
+  const other = randomUUID();
+  await f.pool.execute("UPDATE customers SET kind='bookstore' WHERE id=?", [customerId]);
+  await f.pool.execute(
+    "INSERT INTO customers(id,code,name,kind,vat_enabled,code_provenance,created_at,updated_at) VALUES(?,?,'ERP customer','company',1,'erp_native',NOW(3),NOW(3))",
+    [other, "TEST-" + other],
+  );
+  await f.pool.query("UPDATE sales_items SET default_price=100,default_revision=2");
+  const [quote] = (await post(admin, "/quotes", { customerId, itemIds: [itemId] })).rows;
+  const create = cmd("create", {
+    form: { ...form, lines: [{ itemId, qty: "2", quote: quote.token }] },
+  });
+  async function check(stock, amount) {
+    assert.equal(Number(await f.scalar("SELECT on_hand FROM erp_stock_balances")), stock);
+    for (const id of [customerId, other])
+      assert.equal(
+        Number(
+          await f.scalar(
+            "SELECT COALESCE(SUM(customer_subtotal),0) FROM erp_customer_month WHERE customer_id=?",
+            [id],
+          ),
+        ),
+        id === customerId ? amount : 0,
+      );
+    assert.equal(
+      Number(await f.scalar("SELECT COALESCE(SUM(line_subtotal),0) FROM erp_product_month")),
+      amount,
+    );
+  }
+  assert.equal((await post(admin, "/preview", create)).subtotal, "200");
+  await check(10, 0);
+  const { id, revision } = await write(create);
+  await check(10, 0);
+  const posted = await write(cmd("confirm", { id, revision }));
+  await check(8, 200);
+  await write(cmd("void", { id, revision: posted.revision }));
+  await check(10, 0);
+});
