@@ -18,3 +18,6 @@
     border-radius: 0;
   }
 }
+.erp-items .a-table tr:hover td:first-child {
+  background: var(--a-hover);
+}
