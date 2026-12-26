@@ -296,3 +296,19 @@ test("Website report columns sort exact totals and support page sizes", async ()
   await user.click(screen.getByRole("button", { name: "Cột" }));
   expect(screen.getByRole("checkbox", { name: "Tổng C" })).toBeChecked();
 });
+test("annual report keeps namesakes separate and supports code filtering", async () => {
+  const u = userEvent.setup();
+  request.mockResolvedValueOnce(report).mockResolvedValueOnce({
+    years: [2025, 2026],
+    customers: [
+      { name: "Same", id: "a", code: "KH01", amounts: ["0", "10"] },
+      { name: "Same", id: "b", code: "KH02", amounts: ["20", "0"] },
+    ],
+  });
+  render(<Reports />);
+  await u.click(await screen.findByText(/So sánh doanh thu khách hàng/));
+  await u.click(screen.getByRole("button", { name: "So sánh" }));
+  await u.type(await screen.findByLabelText("Tìm khách nhiều năm"), "KH02");
+  expect(screen.queryByText("Same · KH01")).toBeNull();
+  expect(screen.getAllByText("Same · KH02").length).toBeGreaterThan(0);
+});

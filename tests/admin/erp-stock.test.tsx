@@ -158,10 +158,12 @@ test("filter survives drill-down; changing direction clears reason, conflict ref
   });
   mount(Stock);
   await user.type(screen.getByLabelText("Tìm sản phẩm"), "ST1");
-  await user.click(await button("Sổ kho"));
+  await user.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  await user.click(await screen.findByRole("menuitem", { name: "Sổ kho" }));
   await user.click(await button("Về tồn kho"));
   expect(screen.getByLabelText("Tìm sản phẩm")).toHaveValue("ST1");
-  await user.click(await button("Điều chỉnh"));
+  await user.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  await user.click(await screen.findByRole("menuitem", { name: "Điều chỉnh" }));
   await user.type(screen.getByLabelText("Lý do"), "Tăng");
   await user.selectOptions(screen.getByLabelText("Loại điều chỉnh"), "-1");
   expect(screen.getByLabelText("Lý do")).toHaveValue("");
@@ -274,7 +276,8 @@ test.each([false, true])("ledger pins posting only with history grant %s", async
     return { rows: [sku] };
   });
   mount(Stock);
-  await userEvent.click(await button("Sổ kho"));
+  await userEvent.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Sổ kho" }));
   await userEvent.click(await button(history ? "Xem lần 2" : "Xem phiếu hiện tại"));
   await waitFor(() =>
     expect(request).toHaveBeenCalledWith(

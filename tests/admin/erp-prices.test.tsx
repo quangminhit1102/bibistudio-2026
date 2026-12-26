@@ -118,9 +118,9 @@ test("read-only matrix distinguishes matching custom and default prices without 
   grants.pop();
   request.mockResolvedValue({ ...matrix, cells: [{ ...matrix.cells[0], price: "12.8000" }] });
   open();
-  expect(await screen.findByText("Giá riêng")).toBeVisible();
+  expect(await screen.findByText("Giá riêng", { selector: "td small" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /₫/ })).toBeNull();
-  expect(screen.queryByText("Lịch sử thay đổi")).toBeNull();
+  expect(screen.queryByText("Lịch sử từng ô")).toBeNull();
   expect(document.body.textContent).not.toContain("private-id");
 });
 test("reset review and shortcut reflect the staged default; history is permission gated", async () => {
@@ -142,17 +142,18 @@ test("reset review and shortcut reflect the staged default; history is permissio
     ],
   });
   open();
-  fireEvent.click(await screen.findByText("Lịch sử thay đổi"));
+  fireEvent.click(await screen.findByText("Lịch sử từng ô"));
   expect(request).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: /KH1.*14 ₫/ }));
   await screen.findByText(/Minh/);
   expect(request.mock.calls[1][0]).toBe(
     "/api/erp/prices/history?itemId=private-id&customerId=kh&offset=0",
   );
-  expect(screen.getByRole("dialog")).toHaveTextContent("Minh · Sổ M1 · An");
+  expect(screen.getByRole("dialog").querySelector("summary")).toHaveTextContent("Minh");
+  expect(screen.getByRole("dialog")).toHaveTextContent("Sổ M1 · An");
   expect(screen.getByRole("dialog")).toHaveTextContent("1,2 ₫ → Mặc định");
   fireEvent.click(screen.getByLabelText("Đóng"));
-  fireEvent.click(screen.getByText("Lịch sử thay đổi"));
+  fireEvent.click(screen.getByText("Lịch sử từng ô"));
   fireEvent.click(screen.getByRole("button", { name: /12,8 ₫/ }));
   fireEvent.change(screen.getByLabelText(/Giá \(₫\)/), { target: { value: "7.25" } });
   fireEvent.click(screen.getByText("Thêm vào bản nháp"));
@@ -176,16 +177,16 @@ test("Excel block, keyboard navigation, X, shared drafts across views and undo/r
   expect(screen.queryByText(/Xem bản nháp/)).toBeNull();
   paste("6,0001\tX\r\n");
   await screen.findByText(/Xem bản nháp \(2/);
-  expect(custom).toHaveAccessibleName(/Nhập giá tay/);
+  expect(custom).toHaveAccessibleName(/Không bán/);
   fireEvent.click(screen.getByText("Theo khách hàng"));
   fireEvent.click(screen.getByLabelText("Chỉ hiện giá riêng"));
   expect(request.mock.calls.at(-1)![0]).toContain("only=first");
-  expect(await screen.findByRole("button", { name: /KH1.*Nhập giá tay/ })).toBeVisible();
+  expect(await screen.findByRole("button", { name: /KH1.*Không bán/ })).toBeVisible();
   fireEvent.click(screen.getByText("Theo sản phẩm"));
   fireEvent.click(await screen.findByText("Hoàn tác"));
   await screen.findByRole("button", { name: /KH1.*12,8/ });
   fireEvent.click(screen.getByText("Làm lại"));
-  const x = await screen.findByRole("button", { name: /KH1.*Nhập giá tay/ });
+  const x = await screen.findByRole("button", { name: /KH1.*Không bán/ });
   fireEvent.keyDown(x, { key: "Delete" });
   expect(await screen.findByRole("button", { name: /KH1.*6,0001/ })).toBeVisible();
   expect(request.mock.calls.every(([, opt]) => !opt.body)).toBe(true);
@@ -207,11 +208,11 @@ test("right drawer groups saved versions only and shows Vietnam time", async () 
     ],
   });
   open();
-  fireEvent.click(await screen.findByText("Tất cả thay đổi"));
+  fireEvent.click(await screen.findByText("Lịch sử thay đổi"));
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveClass("a-modal-right");
   expect(await screen.findByText(/02:15/)).toBeVisible();
-  expect(dialog).toHaveTextContent(/Nhập giá tay → Mặc định/);
+  expect(dialog).toHaveTextContent(/Không bán → Mặc định/);
 });
 
 test("missing view grants cannot load prices", () => {
@@ -326,7 +327,7 @@ test("read-only default history is paginated on demand without a customer", asyn
     .mockResolvedValueOnce({ history: [], more: true })
     .mockResolvedValueOnce({ history: [], more: false });
   open();
-  fireEvent.click(await screen.findByText("Lịch sử thay đổi"));
+  fireEvent.click(await screen.findByText("Lịch sử từng ô"));
   fireEvent.click(screen.getByRole("button", { name: /Xem lịch sử.*Giá mặc định/ }));
   fireEvent.click(await screen.findByText("Sau"));
   await screen.findByText("Trang 2");

@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { test, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -93,7 +94,8 @@ test("a missing unit does not block code-only edits", async () => {
   grants.push("sales_items.update");
   request.mockResolvedValue({ items: [{ ...item, unit: null }], total: 1 });
   open();
-  fireEvent.click(await screen.findByText("Sửa"));
+  await userEvent.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Sửa" }));
   expect(screen.getByLabelText("Đơn vị")).not.toBeRequired();
   fireEvent.change(screen.getByLabelText("Mã SKU"), { target: { value: "NEW" } });
   fireEvent.click(screen.getByText("Lưu"));
@@ -105,9 +107,10 @@ test("edit keeps dirty values on Escape and returns focus on explicit discard", 
   grants.push("sales_items.update");
   request.mockResolvedValue({ items: [item], total: 1 });
   open();
-  const edit = await screen.findByText("Sửa");
+  const edit = await screen.findByRole("button", { name: /^Thao tác / });
   edit.focus();
-  fireEvent.click(edit);
+  await userEvent.click(edit);
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Sửa" }));
   expect(screen.queryByRole("textbox", { name: "Giá mặc định" })).toBeNull();
   const name = screen.getByRole("textbox", { name: "Tên sản phẩm" });
   fireEvent.change(name, { target: { value: "Mới" } });
@@ -123,7 +126,8 @@ test("delete requires confirmation and displays a server link blocker", async ()
     .mockResolvedValueOnce({ items: [item], total: 1 })
     .mockRejectedValueOnce(new AdminHttpError(409, "ITEM_LINKED", "Còn tồn kho."));
   open();
-  fireEvent.click(await screen.findByText("Xóa"));
+  await userEvent.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Xóa" }));
   expect(request).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText("Xác nhận"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Còn tồn kho.");
@@ -153,5 +157,20 @@ test("reload reconciles actor's items marker without replaying a write", async (
   expect(request).toHaveBeenCalledWith(
     "/api/erp/items/reconcile",
     expect.objectContaining({ body: { key } }),
+  );
+});
+test("editing a default price submits its own revision", async () => {
+  grants.push("sales_items.update", "pricing.update", "pricing.view", "customers.view");
+  request.mockResolvedValue({ items: [{ ...item, defaultRevision: "1" }], total: 1 });
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Sửa" }));
+  fireEvent.change(screen.getByLabelText("Giá mặc định"), { target: { value: "1234" } });
+  fireEvent.click(screen.getByText("Lưu"));
+  await waitFor(() =>
+    expect(request.mock.calls[1][1].body.priceChange).toEqual({
+      defaultRevision: 1,
+      price: "1234",
+    }),
   );
 });
