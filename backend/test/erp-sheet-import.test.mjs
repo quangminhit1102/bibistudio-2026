@@ -191,7 +191,7 @@ test("sales import rechecks overrides on commit and replay; no Website lookups",
   await user(path("sales", "reconcile"), { body: { hash }, status: 403 });
 });
 
-test("sheet draft on X uses manual price even if equal to the default and preserves X", async (t) => {
+test("sheet rejects blocked SKU even at the default price and preserves X", async (t) => {
   const { f, admin, batch } = await setup(t);
   await (await batch("customers", customer)).commit();
   await (await batch("items", sku)).commit();
@@ -208,9 +208,19 @@ test("sheet draft on X uses manual price even if equal to the default and preser
       generation: 0,
     },
   });
-  await (await batch("sales", sale)).commit();
-  assert.equal(await f.scalar("SELECT price_source FROM sales_line_versions"), "3");
-  assert.equal(await f.scalar("SELECT status FROM sales_order_versions"), "0");
+  const rejected = await admin(path("sales", "preview"), {
+    body: upload("sales", sale),
+    status: 409,
+  });
+  assert.equal(rejected.error.code, "ITEM_NOT_FOR_SALE");
+  for (const table of [
+    "sales_orders",
+    "sales_order_versions",
+    "sales_line_versions",
+    "erp_customer_month",
+  ])
+    assert.equal(await f.scalar("SELECT COUNT(*) FROM " + table), "0");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_stock_balances WHERE on_hand<>0"), "0");
   const { rows } = await admin("/api/erp/sales-orders/quotes", {
     body: { customerId, itemIds: [itemId] },
   });

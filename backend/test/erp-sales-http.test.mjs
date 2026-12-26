@@ -108,7 +108,7 @@ test("ephemeral preview, sale-only access, strict DTO, exact VAT, pinned reprint
   const stock = () => f.scalar("SELECT on_hand FROM erp_stock_balances");
   const preview = await post(admin, "/preview", create);
   assert.equal(preview.total, "20.52");
-  assert.equal(preview.words, "Hai mười đồng");
+  assert.equal(preview.words, "Hai mươi đồng");
   assert.equal(await count(), "0");
   const many = {
     ...create,
@@ -126,7 +126,7 @@ test("ephemeral preview, sale-only access, strict DTO, exact VAT, pinned reprint
     },
   });
   assert.equal(huge.total, "1080000000000000000000");
-  assert.equal(huge.wordsRule, "extended_v2");
+  assert.equal(huge.wordsRule, "vn_v3");
   assert.equal(await count(), "0");
   for (const qty of ["1e2", 0, "0", "1.00001", "1000000001"])
     await write({ ...create, form: { ...form, lines: [{ ...line, qty }] } }, 400);
