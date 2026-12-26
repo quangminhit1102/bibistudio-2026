@@ -7,8 +7,22 @@ const escape = (value: string) =>
 const money = (n: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(n);
 
 /** No scripts, external assets, admin CSS or unescaped interpolated text. */
-export function printDocument(d: PrintDraft) {
-  const { subtotal, tax, total } = calculatePrintTotals(d);
+export type OrderAmounts = {
+  subtotal: string;
+  vatAmount: string;
+  total: string;
+  words: string;
+  amounts: string[];
+};
+function exact(value: string) {
+  const [whole, part] = value.split(".");
+  const fraction = part?.replace(/0+$/, "");
+  return escape(whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? "." + fraction : ""));
+}
+export function printDocument(d: PrintDraft, order?: OrderAmounts) {
+  const { subtotal, tax, total } = order
+    ? { subtotal: 0, tax: 0, total: 0 }
+    : calculatePrintTotals(d);
   const [y, m, day] = d.date.split("-");
   const date = `Ngày ${Number(day)} Tháng ${Number(m)} Năm ${y}`;
   const signature = (role: string, name: string) =>
@@ -18,6 +32,6 @@ export function printDocument(d: PrintDraft) {
 @page{size:A4 portrait;margin:10mm}
 @media print{html,body{background:white;padding:0;margin:0}.sheet{width:190mm;min-height:0;padding:0;margin:0}th,.subtotal,.grand{print-color-adjust:exact;-webkit-print-color-adjust:exact}.company,.customer,h1{break-inside:avoid}}
 </style></head><body><article class="sheet"><div class="company"><p>${escape(d.company)}</p><p>Địa chỉ: ${escape(d.companyAddress)}</p><p>SĐT: ${escape(d.phone)}</p></div><h1>${escape(d.title)}</h1>${d.number ? `<p class="document-number">Số phiếu: ${escape(d.number)}</p>` : ""}<div class="customer"><p>Khách hàng: ${escape(d.customer)}</p><p>Địa chỉ: ${escape(d.customerAddress)}</p></div>
-<table aria-label="Sản phẩm giao hàng"><colgroup><col style="width:6%"><col style="width:17%"><col style="width:31%"><col style="width:9%"><col style="width:10%"><col style="width:12%"><col style="width:15%"></colgroup><thead><tr><th>STT</th><th>Mã hàng</th><th>Sản phẩm</th><th>Đơn vị</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>${d.items.map((line, i) => `<tr><td class="center">${i + 1}</td><td class="code">${escape(line.code)}</td><td>${escape(line.name)}</td><td class="center">${escape(line.unit)}</td><td class="center">${money(Number(line.quantity))}</td><td class="number">${money(Number(line.price))}</td><td class="number">${money(Number(line.quantity) * Number(line.price))}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="5" class="blank"></td><td class="subtotal sum-label">Tổng</td><td class="subtotal number">${money(subtotal)}</td></tr>${d.vat ? `<tr><td colspan="5" class="blank"></td><td class="subtotal sum-label">VAT ${escape(d.vatRate)}%</td><td class="subtotal number">${money(tax)}</td></tr>` : ""}<tr><td colspan="5" class="blank"></td><td class="grand sum-label">Thành tiền</td><td class="grand number">${money(total)}</td></tr></tfoot></table>
-<p class="words">Thành tiền (viết bằng chữ): ${amountInWords(total)}</p><div class="signatures">${signature(d.receiverRole, d.receiverName)}${signature(d.issuerRole, d.issuerName)}</div></article></body></html>`;
+<table aria-label="Sản phẩm giao hàng"><colgroup><col style="width:6%"><col style="width:17%"><col style="width:31%"><col style="width:9%"><col style="width:10%"><col style="width:12%"><col style="width:15%"></colgroup><thead><tr><th>STT</th><th>Mã hàng</th><th>Sản phẩm</th><th>Đơn vị</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>${d.items.map((line, i) => `<tr><td class="center">${i + 1}</td><td class="code">${escape(line.code)}</td><td>${escape(line.name)}</td><td class="center">${escape(line.unit)}</td><td class="center">${order ? exact(String(line.quantity)) : money(Number(line.quantity))}</td><td class="number">${order ? exact(String(line.price)) : money(Number(line.price))}</td><td class="number">${order ? exact(order.amounts[i]) : money(Number(line.quantity) * Number(line.price))}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="5" class="blank"></td><td class="subtotal sum-label">Tổng</td><td class="subtotal number">${order ? exact(order.subtotal) : money(subtotal)}</td></tr>${d.vat ? `<tr><td colspan="5" class="blank"></td><td class="subtotal sum-label">VAT ${escape(d.vatRate)}%</td><td class="subtotal number">${order ? exact(order.vatAmount) : money(tax)}</td></tr>` : ""}<tr><td colspan="5" class="blank"></td><td class="grand sum-label">Thành tiền</td><td class="grand number">${order ? exact(order.total) : money(total)}</td></tr></tfoot></table>
+<p class="words">Thành tiền (viết bằng chữ): ${order ? escape(order.words) : amountInWords(total)}</p><div class="signatures">${signature(d.receiverRole, d.receiverName)}${signature(d.issuerRole, d.issuerName)}</div></article></body></html>`;
 }
