@@ -2,7 +2,8 @@ import { PageCsv } from "../PageCsv";
 import { ServerTable } from "../ServerTable";
 import { pagingParams } from "../paging";
 import { useState, type ReactNode } from "react";
-import { Button } from "../../shared/ui/primitives";
+import { BookOpen, SlidersHorizontal } from "lucide-react";
+import { ActionMenu, Button } from "../../shared/ui/primitives";
 import { day, num } from "../sales/model";
 import {
   band,
@@ -367,12 +368,25 @@ export function Inventory({
                   size: 220,
                   enableHiding: false,
                   cell: ({ row: { original: s } }) => (
-                    <div className="erp-tools">
-                      <Button onClick={() => ledger(s)}>Sổ kho</Button>
-                      {!readOnly && s.active && can("adjust") && (
-                        <Button onClick={() => adjust(s)}>Điều chỉnh</Button>
-                      )}
-                    </div>
+                    <ActionMenu
+                      label={"Thao tác " + s.name}
+                      items={[
+                        {
+                          label: "Sổ kho",
+                          icon: <BookOpen size={16} />,
+                          onSelect: () => ledger(s),
+                        },
+                        ...(!readOnly && s.active && can("adjust")
+                          ? [
+                              {
+                                label: "Điều chỉnh",
+                                icon: <SlidersHorizontal size={16} />,
+                                onSelect: () => adjust(s),
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
                   ),
                 },
               ]}

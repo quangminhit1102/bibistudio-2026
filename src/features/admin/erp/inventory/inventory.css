@@ -136,3 +136,8 @@
     min-height: 42px;
   }
 }
+.a-modal.stock-adjust-dialog {
+  width: min(840px, 96vw);
+  max-height: 92dvh;
+  overflow: auto;
+}
