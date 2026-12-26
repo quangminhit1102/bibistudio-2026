@@ -1,6 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-export const Route = createFileRoute("/admin/")({
-  beforeLoad: () => {
-    throw redirect({ to: "/admin/dashboard" as "/admin" });
-  },
-});
+import { createFileRoute } from "@tanstack/react-router";
+
+// AdminLayout selects a permitted destination after session and ERP availability resolve.
+export const Route = createFileRoute("/admin/")({});

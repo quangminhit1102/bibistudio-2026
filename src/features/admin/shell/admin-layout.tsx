@@ -24,9 +24,30 @@ import { useNavigationGroups } from "./navigation-groups";
 import { SidebarNavigation } from "./sidebar-navigation";
 import { HeaderNotifications } from "../notifications/header-menu";
 import { ErrorState } from "../shared/ui/primitives";
-import { Button, Modal, NoticeProvider, Skeleton } from "../shared/ui/primitives";
+import { Button, Modal, NoticeProvider, Skeleton, Tooltip } from "../shared/ui/primitives";
 import { site } from "@/platform/site";
 const GlobalSearch = lazy(() => import("./global-search"));
+type Workspace = keyof ReturnType<typeof workspaceNavigation>["menus"];
+
+function lastMenu(key: string, groups: ReturnType<typeof workspaceNavigation>["groups"]) {
+  try {
+    const saved = localStorage.getItem(key);
+    // Only resolve exact menu destinations still visible to this account.
+    return groups.flatMap((group) => group.items).find((item) => item.path === saved)?.path;
+  } catch {
+    return undefined;
+  }
+}
+
+function rememberMenu(key: string, workspace: Workspace, path: string) {
+  try {
+    localStorage.setItem(key + ":" + workspace, path);
+    localStorage.setItem(key, path);
+  } catch {
+    // Navigation also works without persistent storage.
+  }
+}
+
 export function AdminLayout() {
   const runtime = useAdmin();
   const { session, logout } = runtime;
@@ -157,9 +178,22 @@ export function AdminLayout() {
   const {
     groups: allowed,
     links,
+    menus,
     current,
     home,
   } = workspaceNavigation(session, pathname, role.data, ready, cutover);
+  const active = activeNavigationItem(allowed, pathname);
+  const menuKey = session && `bibi-admin:last-menu:v1:${session.kind ?? "demo"}:${session.userId}`;
+  const entry = ["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname);
+  const landing =
+    entry && menuKey ? (lastMenu(menuKey, [...menus.website, ...menus.business]) ?? home) : home;
+  const waiting = checking || (session?.kind !== "http" && role.isPending);
+  const menuPath = active?.path;
+  useEffect(() => {
+    if (waiting || gateError || !menuKey || !current || !menuPath) return;
+    rememberMenu(menuKey, current, menuPath);
+  }, [waiting, gateError, menuKey, current, menuPath]);
+  const compact = (collapsed || responsiveRail) && !drawer;
   const business = current === "business";
   const canSearch =
     !business &&
@@ -167,11 +201,11 @@ export function AdminLayout() {
       can(session, resource, "view", role.data),
     );
   useEffect(() => {
-    if (checking || gateError) return;
+    if (waiting || gateError) return;
     if (
       session &&
       (unavailable ||
-        ["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname) ||
+        entry ||
         ((pathname.startsWith("/admin/erp/") || (cutover && replacementPath(pathname))) &&
           !canAccessAdminPath(session, pathname, role.data, ready, cutover)))
     ) {
@@ -179,7 +213,7 @@ export function AdminLayout() {
       void navigate({
         to: (target && canAccessAdminPath(session, target, role.data, ready)
           ? target
-          : home) as "/admin",
+          : landing) as "/admin",
         replace: true,
       });
       return;
@@ -196,7 +230,9 @@ export function AdminLayout() {
     navigate,
     home,
     role.data,
-    checking,
+    waiting,
+    entry,
+    landing,
     unavailable,
     gateError,
     ready,
@@ -224,7 +260,6 @@ export function AdminLayout() {
     return () => document.removeEventListener("keydown", key);
   }, [canSearch]);
   const dark = runtime.theme === "dark" || (runtime.theme === "system" && systemDark);
-  const active = activeNavigationItem(allowed, pathname);
   const ownPreferences =
     (pathname.endsWith("/settings/profile") || pathname.endsWith("/settings/appearance")) &&
     !!session;
@@ -246,29 +281,29 @@ export function AdminLayout() {
           {links.map((link) => {
             const Icon = link.id === "business" ? BriefcaseBusiness : Globe;
             const label = link.id === "business" ? "Kinh doanh (ERP)" : link.label;
+            const saved =
+              current === link.id && menuPath
+                ? menuPath
+                : menuKey && lastMenu(menuKey + ":" + link.id, menus[link.id]);
             return (
-              <Link
-                key={link.id}
-                to={link.path as "/admin"}
-                className={current === link.id ? "selected" : ""}
-                aria-label={label}
-                title={label}
-              >
-                <Icon size={17} aria-hidden />
-                {(!(collapsed || responsiveRail) || drawer) && <span>{label}</span>}
-              </Link>
+              <Tooltip key={link.id} label={label} side="right" enabled={compact}>
+                <Link
+                  to={(saved || link.path) as "/admin"}
+                  className={current === link.id ? "selected" : ""}
+                  aria-label={label}
+                  title={compact ? undefined : label}
+                >
+                  <Icon size={18} aria-hidden />
+                  {!compact && <span>{label}</span>}
+                </Link>
+              </Tooltip>
             );
           })}
         </div>
       )}
-      <SidebarNavigation
-        groups={allowed}
-        pathname={pathname}
-        {...navGroups}
-        collapsed={(collapsed || responsiveRail) && !drawer}
-      />
+      <SidebarNavigation groups={allowed} pathname={pathname} {...navGroups} collapsed={compact} />
       <div className="a-sidebar-footer">
-        {account.data && <AccountMenu user={account.data} compact={collapsed && !drawer} />}
+        {account.data && <AccountMenu user={account.data} compact={compact} />}
       </div>
     </>
   );
@@ -286,7 +321,7 @@ export function AdminLayout() {
               style={{ "--a-sidebar-width": `${sidebar.width}px` } as CSSProperties}
             >
               <div className="a-sidebar-frame">
-                <aside id="admin-sidebar" className="a-sidebar">
+                <aside id="admin-sidebar" className="a-sidebar" data-rail={compact}>
                   {nav}
                 </aside>
                 {sidebar.separator}

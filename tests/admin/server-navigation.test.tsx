@@ -169,3 +169,93 @@ test("a page keeps what was typed when the signed-in user's profile changes", as
   router.page = undefined;
   router.pathname = "/admin/analytics/visitors";
 });
+
+function tabletSession(path: string, userId = profile.id, ready = true, sales = true) {
+  router.pathname = path;
+  router.navigate.mockClear();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("768px"),
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  const client = createAdminHttp({ origin: "http://localhost" });
+  vi.spyOn(client, "restore").mockResolvedValue({
+    ...profile,
+    id: userId,
+    permissions: [...profile.permissions, "customers.view", ...(sales ? ["sales.view"] : [])],
+  });
+  vi.spyOn(client, "request").mockResolvedValue({ ready });
+  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={query}>
+      <AdminProvider authFactory={() => createHttpAuthService({ client })}>
+        <AdminLayout />
+      </AdminProvider>
+    </QueryClientProvider>,
+  );
+  return () => {
+    view.unmount();
+    query.clear();
+    router.pathname = "/admin/analytics/visitors";
+  };
+}
+
+test("tablet workspace icons have hover and focus labels, and remember each menu", async () => {
+  localStorage.clear();
+  const sales = "/admin/erp/sales-orders";
+  const website = "/admin/analytics/visitors";
+  const close = tabletSession(sales);
+  const user = userEvent.setup();
+  const business = await screen.findByRole("link", { name: "Kinh doanh (ERP)" });
+  expect(business).toHaveAttribute("href", sales);
+  expect(business).not.toHaveAttribute("title");
+  await user.hover(business);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Kinh doanh (ERP)");
+  await user.unhover(business);
+  const web = screen.getByRole("link", { name: "Website" });
+  web.focus();
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Website");
+  expect(router.navigate).not.toHaveBeenCalled();
+  close();
+  const reopen = tabletSession("/admin");
+  await vi.waitFor(() =>
+    expect(router.navigate).toHaveBeenCalledWith({ to: sales, replace: true }),
+  );
+  reopen();
+  const direct = tabletSession(website);
+  expect(await screen.findByRole("link", { name: "Kinh doanh (ERP)" })).toHaveAttribute(
+    "href",
+    sales,
+  );
+  expect(router.navigate).not.toHaveBeenCalled();
+  direct();
+  const back = tabletSession("/admin/");
+  await vi.waitFor(() =>
+    expect(router.navigate).toHaveBeenCalledWith({ to: website, replace: true }),
+  );
+  back();
+});
+
+test.each(["other user", "ERP offline", "permission removed", "invalid storage"])(
+  "saved ERP destination is ignored for %s",
+  async (reason) => {
+    localStorage.clear();
+    const value =
+      reason === "invalid storage" ? "/admin/erp/customers/new?x=1" : "/admin/erp/sales-orders";
+    localStorage.setItem("bibi-admin:last-menu:v1:http:" + profile.id, value);
+    const close = tabletSession(
+      "/admin",
+      reason === "other user" ? "another" : profile.id,
+      reason !== "ERP offline",
+      reason !== "permission removed",
+    );
+    await vi.waitFor(() =>
+      expect(router.navigate).toHaveBeenCalledWith({
+        to: "/admin/analytics/visitors",
+        replace: true,
+      }),
+    );
+    expect(router.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: value }));
+    close();
+  },
+);
