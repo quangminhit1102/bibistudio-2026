@@ -33,7 +33,7 @@ async function setup(t, manifestId) {
   return { f, admin, user, anonymous, customerId, itemId, line, form, write };
 }
 
-test("X never signs a fallback, requires manual permission, survives a sale and resets", async (t) => {
+test("X rejects manual and retained prices, then resets", async (t) => {
   const { f, admin, user, form, itemId, customerId, write } = await setup(t);
   const cell = { itemId, customerId, price: "X", defaultRevision: 1, generation: 0 };
   const prices = "/api/erp/prices";
@@ -67,9 +67,7 @@ test("X never signs a fallback, requires manual permission, survives a sale and 
   for (const code of ["sales.view", "sales.create"])
     await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [code]);
   await post(user, "", create, 403);
-  const { id, revision } = await write(create);
-  await write(cmd("confirm", { id, revision }));
-  assert.equal((await admin(path + "/" + id)).subtotal, "7.1256");
+  assert.equal((await write(create, 409)).error.code, "ITEM_NOT_FOR_SALE");
   assert.equal((await quote()).source, "manual");
   await save({ price: "5" }, 409);
   await save({ price: "0", generation: 1 });
@@ -242,7 +240,10 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
   const entry = { itemId, qty: "6", quote: q.token };
   const staged = cmd("create", { form: { ...form, vat: false, lines: [entry, entry] } });
   await post(user, "", staged, 403);
+  const rateRequest = cmd("create", { form: { ...form, vat: true, vatRate: 10, lines: [entry] } });
+  await post(user, "/preview", rateRequest, 403);
   await grant("sales.vat_toggle");
+  assert.equal((await post(user, "/preview", rateRequest)).total, "125.4");
   const preview = await post(user, "/preview", staged);
   assert.equal(preview.stock.length, 1);
   assert.equal(preview.stock[0].short, true);
@@ -270,8 +271,7 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
     allowNegative: true,
     negativeReview: review.negativeReview,
   };
-  await post(user, "", kept, 403);
-  await grant("stock.override");
+  await post(user, "", { ...kept, allowNegative: false }, 409);
   await post(user, "", { ...kept, reason: " " }, 400);
   await post(user, "", kept);
   assert.equal(
@@ -280,7 +280,9 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
   );
   assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "-2.0000");
   await user(path + "/" + id + "?revision=1", { status: 403 });
-  await f.pool.query("DELETE FROM role_permissions WHERE permission_id='stock.override'");
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE permission_id='sales.confirm' AND role_id='system-user'",
+  );
   await post(user, "", kept, 403);
 });
 
@@ -415,4 +417,13 @@ test("Website slip filters use Vietnam days, VAT and stable server pagination", 
     "from=2026-12-20&to=2026-12-19",
   ])
     await admin(path + "?" + filter, { status: 400 });
+});
+
+test("per-slip VAT arithmetic", async () => {
+  const { totals } = await import("../dist/erp/sales/words.js");
+  assert.equal(totals("50000", true, 8, true).amount_in_words, "Năm mươi bốn nghìn đồng");
+  assert.equal(totals("200", true, 10).grand_total, "220");
+  assert.equal(totals("200", true).grand_total, "216");
+  assert.equal(totals("200", false, 10).grand_total, "200");
+  assert.equal(totals("1.2345", true, 5).vat_amount, "0.061725");
 });

@@ -163,3 +163,31 @@ test("SKU code edits preserve a missing unit but cannot erase an existing one", 
   assert.equal(row.code, "NEW");
   assert.equal(row.unit, null);
 });
+test("price from item modal is permissioned, atomic and replayable", async (t) => {
+  const f = await createErpFixture(t);
+  await f.pool.query(
+    "INSERT INTO role_permissions(role_id,permission_id) VALUES('system-user','sales_items.view'),('system-user','sales_items.update')",
+  );
+  const { admin, user } = await f.http();
+  const { id } = await admin(path, { body: { ...create, key: randomUUID() } });
+  const body = {
+    ...fields,
+    id,
+    action: "update",
+    name: "New",
+    key: randomUUID(),
+    expectedRevision: 1,
+    priceChange: { defaultRevision: 1, price: "1234" },
+  };
+  await user(path, { body, status: 403 });
+  await admin(path, {
+    body: { ...body, priceChange: { price: "1", defaultRevision: 2 } },
+    status: 409,
+  });
+  const result = await admin(path, { body });
+  assert.equal(result.revision, 3);
+  assert.deepEqual(await admin(path, { body }), result);
+  const { history } = await admin("/api/erp/prices/history?itemId=" + id);
+  assert.equal(history.length, 1);
+  assert.match(JSON.stringify(history), /1234/);
+});

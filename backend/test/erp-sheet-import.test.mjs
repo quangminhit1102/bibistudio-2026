@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
 import { xlsx } from "../dist/erp/reports/excel.js";
-import { parseSheet, templates } from "../dist/erp/sheet-import/sheet.js";
+import { parseSheet, templates, examples } from "../dist/erp/sheet-import/sheet.js";
 import { createErpFixture } from "./helpers/erp.mjs";
 
 const file = (kind, ...rows) => {
@@ -231,4 +231,15 @@ test("authenticated sheet bodies larger than the global JSON limit reach validat
   const { token, errors } = await admin(path("items", "preview"), { body });
   assert.deepEqual(errors, []);
   assert.equal((await admin(path("items", "commit"), { body: { ...body, token } })).count, 100);
+});
+
+test("example workbooks round trip through ERP parser", async () => {
+  for (const kind of Object.keys(templates)) {
+    const { rows, errors } = await parseSheet(kind, file(kind, ...examples[kind]));
+    assert.deepEqual(errors, []);
+    assert.deepEqual(
+      rows.map((r) => r.values),
+      examples[kind],
+    );
+  }
 });

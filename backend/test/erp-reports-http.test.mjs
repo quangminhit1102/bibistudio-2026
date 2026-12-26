@@ -47,6 +47,10 @@ test("reports-only: current revisions, exact amounts, no repeated C, safe workbo
   assert.equal((await user(path + query + "&customerId=" + randomUUID())).orders.length, 0);
   await user(path + query + "&customerId=bad", { status: 400 });
   assert.equal(data.c, "19");
+  const annual = await user(path + "/years?first=2025&last=2026");
+  assert.deepEqual(annual.years, [2025, 2026]);
+  assert.deepEqual(annual.customers.find((c) => c.id === customerId).amounts, ["0", "19"]);
+  await user(path + "/years?first=2000&last=2026", { status: 400 });
   assert.equal(data.d, "19");
   assert.equal(data.qty, "1");
   assert.equal(data.customers[0].months.length, 12);
