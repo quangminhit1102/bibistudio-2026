@@ -138,6 +138,12 @@ export async function prepare(
     await checkLineage(c, "sale", header!, old!, previous);
   }
   const form = "form" in command ? command.form : undefined;
+  const previousRate =
+    json(old?.field_provenance)?.orderVatPercent ?? Math.round(Number(old?.vat_rate ?? 0.08) * 100);
+  const baselineRate =
+    old && !clone && (!form || form.customerId === old.customer_id) ? previousRate : 8;
+  const rate = form?.vatRate ?? baselineRate;
+  if (form && rate !== baselineRate) await grant("sales.vat_toggle");
   const date =
     form && (action !== "edit" || businessDay(old!.occurred_at) !== form.day)
       ? new Date(form.day + "T00:00:00+07:00")
@@ -226,27 +232,16 @@ export async function prepare(
     await grant("sales.vat_toggle");
   if (inputs?.some(({ l }) => "price" in l)) await grant("sales.price_override");
   // Recheck the destination pair even for retained quotes, clones and changed customers.
-  if (customerId && (action === "confirm" || (inputs && !same))) {
-    const linesToCheck =
-      inputs?.map(({ l, source }) => ({
-        itemId: l.itemId,
-        manual: "price" in l || Number(source?.price_source) === 3,
-      })) ?? previous.map((l) => ({ itemId: l.itemId, manual: Number(l.price_source) === 3 }));
-    const ids = uniq(linesToCheck.map((l) => l.itemId));
+  if (customerId && (action === "confirm" || inputs)) {
+    const ids = uniq(inputs?.map(({ l }) => l.itemId) ?? previous.map((l) => l.itemId));
     if (ids.length) {
-      const [required] = await c.execute<RowDataPacket[]>(
-        `SELECT s.public_id itemId,s.name FROM price_cells pc JOIN sales_items s ON s.id=pc.sales_item_id ${manualJoin}
-        WHERE pc.customer_id=? AND s.public_id IN (${marks(ids)}) AND manual.id IS NOT NULL`,
+      const [blocked] = await c.execute<RowDataPacket[]>(
+        `SELECT s.name FROM price_cells pc JOIN sales_items s ON s.id=pc.sales_item_id ${manualJoin}
+         WHERE pc.customer_id=? AND s.public_id IN (${marks(ids)}) AND manual.id IS NOT NULL`,
         [customerId, ...ids],
       );
-      if (required.length) {
-        const missingPrice = required.find((p) =>
-          linesToCheck.some((l) => l.itemId === p.itemId && !l.manual),
-        );
-        if (missingPrice)
-          throw new ApiError(409, "MANUAL_PRICE_REQUIRED", "Nhập giá tay: " + missingPrice.name);
-        await grant("sales.price_override");
-      }
+      if (blocked.length)
+        throw new ApiError(409, "ITEM_NOT_FOR_SALE", "Không bán cho khách này: " + blocked[0].name);
     }
   }
   if (checked.length && !("keepPrices" in command && command.keepPrices)) {
@@ -310,6 +305,7 @@ export async function prepare(
     const money = calculateMoney(
       inputs!.map(({ l, price }) => ({ qty: l.qty, unitPrice: price })),
       form.vat,
+      rate,
     );
     lines = inputs!.map(({ l, copied, source, proof, price, index }) => {
       const item = catalog.get(l.itemId!)!;
@@ -386,6 +382,8 @@ export async function prepare(
       };
       if (fields.customerName) fields.customerName = { value: customer.name, inferred: false };
     }
+    // Schema 009 fixes vat_rate at 8%. Keep the effective percentage in the immutable version snapshot.
+    fields.orderVatPercent = rate;
     version.field_provenance = fields;
     Object.assign(version, {
       address_snapshot: form.address,
@@ -408,13 +406,13 @@ export async function prepare(
   }
   Object.assign(version, { status, visible });
   if (
-    (form && (!same || Number(form.vat) !== Number(old?.vat_enabled))) ||
+    (form && (!same || rate !== previousRate || Number(form.vat) !== Number(old?.vat_enabled))) ||
     !version.amount_in_words ||
     !version.words_rule_version
   )
     Object.assign(
       version,
-      totals(String(version.line_subtotal), Number(version.vat_enabled) === 1),
+      totals(String(version.line_subtotal), Number(version.vat_enabled) === 1, rate, !!form),
     );
   const before = clone ? undefined : old,
     oldLines = clone ? [] : previous;
@@ -432,7 +430,6 @@ export async function prepare(
         "Tồn kho không đủ. Kiểm tra và xác nhận lại.",
         deficits,
       );
-    await grant("stock.override");
   }
   return {
     date,

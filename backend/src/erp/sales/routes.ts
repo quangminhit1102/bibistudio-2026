@@ -1,3 +1,4 @@
+import type { RowDataPacket } from "mysql2/promise";
 import { Router, json } from "express";
 import type { AuthService } from "../../auth/service";
 import type { AuthConfig } from "../../config";
@@ -8,7 +9,7 @@ import type { EngineContext } from "../contracts";
 import { readScope, withErpRead } from "../read/context";
 import { reconcileSale } from "../transitions";
 import { command, id, recoveryRequest, quoteRequest, versionQuery } from "./contracts";
-import { customers, items, quotes, sign } from "./quotes";
+import { customers, items, quotes, sign, marks } from "./quotes";
 import { list, detail } from "./read";
 import { prepare, save } from "./prepare";
 
@@ -66,8 +67,14 @@ export function salesRoutes(
           customer!,
           itemIds.map((i) => catalog.get(i)!),
         );
+        const [balances] = await c.execute<RowDataPacket[]>(
+          `SELECT s.public_id,b.on_hand FROM sales_items s JOIN erp_stock_balances b ON b.sales_item_id=s.id JOIN erp_aggregate_control a ON a.id=1 AND a.active_generation_id=b.generation_id WHERE s.public_id IN (${marks(itemIds)})`,
+          itemIds,
+        );
+        const stock = new Map(balances.map((r) => [r.public_id, String(r.on_hand)]));
         return {
           rows: prices.map((q) => ({
+            onHand: stock.get(q.itemId) ?? "0",
             ...q,
             token:
               q.source === "manual"

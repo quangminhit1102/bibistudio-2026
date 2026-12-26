@@ -33,10 +33,12 @@ function customerName(v: RecordData) {
 }
 export function summary(v: RecordData) {
   const vat = Number(v.vat_enabled) === 1;
+  const vatRate: number =
+    json(v.field_provenance)?.orderVatPercent ?? Math.round(Number(v.vat_rate ?? 0.08) * 100);
   const amounts =
     v.words_rule_version && v.grand_total != null && v.vat_amount != null
       ? { grand_total: decimal(v.grand_total, 10), vat_amount: decimal(v.vat_amount, 10) }
-      : totals(String(v.line_subtotal), vat);
+      : totals(String(v.line_subtotal), vat, vatRate);
   return {
     id: v.orderPublicId ?? null,
     code: v.code ?? null,
@@ -46,6 +48,7 @@ export function summary(v: RecordData) {
     visible: Number(v.visible) === 1,
     customerId: v.customer_id,
     name: customerName(v),
+    vatRate,
     vat,
     subtotal: decimal(v.line_subtotal, 8),
     customerSubtotal: decimal(v.customer_subtotal, 8),
@@ -62,7 +65,8 @@ function inferred(record: RecordData, labels: Record<string, string>) {
 }
 export function snapshot(v: RecordData, lines: RecordData[]) {
   const base = summary(v);
-  const amounts = v.amount_in_words && v.words_rule_version ? v : totals(base.subtotal, base.vat);
+  const amounts =
+    v.amount_in_words && v.words_rule_version ? v : totals(base.subtotal, base.vat, base.vatRate);
   const company = json(v.company_header);
   return {
     ...base,
@@ -178,7 +182,7 @@ export async function list(
         status: "v.status",
       }[sort ?? "day"];
   const [rows] = await c.query<RowDataPacket[]>(
-    `SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}o.public_id orderPublicId,o.code,v.revision,v.created_at,v.grand_total,v.vat_amount,v.words_rule_version,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
+    `SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}o.public_id orderPublicId,o.code,v.revision,v.created_at,v.grand_total,v.vat_rate,v.field_provenance,v.vat_amount,v.words_rule_version,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
  IF(o.source=1 AND v.revision=1,'Nhập từ Excel',v.reason) reason,u.display_name actor
  FROM sales_orders o JOIN sales_order_versions v ON ${history ? "v.order_id=o.id" : "v.id=o.current_version_id"} LEFT JOIN users u ON u.id=v.actor_id
  WHERE ${history ? "o.public_id=?" : "(o.public_id=? OR o.code LIKE ? ESCAPE '=' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value'))) LIKE ? ESCAPE '=')"} AND ${state}
