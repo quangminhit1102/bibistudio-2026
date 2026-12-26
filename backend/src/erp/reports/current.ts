@@ -1,3 +1,4 @@
+import { totals } from "../sales/words";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import { formatDecimal, parseDecimal } from "../decimal";
@@ -7,6 +8,7 @@ export const units = (value: string, scale = 8) => parseDecimal(value, { precisi
 export const money = (v: bigint) => formatDecimal(v, 8);
 export const quantity = (v: bigint) => formatDecimal(v, 4);
 export type ReportLine = {
+  price?: string;
   key: string;
   name: string;
   sku: string | null;
@@ -15,6 +17,8 @@ export type ReportLine = {
   amount: string;
 };
 export type ReportOrder = {
+  vat?: boolean;
+  total?: string;
   code: string;
   day: string;
   version: string;
@@ -157,7 +161,7 @@ export async function currentReport(
   );
   const range = "o.status=1 AND o.visible=1 AND " + periodClause + customerClause;
   const [headers] = await c.execute<RowDataPacket[]>(
-    `SELECT o.order_id,h.code,h.source,o.revision,o.customer_id,v.customer_snapshot,o.occurred_at,o.customer_subtotal,o.line_subtotal,v.legacy_stored_subtotal
+    `SELECT o.order_id,h.code,h.source,o.revision,o.customer_id,v.customer_snapshot,o.occurred_at,o.customer_subtotal,o.line_subtotal,v.grand_total,v.vat_rate,v.field_provenance,v.words_rule_version,v.vat_amount,v.vat_enabled,v.legacy_stored_subtotal
  FROM erp_order_current o JOIN sales_orders h ON h.id=o.order_id
  JOIN sales_order_versions v ON v.id=o.current_version_id
  WHERE ${range} ORDER BY o.occurred_at DESC,o.order_id DESC LIMIT 10001`,
@@ -171,7 +175,7 @@ export async function currentReport(
     );
   if (headers.length > 10000) throw tooLarge();
   const [lines] = await c.execute<RowDataPacket[]>(
-    `SELECT o.order_id,k.raw_identity,s.public_id sku_public_id,l.raw_key,l.name_snapshot,l.sales_item_id,l.stock_policy,l.qty,l.line_total
+    `SELECT o.order_id,k.raw_identity,s.public_id sku_public_id,l.raw_key,l.name_snapshot,l.sales_item_id,l.stock_policy,l.qty,l.unit_price,l.line_total
  FROM erp_order_current o JOIN sales_line_versions l ON l.order_version_id=o.current_version_id
  JOIN erp_report_keys k ON k.id=l.report_key_id LEFT JOIN sales_items s ON s.id=l.sales_item_id WHERE ${range} ORDER BY o.order_id,l.line_no LIMIT 50001`,
     bounds,
@@ -206,6 +210,7 @@ export async function currentReport(
       name: l.name_snapshot,
       sku: skuLabels.get(l.sales_item_id) ?? null,
       policy: Number(l.stock_policy) === 0 ? "mapped" : "only",
+      price: l.unit_price == null ? undefined : quantity(units(l.unit_price, 4)),
       qty: quantity(units(l.qty, 4)),
       amount: money(units(l.line_total)),
     });
@@ -223,6 +228,18 @@ export async function currentReport(
       throw staleRead();
     return {
       code: h.code,
+      vat: Number(h.vat_enabled) === 1,
+      total:
+        h.words_rule_version && h.grand_total != null && h.vat_amount != null
+          ? formatDecimal(units(h.grand_total, 10), 10)
+          : totals(
+              String(h.line_subtotal),
+              Number(h.vat_enabled) === 1,
+              (typeof h.field_provenance === "string"
+                ? JSON.parse(h.field_provenance)
+                : h.field_provenance
+              )?.orderVatPercent ?? Math.round(Number(h.vat_rate ?? 0.08) * 100),
+            ).grand_total,
       day: new Date(Date.parse(h.occurred_at.replace(" ", "T") + "Z") + 7 * 3600000)
         .toISOString()
         .slice(0, 10),
@@ -252,4 +269,48 @@ export async function currentReport(
       headers.map((h) => h.customer_id),
     ),
   };
+}
+
+// Separate aggregate avoids loading the order/line detail for each calendar year.
+export async function annualCustomers(c: PoolConnection, query: Record<string, unknown>) {
+  readScope(c, "reports.view");
+  onlyKeys(query, ["first", "last"]);
+  const { first, last } = query;
+  if (
+    typeof first !== "string" ||
+    typeof last !== "string" ||
+    !/^\d{4}$/.test(first) ||
+    !/^\d{4}$/.test(last) ||
+    +first < 1001 ||
+    +last > 9998 ||
+    +last < +first ||
+    +last - +first >= 10
+  )
+    throw badRead();
+  const [rows] = await c.execute<RowDataPacket[]>(
+    `SELECT o.customer_id buyer,
+ YEAR(DATE_ADD(o.occurred_at,INTERVAL 7 HOUR)) yr,
+ MAX(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.code'))) code,
+ MAX(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value')))) name,
+ CAST(SUM(o.customer_subtotal) AS CHAR) amount
+ FROM erp_order_current o JOIN sales_order_versions v ON v.id=o.current_version_id
+ WHERE o.status=1 AND o.visible=1 AND o.occurred_at>=? AND o.occurred_at<?
+ GROUP BY o.customer_id,yr ORDER BY yr,o.customer_id LIMIT 50001`,
+    [+first - 1 + "-12-31 17:00:00", last + "-12-31 17:00:00"],
+  );
+  if (rows.length > 50000) throw new ApiError(400, "REPORT_RANGE", "Hãy chọn ít năm hơn.");
+  const years = Array.from({ length: +last - +first + 1 }, (_, i) => +first + i);
+  const customers = new Map<
+    string,
+    { id: string; name: string; code: string; amounts: string[] }
+  >();
+  for (const r of rows) {
+    const id = String(r.buyer ?? "");
+    const row = customers.get(id) ?? { id, name: "", code: "", amounts: years.map(() => "0") };
+    row.name = id ? r.name || "Chưa có tên" : "Chưa xác định khách";
+    row.code = r.code ?? "";
+    row.amounts[Number(r.yr) - Number(first)] = money(units(r.amount));
+    customers.set(id, row);
+  }
+  return { years, customers: [...customers.values()] };
 }

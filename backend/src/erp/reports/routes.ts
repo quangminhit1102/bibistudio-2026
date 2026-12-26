@@ -13,7 +13,7 @@ import type { AuthConfig } from "../../config";
 import { authenticate, requirePermission } from "../../authorization/middleware";
 import type { EngineContext } from "../contracts";
 import { withErpRead, staleRead, readScope } from "../read/context";
-import { currentReport } from "./current";
+import { annualCustomers, currentReport } from "./current";
 import { exportReport, excelMime } from "./excel";
 
 export function reportRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig) {
@@ -27,6 +27,11 @@ export function reportRoutes(ctx: EngineContext, auth: AuthService, config: Auth
     },
     authenticate(auth),
   );
+  r.get("/reports/years", requirePermission("reports.view"), async (req, res) => {
+    res.json(
+      await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => annualCustomers(c, req.query)),
+    );
+  });
   r.get("/reports", requirePermission("reports.view"), async (req, res) => {
     res.json(
       await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => currentReport(c, req.query)),
