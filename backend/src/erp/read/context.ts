@@ -21,6 +21,7 @@ export const badRead = () =>
 export const staleRead = () =>
   new ApiError(409, "ERP_READ_CHANGED", "Dữ liệu đã thay đổi; vui lòng tải lại");
 type ReadScope = {
+  pool: EngineContext["pool"];
   principal: PrincipalDto;
   key: Buffer;
   revision: string;
@@ -76,6 +77,7 @@ export async function withErpRead<T>(
       );
     if (!state) throw staleRead();
     scopes.set(c, {
+      pool: ctx.pool,
       principal,
       key: createHmac("sha256", cursorSecret).update("erp-read-cursor/v1").digest(),
       revision: state.revision,
