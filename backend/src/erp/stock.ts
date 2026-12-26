@@ -145,6 +145,36 @@ export async function applyStockDelta(
   }
   const reviewed = new Map(expectedNegatives?.map((row) => [row.itemId, row]));
   if (expectedNegatives && reviewed.size !== expectedNegatives.length) throw fail();
+  const movementKeys = [
+    "id",
+    "product_name",
+    "sales_item_id",
+    t.doc,
+    "operation_id",
+    "event_key",
+    "delta",
+    "stock_before",
+    "stock_after",
+    "reason",
+    "source",
+    "actor_id",
+    "actor_name",
+    "created_at",
+    "occurred_at",
+    "posted_at",
+  ];
+  const allocationKeys = [
+    "movement_id",
+    t.line,
+    "version_id",
+    t.doc,
+    "sales_item_id",
+    "operation_id",
+    "version_role",
+    "allocated_delta",
+  ];
+  const pending: ProjectionValue[][] = [];
+  const movements: ProjectionValue[][] = [];
   for (const sku of [...expected.keys()].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))) {
     let balance = projectionBalance(c, String(control.active_generation_id), sku);
     if (!balance) {
@@ -210,24 +240,6 @@ export async function applyStockDelta(
     if (after < 0n) await requireErpPermission(c, "stock.override");
     const movement = randomUUID();
     const perSku = allocations.filter((a) => a.sku === sku);
-    const movementKeys = [
-      "id",
-      "product_name",
-      "sales_item_id",
-      t.doc,
-      "operation_id",
-      "event_key",
-      "delta",
-      "stock_before",
-      "stock_after",
-      "reason",
-      "source",
-      "actor_id",
-      "actor_name",
-      "created_at",
-      "occurred_at",
-      "posted_at",
-    ];
     const movementValues = [
       movement,
       perSku[0].name,
@@ -252,38 +264,7 @@ export async function applyStockDelta(
         Object.fromEntries(movementKeys.map((key, i) => [key, movementValues[i]])),
       )
     )
-      await c.execute(
-        `INSERT INTO stock_movements(id,product_name,sales_item_id,${t.doc},operation_id,event_key,delta,stock_before,stock_after,reason,source,actor_id,actor_name,created_at,occurred_at,posted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          movement,
-          perSku[0].name,
-          sku,
-          op[t.doc],
-          op.id,
-          `${operationId}:${sku}`,
-          formatDecimal(delta, 4),
-          formatDecimal(before, 4),
-          afterText,
-          op.reason,
-          t.source,
-          actorId,
-          principal.displayName,
-          now,
-          occurredAt,
-          now,
-        ],
-      );
-    const allocationKeys = [
-      "movement_id",
-      t.line,
-      "version_id",
-      t.doc,
-      "sales_item_id",
-      "operation_id",
-      "version_role",
-      "allocated_delta",
-    ];
-    const pending: ProjectionValue[][] = [];
+      movements.push(movementValues);
     for (const a of perSku) {
       const values = [
         movement,
@@ -299,13 +280,6 @@ export async function applyStockDelta(
         !queueProjection(c, t.alloc, allocationKeys, values, `${movement}:${a.id}:${a.role}`, false)
       )
         pending.push(values);
-    }
-    for (let start = 0; start < pending.length; start += 200) {
-      const part = pending.slice(start, start + 200);
-      await c.execute(
-        `INSERT INTO ${t.alloc}(${allocationKeys.join(",")}) VALUES ${part.map(() => "(?,?,?,?,?,?,?,?)").join(",")}`,
-        part.flat(),
-      );
     }
     if (
       !queueProjection(
@@ -323,4 +297,19 @@ export async function applyStockDelta(
   }
   if (reviewed.size)
     throw new ApiError(409, "STOCK_CONFLICT", "Tác động kho đã thay đổi. Vui lòng xem lại.");
+  // Keep parent rows before their allocations, within the same locked transaction.
+  for (let start = 0; start < movements.length; start += 200) {
+    const part = movements.slice(start, start + 200);
+    await c.execute(
+      `INSERT INTO stock_movements(${movementKeys.join(",")}) VALUES ${part.map(() => "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").join(",")}`,
+      part.flat(),
+    );
+  }
+  for (let start = 0; start < pending.length; start += 200) {
+    const part = pending.slice(start, start + 200);
+    await c.execute(
+      `INSERT INTO ${t.alloc}(${allocationKeys.join(",")}) VALUES ${part.map(() => "(?,?,?,?,?,?,?,?)").join(",")}`,
+      part.flat(),
+    );
+  }
 }
