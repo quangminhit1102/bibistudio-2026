@@ -143,7 +143,7 @@ export function Grid({
       <td
         key={key}
         className={
-          (custom ? "erp-custom" : "erp-fallback") +
+          (!customer ? "erp-base" : custom ? "erp-custom" : "erp-fallback") +
           (pending ? " price-dirty" : "") +
           (raw === "X" ? " price-manual" : "")
         }

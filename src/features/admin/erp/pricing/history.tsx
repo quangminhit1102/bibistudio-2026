@@ -81,13 +81,17 @@ export function PriceHistory({ edit, close }: { edit?: Edit; close: () => void }
           <>
             {data.data.history.length
               ? Array.from(groups, ([key, group]) => (
-                  <article key={key}>
-                    <strong>
-                      {time(group[0].created)} · {group[0].reason}
-                    </strong>
+                  <details key={key} open>
+                    <summary>
+                      <strong>
+                        {group[0].actor ?? "Không rõ người sửa"} · {time(group[0].created)} ·{" "}
+                        {group.length} thay đổi
+                      </strong>
+                    </summary>
+                    <small>{group[0].reason}</small>
                     {group.map((h, i) => (
                       <p key={i}>
-                        {h.actor ?? "Không rõ người sửa"} · {h.name} {h.barcode ?? h.skuCode} ·{" "}
+                        {h.name} {h.barcode ?? h.skuCode} ·{" "}
                         {h.customerName
                           ? [h.code, h.customerName].filter(Boolean).join(" · ")
                           : "Giá mặc định"}
@@ -95,7 +99,7 @@ export function PriceHistory({ edit, close }: { edit?: Edit; close: () => void }
                         {money(h.beforePrice)} → {money(h.afterPrice)}
                       </p>
                     ))}
-                  </article>
+                  </details>
                 ))
               : "Chưa có thay đổi."}
             {(offset > 0 || data.data.more) && (
