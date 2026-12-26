@@ -73,6 +73,10 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
   if (parsed.data.export) readScope(c, "customers.export");
   const { row, q, status, source, limit, sort, direction, vat } = parsed.data;
   const values = ["%" + q.replace(/[=%_]/g, "=$&") + "%"];
+  if (/^KH-[a-f0-9]{1,8}$/i.test(q)) {
+    where[1] = "(" + where[1] + " OR code LIKE ?)";
+    values.push("ERP-" + q.slice(3).toLowerCase() + "%");
+  }
   if (vat !== "all") where.push(vat === "yes" ? "vat_enabled=1" : "vat_enabled=0");
   if (source !== "all") {
     where.push("code_provenance=?");
