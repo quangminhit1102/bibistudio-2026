@@ -1,0 +1,41 @@
+name: ERP review MySQL
+on:
+  push:
+    branches: [codex/erp-review-ui]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      BIBI_TEST_DB_FLAVOR: mysql
+      BIBI_TEST_DB_PORT: "33385"
+      BIBI_TEST_DB_HOST: 127.0.0.1
+      BIBI_TEST_DB_CONTAINER: bibi-erp-review-mysql8413
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+      - run: npm ci && npm --prefix backend ci && npm --prefix backend run build
+      - name: Start and verify isolated MySQL fixture
+        run: |
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          echo "BIBI_TEST_DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
+          docker run --detach --name "$BIBI_TEST_DB_CONTAINER" --label bibi.owner=erp-p1-task3-review \
+            -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33385:3306 mysql:8.4.13
+          node --input-type=module -e 'import {inspectIsolatedTarget,isolatedTarget} from "./scripts/erp-p1-run-target.mjs"; await inspectIsolatedTarget(isolatedTarget())'
+          for i in {1..90}; do
+            if docker exec "$BIBI_TEST_DB_CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: ERP API, permissions, ledger, reports and import
+        run: node --test --test-concurrency=1 backend/test/erp-{customer-http,permissions,items,price-http,sales-http,stock-http,reports-http,sheet-import}.test.mjs
+      - if: always()
+        run: docker rm -f "$BIBI_TEST_DB_CONTAINER"
