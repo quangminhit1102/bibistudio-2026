@@ -178,9 +178,12 @@ export async function applyStockDelta(
     const after = before + delta;
     const afterText = formatDecimal(after, 4);
     parseDecimal(afterText, stockSpec);
+    const reviewedSale = t.source === "sale" && !!expectedNegatives?.length;
     const denied =
       after < 0n &&
-      (!allowNegative || !hasPermission(principal, "stock.override") || !op.reason?.trim());
+      (!allowNegative ||
+        (!reviewedSale && !hasPermission(principal, "stock.override")) ||
+        !op.reason?.trim());
     if (denied || (expectedNegatives && (after < 0n || reviewed.size))) {
       const [[item]] = await c.execute<RowDataPacket[]>(
         "SELECT public_id itemId,name,barcode,code FROM sales_items WHERE id=?",
@@ -207,7 +210,7 @@ export async function applyStockDelta(
         );
       reviewed.delete(item.itemId);
     }
-    if (after < 0n) await requireErpPermission(c, "stock.override");
+    if (after < 0n && !reviewedSale) await requireErpPermission(c, "stock.override");
     const movement = randomUUID();
     const perSku = allocations.filter((a) => a.sku === sku);
     const movementKeys = [

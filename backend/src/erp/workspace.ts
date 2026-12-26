@@ -219,6 +219,14 @@ const change = z.union([
 
 export async function changePrice(ctx: EngineContext, actor: AuthPrincipal, raw: unknown) {
   const input = validate(change, raw);
+  return withErpWrite(ctx, actor, "pricing.update", (c) => applyPrices(c, input), {
+    permissions: views.prices,
+  });
+}
+export async function applyPrices(
+  c: import("./transaction").AuthorizedErpTransaction,
+  input: z.infer<typeof change>,
+) {
   const { key, reason } = input;
   const payloadHash = filterDigest(input);
   const cells = "changes" in input ? input.changes : [input];
@@ -240,98 +248,90 @@ export async function changePrice(ctx: EngineContext, actor: AuthPrincipal, raw:
     };
     return { ...cell, price, op };
   });
-  return withErpWrite(
-    ctx,
-    actor,
-    "pricing.update",
-    async (c) => {
-      const { actorId } = await requireErpTransaction(c);
-      const previous = await findOperation(c, actorId, key, payloadHash, entries[0].op);
-      if (previous) return previous.result;
-      const ids = [...new Set(entries.map((x) => x.itemId))];
-      const [locked] = await c.execute<RowDataPacket[]>(
-        `SELECT CAST(id AS CHAR) internalId,public_id id,name,code,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,CAST(revision AS CHAR) revision FROM sales_items WHERE public_id IN (${ids.map(() => "?")}) AND active=1 AND archived_at IS NULL AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
-        ids,
-      );
-      const skus = new Map(locked.map((s) => [s.id, s]));
-      const result =
-        "changes" in input ? { count: entries.length } : { revision: entries[0].op.toRevision };
-      await c.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
-      for (const [
-        index,
-        { itemId, customerId, price, generation, defaultRevision, op },
-      ] of entries.entries()) {
-        const conflict = (current?: string | null) =>
-          new ApiError(409, "PRICE_CONFLICT", "Dữ liệu đã thay đổi.", { index, current });
-        const sku = skus.get(itemId);
-        if (!sku) throw conflict();
-        const stale = sku.defaultRevision !== String(defaultRevision);
-        if (customerId) {
-          const [[customer]] = await c.execute<RowDataPacket[]>(
-            `SELECT id,code_provenance,active,deleted_at FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
-            [customerId],
-          );
-          if (!customer || !isSelectableCustomer(customer)) throw conflict();
-          const [[current]] = await c.execute<RowDataPacket[]>(
-            `SELECT pc.generation,v.price,manual.id manualId FROM price_cells pc ${manualJoin}
- LEFT JOIN customer_prices v ON v.customer_id=pc.customer_id AND v.sales_item_id=pc.sales_item_id WHERE pc.customer_id=? AND pc.sales_item_id=? FOR UPDATE`,
-            [customer.id, sku.internalId],
-          );
-          const value = current?.manualId ? "X" : current?.price;
-          if (
-            stale ||
-            String(current?.generation ?? 0) !== String(generation) ||
-            (price === "0" && !value)
-          )
-            throw conflict(value ?? sku.defaultPrice);
-          await setPrice(
-            c,
-            { customerId: customer.id as BusinessId, salesItemId: sku.internalId },
-            price === "0" || price === "X" ? null : price,
-            generation,
-          );
-        } else {
-          if (stale) throw conflict(sku.defaultPrice);
-          await c.execute(
-            "UPDATE sales_items SET default_price=?,default_revision=default_revision+1,revision=revision+1,updated_at=NOW(3) WHERE id=?",
-            [price, sku.internalId],
-          );
-          const { internalId, ...before } = sku;
-          const revision = String(BigInt(sku.revision) + 1n);
-          await c.execute(
-            "INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,sales_item_id,revision,before_snapshot,after_snapshot,actor_id,reason) VALUES(?,1,?,?,?,?,?,?,?)",
-            [
-              randomUUID(),
-              itemId,
-              internalId,
-              revision,
-              JSON.stringify(before),
-              JSON.stringify({
-                ...before,
-                revision,
-                defaultPrice: price,
-                defaultRevision: String(op.toRevision),
-              }),
-              actorId,
-              reason,
-            ],
-          );
-        }
-        const operationId = await commitOperation(c, { ...op, actorId, result });
-
-        await c.execute(
-          "UPDATE erp_operations SET reason=?,data_revision=(SELECT data_revision FROM erp_aggregate_control WHERE id=1) WHERE public_id=?",
-          [reason, operationId],
-        );
-        if (customerId)
-          await c.execute(
-            "UPDATE customer_price_versions SET actor_id=?,reason=?,operation_id=(SELECT id FROM erp_operations WHERE public_id=?) WHERE customer_id=? AND sales_item_id=? AND generation=?",
-            [actorId, reason, operationId, customerId, sku.internalId, op.toRevision],
-          );
-        await writeErpAudit(c, { ...op, actorId, operationId });
-      }
-      return result;
-    },
-    { permissions: views.prices },
+  const { actorId } = await requireErpTransaction(c);
+  const previous = await findOperation(c, actorId, key, payloadHash, entries[0].op);
+  if (previous) return previous.result;
+  const ids = [...new Set(entries.map((x) => x.itemId))];
+  const [locked] = await c.execute<RowDataPacket[]>(
+    `SELECT CAST(id AS CHAR) internalId,public_id id,name,code,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,CAST(revision AS CHAR) revision FROM sales_items WHERE public_id IN (${ids.map(() => "?")}) AND active=1 AND archived_at IS NULL AND deleted_at IS NULL ORDER BY id FOR UPDATE`,
+    ids,
   );
+  const skus = new Map(locked.map((s) => [s.id, s]));
+  const result =
+    "changes" in input ? { count: entries.length } : { revision: entries[0].op.toRevision };
+  await c.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
+  for (const [
+    index,
+    { itemId, customerId, price, generation, defaultRevision, op },
+  ] of entries.entries()) {
+    const conflict = (current?: string | null) =>
+      new ApiError(409, "PRICE_CONFLICT", "Dữ liệu đã thay đổi.", { index, current });
+    const sku = skus.get(itemId);
+    if (!sku) throw conflict();
+    const stale = sku.defaultRevision !== String(defaultRevision);
+    if (customerId) {
+      const [[customer]] = await c.execute<RowDataPacket[]>(
+        `SELECT id,code_provenance,active,deleted_at FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
+        [customerId],
+      );
+      if (!customer || !isSelectableCustomer(customer)) throw conflict();
+      const [[current]] = await c.execute<RowDataPacket[]>(
+        `SELECT pc.generation,v.price,manual.id manualId FROM price_cells pc ${manualJoin}
+ LEFT JOIN customer_prices v ON v.customer_id=pc.customer_id AND v.sales_item_id=pc.sales_item_id WHERE pc.customer_id=? AND pc.sales_item_id=? FOR UPDATE`,
+        [customer.id, sku.internalId],
+      );
+      const value = current?.manualId ? "X" : current?.price;
+      if (
+        stale ||
+        String(current?.generation ?? 0) !== String(generation) ||
+        (price === "0" && !value)
+      )
+        throw conflict(value ?? sku.defaultPrice);
+      await setPrice(
+        c,
+        { customerId: customer.id as BusinessId, salesItemId: sku.internalId },
+        price === "0" || price === "X" ? null : price,
+        generation,
+      );
+    } else {
+      if (stale) throw conflict(sku.defaultPrice);
+      await c.execute(
+        "UPDATE sales_items SET default_price=?,default_revision=default_revision+1,revision=revision+1,updated_at=NOW(3) WHERE id=?",
+        [price, sku.internalId],
+      );
+      const { internalId, ...before } = sku;
+      const revision = String(BigInt(sku.revision) + 1n);
+      await c.execute(
+        "INSERT INTO erp_master_versions(public_id,entity_type,entity_identity,sales_item_id,revision,before_snapshot,after_snapshot,actor_id,reason) VALUES(?,1,?,?,?,?,?,?,?)",
+        [
+          randomUUID(),
+          itemId,
+          internalId,
+          revision,
+          JSON.stringify(before),
+          JSON.stringify({
+            ...before,
+            revision,
+            defaultPrice: price,
+            defaultRevision: String(op.toRevision),
+          }),
+          actorId,
+          reason,
+        ],
+      );
+    }
+    const operationId = await commitOperation(c, { ...op, actorId, result });
+
+    await c.execute(
+      "UPDATE erp_operations SET reason=?,data_revision=(SELECT data_revision FROM erp_aggregate_control WHERE id=1) WHERE public_id=?",
+      [reason, operationId],
+    );
+    if (customerId)
+      await c.execute(
+        "UPDATE customer_price_versions SET actor_id=?,reason=?,operation_id=(SELECT id FROM erp_operations WHERE public_id=?) WHERE customer_id=? AND sales_item_id=? AND generation=?",
+        [actorId, reason, operationId, customerId, sku.internalId, op.toRevision],
+      );
+    await writeErpAudit(c, { ...op, actorId, operationId });
+  }
+  return result;
 }
