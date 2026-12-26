@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AdminProvider, useAdmin } from "../../src/features/admin/services/context";
@@ -211,9 +211,11 @@ test("tablet workspace icons have hover and focus labels, and remember each menu
   expect(business).not.toHaveAttribute("title");
   await user.hover(business);
   expect(await screen.findByRole("tooltip")).toHaveTextContent("Kinh doanh (ERP)");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
   await user.unhover(business);
   const web = screen.getByRole("link", { name: "Website" });
-  web.focus();
+  act(() => web.focus());
   expect(await screen.findByRole("tooltip")).toHaveTextContent("Website");
   expect(router.navigate).not.toHaveBeenCalled();
   close();
