@@ -263,7 +263,13 @@ export function ActionMenu({
   className?: string;
   label?: string;
   trigger?: ReactNode;
-  items: { label: string; onSelect: () => void; disabled?: boolean; danger?: boolean }[];
+  items: {
+    label: string;
+    icon?: ReactNode;
+    onSelect: () => void;
+    disabled?: boolean;
+    danger?: boolean;
+  }[];
 }) {
   const dark = useContext(AdminThemeContext);
   return (
@@ -291,7 +297,7 @@ export function ActionMenu({
               onSelect={item.onSelect}
               className={item.danger ? "a-error" : ""}
             >
-              {item.label}
+              {item.icon} {item.label}
             </DropdownMenu.Item>
           ))}
         </DropdownMenu.Content>
