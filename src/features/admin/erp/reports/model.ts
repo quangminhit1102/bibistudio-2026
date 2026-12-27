@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { lookupError } from "@/lib/admin-http";
 import { num } from "../sales/model";
 export type Summary = { c: string; d: string; difference: string; qty: string };
-type Entry = { name: string; months: string[]; amount: string };
+type Entry = { code?: string; name: string; months: string[]; amount: string };
 type Line = {
   price?: string;
   key: string;
@@ -26,6 +26,7 @@ export type Order = {
   difference: string;
 };
 export type Report = Summary & {
+  overview?: { year: number; revenue: string; activeProducts: number };
   voidCount: number;
   customerOptions: { code?: string | null; id: string; name: string }[];
   customerId?: string;
@@ -75,4 +76,30 @@ export function usePrivate<T>() {
     }
   }, []);
   return { ...state, reset, run };
+}
+
+export function compareReportValues(a: string, b: string) {
+  if (!/^-?\d+(?:\.\d+)?$/.test(a) || !/^-?\d+(?:\.\d+)?$/.test(b))
+    return a.localeCompare(b, "vi", { numeric: true });
+  const [ai, af = ""] = a.split("."),
+    [bi, bf = ""] = b.split(".");
+  const scale = Math.max(af.length, bf.length);
+  const diff = BigInt(ai + af.padEnd(scale, "0")) - BigInt(bi + bf.padEnd(scale, "0"));
+  return diff < 0n ? -1 : diff > 0n ? 1 : 0;
+}
+
+// Report money has up to eight fractional digits, quantities up to four.
+export function reportUnits(value: string) {
+  const [whole, frac = ""] = value.split(".");
+  return BigInt(whole + frac.padEnd(8, "0"));
+}
+export function reportDecimal(units: bigint) {
+  const magnitude = units < 0n ? -units : units;
+  return (
+    (units < 0n ? "-" : "") +
+    magnitude
+      .toString()
+      .padStart(9, "0")
+      .replace(/(\d{8})$/, ".$1")
+  );
 }

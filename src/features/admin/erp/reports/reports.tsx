@@ -2,12 +2,20 @@ import { Insights } from "./Insights";
 import { useEffect, useState } from "react";
 import { useAdmin } from "../../services/context";
 import { can } from "../../accounts/permissions";
-import { Download, RefreshCw } from "lucide-react";
+import { Download, RefreshCw, Wallet, Package, ShoppingBag, ReceiptText } from "lucide-react";
 import { Button, Modal } from "../../shared/ui/primitives";
 import { money, num } from "../sales/model";
 import type { AdminHttpClient } from "@/lib/admin-http";
-import { Gate, Grid, Status, Totals, Orders, OrderDetail, Raw } from "./shared";
-import { date, vnDay, usePrivate, type Order, type Report } from "./model";
+import { Gate, Grid, Status, Orders, OrderDetail, Raw } from "./shared";
+import {
+  date,
+  vnDay,
+  reportUnits,
+  reportDecimal,
+  usePrivate,
+  type Order,
+  type Report,
+} from "./model";
 
 const periods = ["Năm", "Tháng", "Tuần", "Ngày", "Tùy chọn"];
 function range(mode: string, day: string, end: string) {
@@ -160,34 +168,23 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
           <RefreshCw size={15} /> Xem báo cáo
         </Button>
       </form>
-      {r && <AnnualCustomers http={http} />}
       <Status state={state} retry={load} />
       <Status state={download} />
       {download.data && <p role="status">{download.data}</p>}
       {r && <Results r={r} />}
+      {r && <AnnualCustomers http={http} />}
     </>
   );
 }
 const months = Array.from({ length: 12 }, (_, i) => "T" + (i + 1));
 function Charts({ r }: { r: Report }) {
   const [basis, set] = useState("Khách hàng");
-  const rows = basis === "Khách hàng" ? r.customers : r.products;
   const values = basis === "Khách hàng" ? r.monthlyC : r.monthlyD;
   const max = Math.max(1, ...values.map((v) => Math.abs(Number(v))));
-  const top = rows.slice(0, 5),
-    high = Math.max(1, ...top.map((x) => Math.abs(Number(x.amount))));
-  const positive = top.filter((x) => Number(x.amount) > 0),
-    sum = positive.reduce((s, x) => s + Number(x.amount), 0);
-  let offset = 0;
-  const stops = positive.map((x, i) => {
-    const start = offset;
-    offset += (Number(x.amount) / sum) * 100;
-    return "var(--rp-" + i + ") " + start + "% " + offset + "%";
-  });
   return (
     <section className="rp-box">
       <div className="erp-tools">
-        <h2>Diễn biến trong kỳ</h2>
+        <h2>Doanh thu theo tháng</h2>
         <select aria-label="Cơ sở biểu đồ" value={basis} onChange={(e) => set(e.target.value)}>
           <option>Khách hàng</option>
           <option>Sản phẩm</option>
@@ -235,35 +232,51 @@ function Charts({ r }: { r: Report }) {
             </div>
           </details>
         </div>
-        <div>
-          <h3>Top 5 theo doanh thu</h3>
-          <div className="rp-top">
-            {sum > 0 && (
-              <span
-                className="rp-ring"
-                aria-hidden
-                style={{ background: "conic-gradient(" + stops.join(",") + ")" }}
-              />
-            )}
-            <ol>
-              {top.map((x, i) => (
-                <li key={i}>
-                  <span>{"key" in x ? x.name + " · " + String(x.key) : x.name}</span>
-                  <strong>{money(x.amount)}</strong>
-                  <i
-                    style={{
-                      width: (Math.abs(Number(x.amount)) / high) * 100 + "%",
-                      background: "var(--rp-" + i + ")",
-                    }}
-                  />
-                </li>
-              ))}
-            </ol>
-          </div>
-          {sum > 0 && <small>Vòng tròn: tỷ trọng các giá trị dương trong nhóm trên.</small>}
-        </div>
       </div>
     </section>
+  );
+}
+function Overview({ r }: { r: Report }) {
+  const year = r.overview?.year ?? Number(vnDay().slice(0, 4));
+  const revenue =
+    r.overview?.revenue ??
+    (r.from === year + "-01-01" && r.to === year + "-12-31" ? r.c : undefined);
+  const cards = [
+    {
+      label: "Doanh thu năm " + year,
+      value: revenue == null ? "—" : money(revenue),
+      hint: r.customerId ? "Trước VAT · Khách đã chọn" : "Trước VAT",
+      icon: Wallet,
+    },
+    {
+      label: "Tổng số sản phẩm",
+      value: r.overview ? num(String(r.overview.activeProducts)) : "—",
+      hint: "Mã đang kinh doanh",
+      icon: Package,
+    },
+    { label: "Số sản phẩm đã bán", value: num(r.qty), hint: "Đơn vị trong kỳ", icon: ShoppingBag },
+    {
+      label: "Số phiếu đã bán",
+      value: num(String(r.orders.length)),
+      hint: "Đã xác nhận trong kỳ",
+      icon: ReceiptText,
+    },
+  ];
+  return (
+    <dl className="rp-stats rp-overview" aria-label="Tổng quan kinh doanh">
+      {cards.map(({ label, value, hint, icon: Icon }) => (
+        <div key={label}>
+          <dt>
+            <Icon aria-hidden size={17} />
+            {label}
+          </dt>
+          <dd>
+            {value}
+            <small>{hint}</small>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 function Results({ r }: { r: Report }) {
@@ -275,19 +288,24 @@ function Results({ r }: { r: Report }) {
   for (const p of r.products) if (p.sku) aliases.set(p.sku, (aliases.get(p.sku) ?? 0) + 1);
   return (
     <>
-      <p role="status">
-        {date(r.from)} – {date(r.to)} · Giờ Việt Nam · Phiên dữ liệu {r.revision} ·{" "}
-        {r.orders.length} phiếu xác nhận đang hiện · {r.voidCount ?? 0} phiếu hủy{" "}
-        {r.customerId && " · Đang lọc theo khách"}
-      </p>
-      <Totals data={r} />
+      <Overview r={r} />
+      <details className={r.difference !== "0" ? "rp-alert" : "rp-note"}>
+        <summary>
+          Doanh thu trong kỳ · {date(r.from)} – {date(r.to)} · {money(r.c)}{" "}
+          {r.difference !== "0" && " · Chênh lệch " + money(r.difference)}
+        </summary>
+        <p>
+          Tiền khách trên phiếu (C) {money(r.c)} · Tổng dòng sản phẩm (D) {money(r.d)} · Chênh lệch{" "}
+          {money(r.difference)}
+        </p>
+        <p>
+          Trước VAT · Giờ Việt Nam · {r.voidCount ?? 0} phiếu hủy · Phiên dữ liệu {r.revision}. Chỉ
+          tính phiên bản hiện hành.
+        </p>
+      </details>
       {r.from.slice(0, 4) !== r.to.slice(0, 4) && (
         <p>Kỳ qua năm: các ngày cùng số tháng được cộng vào một cột.</p>
       )}
-      <p>
-        Trước VAT · C là tiền khách trên phiếu; D là tổng dòng sản phẩm. Hai cách tính độc lập,
-        không cộng chung. Chỉ dùng phiên bản hiện hành.
-      </p>
       {r.onlyQty !== "0" && (
         <div className="rp-alert">
           Trong D có {num(r.onlyQty)} đơn vị chỉ báo cáo ({money(r.onlyAmount)}), không trừ kho.
@@ -299,7 +317,6 @@ function Results({ r }: { r: Report }) {
         <>
           <Insights r={r} />
           <Charts r={r} />
-          <Ranking r={r} />
           <section className="rp-box">
             <div className="erp-tools">
               {["Khách hàng", "Sản phẩm", "Phiếu bán", "Chênh lệch", "Chỉ báo cáo"].map((t) => (
@@ -320,7 +337,7 @@ function Results({ r }: { r: Report }) {
                 columns={["Tên trên phiếu gần nhất", "Tổng C", ...months]}
                 rows={r.customers}
                 values={(x) => [x.name, x.amount, ...x.months]}
-                search={(x) => x.name}
+                search={(x) => [x.name, x.code].join(" ")}
                 cells={(x) => [x.name, num(x.amount), ...x.months.map(num)]}
               />
             ) : tab === "Sản phẩm" ? (
@@ -392,58 +409,6 @@ function Results({ r }: { r: Report }) {
   );
 }
 
-function Ranking({ r }: { r: Report }) {
-  const [metric, choose] = useState<"qty" | "amount">("qty");
-  const [query, search] = useState("");
-  const rows = r.products
-    .filter((p) => (p.key + " " + p.name).toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => Number(b[metric]) - Number(a[metric]))
-    .slice(0, 10);
-  const max = Math.max(1, ...rows.map((p) => Math.abs(Number(p[metric]))));
-  return (
-    <section className="rp-box">
-      <div className="erp-tools">
-        <h2>Top 10 sản phẩm</h2>
-        <input
-          type="search"
-          aria-label="Lọc xếp hạng sản phẩm"
-          placeholder="Tên hoặc mã hàng"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        <select
-          aria-label="Xếp hạng theo"
-          value={metric}
-          onChange={(e) => choose(e.target.value === "qty" ? "qty" : "amount")}
-        >
-          <option value="qty">Số lượng bán</option>
-          <option value="amount">Doanh thu trước VAT</option>
-        </select>
-      </div>
-      {!rows.length && <p>Không có sản phẩm phù hợp.</p>}
-      {rows.map((p) => (
-        <div key={p.key} style={{ marginBlock: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-            <span>
-              {p.name} · {p.key}
-            </span>
-            <strong>{metric === "qty" ? num(p.qty) : money(p.amount)}</strong>
-          </div>
-          <div
-            aria-hidden
-            style={{
-              height: 7,
-              borderRadius: 8,
-              background: "var(--rp-0)",
-              width: (Math.max(0, Number(p[metric])) / max) * 100 + "%",
-            }}
-          />
-        </div>
-      ))}
-    </section>
-  );
-}
-
 type Annual = {
   years: number[];
   customers: { id: string; code: string; name: string; amounts: string[] }[];
@@ -468,13 +433,7 @@ function AnnualCustomers({ http }: { http: AdminHttpClient }) {
     ) ?? [];
   const rows = matches.filter((x) => !buyer || buyer === "id:" + x.id);
   const sums =
-    data?.years.map((_, i) =>
-      rows.reduce((s, x) => {
-        const v = x.amounts[i];
-        const [whole, frac = ""] = v.split(".");
-        return s + BigInt(whole + frac.padEnd(8, "0"));
-      }, 0n),
-    ) ?? [];
+    data?.years.map((_, i) => rows.reduce((s, x) => s + reportUnits(x.amounts[i]), 0n)) ?? [];
   const peak = sums.reduce((a, x) => (x > a ? x : a), 1n);
   return (
     <details open className="rp-box">
@@ -577,20 +536,10 @@ function AnnualCustomers({ http }: { http: AdminHttpClient }) {
                     style={{
                       background: "var(--rp-0)",
                       height: 12,
-                      borderRadius: 6,
                       width: Math.max(0, Number((sums[i] * 10000n) / peak) / 100) + "%",
                     }}
                   />
-                  <strong>
-                    {num(
-                      (sums[i] < 0n ? "-" : "") +
-                        (sums[i] < 0n ? -sums[i] : sums[i])
-                          .toString()
-                          .padStart(9, "0")
-                          .replace(/(\d{8})$/, ".$1"),
-                    )}{" "}
-                    ₫
-                  </strong>
+                  <strong>{money(reportDecimal(sums[i]))}</strong>
                 </div>
               ))}
               <Grid

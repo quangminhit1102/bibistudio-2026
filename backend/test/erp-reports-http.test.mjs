@@ -43,6 +43,13 @@ test("reports-only: current revisions, exact amounts, no repeated C, safe workbo
   const confirmed = await write("confirm", pin);
   const data = await user(path + query);
   assert.equal(data.voidCount, 0);
+  assert.deepEqual(data.overview, { year: 2026, revenue: "19", activeProducts: 1 });
+  assert.equal(data.customers[0].code, data.customerOptions[0].code);
+  const otherPeriod = await user(path + "?from=2025-01-01&to=2025-12-31");
+  assert.equal(otherPeriod.c, "0");
+  assert.deepEqual(otherPeriod.overview, data.overview);
+  const otherBuyer = await user(path + "?from=2026-02-01&to=2026-02-28&customerId=" + randomUUID());
+  assert.equal(otherBuyer.overview.revenue, "0");
   assert.equal((await user(path + query + "&customerId=" + data.customerOptions[0].id)).c, "19");
   assert.equal((await user(path + query + "&customerId=" + randomUUID())).orders.length, 0);
   await user(path + query + "&customerId=bad", { status: 400 });

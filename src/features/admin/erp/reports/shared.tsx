@@ -5,7 +5,7 @@ import { type AdminHttpClient } from "@/lib/admin-http";
 import { useAdmin } from "../../services/context";
 import { can } from "../../accounts/permissions";
 import { num } from "../sales/model";
-import { date, type Summary, type Order } from "./model";
+import { compareReportValues, date, type Summary, type Order } from "./model";
 import "../workspace.css";
 import "./reports.css";
 
@@ -54,16 +54,6 @@ export function Status({
   if (state.loading) return <p role="status">Đang xử lý trên máy chủ…</p>;
   return null;
 }
-function compareReportValues(a: string, b: string) {
-  if (!/^-?\d+(?:\.\d+)?$/.test(a) || !/^-?\d+(?:\.\d+)?$/.test(b))
-    return a.localeCompare(b, "vi", { numeric: true });
-  const [ai, af = ""] = a.split("."),
-    [bi, bf = ""] = b.split(".");
-  const scale = Math.max(af.length, bf.length);
-  const diff = BigInt(ai + af.padEnd(scale, "0")) - BigInt(bi + bf.padEnd(scale, "0"));
-  return diff < 0n ? -1 : diff > 0n ? 1 : 0;
-}
-
 export function Grid<T>({
   title,
   columns,
@@ -212,7 +202,7 @@ export function Orders({ orders, select }: { orders: Order[]; select: (o: Order)
 }
 export function OrderDetail({ order }: { order: Order }) {
   return (
-    <div className="erp-panel rp">
+    <div className="a-dialog-body erp-panel rp">
       <h3>
         {order.customer} · {date(order.day)}
       </h3>
@@ -221,7 +211,7 @@ export function OrderDetail({ order }: { order: Order }) {
         {num(order.d)} ₫ · Chênh {num(order.difference)} ₫
       </p>
       <Grid
-        title="Chi tiết D"
+        title="Sản phẩm trên phiếu"
         rows={order.lines}
         values={(l) => [l.key, l.name, l.qty, l.amount, l.sku ?? ""]}
         columns={["Khóa gốc", "Tên lưu trên phiếu", "Số lượng", "Thành tiền", "Nhóm kho"]}
