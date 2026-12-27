@@ -3,7 +3,9 @@ import { expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { Login } from "../../src/features/admin/accounts/pages/login";
 const login = vi.fn().mockRejectedValue(new Error("Thông tin đăng nhập không đúng."));
-vi.mock("../../src/features/admin/services/context", () => ({ useAdmin: () => ({ login }) }));
+vi.mock("../../src/features/admin/services/context", () => ({
+  useAdmin: () => ({ login, authNotice: "Vui lòng đăng nhập lại" }),
+}));
 it("submits credentials and preserves username after failure, allows password visibility", async () => {
   render(<Login />);
   fireEvent.change(screen.getByLabelText("Tên tài khoản"), { target: { value: "bibi.admin" } });
@@ -34,6 +36,7 @@ it("asks for a six digit OTP only when requested, clears failures and resets on 
   expect(screen.queryByLabelText("Mã Authenticator")).toBeNull();
   fireEvent.submit(form);
   const otp = await screen.findByLabelText("Mã Authenticator");
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(otp).toHaveAttribute("autocomplete", "one-time-code");
   fireEvent.change(otp, { target: { value: "012345" } });
   fireEvent.submit(form);

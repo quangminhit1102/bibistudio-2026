@@ -186,7 +186,7 @@ export function Login() {
                     />
                   </Field>
                 )}
-                {(error || authNotice) && (
+                {(error || (otp === null && authNotice)) && (
                   <p role="alert" className="a-error">
                     {error || authNotice}
                   </p>
