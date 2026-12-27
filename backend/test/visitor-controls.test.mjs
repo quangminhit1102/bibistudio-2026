@@ -230,7 +230,7 @@ test("delete preserves other sessions, recomputes counters and races collector w
   const { createVisitorControlsService } = await import("../dist/visitors/controls-service.js");
   const service = createVisitorControlsService(f.pool, f.clock);
   const grant = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
-  const actor = await f.auth.authenticate(grant.accessToken);
+  const expiredActor = await f.auth.authenticate(grant.accessToken);
   const catalogue = createCatalogue({
     version: 1,
     routes: [{ path: "/", label: "home" }],
@@ -252,6 +252,10 @@ test("delete preserves other sessions, recomputes counters and races collector w
   const [[s]] = await f.pool.query("SELECT id FROM visitor_sessions");
   f.clock.advance(31 * 60000);
   await collectVisitor(f.pool, batch, { ...ctx, now: f.clock.now(), cookie });
+  // The 31-minute visitor gap also expires the privileged session after 30 minutes idle.
+  await assert.rejects(service.deleteSession(v.id, s.id, expiredActor), { status: 401 });
+  const fresh = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
+  const actor = await f.auth.authenticate(fresh.accessToken);
   assert.equal((await service.deleteSession(v.id, s.id, actor)).visitorDeleted, false);
   const [[survivor]] = await f.pool.query("SELECT * FROM visitors");
   assert.equal(survivor.session_count, 1);
