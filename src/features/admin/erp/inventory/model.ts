@@ -75,7 +75,7 @@ export type Draft = {
 };
 export type Command = ReturnType<typeof payload>;
 export const actions = {
-  create: "Lưu nháp",
+  create: "Nhập kho",
   edit: "Lưu thay đổi",
   confirm: "Xác nhận nhập",
   void: "Hủy phiếu",
@@ -153,7 +153,7 @@ export function effects(d: Draft) {
       ? d.direction
       : d.action === "reverse"
         ? -d.direction
-        : d.action === "confirm"
+        : d.action === "confirm" || d.action === "create"
           ? 1
           : d.action === "void" && d.doc?.status === "confirmed"
             ? -1
@@ -173,13 +173,19 @@ export function payload(d: Draft, allowNegative: boolean) {
     reason: reason.trim(),
     ...(doc ? { id: doc.id, revision: doc.revision } : {}),
   };
-  if (action === "create" || action === "edit")
-    return { ...base, day, notes, lines: lines.map(({ itemId, qty }) => ({ itemId, qty })) };
   const expectedNegatives = allowNegative
     ? effects(d)
         .filter((r) => r.after < 0n && r.after !== r.before)
         .map((r) => ({ itemId: r.line.itemId, before: decimal(r.before), after: decimal(r.after) }))
     : [];
+  if (action === "create" || action === "edit")
+    return {
+      ...base,
+      day,
+      notes,
+      lines: lines.map(({ itemId, qty }) => ({ itemId, qty })),
+      ...(action === "create" ? { confirmNow: true, allowNegative, expectedNegatives } : {}),
+    };
   if (action === "adjust")
     return {
       ...base,
@@ -215,7 +221,11 @@ export function mayWrite(can: (action: string) => boolean, d: Draft) {
     adjust: "adjust",
     reverse: "void",
   }[d.action];
-  return can(grant) && (d.action !== "reverse" || can("adjust"));
+  return (
+    can(grant) &&
+    (d.action !== "create" || can("confirm")) &&
+    (d.action !== "reverse" || can("adjust"))
+  );
 }
 // Only the operation key survives a reload. A missing body permits lookup, never reconstruction.
 type Pending = {

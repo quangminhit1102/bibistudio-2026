@@ -121,7 +121,7 @@ export function Editor({
 }: {
   draft: Draft;
   change: (d: Draft) => void;
-  review: () => void;
+  review: (ready: Draft) => void;
 }) {
   const editing = d.action === "create" || d.action === "edit",
     adjust = d.action === "adjust";
@@ -138,7 +138,20 @@ export function Editor({
   function update(patch: Partial<Draft>) {
     change({ ...d, ...patch });
   }
-  const missingReason = !d.reason.trim();
+  const quick = adjust || d.action === "create";
+  const valid = d.lines.length > 0 && d.lines.every((l) => positive(l.qty));
+  const summary = quick && valid ? effects(d) : [];
+  const suggestion = !summary.length
+    ? ""
+    : adjust
+      ? (d.direction === 1 ? "Tăng" : "Giảm") +
+        " số lượng sản phẩm " +
+        quantity(summary[0].total) +
+        " " +
+        (summary[0].line.unit || "sản phẩm").toLocaleLowerCase("vi")
+      : "Nhập kho " + summary.length + " mã sản phẩm";
+  const reason = d.reason.trim() || suggestion;
+  const missingReason = !quick && !reason;
   const invalidDate = !d.day || d.day < "1000-01-02" || d.day > "9999-12-31";
   function check() {
     validate(true);
@@ -155,7 +168,7 @@ export function Editor({
       );
       return;
     }
-    review();
+    review({ ...d, reason });
   }
   return (
     <div className="stock-card" ref={area}>
@@ -223,14 +236,17 @@ export function Editor({
         />
       )}
       {checked && !d.lines.length && <p role="alert">Chọn ít nhất một SKU.</p>}
-      <h2>
-        {d.lines.length} dòng {editing && "· tối đa 1.000"}
-      </h2>
+      {!adjust && (
+        <h2>
+          {d.lines.length} dòng {editing && "· tối đa 1.000"}
+        </h2>
+      )}
       {d.lines.map((l, i) => (
         <div className="stock-row" key={i}>
           <div>
             <strong>
-              {i + 1}. {identity(l)}
+              {!adjust && i + 1 + ". "}
+              {identity(l)}
             </strong>
             <small>
               Tồn hiện tại: {num(l.onHand)} {l.unit}
@@ -286,21 +302,42 @@ export function Editor({
           )}
         </div>
       ))}
+      {summary.length > 0 && (
+        <div className="stock-impact">
+          {summary.map(({ line, before, after }) => (
+            <div key={line.itemId}>
+              <span>{adjust ? "Tồn sau điều chỉnh" : line.name}</span>
+              <strong>
+                {quantity(before)} → {quantity(after)} {line.unit}
+              </strong>
+            </div>
+          ))}
+        </div>
+      )}
       <label>
         Lý do
         <textarea
           maxLength={500}
           rows={2}
-          placeholder="Lý do bắt buộc, lưu cùng phiên bản"
-          value={d.reason}
+          placeholder={
+            quick ? "Tự điền theo loại và số lượng" : "Lý do bắt buộc, lưu cùng phiên bản"
+          }
+          value={d.reason || suggestion}
           aria-invalid={checked && missingReason}
           onChange={(e) => update({ reason: e.target.value })}
+          onFocus={(e) => {
+            if (quick && !d.reason) e.target.select();
+          }}
         />
       </label>
       {checked && missingReason && <span role="alert">Nhập lý do trước khi tiếp tục.</span>}
       <div className="erp-tools">
         <Button variant="primary" onClick={check}>
-          Xem lại
+          {quick
+            ? summary.some((r) => r.after < 0n && r.after !== r.before)
+              ? "Xem lại"
+              : actions[d.action]
+            : "Xem lại"}
         </Button>
       </div>
     </div>
@@ -319,10 +356,7 @@ export function Review({
   const [allow, set] = useState(false);
   const rows = effects(d);
   const negative = rows.some((r) => r.after < 0n && r.after !== r.before);
-  const posts =
-    d.action !== "create" &&
-    d.action !== "edit" &&
-    !(d.action === "void" && d.doc?.status === "draft");
+  const posts = d.action !== "edit" && !(d.action === "void" && d.doc?.status === "draft");
   return (
     <div className="stock-card">
       <h2>

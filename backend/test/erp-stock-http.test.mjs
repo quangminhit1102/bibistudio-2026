@@ -227,3 +227,20 @@ test("stock tables validate sort keys and paginate matching rows", async (t) => 
     await admin(route + "?sort=invalid", { status: 400 });
   }
 });
+
+test("immediate receipt checks both grants, posts one revision and void restores stock", async (t) => {
+  const { f, user, grant, line } = await setup(t);
+  await grant("view");
+  await grant("receive");
+  const body = cmd("create", { confirmNow: true, day, lines: [line] });
+  await user(receipts, { body, status: 403 });
+  await grant("confirm");
+  const pin = await user(receipts, { body });
+  assert.deepEqual(await user(receipts, { body }), pin);
+  assert.equal(pin.revision, 1);
+  assert.equal((await user(receipts + "/" + pin.id)).status, "confirmed");
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "10.5000");
+  await grant("void");
+  await user(receipts, { body: cmd("void", pin) });
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "10.0000");
+});

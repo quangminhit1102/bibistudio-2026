@@ -84,7 +84,7 @@ test("stock-only menu, decimal thresholds and read-only", async () => {
   expect(document.body).not.toHaveTextContent("private-sku");
 });
 test("keyboard receipt entry, validation and same-key recovery even after reauthentication with a fresh cache", async () => {
-  grants.push("stock.receive");
+  grants.push("stock.receive", "stock.confirm");
   const user = userEvent.setup(),
     attempts: { key: string; expectedNegatives?: unknown }[] = [];
   request.mockImplementation(async (path, opts) => {
@@ -111,14 +111,14 @@ test("keyboard receipt entry, validation and same-key recovery even after reauth
   await waitFor(() => expect(qty).toHaveFocus());
   await user.clear(qty);
   await user.type(qty, "0");
-  await user.click(await button("Xem lại"));
+  await user.click(await button("Nhập kho"));
   expect(qty).toHaveAttribute("aria-invalid", "true");
   await user.clear(qty);
   await user.type(qty, "0,5");
-  await user.type(screen.getByLabelText("Lý do"), "Nhập mới");
+  expect(screen.getByLabelText("Lý do")).toHaveValue("Nhập kho 1 mã sản phẩm");
   expect(guard).toHaveBeenLastCalledWith(true);
-  await user.click(await button("Xem lại"));
-  await user.click(await button("Lưu nháp"));
+  await user.click(await button("Nhập kho"));
+  expect(attempts[0]).toMatchObject({ confirmNow: true, reason: "Nhập kho 1 mã sản phẩm" });
   expect(Object.values(sessionStorage)).toEqual([attempts[0].key]);
   expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
   await user.click(await button("Tra cứu kết quả"));
@@ -164,12 +164,14 @@ test("filter survives drill-down; changing direction clears reason, conflict ref
   expect(screen.getByLabelText("Tìm sản phẩm")).toHaveValue("ST1");
   await user.click(await screen.findByRole("button", { name: /^Thao tác / }));
   await user.click(await screen.findByRole("menuitem", { name: "Điều chỉnh" }));
+  await user.type(screen.getByLabelText("Số lượng dòng 1"), "100");
+  expect(screen.getByLabelText("Lý do")).toHaveValue("Tăng số lượng sản phẩm 100 quyển");
+  await user.clear(screen.getByLabelText("Số lượng dòng 1"));
   await user.type(screen.getByLabelText("Lý do"), "Tăng");
   await user.selectOptions(screen.getByLabelText("Loại điều chỉnh"), "-1");
   expect(screen.getByLabelText("Lý do")).toHaveValue("");
   await user.type(screen.getByLabelText("Lý do"), "Kiểm kê");
   await user.type(screen.getByLabelText("Số lượng dòng 1"), "1");
-  await user.click(await button("Xem lại"));
   await user.click(await button("Ghi điều chỉnh"));
   expect(await screen.findByRole("alert")).toHaveTextContent("ST1 · Tồn 0,5 → -0,5");
   await user.click(await button("Xem lại"));
@@ -207,7 +209,7 @@ test("opening another action discards its predecessor's reason only on explicit 
 });
 test("same actor keeps unsent lines across gate remount but not another operator or revoked grant", async () => {
   session.userId = "drafter";
-  grants.push("stock.receive");
+  grants.push("stock.receive", "stock.confirm");
   const user = userEvent.setup();
   request.mockImplementation(async (path) => ({ rows: path.startsWith(root + "?") ? [sku] : [] }));
   mount();

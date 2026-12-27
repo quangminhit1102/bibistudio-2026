@@ -77,7 +77,7 @@ export function Search({
   kind?: "receipt" | "adjustment";
 }) {
   return (
-    <div className="erp-tools">
+    <div className="erp-tools stock-filters">
       <label>
         {kind ? "Tìm phiếu" : "Tìm sản phẩm"}
         <input
@@ -141,7 +141,9 @@ export function Search({
         </>
       )}
       {(filter.q || filter.status || filter.state || filter.from || filter.to) && (
-        <Button onClick={() => set({ q: "", offset: 0 })}>Xóa bộ lọc</Button>
+        <Button onClick={() => set({ q: "", offset: 0, columns: filter.columns })}>
+          Xóa bộ lọc
+        </Button>
       )}
     </div>
   );
@@ -264,15 +266,16 @@ export function Inventory({
 }) {
   const { can } = useInventory();
   return (
-    <div className="stock-card">
+    <div className="stock-card erp-compact-list">
       <Search filter={filter} set={set} />
-      <small>
+      <details>
+        <summary>Quy ước số dư</summary>
         {filter.from || filter.to
           ? "Tồn đầu + Nhập − Bán + Điều chỉnh = Tồn cuối kỳ (ngày ghi sổ, giờ Việt Nam). Số dư là tồn hiện tại."
           : "Nhập − Bán + Điều chỉnh = Tồn ERP."}{" "}
         Không tính mã chỉ báo cáo. Hết ≤ 0 · Sắp hết ≤ {num(String(thresholds[0]))} · Vừa ≤{" "}
         {num(String(thresholds[1]))} · Nhiều trên mức này.
-      </small>
+      </details>
       <Results<Sku>
         path={"/stock?" + params(filter)}
         offset={filter.offset}
@@ -368,25 +371,32 @@ export function Inventory({
                   size: 220,
                   enableHiding: false,
                   cell: ({ row: { original: s } }) => (
-                    <ActionMenu
-                      label={"Thao tác " + s.name}
-                      items={[
-                        {
-                          label: "Sổ kho",
-                          icon: <BookOpen size={16} />,
-                          onSelect: () => ledger(s),
-                        },
-                        ...(!readOnly && s.active && can("adjust")
-                          ? [
-                              {
-                                label: "Điều chỉnh",
-                                icon: <SlidersHorizontal size={16} />,
-                                onSelect: () => adjust(s),
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
+                    <div className="stock-actions">
+                      {!readOnly && s.active && can("adjust") && (
+                        <Button size="sm" variant="outline" onClick={() => adjust(s)}>
+                          Điều chỉnh
+                        </Button>
+                      )}
+                      <ActionMenu
+                        label={"Thao tác " + s.name}
+                        items={[
+                          {
+                            label: "Sổ kho",
+                            icon: <BookOpen size={16} />,
+                            onSelect: () => ledger(s),
+                          },
+                          ...(!readOnly && s.active && can("adjust")
+                            ? [
+                                {
+                                  label: "Điều chỉnh",
+                                  icon: <SlidersHorizontal size={16} />,
+                                  onSelect: () => adjust(s),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </div>
                   ),
                 },
               ]}

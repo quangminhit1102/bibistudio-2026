@@ -12,7 +12,7 @@
 }
 .sale-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  align-items: stretch;
 }
 .sale-card {
   background: var(--a-surface);
@@ -86,6 +86,11 @@
 }
 .sale-order b:last-child {
   text-align: right;
+}
+.sale-state,
+.sale-date {
+  display: inline-flex;
+  white-space: nowrap;
 }
 .sale-state {
   border-radius: 20px;
@@ -302,7 +307,7 @@
 @media (min-width: 1100px) {
   .sales fieldset.sale-editor:not([hidden]) {
     grid-template-columns: minmax(0, 1fr) minmax(290px, 30%);
-    align-items: start;
+    align-items: stretch;
   }
   .sale-editor > .sale-grid {
     grid-column: 1/-1;
@@ -310,12 +315,94 @@
   .sale-editor > .sale-card:last-child {
     position: sticky;
     top: 82px;
+    align-self: start;
   }
-  .sale-editor > .sale-card:last-child .erp-tools {
+}
+
+.sale-grid > .sale-card {
+  align-content: start;
+}
+.sale-grid .sale-picker {
+  flex: none;
+}
+.sale-grid > .sale-card > b {
+  font-size: 14px;
+  color: var(--a-muted);
+}
+.sales .sale-grid textarea {
+  min-height: 64px;
+}
+.sale-commands {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.sale-commands > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.sale-commands > div button {
+  font-size: 13px;
+  padding-inline: 6px;
+}
+.sales .sale-card .a-table :is(td, th) {
+  padding-inline: 10px;
+}
+.sales .sale-card .a-table td:last-child b {
+  white-space: nowrap;
+}
+
+.sale-tax,
+.sale-grid > .sale-card > b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 36px;
+}
+.sales .sale-tax label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sales .sale-tax input[type="number"] {
+  width: 76px;
+  margin: 0;
+  padding-block: 6px;
+}
+.sale-grid > .sale-card > label:last-child {
+  align-self: end;
+}
+.sales .sale-grid textarea {
+  resize: vertical;
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+  .sales .erp-tools.sale-filters {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .sale-editor > .sale-card:last-child button {
-    width: 100%;
+  .sale-filters > :nth-child(-n + 2) {
+    grid-column: span 2;
+  }
+  .sales .sale-filters :is(input, select) {
+    padding-inline: 7px;
+  }
+  .sales .sale-card .a-table :is(td, th) {
+    padding-inline: 5px;
+  }
+  .sales .sale-card .a-table :is(th button, td .a-btn) {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  .sales .sale-card .a-table th button {
+    padding: 0;
+  }
+  .sale-state {
+    padding-inline: 6px;
+  }
+  .sale-date {
+    font-size: 11px;
   }
 }

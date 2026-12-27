@@ -101,6 +101,9 @@
   box-shadow: inset 3px 0 currentColor;
 }
 .stock-band {
+  white-space: nowrap;
+  width: max-content;
+  flex-shrink: 0;
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -140,4 +143,62 @@
   width: min(840px, 96vw);
   max-height: 92dvh;
   overflow: auto;
+}
+
+.stock-actions,
+.stock-impact > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stock-actions {
+  white-space: nowrap;
+}
+.stock-impact {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--a-hover);
+  border-radius: 10px;
+}
+.stock-impact > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.stock-impact strong {
+  font-variant-numeric: tabular-nums;
+}
+.stock-panel summary {
+  cursor: pointer;
+  color: var(--a-muted);
+  font-size: 13px;
+}
+.stock-panel .stock-card .a-table td {
+  padding-inline: 10px;
+}
+
+@media (max-width: 1100px) {
+  .stock-panel .erp-tools.stock-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stock-panel .stock-filters :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+  .stock-panel .stock-filters input[type="date"] {
+    font-size: 13px;
+  }
+  .stock-panel .stock-card .a-table th {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 480px) {
+  .stock-panel .erp-tools.stock-filters > label:first-child {
+    grid-column: 1/-1;
+  }
+  .stock-panel .erp-tools.stock-filters > label:nth-child(2) {
+    grid-column: 1/-1;
+  }
 }

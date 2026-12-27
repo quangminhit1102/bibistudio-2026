@@ -82,6 +82,7 @@ export type Command = {
   id?: string;
   revision?: number;
   form?: ReturnType<typeof payload>;
+  confirmNow?: true;
   allowNegative?: boolean;
   negativeReview?: string;
   keepPrices?: boolean;

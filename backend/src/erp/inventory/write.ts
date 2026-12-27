@@ -50,7 +50,12 @@ const form = {
     .max(1000),
 };
 const receipt = z.discriminatedUnion("action", [
-  z.strictObject({ ...form, action: z.literal("create") }),
+  z.strictObject({
+    ...form,
+    ...posting,
+    action: z.literal("create"),
+    confirmNow: z.literal(true).optional(),
+  }),
   z.strictObject({ ...form, ...pin, action: z.literal("edit") }),
   z.strictObject({ ...posting, ...pin, action: z.enum(["confirm", "void"]) }),
 ]);
@@ -72,6 +77,12 @@ export async function save(
   isReceipt: boolean,
 ) {
   const cmd = isReceipt ? validate(receipt, raw) : validate(adjustment, raw);
+  if (
+    cmd.action === "create" &&
+    !cmd.confirmNow &&
+    (cmd.allowNegative || cmd.expectedNegatives.length)
+  )
+    throw new ApiError(400, "INVALID_INPUT", "Phiếu nháp không ghi kho.");
   if ("allowNegative" in cmd && cmd.allowNegative !== !!cmd.expectedNegatives.length)
     throw new ApiError(400, "INVALID_INPUT", "Cần xác nhận từng số dư âm.");
   const digest = filterDigest(["inventory/v1", actor.principal.id, cmd.key]);
@@ -102,7 +113,9 @@ export async function save(
     lines: [],
     status:
       "lines" in cmd
-        ? "draft"
+        ? cmd.action === "create" && cmd.confirmNow
+          ? "confirmed"
+          : "draft"
         : cmd.action === "confirm" || cmd.action === "adjust"
           ? "confirmed"
           : "void",
