@@ -234,7 +234,11 @@ export function createAdminHttp(options: Options = {}) {
     }
   }
   return {
-    async login(credentials: { username: string; password: string }): Promise<PrincipalDto> {
+    async login(credentials: {
+      username: string;
+      password: string;
+      otp?: string;
+    }): Promise<PrincipalDto> {
       clear();
       const ticket = epoch;
       const work = async () => {

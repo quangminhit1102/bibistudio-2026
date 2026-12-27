@@ -5,7 +5,7 @@ import { createAuthService } from "../dist/auth/service.js";
 
 test("parallel failures serialize, ordinary lock survives service restart and locked attempts", async (t) => {
   const fixture = await createAuthFixture(t);
-  const { auth, secrets, pool } = fixture;
+  const { auth, secrets, pool, clock } = fixture;
   const wrong = { username: "user01", password: "incorrect" };
   const correct = { username: "user01", password: secrets.userPassword };
   const fail = () => assert.rejects(auth.login(wrong), { code: "INVALID_CREDENTIALS" });
@@ -15,7 +15,7 @@ test("parallel failures serialize, ordinary lock survives service restart and lo
   const restarted = createAuthService(fixture);
   await assert.rejects(restarted.login(correct), {
     code: "LOGIN_LOCKED",
-    details: { adminUnlockRequired: true },
+    details: { retryAt: new Date(+clock.now() + 60000).toISOString() },
   });
   const read = () =>
     pool
@@ -28,6 +28,16 @@ test("parallel failures serialize, ordinary lock survives service restart and lo
   await fail();
   await assert.rejects(auth.login(correct), { code: "LOGIN_LOCKED" });
   assert.deepEqual(await read(), before);
+  clock.advance(60000);
+  await restarted.login(correct);
+  await pool.execute("UPDATE user_login_security SET admin_unlock_required=1 WHERE user_id=?", [
+    before[0].user_id,
+  ]);
+  clock.advance(86400000);
+  await assert.rejects(restarted.login(correct), {
+    code: "LOGIN_LOCKED",
+    details: { adminUnlockRequired: true },
+  });
 });
 
 test("master delays escalate at exact expiry, cap and reset after successful login", async (t) => {
@@ -68,7 +78,7 @@ test("overlapping correct and wrong attempts preserve one serialized outcome", a
   );
   if (correct.status === "rejected") {
     assert.equal(correct.reason.code, "LOGIN_LOCKED");
-    assert.deepEqual([state.failed_attempts, state.admin_unlock_required], [5, 1]);
+    assert.deepEqual([state.failed_attempts, state.admin_unlock_required], [5, 0]);
   } else {
     assert.deepEqual([state.failed_attempts, state.admin_unlock_required], [1, 0]);
   }

@@ -9,6 +9,7 @@ export function Login() {
   const { login, logout, http, authNotice } = useAdmin();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -96,8 +97,20 @@ export function Login() {
                   setBusy(true);
                   setError("");
                   try {
-                    await login({ username, password });
+                    await login(
+                      otp === null ? { username, password } : { username, password, otp },
+                    );
                   } catch (e) {
+                    if (
+                      e instanceof AdminHttpError &&
+                      (e.code === "MFA_REQUIRED" || e.code === "MFA_INVALID")
+                    ) {
+                      setVisible(false);
+                      setOtp("");
+                      if (e.code === "MFA_INVALID") setError(e.message);
+                      return;
+                    }
+                    setOtp(null);
                     if (e instanceof AdminHttpError && e.code === "PASSWORD_CHANGE_REQUIRED") {
                       setPassword("");
                       setRequiredChange(true);
@@ -124,7 +137,12 @@ export function Login() {
                     autoComplete="username"
                     required
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      setOtp(null);
+                      setError("");
+                    }}
                   />
                 </Field>
                 <Field label="Mật khẩu">
@@ -134,7 +152,12 @@ export function Login() {
                       autoComplete="current-password"
                       required
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setOtp(null);
+                        setError("");
+                      }}
                     />
                     <Button
                       type="button"
@@ -147,6 +170,22 @@ export function Login() {
                     </Button>
                   </span>
                 </Field>
+                {otp !== null && (
+                  <Field label="Mã Authenticator">
+                    <input
+                      autoFocus
+                      autoComplete="one-time-code"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      placeholder="Nhập 6 chữ số"
+                      required
+                      disabled={busy}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
+                    />
+                  </Field>
+                )}
                 {(error || authNotice) && (
                   <p role="alert" className="a-error">
                     {error || authNotice}

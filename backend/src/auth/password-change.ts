@@ -1,5 +1,6 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
-import type { Clock } from "../config";
+import { hasMfa, policyFor } from "./admin-mfa";
+import type { AuthConfig, Clock } from "../config";
 import { withTransaction } from "../db/transaction";
 import { lockRbacGate } from "../authorization/transaction";
 import { writeAudit } from "../audit/repository";
@@ -7,7 +8,7 @@ import { ApiError } from "../http/errors";
 import { assertPasswordPolicy, PASSWORD_POLICY_VERSION } from "./password-policy";
 import { verifyPassword, hashPassword } from "./password";
 import { hashRefresh, newRefreshToken } from "./tokens";
-import { sqlDate, type UserRow } from "./repository";
+import { resolvePrincipal, sqlDate, type UserRow } from "./repository";
 import { isLoginLocked, readLoginSecurity } from "./login-security";
 
 export const challengeLifetime = 10 * 60 * 1000;
@@ -67,7 +68,7 @@ export async function completePasswordChange(
   return { changed: true } as const;
 }
 
-export function passwordChanges(pool: Pool, clock: Clock) {
+export function passwordChanges(pool: Pool, clock: Clock, config: AuthConfig) {
   async function checked(connection: PoolConnection, token: string) {
     if (!/^[a-zA-Z0-9_-]{43}$/.test(token)) throw invalidChallenge();
     const hash = hashRefresh(token);
@@ -93,6 +94,18 @@ export function passwordChanges(pool: Pool, clock: Clock) {
       +sqlDate(challenge.expires_at) <= +clock.now() ||
       isLoginLocked(state, clock.now()) ||
       state.passwordPolicyVersion >= PASSWORD_POLICY_VERSION
+    )
+      throw invalidChallenge();
+    const policy = policyFor(config, await resolvePrincipal(connection, user));
+    if (
+      !(await hasMfa(
+        connection,
+        config,
+        user.id,
+        policy,
+        { kind: "challenge", value: hash },
+        clock.now(),
+      ))
     )
       throw invalidChallenge();
     return user;

@@ -29,6 +29,7 @@
     "jsonwebtoken": "9.0.3",
     "maxmind": "5.0.9",
     "mysql2": "3.24.6",
+    "otpauth": "9.4.1",
     "pngjs": "7.0.0",
     "read-excel-file": "9.3.20",
     "saxen": "11.2.0",

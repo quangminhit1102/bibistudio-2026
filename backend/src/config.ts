@@ -1,3 +1,4 @@
+import { readMfaConfig } from "./auth/admin-mfa";
 import { isAbsolute } from "node:path";
 export function readProfileConfig(env: NodeJS.ProcessEnv): { assetDirectory: string } | undefined {
   const root = env.PROFILE_ASSET_DIR;
@@ -10,6 +11,7 @@ export interface Clock {
   now(): Date;
 }
 export interface AuthConfig {
+  mfa?: ReturnType<typeof readMfaConfig>;
   jwtSecret: string;
   jwtIssuer: string;
   jwtAudience: string;
@@ -78,6 +80,7 @@ export function readAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig
   )
     throw invalid();
   return {
+    mfa: readMfaConfig(env),
     jwtSecret: env.AUTH_JWT_SECRET,
     jwtIssuer: env.AUTH_JWT_ISSUER || "bibistudio-api",
     jwtAudience: env.AUTH_JWT_AUDIENCE || "bibistudio-admin",
