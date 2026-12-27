@@ -1,0 +1,26 @@
+name: BiBi public release verification
+on:
+  push:
+    branches: [evidence/v4-public-check]
+permissions: {}
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read public release and verify access controls
+        run: |
+          set -eu
+          base=https://bibistudio.vn
+          for path in / /admin/erp/reports /api/seo/render?path=%2F /version.json /api/version /api/erp/availability /api/erp/prices /api/erp/customers; do
+            code=$(curl --max-time 15 -sS -o /dev/null -w '%{http_code}' "$base$path")
+            echo "$path $code" >> "$GITHUB_STEP_SUMMARY"
+            case "$path" in
+              /api/erp/*) test "$code" = 401 ;;
+              *) test "$code" = 200 ;;
+            esac
+          done
+          fe=$(curl -fsS --max-time 15 "$base/version.json" | jq -er .releaseId)
+          be=$(curl -fsS --max-time 15 "$base/api/version" | jq -er .releaseId)
+          test "$fe" = "$be"
+          echo "Release $fe" >> "$GITHUB_STEP_SUMMARY"
