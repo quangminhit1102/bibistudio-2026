@@ -1,0 +1,35 @@
+name: Diag SSH
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Network probe from GitHub runner
+        run: |
+          set +e
+          echo "== Runner identity =="
+          echo "runner name: $RUNNER_NAME"
+          echo "runner ipv4: $(curl -4 -s --max-time 10 https://api.ipify.org)"
+          echo "runner ipv6: $(curl -6 -s --max-time 10 https://api64.ipify.org)"
+          echo "== DNS =="
+          getent ahostsv4 h217103.tino.org | head -3
+          echo "== TCP connect tests (timeout 8s each) =="
+          for target in h217103.tino.org:22 h217103.tino.org:443 h217103.tino.org:2083 h217103.tino.org:80 103.130.217.103:22 103.130.217.103:443 bibistudio.vn:443; do
+            host="${target%:*}"
+            port="${target##*:}"
+            if timeout 8 bash -c "exec 3<>/dev/tcp/${host}/${port}" 2>/dev/null; then
+              echo "${target}: OPEN"
+            else
+              echo "${target}: TIMEOUT_OR_REFUSED"
+            fi
+          done
+          echo "== SSH handshake trace (no key, BatchMode) =="
+          timeout 25 ssh -vvv -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i /dev/null vhplasti@h217103.tino.org true 2>&1 | grep -E "Connecting to|Connection established|identity file|Remote protocol|kex|Server host key|Authentications|Permission denied|timed out|Connection refused|Connection closed" | head -30
+          echo "== done =="
