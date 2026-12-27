@@ -29,13 +29,13 @@ jobs:
           node-version: '24'
       - name: Verify candidate and isolate working tree
         run: |
-          echo 'dab3e1565b2ad6de7cd2b22a1d0e2eb5d71a7c89b4c967562d6ccd4c629c76a6  hybrid-v6.bundle' | sha256sum -c -
-          git bundle verify hybrid-v6.bundle
-          git fetch ./hybrid-v6.bundle refs/heads/codex/erp-delete-admin
-          test "$(git rev-parse FETCH_HEAD)" = c218b9929214eb23795474c14c7d8df547d350fb
-          test "$(git rev-parse 'FETCH_HEAD^{tree}')" = db5d00c85487713691b2a4cc8a45867c6c5dd731
+          echo 'a4b6f8060e74e9ad18a5c412ec181edd1b43b7ea6392dc77041d6d4db4336f12  hybrid-v7.bundle' | sha256sum -c -
+          git bundle verify hybrid-v7.bundle
+          git fetch ./hybrid-v7.bundle refs/heads/codex/erp-delete-admin
+          test "$(git rev-parse FETCH_HEAD)" = 48b486e0b952c4e851fbee53f5418b8b1c400031
+          test "$(git rev-parse 'FETCH_HEAD^{tree}')" = ba1654fe5e24bb1298bf878d08f4253e4f743452
           git worktree add --detach candidate FETCH_HEAD
-          cp hybrid-v6.mjs candidate/hybrid-review.mjs
+          cp hybrid-v7.mjs candidate/hybrid-review.mjs
           cd candidate
           mkdir qa
           git log -1 --format='%H %T' | tee qa/version.txt
@@ -59,13 +59,13 @@ jobs:
           node node_modules/playwright/cli.js install --with-deps chromium
           set -o pipefail
           status=0
-          node --test --test-concurrency=1 backend/test/erp-{deletion,items,customer-http,customer-contracts,sales-http}.test.mjs 2>&1 | tee qa/api.txt || status=1
+          node --test --test-concurrency=1 backend/test/erp-{deletion,items,customer-http,customer-contracts,sales-http,price-http,reports-http,sheet-import,stock-http}.test.mjs 2>&1 | tee qa/api.txt || status=1
           node hybrid-review.mjs || status=1
           exit "$status"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: desktop-c218b992-${{ matrix.db }}
+          name: desktop-48b486e0-${{ matrix.db }}
           path: |
             candidate/qa/
           retention-days: 5
