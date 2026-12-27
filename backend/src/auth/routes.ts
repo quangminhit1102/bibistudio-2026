@@ -41,6 +41,10 @@ export function authRoutes({
         .min(1)
         .max(64)
         .regex(/^[a-zA-Z0-9_.-]+$/),
+      otp: z
+        .string()
+        .regex(/^[0-9]{6}$/)
+        .optional(),
       password: z
         .string()
         .min(1)
@@ -91,8 +95,8 @@ export function authRoutes({
       }
     };
   router.post("/login", browser, throttle("login"), async (req, res) => {
-    const result = await auth.login(validate(credentials, req.body));
     res.setHeader("Cache-Control", "no-store");
+    const result = await auth.login(validate(credentials, req.body));
     if ("challengeToken" in result) {
       res.clearCookie(cookieName, cookieOptions);
       res.cookie(challengeCookie, result.challengeToken, {

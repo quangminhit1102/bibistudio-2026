@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AdminHttpError } from "@/lib/admin-http";
+import { AuthenticatorCode } from "../authenticator-code";
 import { PasswordForm } from "../password-form";
 import { useAdmin } from "../../services/context";
 import { Button, Card, Field } from "../../shared/ui/primitives";
@@ -9,6 +10,8 @@ export function Login() {
   const { login, logout, http, authNotice } = useAdmin();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState<string[] | null>(null);
+  const incomplete = otp !== null && otp.some((digit) => !digit);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -90,14 +93,28 @@ export function Login() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (busy || waiting) return;
+                  if (busy || waiting || incomplete) return;
                   checking.current?.abort();
                   setStatus("");
                   setBusy(true);
                   setError("");
                   try {
-                    await login({ username, password });
+                    await login(
+                      otp === null
+                        ? { username, password }
+                        : { username, password, otp: otp.join("") },
+                    );
                   } catch (e) {
+                    if (
+                      e instanceof AdminHttpError &&
+                      (e.code === "MFA_REQUIRED" || e.code === "MFA_INVALID")
+                    ) {
+                      setVisible(false);
+                      setOtp(Array<string>(6).fill(""));
+                      if (e.code === "MFA_INVALID") setError(e.message);
+                      return;
+                    }
+                    setOtp(null);
                     if (e instanceof AdminHttpError && e.code === "PASSWORD_CHANGE_REQUIRED") {
                       setPassword("");
                       setRequiredChange(true);
@@ -124,7 +141,12 @@ export function Login() {
                     autoComplete="username"
                     required
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      setOtp(null);
+                      setError("");
+                    }}
                   />
                 </Field>
                 <Field label="Mật khẩu">
@@ -134,7 +156,12 @@ export function Login() {
                       autoComplete="current-password"
                       required
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setOtp(null);
+                        setError("");
+                      }}
                     />
                     <Button
                       type="button"
@@ -147,7 +174,18 @@ export function Login() {
                     </Button>
                   </span>
                 </Field>
-                {(error || authNotice) && (
+                {otp !== null && (
+                  <AuthenticatorCode
+                    digits={otp}
+                    invalid={!!error}
+                    disabled={busy}
+                    onChange={(next) => {
+                      setOtp(next);
+                      setError("");
+                    }}
+                  />
+                )}
+                {(error || (otp === null && authNotice)) && (
                   <p role="alert" className="a-error">
                     {error || authNotice}
                   </p>
@@ -155,7 +193,12 @@ export function Login() {
                 {waiting && (
                   <p role="status">Có thể thử lại sau {Math.ceil((retryAt - now) / 1000)} giây.</p>
                 )}
-                <Button type="submit" variant="primary" loading={busy} disabled={waiting}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={busy}
+                  disabled={waiting || incomplete}
+                >
                   Đăng nhập <ArrowRight size={16} />
                 </Button>
               </form>

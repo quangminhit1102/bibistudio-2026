@@ -1,3 +1,4 @@
+import { checkSecondFactor, bindMfa, hasMfa, policyFor } from "./admin-mfa";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthConfig, Clock } from "../config";
@@ -17,10 +18,12 @@ import {
   writeLoginAttempts,
 } from "./login-security";
 
-import { issueChallenge, passwordChanges } from "./password-change";
+import { challengeLifetime, issueChallenge, passwordChanges } from "./password-change";
 import { PASSWORD_POLICY_VERSION } from "./password-policy";
 
 const day = 86400000;
+const restrictedIdle = 30 * 60 * 1000;
+const restrictedLifetime = 8 * 60 * 60 * 1000;
 export interface AuthPrincipal {
   principal: PrincipalDto;
   sid: string;
@@ -60,13 +63,13 @@ export function createAuthService({
     user: UserRow,
     sid: string,
     now: Date,
+    profile: PrincipalDto,
   ): Promise<AuthGrant> {
     const refreshToken = newRefreshToken();
     await connection.execute(
       "INSERT INTO refresh_tokens(token_hash,session_id,created_at) VALUES (?,?,?)",
       [hashRefresh(refreshToken), sid, now],
     );
-    const profile = await resolvePrincipal(connection, user);
     return {
       accessToken: signAccess({ sub: user.id, sid, authVersion: user.auth_version }, config, clock),
       expiresAt: new Date(Math.floor(+clock.now() / 1000) * 1000 + 900000).toISOString(),
@@ -79,7 +82,7 @@ export function createAuthService({
     user: UserRow | undefined,
     sid: string,
     version?: number,
-  ): Promise<SessionRow | undefined> {
+  ) {
     if (
       !user ||
       !user.active ||
@@ -102,11 +105,21 @@ export function createAuthService({
       +sqlDate(session.absolute_expires_at) <= +now
     )
       return undefined;
-    return session;
+    const profile = await resolvePrincipal(connection, user);
+    const policy = policyFor(config, profile);
+    if (!(await hasMfa(connection, config, user.id, policy, { kind: "session", value: sid }, now)))
+      return undefined;
+    return { session, profile, short: policy.short };
   }
-  async function touch(connection: PoolConnection, session: SessionRow): Promise<void> {
+  async function touch(
+    connection: PoolConnection,
+    session: SessionRow,
+    short: boolean,
+  ): Promise<void> {
     const now = new Date(Math.max(+clock.now(), +sqlDate(session.last_activity_at)));
-    const idle = new Date(Math.min(+now + 7 * day, +sqlDate(session.absolute_expires_at)));
+    const idle = new Date(
+      Math.min(+now + (short ? restrictedIdle : 7 * day), +sqlDate(session.absolute_expires_at)),
+    );
     await connection.execute(
       "UPDATE refresh_token_sessions SET last_activity_at=?,idle_expires_at=? WHERE id=?",
       [now, idle, session.id],
@@ -124,8 +137,8 @@ export function createAuthService({
     return rows[0] ? { sid: String(rows[0].id), userId: String(rows[0].user_id), hash } : undefined;
   }
   return {
-    ...passwordChanges(pool, clock),
-    async login(credentials: { username: string; password: string }) {
+    ...passwordChanges(pool, clock, config),
+    async login(credentials: { username: string; password: string; otp?: string }) {
       const username = credentials.username.trim().toLowerCase();
       const [rows] = await pool.execute<UserRow[]>("SELECT * FROM users WHERE username=?", [
         username,
@@ -156,11 +169,7 @@ export function createAuthService({
         const locked = isLoginLocked(security, now);
         if (!valid || locked) {
           if (!valid && !locked)
-            await writeLoginAttempts(
-              connection,
-              user.id,
-              nextLoginFailure(security, Boolean(user.is_master), now),
-            );
+            await writeLoginAttempts(connection, user.id, nextLoginFailure(security, now));
           await writeAudit(connection, {
             action: "auth.login_failure",
             metadata: { reason: "credentials" },
@@ -175,6 +184,21 @@ export function createAuthService({
               : { retryAt: security.lockedUntil!.toISOString() },
           );
         }
+        const profile = await resolvePrincipal(connection, user);
+        const policy = policyFor(config, profile);
+        const error = await checkSecondFactor(
+          connection,
+          config,
+          user.id,
+          policy,
+          credentials.otp,
+          now,
+        );
+        if (error) {
+          if (error.code === "MFA_INVALID")
+            await writeLoginAttempts(connection, user.id, nextLoginFailure(security, now));
+          return error;
+        }
         if (security.failedAttempts)
           await writeLoginAttempts(connection, user.id, {
             ...security,
@@ -183,9 +207,28 @@ export function createAuthService({
             lockedUntil: null,
             adminUnlockRequired: false,
           });
-        if (security.passwordPolicyVersion < PASSWORD_POLICY_VERSION)
-          return issueChallenge(connection, user, now);
+        if (security.passwordPolicyVersion < PASSWORD_POLICY_VERSION) {
+          const challenge = await issueChallenge(connection, user, now);
+          await bindMfa(
+            connection,
+            config,
+            user.id,
+            policy,
+            { kind: "challenge", value: hashRefresh(challenge.challengeToken) },
+            new Date(+now + challengeLifetime),
+          );
+          return challenge;
+        }
         const sid = randomUUID();
+        const absolute = new Date(+now + (policy.short ? restrictedLifetime : 30 * day));
+        await bindMfa(
+          connection,
+          config,
+          user.id,
+          policy,
+          { kind: "session", value: sid },
+          absolute,
+        );
         await connection.execute(
           "INSERT INTO refresh_token_sessions(id,user_id,auth_version,created_at,last_activity_at,idle_expires_at,absolute_expires_at) VALUES (?,?,?,?,?,?,?)",
           [
@@ -194,8 +237,8 @@ export function createAuthService({
             user.auth_version,
             now,
             now,
-            new Date(+now + 7 * day),
-            new Date(+now + 30 * day),
+            new Date(+now + (policy.short ? restrictedIdle : 7 * day)),
+            absolute,
           ],
         );
         await writeAudit(connection, {
@@ -204,7 +247,7 @@ export function createAuthService({
           targetType: "session",
           targetId: sid,
         });
-        return grant(connection, user, sid, now);
+        return grant(connection, user, sid, now, profile);
       });
       if (result instanceof ApiError) throw result;
       return result;
@@ -215,8 +258,9 @@ export function createAuthService({
       const result = await withTransaction(pool, async (connection) => {
         await lockRbacGate(connection, "exclusive", false);
         const user = await lockedUser(connection, located.userId);
-        const session = await checkSession(connection, user, located.sid);
-        if (!session || !user) return undefined;
+        const checked = await checkSession(connection, user, located.sid);
+        if (!checked || !user) return undefined;
+        const { session, profile, short } = checked;
         const [[token]] = await connection.execute<RowDataPacket[]>(
           "SELECT consumed_at FROM refresh_tokens WHERE token_hash=? AND session_id=? FOR UPDATE",
           [located.hash, located.sid],
@@ -239,8 +283,8 @@ export function createAuthService({
           clock.now(),
           located.hash,
         ]);
-        await touch(connection, session);
-        return grant(connection, user, session.id, clock.now());
+        await touch(connection, session, short);
+        return grant(connection, user, session.id, clock.now(), profile);
       });
       if (!result) throw unauthorized();
       return result;
@@ -249,11 +293,12 @@ export function createAuthService({
       const claims = verifyAccess(accessToken, config, clock);
       const result = await withTransaction(pool, async (connection) => {
         const user = await lockedUser(connection, claims.sub);
-        const session = await checkSession(connection, user, claims.sid, claims.authVersion);
-        if (!session || !user) return undefined;
-        await touch(connection, session);
+        const checked = await checkSession(connection, user, claims.sid, claims.authVersion);
+        if (!checked || !user) return undefined;
+        const { session, profile, short } = checked;
+        await touch(connection, session, short);
         return {
-          principal: await resolvePrincipal(connection, user),
+          principal: profile,
           sid: session.id,
           authVersion: user.auth_version,
         };

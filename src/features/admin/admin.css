@@ -1885,6 +1885,57 @@
 .a-login-form .a-field {
   gap: 8px;
 }
+.a-otp {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.a-otp legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.a-otp-digits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 1.5% repeat(3, minmax(0, 1fr));
+  gap: 2%;
+  margin: 10px 0 8px;
+}
+.a-otp-digits input:nth-child(4) {
+  grid-column: 5;
+}
+.admin-root .a-otp-digits input {
+  min-width: 0;
+  height: clamp(44px, 13vw, 56px);
+  padding: 0;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px #00000008;
+}
+.a-otp-digits input::placeholder {
+  color: var(--a-border);
+}
+.admin-root .a-otp-digits input:focus {
+  border-color: var(--a-accent);
+  outline: 2px solid var(--a-accent);
+  outline-offset: -2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-accent) 10%, transparent);
+}
+.admin-root .a-otp-digits input[aria-invalid="true"] {
+  border-color: var(--a-red);
+  outline-color: var(--a-red);
+}
+.a-otp small {
+  display: block;
+  color: var(--a-muted);
+  font-size: 12px;
+}
 .a-demo-disclosure {
   border-top: 1px solid var(--a-border);
   padding-top: 18px;

@@ -16,15 +16,10 @@ export function isLoginLocked(state: LoginSecurityState, now: Date): boolean {
   return state.adminUnlockRequired || (state.lockedUntil !== null && +state.lockedUntil > +now);
 }
 
-export function nextLoginFailure(
-  state: LoginSecurityState,
-  isMaster: boolean,
-  now: Date,
-): LoginSecurityState {
+export function nextLoginFailure(state: LoginSecurityState, now: Date): LoginSecurityState {
   if (isLoginLocked(state, now)) return state;
   const failedAttempts = Math.min(state.failedAttempts + 1, 0xffffffff);
   if (failedAttempts < 5) return { ...state, failedAttempts };
-  if (!isMaster) return { ...state, failedAttempts, adminUnlockRequired: true };
   const lockLevel = Math.min(state.lockLevel + 1, delays.length);
   const lockedUntil = new Date(+now + delays[lockLevel - 1] * 1000);
   return { ...state, failedAttempts, lockLevel, lockedUntil };

@@ -4,6 +4,7 @@ export type AuthSession = DemoSession;
 export interface AuthCredentials {
   username: string;
   password: string;
+  otp?: string;
 }
 export interface AuthService {
   readonly mode?: "http" | "fixture";
