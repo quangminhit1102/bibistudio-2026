@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Workbook } from "../Workbook";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Download, History, RefreshCw } from "lucide-react";
 import { useAdmin } from "../../services/context";
 import { canCode } from "../../accounts/permissions";
@@ -15,15 +16,11 @@ import "./pricing.css";
 
 export function Prices() {
   const { session, http } = useAdmin();
-  const cache = useQueryClient();
+
   const denied =
     !http ||
     session?.kind !== "http" ||
     !["pricing.view", "sales_items.view", "customers.view"].every((code) => canCode(session, code));
-  const noWrite = denied || !canCode(session, "pricing.update");
-  useEffect(() => {
-    if (noWrite) cache.removeQueries({ queryKey: ["bibi-admin", "price-draft"] });
-  }, [cache, noWrite]);
   if (denied) return <p role="alert">Bạn không có quyền xem bảng giá.</p>;
   return (
     <Workspace
@@ -41,7 +38,7 @@ const kinds = { individual: "Cá nhân", company: "Công ty", bookstore: "Nhà s
 const tabs = ["Dạng lưới (Sản phẩm × Khách)", "Theo khách hàng", "Theo sản phẩm"];
 function Workspace() {
   const { session, http } = useAdmin();
-  const cache = useQueryClient();
+
   const [filters, set] = useState({
     row: 0,
     column: 0,
@@ -57,7 +54,7 @@ function Workspace() {
   const [hidden, hide] = useState<string[]>([]);
   const [client, choose] = useState("");
   const [product, pick] = useState("");
-  const [browse, toggle] = useState(false);
+
   const [history, show] = useState<Edit | "all">();
   const canHistory = canCode(session, "pricing.history");
   const [exporting, busy] = useState(false);
@@ -84,9 +81,6 @@ function Workspace() {
     retry: false,
     gcTime: 0,
   });
-  useEffect(() => {
-    if (!allowRefresh(data.error)) cache.removeQueries({ queryKey: ["bibi-admin", "price-draft"] });
-  }, [cache, data.error]);
   const draft = usePriceDraft(
     !data.isPending && canCode(session, "pricing.update") && allowRefresh(data.error),
   );
@@ -153,18 +147,13 @@ function Workspace() {
     );
   }
   async function download() {
-    if (
-      draft.rows.length &&
-      !window.confirm("CSV toàn bảng sẽ bao gồm cả bản nháp chưa lưu. Tiếp tục?")
-    )
-      return;
     busy(true);
     fail("");
     try {
       await exportPrices(
         (params) =>
           http!.request<Result>("/api/erp/prices?" + params, { retryOnUnauthorized: false }),
-        draft.rows,
+        [],
       );
     } catch {
       fail("Không xuất được bảng giá. Kiểm tra quyền và tải lại dữ liệu.");
@@ -176,15 +165,12 @@ function Workspace() {
     <section className="erp-panel erp-prices price-page">
       <header className="erp-tools">
         <h1>Bảng giá theo khách hàng</h1>
-        <span>Đơn vị · VND (₫)</span>
+
+        {draft.enabled && !data.error && <Workbook prices={draft.batch} />}
         {canHistory && !data.error && (
           <>
-            <Button variant="outline" aria-pressed={browse} onClick={() => toggle(!browse)}>
-              <History size={16} />
-              Lịch sử từng ô
-            </Button>
             <Button variant="outline" onClick={() => show("all")}>
-              Lịch sử thay đổi
+              <History size={16} /> Lịch sử thay đổi
             </Button>
           </>
         )}
@@ -260,12 +246,6 @@ function Workspace() {
         <Button type="submit">Tìm kiếm</Button>
       </form>
       {error && <p role="alert">{error}</p>}
-      {browse && (
-        <p role="status">
-          Chọn một ô để xem lịch sử giá.{" "}
-          <Button onClick={() => toggle(false)}>Thoát lịch sử</Button>
-        </p>
-      )}
       {data.isPending ? (
         <Skeleton />
       ) : data.error ? (
@@ -353,7 +333,7 @@ function Workspace() {
               view === 1 ? c === activeClient : view === 2 || !hidden.includes(c.id),
             )}
             only={only && view === 1}
-            history={browse && canHistory ? show : undefined}
+
             sort={(key) =>
               set({ ...filters, row: 0, sort: key, desc: filters.sort === key && !filters.desc })
             }
@@ -364,14 +344,13 @@ function Workspace() {
           <p className="price-key">
             <span>Giá mặc định</span>
             <b>Giá riêng</b>
-            <span>Đã sửa, chưa lưu</span>
+            <span>Đơn vị · VND (₫)</span>
             <span>X · Không bán</span>
           </p>
           {draft.enabled && (
             <p>
-              Chọn ô rồi nhấn Enter, nhấp đúp hoặc gõ số. Tab / mũi tên để di chuyển · Delete / 0:
-              về mặc định · Ctrl+V: dán từ Excel · Ctrl+Z / Ctrl+Y: hoàn tác / làm lại. Tối đa 50 ô
-              mỗi lần lưu.
+              Nhấp ô để sửa · Enter hoặc rời ô để lưu · Esc để hủy · X để ngừng bán · 0 để dùng giá
+              mặc định · Dán tối đa 50 ô.{" "}
             </p>
           )}
           {history && canHistory && (

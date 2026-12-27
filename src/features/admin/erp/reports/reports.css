@@ -189,3 +189,57 @@
   height: 18px;
   accent-color: var(--a-accent);
 }
+.v4-insights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+.v4-insights .rp-box {
+  align-content: start;
+  gap: 12px;
+}
+.v4-ring,
+.v4-ring b {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  margin: auto;
+}
+.v4-ring {
+  width: 144px;
+  height: 144px;
+}
+.v4-ring b {
+  background: var(--a-surface);
+  width: 104px;
+  height: 104px;
+  font-size: 20px;
+}
+.v4-ring small {
+  font-size: 11px;
+  font-weight: 400;
+}
+.v4-key,
+.v4-buyer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.v4-key {
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+}
+.v4-key i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.v4-buyer i {
+  grid-column: 1/-1;
+  background: var(--rp-0);
+  height: 6px;
+  border-radius: 4px;
+}

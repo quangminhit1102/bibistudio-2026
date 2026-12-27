@@ -286,8 +286,8 @@ test("state, draft and reset price blockers disclose no order data", async (t) =
     [randomUUID(), f.ids.customer],
   );
   await f.pool.query("UPDATE sales_orders SET current_version_id=1,revision=1");
+  assert.deepEqual((await action("deactivate")).blockers, []);
   for (const result of [
-    await action("deactivate"),
     await f.post({ ...f.existing, action: "update", changes: { vat: false } }),
   ]) {
     assert.equal(result.blockers[0].code, "CUSTOMER_DRAFT");

@@ -56,6 +56,7 @@ export function PrintEditor({
   warnings: string[];
   onClose: () => void;
 }) {
+  const [modified, markModified] = useState(false);
   const [draft, updateDraft] = useState(() => structuredClone(initial));
   const [viewOnly, setViewOnly] = useState(
     () =>
@@ -65,6 +66,7 @@ export function PrintEditor({
   const [loaded, setLoaded] = useState("");
   function setDraft(value: SetStateAction<PrintDraft>) {
     setLoaded("");
+    markModified(true);
     updateDraft(value);
   }
   const [printError, setPrintError] = useState("");
@@ -76,7 +78,7 @@ export function PrintEditor({
     lines = useRef<HTMLDivElement>(null);
   const result = useMemo(() => {
     try {
-      if (order)
+      if (order && !modified)
         return {
           totals: { total: Number(order.total) },
           html: printDocument(draft, order),
@@ -90,7 +92,7 @@ export function PrintEditor({
         error: error instanceof Error ? error.message : "Kiểm tra thông tin bản in.",
       };
     }
-  }, [draft, order]);
+  }, [draft, order, modified]);
   useEffect(() => {
     const area = preview.current;
     if (!area || typeof ResizeObserver === "undefined") return;
@@ -161,6 +163,22 @@ export function PrintEditor({
         </div>
         <div className="a-actions">
           <Button onClick={onClose}>Quay lại phiếu</Button>
+          {order && (
+            <>
+              <Button
+                disabled={!result.html}
+                onClick={async () => {
+                  try {
+                    (await import("../word")).word(result.html);
+                  } catch {
+                    setPrintError("Không xuất được Word.");
+                  }
+                }}
+              >
+                Xuất Word
+              </Button>
+            </>
+          )}
           {!locked && (
             <>
               <Button onClick={() => setViewOnly((v) => !v)}>
@@ -168,7 +186,8 @@ export function PrintEditor({
               </Button>
               <Button
                 onClick={() => {
-                  setDraft(structuredClone(initial));
+                  updateDraft(structuredClone(initial));
+                  markModified(false);
                   setPrintError("");
                 }}
               >

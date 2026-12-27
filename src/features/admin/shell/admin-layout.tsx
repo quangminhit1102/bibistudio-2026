@@ -186,7 +186,11 @@ export function AdminLayout() {
   const menuKey = session && `bibi-admin:last-menu:v1:${session.kind ?? "demo"}:${session.userId}`;
   const entry = ["/admin", "/admin/", "/admin/login", "/admin/login/"].includes(pathname);
   const landing =
-    entry && menuKey ? (lastMenu(menuKey, [...menus.website, ...menus.business]) ?? home) : home;
+    entry && menuKey
+      ? (lastMenu(menuKey, [...menus.website, ...menus.business]) ??
+        menus.business.flatMap((g) => g.items).find((i) => i.path === "/admin/erp/reports")?.path ??
+        home)
+      : home;
   const waiting = checking || (session?.kind !== "http" && role.isPending);
   const menuPath = active?.path;
   useEffect(() => {

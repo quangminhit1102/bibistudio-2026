@@ -1,3 +1,4 @@
+import { Insights } from "./Insights";
 import { useEffect, useState } from "react";
 import { useAdmin } from "../../services/context";
 import { can } from "../../accounts/permissions";
@@ -159,7 +160,7 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
           <RefreshCw size={15} /> Xem báo cáo
         </Button>
       </form>
-      <AnnualCustomers http={http} />
+      {r && <AnnualCustomers http={http} />}
       <Status state={state} retry={load} />
       <Status state={download} />
       {download.data && <p role="status">{download.data}</p>}
@@ -266,7 +267,7 @@ function Charts({ r }: { r: Report }) {
   );
 }
 function Results({ r }: { r: Report }) {
-  const [tab, select] = useState("Khách hàng"),
+  const [tab, select] = useState("Phiếu bán"),
     [detail, show] = useState<Order>(),
     [measure, metric] = useState("Doanh thu");
   const issues = r.orders.filter((o) => o.difference !== "0");
@@ -296,6 +297,7 @@ function Results({ r }: { r: Report }) {
         <section className="rp-box">Chưa có phiếu phù hợp. Hãy chọn kỳ khác.</section>
       ) : (
         <>
+          <Insights r={r} />
           <Charts r={r} />
           <Ranking r={r} />
           <section className="rp-box">
@@ -453,7 +455,13 @@ function AnnualCustomers({ http }: { http: AdminHttpClient }) {
     [q, search] = useState(""),
     [buyer, select] = useState("");
   const state = usePrivate<Annual>();
-  const data = state.data;
+  const { run } = state;
+  useEffect(() => {
+    void run((signal) =>
+      http.request("/api/erp/reports/years?first=" + (year - 2) + "&last=" + year, { signal }),
+    );
+  }, [http, run, year]);
+  const data = state.data?.years ? state.data : undefined;
   const matches =
     data?.customers.filter((x) =>
       (x.code + " " + x.name).toLocaleLowerCase("vi").includes(q.trim().toLocaleLowerCase("vi")),
@@ -469,7 +477,7 @@ function AnnualCustomers({ http }: { http: AdminHttpClient }) {
     ) ?? [];
   const peak = sums.reduce((a, x) => (x > a ? x : a), 1n);
   return (
-    <details className="rp-box">
+    <details open className="rp-box">
       <summary style={{ cursor: "pointer", fontWeight: 600 }}>
         So sánh doanh thu khách hàng nhiều năm
       </summary>

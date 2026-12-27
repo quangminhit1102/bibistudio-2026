@@ -20,7 +20,7 @@ type Props = {
   cells: Cell[];
   view: number;
   only: boolean;
-  history?: (cell: Edit) => void;
+
   kinds: Record<Customer["kind"], string>;
   sort: (key: string) => void;
   order: string;
@@ -33,7 +33,7 @@ export function Grid({
   cells,
   view,
   only,
-  history,
+
   kinds,
   sort,
   order,
@@ -49,7 +49,7 @@ export function Grid({
     customer,
     cell: customer ? prices.get(item.id + ":" + customer.id) : undefined,
   });
-  const value = (cell: Edit) => draft.find(cell)?.price ?? cell.cell?.price;
+  const value = (cell: Edit) => cell.cell?.price;
   const rows = product
     ? items.length
       ? [[edit(items[0])], ...customers.map((c) => [edit(items[0], c)])]
@@ -116,7 +116,7 @@ export function Grid({
   function price(cell: Edit, r: number, c: number) {
     const key = id(cell);
     const { item, customer } = cell;
-    const pending = draft.find(cell);
+
     const raw = value(cell);
     const custom = customer && raw && raw !== "0";
     const label = money(custom ? raw : (value(edit(item)) ?? item.defaultPrice));
@@ -124,34 +124,32 @@ export function Grid({
     const content = (
       <>
         {label}
-        <small>
-          {description}
-          {pending ? " · Có nháp" : ""}
-        </small>
+        <small>{description}</small>
       </>
     );
-    const name = [
-      history ? "Xem lịch sử " + sku(item) : sku(item),
-      customerLabel(customer),
-      description,
-      label,
-      pending ? "Có nháp" : "",
-    ].join(" · ");
-    const disabled = !history && (draft.locked || (draft.rows.length >= 50 && !pending));
-    const open = () => (history ? history(cell) : draft.select(cell));
+    const name = [sku(item), customerLabel(customer), description, label].join(" · ");
+    const disabled = draft.locked;
+    const open = () => type({ id: key, value: customer ? (raw ?? "") : item.defaultPrice });
     return (
       <td
         key={key}
         className={
           (!customer ? "erp-base" : custom ? "erp-custom" : "erp-fallback") +
-          (pending ? " price-dirty" : "") +
           (raw === "X" ? " price-manual" : "")
         }
       >
-        {history || draft.enabled ? (
-          typing?.id === key && !history ? (
+        {draft.enabled ? (
+          typing?.id === key ? (
             <input
               autoFocus
+              onFocus={(e) => e.currentTarget.select()}
+              onPaste={(e) => {
+                const v = e.clipboardData.getData("text/plain");
+                if (/[\t\n]/.test(v)) {
+                  e.preventDefault();
+                  if (paste(r, c, v)) type(undefined);
+                }
+              }}
               aria-label={"Sửa " + name}
               value={typing.value}
               onChange={(e) => type({ id: key, value: e.target.value })}
@@ -161,6 +159,7 @@ export function Grid({
               }}
               onKeyDown={(e) => {
                 if (["Enter", "Escape", "Tab", "ArrowUp", "ArrowDown"].includes(e.key)) {
+                  if (e.key === "Escape") fail("");
                   if (e.key !== "Escape" && !paste(r, c, typing.value)) {
                     e.preventDefault();
                     return;
@@ -182,20 +181,14 @@ export function Grid({
                 else buttons.current.delete(key);
               }}
               disabled={disabled}
-              onClick={(e) => {
-                if (history || !e.detail || window.matchMedia?.("(pointer: coarse)")?.matches)
-                  open();
-                else e.currentTarget.focus();
-              }}
-              onDoubleClick={open}
+              onClick={open}
               onPaste={(e) => {
-                if (history) return;
                 e.preventDefault();
                 paste(r, c, e.clipboardData.getData("text/plain"));
               }}
               onKeyDown={(e) => {
                 move(e, r, c);
-                if (history || e.metaKey || e.ctrlKey || e.altKey) return;
+                if (e.metaKey || e.ctrlKey || e.altKey) return;
                 if (e.key === "Delete" || e.key === "Backspace" || e.key.toLowerCase() === "x") {
                   e.preventDefault();
                   paste(r, c, e.key.toLowerCase() === "x" ? "X" : "");
@@ -227,22 +220,7 @@ export function Grid({
   return (
     <>
       {error && <p role="alert">{error}</p>}
-      <div
-        className="erp-scroll"
-        role="region"
-        tabIndex={0}
-        aria-label="Bảng giá"
-        onKeyDown={(e) => {
-          if (
-            (e.ctrlKey || e.metaKey) &&
-            !(e.target instanceof HTMLInputElement) &&
-            ["z", "y"].includes(e.key.toLowerCase())
-          ) {
-            e.preventDefault();
-            draft.travel(e.shiftKey || e.key.toLowerCase() === "y");
-          }
-        }}
-      >
+      <div className="erp-scroll" role="region" tabIndex={0} aria-label="Bảng giá">
         <table className={product ? "price-list" : "price-grid"}>
           <thead>
             <tr>

@@ -204,11 +204,7 @@ test("list loads detail on demand and sends only the confirmed intent once", asy
   await screen.findByText("Nhà sách thử");
   expect(request.mock.calls.some(([p]) => p === detail)).toBe(false);
   await open("Ngừng hoạt động");
-  expect(
-    screen.getByText(
-      "Ngừng hoạt động 001? Không thể chọn khách này cho phiếu mới. Giá và phiếu cũ được giữ lại.",
-    ),
-  ).toBeVisible();
+  expect(screen.getByText("Ngừng hoạt động Nhà sách thử?")).toBeVisible();
   const confirm = await review();
   fireEvent.dblClick(confirm);
   fireEvent.click(confirm);
@@ -251,7 +247,7 @@ test("permission absence hides menu even if server allowedActions includes it", 
   expect(screen.queryByRole("button", { name: /Thao tác/ })).toBeNull();
   expect(request.mock.calls.some(([p]) => p === preview)).toBe(false);
 });
-test("draft blocker appears in menu and confirmation without private fields", async () => {
+test("draft blocker appears only in confirmation without private fields", async () => {
   const { controls, writes } = setup("active");
   controls.blockers = [
     {
@@ -260,7 +256,7 @@ test("draft blocker appears in menu and confirmation without private fields", as
       number: privateDraftNumber,
     } as (typeof controls.blockers)[number],
   ];
-  await open("Ngừng hoạt động — " + draft);
+  await open("Ngừng hoạt động");
   expect(await screen.findByText(draft)).toBeVisible();
   expect(screen.queryByText(new RegExp(privateDraftNumber))).toBeNull();
   expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
@@ -272,7 +268,7 @@ test("Excel dependencies explain why deletion is blocked; absent activation perm
   const message = "Khách có dữ liệu liên quan. Giữ ở trạng thái ngừng.";
   controls.blockers = [{ code: "CUSTOMER_DEPENDENCIES", message }];
   await menu();
-  expect(await screen.findByRole("menuitem", { name: "Xóa — " + message })).toBeVisible();
+  expect(await screen.findByRole("menuitem", { name: "Xóa" })).toBeVisible();
   expect(screen.queryByRole("menuitem", { name: "Mở lại" })).toBeNull();
 });
 test("recover uncertain activation only by manually replaying the identical command", async () => {
@@ -307,7 +303,7 @@ test.each([
   expect(screen.queryByRole("button", { name: "Xác nhận" })).toBeNull();
   expect(writes()).toHaveLength(1);
   fireEvent.click(button("Quay lại"));
-  await open("Ngừng hoạt động — " + draft);
+  await open("Ngừng hoạt động");
   expect(writes()).toHaveLength(1);
 });
 test.each([true, false])(

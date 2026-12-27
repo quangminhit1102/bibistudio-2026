@@ -59,7 +59,10 @@ const report = {
 };
 test("reports load from server, retry and drill down by raw key without local data", async () => {
   const user = userEvent.setup();
-  request.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(report);
+  request
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce(report)
+    .mockResolvedValue({ years: [2026], customers: [] });
   render(<Reports />);
   expect(await screen.findByRole("alert")).toHaveTextContent("kết nối");
   await user.click(screen.getByRole("button", { name: "Thử lại" }));
@@ -136,7 +139,9 @@ test("strict effects restart safely; empty year and changed period don't retain 
   await user.clear(year);
   await user.type(year, "2024");
   await user.click(screen.getByRole("button", { name: "Xem báo cáo" }));
-  expect(request.mock.lastCall?.[0]).toBe("/api/erp/reports?from=2024-01-01&to=2024-12-31");
+  expect(request.mock.calls.map((c) => c[0])).toContain(
+    "/api/erp/reports?from=2024-01-01&to=2024-12-31",
+  );
 });
 
 test("verified historical receipt stays separate from live values", async () => {
@@ -269,7 +274,11 @@ test("stock comparison labels missing sides and ambiguous keys without fabricati
 test("Excel requires reports.export and genuine native-looking Excel keys remain intact", async () => {
   const user = userEvent.setup();
   const key = "native:11111111-2222-3333-4444-555555555555";
-  request.mockResolvedValue({ ...report, products: [{ ...report.products[0], key }] });
+  request.mockImplementation(async (url) =>
+    url.includes("/years?")
+      ? { years: [2026], customers: [] }
+      : { ...report, products: [{ ...report.products[0], key }] },
+  );
   const first = render(<Reports />);
   await user.click(await screen.findByRole("button", { name: "Sản phẩm" }));
   expect(screen.queryByRole("button", { name: "Xuất Excel" })).toBeNull();
@@ -290,6 +299,7 @@ test("Website report columns sort exact totals and support page sizes", async ()
     ],
   });
   render(<Reports />);
+  await user.click(await screen.findByRole("button", { name: "Khách hàng", pressed: false }));
   await user.click(await screen.findByRole("button", { name: "Tổng C" }));
   expect(screen.getAllByRole("row")[1]).toHaveTextContent("B");
   await user.selectOptions(screen.getByLabelText("Số dòng mỗi trang"), "10");
@@ -306,8 +316,6 @@ test("annual report keeps namesakes separate and supports code filtering", async
     ],
   });
   render(<Reports />);
-  await u.click(await screen.findByText(/So sánh doanh thu khách hàng/));
-  await u.click(screen.getByRole("button", { name: "So sánh" }));
   await u.type(await screen.findByLabelText("Tìm khách nhiều năm"), "KH02");
   expect(screen.queryByText("Same · KH01")).toBeNull();
   expect(screen.getAllByText("Same · KH02").length).toBeGreaterThan(0);

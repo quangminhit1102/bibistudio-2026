@@ -347,7 +347,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
           <Button onClick={() => go()}>{ledger ? "Về sổ kho" : "Về danh sách"}</Button>
         ) : ledger ? (
           <Button onClick={() => showLedger(undefined)}>Về tồn kho</Button>
-        ) : !pending && receipts && can("receive") ? (
+        ) : !pending && can("receive") ? (
           <Button
             variant="primary"
             onClick={() =>
@@ -361,7 +361,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               })
             }
           >
-            <Plus size={16} aria-hidden /> Lập phiếu nhập
+            <Plus size={16} aria-hidden /> {receipts ? "Lập phiếu nhập" : "Nhập kho từ Excel"}
           </Button>
         ) : null}
       </div>
