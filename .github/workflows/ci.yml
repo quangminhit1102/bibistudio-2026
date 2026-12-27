@@ -35,7 +35,7 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = 5adcaa560443cefefc4587454f81a8a711062ea6
           test "$(git rev-parse 'FETCH_HEAD^{tree}')" = 1f1b4d8d4c7b98f705ca484847df57c98ab06852
           git worktree add --detach candidate FETCH_HEAD
-          cp hybrid-extra.mjs candidate/hybrid-review.mjs
+          cp hybrid-batch.mjs candidate/hybrid-review.mjs
           cd candidate
           mkdir qa
           git log -1 --format='%H %T' | tee qa/version.txt
