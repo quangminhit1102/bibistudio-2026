@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        db: [mariadb]
+        db: [mariadb, mysql]
     env:
       NODE_ENV: test
       BIBI_TEST_DB_HOST: 127.0.0.1
@@ -29,13 +29,13 @@ jobs:
           node-version: '24'
       - name: Verify candidate and isolate working tree
         run: |
-          echo 'd9f27dd20689aa721c3e3e37870d4ab42db7d453960924dc8d4bc92a4f739296  hybrid-5adcaa56.bundle' | sha256sum -c -
-          git bundle verify hybrid-5adcaa56.bundle
-          git fetch ./hybrid-5adcaa56.bundle refs/heads/codex/erp-delete-admin
-          test "$(git rev-parse FETCH_HEAD)" = 5adcaa560443cefefc4587454f81a8a711062ea6
-          test "$(git rev-parse 'FETCH_HEAD^{tree}')" = 1f1b4d8d4c7b98f705ca484847df57c98ab06852
+          echo 'f03ee47a8d39ad7b5792c36561d9c9725a985ffcba43cfbd6fdf1853fe6a3654  hybrid-v5.bundle' | sha256sum -c -
+          git bundle verify hybrid-v5.bundle
+          git fetch ./hybrid-v5.bundle refs/heads/codex/erp-delete-admin
+          test "$(git rev-parse FETCH_HEAD)" = bd32a239f6c1bb69f8455f1c144fb8d497a09066
+          test "$(git rev-parse 'FETCH_HEAD^{tree}')" = ba82cd1d63b086f1c29c5e3d0e74ea7d7f6b574d
           git worktree add --detach candidate FETCH_HEAD
-          cp hybrid-batch.mjs candidate/hybrid-review.mjs
+          cp hybrid-v5.mjs candidate/hybrid-review.mjs
           cd candidate
           mkdir qa
           git log -1 --format='%H %T' | tee qa/version.txt
@@ -57,15 +57,15 @@ jobs:
         working-directory: candidate
         run: |
           node node_modules/playwright/cli.js install --with-deps chromium
-          node --test hybrid-review.mjs
+          set -o pipefail
+          status=0
+          node --test --test-concurrency=1 backend/test/erp-{deletion,items,customer-http,customer-contracts}.test.mjs 2>&1 | tee qa/api.txt || status=1
+          node hybrid-review.mjs || status=1
+          exit "$status"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: desktop-5adcaa56-${{ matrix.db }}
+          name: desktop-bd32a239-${{ matrix.db }}
           path: |
-            candidate/qa/*.png
-            candidate/qa/*.html
-            candidate/qa/*.csv
-            candidate/qa/version.txt
-            candidate/qa/BiBi.docx
+            candidate/qa/
           retention-days: 5
