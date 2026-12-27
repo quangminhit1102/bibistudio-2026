@@ -133,7 +133,7 @@ export async function checkLifecycle(
   }
   const vatChanged =
     action === "update" && intent.changes.vat !== undefined && intent.changes.vat !== profile.vat;
-  if ((action === "deactivate" || action === "delete" || vatChanged) && (await hasDraft(c, id)))
+  if ((action === "delete" || vatChanged) && (await hasDraft(c, id)))
     blockers.push("CUSTOMER_DRAFT");
   return { state, blockers };
 }
