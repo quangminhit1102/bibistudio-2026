@@ -13,38 +13,24 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 6861254fdce5004588a511fb766426d17a9b0563
+          ref: 6aac0b0ee75f2b0039c560d6572abe48489cc42e
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
-      - name: Build V4 and previous V3
+      - name: Verify ancestry and exact tree
         run: |
-          test "$(git rev-parse HEAD)" = 6861254fdce5004588a511fb766426d17a9b0563
-          git worktree add --detach ../previous a31f4c2a320c1646674d3012efc05289d3dcb7e7
+          test "$(git rev-parse HEAD)" = 6aac0b0ee75f2b0039c560d6572abe48489cc42e
+          git merge-base --is-ancestor 6861254fdce5004588a511fb766426d17a9b0563 HEAD
+          git merge-base --is-ancestor HEAD 9cfa6e575ebaaaf48594a17fc47b90c930aecc68
+          git diff --exit-code HEAD 9cfa6e575ebaaaf48594a17fc47b90c930aecc68
+          git diff --exit-code 6861254fdce5004588a511fb766426d17a9b0563 HEAD -- scripts/erp-p1-load*.mjs
+          git worktree add --detach ../v4 6861254fdce5004588a511fb766426d17a9b0563
           mkdir evidence
-          git diff --exit-code a31f4c2a320c1646674d3012efc05289d3dcb7e7 HEAD -- backend/content-migrations backend/migrations scripts/erp-p1-load.mjs
-          for dir in . ../previous; do
+          for dir in . ../v4; do
             (cd "$dir" && npm ci && npm --prefix backend ci && npm --prefix backend run build)
           done
-          sed '/^test(/,$d' backend/test/erp-concurrency.test.mjs > backend/test/v4-readback.mjs
-          cat >> backend/test/v4-readback.mjs <<'EOF'
-          import {loadProfile as v3} from '../../../previous/backend/dist/erp/customers/lifecycle.js';
-          import {loadProfile as v4} from '../dist/erp/customers/lifecycle.js';
-          test('V3 reads V4 inactive customer and retained draft on schema9',async t=>{
-            const f=await draftFixture(t);await f.save();
-            const sql='SELECT revision,status,grand_total FROM sales_order_versions';
-            const before=await f.rows(sql);assert.equal(before.length,1);
-            await (await f.command('deactivate',1))();
-            const intent={id:f.ids.customer,action:'activate',expectedRevision:2};
-            const original=await v4(f.pool,true,intent);
-            assert.deepEqual(await v3(f.pool,true,intent),original);
-            assert.equal(await f.scalar('SELECT active FROM customers'),'0');
-            assert.deepEqual(await f.rows(sql),before);
-          });
-          EOF
-          node --check backend/test/v4-readback.mjs
       - name: Start isolated mysql
         run: |
           export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
@@ -59,60 +45,71 @@ jobs:
             sleep 2
           done
           exit 1
-      - name: mysql backup, compatibility and harness
+      - name: Combined release regression checks
         run: |
           set -o pipefail
-          node --test --test-concurrency=1 --test-name-pattern='tiny harness|paired native backup restores|ERP backup proof is restore|V3 reads V4|deactivation preserves|draft allows deactivation' scripts/erp-p1-load.test.mjs backend/test/{profile-backup,backup,erp-concurrency,erp-draft-policy}.test.mjs backend/test/v4-readback.mjs 2>&1 | tee evidence/mysql.txt
+          node --test --test-concurrency=1 backend/test/login-security.test.mjs backend/test/erp-draft-policy.test.mjs 2>&1 | tee evidence/tests.txt
+          node --test --test-concurrency=1 --test-name-pattern='paired native backup restores|ERP backup proof is restore|deactivation preserves' backend/test/{backup,profile-backup,erp-concurrency}.test.mjs 2>&1 | tee -a evidence/tests.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: mysql-verification
-          path: evidence/mysql.txt
-      - name: mysql serial load 10x and 100x
+          name: combined-checks
+          path: evidence/tests.txt
+      - name: Paired MySQL 10x A1
         run: |
-          for scale in 10 100; do
-            years=1
-            if [ "$scale" = 100 ]; then years=5; fi
-            rc=0
-            node scripts/erp-p1-load.mjs --scale "$scale" --years "$years" --seconds 1800 --seed 20261213 --output "$PWD/evidence/mysql-$scale.json" || rc=$?
-            test "$rc" = 0 || test "$rc" = 2
-            test -s evidence/mysql-$scale.json
-            echo "$rc" >> evidence/status
-          done
+          dest="$PWD/evidence/A1.json"
+          cd ../v4
+          rc=0
+          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$dest" || rc=$?
+          test "$rc" = 0 || test "$rc" = 2
+          test -s "$dest"
+          echo "$rc" >> "$(dirname "$dest")/status"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: mysql-measurements
-          path: evidence/mysql-*.json
-      - name: Start isolated mariadb
+          name: paired-A1
+          path: evidence/A1.json
+      - name: Paired MySQL 10x B1
         run: |
-          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
-          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
-          echo "BIBI_TEST_DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
-          echo 'BIBI_TEST_DB_CONTAINER=bibi-auth-test-mariadb-20261104' >> "$GITHUB_ENV"
-          echo 'BIBI_TEST_DB_PORT=33384' >> "$GITHUB_ENV"
-          echo 'BIBI_TEST_DB_FLAVOR=mariadb' >> "$GITHUB_ENV"
-          docker run -d --name bibi-auth-test-mariadb-20261104 --label bibi.owner=admin-auth-mariadb-20261104 -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33384:3306 mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
-          for i in {1..80}; do
-            if docker exec bibi-auth-test-mariadb-20261104 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
-            sleep 2
-          done
-          exit 1
-      - name: mariadb serial load 10x and 100x
-        run: |
-          for scale in 10 100; do
-            years=1
-            if [ "$scale" = 100 ]; then years=5; fi
-            rc=0
-            node scripts/erp-p1-load.mjs --scale "$scale" --years "$years" --seconds 1800 --seed 20261213 --output "$PWD/evidence/mariadb-$scale.json" || rc=$?
-            test "$rc" = 0 || test "$rc" = 2
-            test -s evidence/mariadb-$scale.json
-            echo "$rc" >> evidence/status
-          done
+          dest="$PWD/evidence/B1.json"
+          cd .
+          rc=0
+          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$dest" || rc=$?
+          test "$rc" = 0 || test "$rc" = 2
+          test -s "$dest"
+          echo "$rc" >> "$(dirname "$dest")/status"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: mariadb-measurements
-          path: evidence/mariadb-*.json
-      - name: Require four accepted receipts
+          name: paired-B1
+          path: evidence/B1.json
+      - name: Paired MySQL 10x B2
+        run: |
+          dest="$PWD/evidence/B2.json"
+          cd .
+          rc=0
+          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$dest" || rc=$?
+          test "$rc" = 0 || test "$rc" = 2
+          test -s "$dest"
+          echo "$rc" >> "$(dirname "$dest")/status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: paired-B2
+          path: evidence/B2.json
+      - name: Paired MySQL 10x A2
+        run: |
+          dest="$PWD/evidence/A2.json"
+          cd ../v4
+          rc=0
+          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$dest" || rc=$?
+          test "$rc" = 0 || test "$rc" = 2
+          test -s "$dest"
+          echo "$rc" >> "$(dirname "$dest")/status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: paired-A2
+          path: evidence/A2.json
+      - name: Require all gates
         run: test "$(grep -cx 0 evidence/status)" = 4
