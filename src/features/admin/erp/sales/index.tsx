@@ -531,7 +531,7 @@ function SalesWorkspace() {
             price: l.price,
           })),
         }}
-        locked={!paper.preview && s.status !== "draft"}
+
         order={{
           subtotal: s.subtotal,
           vatAmount: s.vatAmount,
