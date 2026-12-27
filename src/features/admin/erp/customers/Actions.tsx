@@ -39,7 +39,7 @@ const labels = {
 
 function questions(code: string) {
   return {
-    deactivate: `Ngừng hoạt động ${code}? Không thể chọn khách này cho phiếu mới. Giá và phiếu cũ được giữ lại.`,
+    deactivate: `Ngừng hoạt động ${code}?`,
     activate: `Mở lại ${code}? Giá riêng cũ sẽ có hiệu lực trở lại.`,
     delete: `Xóa ${code} khỏi danh sách sử dụng? Có thể khôi phục.`,
     restore: `Khôi phục ${code}? Khách vẫn ngừng hoạt động cho đến khi mở lại.`,
@@ -169,7 +169,7 @@ export function CustomerActions({
                   delete: <Trash2 size={16} />,
                   restore: <Undo2 size={16} />,
                 }[option.action],
-                label: labels[option.action] + (option.blocked ? " — " + option.blocked : ""),
+                label: labels[option.action],
                 onSelect: () => select({ option, trigger, sourceVersion }),
                 danger: option.action === "delete" && !option.blocked,
               })),
@@ -329,8 +329,12 @@ export function CustomerConfirmation({
   return (
     <ConfirmDialog
       open
-      title={questions(customer.code)[action]}
-      description={customer.name + " · " + customer.code + " → " + states[targets[action]][0]}
+      title={questions(action === "deactivate" ? customer.name : customer.code)[action]}
+      description={
+        action === "deactivate"
+          ? "Giữ phiếu cũ và nháp. Mở lại khách để lập hoặc xác nhận phiếu."
+          : customer.name + " · " + customer.code + " → " + states[targets[action]][0]
+      }
       initialFocus={back}
       returnFocus={trigger}
       onCancel={cancel}
