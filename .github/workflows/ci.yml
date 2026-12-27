@@ -1,289 +1,79 @@
-name: CI
+name: Hybrid desktop QA
 on:
-  pull_request:
   push:
-    branches: [main, "codex/**"]
+    branches: [codex/erp-delete-qa-5adcaa56]
 permissions:
   contents: read
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-# Each job runs one stage of scripts/check.mjs; `npm run check` runs all of them locally.
-# Production deploys the artifact uploaded by `build` only when every job here succeeded.
 jobs:
-  static:
+  isolated:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-            ops/package-lock.json
-      - run: npm ci
-      - run: node scripts/check.mjs static
-  admin:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-            ops/package-lock.json
-      - run: npm ci
-      - run: node scripts/check.mjs admin
-  blank-site: # the core must build and pass the admin tests with a site that is not the default one
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-            ops/package-lock.json
-      - run: npm ci
-      - run: node scripts/check.mjs blank-site
-  erp-review-mysql:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/erp-review-ui'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NODE_ENV: test
-      BIBI_TEST_DB_FLAVOR: mysql
-      BIBI_TEST_DB_PORT: "33385"
-      BIBI_TEST_DB_HOST: 127.0.0.1
-      BIBI_TEST_DB_CONTAINER: bibi-erp-review-mysql8413
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: "24"
-      - run: npm ci && npm --prefix backend ci && npm --prefix backend run build
-      - name: Start and verify isolated MySQL fixture
-        run: |
-          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
-          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
-          echo "BIBI_TEST_DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
-          docker run --detach --name "$BIBI_TEST_DB_CONTAINER" --label bibi.owner=erp-p1-task3-review \
-            -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33385:3306 mysql:8.4.13
-          node --input-type=module -e 'import {inspectIsolatedTarget,isolatedTarget} from "./scripts/erp-p1-run-target.mjs"; await inspectIsolatedTarget(isolatedTarget())'
-          for i in {1..90}; do
-            if docker exec "$BIBI_TEST_DB_CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
-            sleep 2
-          done
-          exit 1
-      - name: ERP API, permissions, ledger, reports and import
-        run: node --test --test-concurrency=1 backend/test/erp-{customer-http,permissions,items,price-http,sales-http,stock-http,reports-http,sheet-import}.test.mjs
-      - if: always()
-        run: docker rm -f "$BIBI_TEST_DB_CONTAINER"
-  backend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    services:
-      mysql:
-        image: mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
-        env:
-          MYSQL_ROOT_PASSWORD: ci-test-only
-          MYSQL_ROOT_HOST: "%"
-        ports:
-          - "127.0.0.1:33384:3306"
-        options: >-
-          --health-cmd="mysqladmin ping -h127.0.0.1 -pci-test-only --silent"
-          --health-interval=5s --health-timeout=3s --health-retries=30
-    env:
-      BIBI_TEST_DB_HOST: 127.0.0.1
-      BIBI_TEST_DB_PORT: "33384"
-      BIBI_TEST_DB_PASSWORD: ci-test-only
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-          fetch-depth: 0 # Compile the pinned pre-profile backend for rollback verification.
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-            ops/package-lock.json
-      - run: npm ci
-      - run: docker pull php:8.4-cli@sha256:d63e8b80cd4c6cfd01cfa7c910522e299cdc7ca1a2b6d6563db48df3c17e6c55
-      - run: node scripts/check.mjs backend
-        env:
-          BIBI_TEST_DB_CONTAINER: ${{ job.services.mysql.id }} # native backup tests exec into the service
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        suite: [auth, visitor-analytics, admin-usability, profile, visitor-relay, seo]
-    services:
-      mysql:
-        image: mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
-        env:
-          MYSQL_ROOT_PASSWORD: ci-test-only
-          MYSQL_ROOT_HOST: "%"
-        ports:
-          - "127.0.0.1:33384:3306"
-        options: >-
-          --health-cmd="mysqladmin ping -h127.0.0.1 -pci-test-only --silent"
-          --health-interval=5s --health-timeout=3s --health-retries=30
+        db: [mysql, mariadb]
     env:
+      NODE_ENV: test
       BIBI_TEST_DB_HOST: 127.0.0.1
-      BIBI_TEST_DB_PORT: "33384"
-      BIBI_TEST_DB_PASSWORD: ci-test-only
+      BIBI_TEST_DB_PORT: '33385'
+      BIBI_TEST_DB_FLAVOR: ${{ matrix.db }}
+      BIBI_TEST_DB_CONTAINER: bibi-hybrid-qa
+      AUTO_DEPLOY: 'false'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-          fetch-depth: 0 # visitor-analytics compiles a pinned earlier backend from Git history.
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-            ops/package-lock.json
-      - run: npm ci
-      - run: node node_modules/playwright/cli.js install --with-deps chromium
-      - if: matrix.suite == 'visitor-relay' # the only suite that starts the PHP relay
-        run: docker pull php:8.4-cli@sha256:d63e8b80cd4c6cfd01cfa7c910522e299cdc7ca1a2b6d6563db48df3c17e6c55
-      - run: node scripts/check.mjs e2e ${{ matrix.suite }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: failure()
-        with:
-          name: browser-evidence-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_id }}
-          path: .superpowers/e2e/*/*.png
-          include-hidden-files: true
-          if-no-files-found: ignore
-          retention-days: 3
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      mysql:
-        image: mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
-        env:
-          MYSQL_ROOT_PASSWORD: ci-test-only
-          MYSQL_ROOT_HOST: "%"
-        ports:
-          - "127.0.0.1:33384:3306"
-        options: >-
-          --health-cmd="mysqladmin ping -h127.0.0.1 -pci-test-only --silent"
-          --health-interval=5s --health-timeout=3s --health-retries=30
-    env:
-      BIBI_TEST_DB_HOST: 127.0.0.1
-      BIBI_TEST_DB_PORT: "33384"
-      BIBI_TEST_DB_PASSWORD: ci-test-only
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-            ops/package-lock.json
-      - run: npm ci
-      - run: node node_modules/playwright/cli.js install --with-deps chromium
-      - run: docker pull php:8.4-cli@sha256:d63e8b80cd4c6cfd01cfa7c910522e299cdc7ca1a2b6d6563db48df3c17e6c55
-      - name: Build selected content profile
-        env:
-          RELEASE_PROFILE: ${{ vars.BIBI_CONTENT_PROFILE || 'r0' }}
-          AUTO_DEPLOY: ${{ vars.AUTO_DEPLOY }}
+          node-version: '24'
+      - name: Verify candidate and isolate working tree
         run: |
-          case "$RELEASE_PROFILE" in
-            r0) npm run build ;;
-            erp9)
-              if [ "$AUTO_DEPLOY" != "false" ]; then
-                echo "::error::Set AUTO_DEPLOY=false before building ERP9 for manual promotion"
-                exit 1
-              fi
-              npm run build -- --content-profile erp9
-              ;;
-            *) echo "::error::Unknown content profile"; exit 1 ;;
-          esac
-      - run: node scripts/visitor-context-bundle-check.mjs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: failure()
+          echo 'd9f27dd20689aa721c3e3e37870d4ab42db7d453960924dc8d4bc92a4f739296  hybrid-5adcaa56.bundle' | sha256sum -c -
+          git bundle verify hybrid-5adcaa56.bundle
+          git fetch ./hybrid-5adcaa56.bundle refs/heads/codex/erp-delete-admin
+          test "$(git rev-parse FETCH_HEAD)" = 5adcaa560443cefefc4587454f81a8a711062ea6
+          test "$(git rev-parse 'FETCH_HEAD^{tree}')" = 1f1b4d8d4c7b98f705ca484847df57c98ab06852
+          git worktree add --detach candidate FETCH_HEAD
+          cp hybrid-review.mjs candidate/
+          cd candidate
+          mkdir qa
+          git log -1 --format='%H %T' | tee qa/version.txt
+          npm ci && npm --prefix backend ci && npm --prefix backend run build
+      - name: Isolated DB
+        run: |
+          image=mysql:8.4.13
+          if [ "$BIBI_TEST_DB_FLAVOR" = mariadb ]; then image=mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae; fi
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          echo "BIBI_TEST_DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name bibi-hybrid-qa -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33385:3306 "$image"
+          for i in {1..90}; do
+            if docker exec bibi-hybrid-qa sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: API and recovery
+        id: api
+        continue-on-error: true
+        working-directory: candidate
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 backend/test/erp-{deletion,customer-http,permissions,items,price-http,sales-http,stock-http,reports-http,sheet-import}.test.mjs | tee qa/api.log
+      - name: Desktop 1440x900
+        working-directory: candidate
+        run: |
+          node node_modules/playwright/cli.js install --with-deps chromium
+          node --test hybrid-review.mjs
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: browser-evidence-bundle-${{ github.sha }}-${{ github.run_id }}
-          path: .superpowers/e2e/*/*.png
-          include-hidden-files: true
-          if-no-files-found: ignore
-          retention-days: 3
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        with:
-          name: release-${{ github.sha }}-${{ github.run_id }}
+          name: desktop-5adcaa56-${{ matrix.db }}
           path: |
-            .releases/*.tgz
-            .releases/*.tgz.sha256
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 30
-          compression-level: 0
-  canary:
-    if: github.event_name == 'pull_request' && vars.CANARY_ORIGIN != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      CANARY_ORIGIN: ${{ vars.CANARY_ORIGIN }}
-      SITE_DIR: .site-canary.local
-      CANARY_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-            ops/package-lock.json
-      - run: npm ci
-      - run: node scripts/canary-release.mjs profile
-      - run: GITHUB_SHA="$CANARY_SOURCE_SHA" npm run build
-      - run: node scripts/canary-release.mjs assert
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: canary-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}
-          path: |
-            .releases/${{ github.event.pull_request.head.sha }}-${{ github.run_id }}.tgz
-            .releases/${{ github.event.pull_request.head.sha }}-${{ github.run_id }}.tgz.sha256
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
-          compression-level: 0
+            candidate/qa/*.png
+            candidate/qa/*.html
+            candidate/qa/*.csv
+            candidate/qa/version.txt
+          retention-days: 5
+      - if: steps.api.outcome == 'failure'
+        run: exit 1
