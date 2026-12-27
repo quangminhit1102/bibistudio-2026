@@ -1,3 +1,4 @@
+import { Workbook } from "../Workbook";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../shared/ui/primitives";
 import { num, day, positive } from "../sales/model";
@@ -199,6 +200,19 @@ export function Editor({
             </label>
           )}
         </div>
+      )}
+      {editing && (
+        <Workbook
+          stock={(rows) => {
+            if (
+              rows.length + d.lines.length > 1000 ||
+              rows.some((r) => d.lines.some((l) => l.itemId === r.itemId))
+            )
+              return false;
+            update({ lines: [...d.lines, ...rows] });
+            return true;
+          }}
+        />
       )}
       {editing && d.lines.length < 1000 && (
         <Picker
