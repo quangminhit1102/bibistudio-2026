@@ -1347,6 +1347,10 @@
   box-shadow: 0 6px 24px #0001;
 }
 .a-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
   font-size: 12px;
   padding: 8px 10px;
   border-radius: 5px;
