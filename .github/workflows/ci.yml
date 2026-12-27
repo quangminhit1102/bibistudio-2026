@@ -1,69 +1,127 @@
-name: Hybrid desktop QA
+name: CI
 on:
   push:
-    branches: [codex/erp-delete-qa-5adcaa56]
+    branches: [codex/v4-check-6861254]
 permissions:
   contents: read
 jobs:
-  isolated:
+  rehearsal:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        db: [mariadb, mysql]
+    timeout-minutes: 230
     env:
-      NODE_ENV: test
       BIBI_TEST_DB_HOST: 127.0.0.1
-      BIBI_TEST_DB_PORT: '33385'
-      BIBI_TEST_DB_FLAVOR: ${{ matrix.db }}
-      BIBI_TEST_DB_CONTAINER: bibi-hybrid-qa
-      AUTO_DEPLOY: 'false'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          persist-credentials: false
+          ref: 6861254fdce5004588a511fb766426d17a9b0563
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
-      - name: Verify candidate and isolate working tree
+      - name: Build V4 and previous V3
         run: |
-          echo 'a4b6f8060e74e9ad18a5c412ec181edd1b43b7ea6392dc77041d6d4db4336f12  hybrid-v7.bundle' | sha256sum -c -
-          git bundle verify hybrid-v7.bundle
-          git fetch ./hybrid-v7.bundle refs/heads/codex/erp-delete-admin
-          test "$(git rev-parse FETCH_HEAD)" = 48b486e0b952c4e851fbee53f5418b8b1c400031
-          test "$(git rev-parse 'FETCH_HEAD^{tree}')" = ba1654fe5e24bb1298bf878d08f4253e4f743452
-          git worktree add --detach candidate FETCH_HEAD
-          echo '2e2cc38f1b13b92c747ecbbecfb00526642c9d56800863da1b38d7bbf49f444e  hybrid-scope.mjs' | sha256sum -c -
-          cp hybrid-scope.mjs candidate/backend/test/hybrid-scope.mjs
-          cd candidate
-          mkdir qa
-          git log -1 --format='%H %T' | tee qa/version.txt
-          npm ci && npm --prefix backend ci && npm --prefix backend run build
-      - name: Isolated DB
+          test "$(git rev-parse HEAD)" = 6861254fdce5004588a511fb766426d17a9b0563
+          git worktree add --detach ../previous a31f4c2a320c1646674d3012efc05289d3dcb7e7
+          mkdir ../evidence
+          git diff --exit-code a31f4c2a320c1646674d3012efc05289d3dcb7e7 HEAD -- backend/content-migrations backend/migrations scripts/erp-p1-load.mjs
+          for dir in . ../previous; do
+            (cd "$dir" && npm ci && npm --prefix backend ci && npm --prefix backend run build)
+          done
+          sed '/^test(/,$d' backend/test/erp-concurrency.test.mjs > backend/test/v4-readback.mjs
+          cat >> backend/test/v4-readback.mjs <<'EOF'
+          import {loadProfile as v3} from '../../../previous/backend/dist/erp/customers/lifecycle.js';
+          import {loadProfile as v4} from '../dist/erp/customers/lifecycle.js';
+          test('V3 reads V4 inactive customer and retained draft on schema9',async t=>{
+            const f=await draftFixture(t);await f.save();
+            const sql='SELECT revision,status,grand_total FROM sales_order_versions';
+            const before=await f.rows(sql);assert.equal(before.length,1);
+            await (await f.command('deactivate',1))();
+            const intent={id:f.ids.customer,action:'activate',expectedRevision:2};
+            const original=await v4(f.pool,true,intent);
+            assert.deepEqual(await v3(f.pool,true,intent),original);
+            assert.equal(await f.scalar('SELECT active FROM customers'),'0');
+            assert.deepEqual(await f.rows(sql),before);
+          });
+          EOF
+          node --check backend/test/v4-readback.mjs
+      - name: Start isolated mariadb
         run: |
-          image=mysql:8.4.13
-          if [ "$BIBI_TEST_DB_FLAVOR" = mariadb ]; then image=mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae; fi
-          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
           echo "::add-mask::$MYSQL_ROOT_PASSWORD"
           echo "BIBI_TEST_DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
-          docker run -d --name bibi-hybrid-qa -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33385:3306 "$image"
-          for i in {1..90}; do
-            if docker exec bibi-hybrid-qa sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
+          echo 'BIBI_TEST_DB_CONTAINER=bibi-auth-test-mariadb-20261104' >> "$GITHUB_ENV"
+          echo 'BIBI_TEST_DB_PORT=33384' >> "$GITHUB_ENV"
+          echo 'BIBI_TEST_DB_FLAVOR=mariadb' >> "$GITHUB_ENV"
+          docker run -d --name bibi-auth-test-mariadb-20261104 --label bibi.owner=admin-auth-mariadb-20261104 -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33384:3306 mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
+          for i in {1..80}; do
+            if docker exec bibi-auth-test-mariadb-20261104 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
             sleep 2
           done
           exit 1
-      - name: Verify linked recovery and SKU contracts
-        working-directory: candidate
+      - name: mariadb backup, compatibility and harness
         run: |
           set -o pipefail
-          node --check backend/test/hybrid-scope.mjs
-          node --test backend/test/hybrid-scope.mjs 2>&1 | tee qa/scope.txt
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          node --test --test-concurrency=1 --test-name-pattern='tiny harness|paired native backup restores|ERP backup proof is restore|V3 reads V4|deactivation preserves|draft allows deactivation' scripts/erp-p1-load.test.mjs backend/test/{profile-backup,backup,erp-concurrency,erp-draft-policy}.test.mjs backend/test/v4-readback.mjs 2>&1 | tee ../evidence/mariadb.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
-          name: scope-48b486e0-${{ matrix.db }}
-          path: |
-            candidate/qa/
-          retention-days: 5
+          name: mariadb-verification
+          path: ../evidence/mariadb.txt
+      - name: mariadb serial load 10x and 100x
+        run: |
+          for scale in 10 100; do
+            years=1
+            if [ "$scale" = 100 ]; then years=5; fi
+            rc=0
+            node scripts/erp-p1-load.mjs --scale "$scale" --years "$years" --seconds 1800 --seed 20261213 --output "$PWD/../evidence/mariadb-$scale.json" || rc=$?
+            test "$rc" = 0 || test "$rc" = 2
+            test -s ../evidence/mariadb-$scale.json
+            echo "$rc" >> ../evidence/status
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mariadb-measurements
+          path: ../evidence/mariadb-*.json
+      - name: Start isolated mysql
+        run: |
+          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          echo "BIBI_TEST_DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
+          echo 'BIBI_TEST_DB_CONTAINER=bibi-erp-review-mysql8413' >> "$GITHUB_ENV"
+          echo 'BIBI_TEST_DB_PORT=33385' >> "$GITHUB_ENV"
+          echo 'BIBI_TEST_DB_FLAVOR=mysql' >> "$GITHUB_ENV"
+          docker run -d --name bibi-erp-review-mysql8413 --label bibi.owner=erp-p1-task3-review -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33385:3306 mysql:8.4.13
+          for i in {1..80}; do
+            if docker exec bibi-erp-review-mysql8413 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: mysql backup, compatibility and harness
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 --test-name-pattern='tiny harness|paired native backup restores|ERP backup proof is restore|V3 reads V4|deactivation preserves|draft allows deactivation' scripts/erp-p1-load.test.mjs backend/test/{profile-backup,backup,erp-concurrency,erp-draft-policy}.test.mjs backend/test/v4-readback.mjs 2>&1 | tee ../evidence/mysql.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mysql-verification
+          path: ../evidence/mysql.txt
+      - name: mysql serial load 10x and 100x
+        run: |
+          for scale in 10 100; do
+            years=1
+            if [ "$scale" = 100 ]; then years=5; fi
+            rc=0
+            node scripts/erp-p1-load.mjs --scale "$scale" --years "$years" --seconds 1800 --seed 20261213 --output "$PWD/../evidence/mysql-$scale.json" || rc=$?
+            test "$rc" = 0 || test "$rc" = 2
+            test -s ../evidence/mysql-$scale.json
+            echo "$rc" >> ../evidence/status
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mysql-measurements
+          path: ../evidence/mysql-*.json
+      - name: Require four accepted receipts
+        run: test "$(grep -cx 0 ../evidence/status)" = 4
