@@ -173,16 +173,33 @@ test("draft line prices survive refreshed quotes on confirmation", async (t) => 
   assert.equal(await f.scalar("SELECT COUNT(DISTINCT unit_price) FROM sales_line_versions"), "1");
 });
 
-test("draft guards VAT and deactivation; confirmation keeps retained prices and old totals", async (t) => {
+test("deactivation preserves a draft and prevents posting it for an inactive customer", async (t) => {
+  const f = await draftFixture(t);
+  await f.save();
+  const before = await f.rows("SELECT revision,status,grand_total FROM sales_order_versions");
+  await (
+    await f.command("deactivate", 1)
+  )();
+  assert.equal(await f.scalar("SELECT active FROM customers"), "0");
+  await assert.rejects(f.save({ ...f.next, status: "confirmed", expectedCustomerRevision: 2 }, 1), {
+    status: 404,
+    code: "MASTER_NOT_FOUND",
+  });
+  assert.deepEqual(
+    await f.rows("SELECT revision,status,grand_total FROM sales_order_versions"),
+    before,
+  );
+});
+test("draft protects VAT and confirmation keeps retained prices and old totals", async (t) => {
   const f = await draftFixture(t);
   await f.save();
   const totals = () =>
     f.rows("SELECT vat_amount,grand_total FROM sales_order_versions ORDER BY revision");
   const before = await totals();
-  for (const action of ["update", "deactivate"]) {
-    const submit = await f.command(action, 1, action === "update" ? { vat: false } : undefined);
-    await assert.rejects(submit, { status: 409, code: "CUSTOMER_DRAFT" });
-  }
+  await assert.rejects(await f.command("update", 1, { vat: false }), {
+    status: 409,
+    code: "CUSTOMER_DRAFT",
+  });
   await (
     await f.command("update", 1, { phone: "00123" })
   )();
