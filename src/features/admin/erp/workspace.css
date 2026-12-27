@@ -432,3 +432,20 @@
   outline: 2px solid #2563eb;
   outline-offset: 1px;
 }
+.v4-import {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.v4-import section {
+  flex-basis: 100%;
+  padding: 12px;
+  border: 1px solid var(--a-border);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.v4-import input[hidden] {
+  display: none;
+}
