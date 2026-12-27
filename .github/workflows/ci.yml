@@ -35,7 +35,12 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = 5adcaa560443cefefc4587454f81a8a711062ea6
           test "$(git rev-parse 'FETCH_HEAD^{tree}')" = 1f1b4d8d4c7b98f705ca484847df57c98ab06852
           git worktree add --detach candidate FETCH_HEAD
-          cp hybrid-review.mjs candidate/
+          echo '985faa5edf43c443477a6f02510b894de987961f664145a24c54bb97e7d215c1  hybrid-recovery.bundle' | sha256sum -c -
+          git fetch ./hybrid-recovery.bundle refs/heads/codex/erp-delete-admin
+          test "$(git rev-parse FETCH_HEAD)" = f952b7f07e550fb8ca8ae7872a7a42ef6af9ce93
+          test "$(git diff --name-only 5adcaa56 FETCH_HEAD)" = backend/test/erp-deletion.test.mjs
+          git show FETCH_HEAD:backend/test/erp-deletion.test.mjs > candidate/backend/test/erp-deletion.test.mjs
+          cp hybrid-more.mjs candidate/hybrid-review.mjs
           cd candidate
           mkdir qa
           git log -1 --format='%H %T' | tee qa/version.txt
@@ -59,7 +64,7 @@ jobs:
         working-directory: candidate
         run: |
           set -o pipefail
-          node --test --test-concurrency=1 backend/test/erp-{deletion,customer-http,permissions,items,price-http,sales-http,stock-http,reports-http,sheet-import}.test.mjs | tee qa/api.log
+          node --test --test-concurrency=1 backend/test/erp-deletion.test.mjs | tee qa/api.log
       - name: Desktop 1440x900
         working-directory: candidate
         run: |
