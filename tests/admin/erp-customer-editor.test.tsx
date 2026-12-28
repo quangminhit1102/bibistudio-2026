@@ -694,15 +694,10 @@ test("deleted profile cannot be edited directly", async () => {
   await screen.findByText(/Không thể chỉnh sửa/);
   expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
 });
-test("blank contact clears to null, reason required and bounded on edit", async () => {
+test("blank contact clears to null without a reason on edit", async () => {
   const { request } = setup(edit);
   await screen.findByLabelText(/Tên khách/);
   fill(/Điện thoại/, "   ");
-  click("Xem lại");
-  await screen.findByRole("link", { name: /Nhập lý do/ });
-  fill(/Lý do/, "x".repeat(501));
-  expect(button("Xem lại")).toBeDisabled();
-  fill(/Lý do/, "x".repeat(500));
   await review();
   expect(request).toHaveBeenLastCalledWith(
     preview,

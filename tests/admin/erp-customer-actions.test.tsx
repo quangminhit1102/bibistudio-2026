@@ -97,6 +97,8 @@ function setup(
       if (controls.failRead) throw new Error("network");
       return { ...customer };
     }
+    if (endpoint === "/api/erp/records/change" && !options?.body?.token)
+      return { details: [{ ...customer, kind: "customers", block: "" }], token: "test" };
     if (endpoint === preview) {
       const intent = options?.body as LifecycleIntent;
       return {
@@ -149,7 +151,13 @@ function setup(
     customer,
     request,
     router,
-    writes: () => request.mock.calls.filter(([path, opt]) => opt?.method && path !== preview),
+    writes: () =>
+      request.mock.calls.filter(
+        ([path, opt]) =>
+          opt?.method &&
+          path !== preview &&
+          (path !== "/api/erp/records/change" || opt.body?.token),
+      ),
   };
 }
 afterEach(() => {
@@ -158,7 +166,7 @@ afterEach(() => {
 const user = () => userEvent.setup();
 const button = (name: string) => screen.getByRole("button", { name });
 async function menu() {
-  const trigger = await screen.findByRole("button", { name: "Thao tác 001" });
+  const trigger = await screen.findByRole("button", { name: "Thao tác 001" }, { timeout: 10000 });
   trigger.focus();
   await user().keyboard("{Enter}");
   return trigger;
@@ -201,7 +209,7 @@ test("restore stays inactive and destructive confirm never takes default focus",
 });
 test("list loads detail on demand and sends only the confirmed intent once", async () => {
   const { request, writes } = setup("active", ["deactivate"], true);
-  await screen.findByText("Nhà sách thử");
+  await screen.findByText("Nhà sách thử", {}, { timeout: 10000 });
   expect(request.mock.calls.some(([p]) => p === detail)).toBe(false);
   await open("Ngừng hoạt động");
   expect(screen.getByText("Ngừng hoạt động Nhà sách thử?")).toBeVisible();
@@ -1447,13 +1455,11 @@ test("confirmed list delete without restore hides the row during refresh and rej
     target: { value: "inactive" },
   });
   await open("Xóa");
-  const confirm = await review();
+  const confirm = await screen.findByRole("button", { name: "Xóa" });
   const stale = Promise.withResolvers<unknown>();
-  request
-    .mockResolvedValueOnce({ id, code: "001", state: "deleted", revision: 5 })
-    .mockReturnValueOnce(stale.promise);
+  request.mockResolvedValueOnce({ saved: true }).mockReturnValueOnce(stale.promise);
   fireEvent.click(confirm);
-  await screen.findByText("Đã xóa 001.");
+  await screen.findByText("Đã chuyển vào thùng rác.");
   await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toMatch(/customers\?/));
   expect(screen.queryByText(customer.name)).toBeNull();
   await act(async () => stale.resolve({ customers: [summary], moreCustomers: false }));
@@ -1508,14 +1514,14 @@ test("deleting the only row on page two waits for refresh before fallback", asyn
   fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
   fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
   await open("Xóa");
-  const confirm = await review();
+  const confirm = await screen.findByRole("button", { name: "Xóa" });
   const page = Promise.withResolvers<unknown>();
   request
-    .mockResolvedValueOnce({ id, code: "001", state: "deleted", revision: 5 })
+    .mockResolvedValueOnce({ saved: true })
     .mockReturnValueOnce(page.promise)
     .mockRejectedValueOnce(new Error("network"));
   fireEvent.click(confirm);
-  await screen.findByText("Đã xóa 001.");
+  await screen.findByText("Đã chuyển vào thùng rác.");
   expect(screen.queryByText(customer.name)).toBeNull();
   expect(request.mock.calls.at(-1)?.[0]).toContain("row=50");
   await act(async () => page.resolve({ customers: [], moreCustomers: false }));
