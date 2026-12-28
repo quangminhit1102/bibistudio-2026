@@ -20,8 +20,8 @@ jobs:
           node-version: '24'
       - name: Verify ERP integration
         run: |
-          git checkout --detach fb8e6174923d0986177e8ecd5d043f3e7858a1e4
-          test "$(git rev-parse HEAD)" = fb8e6174923d0986177e8ecd5d043f3e7858a1e4
+          git checkout --detach ba658592174946c4aa3591a6d2c3b682099efb88
+          test "$(git rev-parse HEAD)" = ba658592174946c4aa3591a6d2c3b682099efb88
           mkdir qa
           git log -1 --format='%H %T' > qa/identity.txt
           npm ci && npm --prefix backend ci && npm --prefix backend run build
