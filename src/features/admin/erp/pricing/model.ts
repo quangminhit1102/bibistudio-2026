@@ -7,6 +7,7 @@ type Master = {
   archived?: string | null;
 };
 export type Customer = Master & {
+  vat?: number;
   kind: "individual" | "company" | "bookstore";
 };
 export type Item = Master & {

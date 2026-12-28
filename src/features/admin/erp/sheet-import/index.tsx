@@ -22,7 +22,7 @@ const help = {
   customers:
     "Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên.",
   items:
-    "Nhập mã SKU, tên, đơn vị và giá mặc định dương. Định dạng mã vạch là văn bản để giữ số 0 đầu.",
+    "Mã SKU từ Excel được giữ nguyên để liên kết phiếu, giá và kho. Định dạng cột mã là văn bản. Nhập mã SKU, tên, đơn vị và giá mặc định dương. Định dạng mã vạch là văn bản để giữ số 0 đầu.",
   sales:
     "Các dòng cùng mã nhóm phải cùng ngày (năm-tháng-ngày), mã khách, VAT (Có hoặc Không) và ghi chú. Nhập SKU, số lượng và đơn giá dương. Phiếu nháp chưa trừ kho. Không nhập lại giao dịch từ sổ Excel gốc.",
 };

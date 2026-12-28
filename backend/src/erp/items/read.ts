@@ -34,12 +34,15 @@ const filters = z.strictObject({
 });
 const pattern = (value: string) => "%" + value.replace(/[=%_]/g, "=$&") + "%";
 export async function listItems(c: PoolConnection, raw: unknown) {
-  readScope(c, "sales_items.view");
+  const { principal } = readScope(c, "sales_items.view");
   const input = validate(filters, raw);
   if (input.export) readScope(c, "sales_items.export");
   const { q, status, pageSize, page, direction, sort } = input;
   const where: string[] = [],
     params: string[] = [];
+  if (status === "deleted" && !principal.fullAccess)
+    throw new ApiError(403, "FORBIDDEN", "Chỉ quản trị viên được xem thùng rác.");
+  if (status !== "deleted") where.push("deleted_at IS NULL");
   if (status === "hidden") where.push("(" + state + ")<>'active'");
   else if (status !== "all") {
     where.push("(" + state + ")=?");

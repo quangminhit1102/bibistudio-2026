@@ -19,6 +19,7 @@ export type Summary = {
   representative: string | null;
   revision: number;
   vat: number;
+  vatRate: number;
   active: number;
   deleted: string | null;
 };
@@ -94,6 +95,7 @@ type Version = {
       | "address"
       | "taxCode"
       | "notes"
+      | "vatRate"
       | "vat"
       | "state";
     before: string | boolean | null;
@@ -104,7 +106,16 @@ export type Page = { items: (Price | Order | Version)[]; nextCursor: string | nu
 
 export type Editable = Pick<
   Detail,
-  "name" | "kind" | "vat" | "phone" | "email" | "address" | "representative" | "taxCode" | "notes"
+  | "name"
+  | "kind"
+  | "vat"
+  | "vatRate"
+  | "phone"
+  | "email"
+  | "address"
+  | "representative"
+  | "taxCode"
+  | "notes"
 >;
 export type Intent = { keepSeparate?: boolean } & (
   | {
@@ -140,6 +151,7 @@ export const labels = {
   name: "Tên khách hàng",
   kind: "Loại khách hàng",
   vat: "VAT",
+  vatRate: "Thuế suất (%)",
   representative: "Người đại diện",
   phone: "Điện thoại",
   email: "Email",
@@ -153,6 +165,7 @@ export const fields = [
   "name",
   "kind",
   "vat",
+  "vatRate",
   "representative",
   "phone",
   "email",

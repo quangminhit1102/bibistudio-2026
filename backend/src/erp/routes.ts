@@ -1,3 +1,4 @@
+import { changeRecords, trashList } from "./deletion";
 import type { RowDataPacket } from "mysql2/promise";
 import { withErpWrite, requireErpTransaction } from "./transaction";
 import { recoveryRequest } from "./sales/contracts";
@@ -28,6 +29,26 @@ const customerEditorLimit = "64kb";
 
 export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig, company = "") {
   const r = Router();
+  r.post(
+    "/erp/records/change",
+    authenticate(auth),
+    requireBrowserOrigin(config),
+    json({ limit: "16kb", strict: true }),
+    async (req, res) => {
+      res
+        .set("Cache-Control", "no-store")
+        .json(await changeRecords(ctx, req.auth!, config.jwtSecret, req.body));
+    },
+  );
+  r.post(
+    "/erp/records/trash",
+    authenticate(auth),
+    requireBrowserOrigin(config),
+    json({ limit: "16kb", strict: true }),
+    async (req, res) => {
+      res.set("Cache-Control", "no-store").json(await trashList(ctx, req.auth!, req.body));
+    },
+  );
   for (const kind of ["items", "prices"] as const) {
     const grants = views[kind];
     r.post(

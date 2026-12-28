@@ -57,7 +57,15 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
     [docs, filterDocs] = useState<Filter>(empty);
   const [adjustments, showAdjustments] = useState(false),
     [ledger, showLedger] = useState<Sku>(),
-    [pin, open] = useState<Pin>();
+    [pin, open] = useState<Pin | undefined>(() => {
+      const id =
+        typeof window === "undefined"
+          ? null
+          : new URLSearchParams(window.location.search).get("record");
+      return receipts && id && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)
+        ? { id, kind: "receipt" as const }
+        : undefined;
+    });
   const memory = useDraft(actor, receipts);
   const savedDraft = memory.value?.draft;
   const draft = !pending && savedDraft && mayWrite(can, savedDraft) ? savedDraft : undefined;

@@ -142,3 +142,20 @@ test("a conflict does not resubmit", async () => {
   await screen.findByText(/Giá đã thay đổi/);
   await waitFor(() => expect(request.mock.calls.filter((c) => c[1].body)).toHaveLength(1));
 });
+
+test("namesake column buttons distinguish codes only on demand", async () => {
+  request.mockResolvedValue({
+    ...matrix,
+    customers: [
+      { id: "a", code: "KH1", name: "An", kind: "company", vat: 8 },
+      { id: "b", code: "KH2", name: "An", kind: "individual", vat: 0 },
+    ],
+  });
+  open();
+  const headers = await screen.findAllByRole("button", { name: "An" });
+  expect(headers).toHaveLength(2);
+  fireEvent.click(headers[1]);
+  expect(screen.getByRole("tooltip")).toHaveTextContent("KH2");
+  fireEvent.keyDown(headers[1], { key: "Escape" });
+  expect(screen.queryByRole("tooltip")).toBeNull();
+});

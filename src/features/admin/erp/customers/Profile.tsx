@@ -44,6 +44,7 @@ const fields = {
   notes: "Ghi chú",
   code: "Mã",
   vat: "VAT",
+  vatRate: "Thuế suất (%)",
   state: "Trạng thái",
   updatedAt: "Cập nhật lần cuối",
   revision: "Phiên bản",
@@ -68,13 +69,16 @@ function date(value: string) {
   const time = new Date(value.includes(" ") ? value.replace(" ", "T") + "Z" : value);
   return Number.isNaN(+time) ? missing : formatDate.format(time);
 }
+function readableCode(code: string) {
+  return code.replace(/^ERP-([a-f0-9]{8})-[a-f0-9-]{27}$/i, (_, s) => "KH-" + s.toUpperCase());
+}
 function display(field: string, value: unknown) {
   if (value == null || value === "") return missing;
   if (field === "kind") return customerKinds.find((k) => k.value === value)?.label ?? missing;
   if (field === "state" && (value === "active" || value === "inactive" || value === "deleted"))
     return states[value][0];
   if (field === "updatedAt") return date(String(value));
-  if (typeof value === "boolean") return value ? (field === "vat" ? "8%" : "Có") : "Không";
+  if (typeof value === "boolean") return value ? "Có" : "Không";
   return String(value);
 }
 function Information({ customer: c }: { customer: Detail }) {
@@ -85,7 +89,11 @@ function Information({ customer: c }: { customer: Detail }) {
           {fields[key]} {c.lockedFields.includes(key) && <small>Đã khóa</small>}
         </dt>
         <dd>
-          {display(key, c[key])}
+          {key === "vat" && c.vat
+            ? (c.vatRate ?? 8) + "%"
+            : key === "code"
+              ? readableCode(c.code)
+              : display(key, c[key])}
           {key === "kind" && c.source === "excel_import" && <small>Loại khách chưa xác minh</small>}
         </dd>
       </div>
@@ -297,7 +305,7 @@ function Profile({
     <>
       <PageTitle
         title={c.name}
-        description={c.code}
+        description={readableCode(c.code)}
         actions={
           <>
             <Badge tone={tone}>{state}</Badge>

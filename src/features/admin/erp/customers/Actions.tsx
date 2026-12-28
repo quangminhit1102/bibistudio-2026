@@ -1,3 +1,4 @@
+import { useDeletion } from "../Deletion";
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, CirclePause, CirclePlay, Trash2, Undo2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -63,6 +64,12 @@ export function CustomerActions({
   refresh,
   disabled,
 }: Controls["menu"] & { customer: Detail | Summary }) {
+  const deletion = useDeletion({
+    kind: "customers",
+    id: customer.id,
+    revision: Number(customer.revision),
+  });
+  const direct = deletion.length > 0 && api.permitted("delete") && customer.state !== "deleted";
   const trigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (!disabled && focusId.current === customer.id && trigger.current) {
@@ -95,7 +102,9 @@ export function CustomerActions({
           customer.id,
         );
       // allowedActions omits some business restrictions. Only preview explains them.
-      const actions = transitions[detail.state].filter(api.permitted);
+      const actions = transitions[detail.state]
+        .filter(api.permitted)
+        .filter((a) => !direct || a !== "delete");
       const next = await Promise.all(
         actions.map(async (action) => {
           // Preflight requires a reason. Never reuse its token for a write.
@@ -123,7 +132,7 @@ export function CustomerActions({
         detail.state !== "deleted" &&
         detail.allowedActions.includes("update");
       setEditable(edit);
-      if (!edit && !next.length) setProblem(new Error("Khách đã được cập nhật."));
+      if (!direct && !edit && !next.length) setProblem(new Error("Khách đã được cập nhật."));
       setOptions(next);
     } catch (e) {
       if (signal.aborted) return;
@@ -133,6 +142,7 @@ export function CustomerActions({
     }
   }
   if (
+    !direct &&
     !(router && api.update && customer.state !== "deleted") &&
     !transitions[customer.state].some(api.permitted)
   )
@@ -147,7 +157,7 @@ export function CustomerActions({
       className="erp-customer-menu"
       onOpenChange={(open) => void load(open)}
       items={
-        options.length || editable
+        options.length || editable || (direct && !problem && options.length === 0 && !api.update)
           ? [
               ...(editable
                 ? [
@@ -173,6 +183,7 @@ export function CustomerActions({
                 onSelect: () => select({ option, trigger, sourceVersion }),
                 danger: option.action === "delete" && !option.blocked,
               })),
+              ...(direct ? deletion : []),
             ]
           : problem
             ? [{ label: problem.message + " Tải lại", onSelect: refresh }]

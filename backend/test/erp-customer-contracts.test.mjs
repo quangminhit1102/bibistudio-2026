@@ -150,3 +150,9 @@ test("keeping duplicates separate requires an explicit reason even when creating
   const errors = invalid({ ...raw, changes: { name: null, vat: "false" } });
   assert.deepEqual(errors.map((x) => x.field).sort(), ["kind", "name", "reason", "vat"]);
 });
+test("customer rate requires VAT and integer percent, normal edits need no manual reason",()=>{
+ const raw=update({vat:true,vatRate:10});delete raw.reason;
+ assert.equal(parseIntent(raw).changes.vatRate,10);
+ for(const vatRate of [-1,101,8.5,"8"])invalid(update({vat:true,vatRate}));
+ invalid(update({vat:false,vatRate:5}));
+});
