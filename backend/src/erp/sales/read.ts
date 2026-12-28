@@ -139,7 +139,7 @@ export async function list(
     const [rows] =
       kind === "customers"
         ? await c.query<RowDataPacket[]>(
-            `SELECT id,name,code,address,revision,vat_enabled vat FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
+            `SELECT id,name,code,address,revision,vat_enabled vat,(vat_rate+0e0) vatRate FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
             [like(q), offset],
           )
         : await c.query<RowDataPacket[]>(
@@ -235,12 +235,13 @@ export async function detail(c: PoolConnection, id: string, revision?: number, p
   const sale = snapshot({ ...old, code: header.code, orderPublicId: header.public_id }, lines);
   if (print) return sale;
   const [[customer]] = await c.execute<RowDataPacket[]>(
-    `SELECT vat_enabled FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} AND active=1`,
+    `SELECT vat_enabled,vat_rate FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} AND active=1`,
     [old.customer_id],
   );
   return {
     ...sale,
     currentRevision: Number(header.revision),
+    customerVatRate: Number(customer?.vat_enabled) === 1 ? Number(customer?.vat_rate ?? 8) : 8,
     customerVat: customer ? Number(customer.vat_enabled) === 1 : null,
   };
 }
