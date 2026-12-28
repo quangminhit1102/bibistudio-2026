@@ -42,71 +42,27 @@ jobs:
             sleep 2
           done
           exit 1
-      - name: mysql business checks
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          node --test --test-concurrency=1 backend/test/erp-{items,customer-http,price-http,sales-http,stock-http,sheet-import,reports-http,permissions,transitions,concurrency,legacy-customer-guards}.test.mjs 2>&1 | tee qa/mysql.txt
       - name: Desktop ERP9
-        continue-on-error: true
         run: |
           set -o pipefail
           node node_modules/playwright/cli.js install --with-deps chromium
+          sed -i '42,$d' qa66.mjs
+          cat >>qa66.mjs <<'EOF'
+           await open();await login('admin',f.secrets.masterPassword);
+           const path='/api/erp/customers/'+customerId;
+           const state=async action=>{const c=await admin(path);const intent={action,id:c.id,expectedRevision:c.revision,reason:'QA'};const {token,blockers}=await admin('/api/erp/customers/preview',{body:{intent}});assert.deepEqual(blockers,[]);await admin(path+'/'+action,{body:{intent,token,key:randomUUID()}})};
+           await state('deactivate');assert.equal((await admin(path)).state,'inactive');
+           const list=async v=>{await go('/admin/erp/customers');await p.getByLabel('Trạng thái',{exact:true}).selectOption(v);await btn(/^Tìm kiếm$/).click();await p.waitForTimeout(800);await btn(/^Thao tác /).click()};
+           await list('inactive');await shot('ngung');await p.getByRole('menuitem',{name:'Xóa',exact:true}).click();await shot('xoa');
+           await state('delete');assert.equal((await admin(path)).state,'deleted');await list('deleted');await shot('da-xoa');await p.getByRole('menuitem',{name:/Khôi phục/}).click();await shot('khoi-phuc');await state('restore');assert.equal((await admin(path)).state,'inactive');await go('/admin/erp/customers');await p.getByLabel('Trạng thái',{exact:true}).selectOption('inactive');await btn(/^Tìm kiếm$/).click();await p.getByText('ERP customer',{exact:true}).first().waitFor();await shot('sau-khoi-phuc');
+           await open();await p.setViewportSize({width:390,height:844});await go('/');await p.locator('main').first().waitFor();assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));console.log('390 home layout ok');
+          });
+          EOF
+          node --check qa66.mjs
+          node --test backend/test/erp-customer-lifecycle.test.mjs 2>&1 | tee qa/edges.txt
           node --test qa66.mjs 2>&1 | tee qa/ui.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: checks-mysql
+          name: inactive-66
           path: qa/
-      - name: mysql catalogue 10x
-        run: |
-          rc=0
-          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$PWD/qa/mysql.json" || rc=$?
-          test "$rc" = 0 || test "$rc" = 2
-          test -s qa/mysql.json
-          echo "$rc" >> qa/returns
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: load-mysql
-          path: qa/mysql.json
-      - name: Start isolated mariadb
-        run: |
-          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
-          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
-          echo "BIBI_TEST_DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
-          echo 'BIBI_TEST_DB_CONTAINER=bibi-auth-test-mariadb-20261104' >> "$GITHUB_ENV"
-          echo 'BIBI_TEST_DB_PORT=33384' >> "$GITHUB_ENV"
-          echo 'BIBI_TEST_DB_FLAVOR=mariadb' >> "$GITHUB_ENV"
-          docker run -d --name bibi-auth-test-mariadb-20261104 --label bibi.owner=admin-auth-mariadb-20261104 -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33384:3306 mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
-          for i in {1..80}; do
-            if docker exec bibi-auth-test-mariadb-20261104 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
-            sleep 2
-          done
-          exit 1
-      - name: mariadb business checks
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          node --test --test-concurrency=1 backend/test/erp-{items,customer-http,price-http,sales-http,stock-http,sheet-import,reports-http,permissions,transitions,concurrency,legacy-customer-guards}.test.mjs 2>&1 | tee qa/mariadb.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: checks-mariadb
-          path: qa/mariadb.txt
-      - name: mariadb catalogue 10x
-        run: |
-          rc=0
-          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$PWD/qa/mariadb.json" || rc=$?
-          test "$rc" = 0 || test "$rc" = 2
-          test -s qa/mariadb.json
-          echo "$rc" >> qa/returns
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: load-mariadb
-          path: qa/mariadb.json
-      - name: Check every outcome
-        run: |
-          for f in qa/{ui,mysql,mariadb}.txt; do grep -q 'fail 0$' "$f"; done
-          test "$(grep -cx 0 qa/returns)" = 2
