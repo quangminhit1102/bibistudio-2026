@@ -1,3 +1,4 @@
+import { DeletionProvider, useDeletion } from "../Deletion";
 import { useSaveMarker } from "../useSaveMarker";
 import { SheetImport } from "../sheet-import";
 import { useState, useEffect, useRef } from "react";
@@ -213,7 +214,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
     }
     if (editing) {
       body.name = value("name");
-      body.code = value("code");
+
       body.unit = value("unit") || null;
       body.barcode = value("barcode") || null;
       if (!item || priceEditable) {
@@ -279,6 +280,11 @@ function ItemTable({ identity }: { identity: unknown[] }) {
         enableSorting: false,
         enableHiding: false,
         cell: function RowMenu({ row: { original: item } }) {
+          const deletion = useDeletion({
+            kind: "items",
+            id: item.id,
+            revision: Number(item.revision),
+          });
           const trigger = useRef<HTMLButtonElement>(null);
           return item.state === "deleted" ? (
             "-"
@@ -286,27 +292,31 @@ function ItemTable({ identity }: { identity: unknown[] }) {
             <ActionMenu
               triggerRef={trigger}
               label={"Thao tác " + item.name}
-              items={rowActions
-                .filter(
-                  (a) =>
-                    can(a) &&
-                    !(a === "activate" && item.state === "active") &&
-                    !(a === "deactivate" && item.state === "inactive"),
-                )
-                .map((action) => ({
-                  label: actions[action],
-                  icon: {
-                    update: <Pencil size={16} />,
-                    activate: <CirclePlay size={16} />,
-                    deactivate: <CirclePause size={16} />,
-                    delete: <Trash2 size={16} />,
-                  }[action],
-                  danger: action === "delete",
-                  onSelect: () => {
-                    actionTrigger.current = trigger.current;
-                    open({ item, action });
-                  },
-                }))}
+              items={[
+                ...rowActions
+                  .filter(
+                    (a) =>
+                      can(a) &&
+                      a !== "delete" &&
+                      !(a === "activate" && item.state === "active") &&
+                      !(a === "deactivate" && item.state === "inactive"),
+                  )
+                  .map((action) => ({
+                    label: actions[action],
+                    icon: {
+                      update: <Pencil size={16} />,
+                      activate: <CirclePlay size={16} />,
+                      deactivate: <CirclePause size={16} />,
+                      delete: <Trash2 size={16} />,
+                    }[action],
+                    danger: action === "delete",
+                    onSelect: () => {
+                      actionTrigger.current = trigger.current;
+                      open({ item, action });
+                    },
+                  })),
+                ...(can("delete") ? deletion : []),
+              ]}
             />
           );
         },
@@ -316,166 +326,177 @@ function ItemTable({ identity }: { identity: unknown[] }) {
   });
   if (marker.blocked) return marker.panel;
   return (
-    <div className="erp-items">
-      {marker.panel}
-      <PageTitle
-        title="Sản phẩm"
-        description="Quản lý SKU kinh doanh. Tìm theo mã, tên hoặc mã vạch."
-        actions={
-          <div className="a-actions">
-            <SheetImport
-              kind="items"
-              onSuccess={() => void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] })}
-            />
-            {can("create") && (
-              <Button variant="primary" onClick={() => open({ action: "create" })}>
-                <Plus size={16} aria-hidden />
-                Thêm mới
-              </Button>
-            )}
-          </div>
-        }
-      />
-      {notice && <p role="status">{notice}</p>}
-      {!current && !!error && <p role="alert">{message(error)}</p>}
-      <Card>
-        <div className="a-toolbar">
-          <select
-            aria-label="Trạng thái"
-            value={state.filters.status}
-            onChange={(e) => setState({ ...state, page: 1, filters: { status: e.target.value } })}
-          >
-            <option value="all">Tất cả trạng thái</option>
-            {Object.entries(states).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <DataTable
-          columns={columns}
-          state={state}
-          onStateChange={setState}
-          selectable={false}
-          pageSizes={[10, 20, 50]}
-          result={{
-            items: query.data?.items ?? [],
-            total: total ?? 0,
-            page: state.page,
-            pageSize: state.pageSize,
-          }}
-          loading={query.isPending}
-          error={query.error ? new Error(message(query.error)) : undefined}
-          onRetry={() => void query.refetch()}
-          onExport={can("export") ? exportCsv : undefined}
-        />
-        {total === 0 && (state.search || state.filters.status !== "all") && (
-          <p role="status">Không có sản phẩm khớp bộ lọc.</p>
-        )}
-      </Card>
-      {current && (
-        <Modal
-          returnFocus={item ? actionTrigger : undefined}
-          open
-          title={actions[current.action] + " sản phẩm"}
-          className="erp-item-modal"
-          description={
-            item
-              ? item.name + " · " + (item.code || item.barcode || "-")
-              : "Nhập giá mặc định khi tạo sản phẩm."
+    <DeletionProvider>
+      <div className="erp-items">
+        {marker.panel}
+        <PageTitle
+          title="Sản phẩm"
+          description="Quản lý SKU kinh doanh. Tìm theo mã, tên hoặc mã vạch."
+          actions={
+            <div className="a-actions">
+              <SheetImport
+                kind="items"
+                onSuccess={() => void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] })}
+              />
+              {can("create") && (
+                <Button variant="primary" onClick={() => open({ action: "create" })}>
+                  <Plus size={16} aria-hidden />
+                  Thêm mới
+                </Button>
+              )}
+            </div>
           }
-          onOpenChange={(v) => {
-            if (!v) cancel();
-          }}
-        >
-          <form
-            className="a-dialog-body"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!discard) submit(e.currentTarget);
-            }}
-            onChange={() => setDirty(true)}
-          >
-            {editing && (
-              <>
-                {(["code", "name", "unit", "barcode"] as const).map((key) => (
-                  <Field
-                    key={key}
-                    label={labels[key]}
-                    required={key !== "barcode" && !(key === "unit" && item?.unit === null)}
-                  >
-                    <input
-                      aria-label={labels[key]}
-                      name={key}
-                      required={key !== "barcode" && !(key === "unit" && item?.unit === null)}
-                      maxLength={{ code: 96, name: 255, unit: 64, barcode: 128 }[key]}
-                      defaultValue={pending?.body[key] ?? item?.[key] ?? ""}
-                      disabled={!!pending || discard}
-                    />
-                  </Field>
+        />
+        {notice && <p role="status">{notice}</p>}
+        {!current && !!error && <p role="alert">{message(error)}</p>}
+        <Card>
+          <div className="a-toolbar">
+            <select
+              aria-label="Trạng thái"
+              value={state.filters.status}
+              onChange={(e) => setState({ ...state, page: 1, filters: { status: e.target.value } })}
+            >
+              <option value="all">Tất cả trạng thái</option>
+              {Object.entries(states)
+                .filter(([k]) => k !== "deleted")
+                .map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
-                {item && !priceEditable ? (
-                  <p>Giá mặc định: {display(item, "defaultPrice")}. Thay đổi tại Bảng giá.</p>
-                ) : (
-                  <Field label={labels.defaultPrice} required>
+            </select>
+          </div>
+          <DataTable
+            columns={columns}
+            state={state}
+            onStateChange={setState}
+            selectable={false}
+            pageSizes={[10, 20, 50]}
+            result={{
+              items: query.data?.items ?? [],
+              total: total ?? 0,
+              page: state.page,
+              pageSize: state.pageSize,
+            }}
+            loading={query.isPending}
+            error={query.error ? new Error(message(query.error)) : undefined}
+            onRetry={() => void query.refetch()}
+            onExport={can("export") ? exportCsv : undefined}
+          />
+          {total === 0 && (state.search || state.filters.status !== "all") && (
+            <p role="status">Không có sản phẩm khớp bộ lọc.</p>
+          )}
+        </Card>
+        {current && (
+          <Modal
+            returnFocus={item ? actionTrigger : undefined}
+            open
+            title={actions[current.action] + " sản phẩm"}
+            className="erp-item-modal"
+            description={
+              item
+                ? item.name + " · " + (item.code || item.barcode || "-")
+                : "Nhập giá mặc định khi tạo sản phẩm."
+            }
+            onOpenChange={(v) => {
+              if (!v) cancel();
+            }}
+          >
+            <form
+              className="a-dialog-body"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!discard) submit(e.currentTarget);
+              }}
+              onChange={() => setDirty(true)}
+            >
+              {editing && (
+                <>
+                  <Field label="Mã SKU">
                     <input
-                      name="defaultPrice"
-                      aria-label={labels.defaultPrice}
-                      required
-                      inputMode="decimal"
-                      defaultValue={
-                        pending?.body.priceChange?.price ??
-                        pending?.body.defaultPrice ??
-                        item?.defaultPrice
-                      }
-                      disabled={!!pending || discard}
+                      aria-label="Mã SKU"
+                      readOnly
+                      value={item ? (item.code ?? "Chưa có mã") : "Tự động cấp khi lưu"}
                     />
                   </Field>
-                )}
-              </>
-            )}
-            {!editing && (
-              <p>
-                {current.action === "delete"
-                  ? "Xóa mềm sản phẩm này? Lịch sử vẫn được giữ."
-                  : actions[current.action] + " sản phẩm này?"}
-              </p>
-            )}
-            {!!error && (
-              <p role="alert" className="a-error">
-                {message(error)}
-              </p>
-            )}
-            {pending && !pending.busy && (
-              <p role="alert">Chưa rõ kết quả lưu. Kiểm tra lại bằng cùng yêu cầu.</p>
-            )}
-            {discard ? (
-              <div role="alert">
-                Bỏ thay đổi chưa lưu?
+                  {(["name", "unit", "barcode"] as const).map((key) => (
+                    <Field
+                      key={key}
+                      label={labels[key]}
+                      required={key !== "barcode" && !(key === "unit" && item?.unit === null)}
+                    >
+                      <input
+                        aria-label={labels[key]}
+                        name={key}
+                        required={key !== "barcode" && !(key === "unit" && item?.unit === null)}
+                        maxLength={{ name: 255, unit: 64, barcode: 128 }[key]}
+                        defaultValue={pending?.body[key] ?? item?.[key] ?? ""}
+                        disabled={!!pending || discard}
+                      />
+                    </Field>
+                  ))}
+                  {item && !priceEditable ? (
+                    <p>Giá mặc định: {display(item, "defaultPrice")}. Thay đổi tại Bảng giá.</p>
+                  ) : (
+                    <Field label={labels.defaultPrice} required>
+                      <input
+                        name="defaultPrice"
+                        aria-label={labels.defaultPrice}
+                        required
+                        inputMode="decimal"
+                        defaultValue={
+                          pending?.body.priceChange?.price ??
+                          pending?.body.defaultPrice ??
+                          item?.defaultPrice
+                        }
+                        disabled={!!pending || discard}
+                      />
+                    </Field>
+                  )}
+                </>
+              )}
+              {!editing && (
+                <p>
+                  {current.action === "delete"
+                    ? "Xóa mềm sản phẩm này? Lịch sử vẫn được giữ."
+                    : actions[current.action] + " sản phẩm này?"}
+                </p>
+              )}
+              {!!error && (
+                <p role="alert" className="a-error">
+                  {message(error)}
+                </p>
+              )}
+              {pending && !pending.busy && (
+                <p role="alert">Chưa rõ kết quả lưu. Kiểm tra lại bằng cùng yêu cầu.</p>
+              )}
+              {discard ? (
+                <div role="alert">
+                  Bỏ thay đổi chưa lưu?
+                  <div className="a-actions a-right">
+                    <Button onClick={() => setDiscard(false)}>Tiếp tục sửa</Button>
+                    <Button variant="destructive" onClick={() => open()}>
+                      Bỏ thay đổi
+                    </Button>
+                  </div>
+                </div>
+              ) : (
                 <div className="a-actions a-right">
-                  <Button onClick={() => setDiscard(false)}>Tiếp tục sửa</Button>
-                  <Button variant="destructive" onClick={() => open()}>
-                    Bỏ thay đổi
+                  {!pending && <Button onClick={cancel}>Hủy</Button>}
+                  <Button
+                    type="submit"
+                    loading={pending?.busy}
+                    disabled={stale}
+                    variant={current.action === "delete" ? "destructive" : "primary"}
+                  >
+                    {pending ? "Kiểm tra lại" : editing ? "Lưu" : "Xác nhận"}
                   </Button>
                 </div>
-              </div>
-            ) : (
-              <div className="a-actions a-right">
-                {!pending && <Button onClick={cancel}>Hủy</Button>}
-                <Button
-                  type="submit"
-                  loading={pending?.busy}
-                  disabled={stale}
-                  variant={current.action === "delete" ? "destructive" : "primary"}
-                >
-                  {pending ? "Kiểm tra lại" : editing ? "Lưu" : "Xác nhận"}
-                </Button>
-              </div>
-            )}
-          </form>
-        </Modal>
-      )}
-    </div>
+              )}
+            </form>
+          </Modal>
+        )}
+      </div>
+    </DeletionProvider>
   );
 }
