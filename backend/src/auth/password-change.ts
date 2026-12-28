@@ -1,5 +1,5 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
-import { hasMfa, policyFor } from "./admin-mfa";
+import { hasMfa, currentPolicy } from "./admin-mfa";
 import type { AuthConfig, Clock } from "../config";
 import { withTransaction } from "../db/transaction";
 import { lockRbacGate } from "../authorization/transaction";
@@ -96,7 +96,11 @@ export function passwordChanges(pool: Pool, clock: Clock, config: AuthConfig) {
       state.passwordPolicyVersion >= PASSWORD_POLICY_VERSION
     )
       throw invalidChallenge();
-    const policy = policyFor(config, await resolvePrincipal(connection, user));
+    const policy = await currentPolicy(
+      connection,
+      config,
+      await resolvePrincipal(connection, user),
+    );
     if (
       !(await hasMfa(
         connection,

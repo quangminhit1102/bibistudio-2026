@@ -171,7 +171,7 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
       "SELECT COUNT(*) n FROM users WHERE is_master=1 AND active=1 AND deleted_at IS NULL",
     );
     if (
-      schema.length !== 5 ||
+      schema.length !== 6 ||
       schema.some((row, index) => row.version !== index + 1 || row.state !== "complete") ||
       (master.n !== 1 && master.n !== "1")
     )

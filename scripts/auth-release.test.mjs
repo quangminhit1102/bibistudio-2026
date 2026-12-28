@@ -8,17 +8,18 @@ import { makeManifest, validateManifest } from "./release-manifest.mjs";
 import { validateBundle } from "./build.mjs";
 const require = createRequire(import.meta.url);
 
-test("schema 5 cannot be declared compatible with a release that requires legacy login behavior", async () => {
+test("schema 6 cannot be declared compatible with a release that requires legacy login behavior", async () => {
   const {
     createDatabaseMetadata,
     validateDatabaseMetadata,
   } = require("../ops/database-metadata.cjs");
-  const v5 = await createDatabaseMetadata(join(process.cwd(), "backend"));
-  assert.equal(v5.requiredMin, 5);
-  assert.throws(
-    () => validateDatabaseMetadata({ ...v5, requiredMin: 4 }),
-    /database release metadata/i,
-  );
+  const v6 = await createDatabaseMetadata(join(process.cwd(), "backend"));
+  assert.equal(v6.requiredMin, 6);
+  for (const requiredMin of [4, 5])
+    assert.throws(
+      () => validateDatabaseMetadata({ ...v6, requiredMin }),
+      /database release metadata/i,
+    );
 });
 
 test("the configured pre-auth exception cannot bypass login security", () => {

@@ -14,6 +14,7 @@ function validateDatabaseMetadata(data) {
     data.compatibleMax < data.requiredMin ||
     (data.requiredMin < LOGIN_SECURITY_SCHEMA_VERSION &&
       data.compatibleMax >= LOGIN_SECURITY_SCHEMA_VERSION) ||
+    (data.requiredMin < 6 && data.compatibleMax >= 6) ||
     data.compatibleMax > 10000 ||
     !/^[a-f0-9]{64}$/.test(data.catalogueChecksum ?? "") ||
     !data.migrationChecksums ||
