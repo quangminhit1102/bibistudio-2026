@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { render, cleanup, screen, within } from "@testing-library/react";
+import { render, cleanup, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Reports } from "@/features/admin/erp/reports/reports";
 import { Reconciliation } from "@/features/admin/erp/reports/reconciliation";
@@ -442,9 +442,11 @@ for (const [utc, y] of [
       expect(await screen.findByLabelText("Tổng quan kinh doanh")).toHaveTextContent(
         "Doanh thu năm " + y,
       );
-      const urls = request.mock.calls.map((c) => c[0]);
-      expect(urls).toContain("/api/erp/reports?from=" + y + "-01-01&to=" + y + "-12-31");
-      expect(urls).toContain("/api/erp/reports/years?first=" + (y - 2) + "&last=" + y);
+      await waitFor(() => {
+        const urls = request.mock.calls.map((c) => c[0]);
+        expect(urls).toContain("/api/erp/reports?from=" + y + "-01-01&to=" + y + "-12-31");
+        expect(urls).toContain("/api/erp/reports/years?first=" + (y - 2) + "&last=" + y);
+      });
     } finally {
       vi.useRealTimers();
     }
