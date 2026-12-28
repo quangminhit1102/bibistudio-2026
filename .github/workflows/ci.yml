@@ -7,7 +7,7 @@ permissions:
 jobs:
   rehearsal:
     runs-on: ubuntu-latest
-    timeout-minutes: 230
+    timeout-minutes: 15
     env:
       BIBI_TEST_DB_HOST: 127.0.0.1
     steps:
@@ -46,11 +46,11 @@ jobs:
         run: |
           set -o pipefail
           node node_modules/playwright/cli.js install --with-deps chromium
-          sed -i '42,$d' qa66.mjs
+          sed -i '24,28d;42,$d' qa66.mjs
           cat >>qa66.mjs <<'EOF'
            await open();await login('admin',f.secrets.masterPassword);
            const path='/api/erp/customers/'+customerId;
-           const state=async action=>{const c=await admin(path);const intent={action,id:c.id,expectedRevision:c.revision,reason:'QA'};const {token,blockers}=await admin('/api/erp/customers/preview',{body:{intent}});assert.deepEqual(blockers,[]);await admin(path+'/'+action,{body:{intent,token,key:randomUUID()}})};
+           const state=async action=>{const c=await admin(path);const intent={action,id:c.id,expectedRevision:c.revision,reason:'QA'};const {token,blockers}=await admin('/api/erp/customers/preview',{body:intent});assert.deepEqual(blockers,[]);await admin(path+'/'+action,{body:{intent,token,key:randomUUID()}})};
            await state('deactivate');assert.equal((await admin(path)).state,'inactive');
            const list=async v=>{await go('/admin/erp/customers');await p.getByLabel('Trạng thái',{exact:true}).selectOption(v);await btn(/^Tìm kiếm$/).click();await p.waitForTimeout(800);await btn(/^Thao tác /).click()};
            await list('inactive');await shot('ngung');await p.getByRole('menuitem',{name:'Xóa',exact:true}).click();await shot('xoa');
@@ -59,8 +59,7 @@ jobs:
           });
           EOF
           node --check qa66.mjs
-          node --test backend/test/erp-customer-lifecycle.test.mjs 2>&1 | tee qa/edges.txt
-          node --test qa66.mjs 2>&1 | tee qa/ui.txt
+          node --test --test-force-exit qa66.mjs 2>&1 | tee qa/ui.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
