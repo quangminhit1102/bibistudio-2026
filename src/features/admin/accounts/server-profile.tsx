@@ -1,3 +1,4 @@
+import { MfaSettings } from "./mfa-settings";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAdmin } from "../services/context";
@@ -88,6 +89,11 @@ export function ServerProfile() {
           }}
         />
       </Card>
+      <MfaSettings
+        key={id}
+        username={user.username}
+        blocked={dirty || busy || avatarDirty || avatarBusy}
+      />
       <Card>
         <h2>Vai trò</h2>
         <p>{user.roles.map((r) => r.name).join(", ") || "Chưa cấp vai trò"}</p>

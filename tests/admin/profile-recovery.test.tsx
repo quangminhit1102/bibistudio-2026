@@ -44,6 +44,7 @@ it("409 then failed reload retains draft, successful reload replaces it", async 
     const path = new URL(String(input)).pathname;
     if (path === "/api/auth/refresh") return json(grant("token"));
     if (path === "/api/auth/profile") return json(current);
+    if (path === "/api/auth/mfa") return json({ enabled: false, available: true });
     if (init?.method === "PATCH")
       return json({ error: { code: "REVISION_CONFLICT", message: "Xung đột kiểm thử" } }, 409);
     reads++;

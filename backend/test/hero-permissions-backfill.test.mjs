@@ -77,7 +77,7 @@ async function fixture(t) {
   return { ...f, grants, hashes };
 }
 
-test("one-shot content seed maps legacy grants without moving identity 5 or changing content checksums", async (t) => {
+test("one-shot content seed maps legacy grants without moving identity 6 or changing content checksums", async (t) => {
   const f = await fixture(t);
   const before = await contentSchemaStatus(f.pool, directory);
   const beforeHashes = await f.hashes();
@@ -106,9 +106,9 @@ test("one-shot content seed maps legacy grants without moving identity 5 or chan
   assert.deepEqual(await contentSchemaStatus(f.pool, directory), before);
   const status = await readSchemaStatus(f.pool, resolve("backend/migrations"));
   const database = await metadata.createDatabaseMetadata(resolve("backend"));
-  assert.equal(database.requiredMin, 5);
-  assert.equal(database.compatibleMax, 5);
-  assert.equal(status.version, 5);
+  assert.equal(database.requiredMin, 6);
+  assert.equal(database.compatibleMax, 6);
+  assert.equal(status.version, 6);
   assert.equal(status.ready, true);
   lifecycle.assertRollbackCompatible({ database }, status);
   await f.pool.query(

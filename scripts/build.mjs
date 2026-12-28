@@ -115,10 +115,13 @@ export async function buildRelease({
   await writeContentSeed(root);
   await writeEnglishContent(root);
   await prepareCountryDataset();
+  const database = await databaseMetadata.createDatabaseMetadata(join(root, "backend"));
+  // Phase one only. The following release ships 006 as an active migration.
+  const bridge = contentProfile === "erp9";
   const manifest = makeManifest(
     sourceSha,
     ciRunId,
-    await databaseMetadata.createDatabaseMetadata(join(root, "backend")),
+    bridge ? databaseMetadata.bridgeMetadata(database) : database,
     await accessLogMetadata.createAccessLogMetadata(join(root, "backend")),
     await profileMetadata.createProfileMetadata(join(root, "backend")),
     await visitorMetadata.createVisitorMetadata(join(root, "backend")),
@@ -171,7 +174,13 @@ export async function buildRelease({
     await cp(join(root, "backend", file), join(bundleDir, "backend", file));
   await cp(join(root, "backend/migrations"), join(bundleDir, "backend/migrations"), {
     recursive: true,
+    filter: (path) => !bridge || path !== join(root, "backend/migrations/006_authenticator.sql"),
   });
+  if (bridge)
+    await cp(
+      join(root, "backend/migrations/006_authenticator.sql"),
+      join(bundleDir, "backend/identity-bridge.sql"),
+    );
   await cp(
     join(root, "backend/access-log-migrations"),
     join(bundleDir, "backend/access-log-migrations"),

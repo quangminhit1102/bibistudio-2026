@@ -1,4 +1,4 @@
-import { checkSecondFactor, bindMfa, hasMfa, policyFor } from "./admin-mfa";
+import { checkSecondFactor, bindMfa, hasMfa, currentPolicy } from "./admin-mfa";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthConfig, Clock } from "../config";
@@ -106,7 +106,7 @@ export function createAuthService({
     )
       return undefined;
     const profile = await resolvePrincipal(connection, user);
-    const policy = policyFor(config, profile);
+    const policy = await currentPolicy(connection, config, profile);
     if (!(await hasMfa(connection, config, user.id, policy, { kind: "session", value: sid }, now)))
       return undefined;
     return { session, profile, short: policy.short };
@@ -185,7 +185,7 @@ export function createAuthService({
           );
         }
         const profile = await resolvePrincipal(connection, user);
-        const policy = policyFor(config, profile);
+        const policy = await currentPolicy(connection, config, profile);
         const error = await checkSecondFactor(
           connection,
           config,

@@ -12,17 +12,17 @@ const require = createRequire(import.meta.url);
 test("actual old backend rollback preserves phone/image through account edit, new backend reads unchanged image", async (t) => {
   const { createApp, legacyIdentity } = await legacyProfileBackend(t);
   const f = await createProfileFixture(t, { legacyIdentity });
-  const a = await (await f.upload(pngImage(), 1)).json();
-  await f.request(
-    "/api/profile",
-    "PATCH",
-    {
-      revision: a.revision,
-      displayName: "Before rollback",
-      email: null,
-      phone: "0392969000",
-    },
-    f.user.accessToken,
+  // Schema 4 predates the MFA store. Use its own authentication service for
+  // pre-upgrade writes and run the current HTTP stack only after migration.
+  const { createProfileService } = await import("../backend/dist/profile/service.js");
+  const profiles = createProfileService(f);
+  const actor = await f.auth.authenticate(f.user.accessToken);
+  const a = await profiles.replaceAvatar(undefined, pngImage(), "image/png", 1, actor);
+  assert.ok(a.avatarId);
+  await profiles.updateSelf(
+    { displayName: "Before rollback", email: null, phone: "0392969000" },
+    a.revision,
+    actor,
   );
   const old = await serve(
     t,
@@ -63,16 +63,25 @@ test("actual old backend rollback preserves phone/image through account edit, ne
     }),
   });
   assert.equal(edit.status, 200);
-  const current = await (
-    await f.request("/api/profile", "GET", undefined, f.user.accessToken)
-  ).json();
+  const { migrate } = await import("../backend/dist/db/migrate.js");
+  const { createAuthService } = await import("../backend/dist/auth/service.js");
+  assert.deepEqual((await migrate(f.pool, resolve("backend/migrations"))).applied, [5, 6]);
+  const auth = createAuthService(f);
+  const challenge = await auth.login({ username: "user01", password: f.secrets.userPassword });
+  assert.equal(challenge.status, "password_change_required");
+  const password = "Lovely-Lantern!148";
+  await auth.changeRequiredPassword(challenge.challengeToken, password);
+  const { accessToken } = await auth.login({ username: "user01", password });
+  const response = await f.request("/api/profile", "GET", undefined, accessToken);
+  assert.equal(response.status, 200);
+  const current = await response.json();
   assert.equal(current.phone, "0392969000");
   assert.equal(current.avatarId, a.avatarId);
   assert.equal(current.displayName, "Edited by old backend");
   assert.equal(
     (
       await fetch(f.base + "/api/profile/avatar/" + a.avatarId, {
-        headers: { Authorization: "Bearer " + f.user.accessToken },
+        headers: { Authorization: "Bearer " + accessToken },
       })
     ).status,
     200,

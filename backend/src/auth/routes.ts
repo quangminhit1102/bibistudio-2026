@@ -1,3 +1,5 @@
+import { identityBridge } from "../db/identity-bridge";
+import { selfMfa, mfaCommand, factorCode } from "./mfa-self";
 import { Router, type RequestHandler, type Response } from "express";
 import type { Pool } from "mysql2/promise";
 import { z } from "zod";
@@ -41,10 +43,7 @@ export function authRoutes({
         .min(1)
         .max(64)
         .regex(/^[a-zA-Z0-9_.-]+$/),
-      otp: z
-        .string()
-        .regex(/^[0-9]{6}$/)
-        .optional(),
+      otp: factorCode.optional(),
       password: z
         .string()
         .min(1)
@@ -159,6 +158,27 @@ export function authRoutes({
     await auth.logout(String(req.cookies?.[cookieName] ?? ""));
     res.clearCookie(cookieName, cookieOptions).sendStatus(204);
   });
+  const manageMfa: RequestHandler = async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const header = req.get("authorization") ?? "";
+    if (!header.startsWith("Bearer "))
+      throw new ApiError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập lại");
+    const actor = await auth.authenticate(header.slice(7));
+    // Recovery build preserves existing factors and blocks enrollment changes.
+    if (identityBridge && req.method !== "GET")
+      throw new ApiError(503, "MFA_MAINTENANCE", "Tạm ngưng thay đổi Authenticator khi bảo trì.");
+    const result = await selfMfa(
+      pool,
+      clock,
+      config,
+      actor,
+      req.method === "GET" ? undefined : validate(mfaCommand, req.body),
+    );
+    if ("changed" in result) res.clearCookie(cookieName, cookieOptions);
+    res.json(identityBridge ? { ...result, available: false } : result);
+  };
+  router.get("/mfa", manageMfa);
+  router.post("/mfa", browser, manageMfa);
   router.get("/profile", async (req, res) => {
     const header = req.get("authorization") ?? "";
     if (!header.startsWith("Bearer "))

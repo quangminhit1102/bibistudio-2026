@@ -329,10 +329,13 @@ for (const competing of ["replace", "remove"])
   });
 test("retained avatar quota rejects upload before decode", async (t) => {
   const f = await createProfileFixture(t);
-  await f.pool.query(
-    "INSERT INTO profile_avatar_assets(id,user_id,format,width,height,bytes,sha256,created_at) SELECT UUID(),?,'png',1,1,1,REPEAT('a',64),NOW(3) FROM information_schema.columns LIMIT 128",
-    [f.user.profile.id],
+  // Avoid scanning unrelated schemas while parallel fixtures run DDL.
+  const rows = Array(128).fill("(UUID(),?,'png',1,1,1,REPEAT('a',64),NOW(3))");
+  const [insert] = await f.pool.query(
+    `INSERT INTO profile_avatar_assets(id,user_id,format,width,height,bytes,sha256,created_at) VALUES ${rows.join(",")}`,
+    Array(128).fill(f.user.profile.id),
   );
+  assert.equal(insert.affectedRows, 128);
   const response = await f.upload(Buffer.from("not an image"), 1);
   assert.equal(response.status, 429);
   assert.equal((await response.json()).error.code, "AVATAR_QUOTA_EXCEEDED");

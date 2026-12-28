@@ -1,3 +1,4 @@
+import { readFactor, consumeCode, recoveryPattern, type Factor } from "./mfa-store";
 import { createHmac } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { TOTP } from "otpauth";
@@ -20,16 +21,28 @@ export function readMfaConfig(env: NodeJS.ProcessEnv) {
       seen.add(match[2]);
     }
   }
-  return { seeds, requirePrivileged: flag === "true" };
+  const key = env.AUTH_MFA_ENCRYPTION_KEY;
+  if (key !== undefined && (!/^[a-f0-9]{64}$/.test(key) || key === env.AUTH_JWT_SECRET))
+    throw invalid();
+  return { key, seeds, requirePrivileged: flag === "true" };
 }
 
-export function policyFor(config: AuthConfig, principal: PrincipalDto) {
-  const seed = config.mfa?.seeds.get(principal.id.toLowerCase());
+export function policyFor(config: AuthConfig, principal: PrincipalDto, factor?: Factor) {
+  const seed = factor?.seed ?? config.mfa?.seeds.get(principal.id.toLowerCase());
   const privileged =
     principal.fullAccess ||
     principal.permissions.some((code) => /^(account|role)\./.test(code) && !code.endsWith(".view"));
   const required = !!seed || (privileged && !!config.mfa?.requirePrivileged);
-  return { seed, required, short: privileged || !!seed };
+  return {
+    factor,
+    enforced: privileged && !!config.mfa?.requirePrivileged,
+    seed,
+    required,
+    short: privileged || !!seed,
+  };
+}
+export async function currentPolicy(c: PoolConnection, config: AuthConfig, profile: PrincipalDto) {
+  return policyFor(config, profile, await readFactor(c, config, profile.id));
 }
 type Policy = ReturnType<typeof policyFor>;
 
@@ -75,6 +88,14 @@ export async function checkSecondFactor(
   }
   if (otp === undefined)
     return new ApiError(401, "MFA_REQUIRED", "Nhập mã từ ứng dụng Authenticator.");
+  if (
+    policy.factor &&
+    recoveryPattern.test(otp) &&
+    (await consumeCode(connection, config, id, policy.factor, otp))
+  ) {
+    await audit("auth.mfa_recovery");
+    return;
+  }
   if (validOtp(policy.seed, otp, now)) {
     const key = cacheKey(config, policy.seed, id, "otp", otp);
     await connection.execute(

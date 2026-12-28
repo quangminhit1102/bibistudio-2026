@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AdminHttpError } from "@/lib/admin-http";
-import { AuthenticatorCode } from "../authenticator-code";
+import { FactorInput } from "../factor-input";
 import { PasswordForm } from "../password-form";
 import { useAdmin } from "../../services/context";
 import { Button, Card, Field } from "../../shared/ui/primitives";
@@ -11,7 +11,9 @@ export function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState<string[] | null>(null);
-  const incomplete = otp !== null && otp.some((digit) => !digit);
+  const [recovery, setRecovery] = useState<string | null>(null);
+  const incomplete =
+    otp !== null && (recovery === null ? otp.some((digit) => !digit) : recovery.length !== 19);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -102,7 +104,7 @@ export function Login() {
                     await login(
                       otp === null
                         ? { username, password }
-                        : { username, password, otp: otp.join("") },
+                        : { username, password, otp: recovery ?? otp.join("") },
                     );
                   } catch (e) {
                     if (
@@ -110,11 +112,13 @@ export function Login() {
                       (e.code === "MFA_REQUIRED" || e.code === "MFA_INVALID")
                     ) {
                       setVisible(false);
+                      setRecovery((value) => (value === null ? null : ""));
                       setOtp(Array<string>(6).fill(""));
                       if (e.code === "MFA_INVALID") setError(e.message);
                       return;
                     }
                     setOtp(null);
+                    setRecovery(null);
                     if (e instanceof AdminHttpError && e.code === "PASSWORD_CHANGE_REQUIRED") {
                       setPassword("");
                       setRequiredChange(true);
@@ -145,6 +149,7 @@ export function Login() {
                     onChange={(e) => {
                       setUsername(e.target.value);
                       setOtp(null);
+                      setRecovery(null);
                       setError("");
                     }}
                   />
@@ -160,6 +165,7 @@ export function Login() {
                       onChange={(e) => {
                         setPassword(e.target.value);
                         setOtp(null);
+                        setRecovery(null);
                         setError("");
                       }}
                     />
@@ -175,11 +181,13 @@ export function Login() {
                   </span>
                 </Field>
                 {otp !== null && (
-                  <AuthenticatorCode
+                  <FactorInput
+                    recovery={recovery}
                     digits={otp}
                     invalid={!!error}
                     disabled={busy}
-                    onChange={(next) => {
+                    onChange={(next, code) => {
+                      setRecovery(code);
                       setOtp(next);
                       setError("");
                     }}

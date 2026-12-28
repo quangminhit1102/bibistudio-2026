@@ -195,6 +195,7 @@ export async function setupLocalDatabase() {
     DB_USER: configured.DB_USER || "bibi_local_runtime",
     DB_PASSWORD: configured.DB_PASSWORD || randomBytes(24).toString("hex"),
     AUTH_JWT_SECRET: configured.AUTH_JWT_SECRET || randomBytes(32).toString("hex"),
+    AUTH_MFA_ENCRYPTION_KEY: configured.AUTH_MFA_ENCRYPTION_KEY || randomBytes(32).toString("hex"),
     AUTH_ALLOWED_ORIGINS:
       configured.AUTH_ALLOWED_ORIGINS ||
       "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",

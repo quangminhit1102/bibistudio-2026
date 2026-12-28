@@ -67,3 +67,31 @@ it("asks for a six digit OTP only when requested, clears failures and resets on 
   fireEvent.change(username, { target: { value: "user02" } });
   expect(screen.queryByRole("group", { name: "Mã Authenticator" })).toBeNull();
 });
+
+it("formats a recovery code, clears it on rejection and switches back to six digits", async () => {
+  login
+    .mockRejectedValueOnce(new AdminHttpError(401, "MFA_REQUIRED", "Mã"))
+    .mockRejectedValueOnce(new AdminHttpError(401, "MFA_INVALID", "Mã không hợp lệ"));
+  render(<Login />);
+  fireEvent.change(screen.getByLabelText("Tên tài khoản"), { target: { value: "user01" } });
+  fireEvent.change(screen.getByLabelText("Mật khẩu", { exact: true }), {
+    target: { value: "sample" },
+  });
+  const submit = screen.getByRole("button", { name: "Đăng nhập" });
+  fireEvent.submit(submit.closest("form")!);
+  fireEvent.click(await screen.findByRole("button", { name: "Dùng mã khôi phục" }));
+  const input = screen.getByLabelText("Mã khôi phục");
+  fireEvent.change(input, { target: { value: "1234-abcd-5678-ef90" } });
+  expect(input).toHaveValue("1234-ABCD-5678-EF90");
+  fireEvent.submit(submit.closest("form")!);
+  await waitFor(() => expect(input).toHaveValue(""));
+  expect(login).toHaveBeenLastCalledWith({
+    username: "user01",
+    password: "sample",
+    otp: "1234-ABCD-5678-EF90",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Dùng ứng dụng Authenticator" }));
+  expect(
+    within(screen.getByRole("group", { name: "Mã Authenticator" })).getAllByRole("textbox"),
+  ).toHaveLength(6);
+});
