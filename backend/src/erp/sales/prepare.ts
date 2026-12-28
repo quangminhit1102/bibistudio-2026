@@ -215,7 +215,11 @@ export async function prepare(
   const people = await customers(c, uniq([customerId, ...checked.map((q) => q.customerId)]), write);
   const customer = people.get(customerId);
   const baselineRate =
-    old && !clone && (!form || form.customerId === old.customer_id) ? previousRate : Number(customer?.vat_enabled) === 1 ? Number(customer?.vat_rate ?? 8) : 8;
+    old && !clone && (!form || form.customerId === old.customer_id)
+      ? previousRate
+      : Number(customer?.vat_enabled) === 1
+        ? Number(customer?.vat_rate ?? 8)
+        : 8;
   const rate = form?.vatRate ?? baselineRate;
   if (form && rate !== baselineRate) await grant("sales.vat_toggle");
   const retainCustomer = same && legacy && form?.customerRevision == null;
