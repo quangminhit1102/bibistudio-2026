@@ -87,6 +87,7 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
       { path: "/admin/erp/sales-orders" },
       { path: "/admin/erp/stock" },
       { path: "/admin/erp/reports" },
+      { path: "/admin/erp/trash" },
     ],
   });
   for (const id of ["accounts", "audit", "settings", "content", "products", "sales", "customers"])
@@ -123,6 +124,7 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
     "../../src/routes/admin.erp.reports.tsx",
     "../../src/routes/admin.erp.sales-orders.tsx",
     "../../src/routes/admin.erp.stock.tsx",
+    "../../src/routes/admin.erp.trash.tsx",
   ]);
 });
 
@@ -187,7 +189,7 @@ test("sales-only navigation is available without pricing, customers or stock", (
   expect(canAccessAdminPath(seller, path, undefined, false)).toBe(false);
   expect(canAccessAdminPath(session(["sales_slip.view"]), path)).toBe(false);
 });
-test("business workspace has six destinations and no reconciliation UI", () => {
+test("business workspace has seven destinations and no reconciliation UI", () => {
   expect(erpModule.items.map((i) => i.label)).toEqual([
     "Khách hàng",
     "Sản phẩm",
@@ -195,7 +197,11 @@ test("business workspace has six destinations and no reconciliation UI", () => {
     "Phiếu mua hàng",
     "Tồn kho",
     "Báo cáo kinh doanh",
+    "Thùng rác",
   ]);
+  const restricted=session(["sales_items.view","customers.view"]);
+  expect(canAccessAdminPath(restricted,"/admin/erp/trash")).toBe(false);
+  expect(workspaceNavigation(restricted,"/admin/erp/items",undefined,true).groups.flatMap(g=>g.items.map(i=>i.path))).not.toContain("/admin/erp/trash");
   if (!moduleEnabled("erp")) return;
   const actor = session(["reports.view", "imports.reconcile", "stock.view"]);
   expect(canAccessAdminPath(actor, "/admin/erp/reconciliation")).toBe(false);

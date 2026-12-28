@@ -242,6 +242,9 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
   await post(user, "", staged, 403);
   const rateRequest = cmd("create", { form: { ...form, vat: true, vatRate: 10, lines: [entry] } });
   await post(user, "/preview", rateRequest, 403);
+  await f.pool.execute("UPDATE customers SET vat_rate=10 WHERE id=?", [customerId]);
+  assert.equal((await post(user, "/preview", rateRequest)).total, "125.4");
+  await f.pool.execute("UPDATE customers SET vat_rate=8 WHERE id=?", [customerId]);
   await grant("sales.vat_toggle");
   assert.equal((await post(user, "/preview", rateRequest)).total, "125.4");
   const preview = await post(user, "/preview", staged);

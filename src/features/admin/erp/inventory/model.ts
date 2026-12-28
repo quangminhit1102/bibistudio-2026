@@ -170,7 +170,7 @@ export function payload(d: Draft, allowNegative: boolean) {
   const base = {
     action,
     key: crypto.randomUUID(),
-    reason: reason.trim(),
+    reason: reason.trim() || (action !== "adjust" ? actions[action] : ""),
     ...(doc ? { id: doc.id, revision: doc.revision } : {}),
   };
   const expectedNegatives = allowNegative

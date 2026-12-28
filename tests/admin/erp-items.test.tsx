@@ -1,3 +1,4 @@
+import { TrashPage } from "../../src/features/admin/erp/Deletion";
 import userEvent from "@testing-library/user-event";
 import { test, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
@@ -6,14 +7,16 @@ import { Items } from "../../src/features/admin/erp/pages";
 import { AdminHttpError } from "../../src/lib/admin-http";
 
 const request = vi.fn();
+let fullAccess = false;
 const grants = ["sales_items.view"];
 vi.mock("../../src/features/admin/services/context", () => ({
   useAdmin: () => ({
-    session: { kind: "http", userId: "staff", principal: { permissions: grants } },
+    session: { kind: "http", userId: "staff", principal: { permissions: grants, fullAccess } },
     http: { request },
   }),
 }));
 afterEach(() => {
+  fullAccess = false;
   cleanup();
   sessionStorage.clear();
   request.mockReset();
@@ -45,8 +48,9 @@ test("SKU table uses server pagination, resets filters and gates actions", async
   expect(screen.queryByText("Sửa")).toBeNull();
   fireEvent.click(screen.getByLabelText("Trang cuối"));
   await waitFor(() => expect(request.mock.lastCall?.[0]).toContain("page=3"));
-  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "deleted" } });
-  await waitFor(() => expect(request.mock.lastCall?.[0]).toContain("status=deleted"));
+  expect(screen.queryByRole("option", { name: "Đã xóa" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
+  await waitFor(() => expect(request.mock.lastCall?.[0]).toContain("status=inactive"));
   expect(request.mock.lastCall?.[0]).toContain("page=1");
 });
 test("lost SKU response retains exactly the submitted barcode, price and key across remount", async () => {
@@ -63,7 +67,6 @@ test("lost SKU response retains exactly the submitted barcode, price and key acr
   expect(add.querySelector("svg")).toBeTruthy();
   fireEvent.click(add);
   for (const [label, value] of [
-    ["Mã SKU", "ABC"],
     ["Tên sản phẩm", "Sổ"],
     ["Đơn vị", "Cái"],
     ["Mã vạch", "00123"],
@@ -73,6 +76,7 @@ test("lost SKU response retains exactly the submitted barcode, price and key acr
   fireEvent.click(screen.getByText("Lưu"));
   await screen.findByText("Kiểm tra lại");
   const call = request.mock.calls[1];
+  expect(call[1].body).not.toHaveProperty("code");
   expect(call[1].body).toMatchObject({
     key: expect.any(String),
     action: "create",
@@ -97,11 +101,9 @@ test("a missing unit does not block code-only edits", async () => {
   await userEvent.click(await screen.findByRole("button", { name: /^Thao tác / }));
   await userEvent.click(await screen.findByRole("menuitem", { name: "Sửa" }));
   expect(screen.getByLabelText("Đơn vị")).not.toBeRequired();
-  fireEvent.change(screen.getByLabelText("Mã SKU"), { target: { value: "NEW" } });
+  expect(screen.getByLabelText("Mã SKU")).toHaveProperty("readOnly", true);
   fireEvent.click(screen.getByText("Lưu"));
-  await waitFor(() =>
-    expect(request.mock.calls[1][1].body).toMatchObject({ code: "NEW", unit: null }),
-  );
+  await waitFor(() => expect(request.mock.calls[1][1].body).toMatchObject({ unit: null }));
 });
 test("edit keeps dirty values on Escape and returns focus on explicit discard", async () => {
   grants.push("sales_items.update");
@@ -127,14 +129,13 @@ test("delete requires confirmation and displays a server link blocker", async ()
     .mockRejectedValueOnce(new AdminHttpError(409, "ITEM_LINKED", "Còn tồn kho."));
   open();
   await userEvent.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  expect(screen.queryByRole("menuitem", { name: "Xóa vĩnh viễn" })).toBeNull();
   await userEvent.click(await screen.findByRole("menuitem", { name: "Xóa" }));
-  expect(request).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByText("Xác nhận"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Còn tồn kho.");
+  expect(request).toHaveBeenCalledTimes(2);
   expect(request.mock.calls[1][1].body).toMatchObject({
-    action: "delete",
-    id: "private",
-    expectedRevision: 2,
+    mode: "trash",
+    rows: [{ kind: "items", id: "private", revision: 2 }],
   });
 });
 
@@ -173,4 +174,125 @@ test("editing a default price submits its own revision", async () => {
       price: "1234",
     }),
   );
+});
+
+test("catalogs keep only soft delete even for admin", async () => {
+  fullAccess = true;
+  grants.push("sales_items.delete");
+  request.mockResolvedValue({ items: [item], total: 1 });
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  expect(screen.getByRole("menuitem", { name: "Xóa" })).toBeVisible();
+  expect(screen.queryByText("Xóa vĩnh viễn")).toBeNull();
+  expect(screen.queryByText("Thùng rác")).toBeNull();
+});
+test("linked drafts need separate consent and no undo of void", async () => {
+  fullAccess = true;
+  grants.push("sales_items.delete");
+  request
+    .mockResolvedValueOnce({ items: [item], total: 1 })
+    .mockResolvedValueOnce({
+      token: "proof",
+      details: [{ ...item, kind: "items", block: "" }],
+      drafts: [{ id: "d", code: "PGH-001", revision: 1 }],
+    })
+    .mockResolvedValueOnce({ saved: true })
+    .mockResolvedValue({ items: [], total: 0 });
+  open();
+  await userEvent.click(await screen.findByRole("button", { name: /^Thao tác / }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Xóa" }));
+  expect(await screen.findByText("PGH-001")).toBeVisible();
+  const button = screen.getByRole("button", { name: "Xóa" });
+  expect(button).toBeDisabled();
+  await userEvent.click(screen.getByRole("checkbox", { name: /Đồng ý hủy/ }));
+  await userEvent.click(button);
+  expect(request.mock.calls[2][1].body).toMatchObject({
+    mode: "trash",
+    cancelDrafts: true,
+    token: "proof",
+  });
+  expect(screen.queryByText("Hoàn tác")).toBeNull();
+});
+test("admin trash restores selected records only", async () => {
+  fullAccess = true;
+  const a = { ...item, kind: "items", revision: 2, deleted: "Hôm nay" };
+  request
+    .mockResolvedValueOnce({ rows: [a, { ...a, name: "Khác", id: "b" }], more: false })
+    .mockResolvedValueOnce({ token: "proof", details: [a] });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TrashPage />
+    </QueryClientProvider>,
+  );
+
+  await userEvent.click(await screen.findByRole("checkbox", { name: /Sổ/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Khôi phục (1)" }));
+  expect(request.mock.lastCall[1].body).toEqual({
+    mode: "restore",
+    rows: [{ kind: "items", revision: 2, id: "private" }],
+  });
+  expect(await screen.findByText(/Khôi phục ở trạng thái/)).toBeVisible();
+});
+test("admin selects an import batch, previews a soft delete and undoes both records", async () => {
+  fullAccess = true;
+  const rows = [
+    { ...item, kind: "items", revision: 2 },
+    { ...item, kind: "items", name: "Bút", id: "b", revision: 1 },
+  ];
+  const batches = [{ id: "batch-1", action: "sheet.items", stamp: "10:15", total: 2 }];
+  request.mockImplementation(async (url, opt) => {
+    if (url.includes("/records/trash")) return { rows, batches, more: false };
+    if (url.includes("/records/change"))
+      return opt.body.token || opt.body.mode === "undo"
+        ? { saved: true }
+        : { token: "proof", details: rows };
+    return { items: [], total: 0 };
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TrashPage />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Xóa hàng loạt" }));
+  await userEvent.selectOptions(await screen.findByLabelText("Lần nhập Excel"), "batch-1");
+  await userEvent.click(screen.getByRole("button", { name: "Tìm" }));
+  expect(request.mock.lastCall[1].body).toMatchObject({ batch: "batch-1", live: true });
+  await userEvent.click(await screen.findByRole("button", { name: "Chọn trang này" }));
+  expect(screen.queryByRole("button", { name: "Xóa vĩnh viễn" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Xóa (2)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Xóa" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
+  expect(
+    request.mock.calls.find(([, options]) => options?.body?.mode === "undo")[1].body.rows,
+  ).toEqual([
+    { kind: "items", id: "private", revision: 3 },
+    { kind: "items", id: "b", revision: 2 },
+  ]);
+});
+test("Admin reviews documents without reposting or exposing a purge command", async () => {
+  fullAccess = true;
+  request.mockImplementation(async (_url, options) =>
+    options.body.documents
+      ? { documents: [{ id: "a", code: "PGH-123", state: "void", revision: 2 }], more: false }
+      : { rows: [], more: false },
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TrashPage />
+    </QueryClientProvider>,
+  );
+  for (const [label, path] of [
+    ["Phiếu bán", "sales-orders"],
+    ["Nhập kho", "receipts"],
+  ]) {
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    expect(await screen.findByRole("link", { name: "PGH-123" })).toHaveAttribute(
+      "href",
+      "/admin/erp/" + path + "?record=a",
+    );
+    expect(screen.getByText("Đã hủy")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Xóa vĩnh viễn" })).toBeNull();
+  }
+  expect(request.mock.calls.every(([url]) => url === "/api/erp/records/trash")).toBe(true);
+  expect(request.mock.calls.length).toBe(3);
 });

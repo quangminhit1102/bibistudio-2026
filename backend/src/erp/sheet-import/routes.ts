@@ -142,9 +142,13 @@ export function sheetRoutes(
             const { errors, drafts } = await checkSheet(c, sheet, principal, settings);
             if (errors.length)
               throw new ApiError(422, "INVALID_SHEET", "Tệp có lỗi. Hãy kiểm tra lại.", errors);
-            await writeSheet(c, sheet, drafts, settings);
+            const ids = await writeSheet(c, sheet, drafts, settings);
             const op = { ...identity(kind, hash), actorId, fromRevision: 0, toRevision: 1 };
-            const result = { count, permissions: (await requireErpTransaction(c)).permissions };
+            const result = {
+              count,
+              ...(ids ? { ids } : {}),
+              permissions: (await requireErpTransaction(c)).permissions,
+            };
             const operationId = await commitOperation(c, { ...op, result });
             await writeErpAudit(c, { ...op, operationId });
             return { count, replayed: false };

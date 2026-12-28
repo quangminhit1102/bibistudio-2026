@@ -192,7 +192,7 @@ test.each(["module off", "R0"])(
 );
 
 test("customer lifecycle from HTTP to immutable history", async () => {
-  const { request } = setup(true, list);
+  const { request, router } = setup(true, list);
   const user = userEvent.setup();
   const click = async (name: string) => user.click(await screen.findByRole("button", { name }));
   const link = async (name: string) => user.click(await screen.findByRole("link", { name }));
@@ -232,8 +232,9 @@ test("customer lifecycle from HTTP to immutable history", async () => {
       ],
     ]);
     if (action === "delete") {
-      await user.selectOptions(await screen.findByLabelText("Trạng thái"), "deleted");
-      await link("Nhà sách thử");
+      await screen.findByLabelText("Trạng thái");
+      expect(screen.queryByRole("option", { name: "Đã xóa" })).toBeNull();
+      await router.navigate({ to: "/admin/erp/customers/$id", params: { id } });
       await screen.findByRole("tab", { name: "Thông tin" });
     } else if (action !== "activate") await screen.findByText("Đã ngừng");
   }

@@ -13,10 +13,10 @@ import {
   type Preview,
 } from "./api";
 
-function show(field: string, value: string | boolean | null) {
+function show(field: string, value: string | number | boolean | null) {
   if (value === null || value === "") return "Chưa cung cấp";
   if (field === "kind") return customerKinds.find((k) => k.value === value)?.label;
-  if (typeof value === "boolean") return value ? "Có (8%)" : "Không";
+  if (typeof value === "boolean") return value ? "Có" : "Không";
   return value;
 }
 

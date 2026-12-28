@@ -114,8 +114,8 @@ test("old results cannot survive logout or a filter change", async () => {
   expect(screen.queryByText("Khách cũ")).toBeNull();
   const former = deferredPage();
   request.mockReturnValueOnce(former.promise);
-  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "deleted" } });
-  expect(last().searchParams.get("status")).toBe("deleted");
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
+  expect(last().searchParams.get("status")).toBe("inactive");
   await act(() => admin().logout());
   expect(query.getQueryCache().getAll()).toHaveLength(0);
   await act(() => admin().login({ username: "next", password: "" }));
@@ -266,7 +266,7 @@ test("pending deleted results cannot cross a restore revocation", async () => {
   await screen.findByText(customer.name);
   const slow = deferredPage();
   request.mockReturnValueOnce(slow.promise);
-  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "deleted" } });
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
   act(() => {
     admin().applyProfile(viewer);
   });

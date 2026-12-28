@@ -142,10 +142,6 @@ export async function prepare(
   const form = "form" in command ? command.form : undefined;
   const previousRate =
     json(old?.field_provenance)?.orderVatPercent ?? Math.round(Number(old?.vat_rate ?? 0.08) * 100);
-  const baselineRate =
-    old && !clone && (!form || form.customerId === old.customer_id) ? previousRate : 8;
-  const rate = form?.vatRate ?? baselineRate;
-  if (form && rate !== baselineRate) await grant("sales.vat_toggle");
   const date =
     form && (action !== "edit" || businessDay(old!.occurred_at) !== form.day)
       ? new Date(form.day + "T00:00:00+07:00")
@@ -218,6 +214,14 @@ export async function prepare(
   }
   const people = await customers(c, uniq([customerId, ...checked.map((q) => q.customerId)]), write);
   const customer = people.get(customerId);
+  const baselineRate =
+    old && !clone && (!form || form.customerId === old.customer_id)
+      ? previousRate
+      : Number(customer?.vat_enabled) === 1
+        ? Number(customer?.vat_rate ?? 8)
+        : 8;
+  const rate = form?.vatRate ?? baselineRate;
+  if (form && rate !== baselineRate) await grant("sales.vat_toggle");
   const retainCustomer = same && legacy && form?.customerRevision == null;
   if ((form && !retainCustomer) || action === "confirm") {
     if (!customer) throw missing();

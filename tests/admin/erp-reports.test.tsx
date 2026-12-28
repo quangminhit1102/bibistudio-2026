@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { render, cleanup, screen, within } from "@testing-library/react";
+import { render, cleanup, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Reports } from "@/features/admin/erp/reports/reports";
 import { Reconciliation } from "@/features/admin/erp/reports/reconciliation";
@@ -420,3 +420,34 @@ test("revenue ranking distinguishes eight decimal places and combines smaller va
   expect(buyers.getAllByRole("row")).toHaveLength(3);
   expect(screen.getByText("0,3 ₫")).toBeVisible();
 });
+for (const [utc, y] of [
+  ["16:59:59", 2026],
+  ["17:00:00", 2027],
+] as const)
+  test("VN rollover " + utc, async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-31T" + utc + "Z"));
+      request.mockImplementation(async (url: string) =>
+        url.includes("/years?")
+          ? { years: [y - 1, y], customers: [] }
+          : {
+              ...report,
+              from: y + "-01-01",
+              to: y + "-12-31",
+              overview: { year: y, revenue: "950000", activeProducts: 32 },
+            },
+      );
+      render(<Reports />);
+      expect(await screen.findByLabelText("Tổng quan kinh doanh")).toHaveTextContent(
+        "Doanh thu năm " + y,
+      );
+      await waitFor(() => {
+        const urls = request.mock.calls.map((c) => c[0]);
+        expect(urls).toContain("/api/erp/reports?from=" + y + "-01-01&to=" + y + "-12-31");
+        expect(urls).toContain("/api/erp/reports/years?first=" + (y - 2) + "&last=" + y);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });

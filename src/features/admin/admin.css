@@ -3419,3 +3419,9 @@
 .a-mfa-settings svg[role=img]{max-width:100%;height:auto}
 .a-mfa-codes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;width:100%;padding:14px;border:1px solid var(--a-border);border-radius:10px;text-align:center;font-size:14px}
 .a-factor-input .a-otp{margin-bottom:6px}
+.admin-root .a-modal:not(.a-modal-left,.a-modal-right) > .a-dialog-body.erp-delete-body,
+.erp-trash .erp-delete-body {display:flex;flex-direction:column;gap:14px;padding:22px;overflow-wrap:anywhere;min-height:0;overflow-y:auto}
+.erp-delete-body > * {flex-shrink:0}
+.erp-delete-body .erp-delete-footer {padding-top:18px;margin-top:4px;border-top:1px solid var(--a-border);gap:12px;flex-wrap:wrap}
+.erp-trash {display:grid;gap:16px;min-width:0}
+.erp-trash .a-actions{flex-wrap:wrap;gap:12px}
