@@ -1,4 +1,3 @@
-import { identityBridge, identityVersion } from "./db/identity-bridge";
 import express, { type Express } from "express";
 import type { ReleaseInfo } from "./release";
 import type { Pool, RowDataPacket } from "mysql2/promise";
@@ -168,16 +167,14 @@ export function createApp(release: ReleaseInfo, options: AppOptions = {}): Expre
     const [schema] = await options.db.query<RowDataPacket[]>(
       "SELECT version,state FROM schema_migrations ORDER BY version",
     );
-    const valid = identityBridge
-      ? await identityVersion(options.db)
-          .then((v) => v === 6 || !authConfig?.mfa?.key)
-          .catch(() => false)
-      : schema.length === 6 &&
-        schema.every((row, i) => row.version === i + 1 && row.state === "complete");
     const [[master]] = await options.db.query<RowDataPacket[]>(
       "SELECT COUNT(*) n FROM users WHERE is_master=1 AND active=1 AND deleted_at IS NULL",
     );
-    if (!valid || (master.n !== 1 && master.n !== "1"))
+    if (
+      schema.length !== 6 ||
+      schema.some((row, index) => row.version !== index + 1 || row.state !== "complete") ||
+      (master.n !== 1 && master.n !== "1")
+    )
       throw new ApiError(503, "NOT_READY", "Dịch vụ chưa sẵn sàng");
     if ((release.schemaVersion ?? 0) >= 4 && !options.profiles)
       throw new ApiError(503, "PROFILE_NOT_READY", "Dịch vụ hồ sơ chưa sẵn sàng");

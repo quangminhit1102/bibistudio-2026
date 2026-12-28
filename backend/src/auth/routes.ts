@@ -1,4 +1,3 @@
-import { identityBridge } from "../db/identity-bridge";
 import { selfMfa, mfaCommand, factorCode } from "./mfa-self";
 import { Router, type RequestHandler, type Response } from "express";
 import type { Pool } from "mysql2/promise";
@@ -164,9 +163,6 @@ export function authRoutes({
     if (!header.startsWith("Bearer "))
       throw new ApiError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập lại");
     const actor = await auth.authenticate(header.slice(7));
-    // Recovery build preserves existing factors and blocks enrollment changes.
-    if (identityBridge && req.method !== "GET")
-      throw new ApiError(503, "MFA_MAINTENANCE", "Tạm ngưng thay đổi Authenticator khi bảo trì.");
     const result = await selfMfa(
       pool,
       clock,
@@ -175,7 +171,7 @@ export function authRoutes({
       req.method === "GET" ? undefined : validate(mfaCommand, req.body),
     );
     if ("changed" in result) res.clearCookie(cookieName, cookieOptions);
-    res.json(identityBridge ? { ...result, available: false } : result);
+    res.json(result);
   };
   router.get("/mfa", manageMfa);
   router.post("/mfa", browser, manageMfa);
