@@ -7,7 +7,7 @@ permissions:
 jobs:
   rehearsal:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       BIBI_TEST_DB_HOST: 127.0.0.1
     steps:
@@ -18,13 +18,10 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
-      - name: Verify PR66
+      - name: Verify ERP integration
         run: |
-          echo 'b2a8b253a0b221bf15646172e00a0fbccbc88f6bd605a1a37da02a2d58583de6  qa66.mjs' | sha256sum -c -
-          cp qa66.mjs ../qa66.mjs
-          git checkout --detach 7848227b74a3415f5e8586bbb6fc1c5b3319f9be
-          test "$(git rev-parse HEAD)" = 7848227b74a3415f5e8586bbb6fc1c5b3319f9be
-          cp ../qa66.mjs .
+          git checkout --detach fb8e6174923d0986177e8ecd5d043f3e7858a1e4
+          test "$(git rev-parse HEAD)" = fb8e6174923d0986177e8ecd5d043f3e7858a1e4
           mkdir qa
           git log -1 --format='%H %T' > qa/identity.txt
           npm ci && npm --prefix backend ci && npm --prefix backend run build
@@ -42,26 +39,12 @@ jobs:
             sleep 2
           done
           exit 1
-      - name: Desktop ERP9
+      - name: Test ERP integration on MySQL
         run: |
           set -o pipefail
-          node node_modules/playwright/cli.js install --with-deps chromium
-          sed -i '24,28d;42,$d' qa66.mjs
-          cat >>qa66.mjs <<'EOF'
-           await open();await login('admin',f.secrets.masterPassword);
-           const path='/api/erp/customers/'+customerId;
-           const state=async action=>{const c=await admin(path);const intent={action,id:c.id,expectedRevision:c.revision,reason:'QA'};const {token,blockers}=await admin('/api/erp/customers/preview',{body:intent});assert.deepEqual(blockers,[]);await admin(path+'/'+action,{body:{intent,token,key:randomUUID()}})};
-           await state('deactivate');assert.equal((await admin(path)).state,'inactive');
-           const list=async v=>{await go('/admin/erp/customers');await p.getByLabel('Trạng thái',{exact:true}).selectOption(v);await btn(/^Tìm kiếm$/).click();await p.waitForTimeout(800);await btn(/^Thao tác /).click()};
-           await list('inactive');await shot('ngung');await p.getByRole('menuitem',{name:'Xóa',exact:true}).click();await shot('xoa');
-           await state('delete');assert.equal((await admin(path)).state,'deleted');await list('deleted');await shot('da-xoa');await p.getByRole('menuitem',{name:/Khôi phục/}).click();await shot('khoi-phuc');await state('restore');assert.equal((await admin(path)).state,'inactive');await go('/admin/erp/customers');await p.getByLabel('Trạng thái',{exact:true}).selectOption('inactive');await btn(/^Tìm kiếm$/).click();await p.getByText('ERP customer',{exact:true}).first().waitFor();await shot('sau-khoi-phuc');
-           await open();await p.setViewportSize({width:390,height:844});await go('/');await p.locator('main').first().waitFor();assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));console.log('390 home layout ok');
-          });
-          EOF
-          node --check qa66.mjs
-          node --test --test-force-exit qa66.mjs 2>&1 | tee qa/ui.txt
+          node --test --test-concurrency=1 backend/test/erp-{customer-contracts,customer-http,customer-lifecycle,permissions,items,deletion,price-http,sales-http,stock-http,reports-http,sheet-import,transitions,concurrency,legacy-customer-guards}.test.mjs 2>&1 | tee qa/mysql.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: inactive-66
+          name: hybrid-mysql
           path: qa/
