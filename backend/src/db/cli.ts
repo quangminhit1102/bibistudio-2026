@@ -1,7 +1,8 @@
+import { migrate } from "./migrate";
 import { resolve } from "node:path";
 import { readDbConfig } from "../config";
 import { createDbPool } from "./pool";
-import { migrate } from "./migrate";
+import { identityBridge, identityVersion } from "./identity-bridge";
 import { seedIdentity } from "./seed";
 import { cleanupAnalytics } from "../visitors/cleanup";
 import { readSchemaStatus } from "./status";
@@ -16,8 +17,12 @@ async function main(): Promise<void> {
   }
   const pool = createDbPool(readDbConfig());
   try {
-    if (command === "migrate") {
+    if (command === "migrate" && !identityBridge) {
       console.log(JSON.stringify(await migrate(pool, resolve(__dirname, "../../migrations"))));
+    } else if (command === "migrate") {
+      // This transitional build never owns DDL. Only the final v6 bundle may apply 006.
+      const version = await identityVersion(pool);
+      console.log(JSON.stringify({ version, applied: [] }));
     } else if (command === "seed") {
       const masterPassword = process.env.MASTER_ADMIN_PASSWORD || "";
       const userPassword = process.env.SEED_USER_PASSWORD || "";

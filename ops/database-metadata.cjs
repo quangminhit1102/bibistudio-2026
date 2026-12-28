@@ -4,7 +4,31 @@ const { readFile, readdir } = require("node:fs/promises");
 const { join } = require("node:path");
 const checksum = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const LOGIN_SECURITY_SCHEMA_VERSION = 5;
+const proofHash = "ef8758a0218c6b15b015dd76d5fb7ac8e4e5f564d3335fc40407adae07020176";
+function bridgeMetadata(database) {
+  if (
+    database.requiredMin !== 6 ||
+    database.migrationChecksums["006_authenticator.sql"] !== proofHash
+  )
+    throw new Error("Unexpected bridge source");
+  const migrationChecksums = { ...database.migrationChecksums };
+  delete migrationChecksums["006_authenticator.sql"];
+  return validateDatabaseMetadata({
+    ...database,
+    requiredMin: 5,
+    compatibleMax: 6,
+    migrationChecksums,
+    identityBridge: proofHash,
+  });
+}
 function validateDatabaseMetadata(data) {
+  const bridge =
+    data?.identityBridge === proofHash &&
+    data.requiredMin === 5 &&
+    data.compatibleMax === 6 &&
+    Object.keys(data.migrationChecksums ?? {}).length === 5 &&
+    data.migrationChecksums["005_login_security.sql"] ===
+      "7e0449e504e44c4cbee86c804572d357c3e7df264002e9d0aa4e71398cf8123e";
   const invalid = () => new Error("Invalid database release metadata");
   if (
     !data ||
@@ -14,7 +38,8 @@ function validateDatabaseMetadata(data) {
     data.compatibleMax < data.requiredMin ||
     (data.requiredMin < LOGIN_SECURITY_SCHEMA_VERSION &&
       data.compatibleMax >= LOGIN_SECURITY_SCHEMA_VERSION) ||
-    (data.requiredMin < 6 && data.compatibleMax >= 6) ||
+    (data.requiredMin < 6 && data.compatibleMax >= 6 && !bridge) ||
+    (data.identityBridge !== undefined && !bridge) ||
     data.compatibleMax > 10000 ||
     !/^[a-f0-9]{64}$/.test(data.catalogueChecksum ?? "") ||
     !data.migrationChecksums ||
@@ -33,6 +58,7 @@ function validateDatabaseMetadata(data) {
     )
       throw invalid();
   return {
+    ...(bridge ? { identityBridge: proofHash } : {}),
     requiredMin: data.requiredMin,
     compatibleMax: data.compatibleMax,
     migrationChecksums: Object.fromEntries(
@@ -60,6 +86,11 @@ async function verifyDatabaseAssets(backend, metadata) {
   let actual;
   try {
     actual = await createDatabaseMetadata(backend);
+    if (expected.identityBridge) {
+      if (checksum(await readFile(join(backend, "identity-bridge.sql"))) !== proofHash)
+        throw new Error("Invalid bridge asset");
+      await readFile(join(backend, "dist/db/identity-bridge.js"));
+    }
   } catch {
     throw new Error("Database migration/catalogue assets missing or invalid");
   }
@@ -81,11 +112,18 @@ function checkDatabaseCompatibility(release, schema) {
     schema.version > database.compatibleMax
   )
     throw new Error("Incompatible database schema");
+  if (
+    database.identityBridge &&
+    schema.version === 6 &&
+    schema.migrationChecksums?.["006_authenticator.sql"] !== proofHash
+  )
+    throw new Error("Database history checksum mismatch");
   for (const [name, hash] of Object.entries(database.migrationChecksums))
     if (schema.migrationChecksums?.[name] !== hash)
       throw new Error("Database history checksum mismatch");
 }
 module.exports = {
+  bridgeMetadata,
   LOGIN_SECURITY_SCHEMA_VERSION,
   createDatabaseMetadata,
   validateDatabaseMetadata,

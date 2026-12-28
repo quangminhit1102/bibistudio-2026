@@ -96,3 +96,31 @@ test("auth bundle requires exact migration/catalogue assets and rejects tamperin
   await writeFile(join(dir, "backend/migrations/001_identity.sql"), "tampered");
   await assert.rejects(validateBundle(dir), /checksum/i);
 });
+
+test("identity recovery bundle requires the exact v6 proof and never ships 006 as active DDL", async (t) => {
+  const db = require("../ops/database-metadata.cjs");
+  const full = await db.createDatabaseMetadata("backend");
+  const database = db.bridgeMetadata(full);
+  const dir = await mkdtemp(join(tmpdir(), "identity-bridge-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await cp("backend/migrations", join(dir, "migrations"), {
+    recursive: true,
+    filter: (path) => !path.endsWith("006_authenticator.sql"),
+  });
+  await cp("backend/analytics-catalogue.json", join(dir, "analytics-catalogue.json"));
+  await mkdir(join(dir, "dist/db"), { recursive: true });
+  await writeFile(join(dir, "dist/db/identity-bridge.js"), "fixture");
+  await assert.rejects(db.verifyDatabaseAssets(dir, database));
+  await cp("backend/migrations/006_authenticator.sql", join(dir, "identity-bridge.sql"));
+  await db.verifyDatabaseAssets(dir, database);
+  assert.throws(() => db.validateDatabaseMetadata({ ...database, identityBridge: undefined }));
+  assert.throws(() => db.validateDatabaseMetadata({ ...database, compatibleMax: 7 }));
+  const before = { version: 5, state: "complete", migrationChecksums: database.migrationChecksums };
+  const after = { version: 6, state: "complete", migrationChecksums: full.migrationChecksums };
+  db.checkDatabaseCompatibility({ database }, before);
+  db.checkDatabaseCompatibility({ database }, after);
+  assert.throws(() => db.checkDatabaseCompatibility({ database }, { ...before, version: 6 }));
+  assert.throws(() => db.checkDatabaseCompatibility({ database: full }, before));
+  await writeFile(join(dir, "identity-bridge.sql"), "changed");
+  await assert.rejects(db.verifyDatabaseAssets(dir, database));
+});

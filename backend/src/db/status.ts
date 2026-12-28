@@ -1,3 +1,4 @@
+import { identityBridge, identityVersion } from "./identity-bridge";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -15,6 +16,8 @@ export async function readSchemaStatus(pool: Pool, directory: string) {
   const files = (await readdir(directory))
     .filter((name) => /^\d{3}_[a-z_]+\.sql$/.test(name))
     .sort();
+  const proof = identityBridge && rows.length === 6 && files.length === 5;
+  if (proof) files.push("006_authenticator.sql");
   const migrationChecksums: Record<string, string> = {};
   let valid = rows.length <= files.length && files.length > 0;
   for (const [index, row] of rows.entries()) {
@@ -25,10 +28,17 @@ export async function readSchemaStatus(pool: Pool, directory: string) {
     }
     migrationChecksums[file] = row.checksum;
     const hash = createHash("sha256")
-      .update(await readFile(join(directory, file)))
+      .update(
+        await readFile(
+          proof && row.version === 6
+            ? join(directory, "../identity-bridge.sql")
+            : join(directory, file),
+        ),
+      )
       .digest("hex");
     if (hash !== row.checksum || row.state !== "complete") valid = false;
   }
+  if (identityBridge && !(await identityVersion(pool).catch(() => 0))) valid = false;
   return {
     version: rows.at(-1)?.version ?? 0,
     state: valid ? (rows.length ? "complete" : "empty") : "dirty",

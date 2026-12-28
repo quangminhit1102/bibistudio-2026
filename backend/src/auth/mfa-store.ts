@@ -1,3 +1,4 @@
+import { identityBridge, identityVersion } from "../db/identity-bridge";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthConfig } from "../config";
@@ -37,6 +38,15 @@ export function open(config: AuthConfig, context: string, encoded: string): Fact
 }
 // All reads and updates run under the owning user row lock.
 export async function readFactor(c: PoolConnection, config: AuthConfig, id: string) {
+  // Lock the migration ledger before accepting legacy logins.
+  try {
+    if (identityBridge && (await identityVersion(c, true)) === 5) {
+      if (config.mfa?.key) throw unavailable();
+      return;
+    }
+  } catch {
+    throw unavailable();
+  }
   const [[row]] = await c.execute<RowDataPacket[]>(
     "SELECT sealed_data FROM user_authenticators WHERE user_id=? FOR UPDATE",
     [id],

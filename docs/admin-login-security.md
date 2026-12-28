@@ -34,3 +34,9 @@ GET /api/auth/mfa returns status only. POST /api/auth/mfa accepts start, confirm
 For a lost device, verify identity independently, revoke affected sessions, invalidate pending password changes and replace the seed with a fresh one across all workers. Never restore a retired seed. Changing the key invalidates old MFA evidence. Removing a mapping can disable MFA for an account, so do not remove it as a recovery shortcut. Drain old workers during rotation.
 
 An older application ignores MFA settings. Treat rollback as a security downgrade. Restrict admin access first, revoke sessions and pending challenges, restore a compatible application and private configuration under operator control, then verify authentication before reopening access. No database downgrade is required.
+
+## Two-stage ERP9 upgrade
+
+The temporary recovery build ships 001–005 as migrations and 006 as a read-only proof. It verifies the exact history and table state on login, rejects dirty history, preserves legacy factors, and disables setup changes. It never applies identity DDL. Stage it on a clean v5 database without the new key. Verify health, login and the paired backup before promotion. Keep its release ID for rollback.
+
+The second build must ship all six migrations and no bridge proof. During maintenance apply 006 with the ordinary receiver and verify readiness. Provision the same protected encryption key on all workers before allowing enrollment. For rollback after migration keep the key and schema 6, and select only the verified recovery build. Never select the original v5 app after migration.
