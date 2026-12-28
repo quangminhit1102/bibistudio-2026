@@ -1,3 +1,4 @@
+import { DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
 import { createContext, useContext } from "react";
@@ -52,7 +53,7 @@ const initialPosition: Position = {
 };
 
 function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustomerApi> }) {
-  const { create, restore, getCustomers } = api;
+  const { create, getCustomers } = api;
   const client = useQueryClient();
   const [readDenial, setReadDenial] = useState<{ error: Error; listOnly: boolean }>();
   const keys = customerKeys(scope);
@@ -218,172 +219,182 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
 
   const filtered = filter.q || filter.status !== defaults.status || filter.vat !== defaults.vat;
   return (
-    <section className="erp-panel erp-customers">
-      <PageTitle
-        title="Khách hàng"
-        actions={
-          <div className="a-actions">
-            <SheetImport
-              kind="customers"
-              onSuccess={() => void client.invalidateQueries({ queryKey: keys })}
-            />
-            {create && (
-              <Link className="a-btn a-btn-primary a-btn-md" to="/admin/erp/customers/new">
-                <Plus size={16} aria-hidden /> Thêm khách hàng
-              </Link>
-            )}
-          </div>
-        }
-      />
-      {actions.dialog && !readDenial && allowRefresh(result.error) && (
-        <CustomerConfirmation {...actions.dialog} />
-      )}
-      <Card>
-        <form
-          className="erp-tools"
-          onSubmit={(e) => {
-            e.preventDefault();
-            change({ ...filter, q, row: 0 });
-          }}
-        >
-          <input
-            type="search"
-            aria-label="Từ khóa"
-            placeholder="Mã, tên, điện thoại hoặc địa chỉ"
-            maxLength={100}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <Button
-            className="erp-toggle"
-            aria-expanded={expanded}
-            aria-controls="customer-filters"
-            onClick={() => setExpanded(!expanded)}
-          >
-            Bộ lọc
-          </Button>
-          <div id="customer-filters" className="erp-tools" data-expanded={expanded}>
-            <select
-              aria-label="Lọc VAT"
-              value={filter.vat}
-              onChange={(e) =>
-                change({ ...filter, q, vat: e.target.value as Filter["vat"], row: 0 })
-              }
-            >
-              <option value="all">Tất cả VAT</option>
-              <option value="yes">Có VAT</option>
-              <option value="no">Không VAT</option>
-            </select>
-            <select
-              aria-label="Trạng thái"
-              value={filter.status}
-              onChange={(e) =>
-                change({ ...filter, q, status: e.target.value as Filter["status"], row: 0 })
-              }
-            >
-              <option value="active">Đang hoạt động</option>
-              <option value="inactive">Đã ngừng</option>
-              {restore && <option value="deleted">Đã xóa</option>}
-              <option value="all">Tất cả</option>
-            </select>
-            <Button onClick={reset} title="Khôi phục bộ lọc">
-              <RotateCcw size={15} aria-hidden />
-              Đặt lại
-            </Button>
-          </div>
-          <Button type="submit" variant="primary">
-            Tìm kiếm
-          </Button>
-        </form>
-        {readDenial && !pending ? (
-          <ErrorState error={readDenial.error} onRetry={() => setReadDenial(undefined)} />
-        ) : pending || result.isPending ? (
-          <Skeleton />
-        ) : result.error ? (
-          <ErrorState
-            error={
-              afterSave && allowRefresh(result.error)
-                ? new Error("Đã lưu, chưa tải được hồ sơ mới. " + failure(result.error).message)
-                : lookupError(result.error)
-            }
-            onRetry={() => void result.refetch()}
-          />
-        ) : result.data.customers.length ? (
-          <MenuContext.Provider value={actions.menu}>
-            <PageCsv<Summary>
-              resource="customers"
-              path={"customers?" + new URLSearchParams({ ...filter, row: String(filter.row) })}
-              fields={{
-                Mã: (r) => r.code,
-                "Khách hàng": (r) => r.name,
-                "Điện thoại": (r) => r.phone,
-                "Địa chỉ": (r) => r.address,
-                Email: (r) => r.email,
-                VAT: (r) => (r.vat ? "Có" : "Không"),
-                "Trạng thái": (r) =>
-                  ({ active: "Hoạt động", inactive: "Ngừng", deleted: "Đã xóa" })[r.state],
-              }}
-            />
-            <DataTable<Summary>
-              hideSearch
-              selectable={false}
-              pagingDisabled={result.isFetching}
-              scrollRegion={{ ref: container, label: "Danh sách khách hàng" }}
-              result={{
-                items: result.data.customers,
-                total:
-                  result.data.total ??
-                  filter.row +
-                    (result.data.moreCustomers ? pageSize + 1 : result.data.customers.length),
-                page: filter.row / pageSize + 1,
-                pageSize,
-              }}
-              state={{
-                page: filter.row / pageSize + 1,
-                pageSize,
-                search: q,
-                filters: {},
-                columnVisibility: columns,
-                sort: filter.sort
-                  ? { field: filter.sort, direction: filter.direction ?? "asc" }
-                  : undefined,
-              }}
-              onStateChange={(next) => {
-                if (next.columnVisibility !== columns) {
-                  setColumns(next.columnVisibility);
-                  return;
-                }
-                change({
-                  ...filter,
-                  row: (next.page - 1) * next.pageSize,
-                  limit: String(next.pageSize),
-                  sort: next.sort?.field ?? "code",
-                  direction: next.sort?.direction ?? "asc",
-                });
-              }}
-              rowProps={(c) => ({
-                tabIndex: 0,
-                "data-id": c.id,
-                onFocus: () => {
-                  focused.current = c.id;
-                },
-              })}
-              columns={customerColumns}
-            />
-          </MenuContext.Provider>
-        ) : filter.row ? (
-          <Skeleton />
-        ) : filtered ? (
-          <EmptyState
-            title="Không tìm thấy khách phù hợp"
-            description="Thử đổi từ khóa hoặc bộ lọc."
-            action={<Button onClick={reset}>Xóa bộ lọc</Button>}
-          />
-        ) : (
-          <EmptyState title="Chưa có khách hàng" description="Chưa có khách hàng đang hoạt động." />
+    <DeletionProvider
+      onRemoved={(ids) => {
+        if (ids.length) setAfterSave(true);
+        for (const id of ids) removeListRow(client, scope, id.toLowerCase());
+      }}
+    >
+      <section className="erp-panel erp-customers">
+        <PageTitle
+          title="Khách hàng"
+          actions={
+            <div className="a-actions">
+              <SheetImport
+                kind="customers"
+                onSuccess={() => void client.invalidateQueries({ queryKey: keys })}
+              />
+              {create && (
+                <Link className="a-btn a-btn-primary a-btn-md" to="/admin/erp/customers/new">
+                  <Plus size={16} aria-hidden /> Thêm khách hàng
+                </Link>
+              )}
+            </div>
+          }
+        />
+        {actions.dialog && !readDenial && allowRefresh(result.error) && (
+          <CustomerConfirmation {...actions.dialog} />
         )}
-      </Card>
-    </section>
+        <Card>
+          <form
+            className="erp-tools"
+            onSubmit={(e) => {
+              e.preventDefault();
+              change({ ...filter, q, row: 0 });
+            }}
+          >
+            <input
+              type="search"
+              aria-label="Từ khóa"
+              placeholder="Mã, tên, điện thoại hoặc địa chỉ"
+              maxLength={100}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <Button
+              className="erp-toggle"
+              aria-expanded={expanded}
+              aria-controls="customer-filters"
+              onClick={() => setExpanded(!expanded)}
+            >
+              Bộ lọc
+            </Button>
+            <div id="customer-filters" className="erp-tools" data-expanded={expanded}>
+              <select
+                aria-label="Lọc VAT"
+                value={filter.vat}
+                onChange={(e) =>
+                  change({ ...filter, q, vat: e.target.value as Filter["vat"], row: 0 })
+                }
+              >
+                <option value="all">Tất cả VAT</option>
+                <option value="yes">Có VAT</option>
+                <option value="no">Không VAT</option>
+              </select>
+              <select
+                aria-label="Trạng thái"
+                value={filter.status}
+                onChange={(e) =>
+                  change({ ...filter, q, status: e.target.value as Filter["status"], row: 0 })
+                }
+              >
+                <option value="active">Đang hoạt động</option>
+                <option value="inactive">Đã ngừng</option>
+
+                <option value="all">Tất cả</option>
+              </select>
+              <Button onClick={reset} title="Khôi phục bộ lọc">
+                <RotateCcw size={15} aria-hidden />
+                Đặt lại
+              </Button>
+            </div>
+            <Button type="submit" variant="primary">
+              Tìm kiếm
+            </Button>
+          </form>
+          {readDenial && !pending ? (
+            <ErrorState error={readDenial.error} onRetry={() => setReadDenial(undefined)} />
+          ) : pending || result.isPending ? (
+            <Skeleton />
+          ) : result.error ? (
+            <ErrorState
+              error={
+                afterSave && allowRefresh(result.error)
+                  ? new Error("Đã lưu, chưa tải được hồ sơ mới. " + failure(result.error).message)
+                  : lookupError(result.error)
+              }
+              onRetry={() => void result.refetch()}
+            />
+          ) : result.data.customers.length ? (
+            <MenuContext.Provider value={actions.menu}>
+              <PageCsv<Summary>
+                resource="customers"
+                path={"customers?" + new URLSearchParams({ ...filter, row: String(filter.row) })}
+                fields={{
+                  Mã: (r) => r.code,
+                  "Khách hàng": (r) => r.name,
+                  "Điện thoại": (r) => r.phone,
+                  "Địa chỉ": (r) => r.address,
+                  Email: (r) => r.email,
+                  VAT: (r) => (r.vat ? (r.vatRate??8)+"%" : "Không"),
+                  "Trạng thái": (r) =>
+                    ({ active: "Hoạt động", inactive: "Ngừng", deleted: "Đã xóa" })[r.state],
+                }}
+              />
+              <DataTable<Summary>
+                hideSearch
+                selectable={false}
+                pagingDisabled={result.isFetching}
+                scrollRegion={{ ref: container, label: "Danh sách khách hàng" }}
+                result={{
+                  items: result.data.customers,
+                  total:
+                    result.data.total ??
+                    filter.row +
+                      (result.data.moreCustomers ? pageSize + 1 : result.data.customers.length),
+                  page: filter.row / pageSize + 1,
+                  pageSize,
+                }}
+                state={{
+                  page: filter.row / pageSize + 1,
+                  pageSize,
+                  search: q,
+                  filters: {},
+                  columnVisibility: columns,
+                  sort: filter.sort
+                    ? { field: filter.sort, direction: filter.direction ?? "asc" }
+                    : undefined,
+                }}
+                onStateChange={(next) => {
+                  if (next.columnVisibility !== columns) {
+                    setColumns(next.columnVisibility);
+                    return;
+                  }
+                  change({
+                    ...filter,
+                    row: (next.page - 1) * next.pageSize,
+                    limit: String(next.pageSize),
+                    sort: next.sort?.field ?? "code",
+                    direction: next.sort?.direction ?? "asc",
+                  });
+                }}
+                rowProps={(c) => ({
+                  tabIndex: 0,
+                  "data-id": c.id,
+                  onFocus: () => {
+                    focused.current = c.id;
+                  },
+                })}
+                columns={customerColumns}
+              />
+            </MenuContext.Provider>
+          ) : filter.row ? (
+            <Skeleton />
+          ) : filtered ? (
+            <EmptyState
+              title="Không tìm thấy khách phù hợp"
+              description="Thử đổi từ khóa hoặc bộ lọc."
+              action={<Button onClick={reset}>Xóa bộ lọc</Button>}
+            />
+          ) : (
+            <EmptyState
+              title="Chưa có khách hàng"
+              description="Chưa có khách hàng đang hoạt động."
+            />
+          )}
+        </Card>
+      </section>
+    </DeletionProvider>
   );
 }
 
@@ -437,7 +448,7 @@ const customerColumns: ColumnDef<Summary, unknown>[] = [
     cell: ({ row }) => (
       <>
         <span className="erp-mobile-label">VAT: </span>
-        {row.original.vat ? "8%" : "Không"}
+        {row.original.vat ? (row.original.vatRate??8)+"%" : "Không"}
       </>
     ),
   },
