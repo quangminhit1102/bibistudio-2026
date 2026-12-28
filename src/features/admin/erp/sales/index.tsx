@@ -306,7 +306,13 @@ function SalesWorkspace() {
     queryFn: skipToken,
     gcTime: Infinity,
   });
-  const [pin, open] = useState<{ id: string; revision?: number }>(),
+  const [pin, open] = useState<{ id: string; revision?: number } | undefined>(() => {
+      const id =
+        typeof window === "undefined"
+          ? null
+          : new URLSearchParams(window.location.search).get("record");
+      return id && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id) ? { id } : undefined;
+    }),
     [editor, edit] = useState<{ mode: Mode; base?: Slip }>(),
     [history, versions] = useState(false);
   const mode = editor?.mode;
@@ -816,7 +822,7 @@ function SalesWorkspace() {
                     edit({ mode: "clone", base: order });
                   }}
                 >
-                  Nhân bản
+                  {order.status === "void" ? "Tạo nháp mới từ phiếu đã hủy" : "Nhân bản"}
                 </Button>
               )}
               {can("history") && (

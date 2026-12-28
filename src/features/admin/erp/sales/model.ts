@@ -48,6 +48,7 @@ export type Slip = Order &
   Form & {
     currentRevision: number;
     customerVat?: boolean | null;
+    customerVatRate?: number;
     subtotal: string;
     vatAmount: string;
     customerSubtotal: string;
