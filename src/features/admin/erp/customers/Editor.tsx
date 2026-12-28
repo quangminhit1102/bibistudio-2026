@@ -47,7 +47,7 @@ function initial(c?: Detail): Draft {
   return {
     name: c?.name ?? "",
     kind: c?.kind ?? "",
-    vatRate:String(c?.vat ? c.vatRate??8 : 8),
+    vatRate: String(c?.vat ? (c.vatRate ?? 8) : 8),
     vat: c ? String(c.vat) : "",
     representative: c?.representative ?? "",
     email: c?.email ?? "",
@@ -64,7 +64,13 @@ function patch(draft: Draft, c?: Detail) {
   for (const k of fields) {
     const value = draft[k].trim();
     if (c?.lockedFields.includes(k) || value === original[k].trim()) continue;
-    if (k==="vatRate") {if(draft.vat==="true"){changes.vat=true;changes.vatRate=Number(value)}continue}
+    if (k === "vatRate") {
+      if (draft.vat === "true") {
+        changes.vat = true;
+        changes.vatRate = Number(value);
+      }
+      continue;
+    }
     if (k === "vat") changes.vat = value === "true";
     else if (k === "kind") changes.kind = value as Detail["kind"];
     else if (k === "name") changes.name = value;
@@ -82,7 +88,8 @@ function validate(key: Key, raw: string) {
     case "kind":
       if (!customerKinds.some((k) => k.value === v)) return "Chọn loại khách hàng.";
       break;
-    case "vatRate":return /^(0|[1-9]\d?|100)$/.test(v)?undefined:"Nhập số nguyên từ 0 đến 100.";
+    case "vatRate":
+      return /^(0|[1-9]\d?|100)$/.test(v) ? undefined : "Nhập số nguyên từ 0 đến 100.";
     case "vat":
       if (!["true", "false"].includes(v)) return "Chọn có áp dụng VAT hay không.";
       break;
@@ -109,7 +116,7 @@ function validate(key: Key, raw: string) {
       if (n > 2000) return "Ghi chú không quá 2.000 ký tự.";
       break;
     case "reason":
-      return v.trim()?reasonError(v):undefined;
+      return v.trim() ? reasonError(v) : undefined;
   }
 }
 function editable(c: Detail, id: string) {
@@ -213,7 +220,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         id: base.id,
         expectedRevision: base.revision,
         changes,
-        reason: draft.reason.trim()||"Cập nhật khách hàng",
+        reason: draft.reason.trim() || "Cập nhật khách hàng",
       }
     : {
         action: "create",
@@ -254,7 +261,11 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
   function submit() {
     const next: Errors = {};
     for (const k of keys) {
-      if ((k==="reason" && (!base||!draft.reason.trim()))||(k==="vatRate" && draft.vat!=="true"))continue;
+      if (
+        (k === "reason" && (!base || !draft.reason.trim())) ||
+        (k === "vatRate" && draft.vat !== "true")
+      )
+        continue;
       const message = problem(k, draft[k]);
       if (message) next[k] = message;
     }
@@ -463,7 +474,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
 
   function field(k: Key) {
     const locked = base?.lockedFields.includes(k);
-    const required=["name","kind","vat","vatRate"].includes(k);
+    const required = ["name", "kind", "vat", "vatRate"].includes(k);
     const props = {
       id: "customer-" + k,
       value: draft[k],
@@ -505,7 +516,9 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
             <option value="true">Có</option>
             <option value="false">Không</option>
           </select>
-        ) : k==="vatRate" ? (<input {...props} type="number" min={0} max={100} step={1}/>) : k === "notes" || k === "address" || k === "reason" ? (
+        ) : k === "vatRate" ? (
+          <input {...props} type="number" min={0} max={100} step={1} />
+        ) : k === "notes" || k === "address" || k === "reason" ? (
           <textarea {...props} rows={3} />
         ) : (
           <input {...props} type={k === "phone" ? "tel" : k === "email" ? "email" : "text"} />
@@ -527,7 +540,16 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       >
         <PageTitle
           title={base ? "Chỉnh sửa khách hàng" : "Thêm khách hàng"}
-          description={base ? base.name+" · "+base.code.replace(/^ERP-([a-f0-9]{8})-[a-f0-9-]{27}$/i,(_,s)=>"KH-"+s.toUpperCase()) : "Mã sẽ được cấp sau khi lưu"}
+          description={
+            base
+              ? base.name +
+                " · " +
+                base.code.replace(
+                  /^ERP-([a-f0-9]{8})-[a-f0-9-]{27}$/i,
+                  (_, s) => "KH-" + s.toUpperCase(),
+                )
+              : "Mã sẽ được cấp sau khi lưu"
+          }
         />
         {current.error && <ErrorState error={current.error} />}
         {requireChange && <ErrorState error={tooLarge.error} />}
@@ -551,13 +573,20 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         )}
         <Card>
           <h2>Thông tin chính</h2>
-          <div className="a-form-grid">{fields.slice(0,draft.vat==="true"?4:3).map(field)}</div>
+          <div className="a-form-grid">
+            {fields.slice(0, draft.vat === "true" ? 4 : 3).map(field)}
+          </div>
         </Card>
         <Card>
           <h2>Liên hệ</h2>
           <div className="a-form-grid">{fields.slice(4).map(field)}</div>
         </Card>
-        {base && <details><summary>Ghi chú thay đổi (tùy chọn)</summary>{field("reason")}</details>}
+        {base && (
+          <details>
+            <summary>Ghi chú thay đổi (tùy chọn)</summary>
+            {field("reason")}
+          </details>
+        )}
         <div className="erp-tools">
           <Button
             disabled={!!busy}
