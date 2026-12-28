@@ -51,8 +51,10 @@ export async function loadDashboard(
   const prior = previousRange(range),
     current = aggregateAnalytics(visitors, sessions, range),
     previous = aggregateAnalytics(visitors, sessions, prior);
-  const business = summarizeSlips(slips, range, customers, products),
-    previousBusiness = summarizeSlips(slips, prior, customers, products);
+  // The catalogue count remains useful after ERP cutover. Legacy sales no longer need product indexes.
+  const salesProducts = cutover ? [] : products;
+  const business = summarizeSlips(slips, range, customers, salesProducts),
+    previousBusiness = summarizeSlips(slips, prior, customers, salesProducts);
   const categories = new Map<string, number>();
   for (const row of business.byProduct) {
     const name = products.find((p) => p.id === row.id)?.productType ?? "Sản phẩm";

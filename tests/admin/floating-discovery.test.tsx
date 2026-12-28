@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FloatingDiscovery } from "../../src/components/floating-discovery";
 
@@ -28,4 +28,13 @@ it("renders nothing for a site that has not enabled discovery", () => {
   config.discovery = undefined;
   const view = render(<FloatingDiscovery />);
   expect(view.container).toBeEmptyDOMElement();
+});
+
+it("dismisses the discovery link until the page is loaded again", () => {
+  const view = render(<FloatingDiscovery />);
+  fireEvent.click(screen.getByRole("button"));
+  expect(screen.queryByRole("link")).toBeNull();
+  view.unmount();
+  render(<FloatingDiscovery />);
+  expect(screen.getByRole("link")).toBeVisible();
 });

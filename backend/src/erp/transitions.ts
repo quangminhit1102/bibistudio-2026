@@ -306,6 +306,8 @@ export async function applyTransition(
   const permissions: string[] = [];
   if (request.kind !== "sale") {
     permissions.push("stock.view");
+    if (request.action === "receipt_create" && next.status === "confirmed")
+      permissions.push("stock.confirm");
     if (next.allowNegative) permissions.push("stock.override");
     if (request.kind === "adjustment" && request.action === "void")
       permissions.push("stock.adjust");
@@ -350,7 +352,7 @@ export async function applyTransition(
     if (stateOnly && !old) throw conflict();
     const status = next.status === "confirmed" ? 1 : next.status === "void" ? 2 : 0;
     if (request.kind !== "sale" && old && Number(old.status) === 2) throw conflict();
-    if (request.action === "receipt_create" && (header || status !== 0)) throw conflict();
+    if (request.action === "receipt_create" && (header || status === 2)) throw conflict();
     if (
       request.action === "receipt_edit" &&
       (!old || Number(old.status) !== 0 || Number(header.source) !== 0 || status !== 0)

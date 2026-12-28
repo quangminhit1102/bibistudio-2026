@@ -10,6 +10,7 @@ import {
   useDraft,
   mayWrite,
   actions,
+  effects,
   endpoint,
   errorText,
   identity,
@@ -49,7 +50,10 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
   const paused = useContext(CustomerEditorPaused);
   const recovery = useRecovery(actor),
     pending = recovery.value;
-  const [inventory, filterInventory] = useState<Filter>(empty),
+  const [inventory, filterInventory] = useState<Filter>({
+      ...empty,
+      columns: { received: false, sold: false, adjusted: false },
+    }),
     [docs, filterDocs] = useState<Filter>(empty);
   const [adjustments, showAdjustments] = useState(false),
     [ledger, showLedger] = useState<Sku>(),
@@ -149,8 +153,10 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
       if (!saved?.id || !saved.revision) throw new Error("Invalid response");
       recovery.set();
       void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"], refetchType: "none" });
-      go({ id: saved.id, kind });
-      notify("Đã lưu · " + actions[d.action] + " · Lần " + saved.revision);
+      const direct = !receipts && (d.action === "adjust" || d.action === "create");
+      go(direct ? undefined : { id: saved.id, kind });
+      if (direct) showAdjustments(false);
+      notify("Đã lưu · " + (direct ? d.reason : actions[d.action] + " · Lần " + saved.revision));
     } catch (error) {
       const e = error instanceof Error ? error : new Error();
       if (
@@ -245,9 +251,17 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
             <Editor
               draft={draft}
               change={change}
-              review={() => {
-                memory.set(draft);
-                preview(true);
+              review={(ready) => {
+                const direct = ready.action === "create" || ready.action === "adjust";
+                if (
+                  direct &&
+                  !effects(ready).some((row) => row.after < 0n && row.after !== row.before)
+                ) {
+                  void submit(ready, payload(ready, false));
+                } else {
+                  memory.set(ready);
+                  preview(true);
+                }
               }}
             />
           )
@@ -291,7 +305,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                 href="/admin/erp/receipts"
                 aria-current={receipts ? "page" : undefined}
               >
-                Phiếu nhập
+                Lịch sử nhập
               </a>
               {!receipts && (
                 <Button
@@ -299,7 +313,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                   variant={adjustments ? "primary" : "outline"}
                   onClick={() => showAdjustments(true)}
                 >
-                  Phiếu điều chỉnh
+                  Lịch sử điều chỉnh
                 </Button>
               )}
             </nav>
@@ -347,7 +361,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
           <Button onClick={() => go()}>{ledger ? "Về sổ kho" : "Về danh sách"}</Button>
         ) : ledger ? (
           <Button onClick={() => showLedger(undefined)}>Về tồn kho</Button>
-        ) : !pending && can("receive") ? (
+        ) : !pending && can("receive") && can("confirm") ? (
           <Button
             variant="primary"
             onClick={() =>
@@ -361,7 +375,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
               })
             }
           >
-            <Plus size={16} aria-hidden /> {receipts ? "Lập phiếu nhập" : "Nhập kho từ Excel"}
+            <Plus size={16} aria-hidden /> {receipts ? "Lập phiếu nhập" : "Nhập kho"}
           </Button>
         ) : null}
       </div>

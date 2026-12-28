@@ -65,7 +65,11 @@ const byAmount = (a: ReturnType<typeof bucket>, b: ReturnType<typeof bucket>) =>
 
 // One header per current order, not per line. Excel comparison groups by the
 // historical name, whereas the live customer matrix keeps distinct customers.
-export function summarize(source: ReportOrder[], customerIds?: string[]) {
+export function summarize(
+  source: ReportOrder[],
+  customerIds?: string[],
+  customerCodes?: Map<string, string>,
+) {
   const customers = new Map<string, ReturnType<typeof bucket>>(),
     products = new Map<string, Product>();
   const monthlyC = empty(),
@@ -123,7 +127,12 @@ export function summarize(source: ReportOrder[], customerIds?: string[]) {
     monthlyC: monthlyC.map(money),
     monthlyD: monthlyD.map(money),
     monthlyQty: monthlyQty.map(quantity),
-    customers: [...customers.values()].sort(byAmount).map(finish),
+    customers: [...customers.entries()]
+      .sort(([, a], [, b]) => byAmount(a, b))
+      .map(([id, row]) => ({
+        ...finish(row),
+        ...(customerCodes ? { code: customerCodes.get(id) ?? "" } : {}),
+      })),
     products: [...products.values()]
       .sort(byAmount)
       .map((row) => ({ ...finish(row), sku: row.sku, policy: row.policy })),
@@ -267,6 +276,7 @@ export async function currentReport(
     ...summarize(
       orders,
       headers.map((h) => h.customer_id),
+      new Map(options.map((o) => [o.id, o.code])),
     ),
   };
 }
@@ -313,4 +323,32 @@ export async function annualCustomers(c: PoolConnection, query: Record<string, u
     customers.set(id, row);
   }
   return { years, customers: [...customers.values()] };
+}
+
+// Keep the year and catalogue figures in the same authorized snapshot as the selected period.
+export async function dashboardReport(
+  c: PoolConnection,
+  input: Record<string, unknown>,
+  now: Date,
+) {
+  const report = await currentReport(c, input);
+  const year = new Date(now.getTime() + 7 * 3600000).getUTCFullYear();
+  const [[catalogue]] = await c.execute<RowDataPacket[]>(
+    "SELECT COUNT(*) total FROM sales_items WHERE active=1 AND deleted_at IS NULL AND archived_at IS NULL",
+  );
+  let revenue = report.c;
+  if (report.from !== year + "-01-01" || report.to !== year + "-12-31") {
+    const [[annual]] = await c.execute<RowDataPacket[]>(
+      `SELECT CAST(COALESCE(SUM(customer_subtotal),0) AS CHAR) total
+       FROM erp_order_current WHERE status=1 AND visible=1 AND occurred_at>=? AND occurred_at<?
+       ${report.customerId ? "AND customer_id=?" : ""}`,
+      [
+        year - 1 + "-12-31 17:00:00",
+        year + "-12-31 17:00:00",
+        ...(report.customerId ? [report.customerId] : []),
+      ],
+    );
+    revenue = money(units(annual.total));
+  }
+  return { ...report, overview: { year, revenue, activeProducts: Number(catalogue.total) } };
 }

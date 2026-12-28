@@ -117,6 +117,8 @@ export async function prepare(
   };
   await grant("sales.view");
   await grant("sales." + action);
+  const confirmNow = action === "create" && command.confirmNow;
+  if (confirmNow) await grant("sales.confirm");
   const clone = action === "clone";
   const existing =
     action === "create"
@@ -156,7 +158,13 @@ export async function prepare(
   const products = [...catalog.values()];
   const sourceById = new Map(previous.map((l) => [l.public_id, l]));
   const status =
-    action === "void" ? 2 : action === "confirm" ? 1 : clone ? 0 : Number(old?.status ?? 0);
+    action === "void"
+      ? 2
+      : action === "confirm" || confirmNow
+        ? 1
+        : clone
+          ? 0
+          : Number(old?.status ?? 0);
   const visible =
     clone || action === "unhide" ? 1 : action === "hide" ? 0 : Number(old?.visible ?? 1);
   const original = old && json(old.customer_snapshot);

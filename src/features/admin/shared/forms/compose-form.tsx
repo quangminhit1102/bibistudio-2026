@@ -249,7 +249,7 @@ export default function ComposeForm({
           )}
           {languagePanel(
             <fieldset disabled={busy || writeBlocked} className="a-compose-layout">
-              <legend className="a-sr-only">
+              <legend className="a-compose-title">
                 {post ? "Biên tập bài viết" : "Biên tập sản phẩm"}
               </legend>
               <div className="a-compose-stack">

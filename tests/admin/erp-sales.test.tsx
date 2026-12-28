@@ -173,7 +173,7 @@ test("keyboard entry, customer switch retains quote, preview, frozen retry acros
   expect(await screen.findByText(/Hai mười đồng/)).toBeTruthy();
   expect(guard).toHaveBeenLastCalledWith(true);
   expect(attempts).toHaveLength(0);
-  await user.type(screen.getByLabelText("Lý do"), "Khách đặt");
+  expect(screen.queryByLabelText("Lý do")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Lưu nháp" }));
   await screen.findByText(/Chưa rõ kết quả/);
   expect(attempts).toHaveLength(1);
@@ -261,7 +261,8 @@ test("confirm rechecks stale quote and requires stock consent without a separate
   await user.click(await screen.findByRole("button", { name: "Xác nhận bán" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("19 ₫ → 25 ₫");
   await user.click(screen.getByText("Giữ giá đã chụp"));
-  await user.type(await screen.findByLabelText("Lý do"), "Đã duyệt");
+  await screen.findByLabelText(/Cho phép tồn âm/);
+  expect(screen.queryByLabelText("Lý do")).toBeNull();
   const submit = screen.getByRole("button", { name: "Xác nhận bán" });
   expect(submit).toBeDisabled();
   await user.click(screen.getByLabelText(/Cho phép tồn âm/));
@@ -272,7 +273,7 @@ test("confirm rechecks stale quote and requires stock consent without a separate
       action: "confirm",
       allowNegative: true,
       negativeReview: "reviewed-shortage",
-      reason: "Đã duyệt",
+      reason: "Xác nhận bán · Đã xác nhận tồn âm",
       keepPrices: true,
       id: slip.id,
       revision: 2,
@@ -407,14 +408,15 @@ test("exact customer filter resets paging and shares its criteria with CSV", asy
   await waitFor(() => expect(selected().has("customerId")).toBe(false));
 });
 
-test("back from hide clears the reason before void; list filter survives detail", async () => {
+test("only void requires a reason and the list filter survives detail", async () => {
   grants.push("sales.hide", "sales.void");
   request.mockImplementation(async (path) => (path.includes("?") ? { rows: [slip] } : slip));
   open();
   fireEvent.change(screen.getByLabelText("Tìm phiếu"), { target: { value: "PGH" } });
   fireEvent.click(await screen.findByText(slip.code));
   fireEvent.click(await screen.findByText("Ẩn phiếu"));
-  fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Tạm ẩn" } });
+  await screen.findByText("Quay lại");
+  expect(screen.queryByLabelText("Lý do")).toBeNull();
   fireEvent.click(screen.getByText("Quay lại"));
   fireEvent.click(await screen.findByText("Hủy phiếu"));
   expect(await screen.findByLabelText("Lý do")).toHaveValue("");
@@ -446,7 +448,8 @@ test("after 401 and reload only the opaque key survives; reconcile never resubmi
   const page = open();
   fireEvent.click(await screen.findByText(slip.code));
   fireEvent.click(await screen.findByText("Ẩn phiếu"));
-  fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Không lưu lý do" } });
+  await screen.findByText("Quay lại");
+  expect(screen.queryByLabelText("Lý do")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Ẩn phiếu" }));
   await waitFor(() => expect(writes).toBe(1));
   page.unmount();
@@ -505,8 +508,6 @@ test("stock conflict shows affected item and refreshes preview without resubmitt
   open();
   fireEvent.click(await screen.findByText(slip.code));
   fireEvent.click(await screen.findByText("Xác nhận bán"));
-  fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Kiểm tra" } });
-  fireEvent.click(screen.getByRole("button", { name: "Xác nhận bán" }));
   expect(await screen.findByText(/Bút đỏ: tồn/)).toBeTruthy();
   fireEvent.click(screen.getByText("Cập nhật tồn và xem lại"));
   expect(await screen.findByLabelText(/Cho phép tồn âm/)).not.toBeChecked();
@@ -533,8 +534,6 @@ test("conflicting edit remains on its original base across a detail cache refres
   open(client);
   fireEvent.click(await screen.findByText(slip.code));
   fireEvent.click(await screen.findByText("Chỉnh sửa"));
-  fireEvent.click(screen.getByText("Xem lại phiếu"));
-  fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Sửa" } });
   fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
   await screen.findByText("Bỏ thay đổi và tải lại");
   await client.refetchQueries({ predicate: (q) => q.queryKey.includes("detail") });
@@ -628,7 +627,8 @@ test.each([null, {}, { id: slip.id, revision: 0 }, { id: "bad", revision: 1 }])(
     open();
     fireEvent.click(await screen.findByText(slip.code));
     fireEvent.click(await screen.findByText("Ẩn phiếu"));
-    fireEvent.change(await screen.findByLabelText("Lý do"), { target: { value: "Đối chiếu" } });
+    await screen.findByText("Quay lại");
+    expect(screen.queryByLabelText("Lý do")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ẩn phiếu" }));
     await screen.findByText(/Chưa rõ kết quả/);
     const key = request.mock.calls.find(([p]) => p === root)![1].body.key;
@@ -682,3 +682,49 @@ test("duplicate SKU consumes shared availability and VAT changes per slip", () =
   expect(cart(form)?.total).toBe("1320.0000000000");
   expect(cart({ ...form, vat: false })?.total).toBe("1200.0000000000");
 });
+
+test.each([true, false])(
+  "new sale with confirm grant %s submits once without a required review",
+  async (confirm) => {
+    grants.push("sales.create");
+    if (confirm) grants.push("sales.confirm");
+    const writes: unknown[] = [];
+    request.mockImplementation(async (path, options) => {
+      if (path.startsWith(root + "/customers"))
+        return { rows: [{ name: "Khách B", id: "b", revision: 1, vat: 1 }] };
+      if (path.startsWith(root + "/items"))
+        return { rows: [{ id: "sku", name: "Bút", unit: "Cây" }] };
+      if (path === root + "/quotes")
+        return {
+          rows: [
+            { itemId: "sku", customerId: "b", source: "default", token: "quote", price: "19" },
+          ],
+        };
+      if (path.startsWith(root + "?")) return { rows: [] };
+      if (path === root) {
+        writes.push(options.body);
+        return { id: slip.id, revision: 1 };
+      }
+      return { ...slip, status: confirm ? "confirmed" : "draft", revision: 1, currentRevision: 1 };
+    });
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByText("Lập phiếu"));
+    await user.click(screen.getByLabelText("Tìm khách hàng"));
+    await user.click(await screen.findByRole("button", { name: /Khách B/ }));
+    await user.click(screen.getByLabelText("Tìm sản phẩm"));
+    await user.click(await screen.findByRole("button", { name: /Bút/ }));
+    await user.click(screen.getByText("Thêm dòng"));
+    await screen.findByLabelText("SL dòng 1");
+    if (!confirm) expect(screen.queryByRole("button", { name: "Tạo phiếu" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: confirm ? "Tạo phiếu" : "Lưu nháp" }));
+    await screen.findByText("Đã lưu · Lần 1");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({
+      action: "create",
+      reason: confirm ? "Tạo phiếu bán" : "Lưu nháp",
+    });
+    if (confirm) expect(writes[0]).toHaveProperty("confirmNow", true);
+    else expect(writes[0]).not.toHaveProperty("confirmNow");
+  },
+);

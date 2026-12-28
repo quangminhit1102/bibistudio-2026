@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { render, cleanup, screen } from "@testing-library/react";
+import { render, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Reports } from "@/features/admin/erp/reports/reports";
 import { Reconciliation } from "@/features/admin/erp/reports/reconciliation";
@@ -301,7 +301,9 @@ test("Website report columns sort exact totals and support page sizes", async ()
   render(<Reports />);
   await user.click(await screen.findByRole("button", { name: "Khách hàng", pressed: false }));
   await user.click(await screen.findByRole("button", { name: "Tổng C" }));
-  expect(screen.getAllByRole("row")[1]).toHaveTextContent("B");
+  expect(
+    within(screen.getByRole("table", { name: "Doanh thu khách hàng (C)" })).getAllByRole("row")[1],
+  ).toHaveTextContent("B");
   await user.selectOptions(screen.getByLabelText("Số dòng mỗi trang"), "10");
   await user.click(screen.getByRole("button", { name: "Cột" }));
   expect(screen.getByRole("checkbox", { name: "Tổng C" })).toBeChecked();
@@ -319,4 +321,102 @@ test("annual report keeps namesakes separate and supports code filtering", async
   await u.type(await screen.findByLabelText("Tìm khách nhiều năm"), "KH02");
   expect(screen.queryByText("Same · KH01")).toBeNull();
   expect(screen.getAllByText("Same · KH02").length).toBeGreaterThan(0);
+});
+
+test("dashboard shows the current year and active catalogue separately from period quantities", async () => {
+  request
+    .mockResolvedValueOnce({
+      ...report,
+      from: "2025-03-01",
+      to: "2025-03-31",
+      overview: { year: 2026, revenue: "950000", activeProducts: 32 },
+    })
+    .mockResolvedValueOnce({ years: [], customers: [] });
+  render(<Reports />);
+  const overview = await screen.findByLabelText("Tổng quan kinh doanh");
+  expect(overview).toHaveTextContent(/Doanh thu năm 2026.*950\.000 ₫/);
+  expect(overview).toHaveTextContent(/Tổng số sản phẩm32/);
+  expect(overview).toHaveTextContent(/Số sản phẩm đã bán2/);
+  expect(overview).toHaveTextContent(/Số phiếu đã bán1/);
+  expect(screen.getByText(/Doanh thu trong kỳ/)).toHaveTextContent("7 ₫");
+});
+test("rankings page through all results, keep Top N when reversed and search independently", async () => {
+  const user = userEvent.setup();
+  request
+    .mockResolvedValueOnce({
+      ...report,
+      customers: Array.from({ length: 23 }, (_, i) => ({
+        name: "Đại lý " + i,
+        code: "KH" + i,
+        amount: String(100 - i),
+        months,
+      })),
+      products: Array.from({ length: 21 }, (_, i) => ({
+        ...report.products[0],
+        name: "Sổ tay " + i,
+        key: "SP" + i,
+        qty: String(21 - i),
+        amount: String(100 + i),
+      })),
+    })
+    .mockResolvedValueOnce({ years: [], customers: [] });
+  render(<Reports />);
+  const buyers = within(await screen.findByRole("table", { name: "Doanh thu theo khách hàng" }));
+  const products = within(screen.getByRole("table", { name: "Xếp hạng sản phẩm" }));
+  const next = screen.getByLabelText("Trang sau khách hàng");
+  expect(buyers.getAllByRole("row")).toHaveLength(9);
+  await user.click(next);
+  await user.click(next);
+  expect(buyers.getByText("Mã KH22")).toBeVisible();
+  expect(next).toBeDisabled();
+  await user.type(screen.getByLabelText("Top khách hàng"), "13");
+  await user.click(next);
+  expect(buyers.getAllByRole("row")).toHaveLength(6);
+  expect(next).toBeDisabled();
+  await user.click(screen.getByLabelText(/Sắp xếp khách hàng.*tăng dần/));
+  expect(buyers.getAllByRole("row")[1]).toHaveTextContent("Mã KH12");
+  await user.click(screen.getByLabelText("Xem tất cả khách hàng"));
+  expect(buyers.getAllByRole("row")[1]).toHaveTextContent("Mã KH22");
+  const search = screen.getByLabelText("Tìm khách trong kỳ");
+  await user.type(search, "dai ly 19");
+  expect(buyers.getAllByRole("row")).toHaveLength(2);
+  await user.clear(search);
+  await user.type(search, "kh17");
+  expect(buyers.getByText("Đại lý 17")).toBeVisible();
+  await user.type(screen.getByLabelText("Top sản phẩm"), "2");
+  expect(products.getAllByRole("row")[1]).toHaveTextContent("Mã SP0");
+  await user.selectOptions(screen.getByLabelText("Xếp hạng theo"), "amount");
+  expect(products.getAllByRole("row")[1]).toHaveTextContent("Mã SP20");
+  await user.click(screen.getByLabelText(/Sắp xếp sản phẩm.*tăng dần/));
+  expect(products.getAllByRole("row")[1]).toHaveTextContent("Mã SP19");
+  await user.type(screen.getByLabelText("Lọc xếp hạng sản phẩm"), "sp99");
+  expect(screen.getByText("Không có sản phẩm phù hợp.")).toBeVisible();
+  expect(buyers.getByText("Đại lý 17")).toBeVisible();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+test("revenue ranking distinguishes eight decimal places and combines smaller values exactly", async () => {
+  const user = userEvent.setup();
+  request
+    .mockResolvedValueOnce({
+      ...report,
+      customers: [
+        { name: "A", amount: "123456789123456.00000001", months },
+        { name: "B", amount: "123456789123456.00000002", months },
+      ],
+      products: ["9", "8", "7", "6", "5", "0.1", "0.2"].map((amount, i) => ({
+        ...report.products[0],
+        amount,
+        key: "X" + i,
+      })),
+    })
+    .mockResolvedValueOnce({ years: [], customers: [] });
+  render(<Reports />);
+  const buyers = within(await screen.findByRole("table", { name: "Doanh thu theo khách hàng" }));
+  expect(buyers.getAllByRole("row")[1]).toHaveTextContent("B");
+  const limit = screen.getByLabelText("Top khách hàng");
+  await user.type(limit, "0");
+  expect(limit).toHaveValue(null);
+  expect(buyers.getAllByRole("row")).toHaveLength(3);
+  expect(screen.getByText("0,3 ₫")).toBeVisible();
 });

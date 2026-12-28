@@ -449,3 +449,53 @@
 .v4-import input[hidden] {
   display: none;
 }
+
+.erp-compact-list .a-table {
+  min-width: 0;
+}
+.erp-compact-list .a-table td {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .erp-compact-list .a-table,
+  .erp-compact-list .a-table :is(thead, tbody) {
+    display: block;
+  }
+  .erp-compact-list .a-table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--a-bg);
+    padding: 4px;
+  }
+  .erp-compact-list .a-table thead th {
+    width: auto !important;
+    padding: 6px 8px;
+  }
+  .erp-compact-list .a-table thead th:not(:has(button)) {
+    display: none;
+  }
+  .erp-compact-list .a-table tbody tr {
+    display: grid;
+    padding: 12px;
+    gap: 9px;
+    border-top: 1px solid var(--a-border);
+  }
+  .erp-panel .erp-compact-list .a-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+  }
+  .erp-compact-list .a-table tbody td::before {
+    content: attr(data-column-label);
+    color: var(--a-muted);
+    font-size: 12px;
+  }
+  .erp-compact-list .a-table tbody td small {
+    flex-basis: 100%;
+  }
+}

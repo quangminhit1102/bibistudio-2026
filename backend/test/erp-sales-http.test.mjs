@@ -427,3 +427,27 @@ test("per-slip VAT arithmetic", async () => {
   assert.equal(totals("200", false, 10).grand_total, "200");
   assert.equal(totals("1.2345", true, 5).vat_amount, "0.061725");
 });
+
+test("quick sale requires both grants, posts once, and leaves no draft on shortage", async (t) => {
+  const { f, user, admin, form, line, write } = await setup(t);
+  const body = cmd("create", { form, confirmNow: true });
+  for (const code of ["sales.view", "sales.create"])
+    await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [code]);
+  await post(user, "", body, 403);
+  const shortage = cmd("create", {
+    confirmNow: true,
+    form: { ...form, lines: [{ ...line, qty: "12" }] },
+  });
+  assert.equal((await write(shortage, 409)).error.code, "STOCK_CONFLICT");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_orders"), "0");
+  const review = await post(admin, "/preview", shortage);
+  assert.equal(review.status, "confirmed");
+  const accepted = { ...shortage, allowNegative: true, negativeReview: review.negativeReview };
+  const pin = await write(accepted);
+  assert.deepEqual(await write(accepted), pin);
+  assert.equal(pin.revision, 1);
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "-2.0000");
+  await write(cmd("void", { ...pin, reason: "" }), 400);
+  await write(cmd("void", pin));
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "10.0000");
+});

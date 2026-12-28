@@ -78,11 +78,11 @@ function Orders({
     ...reads,
   });
   return (
-    <div className="sale-card">
+    <div className="sale-card erp-compact-list">
       {history ? (
         <h2>Lịch sử phiên bản</h2>
       ) : (
-        <div className="erp-tools">
+        <div className="erp-tools sale-filters">
           <label>
             Tìm phiếu
             <input
@@ -196,12 +196,15 @@ function Orders({
                 accessorKey: "day",
                 header: "Ngày",
                 enableSorting: !history,
-                cell: ({ row: { original: s } }) =>
-                  history && s.createdAt
-                    ? new Date(s.createdAt.replace(" ", "T") + "Z").toLocaleString("vi-VN", {
-                        timeZone: "Asia/Ho_Chi_Minh",
-                      })
-                    : day(s.day),
+                cell: ({ row: { original: s } }) => (
+                  <span className="sale-date">
+                    {history && s.createdAt
+                      ? new Date(s.createdAt.replace(" ", "T") + "Z").toLocaleString("vi-VN", {
+                          timeZone: "Asia/Ho_Chi_Minh",
+                        })
+                      : day(s.day)}
+                  </span>
+                ),
               },
               {
                 accessorKey: "name",
@@ -366,13 +369,15 @@ function SalesWorkspace() {
     open(next);
     versions(false);
   }
-  async function preview(command: Command) {
+  async function preview(command: Command, quick = false) {
     clear();
     if (command === retry) note(reason);
     wait(true);
     try {
       const data = await api<Preview>("/preview", command);
-      show({ data, command });
+      if (quick && !data.changeBasis && !data.stock.some((row) => row.requiresOverride)) {
+        await submit(command);
+      } else show({ data, command });
     } catch (e) {
       fail(e);
       retain(command);
@@ -384,7 +389,7 @@ function SalesWorkspace() {
     return {
       action,
       key: crypto.randomUUID(),
-      reason: "Xem trước",
+      reason: actions[action],
       ...(order && action !== "create" ? { id: order.id, revision: order.revision } : {}),
     };
   }
@@ -494,6 +499,7 @@ function SalesWorkspace() {
   const priceChanges =
     issue?.code === "PRICE_CHANGED" && Array.isArray(issue.details) ? issue.details : [];
   const action = review?.command.action;
+  const actionLabel = review?.command.confirmNow ? "Tạo phiếu" : action && actions[action];
   const heading = review
     ? "Xem lại phiếu"
     : mode
@@ -772,7 +778,7 @@ function SalesWorkspace() {
               {!unresolved && current && order.status !== "void" && (
                 <>
                   {order.status === "draft" && can("confirm") && (
-                    <Button variant="primary" onClick={() => preview(command("confirm"))}>
+                    <Button variant="primary" onClick={() => preview(command("confirm"), true)}>
                       Xác nhận bán
                     </Button>
                   )}
@@ -841,7 +847,16 @@ function SalesWorkspace() {
               }}
               order={order}
               back={() => (dirty ? askDiscard(true) : leaveEditor())}
-              review={(form) => preview({ ...command(mode), form: payload(form) })}
+              review={(form, intent) =>
+                preview(
+                  {
+                    ...command(mode),
+                    form: payload(form),
+                    ...(intent === "issue" ? { confirmNow: true, reason: "Tạo phiếu bán" } : {}),
+                  },
+                  intent !== "review",
+                )
+              }
             />
           </div>
         )}
@@ -850,7 +865,7 @@ function SalesWorkspace() {
             <Document slip={review.data} preview />
             <Impact data={review.data} />
             <div className="sale-card">
-              <h2>{actions[action]}</h2>
+              <h2>{actionLabel}</h2>
               {action === "void" && (
                 <p className="sale-warning">
                   Phiếu đã hủy không thể khôi phục. Lịch sử vẫn được giữ lại.
@@ -880,18 +895,18 @@ function SalesWorkspace() {
                   Cho phép tồn âm · Tôi đã kiểm tra số lượng thiếu và vẫn muốn tiếp tục.
                 </label>
               )}
-              <label>
-                Lý do
-                <input
-                  value={reason}
-                  maxLength={500}
-                  onChange={(e) => note(e.target.value)}
-                  required={["void", "hide", "unhide"].includes(action)}
-                  placeholder={
-                    ["void", "hide", "unhide"].includes(action) ? "Bắt buộc" : "Không bắt buộc"
-                  }
-                />
-              </label>
+              {action === "void" && (
+                <label>
+                  Lý do
+                  <input
+                    value={reason}
+                    maxLength={500}
+                    onChange={(e) => note(e.target.value)}
+                    required
+                    placeholder="Bắt buộc"
+                  />
+                </label>
+              )}
               <div className="erp-tools">
                 <Button variant="outline" onClick={clear}>
                   Quay lại
@@ -900,7 +915,7 @@ function SalesWorkspace() {
                 <Button
                   variant={action === "void" ? "destructive" : "primary"}
                   disabled={
-                    (["void", "hide", "unhide"].includes(action) && !reason.trim()) ||
+                    (action === "void" && !reason.trim()) ||
                     (shortage && !negative) ||
                     (review.data.changeBasis && !basis)
                   }
@@ -909,14 +924,14 @@ function SalesWorkspace() {
                       ...review.command,
                       reason:
                         reason.trim() ||
-                        actions[review.command.action] + (negative ? " · Đã xác nhận tồn âm" : ""),
+                        review.command.reason + (negative ? " · Đã xác nhận tồn âm" : ""),
                       allowNegative: negative,
                       negativeReview: negative ? review.data.negativeReview : undefined,
                       ...(review.command.form ? { acceptBasis: basis } : {}),
                     })
                   }
                 >
-                  {actions[action]}
+                  {actionLabel}
                 </Button>
               </div>
             </div>

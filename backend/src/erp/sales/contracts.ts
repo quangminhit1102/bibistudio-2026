@@ -54,7 +54,12 @@ const fields = {
   acceptBasis: z.boolean().default(false),
 };
 export const command = z.discriminatedUnion("action", [
-  z.strictObject({ ...common, action: z.literal("create"), ...fields }),
+  z.strictObject({
+    ...common,
+    action: z.literal("create"),
+    ...fields,
+    confirmNow: z.literal(true).optional(),
+  }),
   z.strictObject({ ...common, action: z.enum(["clone", "edit"]), id, revision, ...fields }),
   z.strictObject({
     ...common,

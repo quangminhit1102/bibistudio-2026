@@ -206,7 +206,7 @@ export function Editor({
 }: {
   mode: Mode;
   order?: Slip;
-  review: (form: Form) => void;
+  review: (form: Form, intent: "save" | "issue" | "review") => void;
   onChange: () => void;
   back: () => void;
 }) {
@@ -299,7 +299,7 @@ export function Editor({
       wait(false);
     }
   }
-  function check() {
+  function check(intent: "save" | "issue" | "review") {
     if (!customerId && !(mode === "edit" && order?.legacy))
       return fail("Chọn khách hàng cho phiếu.");
     if (!lines.length) return fail("Thêm ít nhất một sản phẩm.");
@@ -311,7 +311,7 @@ export function Editor({
       invalid.focus();
       return fail("Kiểm tra các trường được đánh dấu.");
     }
-    review(form);
+    review(form, intent);
   }
   return (
     <fieldset ref={root} disabled={busy} className="sale-editor">
@@ -356,7 +356,8 @@ export function Editor({
           )}
           <label>
             Địa chỉ
-            <input
+            <textarea
+              rows={2}
               value={form.address}
               maxLength={2000}
               onChange={(e) => update({ address: e.target.value })}
@@ -376,48 +377,52 @@ export function Editor({
               onChange={(e) => update({ day: e.target.value })}
             />
           </label>
+          <div className="sale-tax">
+            {" "}
+            <label>
+              <input
+                type="checkbox"
+                checked={form.vat}
+                disabled={!can("vat_toggle")}
+                onChange={(e) =>
+                  update({
+                    vat: e.target.checked,
+                    vatRate:
+                      Number.isInteger(form.vatRate) && form.vatRate! >= 0 && form.vatRate! <= 100
+                        ? form.vatRate
+                        : 8,
+                  })
+                }
+              />{" "}
+              Tính VAT {form.vatRate ?? 8}%
+            </label>
+            {form.vat && (
+              <label>
+                Thuế suất (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={Number.isNaN(form.vatRate) ? "" : (form.vatRate ?? 8)}
+                  disabled={!can("vat_toggle")}
+                  aria-invalid={
+                    !Number.isInteger(form.vatRate) || form.vatRate! < 0 || form.vatRate! > 100
+                  }
+                  onChange={(e) => update({ vatRate: e.target.valueAsNumber })}
+                />
+              </label>
+            )}
+          </div>
           <label>
             Ghi chú
             <textarea
+              rows={2}
               value={form.notes}
               maxLength={4000}
               onChange={(e) => update({ notes: e.target.value })}
             />
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={form.vat}
-              disabled={!can("vat_toggle")}
-              onChange={(e) =>
-                update({
-                  vat: e.target.checked,
-                  vatRate:
-                    Number.isInteger(form.vatRate) && form.vatRate! >= 0 && form.vatRate! <= 100
-                      ? form.vatRate
-                      : 8,
-                })
-              }
-            />{" "}
-            Tính VAT {form.vatRate ?? 8}%
-          </label>
-          {form.vat && (
-            <label>
-              Thuế suất (%)
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step={1}
-                value={Number.isNaN(form.vatRate) ? "" : (form.vatRate ?? 8)}
-                disabled={!can("vat_toggle")}
-                aria-invalid={
-                  !Number.isInteger(form.vatRate) || form.vatRate! < 0 || form.vatRate! > 100
-                }
-                onChange={(e) => update({ vatRate: e.target.valueAsNumber })}
-              />
-            </label>
-          )}
         </div>
       </div>
       <div className="sale-card">
@@ -558,13 +563,26 @@ export function Editor({
       </div>
       <div className="sale-card">
         {totals && <Totals data={totals} vat={form.vat} />}
-        <div className="erp-tools">
-          <Button variant="outline" onClick={back}>
-            Quay lại
+        <div className="sale-commands">
+          {mode === "create" && can("confirm") && (
+            <Button variant="primary" onClick={() => check("issue")}>
+              Tạo phiếu
+            </Button>
+          )}
+          <Button
+            variant={mode === "create" && can("confirm") ? "outline" : "primary"}
+            onClick={() => check("save")}
+          >
+            {mode === "edit" ? "Lưu thay đổi" : mode === "clone" ? "Lưu bản sao" : "Lưu nháp"}
           </Button>
-          <Button variant="primary" onClick={check}>
-            Xem lại phiếu
-          </Button>
+          <div>
+            <Button variant="ghost" onClick={back}>
+              Quay lại
+            </Button>
+            <Button variant="ghost" onClick={() => check("review")}>
+              Xem lại phiếu
+            </Button>
+          </div>
         </div>
       </div>
     </fieldset>
