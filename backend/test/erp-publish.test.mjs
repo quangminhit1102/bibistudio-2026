@@ -177,26 +177,21 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   const [sku] = await f.rows("SELECT name,unit,barcode FROM sales_items WHERE public_id=?", [
     pair.itemId,
   ]);
-  await assert.rejects(
+  const readCode = () => f.scalar("SELECT code FROM sales_items WHERE public_id=?", [pair.itemId]);
+  const originalCode = await readCode();
+  const editSku = (changes) =>
     saveItem(f, f.actor, {
       action: "update",
       id: pair.itemId,
       expectedRevision: 1,
       key: randomUUID(),
-      code: "NEW-CODE",
       ...sku,
-      name: "Other SKU",
-    }),
-    { code: "ITEM_WORKBOOK_LOCKED" },
-  );
-  await saveItem(f, f.actor, {
-    action: "update",
-    id: pair.itemId,
-    expectedRevision: 1,
-    key: randomUUID(),
-    code: "NEW-CODE",
-    ...sku,
-  });
+      ...changes,
+    });
+  await assert.rejects(editSku({ code: "NEW-CODE" }), { code: "INVALID_INPUT" });
+  await assert.rejects(editSku({ name: "Other SKU" }), { code: "ITEM_WORKBOOK_LOCKED" });
+  await editSku({});
+  assert.equal(await readCode(), originalCode);
   for (const customerId of [pair.customerId, null]) {
     await changePrice(f, f.actor, {
       key: randomUUID(),
@@ -409,6 +404,7 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
   ]);
   assert.notEqual((await preview()).receiptHash, report.receiptHash);
   await publish(next);
+  assert.equal(await readCode(), originalCode);
   const skuId = await f.scalar("SELECT id FROM sales_items WHERE public_id=?", [pair.itemId]);
   assert.equal((await resolvePrices(f.pool, customerId, [String(skuId)]))[0].source, "manual");
   assert.equal((await preview()).ok, true);
