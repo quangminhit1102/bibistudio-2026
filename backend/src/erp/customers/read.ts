@@ -14,7 +14,7 @@ type Summary = Pick<Fields, "name" | "address" | "phone" | "email" | "representa
   state: State;
   revision: number;
   vat: number;
-  vatRate:number;
+  vatRate: number;
   active: number;
   deleted: string | null;
 };
@@ -198,7 +198,7 @@ export async function customerDetail(c: PoolConnection, id: BusinessId): Promise
   if (row.source === "erp_native" && row.state === "inactive") actions.push("delete");
   const lockedFields = ["code", "source"];
   if (row.source === "excel_import") {
-    lockedFields.push("name", "kind", "address", "vat", "vatRate","taxCode");
+    lockedFields.push("name", "kind", "address", "vat", "vatRate", "taxCode");
     const original = await excelOrigin(c, row);
     for (const field of contactFields) if (original?.[field] !== null) lockedFields.push(field);
   }
