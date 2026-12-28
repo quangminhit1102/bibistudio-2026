@@ -5,7 +5,7 @@ import { createErpFixture } from "./helpers/erp.mjs";
 import { withErpWrite } from "../dist/erp/transaction.js";
 
 const path = "/api/erp/items";
-const fields = { code: "AA", name: "Sổ tay", barcode: "00123", unit: "Cuốn" };
+const fields = { name: "Sổ tay", barcode: "00123", unit: "Cuốn" };
 const create = { action: "create", key: randomUUID(), ...fields, defaultPrice: "0.1234" };
 test("SKU HTTP: strict decimals, duplicate keys, revision, lifecycle and replay", async (t) => {
   const f = await createErpFixture(t);
@@ -25,8 +25,9 @@ test("SKU HTTP: strict decimals, duplicate keys, revision, lifecycle and replay"
   assert.deepEqual(await user(path + "/reconcile", lookup), { saved: false });
   assert.deepEqual(await save(create), result);
   assert.equal((await save({ ...create, name: "Khác" }, 409)).error.code, "IDEMPOTENCY_CONFLICT");
-  for (const change of [{ barcode: null }, { code: "B" }])
-    await save({ ...create, ...change, key: randomUUID() }, 409);
+  await save({ ...create, code: "B", key: randomUUID() }, 400);
+  const duplicate = await save({ ...create, barcode: " 00123 ", key: randomUUID() }, 409);
+  assert.match(duplicate.error.message, /Mã vạch/);
   const id = result.id;
   const edit = {
     action: "update",
@@ -40,6 +41,7 @@ test("SKU HTTP: strict decimals, duplicate keys, revision, lifecycle and replay"
   await save(edit);
   await save({ ...edit, key: randomUUID() }, 409);
   const [item] = (await admin(path)).items;
+  assert.match(item.code, /^SP-[0-9]{6,}$/);
   assert.equal(item.name, "Bìa");
   assert.equal(item.defaultPrice, "0.1234");
   assert.equal(item.barcode, "00123");
@@ -143,14 +145,14 @@ test("SKU search, stable sorted pages and transaction-scoped import rollback", a
   );
   assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "12");
 });
-test("SKU code edits preserve a missing unit but cannot erase an existing one", async (t) => {
+test("Immutable SKU edits preserve a missing unit but cannot erase an existing one", async (t) => {
   const f = await createErpFixture(t);
   const { admin } = await f.http();
   const { id } = await admin(path, { body: create });
   const body = {
     action: "update",
     ...fields,
-    code: "NEW",
+
     unit: null,
     id,
     key: randomUUID(),
@@ -158,9 +160,10 @@ test("SKU code edits preserve a missing unit but cannot erase an existing one", 
   };
   await admin(path, { body, status: 400 });
   await f.pool.execute("UPDATE sales_items SET unit=NULL WHERE public_id=?", [id]);
+  await admin(path, { body: { ...body, code: "NEW" }, status: 400 });
   await admin(path, { body });
   const [row] = (await admin(path)).items;
-  assert.equal(row.code, "NEW");
+  assert.match(row.code, /^SP-[0-9]{6,}$/);
   assert.equal(row.unit, null);
 });
 test("price from item modal is permissioned, atomic and replayable", async (t) => {
@@ -190,4 +193,17 @@ test("price from item modal is permissioned, atomic and replayable", async (t) =
   const { history } = await admin("/api/erp/prices/history?itemId=" + id);
   assert.equal(history.length, 1);
   assert.match(JSON.stringify(history), /1234/);
+});
+
+test("parallel creates reserve distinct SKU and one trimmed barcode", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin } = await f.http();
+  const post = (barcode) =>
+    admin(path, { body: { ...create, barcode, key: randomUUID() }, status: null });
+  const pair = await Promise.all([post(" 0009 "), post("0009")]);
+  assert.deepEqual(pair.map((x) => x.status).sort(), [200, 409]);
+  assert.equal((await post("   ")).status, 200);
+  assert.equal((await post(null)).status, 200);
+  assert.equal(await f.scalar("SELECT COUNT(DISTINCT code) FROM sales_items"), "3");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items WHERE barcode IS NULL"), "2");
 });

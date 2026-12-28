@@ -181,6 +181,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
     revision: 1,
     state: "active",
     vat: 0,
+    vatRate: 0,
   };
   const { kind, ...row } = summary;
   assert.deepEqual(await admin(base + "?q=00123"), {
@@ -210,7 +211,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
   const actions = ["update", "deactivate", "delete", "restore", "activate"];
   for (const action of actions) {
     const update = action === "update";
-    const intent = change(results.at(-1), action, update ? { vat: true } : undefined);
+    const intent = change(results.at(-1), action, update ? { vat: true, vatRate: 10 } : undefined);
     const result = await admin(update ? path : path + "/" + action, {
       method: update ? "PATCH" : "POST",
       body: await command(admin, intent),
@@ -230,7 +231,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
     history.items.map((v) => v.action),
     ["create", ...actions].reverse(),
   );
-  assert.deepEqual(history.items[4].changes, [{ field: "vat", before: false, after: true }]);
+  assert.deepEqual(history.items[4].changes, [{ field: "vat", before: false, after: true }, {field:"vatRate",before:0,after:10}]);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE target_id=?", [id]), "6");
 });
 
