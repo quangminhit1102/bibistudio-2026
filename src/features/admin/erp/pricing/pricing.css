@@ -389,3 +389,35 @@
     padding-inline: 4px;
   }
 }
+.erp-price-client {
+  position: relative;
+  max-width: 155px;
+}
+.price-page .erp-scroll .price-grid th .erp-price-client button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.price-page .erp-scroll .price-grid th:has([role="tooltip"]) {
+  z-index: 15;
+  overflow: visible;
+}
+.erp-price-client [role="tooltip"] {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 212px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--a-surface);
+  color: var(--a-text);
+  box-shadow: 0 4px 24px #0003;
+  border: 1px solid var(--a-border);
+  font-weight: 400;
+  text-align: left;
+}

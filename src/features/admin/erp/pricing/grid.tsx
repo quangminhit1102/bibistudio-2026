@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { type usePriceDraft } from "./draft";
 import {
   type Customer,
@@ -26,6 +26,42 @@ type Props = {
   order: string;
   desc: boolean;
 };
+function CustomerHeader({ c, kind }: { c: Customer; kind: string }) {
+  const [show, set] = useState(false);
+  const id = useId();
+  const code = c.code?.replace(
+    /^ERP-([a-f0-9]{8})-[a-f0-9-]{27}$/i,
+    (_, s) => "KH-" + s.toUpperCase(),
+  );
+  return (
+    <div
+      className="erp-price-client"
+      onMouseEnter={() => set(true)}
+      onMouseLeave={() => set(false)}
+    >
+      <button
+        type="button"
+        aria-describedby={show ? id : undefined}
+        onFocus={() => set(true)}
+        onClick={() => set(true)}
+        onBlur={() => set(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            set(false);
+          }
+        }}
+      >
+        {c.name}
+      </button>
+      {show && (
+        <span role="tooltip" id={id}>
+          {c.name} · {code} · {kind} · {c.vat ? "VAT " + c.vat + "%" : "Không VAT"}
+        </span>
+      )}
+    </div>
+  );
+}
 export function Grid({
   draft,
   items,
@@ -235,8 +271,7 @@ export function Grid({
                   {heading("defaultPrice", "Mặc định")}
                   {customers.map((c) => (
                     <th key={c.id}>
-                      {customerLabel(c)}
-                      <small>{kinds[c.kind] ?? "-"}</small>
+                      <CustomerHeader c={c} kind={kinds[c.kind] ?? "—"} />
                     </th>
                   ))}
                 </>
