@@ -319,9 +319,7 @@ export function Editor({
         <textarea
           maxLength={500}
           rows={2}
-          placeholder={
-            quick ? "Tự điền theo loại và số lượng" : "Không bắt buộc"
-          }
+          placeholder={quick ? "Tự điền theo loại và số lượng" : "Không bắt buộc"}
           value={d.reason || suggestion}
           aria-invalid={checked && missingReason}
           onChange={(e) => update({ reason: e.target.value })}
