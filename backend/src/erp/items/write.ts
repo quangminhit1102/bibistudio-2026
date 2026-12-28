@@ -27,9 +27,17 @@ const text = (length: number) =>
     .min(1)
     .max(length)
     .refine((value) => !/[\p{Cc}]/u.test(value));
-const fields = { code: text(96), name: text(255), barcode: text(128).nullable(), unit: text(64) };
+const fields = {
+  name: text(255),
+  barcode: z.preprocess(
+    (value) => (typeof value === "string" && !value.trim() ? null : value),
+    text(128).nullable(),
+  ),
+  unit: text(64),
+};
 const create = z.strictObject({
   ...fields,
+  code: text(96).optional(),
   defaultPrice: z.string().regex(/^(0|[1-9]\d{0,9})(?:\.\d{1,4})?$/),
 });
 const existing = {
@@ -105,9 +113,8 @@ async function persist(
   before: RowDataPacket | null,
 ) {
   if (input.action === "create" || input.action === "update") {
-    const { code, name, barcode, unit } = input;
+    const { name, barcode, unit } = input;
     const values = [
-      code,
       name,
       Array.from(normalizeSearchName(name)).slice(0, 191).join(""),
       barcode,
@@ -118,17 +125,41 @@ async function persist(
         parseNativePrice(input.defaultPrice);
         await c.execute(
           "INSERT INTO sales_items(code,name,name_search,barcode,unit,public_id,default_price,active) VALUES(?,?,?,?,?,?,?,1)",
-          [...values, id, input.defaultPrice],
+          [input.code ?? null, ...values, id, input.defaultPrice],
         );
+        if (!input.code) {
+          const inserted = await snapshot(c, id);
+          const base = "SP-" + String(inserted.id).padStart(6, "0");
+          // The engine reserves the row id. Imported legacy codes may occupy its display name.
+          for (let suffix = 0; ; suffix++) {
+            try {
+              await c.execute("UPDATE sales_items SET code=? WHERE public_id=? AND code IS NULL", [
+                suffix ? base + "-" + suffix : base,
+                id,
+              ]);
+              break;
+            } catch (e) {
+              if ((e as { code?: string }).code !== "ER_DUP_ENTRY") throw e;
+              if (suffix >= 99)
+                throw new ApiError(409, "ITEM_DUPLICATE", "Không cấp được mã SKU. Hãy thử lại.");
+            }
+          }
+        }
       } else {
         await c.execute(
-          "UPDATE sales_items SET code=?,name=?,name_search=?,barcode=?,unit=?,revision=revision+1,updated_at=NOW(3) WHERE public_id=?",
+          "UPDATE sales_items SET name=?,name_search=?,barcode=?,unit=?,revision=revision+1,updated_at=NOW(3) WHERE public_id=?",
           [...values, id],
         );
       }
     } catch (error) {
       if ((error as { code?: string }).code === "ER_DUP_ENTRY")
-        throw new ApiError(409, "ITEM_DUPLICATE", "Mã SKU hoặc mã vạch đã được sử dụng.");
+        throw new ApiError(
+          409,
+          "ITEM_DUPLICATE",
+          String((error as { sqlMessage?: string }).sqlMessage).includes("uq_si_barcode")
+            ? "Mã vạch đã được sử dụng, kể cả sản phẩm trong Thùng rác."
+            : "Mã SKU đã được sử dụng.",
+        );
       throw error;
     }
     return;
@@ -194,7 +225,7 @@ async function writeItem(c: AuthorizedErpTransaction, input: Input): Promise<Res
       throw new ApiError(
         409,
         "ITEM_WORKBOOK_LOCKED",
-        "Sản phẩm đang đối soát với Excel. Chỉ có thể đổi mã SKU và cập nhật giá ở Bảng giá.",
+        "Sản phẩm đang đối soát với Excel. Chỉ có thể cập nhật giá ở Bảng giá.",
       );
   }
   await persist(c, targetId, input, before);
@@ -247,6 +278,9 @@ export async function createItem(
 }
 
 export async function saveItem(ctx: EngineContext, actor: AuthPrincipal, raw: unknown) {
+  // Only the validated workbook importer can preserve a supplied external SKU.
+  if (raw && typeof raw === "object" && "code" in raw)
+    throw new ApiError(400, "INVALID_INPUT", "Mã SKU do hệ thống cấp và không thể sửa.");
   const input = validate(command, raw);
   return withErpWrite(ctx, actor, "sales_items." + input.action, (c) => writeItem(c, input), {
     permissions:
