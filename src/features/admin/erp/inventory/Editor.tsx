@@ -150,7 +150,7 @@ export function Editor({
         " " +
         (summary[0].line.unit || "sản phẩm").toLocaleLowerCase("vi")
       : "Nhập kho " + summary.length + " mã sản phẩm";
-  const reason = d.reason.trim() || suggestion;
+  const reason = d.reason.trim() || suggestion || (quick ? "" : actions[d.action]);
   const missingReason = !quick && !reason;
   const invalidDate = !d.day || d.day < "1000-01-02" || d.day > "9999-12-31";
   function check() {
@@ -320,7 +320,7 @@ export function Editor({
           maxLength={500}
           rows={2}
           placeholder={
-            quick ? "Tự điền theo loại và số lượng" : "Lý do bắt buộc, lưu cùng phiên bản"
+            quick ? "Tự điền theo loại và số lượng" : "Không bắt buộc"
           }
           value={d.reason || suggestion}
           aria-invalid={checked && missingReason}
@@ -366,7 +366,7 @@ export function Review({
         {day(d.day)} · {d.lines.length} dòng · {rows.length} SKU
       </p>
       {d.notes && <p>{d.notes}</p>}
-      <strong>Lý do: {d.reason}</strong>
+      <strong>Lý do: {d.reason.trim() || actions[d.action]}</strong>
       <p>
         {posts
           ? "Dự kiến theo số dư lúc mở. Máy chủ kiểm tra lại khi ghi sổ."
