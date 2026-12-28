@@ -19,9 +19,12 @@ test("metadata lookup by bounded ids reaches older-than-200 images without expos
     "INSERT INTO media(id,mime,size,width,height,path,created_at,updated_at) VALUES (?,'image/webp',1,1920,900,'private-hidden','2000-01-01','2000-01-01')",
     [id],
   );
-  await f.pool.query(
-    "INSERT INTO media(id,mime,size,width,height,path,created_at,updated_at) SELECT UUID(),'image/png',1,10,10,'hidden',NOW(),NOW() FROM information_schema.columns LIMIT 201",
+  // Avoid scanning unrelated schemas while parallel fixtures run DDL.
+  const rows = Array(201).fill("(UUID(),'image/png',1,10,10,'hidden',NOW(),NOW())");
+  const [insert] = await f.pool.query(
+    `INSERT INTO media(id,mime,size,width,height,path,created_at,updated_at) VALUES ${rows.join(",")}`,
   );
+  assert.equal(insert.affectedRows, 201);
   const headers = { Authorization: `Bearer ${f.master.accessToken}` };
   const newest = await (await fetch(f.base + "/api/media", { headers })).json();
   assert(!newest.items.some((x) => x.id === id));
