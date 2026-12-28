@@ -57,6 +57,7 @@ function snapshot(value: unknown) {
     notes: text("notes"),
     taxCode: typeof taxCode === "string" ? taxCode : null,
     vat: row?.vat_enabled == null ? null : Boolean(Number(row.vat_enabled)),
+    vatRate: row?.vat_rate == null ? null : Number(row.vat_rate),
     state: row?.deleted_at
       ? "deleted"
       : row?.active == null

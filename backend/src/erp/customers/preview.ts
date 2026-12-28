@@ -15,8 +15,8 @@ import { erpCustomerScope } from "./scope";
 type Duplicate = { id: BusinessId; code: string; name: string; state: State };
 type Change = {
   field: Exclude<keyof Fields, "extra"> | "state";
-  before: string | boolean | null;
-  after: string | boolean | null;
+  before: string | number | boolean | null;
+  after: string | number | boolean | null;
 };
 type Blocker = { code: string; message: string };
 export type Preview = {

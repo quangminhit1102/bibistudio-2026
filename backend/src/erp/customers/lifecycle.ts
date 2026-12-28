@@ -69,7 +69,7 @@ export async function loadProfile(
   intent: Exclude<Intent, { action: "create" }>,
 ) {
   const [[row]] = await c.execute<(RowDataPacket & Profile & { extraType: string | null })[]>(
-    `SELECT ${identity},kind,vat_enabled vat,address,notes,representative,${taxCodeColumn},JSON_TYPE(extra) extraType,revision,code_provenance source
+    `SELECT ${identity},kind,vat_enabled vat,(vat_rate+0e0) vatRate,address,notes,representative,${taxCodeColumn},JSON_TYPE(extra) extraType,revision,code_provenance source
      FROM customers WHERE id=? AND ${erpCustomerScope("customers", includeDeleted)}`,
     [intent.id],
   );

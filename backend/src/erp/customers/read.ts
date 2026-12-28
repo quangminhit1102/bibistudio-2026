@@ -14,6 +14,7 @@ type Summary = Pick<Fields, "name" | "address" | "phone" | "email" | "representa
   state: State;
   revision: number;
   vat: number;
+  vatRate:number;
   active: number;
   deleted: string | null;
 };
@@ -55,7 +56,7 @@ const query = z.strictObject({
   status: z.enum(["all", "active", "inactive", "hidden", "deleted"]).default("active"),
 });
 
-const columns = `id,code,name,address,phone,email,representative,vat_enabled vat,active,
+const columns = `id,code,name,address,phone,email,representative,vat_enabled vat,(vat_rate+0e0) vatRate,active,
   deleted_at deleted,revision,code_provenance source,
   CASE WHEN deleted_at IS NOT NULL THEN 'deleted' WHEN active=1 THEN 'active' ELSE 'inactive' END state`;
 
@@ -82,8 +83,10 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
     where.push("code_provenance=?");
     values.push(source);
   }
+  if (status === "all") where.push("deleted_at IS NULL");
   if (status === "deleted") {
-    readScope(c, "customers.restore");
+    if (!readScope(c, "customers.restore").principal.fullAccess)
+      throw new ApiError(403, "FORBIDDEN", "Chỉ quản trị viên được xem thùng rác.");
     where.push("deleted_at IS NOT NULL");
   } else if (status !== "all") {
     where.push("deleted_at IS NULL", status === "active" ? "active=1" : "active=0");
@@ -195,7 +198,7 @@ export async function customerDetail(c: PoolConnection, id: BusinessId): Promise
   if (row.source === "erp_native" && row.state === "inactive") actions.push("delete");
   const lockedFields = ["code", "source"];
   if (row.source === "excel_import") {
-    lockedFields.push("name", "kind", "address", "vat", "taxCode");
+    lockedFields.push("name", "kind", "address", "vat", "vatRate","taxCode");
     const original = await excelOrigin(c, row);
     for (const field of contactFields) if (original?.[field] !== null) lockedFields.push(field);
   }

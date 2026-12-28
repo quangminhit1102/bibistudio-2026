@@ -25,6 +25,7 @@ const fields = z.strictObject({
     .min(1, nameRequired)
     .refine(within(255), "Tên không quá 255 ký tự."),
   kind: z.enum(["individual", "company", "bookstore"], { error: "Chọn loại khách hàng." }),
+  vatRate:z.int().min(0).max(100).optional(),
   vat: z.boolean({ error: "Chọn có áp dụng VAT hay không." }),
   phone: optionalText(
     50,
@@ -104,6 +105,7 @@ const intent = z
     z.strictObject({
       action: z.literal("update"),
       ...existing,
+      reason:reason.default("Cập nhật khách hàng"),
       changes: fields
         .partial()
         .transform(managed)
@@ -115,6 +117,7 @@ const intent = z
       ...existing,
     }),
   ])
+  .refine(v=>!("changes" in v)||v.changes.vatRate===undefined||v.changes.vat===true,{path:["changes","vatRate"],message:"Chỉ nhập thuế suất khi bật VAT."})
   .transform((value) =>
     value.action === "create"
       ? { ...value, reason: value.keepSeparate ? value.reason! : "Tạo khách hàng ERP" }

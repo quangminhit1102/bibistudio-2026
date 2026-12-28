@@ -67,7 +67,7 @@ async function persist(
           fields.name,
           fields.kind,
           Number(fields.vat),
-          fields.vat ? 8 : 0,
+          fields.vat ? (fields.vatRate??8) : 0,
           fields.phone ?? null,
           fields.email ?? null,
           fields.address ?? null,
@@ -112,7 +112,7 @@ async function persist(
     }
     if (fields.vat !== undefined) {
       assignments.push("vat_enabled=?", "vat_rate=?");
-      values.push(Number(fields.vat), fields.vat ? 8 : 0);
+      values.push(Number(fields.vat), fields.vat ? (fields.vatRate??8) : 0);
     }
   } else {
     assignments.push("active=?");
