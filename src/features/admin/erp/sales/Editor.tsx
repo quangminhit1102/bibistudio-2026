@@ -25,7 +25,7 @@ type Option = {
   unit?: string;
   address?: string;
   vat?: number;
-  vatRate?:number;
+  vatRate?: number;
   revision?: number;
 };
 import { stockHints } from "./model";
@@ -331,7 +331,9 @@ export function Editor({
                     ? form.vatRate
                     : mode === "edit" && c.id === order?.customerId
                       ? (order.vatRate ?? 8)
-                      : Number(c.vat)===1 ? Number(c.vatRate??8):8,
+                      : Number(c.vat) === 1
+                        ? Number(c.vatRate ?? 8)
+                        : 8,
                 vat:
                   mode === "edit" && order?.customerId === c.id
                     ? form.customerId === c.id
