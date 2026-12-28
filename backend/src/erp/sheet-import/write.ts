@@ -172,15 +172,18 @@ export async function writeSheet(
     }
     return;
   }
+  const ids: string[] = [];
   for (const { values } of sheet.rows) {
     const [code, name, unit, defaultPrice, barcode] = values;
-    if (sheet.kind === "customers")
-      await createImportedCustomer(c, code, customerIntent(values), randomUUID());
-    else
-      await createItem(
-        c,
-        { code, name, unit, defaultPrice, barcode: barcode || null },
-        randomUUID(),
-      );
+    const created =
+      sheet.kind === "customers"
+        ? await createImportedCustomer(c, code, customerIntent(values), randomUUID())
+        : await createItem(
+            c,
+            { code, name, unit, defaultPrice, barcode: barcode || null },
+            randomUUID(),
+          );
+    ids.push(created.id);
   }
+  return ids;
 }
