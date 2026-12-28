@@ -82,7 +82,7 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
   const itemArgs = [pattern(q), pattern(normalizeSearchName(q))];
   const customerLimit = 10;
   const customers = await rows(
-    `SELECT id,code,name,kind FROM customers ${customerFilter} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${column}`,
+    `SELECT id,code,name,kind,IF(vat_enabled,vat_rate+0e0,0e0) vat FROM customers ${customerFilter} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${column}`,
     customerArgs,
   );
   if (matrix && only) {
