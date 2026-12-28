@@ -13,24 +13,21 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 6aac0b0ee75f2b0039c560d6572abe48489cc42e
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
-      - name: Verify ancestry and exact tree
+      - name: Verify PR66
         run: |
-          test "$(git rev-parse HEAD)" = 6aac0b0ee75f2b0039c560d6572abe48489cc42e
-          git merge-base --is-ancestor 6861254fdce5004588a511fb766426d17a9b0563 HEAD
-          git merge-base --is-ancestor HEAD 9cfa6e575ebaaaf48594a17fc47b90c930aecc68
-          git diff --exit-code HEAD 9cfa6e575ebaaaf48594a17fc47b90c930aecc68
-          git diff --exit-code 6861254fdce5004588a511fb766426d17a9b0563 HEAD -- scripts/erp-p1-load*.mjs
-          git worktree add --detach ../v4 6861254fdce5004588a511fb766426d17a9b0563
-          mkdir evidence
-          for dir in . ../v4; do
-            (cd "$dir" && npm ci && npm --prefix backend ci && npm --prefix backend run build)
-          done
+          echo 'b2a8b253a0b221bf15646172e00a0fbccbc88f6bd605a1a37da02a2d58583de6  qa66.mjs' | sha256sum -c -
+          cp qa66.mjs ../qa66.mjs
+          git checkout --detach 7848227b74a3415f5e8586bbb6fc1c5b3319f9be
+          test "$(git rev-parse HEAD)" = 7848227b74a3415f5e8586bbb6fc1c5b3319f9be
+          cp ../qa66.mjs .
+          mkdir qa
+          git log -1 --format='%H %T' > qa/identity.txt
+          npm ci && npm --prefix backend ci && npm --prefix backend run build
       - name: Start isolated mysql
         run: |
           export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
@@ -45,71 +42,71 @@ jobs:
             sleep 2
           done
           exit 1
-      - name: Combined release regression checks
+      - name: mysql business checks
+        continue-on-error: true
         run: |
           set -o pipefail
-          node --test --test-concurrency=1 backend/test/login-security.test.mjs backend/test/erp-draft-policy.test.mjs 2>&1 | tee evidence/tests.txt
-          node --test --test-concurrency=1 --test-name-pattern='paired native backup restores|ERP backup proof is restore|deactivation preserves' backend/test/{backup,profile-backup,erp-concurrency}.test.mjs 2>&1 | tee -a evidence/tests.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: combined-checks
-          path: evidence/tests.txt
-      - name: Paired MySQL 10x A1
+          node --test --test-concurrency=1 backend/test/erp-{items,customer-http,price-http,sales-http,stock-http,sheet-import,reports-http,permissions,transitions,concurrency,legacy-customer-guards}.test.mjs 2>&1 | tee qa/mysql.txt
+      - name: Desktop ERP9
+        continue-on-error: true
         run: |
-          dest="$PWD/evidence/A1.json"
-          cd ../v4
-          rc=0
-          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$dest" || rc=$?
-          test "$rc" = 0 || test "$rc" = 2
-          test -s "$dest"
-          echo "$rc" >> "$(dirname "$dest")/status"
+          set -o pipefail
+          node node_modules/playwright/cli.js install --with-deps chromium
+          node --test qa66.mjs 2>&1 | tee qa/ui.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: paired-A1
-          path: evidence/A1.json
-      - name: Paired MySQL 10x B1
+          name: checks-mysql
+          path: qa/
+      - name: mysql catalogue 10x
         run: |
-          dest="$PWD/evidence/B1.json"
-          cd .
           rc=0
-          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$dest" || rc=$?
+          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$PWD/qa/mysql.json" || rc=$?
           test "$rc" = 0 || test "$rc" = 2
-          test -s "$dest"
-          echo "$rc" >> "$(dirname "$dest")/status"
+          test -s qa/mysql.json
+          echo "$rc" >> qa/returns
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: paired-B1
-          path: evidence/B1.json
-      - name: Paired MySQL 10x B2
+          name: load-mysql
+          path: qa/mysql.json
+      - name: Start isolated mariadb
         run: |
-          dest="$PWD/evidence/B2.json"
-          cd .
-          rc=0
-          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$dest" || rc=$?
-          test "$rc" = 0 || test "$rc" = 2
-          test -s "$dest"
-          echo "$rc" >> "$(dirname "$dest")/status"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: paired-B2
-          path: evidence/B2.json
-      - name: Paired MySQL 10x A2
+          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          echo "BIBI_TEST_DB_PASSWORD=$MYSQL_ROOT_PASSWORD" >> "$GITHUB_ENV"
+          echo 'BIBI_TEST_DB_CONTAINER=bibi-auth-test-mariadb-20261104' >> "$GITHUB_ENV"
+          echo 'BIBI_TEST_DB_PORT=33384' >> "$GITHUB_ENV"
+          echo 'BIBI_TEST_DB_FLAVOR=mariadb' >> "$GITHUB_ENV"
+          docker run -d --name bibi-auth-test-mariadb-20261104 --label bibi.owner=admin-auth-mariadb-20261104 -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:33384:3306 mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae
+          for i in {1..80}; do
+            if docker exec bibi-auth-test-mariadb-20261104 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -h127.0.0.1 -e "SELECT VERSION()"' 2>/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: mariadb business checks
+        continue-on-error: true
         run: |
-          dest="$PWD/evidence/A2.json"
-          cd ../v4
-          rc=0
-          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$dest" || rc=$?
-          test "$rc" = 0 || test "$rc" = 2
-          test -s "$dest"
-          echo "$rc" >> "$(dirname "$dest")/status"
+          set -o pipefail
+          node --test --test-concurrency=1 backend/test/erp-{items,customer-http,price-http,sales-http,stock-http,sheet-import,reports-http,permissions,transitions,concurrency,legacy-customer-guards}.test.mjs 2>&1 | tee qa/mariadb.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: paired-A2
-          path: evidence/A2.json
-      - name: Require all gates
-        run: test "$(grep -cx 0 evidence/status)" = 4
+          name: checks-mariadb
+          path: qa/mariadb.txt
+      - name: mariadb catalogue 10x
+        run: |
+          rc=0
+          node scripts/erp-p1-load.mjs --scale 10 --years 1 --seconds 1800 --seed 20261213 --output "$PWD/qa/mariadb.json" || rc=$?
+          test "$rc" = 0 || test "$rc" = 2
+          test -s qa/mariadb.json
+          echo "$rc" >> qa/returns
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: load-mariadb
+          path: qa/mariadb.json
+      - name: Check every outcome
+        run: |
+          for f in qa/{ui,mysql,mariadb}.txt; do grep -q 'fail 0$' "$f"; done
+          test "$(grep -cx 0 qa/returns)" = 2
