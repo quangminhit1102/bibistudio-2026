@@ -165,7 +165,7 @@ export function effects(d: Draft) {
   }
   return [...groups.values()].map((g) => ({ ...g, after: g.before + BigInt(sign) * g.total }));
 }
-export function payload(d: Draft, allowNegative: boolean) {
+export function payload(d: Draft) {
   const { doc, action, reason, day, notes, lines } = d;
   const base = {
     action,
@@ -173,11 +173,8 @@ export function payload(d: Draft, allowNegative: boolean) {
     reason: reason.trim() || (action !== "adjust" ? actions[action] : ""),
     ...(doc ? { id: doc.id, revision: doc.revision } : {}),
   };
-  const expectedNegatives = allowNegative
-    ? effects(d)
-        .filter((r) => r.after < 0n && r.after !== r.before)
-        .map((r) => ({ itemId: r.line.itemId, before: decimal(r.before), after: decimal(r.after) }))
-    : [];
+  const allowNegative = false;
+  const expectedNegatives: never[] = [];
   if (action === "create" || action === "edit")
     return {
       ...base,

@@ -18,7 +18,7 @@ async function setup(t) {
     f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", ["stock." + p]);
   return { f, admin, user, anonymous, grant, line, itemId };
 }
-test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledger, override replay and reversal", async (t) => {
+test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledger, nonnegative reversal and authorized replay", async (t) => {
   const { f, admin, user, anonymous, grant, line, itemId } = await setup(t);
   await anonymous(stock, { status: 401 });
   await user(stock, { status: 403 });
@@ -91,38 +91,55 @@ test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledge
   await write(cancel, 403);
   await grant("void");
   assert.equal((await write(cancel, 409)).error.details.itemId, itemId);
-  const allowed = {
+  const override = {
     ...cancel,
     allowNegative: true,
     expectedNegatives: [{ itemId, before: "0.5", after: "-20" }],
   };
-  await write(allowed, 403);
+  await write(override, 403);
   await grant("override");
   await write(cancel, 409);
-  await write({ ...allowed, reason: " " }, 400);
-  const gone = await write(allowed);
+  await write({ ...override, reason: " " }, 400);
+  assert.equal((await write(override, 409)).error.code, "STOCK_CONFLICT");
+  const overdraw = cmd("adjust", { day, itemId, delta: "-1" });
+  await adjust(overdraw, 409);
+  await adjust(
+    {
+      ...overdraw,
+      allowNegative: true,
+      expectedNegatives: [{ itemId, before: "0.5", after: "-0.5" }],
+    },
+    409,
+  );
+  assert.equal((await balance()).onHand, "0.5");
+  assert.equal((await user(detail)).status, "confirmed");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM stock_movements"), "2");
+  await adjust(cmd("reverse", change));
+  assert.equal((await balance()).onHand, "20.5");
+  const gone = await write(cancel);
+  assert.deepEqual(await write(cancel), gone);
   await write(cmd("void", gone), 409);
-  assert.equal((await balance()).onHand, "-20");
-  await f.pool.query("DELETE FROM role_permissions WHERE permission_id='stock.override'");
-  await write(allowed, 403);
-  const lookup = stock + "/operations/" + allowed.key;
+  await f.pool.query(
+    "DELETE FROM role_permissions WHERE role_id='system-user' AND permission_id='stock.void'",
+  );
+  await write(cancel, 403);
+  const lookup = stock + "/operations/" + cancel.key;
   await user(lookup, { status: 403 });
-  await grant("override");
+  await grant("void");
   assert.deepEqual(await user(lookup), { kind: "receipt", ...gone });
   await f.pool.execute(
     "UPDATE erp_operations SET result_expires_at='2001-01-01' WHERE client_key=?",
-    [allowed.key],
+    [cancel.key],
   );
   assert.equal((await user(lookup, { status: 409 })).error.code, "OPERATION_RESULT_EXPIRED");
-  await adjust(cmd("reverse", change));
   assert.equal((await balance()).adjusted, "0");
   assert.equal((await balance()).onHand, "0");
   const ledger = (await user(stock + "-movements?itemId=" + itemId)).rows;
   assert.deepEqual(
     ledger.map((x) => x.after),
-    ["0", "-20", "0.5", "20.5"],
+    ["0", "20.5", "0.5", "20.5"],
   );
-  assert.equal(ledger[0].before, "-20");
+  assert.equal(ledger[0].before, "20.5");
   assert.equal(ledger[0].reason, "Kiểm kê");
   assert.deepEqual(await f.rows("SELECT id,stock,reserved FROM products"), before);
   const draft = await write({ ...create, key: randomUUID() });
@@ -144,7 +161,7 @@ test("packaged R0 and disabled ERP reject reads and writes", async (t) => {
     await admin(receipts, { status: 503, body: cmd("create", { day, lines: [line] }) });
   }
 });
-test("locked review covers exactly the negative effects; actor-only lookup, imported identities and aliases", async (t) => {
+test("multi-item void cannot overdraw even with a matching override; actor-only lookup, imported identities and aliases", async (t) => {
   const { f, admin, user, grant, itemId } = await setup(t);
   await grant("view");
   const other = "12345678-0000-0000-0000-000000000001";
@@ -188,20 +205,20 @@ test("locked review covers exactly the negative effects; actor-only lookup, impo
   await write({ ...cancel, expectedNegatives: [{ ...a, before: "-1", after: "-2" }] }, 409);
   await write({ ...cancel, expectedNegatives: [a, { ...a, itemId: other }] }, 409);
   await reduce(other);
-  assert.equal((await write(cancel, 409)).error.details.itemId, other);
+  assert.equal((await write(cancel, 409)).error.code, "STOCK_CONFLICT");
   assert.equal((await admin(receipts + "/" + posted.id)).status, "confirmed");
   assert.equal(
     (await admin(stock)).rows.every((r) => r.onHand === "0"),
     true,
   );
-  const accepted = { ...cancel, expectedNegatives: [a, { ...a, itemId: other }] };
-  const result = await write(accepted);
-  assert.deepEqual(await write(accepted), result);
-  await write(cancel, 409);
-  assert.equal(
-    (await admin(stock)).rows.every((r) => r.onHand === "-1"),
-    true,
+  const reviewed = { ...cancel, expectedNegatives: [a, { ...a, itemId: other }] };
+  assert.equal((await write(reviewed, 409)).error.code, "STOCK_CONFLICT");
+  assert.equal((await admin(url)).status, "confirmed");
+  assert.deepEqual(
+    (await admin(stock)).rows.map((r) => r.onHand),
+    ["0", "0"],
   );
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM receipt_movement_allocations"), "2");
 });
 
 test("non-RFC manifest receipt identities are readable and voidable, but are not retry keys", async (t) => {

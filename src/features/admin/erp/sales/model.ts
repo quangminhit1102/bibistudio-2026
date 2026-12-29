@@ -67,6 +67,7 @@ export type Preview = Slip & {
     after: string;
     demand: string;
     short: boolean;
+    shortage: string;
     requiresOverride: boolean;
   }[];
   changeBasis: boolean;

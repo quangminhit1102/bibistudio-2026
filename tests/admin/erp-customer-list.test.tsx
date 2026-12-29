@@ -47,10 +47,10 @@ function deferredPage() {
   return { promise, resolve };
 }
 
-function setup() {
+function setup(account = privileged) {
   localStorage.clear();
   const client = createAdminHttp({ origin: "http://localhost" });
-  vi.spyOn(client, "restore").mockResolvedValue(privileged);
+  vi.spyOn(client, "restore").mockResolvedValue(account);
   vi.spyOn(client, "login").mockResolvedValue({ ...viewer, id: "next" });
   vi.spyOn(client, "logout").mockResolvedValue(undefined);
   const request = vi.spyOn(client, "request").mockResolvedValue(page);
@@ -392,4 +392,15 @@ test("one customer table without source labels supports sorting and column selec
   await screen.findByText(customer.name);
   fireEvent.change(screen.getByLabelText("Số dòng mỗi trang"), { target: { value: "10" } });
   expect(last().searchParams.get("limit")).toBe("10");
+});
+
+test("a scoped delete permission cannot expose legacy delete on inactive customers", async () => {
+  const { request } = setup({ ...viewer, permissions: ["customers.view", "customers.delete"] });
+  request.mockResolvedValue({
+    customers: [{ ...customer, active: 0, state: "inactive" }],
+    moreCustomers: false,
+  });
+  await screen.findByText(customer.name);
+  expect(screen.queryByLabelText("Chọn trang hiện tại")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Thao tác 001" })).toBeNull();
 });

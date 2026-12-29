@@ -82,8 +82,6 @@ function navigationItemAllowed(
   item: NavigationItem,
   role?: Role,
 ): boolean {
-  if (item.path === "/admin/erp/trash")
-    return session?.kind === "http" && !!session.principal.fullAccess;
   if (session?.kind === "http" && item.permissionCodes)
     return item.permissionCodes.every((code) => canCode(session, code));
   return (

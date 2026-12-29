@@ -51,17 +51,11 @@
   border-color: #dc2626;
 }
 .stock-panel [role="alert"],
-.stock-ok,
-.stock-panel .stock-override {
+.stock-ok {
   background: #ef444410;
   padding: 12px;
   border-radius: 8px;
   border-left: 4px solid #e15353;
-}
-.stock-panel .stock-override {
-  display: flex;
-  gap: 10px;
-  align-items: center;
 }
 .stock-ok {
   background: #10b98114;

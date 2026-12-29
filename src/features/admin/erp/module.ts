@@ -1,13 +1,5 @@
 import type { AdminModule } from "../modules";
-import {
-  Trash2,
-  Users,
-  Package,
-  Table2,
-  ReceiptText,
-  Warehouse,
-  ChartNoAxesCombined,
-} from "lucide-react";
+import { Users, Package, Table2, ReceiptText, Warehouse, ChartNoAxesCombined } from "lucide-react";
 
 export const erpActions = [
   "view",
@@ -98,13 +90,6 @@ export const erpModule: AdminModule = {
       path: "/admin/erp/reports",
       resource: "reports",
       icon: ChartNoAxesCombined,
-    },
-    {
-      group: "erp",
-      label: "Thùng rác",
-      path: "/admin/erp/trash",
-      resource: "sales_items",
-      icon: Trash2,
     },
   ],
 };

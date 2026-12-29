@@ -1,9 +1,8 @@
-import { DeletionProvider } from "../Deletion";
+import { DeleteTable, DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
 import { createContext, useContext } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { DataTable } from "../../shared/tables/data-table";
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
@@ -331,9 +330,10 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
                     ({ active: "Hoạt động", inactive: "Ngừng", deleted: "Đã xóa" })[r.state],
                 }}
               />
-              <DataTable<Summary>
+              <DeleteTable<Summary>
+                kind="customers"
+                revision={(c) => c.revision}
                 hideSearch
-                selectable={false}
                 pagingDisabled={result.isFetching}
                 scrollRegion={{ ref: container, label: "Danh sách khách hàng" }}
                 result={{

@@ -648,3 +648,9 @@ export function useCustomerActions({
     },
   };
 }
+
+export const transitions: Record<Detail["state"], LifecycleIntent["action"][]> = {
+  active: ["deactivate"],
+  inactive: ["activate"],
+  deleted: ["restore"],
+};

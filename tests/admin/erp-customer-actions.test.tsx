@@ -11,6 +11,13 @@ import { AdminHttpError, createAdminHttp } from "@/lib/admin-http";
 import type { Detail, LifecycleIntent } from "@/features/admin/erp/customers/api";
 import { profile } from "./helpers/http-client";
 
+// Exercise recovery of pre-migration lifecycle commands, including legacy delete.
+// New direct delete actions are tested with full access and always supersede these.
+vi.mock("@/features/admin/erp/customers/api", async (importOriginal) => {
+  const api = await importOriginal<typeof import("@/features/admin/erp/customers/api")>();
+  return { ...api, transitions: { ...api.transitions, inactive: ["activate", "delete"] } };
+});
+
 const id = "00000000-0000-4000-8000-000000000001";
 const list = "/admin/erp/customers";
 const base = "/api/erp/customers";
@@ -30,6 +37,7 @@ function setup(
   permissions = Object.keys(target),
   fromList = false,
   basepath = "",
+  fullAccess = false,
 ) {
   const customer: Detail = {
     id,
@@ -55,6 +63,7 @@ function setup(
   const client = createAdminHttp({ origin: "http://localhost" });
   const account = {
     ...profile,
+    fullAccess,
     permissions: ["customers.view", ...permissions.map((p) => "customers." + p)],
   };
   vi.spyOn(client, "restore").mockResolvedValue(account);
@@ -97,7 +106,7 @@ function setup(
       if (controls.failRead) throw new Error("network");
       return { ...customer };
     }
-    if (endpoint === "/api/erp/records/change" && !options?.body?.token)
+    if (endpoint === "/api/erp/records/direct" && !options?.body?.token)
       return { details: [{ ...customer, kind: "customers", block: "" }], token: "test" };
     if (endpoint === preview) {
       const intent = options?.body as LifecycleIntent;
@@ -156,7 +165,7 @@ function setup(
         ([path, opt]) =>
           opt?.method &&
           path !== preview &&
-          (path !== "/api/erp/records/change" || opt.body?.token),
+          (path !== "/api/erp/records/direct" || opt.body?.token),
       ),
   };
 }
@@ -1447,7 +1456,7 @@ test("missing row refills the page before advancing by 50", async () => {
   expect(screen.queryByText("Customer 1")).toBeNull();
 });
 test("confirmed list delete without restore hides the row during refresh and rejects stale data", async () => {
-  const { request, customer } = setup("inactive", ["delete"], true);
+  const { request, customer } = setup("inactive", ["delete"], true, "", true);
   await screen.findByText("Chưa có khách hàng");
   const { allowedActions, ...summary } = customer;
   request.mockResolvedValueOnce({ customers: [summary], moreCustomers: false });
@@ -1455,11 +1464,11 @@ test("confirmed list delete without restore hides the row during refresh and rej
     target: { value: "inactive" },
   });
   await open("Xóa");
-  const confirm = await screen.findByRole("button", { name: "Xóa" });
+  const confirm = await screen.findByRole("button", { name: "Xóa vĩnh viễn" });
   const stale = Promise.withResolvers<unknown>();
   request.mockResolvedValueOnce({ saved: true }).mockReturnValueOnce(stale.promise);
   fireEvent.click(confirm);
-  await screen.findByText("Đã chuyển vào thùng rác.");
+  await screen.findByText("Đã xóa 1 khách hàng.");
   await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toMatch(/customers\?/));
   expect(screen.queryByText(customer.name)).toBeNull();
   await act(async () => stale.resolve({ customers: [summary], moreCustomers: false }));
@@ -1502,7 +1511,7 @@ test("empty last page returns to the previous page with the same search and stat
 });
 
 test("deleting the only row on page two waits for refresh before fallback", async () => {
-  const { request, customer, writes } = setup("inactive", ["delete"], true);
+  const { request, customer, writes } = setup("inactive", ["delete"], true, "", true);
   await screen.findByText("Chưa có khách hàng");
   const { allowedActions, ...summary } = customer;
   request
@@ -1514,14 +1523,14 @@ test("deleting the only row on page two waits for refresh before fallback", asyn
   fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "inactive" } });
   fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
   await open("Xóa");
-  const confirm = await screen.findByRole("button", { name: "Xóa" });
+  const confirm = await screen.findByRole("button", { name: "Xóa vĩnh viễn" });
   const page = Promise.withResolvers<unknown>();
   request
     .mockResolvedValueOnce({ saved: true })
     .mockReturnValueOnce(page.promise)
     .mockRejectedValueOnce(new Error("network"));
   fireEvent.click(confirm);
-  await screen.findByText("Đã chuyển vào thùng rác.");
+  await screen.findByText("Đã xóa 1 khách hàng.");
   expect(screen.queryByText(customer.name)).toBeNull();
   expect(request.mock.calls.at(-1)?.[0]).toContain("row=50");
   await act(async () => page.resolve({ customers: [], moreCustomers: false }));
