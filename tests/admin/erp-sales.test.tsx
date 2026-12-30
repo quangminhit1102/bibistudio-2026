@@ -604,7 +604,8 @@ test.each([403, 409, 200])(
     expect(sessionStorage.length).toBe(1);
     expect(screen.queryByText("Lập phiếu")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /PGH-01/ }));
-    expect(await screen.findByRole("heading", { name: slip.code })).toBeTruthy();
+    const heading = await screen.findByRole("heading", { name: slip.code });
+    expect(heading.nextElementSibling).toHaveTextContent("Đã xác nhận");
     for (const action of ["Chỉnh sửa", "Ẩn phiếu", "Nhân bản", "Hủy phiếu"])
       expect(screen.queryByText(action)).toBeNull();
     fireEvent.click(screen.getByText("Danh sách"));

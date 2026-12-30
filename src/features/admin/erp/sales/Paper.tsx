@@ -44,7 +44,7 @@ export function Document({
       </header>
       {paper && <h1>PHIẾU BÁN HÀNG</h1>}
       <header>
-        <b>{preview ? "BẢN XEM TRƯỚC · CHƯA LƯU" : state(s)}</b>
+        {preview ? <b>BẢN XEM TRƯỚC · CHƯA LƯU</b> : paper ? <b>{state(s)}</b> : null}
         <time>{day(s.day)}</time>
       </header>
       <h2>{s.name}</h2>

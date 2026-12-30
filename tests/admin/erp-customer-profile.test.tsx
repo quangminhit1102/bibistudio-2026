@@ -268,7 +268,9 @@ test("offline and server errors stay local and retry without exposing internals"
   fireEvent.click(button("Thử lại"));
   await screen.findByText(/DOWN/);
   expect(document.body.textContent).not.toContain("private");
-  expect(screen.getByRole("heading", { name: detail.name })).toBeVisible();
+  const heading = screen.getByRole("heading", { name: detail.name });
+  expect(heading).toBeVisible();
+  expect(heading.nextElementSibling).toHaveTextContent("Đã ngừng");
   fireEvent.click(button("Thử lại"));
   await screen.findByText("Dùng giá mặc định của sản phẩm");
 });
