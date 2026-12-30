@@ -470,6 +470,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                   ) : (
                     <Field label={labels.defaultPrice} required>
                       <VndInput
+                        onValue={() => setDirty(true)}
                         name="defaultPrice"
                         aria-label={labels.defaultPrice}
                         required

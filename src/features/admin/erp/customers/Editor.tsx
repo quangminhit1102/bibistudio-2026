@@ -183,7 +183,7 @@ type Review = { preview: Preview; intent: Intent };
 type Step =
   | { kind: "form"; error?: Error }
   | { kind: "review"; review: Review }
-  | { kind: "retryPreview"; intent: Intent; error: Error; previous?: Preview }
+  | { kind: "retryPreview"; direct: boolean; intent: Intent; error: Error; previous?: Preview }
   | { kind: "uncertain"; command: Command; error: Error }
   | { kind: "conflict"; error: Error }
   | { kind: "compare"; latest: Detail; selected: (keyof Editable)[] }
@@ -361,7 +361,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         }
         setStep({ kind: "review", review: { intent, preview: result } });
       },
-      (error) => ({ kind: "retryPreview", intent, previous, error }),
+      (error) => ({ kind: "retryPreview", direct, intent, previous, error }),
     );
   }
   function compare() {
@@ -426,7 +426,9 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
           <>
             <ErrorState
               error={step.error}
-              onRetry={busy ? undefined : () => void preview(step.intent, step.previous)}
+              onRetry={
+                busy ? undefined : () => void preview(step.intent, step.previous, step.direct)
+              }
             />
             <Button disabled={!!busy} onClick={() => setStep({ kind: "form" })}>
               Quay lại

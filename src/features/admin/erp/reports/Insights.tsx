@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { List, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { reportUnits, reportDecimal, compareReportValues, type Report } from "./model";
 import { money, num } from "../sales/model";
 
@@ -165,7 +165,7 @@ function Ranking({ r, product = false }: { r: Report; product?: boolean }) {
                   go(0);
                 }}
               >
-                Tất cả
+                <List size={16} /> Tất cả
               </button>
             )}
             <button

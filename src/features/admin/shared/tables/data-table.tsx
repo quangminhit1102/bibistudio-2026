@@ -1,3 +1,4 @@
+import { ListX } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode, type HTMLAttributes } from "react";
 import {
   useReactTable,
@@ -185,7 +186,7 @@ export function DataTable<T extends { id: string }>({
             variant="link"
             onClick={() => (onSelectionChange ?? setLocalSelection)({})}
           >
-            Bỏ chọn
+            <ListX size={16} aria-hidden /> Bỏ chọn
           </Button>
         </p>
       )}

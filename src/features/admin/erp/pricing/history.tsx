@@ -1,3 +1,4 @@
+import { ListFilter, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAdmin } from "../../services/context";
@@ -71,7 +72,9 @@ export function PriceHistory({ edit, close }: { edit?: Edit; close: () => void }
           />
           <input name="actor" aria-label="Người sửa" placeholder="Người sửa" maxLength={100} />
           <input type="date" name="day" aria-label="Ngày lưu" />
-          <Button type="submit">Lọc lịch sử</Button>
+          <Button type="submit">
+            <ListFilter size={16} aria-hidden /> Lọc lịch sử
+          </Button>
         </form>
         {data.isPending ? (
           <Skeleton />
@@ -105,11 +108,11 @@ export function PriceHistory({ edit, close }: { edit?: Edit; close: () => void }
             {(offset > 0 || data.data.more) && (
               <div className="erp-tools">
                 <Button disabled={!offset} onClick={() => page(offset - 50)}>
-                  Trước
+                  <ChevronLeft size={16} aria-hidden /> Trước
                 </Button>
                 Trang {offset / 50 + 1}
                 <Button disabled={!data.data.more} onClick={() => page(offset + 50)}>
-                  Sau
+                  <ChevronRight size={16} aria-hidden /> Sau
                 </Button>
               </div>
             )}

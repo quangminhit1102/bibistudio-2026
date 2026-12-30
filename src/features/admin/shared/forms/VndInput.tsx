@@ -2,7 +2,7 @@ import { useState, useLayoutEffect, useRef, type ComponentProps } from "react";
 
 // Keep decimal strings exact across the ERP boundary, including partially typed fractions.
 function displayVnd(raw: string) {
-  if (!/^\d+(?:\.\d*)?$/.test(raw)) return raw;
+  if (raw.length > 36 || !/^\d+(?:\.\d*)?$/.test(raw)) return raw;
   const [whole, fraction] = raw.split(".");
   return (
     whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (fraction === undefined ? "" : "," + fraction)
@@ -14,6 +14,7 @@ export function VndInput({
   defaultValue,
   name,
   onValue,
+  onPaste,
   ...props
 }: Omit<ComponentProps<"input">, "onChange" | "value" | "defaultValue"> & {
   value?: string | number;
@@ -39,6 +40,23 @@ export function VndInput({
         {...props}
         type="text"
         value={formatted}
+        onPaste={(event) => {
+          onPaste?.(event);
+          if (event.defaultPrevented) return;
+          const input = event.currentTarget;
+          const pasted = event.clipboardData
+            .getData("text/plain")
+            .trim()
+            .replace(/\s*(?:₫|đ|vnd)$/i, "");
+          if (input.selectionStart !== 0 || input.selectionEnd !== input.value.length || !pasted)
+            return;
+          // A full pasted value must not inherit grouping from the previous price.
+          event.preventDefault();
+          const grouped = /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(pasted);
+          const next = (grouped ? pasted.replaceAll(".", "") : pasted).replace(",", ".");
+          if (value === undefined) setLocal(next);
+          onValue?.(next);
+        }}
         onChange={(e) => {
           const node = e.currentTarget;
           const typed = node.value.replace(/\s*(?:₫|đ|vnd)$/i, "").trim();

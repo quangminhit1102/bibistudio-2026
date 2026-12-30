@@ -3,6 +3,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Search,
+  Table2,
+  Users,
+  Package,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -211,6 +214,7 @@ function Workspace() {
               if (only) set({ ...filters, row: 0 });
             }}
           >
+            {i === 0 ? <Table2 size={16} /> : i === 1 ? <Users size={16} /> : <Package size={16} />}{" "}
             {label}
           </Button>
         ))}
