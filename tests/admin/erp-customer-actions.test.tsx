@@ -998,7 +998,7 @@ test.each([true, false])(
 
 async function deleteDuringHistory(fixture = setup("inactive", ["delete", "history"])) {
   const { request } = fixture;
-  const tab = await screen.findByRole("tab", { name: "Thay đổi" });
+  const tab = await screen.findByRole("tab", { name: "Lịch sử thay đổi" });
   const history = Promise.withResolvers<never>();
   request.mockReturnValueOnce(history.promise);
   fireEvent.click(tab);
@@ -1112,7 +1112,7 @@ async function interruptedReview(
   await screen.findByRole("button", { name: "Thao tác 001" });
   request.mockReturnValueOnce(read.promise);
   if (reset === "tab") {
-    fireEvent.click(screen.getByRole("tab", { name: "Thay đổi" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Lịch sử thay đổi" }));
     await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toBe(detail + "/history"));
   } else
     act(() => {
@@ -1319,7 +1319,7 @@ async function fromInactiveList(focusOther = false) {
     screen.getByRole("row", { name: /Other/ }).focus();
     await act(() => router.navigate({ to: "/admin/erp/customers/$id", params: { id } }));
   } else fireEvent.click(screen.getByRole("link", { name: "001" }));
-  await screen.findByRole("tab", { name: "Thay đổi" });
+  await screen.findByRole("tab", { name: "Lịch sử thay đổi" });
   const position = () =>
     router.options.context.queryClient.getQueriesData({
       predicate: (q) => q.queryKey.at(-1) === "position",

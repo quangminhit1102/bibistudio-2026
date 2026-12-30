@@ -1,3 +1,5 @@
+import { useDeletion } from "../useDeletion";
+import { DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
 import { ServerTable } from "../ServerTable";
 import { pagingParams } from "../paging";
@@ -168,6 +170,22 @@ function params(f: Filter) {
     ...(f.status ? { status: f.status } : {}),
   });
 }
+function DocumentMenu({ row, view }: { row: Summary; view: () => void }) {
+  const actions = useDeletion({
+    kind: row.kind === "receipt" ? "receipts" : "adjustments",
+    id: row.id,
+    revision: row.currentRevision,
+  });
+  return (
+    <ActionMenu
+      label={"Thao tác " + row.code}
+      items={[
+        { label: "Xem phiếu", icon: <BookOpen size={16} />, onSelect: view },
+        ...(row.imported ? [] : actions.map((a) => ({ ...a, label: "Xóa lịch sử" }))),
+      ]}
+    />
+  );
+}
 export function Documents({
   filter,
   set,
@@ -178,79 +196,80 @@ export function Documents({
   const path = endpoint(kind) + (history ? "/" + history + "/versions" : "") + "?" + params(filter);
   return (
     <div className="stock-card">
-      {history ? <h2>Lịch sử phiên bản</h2> : <Search filter={filter} set={set} kind={kind} />}
-      <Results<Summary>
-        path={path}
-        offset={filter.offset}
-        change={(offset) => set({ ...filter, offset })}
-        table={(data) => (
-          <ServerTable<Summary>
-            data={data}
-            filter={filter}
-            change={(next) => set({ ...filter, ...next })}
-            columns={[
-              {
-                accessorKey: "code",
-                header: "Mã phiếu",
-                enableHiding: false,
-                cell: ({ row: { original: r } }) => (
-                  <strong>
-                    {r.code}
-                    {r.imported ? " · Excel" : ""}
-                  </strong>
-                ),
-              },
-              { accessorKey: "day", header: "Ngày", cell: ({ row }) => day(row.original.day) },
-              {
-                accessorKey: "revision",
-                header: "Phiên bản",
-                cell: ({ row: { original: r } }) => (
-                  <>
-                    Lần {r.revision}
-                    {history && <small>{dateTime(r.posted)}</small>}
-                  </>
-                ),
-              },
-              {
-                accessorKey: "status",
-                header: "Trạng thái",
-                cell: ({ row: { original: r } }) => (
-                  <>
-                    {states[r.status]}
-                    {r.nonPosting ? " · Không ghi kho" : ""}
-                  </>
-                ),
-              },
-              {
-                accessorKey: "actor",
-                header: "Người ghi",
-                enableSorting: false,
-                cell: ({ row: { original: r } }) => (
-                  <>
-                    {r.actorIsLive ? "Tên hiện tại: " : ""}
-                    {r.actor}
-                    <small>{r.reason}</small>
-                  </>
-                ),
-              },
-              {
-                id: "actions",
-                header: "Thao tác",
-                enableHiding: false,
-                cell: ({ row: { original: r } }) => (
-                  <Button
-                    onClick={() =>
-                      open({ id: r.id, kind, ...(history ? { revision: r.revision } : {}) })
-                    }
-                  >
-                    {history ? "Xem lần " + r.revision : "Xem phiếu"}
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        )}
-      />
+      <DeletionProvider disabled={!!history}>
+        {history ? <h2>Lịch sử phiên bản</h2> : <Search filter={filter} set={set} kind={kind} />}
+        <Results<Summary>
+          path={path}
+          offset={filter.offset}
+          change={(offset) => set({ ...filter, offset })}
+          table={(data) => (
+            <ServerTable<Summary>
+              data={data}
+              filter={filter}
+              change={(next) => set({ ...filter, ...next })}
+              columns={[
+                {
+                  accessorKey: "code",
+                  header: "Mã phiếu",
+                  enableHiding: false,
+                  cell: ({ row: { original: r } }) => (
+                    <strong>
+                      {r.code}
+                      {r.imported ? " · Excel" : ""}
+                    </strong>
+                  ),
+                },
+                { accessorKey: "day", header: "Ngày", cell: ({ row }) => day(row.original.day) },
+                {
+                  accessorKey: "revision",
+                  header: "Phiên bản",
+                  cell: ({ row: { original: r } }) => (
+                    <>
+                      Lần {r.revision}
+                      {history && <small>{dateTime(r.posted)}</small>}
+                    </>
+                  ),
+                },
+                {
+                  accessorKey: "status",
+                  header: "Trạng thái",
+                  cell: ({ row: { original: r } }) => (
+                    <>
+                      {states[r.status]}
+                      {r.nonPosting ? " · Không ghi kho" : ""}
+                    </>
+                  ),
+                },
+                {
+                  accessorKey: "actor",
+                  header: "Người ghi",
+                  enableSorting: false,
+                  cell: ({ row: { original: r } }) => (
+                    <>
+                      {r.actorIsLive ? "Tên hiện tại: " : ""}
+                      {r.actor}
+                      <small>{r.reason}</small>
+                    </>
+                  ),
+                },
+                {
+                  id: "actions",
+                  header: "Thao tác",
+                  enableHiding: false,
+                  cell: ({ row: { original: r } }) =>
+                    history ? (
+                      <Button onClick={() => open({ id: r.id, kind, revision: r.revision })}>
+                        Xem lần {r.revision}
+                      </Button>
+                    ) : (
+                      <DocumentMenu row={r} view={() => open({ id: r.id, kind })} />
+                    ),
+                },
+              ]}
+            />
+          )}
+        />
+      </DeletionProvider>
     </div>
   );
 }

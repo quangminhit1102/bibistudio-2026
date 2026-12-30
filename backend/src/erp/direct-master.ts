@@ -1,3 +1,4 @@
+import { inStockHistory } from "./inventory/history";
 import { randomUUID } from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../http/errors";
@@ -14,7 +15,7 @@ const maxAllocations = 50000;
 const tooMany = "Sản phẩm có quá nhiều liên kết kho để xóa trong một lần.";
 
 async function lockMaster(c: DB, r: DirectTarget) {
-  if (r.kind === "orders") throw changed();
+  if (r.kind !== "customers" && r.kind !== "items") throw changed();
   // Recheck the requested lifecycle state under lock at preview and confirmation.
   const lifecycle = r.deletedOnly ? "deleted_at IS NOT NULL" : "deleted_at IS NULL";
   const [[row]] = await c.execute<RowDataPacket[]>(
@@ -40,9 +41,8 @@ async function dependencies(c: DB, r: DirectTarget, id: string) {
     `SELECT 1 linked WHERE EXISTS(SELECT 1 FROM erp_publication_entities WHERE business_id=?)
      OR EXISTS(SELECT 1 FROM legacy_mappings WHERE business_id=? OR ${field}=?)
      OR EXISTS(SELECT 1 FROM erp_master_versions WHERE entity_type=? AND (entity_identity=? OR ${field}=?)
-       AND JSON_UNQUOTE(JSON_EXTRACT(after_snapshot,'$.code_provenance'))='excel_import')
-     OR EXISTS(SELECT 1 FROM erp_operations WHERE action=? AND state=1 AND JSON_CONTAINS(result,JSON_QUOTE(?),'$.ids'))`,
-    [r.id, r.id, id, customer ? 0 : 1, r.id, id, "sheet." + r.kind, r.id],
+       AND JSON_UNQUOTE(JSON_EXTRACT(after_snapshot,'$.code_provenance'))='excel_import')`,
+    [r.id, r.id, id, customer ? 0 : 1, r.id, id],
   );
   if (source) return "Bản ghi thuộc dữ liệu nhập hoặc đối soát.";
   if (!customer) {
@@ -72,7 +72,7 @@ async function dependencies(c: DB, r: DirectTarget, id: string) {
       links
         .map(
           (from) =>
-            `EXISTS(SELECT 1 FROM ${from} AND (o.source=1 OR (v.status=0 AND o.current_version_id=v.id)))`,
+            `EXISTS(SELECT 1 FROM ${from} AND (o.source=1 OR (v.status=0 AND o.current_version_id=v.id ${from.includes("stock_receipts") ? "AND " + inStockHistory("o.public_id") : ""})))`,
         )
         .join(" OR "),
     links.map(() => id),

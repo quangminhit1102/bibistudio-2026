@@ -119,6 +119,8 @@ test("hidden duplicates never affect visible preview", async (t) => {
   const claims = JSON.parse(Buffer.from(oldToken.split(".")[1], "base64url").toString());
   assert.deepEqual(Object.keys(claims).sort(), ["binding", "exp", "iat"]);
   assert.equal(claims.exp - claims.iat, 300);
+  await f.add("stopped", "đặng ánh");
+  await f.pool.query("UPDATE customers SET active=0 WHERE code='stopped'");
   await f.add("gone", "đặng ánh", "erp_native", true);
   await f.add("website", "đặng ánh", "legacy_internal");
   const beforeWrites = await f.counts();

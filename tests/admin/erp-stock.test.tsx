@@ -198,7 +198,8 @@ test("opening another action discards its predecessor's reason only on explicit 
   const user = userEvent.setup();
   request.mockImplementation(async (path) => (path.includes("receipts/") ? doc : { rows: [doc] }));
   mount();
-  await user.click(await button("Xem phiếu"));
+  await user.click(await button("Thao tác PNK-01"));
+  await user.click(await screen.findByRole("menuitem", { name: "Xem phiếu" }));
   await user.click(await button("Xác nhận nhập"));
   await user.type(screen.getByLabelText("Lý do"), "Đã nhận");
   await user.click(await button("Đóng"));
@@ -306,7 +307,8 @@ test("an unresolved reload marker keeps documents browseable and requires explic
   await user.click(await button("Tra cứu kết quả"));
   await screen.findByText(/Chưa tìm thấy kết quả/);
   expect(screen.queryByText("Thử lại cùng yêu cầu")).toBeNull();
-  await user.click(await button("Xem phiếu"));
+  await user.click(await button("Thao tác PNK-01"));
+  await user.click(await screen.findByRole("menuitem", { name: "Xem phiếu" }));
   await button("Về danh sách");
   expect(screen.queryByText("Xác nhận nhập")).toBeNull();
   await user.click(await button("Đã đối soát kết quả"));
@@ -336,7 +338,8 @@ test.each(["REVISION_CONFLICT", "IDEMPOTENCY_CONFLICT"])(
       return { rows: [doc] };
     });
     mount();
-    await user.click(await button("Xem phiếu"));
+    await user.click(await button("Thao tác PNK-01"));
+    await user.click(await screen.findByRole("menuitem", { name: "Xem phiếu" }));
     await user.click(await button("Sửa nháp"));
     await user.type(screen.getByLabelText("Lý do"), "Bản B");
     await user.click(await button("Xem lại"));
@@ -384,7 +387,8 @@ test.each([403, 409])("lookup %s never clears or retries an uncertain write", as
     return { rows: [doc] };
   });
   mount();
-  await user.click(await button("Xem phiếu"));
+  await user.click(await button("Thao tác PNK-01"));
+  await user.click(await screen.findByRole("menuitem", { name: "Xem phiếu" }));
   await user.click(await button("Xác nhận nhập"));
   await user.type(screen.getByLabelText("Lý do"), "Duyệt");
   await user.click(await button("Xem lại"));

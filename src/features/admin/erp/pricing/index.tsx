@@ -368,8 +368,8 @@ function Workspace() {
           </p>
           {draft.enabled && (
             <p>
-              Nhấp ô để sửa · Enter hoặc rời ô để lưu · Esc để hủy · X để ngừng bán · 0 để dùng giá
-              mặc định · Dán tối đa 50 ô.{" "}
+              Nhấp ô để sửa · Enter hoặc rời ô để lưu · Esc để hủy · X để ngừng bán · 0 để xóa giá
+              riêng và dùng giá mặc định · Dán tối đa 50 ô.{" "}
             </p>
           )}
           {history && canHistory && (

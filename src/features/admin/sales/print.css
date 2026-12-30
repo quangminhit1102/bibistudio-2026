@@ -184,3 +184,7 @@
     display: none;
   }
 }
+
+.admin-root .a-add-print-line {
+  margin-block-start: 16px;
+}

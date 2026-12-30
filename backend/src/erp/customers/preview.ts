@@ -44,7 +44,7 @@ async function duplicates(
 ) {
   const key = normalized(target);
   const [rows] = await c.execute<(RowDataPacket & Duplicate & Match)[]>(
-    `SELECT ${identity} FROM customers WHERE ${scope} ${self ? "AND id<>?" : ""} ORDER BY id`,
+    `SELECT ${identity} FROM customers WHERE ${scope} AND active=1 ${self ? "AND id<>?" : ""} ORDER BY id`,
     self ? [self] : [],
   );
   const matches: Duplicate[] = [];

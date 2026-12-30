@@ -73,7 +73,12 @@ test("two concurrent creates and a late replay commit once", async (t) => {
   const submit = () => f.send("", cmd, 201);
   const [first, second] = await Promise.all([submit(), submit()]);
   assert.deepEqual(first, second);
-  assert.deepEqual(first, { id: first.id, code: "ERP-" + first.id, revision: 1, state: "active" });
+  assert.deepEqual(first, {
+    id: first.id,
+    code: "KH-" + first.id.slice(0, 8).toUpperCase(),
+    revision: 1,
+    state: "active",
+  });
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   t.mock.timers.tick(301000);
   assert.deepEqual(await submit(), first);

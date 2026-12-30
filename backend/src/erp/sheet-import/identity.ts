@@ -1,6 +1,6 @@
 import type { BusinessId } from "../contracts";
 import { digest } from "../import/identity";
-// The unique public ID reserves the group across files, sessions and operators.
+// Legacy imports used a deterministic public ID. New orders keep the group in version one.
 export function stableId(namespace: string, value: string) {
   const hash = digest([namespace, value]);
   return [

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { DeletionProvider } from "../Deletion";
+import { deletionContext, type Target } from "../useDeletion";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { AdminHttpError, encodeBase64, type AdminHttpClient } from "@/lib/admin-http";
 import { canCode } from "../../accounts/permissions";
@@ -10,6 +12,7 @@ import "./sheet.css";
 type Kind = "customers" | "items" | "sales";
 type Props = { kind: Kind; onSuccess: () => void };
 type Preview = {
+  cleanup?: Target[];
   headers: string[];
   rows: { row: number; values: string[] }[];
   count: number;
@@ -20,11 +23,11 @@ type Preview = {
 const titles = { customers: "khách hàng", items: "sản phẩm", sales: "phiếu nháp" };
 const help = {
   customers:
-    "Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên.",
+    "ERP cấp mã KH tự động. Mã Excel vẫn dùng để nhập phiếu. Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên.",
   items:
-    "Mã SKU từ Excel được giữ nguyên để liên kết phiếu, giá và kho. Định dạng cột mã là văn bản. Nhập mã SKU, tên, đơn vị và giá mặc định dương. Định dạng mã vạch là văn bản để giữ số 0 đầu.",
+    "ERP cấp mã SP tự động. SKU từ Excel vẫn dùng để nhập phiếu. Định dạng cột mã là văn bản. Nhập mã SKU, tên, đơn vị và giá mặc định dương. Định dạng mã vạch là văn bản để giữ số 0 đầu.",
   sales:
-    "Các dòng cùng mã nhóm phải cùng ngày (năm-tháng-ngày), mã khách, VAT (Có hoặc Không) và ghi chú. Nhập SKU, số lượng và đơn giá dương. Phiếu nháp chưa trừ kho. Không nhập lại giao dịch từ sổ Excel gốc.",
+    "ERP cấp mã PMH tự động. Các dòng cùng mã nhóm phải cùng ngày (năm-tháng-ngày), mã khách, VAT (Có hoặc Không) và ghi chú. Nhập SKU, số lượng và đơn giá dương. Phiếu nháp chưa trừ kho. Không nhập lại giao dịch từ sổ Excel gốc.",
 };
 const errorHeaders = ["Trang tính", "Dòng", "Cột", "Giá trị", "Cách sửa"];
 function download(file: Blob, name: string) {
@@ -35,6 +38,14 @@ function download(file: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+function Cleanup({ rows }: { rows: Target[] }) {
+  const start = useContext(deletionContext);
+  return start && rows.length ? (
+    <Button onClick={() => start(rows)}>
+      Xem và xóa vĩnh viễn {rows.length} bản ghi cũ đang giữ mã
+    </Button>
+  ) : null;
+}
 function Grid({ headers, rows }: { headers: string[]; rows: string[][] }) {
   return (
     <div className="erp-scroll" tabIndex={0}>
@@ -251,6 +262,11 @@ function Importer({
               {preview &&
                 (errors.length ? (
                   <>
+                    {preview.cleanup?.length ? (
+                      <DeletionProvider onRemoved={() => void run("preview")}>
+                        <Cleanup rows={preview.cleanup} />
+                      </DeletionProvider>
+                    ) : null}
                     <div className="erp-tools">
                       <span role="alert" className="a-error">
                         {errors.length} lỗi cần sửa

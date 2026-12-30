@@ -92,9 +92,17 @@ test.each([true, false])(
     open();
     await user.click(await screen.findByText("Lập phiếu"));
     await user.click(screen.getByLabelText("Tìm khách hàng"));
-    await user.click(await screen.findByRole("button", { name: /Khách A/ }));
-    await user.click(screen.getByLabelText("Tìm sản phẩm"));
-    await user.click(await screen.findByRole("button", { name: /Bút/ }));
+    for (const [label, option] of [
+      ["Tìm khách hàng", /Khách A/],
+      ["Tìm sản phẩm", /Bút/],
+    ] as const) {
+      if (label === "Tìm sản phẩm") await user.click(screen.getByLabelText(label));
+      const target = await screen.findByRole("button", { name: option });
+      expect(fireEvent.pointerDown(target, { pointerType: "touch" })).toBe(false);
+      expect(screen.getByLabelText(label)).toHaveFocus();
+      fireEvent.pointerUp(target, { pointerType: "touch" });
+      fireEvent.click(target);
+    }
     expect(screen.getByLabelText("Tìm khách hàng")).toHaveValue("Khách A");
     expect(screen.getByLabelText("Tìm sản phẩm")).toHaveValue("Bút");
     await user.click(screen.getByText("Thêm dòng"));
@@ -436,10 +444,8 @@ test("only void requires a reason and the list filter survives detail", async ()
   open();
   fireEvent.change(screen.getByLabelText("Tìm phiếu"), { target: { value: "PGH" } });
   fireEvent.click(await screen.findByText(slip.code));
-  fireEvent.click(await screen.findByText("Ẩn phiếu"));
-  await screen.findByText("Quay lại");
-  expect(screen.queryByLabelText("Lý do")).toBeNull();
-  fireEvent.click(screen.getByText("Quay lại"));
+  await screen.findByText("Hủy phiếu");
+  expect(screen.queryByText("Ẩn phiếu")).toBeNull();
   fireEvent.click(await screen.findByText("Hủy phiếu"));
   expect(await screen.findByLabelText("Lý do")).toHaveValue("");
   expect(screen.getByRole("button", { name: "Hủy phiếu" })).toBeDisabled();
@@ -449,7 +455,7 @@ test("only void requires a reason and the list filter survives detail", async ()
 });
 
 test("after 401 and reload only the opaque key survives; reconcile never resubmits", async () => {
-  grants.push("sales.hide", "sales.create");
+  grants.push("sales.unhide", "sales.create");
   let writes = 0,
     checks = 0,
     key = "";
@@ -465,14 +471,14 @@ test("after 401 and reload only the opaque key survives; reconcile never resubmi
       return { saved: { id: slip.id, revision: 2 } };
     }
     if (path.startsWith(root + "?")) return { rows: [slip] };
-    return slip;
+    return { ...slip, visible: false };
   });
   const page = open();
   fireEvent.click(await screen.findByText(slip.code));
-  fireEvent.click(await screen.findByText("Ẩn phiếu"));
+  fireEvent.click(await screen.findByText("Hiện lại"));
   await screen.findByText("Quay lại");
   expect(screen.queryByLabelText("Lý do")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Ẩn phiếu" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hiện lại" }));
   await waitFor(() => expect(writes).toBe(1));
   page.unmount();
   expect(sessionStorage.length).toBe(1);
@@ -598,7 +604,8 @@ test.each([403, 409, 200])(
     expect(sessionStorage.length).toBe(1);
     expect(screen.queryByText("Lập phiếu")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /PGH-01/ }));
-    expect(await screen.findByRole("heading", { name: slip.code })).toBeTruthy();
+    const heading = await screen.findByRole("heading", { name: slip.code });
+    expect(heading.nextElementSibling).toHaveTextContent("Đã xác nhận");
     for (const action of ["Chỉnh sửa", "Ẩn phiếu", "Nhân bản", "Hủy phiếu"])
       expect(screen.queryByText(action)).toBeNull();
     fireEvent.click(screen.getByText("Danh sách"));
@@ -640,21 +647,21 @@ test("refreshing the original customer retains order VAT without toggle permissi
 test.each([null, {}, { id: slip.id, revision: 0 }, { id: "bad", revision: 1 }])(
   "invalid save and reconciliation pins retain the operation key: %j",
   async (response) => {
-    grants.push("sales.hide", "sales.create");
+    grants.push("sales.unhide", "sales.create");
     let checks = 0;
     request.mockImplementation(async (path) => {
       if (path === root) return response;
       if (path === root + "/reconcile")
         return { saved: ++checks === 1 ? response : { id: slip.id, revision: 3 } };
       if (path.startsWith(root + "?")) return { rows: [slip] };
-      return slip;
+      return { ...slip, visible: false };
     });
     open();
     fireEvent.click(await screen.findByText(slip.code));
-    fireEvent.click(await screen.findByText("Ẩn phiếu"));
+    fireEvent.click(await screen.findByText("Hiện lại"));
     await screen.findByText("Quay lại");
     expect(screen.queryByLabelText("Lý do")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ẩn phiếu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hiện lại" }));
     await screen.findByText(/Chưa rõ kết quả/);
     const key = request.mock.calls.find(([p]) => p === root)![1].body.key;
     for (let i = 0; i < 2; i++) {

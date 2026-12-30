@@ -286,3 +286,23 @@ test("stock omits deleted SKUs before counting, searching and exporting, but kee
   assert.equal(visible.rows[0].id, itemId);
   assert.equal(visible.rows[0].onHand, "0");
 });
+test("deleting receipt and adjustment history preserves stock and blocks stale writes", async (t) => {
+  const { admin, user, itemId, line } = await setup(t);
+  for (const [path, kind, body, action] of [
+    [receipts, "receipts", cmd("create", { day, lines: [line], confirmNow: true }), "void"],
+    [adjustments, "adjustments", cmd("adjust", { day, itemId, delta: "2" }), "reverse"],
+  ]) {
+    const pin = await admin(path, { body });
+    const before = await admin(stock);
+    const rows = [{ kind, id: pin.id, revision: pin.revision }];
+    const remove = "/api/erp/records/direct";
+    await user(remove, { body: { rows }, status: 403 });
+    const { token } = await admin(remove, { body: { rows } });
+    await admin(remove, { body: { rows, token } });
+    assert.ok((await admin(remove, { body: { rows, token } })).replayed);
+    assert.equal((await admin(path)).rows.length, 0);
+    await admin(path + "/" + pin.id, { status: 404 });
+    await admin(path, { body: cmd(action, pin), status: 409 });
+    assert.deepEqual((await admin(stock)).rows, before.rows);
+  }
+});

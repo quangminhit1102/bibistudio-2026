@@ -366,6 +366,7 @@ export function PrintEditor({
                   ))}
                 </div>
                 <Button
+                  className="a-add-print-line"
                   disabled={draft.items.length >= (order ? 1000 : 100)}
                   onClick={() => {
                     focusNew.current = true;
