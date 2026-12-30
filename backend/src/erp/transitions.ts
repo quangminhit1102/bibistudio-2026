@@ -1,3 +1,4 @@
+import { inStockHistory } from "./inventory/history";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../auth/service";
@@ -320,7 +321,7 @@ export async function applyTransition(
     const previous = await replay();
     if (previous) return previous;
     const [[found]] = await c.execute<RowDataPacket[]>(
-      `SELECT * FROM ${t.header} WHERE public_id=? FOR UPDATE`,
+      `SELECT * FROM ${t.header} h WHERE h.public_id=? ${request.kind === "sale" ? "" : "AND " + inStockHistory("h.public_id")} FOR UPDATE`,
       [request.documentId],
     );
     const header = found;

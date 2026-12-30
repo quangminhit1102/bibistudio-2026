@@ -1,5 +1,5 @@
 import { examples } from "./sheet";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { Router, json } from "express";
 import type { RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
@@ -32,6 +32,12 @@ const recovery = z.strictObject({ hash: hex });
 function signature(secret: string, actor: string, kind: Kind, hash: string, revision: string) {
   return createHmac("sha256", secret)
     .update(JSON.stringify(["sheet/v1", actor, kind, hash, revision]))
+    .digest("hex");
+}
+// Bind retries to one signed preview. A new preview after deletion can reuse the same file.
+function attempt(hash: string, token: string) {
+  return createHash("sha256")
+    .update(hash + token)
     .digest("hex");
 }
 function identity(kind: Kind, hash: string) {
@@ -96,18 +102,20 @@ export function sheetRoutes(
       const result = await withErpRead(ctx, req.auth!, secret, async (c) => {
         for (const p of permissions) readScope(c, p);
         const { principal, revision } = readScope(c, permission);
-        const { errors } = await checkSheet(c, sheet, principal, {
+        const { errors, cleanup } = await checkSheet(c, sheet, principal, {
           actor: principal.id,
           secret,
           company,
         });
+        const token = signature(secret, principal.id, kind, hash, revision);
         return {
+          ...(principal.fullAccess && cleanup?.length ? { cleanup } : {}),
           rows,
           headers,
           count,
-          hash,
+          hash: attempt(hash, token),
           errors,
-          token: errors.length ? null : signature(secret, principal.id, kind, hash, revision),
+          token: errors.length ? null : token,
         };
       });
       res.json(result);
@@ -122,7 +130,8 @@ export function sheetRoutes(
           req.auth!,
           permission,
           async (c) => {
-            const previous = await saved(c, kind, hash);
+            const key = attempt(hash, token);
+            const previous = await saved(c, kind, key);
             if (previous) return { ...previous, replayed: true };
             const { actorId, principal } = await requireErpTransaction(c);
             const [[control]] = await c.query<RowDataPacket[]>(
@@ -143,7 +152,7 @@ export function sheetRoutes(
             if (errors.length)
               throw new ApiError(422, "INVALID_SHEET", "Tệp có lỗi. Hãy kiểm tra lại.", errors);
             const ids = await writeSheet(c, sheet, drafts, settings);
-            const op = { ...identity(kind, hash), actorId, fromRevision: 0, toRevision: 1 };
+            const op = { ...identity(kind, key), actorId, fromRevision: 0, toRevision: 1 };
             const result = {
               count,
               ...(ids ? { ids } : {}),

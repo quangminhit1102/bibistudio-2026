@@ -233,7 +233,7 @@ test("customer lifecycle from HTTP to immutable history", async () => {
   }
   await screen.findByText("Đang hoạt động");
   expect(screen.getByText(/Đã mở lại/)).toBeVisible();
-  await user.click(screen.getByRole("tab", { name: "Thay đổi" }));
+  await user.click(screen.getByRole("tab", { name: "Lịch sử thay đổi" }));
   expect(await screen.findByText(/Bổ sung liên hệ/)).toBeVisible();
   const writes = request.mock.calls.filter(
     ([url, opts]) => opts?.method && url !== base + "/preview",

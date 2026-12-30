@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import { Trash2 } from "lucide-react";
-export type Kind = "customers" | "items" | "orders";
-export type Target = { kind: Kind; id: string; revision: number };
+export type Kind = "customers" | "items" | "orders" | "receipts" | "adjustments";
+export type Target = { kind: Kind; id: string; revision: number; deletedOnly?: true };
 export const deletionContext = createContext<null | ((rows: Target[]) => void)>(null);
 
 export function useDeletion(row: Target) {

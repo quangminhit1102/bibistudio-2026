@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { DeletionProvider } from "../Deletion";
+import { deletionContext, type Target } from "../useDeletion";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { AdminHttpError, encodeBase64, type AdminHttpClient } from "@/lib/admin-http";
 import { canCode } from "../../accounts/permissions";
@@ -10,6 +12,7 @@ import "./sheet.css";
 type Kind = "customers" | "items" | "sales";
 type Props = { kind: Kind; onSuccess: () => void };
 type Preview = {
+  cleanup?: Target[];
   headers: string[];
   rows: { row: number; values: string[] }[];
   count: number;
@@ -35,6 +38,14 @@ function download(file: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+function Cleanup({ rows }: { rows: Target[] }) {
+  const start = useContext(deletionContext);
+  return start && rows.length ? (
+    <Button onClick={() => start(rows)}>
+      Xem và xóa vĩnh viễn {rows.length} bản ghi cũ đang giữ mã
+    </Button>
+  ) : null;
+}
 function Grid({ headers, rows }: { headers: string[]; rows: string[][] }) {
   return (
     <div className="erp-scroll" tabIndex={0}>
@@ -251,6 +262,11 @@ function Importer({
               {preview &&
                 (errors.length ? (
                   <>
+                    {preview.cleanup?.length ? (
+                      <DeletionProvider onRemoved={() => void run("preview")}>
+                        <Cleanup rows={preview.cleanup} />
+                      </DeletionProvider>
+                    ) : null}
                     <div className="erp-tools">
                       <span role="alert" className="a-error">
                         {errors.length} lỗi cần sửa

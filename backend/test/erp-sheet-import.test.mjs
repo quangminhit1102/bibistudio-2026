@@ -254,3 +254,39 @@ test("example workbooks round trip through ERP parser", async () => {
     );
   }
 });
+test("delete native imports, release soft-deleted codes by confirmation and reimport identical file", async (t) => {
+  const { admin, f, batch, preview } = await setup(t);
+  const data = [
+    ["customers", customer],
+    ["items", sku],
+    ["sales", sale],
+  ];
+  const jobs = [];
+  for (const [kind, row] of data) {
+    const job = await batch(kind, row);
+    jobs.push(job);
+    await job.commit();
+  }
+  const remove = async (rows) => {
+    const endpoint = "/api/erp/records/direct";
+    const { token, details } = await admin(endpoint, { body: { rows } });
+    assert.equal(details[0].block, "");
+    await admin(endpoint, { body: { rows, token } });
+  };
+  const order = (await admin("/api/erp/sales-orders?q=P1")).rows[0];
+  await remove([{ kind: "orders", id: order.id, revision: order.revision }]);
+  await f.pool.query(
+    "UPDATE sales_items SET active=0,archived_at=NOW(),deleted_at=NOW() WHERE code='S1'",
+  );
+  const { cleanup, errors } = await preview("items", sku);
+  assert.equal(errors.length, 2);
+  assert.equal(cleanup.length, 1);
+  assert.ok(cleanup[0].deletedOnly);
+  await remove(cleanup);
+  const [[k]] = await f.pool.query("SELECT id,revision FROM customers WHERE code='K1'");
+  await remove([{ kind: "customers", ...k }]);
+  for (const [kind, row] of data)
+    assert.equal((await (await batch(kind, row)).commit()).replayed, false);
+  for (const job of jobs) assert.ok((await job.commit()).replayed);
+  assert.notEqual((await admin("/api/erp/sales-orders?q=P1")).rows[0].id, order.id);
+});

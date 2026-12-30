@@ -32,7 +32,12 @@ import {
 import { CustomerActions, CustomerConfirmation } from "./Actions";
 import "../workspace.css";
 
-const labels = { info: "Thông tin", prices: "Giá riêng", orders: "Phiếu bán", history: "Thay đổi" };
+const labels = {
+  info: "Thông tin",
+  prices: "Giá riêng",
+  orders: "Phiếu bán",
+  history: "Lịch sử thay đổi",
+};
 const related: Tab[] = ["prices", "orders", "history"];
 const missing = "-";
 const fields = {
@@ -313,25 +318,23 @@ function Profile({
   const [state, tone] = states[c.state];
   return (
     <>
-      <PageTitle
-        title={c.name}
-        description={readableCode(c.code)}
-        actions={
-          <>
-            <Badge tone={tone}>{state}</Badge>
-            <CustomerActions customer={c} {...actionsMenu.menu} />
-            {api.update && c.state !== "deleted" && c.allowedActions.includes("update") && (
-              <Link
-                className="a-btn a-btn-outline a-btn-md"
-                to="/admin/erp/customers/$id/edit"
-                params={{ id: c.id }}
-              >
-                Chỉnh sửa
-              </Link>
-            )}
-          </>
-        }
-      />
+      <PageTitle title={c.name} description={readableCode(c.code)} />
+      <div className="erp-tools">
+        {" "}
+        {api.update && c.state !== "deleted" && c.allowedActions.includes("update") && (
+          <Link
+            className="a-btn a-btn-outline a-btn-md"
+            to="/admin/erp/customers/$id/edit"
+            params={{ id: c.id }}
+          >
+            Chỉnh sửa
+          </Link>
+        )}
+        <CustomerActions customer={c} {...actionsMenu.menu} />
+        <div style={{ marginInlineStart: "auto" }}>
+          <Badge tone={tone}>{state}</Badge>
+        </div>
+      </div>
       {actionsMenu.dialog && <CustomerConfirmation {...actionsMenu.dialog} />}
       <div role="tablist" aria-label="Hồ sơ khách hàng" className="erp-tools">
         {tabs.map((t, i) => (

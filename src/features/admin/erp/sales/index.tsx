@@ -861,12 +861,9 @@ function SalesWorkspace() {
                       Chỉnh sửa
                     </Button>
                   )}
-                  {order.status === "confirmed" && can(order.visible ? "hide" : "unhide") && (
-                    <Button
-                      variant="outline"
-                      onClick={() => preview(command(order.visible ? "hide" : "unhide"))}
-                    >
-                      {order.visible ? "Ẩn phiếu" : "Hiện lại"}
+                  {order.status === "confirmed" && !order.visible && can("unhide") && (
+                    <Button variant="outline" onClick={() => preview(command("unhide"))}>
+                      Hiện lại
                     </Button>
                   )}
                   {can("void") && (
@@ -935,9 +932,6 @@ function SalesWorkspace() {
           <>
             <Document slip={review.data} preview />
             <Impact data={review.data} />
-            {action === "hide" && (
-              <p>Phiếu ẩn có thể hiện lại. Khi hiện lại, hệ thống sẽ kiểm tra tồn kho.</p>
-            )}
             {action === "void" && (
               <p>Phiếu đã hủy không thể hiện lại. Bạn có thể nhân bản để lập phiếu mới.</p>
             )}
@@ -948,7 +942,6 @@ function SalesWorkspace() {
                   Phiếu đã hủy không thể khôi phục. Lịch sử vẫn được giữ lại.
                 </p>
               )}
-              {action === "hide" && <p>Hiện lại phiếu sẽ kiểm tra tồn kho tại thời điểm đó.</p>}
               {review.command.keepPrices && (
                 <p className="sale-warning">Giữ giá đã chụp, không dùng giá mới từ bảng giá.</p>
               )}

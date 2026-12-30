@@ -22,28 +22,60 @@ type Draft = { id: BusinessId; group: string; cmd: Command };
 
 async function checkMasters(c: PoolConnection, { rows, kind }: Sheet) {
   const errors = [];
+  const cleanup = new Map<
+    string,
+    { kind: string; id: string; revision: number; deletedOnly: true }
+  >();
+  const identity =
+    kind === "customers"
+      ? "id,code_provenance='erp_native' native"
+      : "public_id id,legacy_identity IS NULL native";
+  function collect(row: RowDataPacket) {
+    if (row.deleted_at && Number(row.native))
+      cleanup.set(row.id, { kind, id: row.id, revision: Number(row.revision), deletedOnly: true });
+  }
   const codes = rows.map((r) => r.values[0]);
   const [existing] = await c.execute<RowDataPacket[]>(
-    `SELECT code FROM ${kind === "customers" ? "customers" : "sales_items"} WHERE code IN (${marks(codes)})`,
+    `SELECT code,revision,deleted_at,${identity} FROM ${kind === "customers" ? "customers" : "sales_items"} WHERE code IN (${marks(codes)})`,
     codes,
   );
-  const used = new Set(existing.map((r) => r.code));
+  existing.forEach(collect);
+  const used = new Map(existing.map((r) => [r.code, !!r.deleted_at]));
   const barcodes = kind === "items" ? rows.map((r) => r.values[4]).filter(Boolean) : [];
-  const usedBarcodes = new Set<string>();
+  const usedBarcodes = new Map<string, boolean>();
   if (barcodes.length) {
     const [matches] = await c.execute<RowDataPacket[]>(
-      `SELECT barcode FROM sales_items WHERE barcode IN (${marks(barcodes)})`,
+      `SELECT barcode,revision,deleted_at,${identity} FROM sales_items WHERE barcode IN (${marks(barcodes)})`,
       barcodes,
     );
-    matches.forEach((r) => usedBarcodes.add(r.barcode));
+    matches.forEach(collect);
+    matches.forEach((r) => usedBarcodes.set(r.barcode, !!r.deleted_at));
   }
   for (const row of rows) {
     if (used.has(row.values[0]))
-      errors.push(issue(kind, row, 0, "Mã đã được sử dụng. Chỉ nhập mã mới."));
+      errors.push(
+        issue(
+          kind,
+          row,
+          0,
+          used.get(row.values[0])
+            ? "Bản ghi đã xóa trước đây vẫn giữ mã này."
+            : "Mã đã được sử dụng. Chỉ nhập mã mới.",
+        ),
+      );
     if (usedBarcodes.has(row.values[4]))
-      errors.push(issue(kind, row, 4, "Mã vạch đã được sử dụng."));
+      errors.push(
+        issue(
+          kind,
+          row,
+          4,
+          usedBarcodes.get(row.values[4])
+            ? "Sản phẩm đã xóa trước đây vẫn giữ mã vạch này."
+            : "Mã vạch đã được sử dụng.",
+        ),
+      );
   }
-  return errors;
+  return { errors, cleanup: [...cleanup.values()].slice(0, 25) };
 }
 
 async function checkSales(
@@ -60,8 +92,8 @@ async function checkSales(
   }
   const keys = [...groups.keys()];
   const [existing] = await c.execute<RowDataPacket[]>(
-    `SELECT public_id,code FROM sales_orders WHERE public_id IN (${marks(keys)}) OR code IN (${marks(keys)})`,
-    [...keys.map(groupId), ...keys],
+    `SELECT o.public_id,o.code,JSON_UNQUOTE(JSON_EXTRACT(v.field_provenance,'$.sheetGroup')) sheetGroup FROM sales_orders o JOIN sales_order_versions v ON v.order_id=o.id AND v.revision=1 WHERE o.public_id IN (${marks(keys)}) OR o.code IN (${marks(keys)}) OR JSON_UNQUOTE(JSON_EXTRACT(v.field_provenance,'$.sheetGroup')) IN (${marks(keys)})`,
+    [...keys.map(groupId), ...keys, ...keys],
   );
   const [customers] = await c.execute<RowDataPacket[]>(
     `SELECT id,code,address,revision,vat_enabled FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND code IN (${marks(rows)})`,
@@ -77,10 +109,14 @@ async function checkSales(
   for (const [group, entries] of groups) {
     const first = entries[0];
     const [, day, code, vat, , , , notes] = first.values;
-    const id = groupId(group);
+    const id = randomUUID() as BusinessId;
     const customer = customers.find((r) => r.code === code);
     const prior = errors.length;
-    if (existing.some((r) => r.public_id === id || r.code === group))
+    if (
+      existing.some(
+        (r) => r.public_id === groupId(group) || r.code === group || r.sheetGroup === group,
+      )
+    )
       errors.push(issue("sales", first, 0, "Mã nhóm đã dùng. Không nhập lại phiếu."));
     if (!customer) errors.push(issue("sales", first, 2, "Kiểm tra mã khách ERP đang hoạt động."));
     else if (
@@ -136,9 +172,10 @@ export async function checkSheet(
   principal: PrincipalDto,
   settings: Settings,
 ) {
-  if (sheet.errors.length) return { errors: sheet.errors, drafts: [] };
-  if (sheet.kind === "sales") return checkSales(c, sheet.rows, principal, settings);
-  return { errors: await checkMasters(c, sheet), drafts: [] };
+  if (sheet.errors.length) return { cleanup: [], errors: sheet.errors, drafts: [] };
+  if (sheet.kind === "sales")
+    return { cleanup: [], ...(await checkSales(c, sheet.rows, principal, settings)) };
+  return { ...(await checkMasters(c, sheet)), drafts: [] };
 }
 
 export async function writeSheet(

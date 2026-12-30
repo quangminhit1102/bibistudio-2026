@@ -14,7 +14,13 @@ import { Modal, Button } from "../shared/ui/primitives";
 import { DataTable } from "../shared/tables/data-table";
 import "./workspace.css";
 
-const labels = { items: "sản phẩm", customers: "khách hàng", orders: "phiếu" };
+const labels = {
+  items: "sản phẩm",
+  customers: "khách hàng",
+  orders: "phiếu",
+  receipts: "bản ghi nhập kho",
+  adjustments: "bản ghi điều chỉnh",
+};
 type Detail = Target & {
   name: string;
   code: string | null;
@@ -115,7 +121,9 @@ export function DeleteDialog({
       description={
         rows[0].kind === "orders"
           ? "Chỉ xóa phiếu đã chọn. Không hoàn hàng vào kho. Tồn kho giữ nguyên."
-          : "Chỉ xóa khỏi danh mục kinh doanh. Các phiếu vẫn được giữ nguyên."
+          : rows[0].kind === "receipts" || rows[0].kind === "adjustments"
+            ? "Xóa khỏi lịch sử. Số dư và sổ kho giữ nguyên. Không thể khôi phục."
+            : "Chỉ xóa khỏi danh mục kinh doanh. Các phiếu vẫn được giữ nguyên."
       }
       onOpenChange={(open) => {
         if (!open && !saving) onCancel();
@@ -159,7 +167,8 @@ export function DeleteButton({ target }: { target: Target }) {
   const [action] = useDeletion(target);
   return action ? (
     <Button className="erp-delete-trigger" onClick={action.onSelect}>
-      {action.icon} Xóa phiếu
+      {action.icon}{" "}
+      {target.kind === "receipts" || target.kind === "adjustments" ? "Xóa lịch sử" : "Xóa phiếu"}
     </Button>
   ) : null;
 }

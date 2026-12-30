@@ -1,3 +1,4 @@
+import { inStockHistory } from "./history";
 import { inventoryScope } from "./scope";
 import { tableOptions, tablePage } from "../read/table";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -126,7 +127,7 @@ export async function ledger(c: PoolConnection, raw: unknown) {
  IF(op.action='imports.document','Nhập từ Excel',m.reason) reason,
  IF(op.action='deleted-order.stock',0,op.target_type) target_type,op.to_revision,
  COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.field_provenance,'$.code')),r.code,a.code,o.code) code,
- IF(op.action='deleted-order.stock',NULL,COALESCE(r.public_id,a.public_id)) documentId
+ IF(op.action='deleted-order.stock' OR NOT (${inStockHistory("r.public_id")} AND ${inStockHistory("a.public_id")}),NULL,COALESCE(r.public_id,a.public_id)) documentId
  FROM sales_items s JOIN stock_movements m ON m.sales_item_id=s.id
  JOIN erp_operations op ON op.id=m.operation_id
  LEFT JOIN stock_receipts r ON r.id=m.receipt_id LEFT JOIN stock_adjustments a ON a.id=m.adjustment_id LEFT JOIN sales_orders o ON o.id=m.order_id
@@ -193,7 +194,7 @@ export async function documents(c: PoolConnection, raw: unknown, kind: Kind, his
   const [rows] = await c.query<RowDataPacket[]>(
     `
  SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON ${history ? "v." + kind + "_id=h.id" : "v.id=h.current_version_id"}
- LEFT JOIN users u ON u.id=v.actor_id WHERE ${kind === "adjustment" ? "h.code<>CONCAT('DELETED-',h.public_id) AND " : ""}${history ? "h.public_id=?" : "(h.code LIKE ? ESCAPE '=' OR v.notes LIKE ? ESCAPE '=' OR v.reason LIKE ? ESCAPE '=')"}
+ LEFT JOIN users u ON u.id=v.actor_id WHERE ${inStockHistory("h.public_id")} AND ${kind === "adjustment" ? "h.code<>CONCAT('DELETED-',h.public_id) AND " : ""}${history ? "h.public_id=?" : "(h.code LIKE ? ESCAPE '=' OR v.notes LIKE ? ESCAPE '=' OR v.reason LIKE ? ESCAPE '=')"}
  ${state ? " AND v.status=?" : ""} ORDER BY ${sort ? { code: "h.code", day: "v.occurred_at", status: "v.status", revision: "v.revision" }[sort] : history ? "v.revision" : "v.occurred_at"} ${direction ?? "desc"},v.id DESC LIMIT ? OFFSET ?`,
     [
       ...(history ? [history] : [like(q), like(q), like(q)]),
@@ -218,7 +219,7 @@ export async function detail(c: PoolConnection, raw: unknown, kind: Kind, docume
   const [[row]] = await c.execute<RowDataPacket[]>(
     `
  SELECT ${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON v.${kind}_id=h.id
- LEFT JOIN users u ON u.id=v.actor_id WHERE h.public_id=? AND ${kind === "adjustment" ? "h.code<>CONCAT('DELETED-',h.public_id) AND " : ""}v.revision=${revision ? "?" : "h.revision"}`,
+ LEFT JOIN users u ON u.id=v.actor_id WHERE ${inStockHistory("h.public_id")} AND h.public_id=? AND ${kind === "adjustment" ? "h.code<>CONCAT('DELETED-',h.public_id) AND " : ""}v.revision=${revision ? "?" : "h.revision"}`,
     revision ? [documentId, revision] : [documentId],
   );
   if (!row) throw new ApiError(404, "NOT_FOUND", "Không tìm thấy phiếu.");
@@ -251,8 +252,8 @@ export async function lookupOperation(c: PoolConnection, key: string, now: Date)
   const [[row]] = await c.execute<RowDataPacket[]>(
     `
  SELECT target_type,target_identity,to_revision,tombstone,result_expires_at<=? expired,
- CAST(result AS CHAR) result_json FROM erp_operations
- WHERE actor_identity=? AND client_key=? AND state=1
+ CAST(result AS CHAR) result_json FROM erp_operations op
+ WHERE ${inStockHistory("op.target_identity")} AND actor_identity=? AND client_key=? AND state=1
  AND ((target_type=1 AND receipt_id IS NOT NULL) OR (target_type=2 AND adjustment_id IS NOT NULL))`,
     [now, principal.id, key],
   );

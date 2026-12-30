@@ -170,7 +170,7 @@ test("invalid tab defaults to info; arrows select only authorized tabs; prices a
   expect(screen.getAllByRole("link")).toHaveLength(1);
   await userEvent.setup().keyboard("{ArrowLeft}{ArrowLeft}");
   await screen.findByText("Chưa có lịch sử được lưu");
-  expect(tab("Thay đổi")).toHaveFocus();
+  expect(tab("Lịch sử thay đổi")).toHaveFocus();
 });
 test("orders use Vietnam month, include hidden void totals, paginate and reset on range change", async () => {
   const now = new Date("2026-01-31T17:01:00Z");
@@ -229,7 +229,7 @@ test("history renders field changes, not internal properties; lost permissions p
     ],
     nextCursor: null,
   });
-  fireEvent.click(tab("Thay đổi"));
+  fireEvent.click(tab("Lịch sử thay đổi"));
   expect((await screen.findByText("090")).parentElement).toHaveTextContent("090→091");
   expect(document.body.textContent).not.toContain("private");
   act(() => admin().applyProfile(viewer));
@@ -322,7 +322,7 @@ test("switching tabs aborts stale responses; server denial clears the profile", 
   request.mockReturnValueOnce(slow.promise);
   fireEvent.click(tab("Giá riêng"));
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
-  fireEvent.click(tab("Thay đổi"));
+  fireEvent.click(tab("Lịch sử thay đổi"));
   await screen.findByText("Chưa có lịch sử được lưu");
   expect(request.mock.calls[1][1]?.signal?.aborted).toBe(true);
   await act(async () => slow.resolve(price));
@@ -453,7 +453,7 @@ test("availability, list, detail and tab all disable replay", async () => {
   const { request } = setup(list, full, true);
   fireEvent.click(await screen.findByRole("link", { name: detail.name }));
   await info();
-  fireEvent.click(tab("Thay đổi"));
+  fireEvent.click(tab("Lịch sử thay đổi"));
   await screen.findByText("Chưa có lịch sử được lưu");
   const calls = request.mock.calls.filter(([url]) => url.startsWith("/api/erp/"));
   expect(calls.map(([url]) => url.split("?")[0])).toEqual([

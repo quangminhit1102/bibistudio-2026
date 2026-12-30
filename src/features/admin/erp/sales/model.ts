@@ -76,7 +76,7 @@ export type Preview = Slip & {
 };
 export type Page<T> = { rows: T[]; total?: number; more: boolean };
 export type Mode = "create" | "edit" | "clone";
-export type Action = Mode | "confirm" | "hide" | "unhide" | "void";
+export type Action = Mode | "confirm" | "unhide" | "void";
 export type Command = {
   key: string;
   action: Action;
@@ -95,7 +95,6 @@ export const actions = {
   clone: "Lưu bản sao",
   edit: "Lưu thay đổi",
   confirm: "Xác nhận bán",
-  hide: "Ẩn phiếu",
   unhide: "Hiện lại",
   void: "Hủy phiếu",
 };

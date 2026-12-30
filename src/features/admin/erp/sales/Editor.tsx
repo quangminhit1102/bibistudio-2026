@@ -132,7 +132,7 @@ export function Picker({
         />
       </label>
       {open && (
-        <div className="sale-options">
+        <div className="sale-options" onPointerDown={(e) => e.preventDefault()}>
           {results.isPending ? (
             <p>Đang tìm…</p>
           ) : results.error ? (

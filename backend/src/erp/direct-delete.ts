@@ -1,5 +1,6 @@
+import { inStockHistory } from "./inventory/history";
 export type DirectTarget = {
-  kind: "items" | "customers" | "orders";
+  kind: "items" | "customers" | "orders" | "receipts" | "adjustments";
   id: string;
   revision: number;
   deletedOnly?: true;
@@ -41,7 +42,7 @@ const request = z.strictObject({
   rows: z
     .array(
       z.strictObject({
-        kind: z.enum(["items", "customers", "orders"]),
+        kind: z.enum(["items", "customers", "orders", "receipts", "adjustments"]),
         id: z.guid().toLowerCase(),
         revision: z.int().positive(),
         deletedOnly: z.literal(true).optional(),
@@ -53,7 +54,7 @@ const request = z.strictObject({
       (rows) =>
         new Set(rows.map((r) => r.id)).size === rows.length &&
         rows.every((r) => r.kind === rows[0].kind && r.deletedOnly === rows[0].deletedOnly) &&
-        !(rows[0]?.deletedOnly && rows[0].kind === "orders"),
+        !(rows[0]?.deletedOnly && !["customers", "items"].includes(rows[0].kind)),
     ),
   token: z
     .string()
@@ -63,6 +64,8 @@ const request = z.strictObject({
 const grants = {
   items: ["sales_items.delete", "sales_items.view", "stock.adjust", "stock.view"],
   customers: ["customers.delete", "customers.view"],
+  receipts: ["stock.void", "stock.view"],
+  adjustments: ["stock.void", "stock.view", "stock.adjust"],
   orders: ["sales.void", "sales.view"],
 };
 const stale = () =>
@@ -72,6 +75,20 @@ const stale = () =>
     "Dữ liệu đã thay đổi hoặc xác nhận hết hạn. Vui lòng kiểm tra lại.",
   );
 
+async function inspectHistory(c: AuthorizedErpTransaction, r: DirectTarget): Promise<DirectDetail> {
+  const kind = r.kind === "receipts" ? "receipt" : "adjustment";
+  const [[row]] = await c.execute<RowDataPacket[]>(
+    `SELECT h.code,h.revision,v.reason FROM stock_${kind}s h JOIN ${kind}_versions v ON v.id=h.current_version_id AND v.${kind}_id=h.id WHERE h.public_id=? AND h.source=0 AND h.code<>CONCAT('DELETED-',h.public_id) AND ${inStockHistory("h.public_id")} FOR UPDATE`,
+    [r.id],
+  );
+  if (!row || Number(row.revision) !== r.revision) throw stale();
+  return {
+    ...r,
+    code: row.code,
+    name: row.reason || (kind === "receipt" ? "Nhập kho" : "Điều chỉnh kho"),
+    block: "",
+  };
+}
 async function compensate(
   c: AuthorizedErpTransaction,
   ctx: EngineContext,
@@ -179,7 +196,15 @@ export async function directDelete(
       if (task) throw new ApiError(409, "ERP_BUSY", "Đang đối soát tồn kho và doanh thu.");
       const details: DirectDetail[] = [];
       for (const row of rows)
-        details.push(await (row.kind === "orders" ? inspectOrder : inspectMaster)(c, row));
+        details.push(
+          await (
+            row.kind === "orders"
+              ? inspectOrder
+              : row.kind === "receipts" || row.kind === "adjustments"
+                ? inspectHistory
+                : inspectMaster
+          )(c, row),
+        );
       const expires = token ? Number(token.slice(0, 13)) : now.getTime() + 120000;
       const proof =
         expires +
@@ -197,7 +222,7 @@ export async function directDelete(
       for (const [i, d] of details.entries()) {
         await compensate(c, ctx, actor, d, now);
         if (d.kind === "orders") await deleteOrder(c, d);
-        else await deleteMaster(c, d);
+        else if (d.kind === "items" || d.kind === "customers") await deleteMaster(c, d);
         await c.execute(
           "UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1",
         );
@@ -210,7 +235,16 @@ export async function directDelete(
         };
         const operationId = await commitOperation(c, {
           ...audit,
-          targetType: d.kind === "orders" ? 0 : d.kind === "customers" ? 3 : 4,
+          targetType:
+            d.kind === "receipts"
+              ? 1
+              : d.kind === "adjustments"
+                ? 2
+                : d.kind === "orders"
+                  ? 0
+                  : d.kind === "customers"
+                    ? 3
+                    : 4,
           key: key(i),
           payloadHash: filterDigest(d),
           result: {
