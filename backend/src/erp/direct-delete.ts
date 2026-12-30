@@ -22,7 +22,6 @@ import { formatDecimal, parseDecimal } from "./decimal";
 import { stockQuantity } from "./revenue";
 import { filterDigest } from "./read/context";
 import { applyTransition, transitionPayloadHash, type NextDocument } from "./transitions";
-import { backupStatus } from "./deletion-controls";
 import {
   commitOperation,
   requireErpTransaction,
@@ -173,25 +172,20 @@ export async function directDelete(
       const details: DirectDetail[] = [];
       for (const row of rows)
         details.push(await (row.kind === "orders" ? inspectOrder : inspectMaster)(c, row));
-      const backup = await backupStatus(c, now);
-      const hold = backup
-        ? ""
-        : "Cần bản sao lưu ERP đã kiểm tra khôi phục cho phiên bản dữ liệu hiện tại.";
       const expires = token ? Number(token.slice(0, 13)) : now.getTime() + 120000;
       const proof =
         expires +
         "." +
         createHmac("sha256", secret)
-          .update(JSON.stringify(["direct-v1", actorId, rows, details, backup, g.rev, expires]))
+          .update(JSON.stringify(["direct-v1", actorId, rows, details, g.rev, expires]))
           .digest("hex");
-      if (!token) return { details, token: proof, hold };
+      if (!token) return { details, token: proof, hold: "" };
       if (
         expires <= now.getTime() ||
         !timingSafeEqual(Buffer.from(proof), Buffer.from(token)) ||
         details.some((d) => d.block)
       )
         throw stale();
-      if (!backup) throw new ApiError(409, "PURGE_LOCKED", hold);
       for (const [i, d] of details.entries()) {
         await compensate(c, ctx, actor, d, now);
         if (d.kind === "orders") await deleteOrder(c, d);
@@ -213,7 +207,6 @@ export async function directDelete(
           payloadHash: filterDigest(d),
           result: {
             removed: d.id,
-            backupId: backup.id,
             stock: d.stock ?? null,
             total: d.total ?? null,
             vat: d.vat ?? null,

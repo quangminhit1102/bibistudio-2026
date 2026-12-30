@@ -83,12 +83,12 @@ describe("admin modules", () => {
       ["business", "customers", "sales/slips", "sales/reports"],
       [
         "erp",
+        "erp/reports",
         "erp/customers",
         "erp/items",
         "erp/prices",
         "erp/sales-orders",
         "erp/stock",
-        "erp/reports",
       ],
       [
         "content",
