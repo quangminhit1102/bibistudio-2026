@@ -1,3 +1,4 @@
+import { inventoryScope } from "./scope";
 import { tableOptions, tablePage } from "../read/table";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod/v4";
@@ -55,7 +56,7 @@ export async function inventory(c: PoolConnection, raw: unknown) {
     `
  SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}s.id sku,s.public_id id,s.name,s.code,s.barcode,s.unit,s.active,s.archived_at,s.deleted_at,b.on_hand
  FROM sales_items s LEFT JOIN erp_stock_balances b ON b.generation_id=? AND b.sales_item_id=s.id
- WHERE (s.legacy_identity IS NULL OR s.legacy_identity NOT LIKE 'history:%') AND ${active || state === "active" ? "s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL AND " : state === "inactive" ? "(s.active=0 OR s.archived_at IS NOT NULL OR s.deleted_at IS NOT NULL) AND " : ""}
+ WHERE ${inventoryScope} AND ${active || state === "active" ? "s.active=1 AND s.archived_at IS NULL AND " : state === "inactive" ? "(s.active=0 OR s.archived_at IS NOT NULL) AND " : ""}
  (CONCAT_WS(' ',s.name,s.code,s.barcode) LIKE ? ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
  OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) AND k.raw_identity LIKE ? ESCAPE '='))
  ORDER BY ${sort ? { name: "s.name_search", code: "s.code", unit: "s.unit", onHand: "COALESCE(b.on_hand,0)" }[sort] : "s.barcode=? DESC,s.name_search"} ${direction ?? "asc"},s.id LIMIT ? OFFSET ?`,

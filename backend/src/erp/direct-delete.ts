@@ -1,4 +1,9 @@
-export type DirectTarget = { kind: "items" | "customers" | "orders"; id: string; revision: number };
+export type DirectTarget = {
+  kind: "items" | "customers" | "orders";
+  id: string;
+  revision: number;
+  deletedOnly?: true;
+};
 export type DirectDetail = DirectTarget & {
   name: string;
   code: string | null;
@@ -39,6 +44,7 @@ const request = z.strictObject({
         kind: z.enum(["items", "customers", "orders"]),
         id: z.guid().toLowerCase(),
         revision: z.int().positive(),
+        deletedOnly: z.literal(true).optional(),
       }),
     )
     .min(1)
@@ -46,7 +52,8 @@ const request = z.strictObject({
     .refine(
       (rows) =>
         new Set(rows.map((r) => r.id)).size === rows.length &&
-        rows.every((r) => r.kind === rows[0].kind),
+        rows.every((r) => r.kind === rows[0].kind && r.deletedOnly === rows[0].deletedOnly) &&
+        !(rows[0]?.deletedOnly && rows[0].kind === "orders"),
     ),
   token: z
     .string()
@@ -109,6 +116,7 @@ async function compensate(
     const balance = parseDecimal(row.on_hand ?? "0", stockQuantity);
     if (balance !== parseDecimal(d.stock ?? "0", stockQuantity)) throw stale();
     if (!balance) return;
+    if (d.deletedOnly) throw stale();
     const reason = "Điều chỉnh về 0 khi xóa " + (d.code ?? d.id);
     const req = {
       kind: "adjustment",

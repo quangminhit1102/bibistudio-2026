@@ -181,3 +181,64 @@ test("two short sales and bulk deletion preserve zero physical balance and rebui
   );
   await checkRebuild(f);
 });
+
+test("explicit legacy cleanup removes only deleted zero-balance records and preserves the ledger", async (t) => {
+  const f = await fixture(t);
+  const { admin, user } = await f.http();
+  const id = await f.scalar("SELECT public_id FROM sales_items WHERE id=1");
+  const rows = [{ kind: "items", id, revision: 1, deletedOnly: true }];
+  await user(path, { body: { rows }, status: 403 });
+  await admin(path, { body: { rows }, status: 409 });
+  await f.pool.query("UPDATE sales_items SET active=0,deleted_at=NOW(3)");
+  await admin(path, { body: { rows: [{ kind: "items", id, revision: 1 }] }, status: 409 });
+  const blocked = await admin(path, { body: { rows } });
+  assert.ok(blocked.details[0].block);
+  await admin(path, { body: { rows, token: blocked.token }, status: 409 });
+  await f.pool.query("UPDATE sales_items SET active=1,deleted_at=NULL");
+  await f.run(f.request, { ...f.next, lines: [{ ...f.next.lines[0], qty: "10" }] });
+  await f.pool.query("UPDATE sales_items SET active=0,deleted_at=NOW(3)");
+  const original = await f.rows("SELECT id,delta FROM stock_movements ORDER BY id");
+  const review = await admin(path, { body: { rows } });
+  assert.equal(review.details[0].block, "");
+  await f.pool.query("UPDATE sales_items SET deleted_at=NULL");
+  await admin(path, { body: { rows, token: review.token }, status: 409 });
+  await f.pool.query("UPDATE sales_items SET deleted_at=NOW(3)");
+  const { token } = await admin(path, { body: { rows } });
+  assert.ok((await admin(path, { body: { rows, token } })).saved);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items WHERE public_id=?", [id]), "0");
+  assert.deepEqual(await f.rows("SELECT id,delta FROM stock_movements ORDER BY id"), original);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_orders"), "1");
+  await checkRebuild(f);
+});
+
+test("cleanup handles untouched items and customers without mixing live or protected records", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  const { admin } = await f.http();
+  const ids = [randomUUID(), randomUUID()];
+  for (const [i, id] of ids.entries())
+    await f.pool.execute(
+      "INSERT INTO sales_items(public_id,code,name,name_search,default_price,active,deleted_at) VALUES(?,?,?,?,1,0,NOW(3))",
+      [id, "DEMO-SP0" + (i + 1), "Sample", "sample"],
+    );
+  const rows = ids.map((id) => ({ kind: "items", id, revision: 1, deletedOnly: true }));
+  const post = (rows, token, status = 200) => admin(path, { body: { rows, token }, status });
+  await post([], undefined, 400);
+  await post([rows[0], { ...rows[1], deletedOnly: undefined }], undefined, 400);
+  await post([{ ...rows[0], kind: "orders" }], undefined, 400);
+  await f.pool.execute("UPDATE sales_items SET legacy_identity='history:test' WHERE public_id=?", [
+    ids[1],
+  ]);
+  await post(rows, undefined, 409);
+  await f.pool.execute("UPDATE sales_items SET legacy_identity=NULL WHERE public_id=?", [ids[1]]);
+  const preview = await post(rows);
+  assert.ok((await post(rows, preview.token)).saved);
+  assert.ok((await post(rows, preview.token)).replayed);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "1");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM stock_movements"), "0");
+  await f.pool.query("UPDATE customers SET active=0,deleted_at=NOW(3)");
+  const customers = [{ kind: "customers", id: f.ids.customer, revision: 1, deletedOnly: true }];
+  assert.ok((await post(customers, (await post(customers)).token)).saved);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers WHERE id=?", [f.ids.customer]), "0");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "0");
+});
