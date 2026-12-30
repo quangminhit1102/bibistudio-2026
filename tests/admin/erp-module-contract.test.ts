@@ -81,12 +81,12 @@ test("ERP foundation belongs only to Kinh doanh and grants no Website administra
     browserOnly: false,
     paths: ["/admin/erp"],
     items: [
+      { path: "/admin/erp/reports" },
       { path: "/admin/erp/customers" },
       { path: "/admin/erp/items" },
       { path: "/admin/erp/prices" },
       { path: "/admin/erp/sales-orders" },
       { path: "/admin/erp/stock" },
-      { path: "/admin/erp/reports" },
     ],
   });
   for (const id of ["accounts", "audit", "settings", "content", "products", "sales", "customers"])
@@ -190,12 +190,12 @@ test("sales-only navigation is available without pricing, customers or stock", (
 });
 test("business workspace has six destinations and no reconciliation UI", () => {
   expect(erpModule.items.map((i) => i.label)).toEqual([
+    "Báo cáo kinh doanh",
     "Khách hàng",
     "Sản phẩm",
     "Bảng giá",
     "Phiếu mua hàng",
     "Tồn kho",
-    "Báo cáo kinh doanh",
   ]);
   const restricted = session(["sales_items.view", "customers.view"]);
   expect(canAccessAdminPath(restricted, "/admin/erp/trash")).toBe(false);

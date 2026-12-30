@@ -1,10 +1,3 @@
-import { createDatabaseFixture } from "./helpers/database.mjs";
-import { bridge } from "./helpers/native-backup.mjs";
-import { runNativeTool } from "../dist/db/backup.js";
-import { createContentBackup } from "../dist/content/backup-proof.js";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -50,27 +43,7 @@ async function fixture(t) {
   return { ...f, next, request, run };
 }
 const path = "/api/erp/records/direct";
-async function receipt(t, f) {
-  const verifier = await createDatabaseFixture(t);
-  const directory = await mkdtemp(join(tmpdir(), "erp-direct-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const assetDirectory = join(directory, "files");
-  await mkdir(assetDirectory, { mode: 0o700 });
-  const b = await createContentBackup({
-    pool: f.pool,
-    database: f.dbConfig,
-    verifyDatabase: verifier.config.database,
-    directory: join(directory, "backup"),
-    assetDirectory,
-    releaseId: "d".repeat(40) + "-14",
-    flavor: process.env.BIBI_TEST_DB_FLAVOR || "mariadb",
-    runTool: (kind, args, io) => bridge(kind, args, io, runNativeTool),
-    verifyRestored: async (_, db) => assert.equal(db, verifier.config.database),
-  });
-  await b.persist();
-  f.clock.set(new Date());
-}
-test("direct API guards and idempotent confirmed sale delete keeps stock unchanged", async (t) => {
+test("direct delete without backup enforces guards and preserves stock on retry", async (t) => {
   const f = await fixture(t);
   await f.run();
   const rows = [{ kind: "orders", id: f.request.documentId, revision: 1 }];
@@ -81,21 +54,16 @@ test("direct API guards and idempotent confirmed sale delete keeps stock unchang
   await anonymous(path, { body: { rows }, status: 401 });
   await user(path, { body: { rows }, status: 403 });
   await admin(path, { body: { rows: [...rows, ...rows] }, status: 400 });
-  const first = await admin(path, { body: { rows } });
-  assert.ok(first.hold);
-  await admin(path, { body: { rows, token: first.token }, status: 409 });
-  await receipt(t, f);
-  const api = (await f.http()).admin;
-  const review = await api(path, { body: { rows } });
+  const review = await admin(path, { body: { rows } });
   assert.ok(!review.hold, review.hold);
   assert.equal(review.details[0].status, 1);
-  const body = { rows, token: review.token };
   await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1");
-  await api(path, { body, status: 409 });
+  await admin(path, { body: { rows, token: review.token }, status: 409 });
   assert.equal(Number(await f.scalar("SELECT on_hand FROM erp_stock_balances")), 6);
-  await f.pool.query("UPDATE erp_aggregate_control SET data_revision=data_revision-1");
-  assert.ok((await api(path, { body })).saved);
-  assert.ok((await api(path, { body })).replayed);
+  const refreshed = await admin(path, { body: { rows } });
+  const body = { rows, token: refreshed.token };
+  assert.ok((await admin(path, { body })).saved);
+  assert.ok((await admin(path, { body })).replayed);
   for (const table of [
     "sales_orders",
     "sales_order_versions",
@@ -120,6 +88,7 @@ test("direct API guards and idempotent confirmed sale delete keeps stock unchang
   await checkRebuild(f);
 });
 async function checkRebuild(f) {
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "0");
   const login = await f.auth.login({ username: "admin", password: f.secrets.masterPassword });
   const actor = await f.auth.authenticate(login.accessToken);
   assert.equal(
@@ -137,7 +106,6 @@ for (const kind of ["items", "customers"])
         : f.ids.customer;
     const rows = [{ kind, id, revision: 1 }];
     const before = await f.scalar("SELECT customer_snapshot FROM sales_order_versions");
-    await receipt(t, f);
     const { admin } = await f.http();
     const review = await admin(path, { body: { rows } });
     assert.ok(!review.hold, review.hold);
@@ -197,7 +165,6 @@ test("two short sales and bulk deletion preserve zero physical balance and rebui
     Number(await f.scalar("SELECT COUNT(*) FROM stock_movements WHERE order_id IS NOT NULL")),
     1,
   );
-  await receipt(t, f);
   const api = (await f.http()).admin;
   const rows = ids.map((id) => ({ kind: "orders", id, revision: 1 }));
   const { token, details } = await api(path, { body: { rows } });

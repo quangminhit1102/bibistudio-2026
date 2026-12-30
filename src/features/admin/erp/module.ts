@@ -50,6 +50,13 @@ export const erpModule: AdminModule = {
   items: [
     {
       group: "erp",
+      label: "Báo cáo kinh doanh",
+      path: "/admin/erp/reports",
+      resource: "reports",
+      icon: ChartNoAxesCombined,
+    },
+    {
+      group: "erp",
       label: "Khách hàng",
       path: "/admin/erp/customers",
       resource: "erp_customers",
@@ -83,13 +90,6 @@ export const erpModule: AdminModule = {
       path: "/admin/erp/stock",
       resource: "stock",
       icon: Warehouse,
-    },
-    {
-      group: "erp",
-      label: "Báo cáo kinh doanh",
-      path: "/admin/erp/reports",
-      resource: "reports",
-      icon: ChartNoAxesCombined,
     },
   ],
 };
