@@ -65,13 +65,15 @@ test("lost SKU response retains exactly the submitted barcode, price and key acr
   const add = await screen.findByRole("button", { name: "Thêm mới" });
   expect(add.querySelector("svg")).toBeTruthy();
   fireEvent.click(add);
+  expect(screen.queryByLabelText("Mã SKU")).toBeNull();
+  expect(screen.getByLabelText("Mã vạch")).toBeRequired();
   for (const [label, value] of [
     ["Tên sản phẩm", "Sổ"],
     ["Đơn vị", "Cái"],
     ["Mã vạch", "00123"],
     ["Giá mặc định", "0.1234"],
   ])
-    fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
   fireEvent.click(screen.getByText("Lưu"));
   await screen.findByText("Kiểm tra lại");
   const call = request.mock.calls[1];

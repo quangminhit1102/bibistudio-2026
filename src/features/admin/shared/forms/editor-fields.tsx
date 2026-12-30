@@ -1,3 +1,4 @@
+import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { useEffect, useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import { Field, Skeleton } from "../ui/primitives";
@@ -180,6 +181,21 @@ export function EditorFields({
               />
             ) : field.type === "checkbox" ? (
               <input type="checkbox" aria-label={field.label} {...register(key)} />
+            ) : field.type === "number" && ["price", "compareAt"].includes(String(key)) ? (
+              <Controller
+                name={key}
+                control={control}
+                rules={rule}
+                render={({ field: f }) => (
+                  <VndInput
+                    aria-label={field.label}
+                    ref={f.ref}
+                    value={String(f.value ?? "")}
+                    onBlur={f.onBlur}
+                    onValue={(v) => f.onChange(v === "" ? "" : Number(v))}
+                  />
+                )}
+              />
             ) : (
               <input
                 type={field.type === "number" ? "number" : "text"}

@@ -1,3 +1,4 @@
+import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { useState, useRef, useId } from "react";
 import { Plus } from "lucide-react";
 import { Modal, Button } from "../../shared/ui/primitives";
@@ -73,13 +74,13 @@ export function PriceInput({
         </p>
         <label>
           Giá (₫)
-          <input
+          <VndInput
             ref={focus}
             inputMode="decimal"
             value={value}
             aria-describedby={hint}
             aria-invalid={!allowed}
-            onChange={(e) => set(e.target.value)}
+            onValue={set}
           />
         </label>
         <p id={hint} role={allowed ? undefined : "alert"}>
@@ -89,7 +90,7 @@ export function PriceInput({
               ? customer
                 ? "Ô này đã dùng giá mặc định. Nhập giá dương để đặt giá riêng."
                 : "Giá mặc định phải lớn hơn 0."
-              : "Nhập giá dương đến 1.000.000.000 ₫, tối đa 4 chữ số thập phân, không phân cách hàng nghìn."}
+              : "Nhập giá dương đến 1.000.000.000 ₫, tối đa 4 chữ số thập phân, dùng dấu phẩy cho phần lẻ."}
           {cell?.price ? " Nhập 0 để bỏ giá riêng." : ""}
         </p>
         <Reason value={reason} onChange={explain} />

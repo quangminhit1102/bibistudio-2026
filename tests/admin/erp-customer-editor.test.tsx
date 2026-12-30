@@ -115,6 +115,17 @@ async function start() {
   fill(/Loại khách/, "company");
   fill(/VAT/, "false");
 }
+test("one click creates a unique customer and opens its profile", async () => {
+  const { router, writes } = setup();
+  await start();
+  click("Tạo khách hàng");
+  await waitFor(() => expect(router.state.location.pathname).toBe(list + "/" + customer.id));
+  expect(writes()).toHaveLength(1);
+  expect(await screen.findByRole("link", { name: "Danh sách khách hàng" })).toHaveAttribute(
+    "href",
+    list,
+  );
+});
 async function review() {
   click("Xem lại");
   await screen.findByRole("button", { name: "Quay lại" });

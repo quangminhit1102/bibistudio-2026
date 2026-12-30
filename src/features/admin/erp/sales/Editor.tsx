@@ -1,3 +1,4 @@
+import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -38,11 +39,13 @@ type Quote = {
   customerId: string;
 };
 export function Picker({
+  selected = "",
   filter = false,
   customer = false,
   choose,
   input,
 }: {
+  selected?: string;
   customer?: boolean;
   filter?: boolean;
   choose: (v: Option, label: string) => void;
@@ -102,7 +105,7 @@ export function Picker({
           autoComplete="off"
           maxLength={100}
           placeholder={customer || filter ? "Mã hoặc tên khách" : "Quét mã, nhập tên hoặc mã hàng"}
-          value={q}
+          value={open ? q : selected || q}
           onClick={() => show(true)}
           onFocus={() => show(true)}
           onChange={(e) => {
@@ -321,6 +324,7 @@ export function Editor({
           <h2>01 · Khách hàng</h2>
           <Picker
             customer
+            selected={form.name}
             choose={(c) => {
               update({
                 name: c.name,
@@ -345,7 +349,7 @@ export function Editor({
               itemInput.current?.focus();
             }}
           />
-          <b>{form.name || "Chưa chọn khách"}</b>
+
           {order?.legacy && (
             <p className="sale-warning">
               Phiếu Excel tái dựng. Đổi khách, số lượng hoặc giá sẽ dùng tổng dòng cho cả hai báo
@@ -439,8 +443,7 @@ export function Editor({
         </div>
         <small>↑ ↓ chọn hàng · Enter chọn · Enter tại số lượng để thêm · Esc đóng danh sách</small>
         <div className="erp-tools">
-          <Picker input={itemInput} choose={select} />
-          {selected && <b>{selected.name}</b>}
+          <Picker selected={selected?.name} input={itemInput} choose={select} />
           <label>
             Số lượng
             <input
@@ -489,20 +492,6 @@ export function Editor({
                 {l.priceCustomerId && l.priceCustomerId !== customerId && " · Khách trước"}
               </small>
               {hints[i] && <small role="status">{hints[i]}</small>}
-              <details>
-                <summary>Thông tin in</summary>
-                {(["name", "barcode", "unit"] as const).map((field, j) => (
-                  <label key={field}>
-                    {["Tên in", "Mã in", "Đơn vị"][j]}
-                    <input
-                      value={l[field]}
-                      maxLength={[255, 128, 64][j]}
-                      aria-invalid={field === "name" && !l.name.trim()}
-                      onChange={(e) => edit(i, { [field]: e.target.value })}
-                    />
-                  </label>
-                ))}
-              </details>
             </div>
             <label>
               SL dòng {i + 1}
@@ -517,16 +506,15 @@ export function Editor({
             {can("price_override") && l.itemId ? (
               <label>
                 Đơn giá dòng {i + 1}
-                <input
-                  inputMode="decimal"
+                <VndInput
                   value={l.price}
                   aria-invalid={!positive(l.price) && !(l.id && l.price === "0")}
-                  onChange={(e) =>
+                  onValue={(price) =>
                     edit(i, {
                       id: undefined,
                       copiedFrom: l.id ?? l.copiedFrom,
                       quote: undefined,
-                      price: e.target.value.replace(",", "."),
+                      price,
                       priceSource: "manual",
                       priceCustomerId: undefined,
                     })

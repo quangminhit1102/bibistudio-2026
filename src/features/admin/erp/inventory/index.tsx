@@ -1,4 +1,5 @@
-import { Plus } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Plus, Package, History, SlidersHorizontal } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AdminHttpError } from "@/lib/admin-http";
@@ -296,32 +297,32 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
           <>
             <nav className="erp-tools" aria-label="Quản lý kho">
               {receipts ? (
-                <a className="a-btn a-btn-outline a-btn-md" href="/admin/erp/stock">
-                  Tồn hiện tại
-                </a>
+                <Link className="a-btn a-btn-outline a-btn-md" to="/admin/erp/stock">
+                  <Package size={16} /> Tồn hiện tại
+                </Link>
               ) : (
                 <Button
                   aria-pressed={!adjustments}
                   variant={!adjustments ? "primary" : "outline"}
                   onClick={() => showAdjustments(false)}
                 >
-                  Tồn hiện tại
+                  <Package size={16} /> Tồn hiện tại
                 </Button>
               )}
-              <a
+              <Link
                 className={"a-btn a-btn-md " + (receipts ? "a-btn-primary" : "a-btn-outline")}
-                href="/admin/erp/receipts"
+                to="/admin/erp/receipts"
                 aria-current={receipts ? "page" : undefined}
               >
-                Lịch sử nhập
-              </a>
+                <History size={16} /> Lịch sử nhập
+              </Link>
               {!receipts && (
                 <Button
                   aria-pressed={adjustments}
                   variant={adjustments ? "primary" : "outline"}
                   onClick={() => showAdjustments(true)}
                 >
-                  Lịch sử điều chỉnh
+                  <SlidersHorizontal size={16} /> Lịch sử điều chỉnh
                 </Button>
               )}
             </nav>

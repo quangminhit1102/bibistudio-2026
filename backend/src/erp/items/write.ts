@@ -29,10 +29,7 @@ const text = (length: number) =>
     .refine((value) => !/[\p{Cc}]/u.test(value));
 const fields = {
   name: text(255),
-  barcode: z.preprocess(
-    (value) => (typeof value === "string" && !value.trim() ? null : value),
-    text(128).nullable(),
-  ),
+  barcode: text(128),
   unit: text(64),
 };
 const create = z.strictObject({

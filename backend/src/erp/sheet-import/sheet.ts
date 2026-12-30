@@ -172,8 +172,8 @@ export async function parseSheet(kind: Kind, bytes: Uint8Array) {
       required(1, 255);
       required(2, 64);
       decimal(3);
+      required(4, 128);
       if (v[4]) {
-        required(4, 128);
         if (barcodes.has(v[4])) add(4, "Mã vạch bị trùng trong tệp.");
         barcodes.add(v[4]);
       }

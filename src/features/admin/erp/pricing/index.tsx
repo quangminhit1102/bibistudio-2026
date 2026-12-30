@@ -1,7 +1,18 @@
 import { Workbook } from "../Workbook";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, History, RefreshCw } from "lucide-react";
+import {
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  CheckCheck,
+  ListX,
+  Download,
+  History,
+  RefreshCw,
+} from "lucide-react";
 import { useAdmin } from "../../services/context";
 import { canCode } from "../../accounts/permissions";
 import { Button, ErrorState, Skeleton } from "../../shared/ui/primitives";
@@ -127,19 +138,19 @@ function Workspace() {
         {(last > 0 || offset > 0) && (
           <>
             <Button disabled={!offset} onClick={() => go(0)}>
-              Đầu
+              <ChevronsLeft size={16} /> Đầu
             </Button>
             <Button disabled={!offset} onClick={() => go(offset - step)}>
-              Trước
+              <ChevronLeft size={16} /> Trước
             </Button>
             <span>
               {offset / step + 1} / {last / step + 1}
             </span>
             <Button disabled={offset >= last} onClick={() => go(offset + step)}>
-              Sau
+              Sau <ChevronRight size={16} />
             </Button>
             <Button disabled={offset >= last} onClick={() => go(last)}>
-              Cuối
+              Cuối <ChevronsRight size={16} />
             </Button>
           </>
         )}
@@ -243,7 +254,9 @@ function Workspace() {
             </option>
           ))}
         </select>
-        <Button type="submit">Tìm kiếm</Button>
+        <Button type="submit">
+          <Search size={16} /> Tìm kiếm
+        </Button>
       </form>
       {error && <p role="alert">{error}</p>}
       {data.isPending ? (
@@ -257,9 +270,11 @@ function Workspace() {
               <details className="price-columns">
                 <summary>Cột hiển thị</summary>
                 <div>
-                  <Button onClick={() => hide([])}>Chọn tất cả</Button>
+                  <Button onClick={() => hide([])}>
+                    <CheckCheck size={16} /> Chọn tất cả
+                  </Button>
                   <Button onClick={() => hide([...hidden, ...customers.map((c) => c.id)])}>
-                    Bỏ chọn trang này
+                    <ListX size={16} /> Bỏ chọn trang này
                   </Button>
                   {customers.map((c) => (
                     <label key={c.id}>

@@ -2,7 +2,17 @@ import { Insights } from "./Insights";
 import { useEffect, useState } from "react";
 import { useAdmin } from "../../services/context";
 import { can } from "../../accounts/permissions";
-import { Download, RefreshCw, Wallet, Package, ShoppingBag, ReceiptText } from "lucide-react";
+import {
+  Users,
+  ChartNoAxesCombined,
+  Scale,
+  Download,
+  RefreshCw,
+  Wallet,
+  Package,
+  ShoppingBag,
+  ReceiptText,
+} from "lucide-react";
 import { Button, Modal } from "../../shared/ui/primitives";
 import { money, num } from "../sales/model";
 import type { AdminHttpClient } from "@/lib/admin-http";
@@ -326,6 +336,17 @@ function Results({ r }: { r: Report }) {
                   variant={tab === t ? "primary" : "outline"}
                   onClick={() => select(t)}
                 >
+                  {t === "Khách hàng" ? (
+                    <Users size={16} />
+                  ) : t === "Sản phẩm" ? (
+                    <Package size={16} />
+                  ) : t === "Phiếu bán" ? (
+                    <ReceiptText size={16} />
+                  ) : t === "Chênh lệch" ? (
+                    <Scale size={16} />
+                  ) : (
+                    <ChartNoAxesCombined size={16} />
+                  )}{" "}
                   {t}
                 </Button>
               ))}
@@ -486,7 +507,7 @@ function AnnualCustomers({ http }: { http: AdminHttpClient }) {
           />
         </label>
         <Button type="submit" disabled={state.loading}>
-          So sánh
+          <Scale size={16} /> So sánh
         </Button>
       </form>
       <Status state={state} />

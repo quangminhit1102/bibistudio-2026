@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { DeletionProvider } from "../Deletion";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -78,6 +79,7 @@ function display(field: string, value: unknown) {
   if (field === "kind") return customerKinds.find((k) => k.value === value)?.label ?? missing;
   if (field === "state" && (value === "active" || value === "inactive" || value === "deleted"))
     return states[value][0];
+  if (field === "code") return readableCode(String(value));
   if (field === "updatedAt") return date(String(value));
   if (typeof value === "boolean") return value ? "Có" : "Không";
   return String(value);
@@ -150,7 +152,7 @@ export function CustomerProfile() {
   return (
     <section className="erp-panel erp-profile">
       <Link className="a-btn a-btn-outline a-btn-md" to="/admin/erp/customers">
-        Quay lại
+        <ArrowLeft size={16} aria-hidden /> Danh sách khách hàng
       </Link>
       {isCustomerId(id) ? (
         <GuardedProfile key={api.scope + id} id={id} api={api} scope={api.scope} />
@@ -525,15 +527,21 @@ function Records({ page }: { page: Page }) {
       {page.items.map((item, index) => {
         if ("changes" in item)
           return (
-            <li key={index}>
-              <strong>{actions[item.action]}</strong> · {date(item.createdAt)} ·{" "}
-              {item.actor || missing}
+            <li key={index} className="erp-change">
+              <header>
+                <strong>{actions[item.action]}</strong>
+                <time>{date(item.createdAt)}</time>
+              </header>
+              <span>{item.actor || missing}</span>
               <p>Lý do: {item.reason || missing}</p>
               {item.changes.map(
                 ({ field, before, after }) =>
                   Object.hasOwn(fields, field) && (
                     <div key={field}>
-                      {fields[field]}: {display(field, before)} → {display(field, after)}
+                      <b>{fields[field]}</b>
+                      <span>{display(field, before)}</span>
+                      <span aria-label="thành">→</span>
+                      <strong>{display(field, after)}</strong>
                     </div>
                   ),
               )}
@@ -562,7 +570,7 @@ function Records({ page }: { page: Page }) {
             {item.unit || missing}
             <div>
               {item.price === "X"
-                ? "Nhập giá tay"
+                ? "Không bán"
                 : item.price
                   ? "Giá riêng: " + money(item.price)
                   : "Dùng giá mặc định của sản phẩm"}{" "}

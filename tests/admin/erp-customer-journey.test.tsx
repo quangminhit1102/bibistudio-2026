@@ -200,8 +200,7 @@ test("customer lifecycle from HTTP to immutable history", async () => {
   await user.type(await screen.findByLabelText(/Tên khách/), "Nhà sách thử");
   await user.selectOptions(screen.getByLabelText(/Loại khách/), "bookstore");
   await user.selectOptions(screen.getByLabelText(/VAT/), "true");
-  await click("Xem lại");
-  await click("Lưu khách hàng");
+  await click("Tạo khách hàng");
   await link("Chỉnh sửa");
   await user.type(await screen.findByLabelText(/Điện thoại/), "00123");
   await user.type(screen.getByLabelText(/Lý do/), "Bổ sung liên hệ");

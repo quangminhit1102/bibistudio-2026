@@ -189,6 +189,7 @@ type Step =
   | { kind: "compare"; latest: Detail; selected: (keyof Editable)[] }
   | { kind: "stop"; error: Error }
   | { kind: "denied"; error: Error }
+  | { kind: "ready"; command: Command }
   | { kind: "saved"; result: Result };
 type Work = "preview" | "save" | "compare";
 
@@ -258,7 +259,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       return;
     return validate(k, value);
   }
-  function submit() {
+  function submit(direct = false) {
     const next: Errors = {};
     for (const k of keys) {
       if (
@@ -271,7 +272,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
     }
     if (Object.keys(next).length) return report(next);
     if (!changed) return;
-    void preview(intent);
+    void preview(intent, undefined, direct);
   }
 
   function failed(error: AdminHttpError) {
@@ -332,7 +333,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       if (mounted.current) setBusy(undefined);
     }
   }
-  function preview(intent: Intent, previous?: Preview) {
+  function preview(intent: Intent, previous?: Preview, direct = false) {
     return perform(
       "preview",
       () => api.preview(intent),
@@ -341,6 +342,20 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
           setStep({
             kind: "form",
             error: new Error("Danh sách trùng đã đổi. Vui lòng xem lại thay đổi."),
+          });
+          return;
+        }
+        if (
+          direct &&
+          intent.action === "create" &&
+          !result.blockers.length &&
+          !result.duplicates.length &&
+          result.token &&
+          Date.parse(result.expiresAt) > Date.now()
+        ) {
+          setStep({
+            kind: "ready",
+            command: { intent, token: result.token, key: crypto.randomUUID() },
           });
           return;
         }
@@ -377,6 +392,9 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
       }),
     );
   }
+  useEffect(() => {
+    if (!paused && step.kind === "ready" && !busy) save(step.command);
+  });
   const announced = useRef(false);
   useEffect(() => {
     if (paused || step.kind !== "saved" || announced.current) return;
@@ -393,6 +411,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
   }, [paused, step, notify, base, client, api.scope, navigate]);
   function content() {
     switch (step.kind) {
+      case "ready":
       case "saved":
         return <Skeleton />;
       case "denied":
@@ -535,7 +554,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         autoComplete="off"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && !requireChange && !(submitted && invalid.length)) submit();
+          if (!busy && !requireChange && !(submitted && invalid.length)) submit(!base);
         }}
       >
         <PageTitle
@@ -598,13 +617,21 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
           >
             Hủy
           </Button>
+          {!base && (
+            <Button
+              disabled={!!busy || requireChange || !!(submitted && invalid.length)}
+              onClick={() => submit()}
+            >
+              Xem lại
+            </Button>
+          )}
           <Button
             variant="primary"
             type="submit"
             loading={!!busy}
             disabled={requireChange || !!(submitted && invalid.length) || !!(base && !changed)}
           >
-            Xem lại
+            {base ? "Xem lại" : "Tạo khách hàng"}
           </Button>
         </div>
       </form>

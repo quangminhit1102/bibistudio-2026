@@ -235,6 +235,7 @@ test("authenticated sheet bodies larger than the global JSON limit reach validat
       Array.from({ length: 5 }, () => randomUUID()).join(""),
       "A",
       1,
+      "BAR" + i,
     ]),
   );
   assert.ok(body.file.length > 16384);

@@ -89,7 +89,7 @@ export async function evaluateCustomer(
   assertPermission(principal, "customers.view");
   assertPermission(principal, "customers." + intent.action);
   const includeDeleted = hasPermission(principal, "customers.restore");
-  const scope = erpCustomerScope("customers", includeDeleted);
+  const scope = erpCustomerScope("customers", false);
   const row = intent.action === "create" ? null : await loadProfile(c, includeDeleted, intent);
   const changes: Change[] = [];
   const lifecycle = row ? await checkLifecycle(c, row.id, intent, row) : null;

@@ -1,3 +1,4 @@
+import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import type { EntityKey } from "../../services/contracts";
@@ -240,6 +241,22 @@ export function RecordForm({
                               : null,
                           )
                         }
+                      />
+                    )}
+                  />
+                ) : field.type === "number" &&
+                  ["price", "compareAt"].includes(String(field.key)) ? (
+                  <Controller
+                    name={field.key}
+                    control={control}
+                    rules={rule}
+                    render={({ field: f }) => (
+                      <VndInput
+                        aria-label={field.label}
+                        ref={f.ref}
+                        value={String(f.value ?? "")}
+                        onBlur={f.onBlur}
+                        onValue={(v) => f.onChange(v === "" ? "" : Number(v))}
                       />
                     )}
                   />
