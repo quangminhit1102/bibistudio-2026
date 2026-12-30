@@ -144,7 +144,7 @@ test("native masters and grouped draft only, replay, reconciliation and cross-fi
 });
 test("DB exception after the first create rolls back versions, operations and masters", async (t) => {
   const { f, batch } = await setup(t);
-  const job = await batch("customers", customer, ["K2", ...customer.slice(1)]);
+  const job = await batch("customers", customer, ["K2", "An", ...customer.slice(2)]);
   await f.pool.query(
     "CREATE TRIGGER reject_second BEFORE INSERT ON customers FOR EACH ROW BEGIN IF NEW.name='An' THEN SIGNAL SQLSTATE '45000'; END IF; END",
   );
