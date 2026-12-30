@@ -1,3 +1,4 @@
+import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { useEffect, useMemo, useState } from "react";
 import type { AdminProduct, Customer, PurchaseSlip } from "../../services/contracts";
 import { Button, Badge, Field } from "../../shared/ui/primitives";
@@ -236,15 +237,11 @@ export function SlipForm({
                 </label>
                 <label role="cell">
                   <span className="a-slip-mobile-label">Đơn giá (VND)</span>
-                  <input
+                  <VndInput
                     aria-label={`Đơn giá dòng ${i + 1}`}
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    step="1"
                     value={Number.isFinite(line.unitPrice) ? line.unitPrice : ""}
                     aria-invalid={submitted && badPrice}
-                    onChange={(e) => edit(i, "unitPrice", e.target.value)}
+                    onValue={(value) => edit(i, "unitPrice", value)}
                   />
                   {submitted && badPrice && (
                     <small className="a-error">Nhập số VND nguyên không âm.</small>

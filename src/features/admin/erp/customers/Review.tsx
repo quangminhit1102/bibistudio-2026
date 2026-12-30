@@ -94,7 +94,12 @@ export function CustomerReview({
               >
                 {d.code} · {d.name} · {states[d.state][0]}
               </Link>
-              {d.state === "deleted" && <p>Ưu tiên khôi phục hồ sơ đã xóa.</p>}
+              {d.state === "inactive" && (
+                <p>
+                  Hồ sơ vẫn còn trong danh sách ở bộ lọc “Đã ngừng”. Mở hồ sơ để dùng lại nếu đây là
+                  cùng khách hàng.
+                </p>
+              )}
             </div>
           ))}
           {!blocked &&

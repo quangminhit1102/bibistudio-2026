@@ -6,6 +6,10 @@ import { Stock, Receipts } from "@/features/admin/erp/inventory";
 import { band } from "@/features/admin/erp/inventory/model";
 import { workspaceNavigation, canAccessAdminPath } from "@/features/admin/shell/navigation";
 import { AdminHttpError } from "@/lib/admin-http";
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: ({ to, ...props }: { to: string }) => <a href={to} {...props} />,
+}));
 const request = vi.fn(),
   guard = vi.fn(() => ({ status: "idle" }));
 const grants = ["stock.view"];

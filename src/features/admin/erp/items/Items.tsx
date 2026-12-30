@@ -1,3 +1,4 @@
+import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { useDeletion } from "../useDeletion";
 import { DeleteTable, DeletionProvider } from "../Deletion";
 import { useSaveMarker } from "../useSaveMarker";
@@ -10,7 +11,15 @@ import { useAdmin } from "../../services/context";
 import { canCode } from "../../accounts/permissions";
 import { type TableState } from "../../shared/tables/data-table";
 import { Pencil, CirclePause, CirclePlay } from "lucide-react";
-import { ActionMenu, Button, Card, Field, Modal, PageTitle } from "../../shared/ui/primitives";
+import {
+  Badge,
+  ActionMenu,
+  Button,
+  Card,
+  Field,
+  Modal,
+  PageTitle,
+} from "../../shared/ui/primitives";
 import { makeCsv, downloadBlob } from "../../shared/lib/text";
 import { AdminHttpError } from "../../../../lib/admin-http";
 import "./items.css";
@@ -270,7 +279,14 @@ function ItemTable({ identity }: { identity: unknown[] }) {
       accessorKey: key,
       header: labels[key],
       enableHiding: key !== "code",
-      cell: ({ row }) => display(row.original, key),
+      cell: ({ row }) =>
+        key === "state" ? (
+          <Badge tone={row.original.state === "active" ? "success" : "neutral"}>
+            {states[row.original.state]}
+          </Badge>
+        ) : (
+          display(row.original, key)
+        ),
     }));
     const rowActions = ["update", "deactivate", "activate"] as const;
     if (rowActions.some(can) || (session?.kind === "http" && session.principal.fullAccess))
@@ -410,23 +426,39 @@ function ItemTable({ identity }: { identity: unknown[] }) {
             >
               {editing && (
                 <>
-                  <Field label="Mã SKU">
-                    <input
-                      aria-label="Mã SKU"
-                      readOnly
-                      value={item ? (item.code ?? "Chưa có mã") : "Tự động cấp khi lưu"}
-                    />
-                  </Field>
+                  {item && (
+                    <Field label="Mã SKU">
+                      <input aria-label="Mã SKU" readOnly value={item.code ?? "Chưa có mã"} />
+                    </Field>
+                  )}
+                  <datalist id="erp-units">
+                    {[
+                      "Cuốn",
+                      "Quyển",
+                      "Cái",
+                      "Tờ",
+                      "Bộ",
+                      "Hộp",
+                      "Gói",
+                      "Chiếc",
+                      "Tập",
+                      "Thùng",
+                    ].map((unit) => (
+                      <option key={unit} value={unit} />
+                    ))}
+                  </datalist>
                   {(["name", "unit", "barcode"] as const).map((key) => (
                     <Field
                       key={key}
                       label={labels[key]}
-                      required={key !== "barcode" && !(key === "unit" && item?.unit === null)}
+                      required={!(key === "unit" && item?.unit === null)}
                     >
                       <input
                         aria-label={labels[key]}
                         name={key}
-                        required={key !== "barcode" && !(key === "unit" && item?.unit === null)}
+                        list={key === "unit" ? "erp-units" : undefined}
+                        pattern={key === "barcode" ? ".*[^ ].*" : undefined}
+                        required={!(key === "unit" && item?.unit === null)}
                         maxLength={{ name: 255, unit: 64, barcode: 128 }[key]}
                         defaultValue={pending?.body[key] ?? item?.[key] ?? ""}
                         disabled={!!pending || discard}
@@ -437,7 +469,8 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                     <p>Giá mặc định: {display(item, "defaultPrice")}. Thay đổi tại Bảng giá.</p>
                   ) : (
                     <Field label={labels.defaultPrice} required>
-                      <input
+                      <VndInput
+                        onValue={() => setDirty(true)}
                         name="defaultPrice"
                         aria-label={labels.defaultPrice}
                         required

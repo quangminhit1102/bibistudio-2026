@@ -24,7 +24,7 @@
 }
 .a-print-workspace {
   display: grid;
-  grid-template-columns: 350px minmax(0, 1fr);
+  grid-template-columns: minmax(440px, 44%) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -72,11 +72,40 @@
 }
 .a-print-line {
   display: grid;
-  gap: 14px;
-  border: 1px solid var(--a-border);
-  border-radius: 8px;
-  padding: 14px;
-  margin: 12px 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 10px;
+  border-bottom: 1px solid var(--a-border);
+  padding: 14px 0;
+}
+.a-print-line header {
+  grid-column: 1/-1;
+}
+.a-print-line .a-print-pair {
+  display: contents;
+}
+.a-print-line > :last-child {
+  grid-column: 1/-1;
+}
+.a-print-fields .a-print-number {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.a-print-fields .a-print-number input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+}
+@media (min-width: 1200px) {
+  .a-print-line {
+    grid-template-columns: 1fr 1fr 1.5fr;
+  }
+  .a-print-line > :nth-child(3) {
+    grid-column: span 2;
+  }
+  .a-print-line > :last-child {
+    grid-column: auto;
+  }
 }
 .a-print-line header {
   display: flex;

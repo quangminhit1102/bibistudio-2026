@@ -15,10 +15,11 @@ import {
 } from "./model";
 import { Balance, Failure } from "./Lists";
 
-function Picker({ add }: { add: (s: Sku) => void }) {
+function Picker({ add, last }: { last?: string; add: (s: Sku) => void }) {
   const [q, search] = useState(""),
     [offset, page] = useState(0);
   const [index, select] = useState(0);
+  const [focused, focus] = useState(false);
   const result = useRead<Page<Sku>>(
     "/stock?active=1&" + new URLSearchParams({ q, offset: String(offset) }),
   );
@@ -37,7 +38,9 @@ function Picker({ add }: { add: (s: Sku) => void }) {
         <input
           id="stock-picker"
           autoComplete="off"
-          value={q}
+          value={focused ? q : q || last || ""}
+          onFocus={() => focus(true)}
+          onBlur={() => focus(false)}
           maxLength={191}
           placeholder="Quét mã vạch hoặc tìm theo tên"
           onChange={(e) => {
@@ -228,6 +231,7 @@ export function Editor({
       )}
       {editing && d.lines.length < 1000 && (
         <Picker
+          last={d.lines.at(-1)?.name}
           add={(s) => {
             setFocus("qty-" + d.lines.length);
             update({ lines: [...d.lines, { ...s, itemId: s.id, qty: "1" }] });

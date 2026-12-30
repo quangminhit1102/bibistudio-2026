@@ -1,3 +1,4 @@
+import { FileDown, X } from "lucide-react";
 import { useState, useRef } from "react";
 import { Button } from "../shared/ui/primitives";
 import { type Draft, type Result } from "./pricing/model";
@@ -123,7 +124,7 @@ export function Workbook(props: Props) {
           ).toFile(price ? "bang-gia.xlsx" : "nhap-kho.xlsx");
         }}
       >
-        Tải mẫu
+        <FileDown size={16} aria-hidden /> Tải mẫu
       </Button>
       {error && <p role="alert">{error}</p>}
       {!!rows.length && (
@@ -153,7 +154,9 @@ export function Workbook(props: Props) {
           >
             {price ? "Áp dụng giá" : "Thêm vào phiếu nhập"}
           </Button>
-          <Button onClick={() => preview([])}>Hủy nhập</Button>
+          <Button onClick={() => preview([])}>
+            <X size={16} aria-hidden /> Hủy nhập
+          </Button>
         </section>
       )}
     </div>

@@ -202,8 +202,8 @@ test("parallel creates reserve distinct SKU and one trimmed barcode", async (t) 
     admin(path, { body: { ...create, barcode, key: randomUUID() }, status: null });
   const pair = await Promise.all([post(" 0009 "), post("0009")]);
   assert.deepEqual(pair.map((x) => x.status).sort(), [200, 409]);
-  assert.equal((await post("   ")).status, 200);
-  assert.equal((await post(null)).status, 200);
-  assert.equal(await f.scalar("SELECT COUNT(DISTINCT code) FROM sales_items"), "3");
-  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items WHERE barcode IS NULL"), "2");
+  assert.equal((await post("   ")).status, 400);
+  assert.equal((await post(null)).status, 400);
+  assert.equal(await f.scalar("SELECT COUNT(DISTINCT code) FROM sales_items"), "1");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items WHERE barcode IS NULL"), "0");
 });

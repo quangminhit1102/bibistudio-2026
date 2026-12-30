@@ -119,7 +119,7 @@ test("hidden duplicates never affect visible preview", async (t) => {
   const claims = JSON.parse(Buffer.from(oldToken.split(".")[1], "base64url").toString());
   assert.deepEqual(Object.keys(claims).sort(), ["binding", "exp", "iat"]);
   assert.equal(claims.exp - claims.iat, 300);
-  const gone = await f.add("gone", "đặng ánh", "erp_native", true);
+  await f.add("gone", "đặng ánh", "erp_native", true);
   await f.add("website", "đặng ánh", "legacy_internal");
   const beforeWrites = await f.counts();
   const hidden = await limited();
@@ -140,7 +140,7 @@ test("hidden duplicates never affect visible preview", async (t) => {
   verifyPreview(oldToken, await current());
   assert.deepEqual(
     (await f.post(create)).duplicates.map((x) => x.id),
-    [gone],
+    [],
   );
   const sameNameId = await f.add("same", "ĐẶNG Ánh", "excel_import");
   const composed = await limited();

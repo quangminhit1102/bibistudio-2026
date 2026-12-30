@@ -144,7 +144,7 @@ test("real list links open profile and return to the same filter, page, row and 
   await user.keyboard("{Enter}");
   await info();
   expect(router.state.location.href).toBe(path);
-  await user.click(screen.getByRole("link", { name: "Quay lại" }));
+  await user.click(screen.getByRole("link", { name: "Danh sách khách hàng" }));
   expect(await screen.findByRole("row", { name: /Khách thử/ })).toHaveFocus();
   expect(screen.getByLabelText("Từ khóa")).toHaveValue("001");
   expect(last().searchParams.get("row")).toBe("50");
@@ -230,7 +230,7 @@ test("history renders field changes, not internal properties; lost permissions p
     nextCursor: null,
   });
   fireEvent.click(tab("Thay đổi"));
-  await screen.findByText(/090 → 091/);
+  expect((await screen.findByText("090")).parentElement).toHaveTextContent("090→091");
   expect(document.body.textContent).not.toContain("private");
   act(() => admin().applyProfile(viewer));
   expect(document.body.textContent).not.toContain("090");

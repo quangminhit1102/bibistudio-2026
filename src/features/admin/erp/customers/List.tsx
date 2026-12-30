@@ -3,7 +3,7 @@ import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
 import { createContext, useContext } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus } from "lucide-react";
+import { Plus, ListFilter, Search, FilterX } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Link, useRouter } from "@tanstack/react-router";
@@ -266,7 +266,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
               aria-controls="customer-filters"
               onClick={() => setExpanded(!expanded)}
             >
-              Bộ lọc
+              <ListFilter size={16} /> Bộ lọc
             </Button>
             <div id="customer-filters" className="erp-tools" data-expanded={expanded}>
               <select
@@ -298,7 +298,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
               </Button>
             </div>
             <Button type="submit" variant="primary">
-              Tìm kiếm
+              <Search size={16} /> Tìm kiếm
             </Button>
           </form>
           {readDenial && !pending ? (
@@ -384,7 +384,11 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
             <EmptyState
               title="Không tìm thấy khách phù hợp"
               description="Thử đổi từ khóa hoặc bộ lọc."
-              action={<Button onClick={reset}>Xóa bộ lọc</Button>}
+              action={
+                <Button onClick={reset}>
+                  <FilterX size={16} /> Xóa bộ lọc
+                </Button>
+              }
             />
           ) : (
             <EmptyState

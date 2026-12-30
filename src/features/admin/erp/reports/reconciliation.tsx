@@ -1,3 +1,4 @@
+import { Scale, X, RefreshCw, BadgeCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, useEffect } from "react";
 import { FileSpreadsheet } from "lucide-react";
 import { Button, Modal } from "../../shared/ui/primitives";
@@ -152,11 +153,11 @@ function Upload({ http }: { http: AdminHttpClient }) {
           />
         </label>
         <Button variant="primary" type="submit" disabled={!valid} loading={state.loading}>
-          So sánh
+          <Scale size={16} aria-hidden /> So sánh
         </Button>
         {state.loading && (
           <Button type="button" onClick={state.reset}>
-            Hủy
+            <X size={16} aria-hidden /> Hủy
           </Button>
         )}
       </form>
@@ -317,7 +318,7 @@ function History({ http }: { http: AdminHttpClient }) {
             void run((signal) => http.request("/api/erp/reconciliation?page=" + page, { signal }));
           }}
         >
-          Làm mới
+          <RefreshCw size={16} aria-hidden /> Làm mới
         </Button>
       </div>
       <p>Chỉ xác minh biên nhận đã có, không tạo lần đối soát mới.</p>
@@ -350,7 +351,7 @@ function History({ http }: { http: AdminHttpClient }) {
               b.revision ?? "—",
               b.hash ? (
                 <Button disabled={detail.loading} onClick={() => verify(b)}>
-                  Xác minh
+                  <BadgeCheck size={16} aria-hidden /> Xác minh
                 </Button>
               ) : (
                 "Chưa có"
@@ -359,11 +360,11 @@ function History({ http }: { http: AdminHttpClient }) {
           />
           <div className="erp-tools">
             <Button disabled={page === 1} onClick={() => set(page - 1)}>
-              Trước
+              <ChevronLeft size={16} aria-hidden /> Trước
             </Button>
             Trang {page}
             <Button disabled={!state.data.more} onClick={() => set(page + 1)}>
-              Tiếp
+              <ChevronRight size={16} aria-hidden /> Tiếp
             </Button>
           </div>
         </>

@@ -4,7 +4,9 @@ import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
 import { ServerTable } from "../ServerTable";
 import { pagingParams, type Paging } from "../paging";
-import { Plus } from "lucide-react";
+import { useDeletion } from "../useDeletion";
+import { ActionMenu } from "../../shared/ui/primitives";
+import { Plus, Pencil, Copy, Printer, Ban, FileText, RefreshCw } from "lucide-react";
 import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useContext, useEffect, useRef, useState } from "react";
 import { PrintEditor } from "../../sales/components/slip-print";
@@ -45,11 +47,37 @@ const reads = {
   refetchOnReconnect: false,
   gcTime: 0,
 } as const;
+type QuickAction = "edit" | "clone" | "void" | "print";
+type QuickSelect = (row: Order, action: QuickAction) => void;
+function OrderMenu({ row, run }: { row: Order; run: QuickSelect }) {
+  const { can } = useSales();
+  const deletion = useDeletion({ kind: "orders", id: row.id, revision: row.revision });
+  const options = [
+    { action: "edit", label: "Chỉnh sửa", icon: <Pencil size={16} /> },
+    { action: "void", label: "Hủy phiếu", icon: <Ban size={16} /> },
+    { action: "clone", label: "Nhân bản", icon: <Copy size={16} /> },
+    { action: "print", label: "In A4", icon: <Printer size={16} /> },
+  ] as const;
+  const items = options
+    .filter(
+      ({ action }) =>
+        can(action) && (row.status !== "void" || action === "clone" || action === "print"),
+    )
+    .map(({ action, label, icon }) => ({ label, icon, onSelect: () => run(row, action) }));
+  return items.length || deletion.length ? (
+    <ActionMenu
+      label={"Thao tác " + row.code}
+      items={[...items, ...deletion.map((d) => ({ ...d, label: "Xóa phiếu" }))]}
+    />
+  ) : null;
+}
 function Orders({
+  run,
   history,
   select,
   active = true,
 }: {
+  run?: QuickSelect;
   active?: boolean;
   history?: string;
   select: (s: Order) => void;
@@ -167,6 +195,7 @@ function Orders({
         <p role="alert">
           {errorText(result.error)}{" "}
           <Button variant="outline" onClick={() => result.refetch()}>
+            <RefreshCw size={16} />
             Thử lại
           </Button>
         </p>
@@ -199,6 +228,7 @@ function Orders({
                 enableHiding: false,
                 cell: ({ row: { original: s } }) => (
                   <Button variant="outline" onClick={() => select(s)}>
+                    <FileText size={16} aria-hidden />
                     {history ? "Lần " + s.revision : s.code}
                   </Button>
                 ),
@@ -255,6 +285,19 @@ function Orders({
                 enableSorting: false,
                 cell: ({ row }) => <b>{money(row.original.total)}</b>,
               },
+              ...(run
+                ? [
+                    {
+                      id: "actions",
+                      header: "Thao tác",
+                      enableHiding: false,
+                      enableSorting: false,
+                      cell: ({ row }: { row: { original: Order } }) => (
+                        <OrderMenu row={row.original} run={run} />
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
         </>
@@ -464,6 +507,39 @@ function SalesWorkspace() {
       clear();
       fail(e);
       retain(cmd);
+    }
+  }
+  async function quickAction(row: Order, action: QuickAction) {
+    if (blocked || unresolved || pin || mode || !can(action)) return;
+    clear();
+    wait(true);
+    try {
+      const slip = await api<Slip>(
+        "/" + row.id + (action === "print" ? "/print?revision=" + row.revision : ""),
+      );
+      if (
+        slip.id !== row.id ||
+        slip.revision !== row.revision ||
+        (action !== "print" && slip.currentRevision !== row.revision)
+      ) {
+        await cache.invalidateQueries({ queryKey: key });
+        throw new Error("Phiếu đã thay đổi. Hãy kiểm tra lại.");
+      }
+      if (action === "print") render({ slip, preview: false });
+      else if (action === "void") {
+        open({ id: row.id });
+        await preview({
+          action,
+          id: row.id,
+          revision: row.revision,
+          reason: actions.void,
+          key: crypto.randomUUID(),
+        });
+      } else edit({ mode: action, base: slip });
+    } catch (e) {
+      fail(e);
+    } finally {
+      wait(false);
     }
   }
   async function print() {
@@ -746,7 +822,11 @@ function SalesWorkspace() {
       )}
       <fieldset disabled={blocked} hidden={!!pending?.busy}>
         <div hidden={!!pin || !!mode}>
-          <Orders active={!pin && !mode} select={(s) => go({ id: s.id })} />
+          <Orders
+            run={unresolved ? undefined : quickAction}
+            active={!pin && !mode}
+            select={(s) => go({ id: s.id })}
+          />
         </div>
         {pin && detail.isPending && <p role="status">Đang tải chi tiết…</p>}
         {pin && detail.error && (
@@ -855,6 +935,12 @@ function SalesWorkspace() {
           <>
             <Document slip={review.data} preview />
             <Impact data={review.data} />
+            {action === "hide" && (
+              <p>Phiếu ẩn có thể hiện lại. Khi hiện lại, hệ thống sẽ kiểm tra tồn kho.</p>
+            )}
+            {action === "void" && (
+              <p>Phiếu đã hủy không thể hiện lại. Bạn có thể nhân bản để lập phiếu mới.</p>
+            )}
             <div className="sale-card">
               <h2>{actionLabel}</h2>
               {action === "void" && (

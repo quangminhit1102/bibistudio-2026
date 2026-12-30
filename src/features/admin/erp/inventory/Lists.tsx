@@ -2,7 +2,14 @@ import { PageCsv } from "../PageCsv";
 import { ServerTable } from "../ServerTable";
 import { pagingParams } from "../paging";
 import { useState, type ReactNode } from "react";
-import { BookOpen, SlidersHorizontal } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FilterX,
+  RefreshCw,
+  BookOpen,
+  SlidersHorizontal,
+} from "lucide-react";
 import { ActionMenu, Button } from "../../shared/ui/primitives";
 import { day, num } from "../sales/model";
 import {
@@ -27,7 +34,10 @@ import {
 export function Failure({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <div role="alert">
-      {errorText(error)} <Button onClick={retry}>Thử lại</Button>
+      {errorText(error)}{" "}
+      <Button onClick={retry}>
+        <RefreshCw size={16} /> Thử lại
+      </Button>
     </div>
   );
 }
@@ -55,11 +65,11 @@ export function Results<T>({
       {(offset > 0 || more) && (
         <div className="erp-tools">
           <Button disabled={!offset} onClick={() => change(offset - 25)}>
-            Trang trước
+            <ChevronLeft size={16} /> Trang trước
           </Button>
           <span>Trang {offset / 25 + 1}</span>
           <Button disabled={!more} onClick={() => change(offset + 25)}>
-            Trang sau
+            Trang sau <ChevronRight size={16} />
           </Button>
         </div>
       )}
@@ -142,7 +152,7 @@ export function Search({
       )}
       {(filter.q || filter.status || filter.state || filter.from || filter.to) && (
         <Button onClick={() => set({ q: "", offset: 0, columns: filter.columns })}>
-          Xóa bộ lọc
+          <FilterX size={16} /> Xóa bộ lọc
         </Button>
       )}
     </div>
@@ -374,7 +384,7 @@ export function Inventory({
                     <div className="stock-actions">
                       {!readOnly && s.active && can("adjust") && (
                         <Button size="sm" variant="outline" onClick={() => adjust(s)}>
-                          Điều chỉnh
+                          <SlidersHorizontal size={16} /> Điều chỉnh
                         </Button>
                       )}
                       <ActionMenu

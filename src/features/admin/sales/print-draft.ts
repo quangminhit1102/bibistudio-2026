@@ -89,7 +89,7 @@ function invalid(message: string): never {
   throw new ServiceError("validation", message);
 }
 const max = BigInt(Number.MAX_SAFE_INTEGER);
-export function calculatePrintTotals(draft: PrintDraft) {
+function validateHeader(draft: PrintDraft) {
   if (!draft.customer.trim() || !draft.company.trim() || !draft.title.trim())
     invalid("Nhập tên khách hàng, đơn vị giao hàng và tiêu đề phiếu.");
   const date = new Date(draft.date + "T00:00:00Z");
@@ -99,6 +99,9 @@ export function calculatePrintTotals(draft: PrintDraft) {
     date.toISOString().slice(0, 10) !== draft.date
   )
     invalid("Chọn ngày trên phiếu hợp lệ.");
+}
+export function calculatePrintTotals(draft: PrintDraft) {
+  validateHeader(draft);
   if (!draft.items.length || draft.items.length > 100)
     invalid("Bản in cần từ 1 đến 100 dòng sản phẩm.");
   let subtotal = 0n;
@@ -155,4 +158,39 @@ export function amountInWords(n: number) {
     if (chunks[i]) words.push(triple(chunks[i], words.length > 0 && chunks[i] < 100), units[i]);
   const result = words.filter(Boolean).join(" ");
   return result.charAt(0).toUpperCase() + result.slice(1) + " đồng";
+}
+
+// ERP quantities and prices have four decimal places each. Keep all eight through the VAT calculation.
+export function printAmounts(draft: PrintDraft) {
+  validateHeader(draft);
+  if (!draft.items.length || draft.items.length > 1000)
+    invalid("Bản in cần từ 1 đến 1.000 dòng sản phẩm.");
+  if (draft.vat && (!/^\d{1,3}(?:\.\d{1,2})?$/.test(draft.vatRate) || Number(draft.vatRate) > 100))
+    invalid("Kiểm tra thuế suất VAT.");
+  function parse(value: number | string) {
+    if (!/^\d{1,12}(?:\.\d{1,4})?$/.test(String(value)))
+      invalid("Kiểm tra số lượng và đơn giá, tối đa 4 chữ số thập phân.");
+    const [whole, part = ""] = String(value).split(".");
+    return BigInt(whole + part.padEnd(4, "0"));
+  }
+  const amounts = draft.items.map((item) => {
+    if (!item.name.trim() || !item.unit.trim()) invalid("Nhập tên và đơn vị của từng sản phẩm.");
+    const qty = parse(item.quantity);
+    if (!qty) invalid("Số lượng phải lớn hơn 0.");
+    return qty * parse(item.price);
+  });
+  const sub = amounts.reduce((a, b) => a + b, 0n);
+  const tax = draft.vat ? sub * BigInt(Math.round(Number(draft.vatRate) * 100)) : 0n;
+  const total = sub * 10000n + tax;
+  const exact = (n: bigint, scale: number) => {
+    const v = String(n).padStart(scale + 1, "0");
+    return v.slice(0, -scale) + "." + v.slice(-scale);
+  };
+  return {
+    amounts: amounts.map((n) => exact(n, 8)),
+    subtotal: exact(sub, 8),
+    vatAmount: exact(tax, 12),
+    total: exact(total, 12),
+    words: amountInWords(Number((total + 500000000000n) / 1000000000000n)),
+  };
 }

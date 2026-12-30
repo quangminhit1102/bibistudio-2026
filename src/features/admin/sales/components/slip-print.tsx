@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useAdmin } from "../../services/context";
 import type { PurchaseSlip } from "../../services/contracts";
 import { Button, ErrorState, Field, Skeleton } from "../../shared/ui/primitives";
+import { VndInput } from "../../shared/forms/VndInput";
 import { money } from "../../shared/lib/text";
 import {
   calculatePrintTotals,
+  printAmounts,
   loadPrintDraft,
   type PrintDraft,
   type PrintLine,
@@ -56,7 +58,7 @@ export function PrintEditor({
   warnings: string[];
   onClose: () => void;
 }) {
-  const [modified, markModified] = useState(false);
+  const [showNumber, toggleNumber] = useState(true);
   const [draft, updateDraft] = useState(() => structuredClone(initial));
   const [viewOnly, setViewOnly] = useState(
     () =>
@@ -66,7 +68,7 @@ export function PrintEditor({
   const [loaded, setLoaded] = useState("");
   function setDraft(value: SetStateAction<PrintDraft>) {
     setLoaded("");
-    markModified(true);
+
     updateDraft(value);
   }
   const [printError, setPrintError] = useState("");
@@ -78,13 +80,30 @@ export function PrintEditor({
     lines = useRef<HTMLDivElement>(null);
   const result = useMemo(() => {
     try {
-      if (order && !modified)
+      const paper = showNumber ? draft : { ...draft, number: "" };
+      const unchanged =
+        draft.vat === initial.vat &&
+        draft.vatRate === initial.vatRate &&
+        draft.items.length === initial.items.length &&
+        draft.items.every(
+          (line, i) =>
+            line.quantity === initial.items[i].quantity && line.price === initial.items[i].price,
+        );
+      if (order && unchanged)
         return {
           totals: { total: Number(order.total) },
-          html: printDocument(draft, order),
+          html: printDocument(paper, order),
           error: "",
         };
-      return { totals: calculatePrintTotals(draft), html: printDocument(draft), error: "" };
+      if (order) {
+        const recalculated = printAmounts(paper);
+        return {
+          totals: { total: Number(recalculated.total) },
+          html: printDocument(paper, recalculated),
+          error: "",
+        };
+      }
+      return { totals: calculatePrintTotals(paper), html: printDocument(paper), error: "" };
     } catch (error) {
       return {
         totals: null,
@@ -92,7 +111,7 @@ export function PrintEditor({
         error: error instanceof Error ? error.message : "Kiểm tra thông tin bản in.",
       };
     }
-  }, [draft, order, modified]);
+  }, [draft, order, initial, showNumber]);
   useEffect(() => {
     const area = preview.current;
     if (!area || typeof ResizeObserver === "undefined") return;
@@ -187,7 +206,7 @@ export function PrintEditor({
               <Button
                 onClick={() => {
                   updateDraft(structuredClone(initial));
-                  markModified(false);
+                  toggleNumber(true);
                   setPrintError("");
                 }}
               >
@@ -229,7 +248,7 @@ export function PrintEditor({
               <div className="a-print-inputs">
                 {text("Tên khách hàng", "customer")}
                 {text("Địa chỉ nhận hàng", "customerAddress", true)}
-                <fieldset style={{ display: "contents" }} disabled={!!order}>
+                <fieldset style={{ display: "contents" }}>
                   <Field label="Ngày trên phiếu">
                     <input
                       aria-label="Ngày trên phiếu"
@@ -238,7 +257,15 @@ export function PrintEditor({
                       onChange={(e) => field("date", e.target.value)}
                     />
                   </Field>
-                  {text("Số phiếu (có thể bỏ trống)", "number")}
+                  <label className="a-print-number">
+                    <input
+                      type="checkbox"
+                      checked={showNumber}
+                      onChange={(e) => toggleNumber(e.target.checked)}
+                    />{" "}
+                    Hiện số phiếu
+                  </label>
+                  {showNumber && text("Số phiếu (có thể bỏ trống)", "number")}
                   <div className="a-print-pair">
                     <Field label="Tính VAT">
                       <select
@@ -272,7 +299,7 @@ export function PrintEditor({
             </details>
             <details open>
               <summary>2. Sản phẩm trên bản in</summary>
-              <fieldset style={{ display: "contents" }} disabled={!!order}>
+              <fieldset style={{ display: "contents" }}>
                 <div ref={lines}>
                   {draft.items.map((item, i) => (
                     <div className="a-print-line" key={item.id}>
@@ -321,28 +348,25 @@ export function PrintEditor({
                           <input
                             aria-label={`Số lượng dòng ${i + 1}`}
                             type="number"
-                            min="1"
-                            step="1"
+                            min={order ? "0.0001" : "1"}
+                            step={order ? "0.0001" : "1"}
                             value={item.quantity}
                             onChange={(e) => line(item.id, "quantity", e.target.value)}
                           />
                         </Field>
                       </div>
                       <Field label="Đơn giá chưa VAT (VND)">
-                        <input
+                        <VndInput
                           aria-label={`Đơn giá dòng ${i + 1}`}
-                          type="number"
-                          min="0"
-                          step="1"
                           value={item.price}
-                          onChange={(e) => line(item.id, "price", e.target.value)}
+                          onValue={(value) => line(item.id, "price", value)}
                         />
                       </Field>
                     </div>
                   ))}
                 </div>
                 <Button
-                  disabled={draft.items.length >= 100}
+                  disabled={draft.items.length >= (order ? 1000 : 100)}
                   onClick={() => {
                     focusNew.current = true;
                     setDraft((d) => ({

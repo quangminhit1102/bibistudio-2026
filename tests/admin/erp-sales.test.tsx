@@ -95,6 +95,8 @@ test.each([true, false])(
     await user.click(await screen.findByRole("button", { name: /Khách A/ }));
     await user.click(screen.getByLabelText("Tìm sản phẩm"));
     await user.click(await screen.findByRole("button", { name: /Bút/ }));
+    expect(screen.getByLabelText("Tìm khách hàng")).toHaveValue("Khách A");
+    expect(screen.getByLabelText("Tìm sản phẩm")).toHaveValue("Bút");
     await user.click(screen.getByText("Thêm dòng"));
     expect(await screen.findByRole("alert")).toHaveTextContent(/Không bán/);
     expect(screen.queryByLabelText(/Đơn giá dòng 1/)).toBeNull();
@@ -223,6 +225,17 @@ test("print retry fetches only the pinned revision and omits VAT when off", asyn
   expect(screen.queryByText("Chỉnh thông tin")).toBeNull();
   expect(print).not.toHaveBeenCalled();
   expect(tries).toBe(2);
+  fireEvent.click(screen.getByLabelText("Hiện số phiếu"));
+  const preview = () => screen.getByTitle("Phiếu giao hàng xem trước").getAttribute("srcdoc");
+  expect(preview()).not.toContain(slip.code);
+  fireEvent.click(screen.getByText("Thêm dòng sản phẩm"));
+  fireEvent.change(screen.getByLabelText("Sản phẩm dòng 2"), { target: { value: "Sổ tay" } });
+  fireEvent.change(screen.getByLabelText("Đơn giá dòng 2"), { target: { value: "15.000" } });
+  expect(preview()).toContain("Sổ tay");
+  expect(preview()).toContain("15,019");
+  expect(slip.lines).toHaveLength(1);
+  fireEvent.click(screen.getByText("Khôi phục dữ liệu phiếu"));
+  expect(preview()).toEqual(paper);
   expect(request.mock.calls.every(([, o]) => !o.body)).toBe(true);
 });
 
@@ -782,4 +795,18 @@ test.each(["list", "detail"])("admin reviews confirmed order effects from %s", a
     request.mock.calls.filter(([path]) => path === endpoint).map(([, opt]) => opt.body),
   ).toEqual([{ rows }, { rows, token: "proof" }]);
   expect(await screen.findByText("Đã xóa 1 phiếu.")).toBeVisible();
+});
+
+test("list menu opens a pinned print without writes or edit permission", async () => {
+  grants.push("sales.print");
+  request.mockImplementation(async (path) =>
+    path.endsWith("/print?revision=2") ? slip : { rows: [slip] },
+  );
+  const user = userEvent.setup();
+  open();
+  await user.click(await screen.findByRole("button", { name: "Thao tác PGH-01" }));
+  expect(screen.queryByRole("menuitem", { name: "Chỉnh sửa" })).toBeNull();
+  await user.click(await screen.findByRole("menuitem", { name: "In A4" }));
+  await screen.findByTitle("Phiếu giao hàng xem trước");
+  expect(request.mock.calls.every(([, o]) => !o.body)).toBe(true);
 });

@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { DataTable, type TableState } from "../../shared/tables/data-table";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../shared/ui/primitives";
@@ -48,7 +49,12 @@ export function Status({
   if (state.error)
     return (
       <div role="alert" className="rp-alert">
-        {state.error.message} {retry && <Button onClick={retry}>Thử lại</Button>}
+        {state.error.message}{" "}
+        {retry && (
+          <Button onClick={retry}>
+            <RefreshCw size={16} aria-hidden /> Thử lại
+          </Button>
+        )}
       </div>
     );
   if (state.loading) return <p role="status">Đang xử lý trên máy chủ…</p>;

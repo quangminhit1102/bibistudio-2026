@@ -178,11 +178,7 @@ export async function writeSheet(
     const created =
       sheet.kind === "customers"
         ? await createImportedCustomer(c, code, customerIntent(values), randomUUID())
-        : await createItem(
-            c,
-            { code, name, unit, defaultPrice, barcode: barcode || null },
-            randomUUID(),
-          );
+        : await createItem(c, { code, name, unit, defaultPrice, barcode }, randomUUID());
     ids.push(created.id);
   }
   return ids;

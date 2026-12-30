@@ -1,3 +1,4 @@
+import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { type usePriceDraft } from "./draft";
 import {
@@ -176,7 +177,7 @@ export function Grid({
       >
         {draft.enabled ? (
           typing?.id === key ? (
-            <input
+            <VndInput
               autoFocus
               onFocus={(e) => e.currentTarget.select()}
               onPaste={(e) => {
@@ -188,7 +189,7 @@ export function Grid({
               }}
               aria-label={"Sửa " + name}
               value={typing.value}
-              onChange={(e) => type({ id: key, value: e.target.value })}
+              onValue={(value) => type({ id: key, value })}
               onBlur={() => {
                 paste(r, c, typing.value);
                 type(undefined);

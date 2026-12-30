@@ -41,13 +41,13 @@ it("saves two lines at 35000 and focuses a duplicate product instead of adding i
   await u.selectOptions(screen.getByRole("combobox", { name: "Sản phẩm" }), "product-1");
   await u.clear(screen.getByRole("spinbutton", { name: "Số lượng dòng 1" }));
   await u.type(screen.getByRole("spinbutton", { name: "Số lượng dòng 1" }), "2");
-  await u.clear(screen.getByRole("spinbutton", { name: "Đơn giá dòng 1" }));
-  await u.type(screen.getByRole("spinbutton", { name: "Đơn giá dòng 1" }), "10000");
+  await u.clear(screen.getByRole("textbox", { name: "Đơn giá dòng 1" }));
+  await u.type(screen.getByRole("textbox", { name: "Đơn giá dòng 1" }), "10000");
   await u.selectOptions(screen.getByRole("combobox", { name: "Sản phẩm" }), "product-2");
   await u.clear(screen.getByRole("spinbutton", { name: "Số lượng dòng 2" }));
   await u.type(screen.getByRole("spinbutton", { name: "Số lượng dòng 2" }), "3");
-  await u.clear(screen.getByRole("spinbutton", { name: "Đơn giá dòng 2" }));
-  await u.type(screen.getByRole("spinbutton", { name: "Đơn giá dòng 2" }), "5000");
+  await u.clear(screen.getByRole("textbox", { name: "Đơn giá dòng 2" }));
+  await u.type(screen.getByRole("textbox", { name: "Đơn giá dòng 2" }), "5000");
   expect(screen.getByRole("status", { name: "Tổng tiền" })).toHaveTextContent(/35\.000\s*₫/);
   await u.selectOptions(screen.getByRole("combobox", { name: "Sản phẩm" }), "product-1");
   expect(screen.queryByRole("spinbutton", { name: "Số lượng dòng 3" })).not.toBeInTheDocument();
