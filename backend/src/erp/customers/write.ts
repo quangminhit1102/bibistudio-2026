@@ -1,3 +1,4 @@
+import { businessCode } from "../business-code";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
@@ -48,13 +49,7 @@ async function snapshot(c: PoolConnection, id: BusinessId, includeDeleted: boole
   return row;
 }
 
-async function persist(
-  c: PoolConnection,
-  id: BusinessId,
-  intent: Intent,
-  actorId: BusinessId,
-  code?: string,
-) {
+async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorId: BusinessId) {
   if (intent.action === "create") {
     const fields = intent.changes;
     try {
@@ -63,7 +58,7 @@ async function persist(
          VALUES(?,?,'erp_native',?,?,?,?,?,?,?,?,?,?,1,1,NOW(3),NOW(3))`,
         [
           id,
-          code ?? "ERP-" + id,
+          businessCode("KH", id),
           fields.name,
           fields.kind,
           Number(fields.vat),
@@ -218,7 +213,7 @@ async function recordCustomer(
   code?: string,
 ) {
   const { actorId, targetId } = op;
-  await persist(c, targetId, intent, actorId, code);
+  await persist(c, targetId, intent, actorId);
   const after = await snapshot(c, targetId, intent.action === "delete");
   const result: Result = {
     id: targetId,
@@ -235,7 +230,7 @@ async function recordCustomer(
       targetId,
       result.revision,
       before ? JSON.stringify(before) : null,
-      JSON.stringify(after),
+      JSON.stringify(code ? { ...after, sheetCode: code } : after),
       actorId,
       intent.reason,
     ],

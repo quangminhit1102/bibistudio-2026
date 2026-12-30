@@ -319,8 +319,7 @@ function Profile({
   return (
     <>
       <PageTitle title={c.name} description={readableCode(c.code)} />
-      <div className="erp-tools">
-        {" "}
+      <div className="erp-tools customer-profile-actions">
         {api.update && c.state !== "deleted" && c.allowedActions.includes("update") && (
           <Link
             className="a-btn a-btn-outline a-btn-md"
@@ -331,9 +330,7 @@ function Profile({
           </Link>
         )}
         <CustomerActions customer={c} {...actionsMenu.menu} />
-        <div style={{ marginInlineStart: "auto" }}>
-          <Badge tone={tone}>{state}</Badge>
-        </div>
+        <Badge tone={tone}>{state}</Badge>
       </div>
       {actionsMenu.dialog && <CustomerConfirmation {...actionsMenu.dialog} />}
       <div role="tablist" aria-label="Hồ sơ khách hàng" className="erp-tools">

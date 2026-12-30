@@ -1,4 +1,5 @@
-import { DeleteButton, DeletionProvider } from "../Deletion";
+import { useDeletion } from "../useDeletion";
+import { DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
 import { ServerTable } from "../ServerTable";
 import { pagingParams } from "../paging";
@@ -169,6 +170,22 @@ function params(f: Filter) {
     ...(f.status ? { status: f.status } : {}),
   });
 }
+function DocumentMenu({ row, view }: { row: Summary; view: () => void }) {
+  const actions = useDeletion({
+    kind: row.kind === "receipt" ? "receipts" : "adjustments",
+    id: row.id,
+    revision: row.currentRevision,
+  });
+  return (
+    <ActionMenu
+      label={"Thao tác " + row.code}
+      items={[
+        { label: "Xem phiếu", icon: <BookOpen size={16} />, onSelect: view },
+        ...(row.imported ? [] : actions.map((a) => ({ ...a, label: "Xóa lịch sử" }))),
+      ]}
+    />
+  );
+}
 export function Documents({
   filter,
   set,
@@ -239,26 +256,14 @@ export function Documents({
                   id: "actions",
                   header: "Thao tác",
                   enableHiding: false,
-                  cell: ({ row: { original: r } }) => (
-                    <div className="erp-tools">
-                      <Button
-                        onClick={() =>
-                          open({ id: r.id, kind, ...(history ? { revision: r.revision } : {}) })
-                        }
-                      >
-                        {history ? "Xem lần " + r.revision : "Xem phiếu"}
+                  cell: ({ row: { original: r } }) =>
+                    history ? (
+                      <Button onClick={() => open({ id: r.id, kind, revision: r.revision })}>
+                        Xem lần {r.revision}
                       </Button>
-                      {!history && !r.imported && (
-                        <DeleteButton
-                          target={{
-                            kind: kind === "receipt" ? "receipts" : "adjustments",
-                            id: r.id,
-                            revision: r.currentRevision,
-                          }}
-                        />
-                      )}
-                    </div>
-                  ),
+                    ) : (
+                      <DocumentMenu row={r} view={() => open({ id: r.id, kind })} />
+                    ),
                 },
               ]}
             />

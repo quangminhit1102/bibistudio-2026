@@ -1,3 +1,4 @@
+import { businessCode } from "./business-code";
 import { inStockHistory } from "./inventory/history";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
@@ -83,7 +84,7 @@ const configs = {
     from: "from_order_version_id",
     to: "to_order_version_id",
     type: 0,
-    prefix: "PGH",
+    prefix: "PMH",
   },
   receipt: {
     header: "stock_receipts",
@@ -901,7 +902,10 @@ async function persistTransition(
     try {
       const id = await insert(c, t.header, {
         public_id: request.documentId,
-        code: sequence.code,
+        code:
+          request.kind === "sale"
+            ? businessCode(configs.sale.prefix, request.documentId)
+            : sequence.code,
         source: 0,
         ...(cloneFrom ? { clone_from_id: cloneFrom } : {}),
         created_by: actorId,
@@ -915,6 +919,8 @@ async function persistTransition(
           [request.documentId],
         );
         if (winner) throw conflict();
+        if (request.kind === "sale")
+          throw new ApiError(409, "SALE_CODE_CONFLICT", "Không thể cấp mã phiếu. Hãy thử tạo lại.");
       }
       throw error;
     }

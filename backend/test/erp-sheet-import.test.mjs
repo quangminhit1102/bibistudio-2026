@@ -146,7 +146,7 @@ test("DB exception after the first create rolls back versions, operations and ma
   const { f, batch } = await setup(t);
   const job = await batch("customers", customer, ["K2", ...customer.slice(1)]);
   await f.pool.query(
-    "CREATE TRIGGER reject_second BEFORE INSERT ON customers FOR EACH ROW BEGIN IF NEW.code='K2' THEN SIGNAL SQLSTATE '45000'; END IF; END",
+    "CREATE TRIGGER reject_second BEFORE INSERT ON customers FOR EACH ROW BEGIN IF NEW.name='An' THEN SIGNAL SQLSTATE '45000'; END IF; END",
   );
   await job.commit(503);
   for (const table of ["customers", "erp_operations", "erp_master_versions"])
@@ -195,8 +195,8 @@ test("sheet rejects blocked SKU even at the default price and preserves X", asyn
   const { f, admin, batch } = await setup(t);
   await (await batch("customers", customer)).commit();
   await (await batch("items", sku)).commit();
-  const customerId = await f.scalar("SELECT id FROM customers WHERE code='K1'");
-  const itemId = await f.scalar("SELECT public_id FROM sales_items WHERE code='S1'");
+  const customerId = await f.scalar("SELECT id FROM customers WHERE name='Lan'");
+  const itemId = await f.scalar("SELECT public_id FROM sales_items WHERE barcode='0012'");
   await admin("/api/erp/prices", {
     body: {
       key: randomUUID(),
@@ -274,19 +274,63 @@ test("delete native imports, release soft-deleted codes by confirmation and reim
     await admin(endpoint, { body: { rows, token } });
   };
   const order = (await admin("/api/erp/sales-orders?q=P1")).rows[0];
+  assert.equal(order.code, "PMH-" + order.id.slice(0, 8).toUpperCase());
+  const [[item]] = await f.pool.query(
+    "SELECT public_id,code FROM sales_items WHERE barcode='0012'",
+  );
+  const [[client]] = await f.pool.query("SELECT id,code FROM customers WHERE name='Lan'");
+  assert.equal(item.code, "SP-" + item.public_id.slice(0, 8).toUpperCase());
+  assert.equal(client.code, "KH-" + client.id.slice(0, 8).toUpperCase());
+  assert.deepEqual(
+    (await preview("sales", ["P2", sale[1], client.code, "Có", item.code, ...sale.slice(5)]))
+      .errors,
+    [],
+  );
   await remove([{ kind: "orders", id: order.id, revision: order.revision }]);
   await f.pool.query(
-    "UPDATE sales_items SET active=0,archived_at=NOW(),deleted_at=NOW() WHERE code='S1'",
+    "UPDATE sales_items SET active=0,archived_at=NOW(),deleted_at=NOW() WHERE barcode='0012'",
   );
   const { cleanup, errors } = await preview("items", sku);
   assert.equal(errors.length, 2);
   assert.equal(cleanup.length, 1);
   assert.ok(cleanup[0].deletedOnly);
   await remove(cleanup);
-  const [[k]] = await f.pool.query("SELECT id,revision FROM customers WHERE code='K1'");
+  const [[k]] = await f.pool.query("SELECT id,revision FROM customers WHERE name='Lan'");
   await remove([{ kind: "customers", ...k }]);
   for (const [kind, row] of data)
     assert.equal((await (await batch(kind, row)).commit()).replayed, false);
   for (const job of jobs) assert.ok((await job.commit()).replayed);
   assert.notEqual((await admin("/api/erp/sales-orders?q=P1")).rows[0].id, order.id);
+});
+test("hard deleting active template items releases both identifiers without a cleanup step", async (t) => {
+  const { admin, f } = await setup(t);
+  const file = (await admin(path("items", "template"), { binary: true })).toString("base64");
+  async function load() {
+    const { errors, token, cleanup } = await admin(path("items", "preview"), { body: { file } });
+    assert.deepEqual(errors, []);
+    assert.equal(cleanup, undefined);
+    const result = await admin(path("items", "commit"), { body: { file, token } });
+    assert.deepEqual(result, { count: 2, replayed: false });
+    return (await admin("/api/erp/items")).items;
+  }
+  const old = await load();
+  const rows = old.map(({ id, revision }) => ({ kind: "items", id, revision: Number(revision) }));
+  const direct = "/api/erp/records/direct";
+  const { token } = await admin(direct, { body: { rows } });
+  await admin(direct, { body: { rows, token } });
+  for (const item of old)
+    assert.equal(
+      await f.scalar("SELECT COUNT(*) FROM sales_items WHERE public_id=? OR code=? OR barcode=?", [
+        item.id,
+        item.code,
+        item.barcode,
+      ]),
+      "0",
+    );
+  const next = await load();
+  assert.deepEqual(
+    next.map((i) => i.barcode),
+    old.map((i) => i.barcode),
+  );
+  assert.ok(next.every((i) => old.every((o) => o.id !== i.id)));
 });

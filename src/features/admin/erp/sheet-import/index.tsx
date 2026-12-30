@@ -23,11 +23,11 @@ type Preview = {
 const titles = { customers: "khách hàng", items: "sản phẩm", sales: "phiếu nháp" };
 const help = {
   customers:
-    "Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên.",
+    "ERP cấp mã KH tự động. Mã Excel vẫn dùng để nhập phiếu. Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên.",
   items:
-    "Mã SKU từ Excel được giữ nguyên để liên kết phiếu, giá và kho. Định dạng cột mã là văn bản. Nhập mã SKU, tên, đơn vị và giá mặc định dương. Định dạng mã vạch là văn bản để giữ số 0 đầu.",
+    "ERP cấp mã SP tự động. SKU từ Excel vẫn dùng để nhập phiếu. Định dạng cột mã là văn bản. Nhập mã SKU, tên, đơn vị và giá mặc định dương. Định dạng mã vạch là văn bản để giữ số 0 đầu.",
   sales:
-    "Các dòng cùng mã nhóm phải cùng ngày (năm-tháng-ngày), mã khách, VAT (Có hoặc Không) và ghi chú. Nhập SKU, số lượng và đơn giá dương. Phiếu nháp chưa trừ kho. Không nhập lại giao dịch từ sổ Excel gốc.",
+    "ERP cấp mã PMH tự động. Các dòng cùng mã nhóm phải cùng ngày (năm-tháng-ngày), mã khách, VAT (Có hoặc Không) và ghi chú. Nhập SKU, số lượng và đơn giá dương. Phiếu nháp chưa trừ kho. Không nhập lại giao dịch từ sổ Excel gốc.",
 };
 const errorHeaders = ["Trang tính", "Dòng", "Cột", "Giá trị", "Cách sửa"];
 function download(file: Blob, name: string) {

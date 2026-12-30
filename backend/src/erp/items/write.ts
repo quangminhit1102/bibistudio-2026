@@ -1,3 +1,4 @@
+import { businessCode } from "../business-code";
 import { applyPrices, views } from "../workspace";
 import { randomUUID } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
@@ -122,26 +123,8 @@ async function persist(
         parseNativePrice(input.defaultPrice);
         await c.execute(
           "INSERT INTO sales_items(code,name,name_search,barcode,unit,public_id,default_price,active) VALUES(?,?,?,?,?,?,?,1)",
-          [input.code ?? null, ...values, id, input.defaultPrice],
+          [businessCode("SP", id), ...values, id, input.defaultPrice],
         );
-        if (!input.code) {
-          const inserted = await snapshot(c, id);
-          const base = "SP-" + String(inserted.id).padStart(6, "0");
-          // The engine reserves the row id. Imported legacy codes may occupy its display name.
-          for (let suffix = 0; ; suffix++) {
-            try {
-              await c.execute("UPDATE sales_items SET code=? WHERE public_id=? AND code IS NULL", [
-                suffix ? base + "-" + suffix : base,
-                id,
-              ]);
-              break;
-            } catch (e) {
-              if ((e as { code?: string }).code !== "ER_DUP_ENTRY") throw e;
-              if (suffix >= 99)
-                throw new ApiError(409, "ITEM_DUPLICATE", "Không cấp được mã SKU. Hãy thử lại.");
-            }
-          }
-        }
       } else {
         await c.execute(
           "UPDATE sales_items SET name=?,name_search=?,barcode=?,unit=?,revision=revision+1,updated_at=NOW(3) WHERE public_id=?",
@@ -154,8 +137,8 @@ async function persist(
           409,
           "ITEM_DUPLICATE",
           String((error as { sqlMessage?: string }).sqlMessage).includes("uq_si_barcode")
-            ? "Mã vạch đã được sử dụng, kể cả sản phẩm trong Thùng rác."
-            : "Mã SKU đã được sử dụng.",
+            ? "Mã vạch đã được sử dụng. Kiểm tra cả sản phẩm đã ngừng và bản ghi cũ."
+            : "Không thể cấp mã sản phẩm. Hãy thử lại.",
         );
       throw error;
     }
@@ -236,7 +219,9 @@ async function writeItem(c: AuthorizedErpTransaction, input: Input): Promise<Res
       after.id,
       after.revision,
       before ? JSON.stringify(before) : null,
-      JSON.stringify(after),
+      JSON.stringify(
+        input.action === "create" && input.code ? { ...after, sheetCode: input.code } : after,
+      ),
       actorId,
       reason,
     ],

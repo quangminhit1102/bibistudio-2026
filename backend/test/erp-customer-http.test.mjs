@@ -162,7 +162,12 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
   const body = await command(admin, create);
   const first = await admin(base, { body, status: 201 });
   const { id, code } = first;
-  assert.deepEqual(first, { id, code: "ERP-" + id, revision: 1, state: "active" });
+  assert.deepEqual(first, {
+    id,
+    code: "KH-" + id.slice(0, 8).toUpperCase(),
+    revision: 1,
+    state: "active",
+  });
   const path = base + "/" + id;
   const websiteCanReadNative = (await admin(website + "/" + id, { status: 404 })).id === id;
   assert.equal(websiteCanReadNative, false);
@@ -231,7 +236,10 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
     history.items.map((v) => v.action),
     ["create", ...actions].reverse(),
   );
-  assert.deepEqual(history.items[4].changes, [{ field: "vat", before: false, after: true }, {field:"vatRate",before:0,after:10}]);
+  assert.deepEqual(history.items[4].changes, [
+    { field: "vat", before: false, after: true },
+    { field: "vatRate", before: 0, after: 10 },
+  ]);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE target_id=?", [id]), "6");
 });
 

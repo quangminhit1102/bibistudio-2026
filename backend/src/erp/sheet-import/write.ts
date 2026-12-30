@@ -20,6 +20,20 @@ import { customerIntent, issue, type Row, type Sheet } from "./sheet";
 type Settings = Proof & { company: string };
 type Draft = { id: BusinessId; group: string; cmd: Command };
 
+// Excel identifiers remain usable in subsequent files. A hard delete moves
+// snapshots to a history parent with a different GUID, releasing the alias.
+async function sheetAliases(c: PoolConnection, customer: boolean, codes: string[]) {
+  const field = customer ? "customer_id" : "sales_item_id";
+  const id = customer ? "m.id" : "m.public_id";
+  const alias = "JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.sheetCode'))";
+  const [rows] = await c.execute<RowDataPacket[]>(
+    `SELECT ${alias} aliasCode,m.code,${id} id,m.revision,m.deleted_at,1 native
+ FROM erp_master_versions v JOIN ${customer ? "customers" : "sales_items"} m ON m.id=v.${field} AND ${id}=v.entity_identity
+ WHERE v.entity_type=? AND v.revision=1 AND ${alias} IN (${marks(codes)})`,
+    [customer ? 0 : 1, ...codes],
+  );
+  return rows;
+}
 async function checkMasters(c: PoolConnection, { rows, kind }: Sheet) {
   const errors = [];
   const cleanup = new Map<
@@ -39,8 +53,11 @@ async function checkMasters(c: PoolConnection, { rows, kind }: Sheet) {
     `SELECT code,revision,deleted_at,${identity} FROM ${kind === "customers" ? "customers" : "sales_items"} WHERE code IN (${marks(codes)})`,
     codes,
   );
+  const aliases = await sheetAliases(c, kind === "customers", codes);
+  aliases.forEach(collect);
   existing.forEach(collect);
   const used = new Map(existing.map((r) => [r.code, !!r.deleted_at]));
+  for (const row of aliases) used.set(row.aliasCode, !!row.deleted_at);
   const barcodes = kind === "items" ? rows.map((r) => r.values[4]).filter(Boolean) : [];
   const usedBarcodes = new Map<string, boolean>();
   if (barcodes.length) {
@@ -95,13 +112,22 @@ async function checkSales(
     `SELECT o.public_id,o.code,JSON_UNQUOTE(JSON_EXTRACT(v.field_provenance,'$.sheetGroup')) sheetGroup FROM sales_orders o JOIN sales_order_versions v ON v.order_id=o.id AND v.revision=1 WHERE o.public_id IN (${marks(keys)}) OR o.code IN (${marks(keys)}) OR JSON_UNQUOTE(JSON_EXTRACT(v.field_provenance,'$.sheetGroup')) IN (${marks(keys)})`,
     [...keys.map(groupId), ...keys, ...keys],
   );
+  async function resolveCodes(customer: boolean, index: number) {
+    const codes = rows.map((r) => r.values[index]);
+    const aliases = await sheetAliases(c, customer, codes);
+    const map = new Map<string, string>();
+    for (const a of aliases) map.set(a.aliasCode, a.code);
+    return (value: string) => map.get(value) ?? value;
+  }
+  const customerCode = await resolveCodes(true, 2);
+  const productCode = await resolveCodes(false, 4);
   const [customers] = await c.execute<RowDataPacket[]>(
     `SELECT id,code,address,revision,vat_enabled FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND code IN (${marks(rows)})`,
-    rows.map((r) => r.values[2]),
+    rows.map((r) => customerCode(r.values[2])),
   );
   const [items] = await c.execute<RowDataPacket[]>(
     `SELECT * FROM sales_items WHERE active=1 AND archived_at IS NULL AND deleted_at IS NULL AND code IN (${marks(rows)})`,
-    rows.map((r) => r.values[4]),
+    rows.map((r) => productCode(r.values[4])),
   );
   const catalog = new Map(items.map((i) => [i.code, i]));
   const drafts: Draft[] = [],
@@ -110,7 +136,7 @@ async function checkSales(
     const first = entries[0];
     const [, day, code, vat, , , , notes] = first.values;
     const id = randomUUID() as BusinessId;
-    const customer = customers.find((r) => r.code === code);
+    const customer = customers.find((r) => r.code === customerCode(code));
     const prior = errors.length;
     if (
       existing.some(
@@ -125,10 +151,10 @@ async function checkSales(
     )
       errors.push(issue("sales", first, 3, "Không có quyền đổi VAT của khách."));
     for (const entry of entries)
-      if (!catalog.has(entry.values[4]))
+      if (!catalog.has(productCode(entry.values[4])))
         errors.push(issue("sales", entry, 4, "Kiểm tra mã SKU đang hoạt động."));
     if (!customer || prior !== errors.length) continue;
-    const products = entries.map((r) => catalog.get(r.values[4])!);
+    const products = entries.map((r) => catalog.get(productCode(r.values[4]))!);
     const prices = await quotes(c, customer, products);
     const lines = entries.map((r, i) => {
       const qty = r.values[5],

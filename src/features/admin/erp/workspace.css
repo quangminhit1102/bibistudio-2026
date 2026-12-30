@@ -641,3 +641,15 @@
     grid-column: 1/-1;
   }
 }
+
+.erp-tools.customer-profile-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+.customer-profile-actions > :last-child {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+}

@@ -259,7 +259,7 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
   assert.equal(overridden.vat, false);
   assert.equal(overridden.customerVat, true);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_report_keys"), "1");
-  assert.equal((await user(path + "?status=draft&q=PGH-")).rows[0].id, id);
+  assert.equal((await user(path + "?status=draft&q=PMH-")).rows[0].id, id);
   await user(path + "/" + id + "/versions", { status: 403 });
   const confirm = cmd("confirm", saved);
   const review = await post(user, "/preview", confirm);
