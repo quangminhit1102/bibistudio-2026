@@ -240,6 +240,7 @@ export async function applyTransition(
   actor: AuthPrincipal,
   request: OperationRequest,
   next: NextDocument,
+  deletionTransaction?: AuthorizedErpTransaction,
 ): Promise<TransitionResult> {
   request = structuredClone(request);
   next = structuredClone(next);
@@ -477,7 +478,10 @@ export async function applyTransition(
       let direction: number | undefined;
       for (const [i, input] of next.lines.entries()) {
         const master = masters.get(input.salesItemId)!;
-        if (String(master.active) !== "1" || master.deleted_at || master.archived_at)
+        if (
+          !deletionTransaction &&
+          (String(master.active) !== "1" || master.deleted_at || master.archived_at)
+        )
           throw missing();
         let qty: string;
         if (request.kind === "adjustment") {
@@ -627,6 +631,7 @@ export async function applyTransition(
         version,
         lines,
         date,
+        deleteSale: !!deletionTransaction && request.kind === "sale",
         expectedNegatives:
           request.kind === "sale" ? next.expectedNegatives : (next.expectedNegatives ?? []),
         allowNegative:
@@ -635,10 +640,28 @@ export async function applyTransition(
       replay,
     );
   };
+  // A deletion posts compensating entries and removes the record in the same transaction.
+  if (deletionTransaction) {
+    const tx = await requireErpTransaction(deletionTransaction, actor.principal.id);
+    if (
+      !tx.principal?.fullAccess ||
+      !(
+        (request.kind === "sale" && request.action === "void") ||
+        (request.kind === "adjustment" &&
+          request.action === "adjust" &&
+          request.expectedRevision === 0)
+      )
+    )
+      throw invalid();
+    for (const grant of [permission, ...permissions])
+      await requireErpPermission(deletionTransaction, grant);
+    return work(deletionTransaction);
+  }
   return withErpWrite(ctx, actor, permission, work, { shared: true, permissions });
 }
 
 type Posting = {
+  deleteSale?: boolean;
   header?: RowDataPacket;
   old?: RowDataPacket;
   oldLines: RowDataPacket[];
@@ -847,6 +870,7 @@ async function persistTransition(
     lines,
     date,
     cloneFrom,
+    deleteSale,
     allowNegative,
     expectedNegatives,
   }: Posting,
@@ -943,7 +967,19 @@ async function persistTransition(
     `UPDATE erp_operations SET ${t.doc}=?,${t.from}=?,${t.to}=?,data_revision=?,reason=? WHERE id=?`,
     [header.id, old?.id ?? null, versionId, dataRevision, request.reason, op.id],
   );
-  await applyStockDelta(c, operationId, movements, allowNegative, expectedNegatives);
+  // Permanent deletion removes the financial posting only. Normal cancellation
+  // still reverses the quantities actually issued by the warehouse.
+  if (deleteSale) movements.length = 0;
+  else {
+    const actual = await applyStockDelta(
+      c,
+      operationId,
+      movements,
+      allowNegative,
+      expectedNegatives,
+    );
+    movements.splice(0, movements.length, ...actual);
+  }
   await applyRevenueChange(c, {
     operationId,
     oldVersionId: old?.id ?? null,

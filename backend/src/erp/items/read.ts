@@ -38,7 +38,7 @@ export async function listItems(c: PoolConnection, raw: unknown) {
   const input = validate(filters, raw);
   if (input.export) readScope(c, "sales_items.export");
   const { q, status, pageSize, page, direction, sort } = input;
-  const where: string[] = [],
+  const where: string[] = ["(legacy_identity IS NULL OR legacy_identity NOT LIKE 'history:%')"],
     params: string[] = [];
   if (status === "deleted" && !principal.fullAccess)
     throw new ApiError(403, "FORBIDDEN", "Chỉ quản trị viên được xem thùng rác.");

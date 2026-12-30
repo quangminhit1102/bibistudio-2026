@@ -1,4 +1,5 @@
-import { DeletionProvider, useDeletion } from "../Deletion";
+import { useDeletion } from "../useDeletion";
+import { DeleteTable, DeletionProvider } from "../Deletion";
 import { useSaveMarker } from "../useSaveMarker";
 import { SheetImport } from "../sheet-import";
 import { useState, useEffect, useRef } from "react";
@@ -7,8 +8,8 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import { useAdmin } from "../../services/context";
 import { canCode } from "../../accounts/permissions";
-import { DataTable, type TableState } from "../../shared/tables/data-table";
-import { Pencil, CirclePause, CirclePlay, Trash2 } from "lucide-react";
+import { type TableState } from "../../shared/tables/data-table";
+import { Pencil, CirclePause, CirclePlay } from "lucide-react";
 import { ActionMenu, Button, Card, Field, Modal, PageTitle } from "../../shared/ui/primitives";
 import { makeCsv, downloadBlob } from "../../shared/lib/text";
 import { AdminHttpError } from "../../../../lib/admin-http";
@@ -28,7 +29,6 @@ const actions = {
   update: "Sửa",
   deactivate: "Ngừng hoạt động",
   activate: "Kích hoạt",
-  delete: "Xóa",
 };
 type Item = {
   id: string;
@@ -272,8 +272,8 @@ function ItemTable({ identity }: { identity: unknown[] }) {
       enableHiding: key !== "code",
       cell: ({ row }) => display(row.original, key),
     }));
-    const rowActions = ["update", "deactivate", "activate", "delete"] as const;
-    if (rowActions.some(can))
+    const rowActions = ["update", "deactivate", "activate"] as const;
+    if (rowActions.some(can) || (session?.kind === "http" && session.principal.fullAccess))
       columns.push({
         id: "actions",
         header: "Thao tác",
@@ -297,7 +297,6 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                   .filter(
                     (a) =>
                       can(a) &&
-                      a !== "delete" &&
                       !(a === "activate" && item.state === "active") &&
                       !(a === "deactivate" && item.state === "inactive"),
                   )
@@ -307,15 +306,13 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                       update: <Pencil size={16} />,
                       activate: <CirclePlay size={16} />,
                       deactivate: <CirclePause size={16} />,
-                      delete: <Trash2 size={16} />,
                     }[action],
-                    danger: action === "delete",
                     onSelect: () => {
                       actionTrigger.current = trigger.current;
                       open({ item, action });
                     },
                   })),
-                ...(can("delete") ? deletion : []),
+                ...deletion,
               ]}
             />
           );
@@ -366,11 +363,12 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                 ))}
             </select>
           </div>
-          <DataTable
+          <DeleteTable<Item>
+            kind="items"
+            revision={(item) => Number(item.revision)}
             columns={columns}
             state={state}
             onStateChange={setState}
-            selectable={false}
             pageSizes={[10, 20, 50]}
             result={{
               items: query.data?.items ?? [],
@@ -455,13 +453,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                   )}
                 </>
               )}
-              {!editing && (
-                <p>
-                  {current.action === "delete"
-                    ? "Xóa mềm sản phẩm này? Lịch sử vẫn được giữ."
-                    : actions[current.action] + " sản phẩm này?"}
-                </p>
-              )}
+              {!editing && <p>{actions[current.action] + " sản phẩm này?"}</p>}
               {!!error && (
                 <p role="alert" className="a-error">
                   {message(error)}
@@ -483,12 +475,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
               ) : (
                 <div className="a-actions a-right">
                   {!pending && <Button onClick={cancel}>Hủy</Button>}
-                  <Button
-                    type="submit"
-                    loading={pending?.busy}
-                    disabled={stale}
-                    variant={current.action === "delete" ? "destructive" : "primary"}
-                  >
+                  <Button type="submit" loading={pending?.busy} disabled={stale} variant="primary">
                     {pending ? "Kiểm tra lại" : editing ? "Lưu" : "Xác nhận"}
                   </Button>
                 </div>

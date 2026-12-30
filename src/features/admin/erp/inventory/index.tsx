@@ -139,6 +139,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
   }
   async function submit(d: Draft, body: Command) {
     if (paused || recovery.current()?.busy || !mayWrite(can, d)) return;
+    if ("allowNegative" in body && body.allowNegative) return;
     if (recovery.current() && (lookup !== "missing" || recovery.current()?.body !== body)) return;
     setLookup(undefined);
     const retry = !!recovery.current();
@@ -224,11 +225,10 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
           {errorText(failure)}
           {conflict && (
             <p>
-              {identity(conflict)} · Tồn {num(conflict.before)} → {num(conflict.after)}. Số dư đã
-              cập nhật.{" "}
+              {identity(conflict)} · Tồn hiện có {num(conflict.before)}. Số dư đã cập nhật.{" "}
               {draft?.action === "adjust"
                 ? "Kiểm tra số lượng rồi xem lại."
-                : "Bổ sung tồn hoặc xem lại để xác nhận âm kho nếu được cấp quyền."}
+                : "Nhập thêm hàng trước khi ghi sổ."}
             </p>
           )}
           {stale && (
@@ -253,7 +253,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
             <Review
               draft={draft}
               back={() => preview(false)}
-              submit={(allow) => submit(draft, payload(draft, allow))}
+              submit={() => submit(draft, payload(draft))}
             />
           ) : (
             <Editor
@@ -265,7 +265,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                   direct &&
                   !effects(ready).some((row) => row.after < 0n && row.after !== row.before)
                 ) {
-                  void submit(ready, payload(ready, false));
+                  void submit(ready, payload(ready));
                 } else {
                   memory.set(ready);
                   preview(true);
@@ -443,8 +443,7 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
                   pending.body &&
                   pending.draft &&
                   mayWrite(can, pending.draft) &&
-                  (!("allowNegative" in pending.body && pending.body.allowNegative) ||
-                    can("override")) && (
+                  !("allowNegative" in pending.body && pending.body.allowNegative) && (
                     <Button disabled={paused} onClick={() => submit(pending.draft!, pending.body!)}>
                       Thử lại cùng yêu cầu
                     </Button>

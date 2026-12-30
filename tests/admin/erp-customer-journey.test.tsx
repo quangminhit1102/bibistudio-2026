@@ -192,7 +192,7 @@ test.each(["module off", "R0"])(
 );
 
 test("customer lifecycle from HTTP to immutable history", async () => {
-  const { request, router } = setup(true, list);
+  const { request } = setup(true, list);
   const user = userEvent.setup();
   const click = async (name: string) => user.click(await screen.findByRole("button", { name }));
   const link = async (name: string) => user.click(await screen.findByRole("link", { name }));
@@ -211,11 +211,10 @@ test("customer lifecycle from HTTP to immutable history", async () => {
 
   for (const [label, action, expectedRevision] of [
     ["Ngừng hoạt động", "deactivate", 2],
-    ["Xóa", "delete", 3],
-    ["Khôi phục", "restore", 4],
-    ["Mở lại", "activate", 5],
+    ["Mở lại", "activate", 3],
   ] as const) {
     await click("Thao tác " + code);
+    expect(screen.queryByRole("menuitem", { name: "Xóa" })).toBeNull();
     await user.click(await screen.findByRole("menuitem", { name: label }));
     await user.type(await screen.findByLabelText(/Lý do thay đổi/), "Kiểm tra");
     await click("Xem lại");
@@ -231,12 +230,7 @@ test("customer lifecycle from HTTP to immutable history", async () => {
         }),
       ],
     ]);
-    if (action === "delete") {
-      await screen.findByLabelText("Trạng thái");
-      expect(screen.queryByRole("option", { name: "Đã xóa" })).toBeNull();
-      await router.navigate({ to: "/admin/erp/customers/$id", params: { id } });
-      await screen.findByRole("tab", { name: "Thông tin" });
-    } else if (action !== "activate") await screen.findByText("Đã ngừng");
+    if (action !== "activate") await screen.findByText("Đã ngừng");
   }
   await screen.findByText("Đang hoạt động");
   expect(screen.getByText(/Đã mở lại/)).toBeVisible();
@@ -245,7 +239,7 @@ test("customer lifecycle from HTTP to immutable history", async () => {
   const writes = request.mock.calls.filter(
     ([url, opts]) => opts?.method && url !== base + "/preview",
   );
-  expect(writes).toHaveLength(6);
+  expect(writes).toHaveLength(4);
   expect(writes[0]).toMatchObject([
     base,
     {

@@ -1,3 +1,4 @@
+import { DeletionProvider } from "../Deletion";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -217,15 +218,22 @@ function GuardedProfile(props: ProfileProps) {
   if (api.denial) return <ErrorState error={api.denial} />;
   if (reset) return <Skeleton />;
   return (
-    <Profile
-      actionsMenu={actionsMenu}
-      afterSave={afterSave}
-      onRead={onRead}
-      key={revoked.length}
-      {...props}
-      revoked={revoked}
-      onDenied={deny}
-    />
+    <DeletionProvider
+      onRemoved={() => {
+        client.setQueryData([...customerKeys(scope), "listSaved"], true);
+        void navigate({ to: "/admin/erp/customers", replace: true });
+      }}
+    >
+      <Profile
+        actionsMenu={actionsMenu}
+        afterSave={afterSave}
+        onRead={onRead}
+        key={revoked.length}
+        {...props}
+        revoked={revoked}
+        onDenied={deny}
+      />
+    </DeletionProvider>
   );
 }
 

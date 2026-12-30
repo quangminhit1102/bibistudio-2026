@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { DataTable } from "../shared/tables/data-table";
+import { DeleteTable } from "./Deletion";
 
 import type { Paging } from "./paging";
 export function ServerTable<T extends { id: string }>({
@@ -7,18 +7,21 @@ export function ServerTable<T extends { id: string }>({
   filter,
   change,
   columns,
+  orderRevision,
 }: {
   data: { rows: T[]; total?: number; more: boolean };
   filter: Paging;
   change: (next: Paging) => void;
+  orderRevision?: (row: T) => number;
   columns: ColumnDef<T, unknown>[];
 }) {
   const pageSize = filter.limit ?? 25;
   const page = 1 + filter.offset / pageSize;
   return (
-    <DataTable<T>
+    <DeleteTable<T>
+      kind={orderRevision ? "orders" : undefined}
+      revision={orderRevision}
       hideSearch
-      selectable={false}
       columns={columns}
       pageSizes={[10, 20, 25, 50, 100]}
       result={{

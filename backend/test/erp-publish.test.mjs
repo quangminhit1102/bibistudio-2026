@@ -853,7 +853,7 @@ for (const scenario of [
             grant,
           ]);
           await assert.rejects(publishBatch(f, f.actor, input), {
-            status: grant === "stock.override" ? 409 : 403,
+            status: 403,
           });
           assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "0");
           await f.pool.execute("INSERT INTO role_permissions VALUES(?,?)", [role, grant]);
@@ -1127,7 +1127,8 @@ for (const scenario of [
         )
       )[0];
       assert.equal(movement.stock_before, "0.0000");
-      assert.equal(movement.stock_after, "-3.0000");
+      assert.equal(movement.stock_after, "5.0000");
+      assert.equal(await f.scalar("SELECT COUNT(*) FROM stock_movements WHERE stock_after<0"), "0");
       assert.equal(movement.source, "import");
       assert.match(movement.reason, /Q7 ending-only/);
     }

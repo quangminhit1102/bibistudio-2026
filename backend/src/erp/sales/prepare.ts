@@ -1,3 +1,4 @@
+import { issuedBySku, saleDelta } from "../stock-floor";
 import { manualJoin } from "../pricing";
 import { totals } from "./words";
 import { randomUUID } from "node:crypto";
@@ -80,6 +81,7 @@ async function impact(
     products.map((p) => p.id),
   );
   const effective = (v?: RecordData) => Number(v?.status) === 1 && Number(v?.visible) === 1;
+  const issued = await issuedBySku(c, before?.order_id);
   return products.map((p) => {
     const sum = (rows: RecordData[]) =>
       rows.reduce((s, l) => (l.sales_item_id === p.id ? s + units(l.qty) : s), 0n);
@@ -88,9 +90,11 @@ async function impact(
       stockSpec,
     );
     const demand = sum(lines);
-    const delta = (effective(before) ? sum(oldLines) : 0n) - (effective(after) ? demand : 0n);
+    const previous = effective(before) ? sum(oldLines) : 0n;
+    const next = effective(after) ? demand : 0n;
+    const { delta, shortage } = saleDelta(current, previous, next, issued.get(String(p.id)) ?? 0n);
     const remaining = current + delta;
-    const potential = Number(after.status) === 0 ? current - demand : remaining;
+    const missing = Number(after.status) === 0 && demand > current ? demand - current : shortage;
     return {
       itemId: p.public_id,
       name: p.name,
@@ -98,8 +102,9 @@ async function impact(
       after: formatDecimal(remaining, 4),
       delta: formatDecimal(delta, 4),
       demand: formatDecimal(demand, 4),
-      short: potential < 0n,
-      requiresOverride: remaining < 0n && delta !== 0n,
+      short: missing > 0n,
+      shortage: formatDecimal(missing, 4),
+      requiresOverride: next > previous && next - previous > current,
     };
   });
 }
@@ -431,7 +436,7 @@ export async function prepare(
   const stock = await impact(c, products, before, oldLines, version, lines, write);
   const deficits = stock.filter((s) => s.requiresOverride);
   const expectedNegatives = deficits
-    .map(({ itemId, before, after }) => ({ itemId, before, after }))
+    .map(({ itemId, before, after, shortage }) => ({ itemId, before, after, shortage }))
     .sort((a, b) => a.itemId.localeCompare(b.itemId));
   const negativeReview = deficits.length ? filterDigest(expectedNegatives) : undefined;
   if (write && (negativeReview || command.negativeReview)) {

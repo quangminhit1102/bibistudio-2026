@@ -159,7 +159,7 @@ test("ephemeral preview, sale-only access, strict DTO, exact VAT, pinned reprint
   assert.ok(approval);
   await write({ ...show, allowNegative: true, negativeReview: "0".repeat(64) }, 409);
   await write({ ...show, allowNegative: true, negativeReview: approval });
-  assert.equal(await stock(), "-1.0000");
+  assert.equal(await stock(), "0.0000");
   await write(cmd("void", { id, revision: 5 }));
   assert.equal(await stock(), "10.0000");
   await write(cmd("void", { id, revision: 6 }), 409);
@@ -226,7 +226,7 @@ test("quote bound to actor, SKU and original customer across switch; stale reten
   );
 });
 
-test("cashier: native report key, exact search, explicit VAT, current quote and negative stock permissions", async (t) => {
+test("cashier: native report key, exact search, explicit VAT, current quote and shortage acknowledgement", async (t) => {
   const { f, user, customerId, itemId, form } = await setup(t);
   await f.pool.query("DELETE FROM erp_report_keys");
   const grant = async (code) =>
@@ -263,7 +263,8 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
   await user(path + "/" + id + "/versions", { status: 403 });
   const confirm = cmd("confirm", saved);
   const review = await post(user, "/preview", confirm);
-  assert.equal(review.stock[0].after, "-2");
+  assert.equal(review.stock[0].after, "0");
+  assert.equal(review.stock[0].shortage, "2");
   assert.equal(review.stock[0].requiresOverride, true);
   assert.equal(review.total, "228");
   await f.pool.query("UPDATE sales_items SET default_price=23,default_revision=2");
@@ -281,7 +282,7 @@ test("cashier: native report key, exact search, explicit VAT, current quote and 
     (await user(path + "?status=confirmed&q=" + encodeURIComponent(customer.name))).rows[0].total,
     "228",
   );
-  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "-2.0000");
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "0.0000");
   await user(path + "/" + id + "?revision=1", { status: 403 });
   await f.pool.query(
     "DELETE FROM role_permissions WHERE permission_id='sales.confirm' AND role_id='system-user'",
@@ -449,7 +450,7 @@ test("quick sale requires both grants, posts once, and leaves no draft on shorta
   const pin = await write(accepted);
   assert.deepEqual(await write(accepted), pin);
   assert.equal(pin.revision, 1);
-  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "-2.0000");
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "0.0000");
   await write(cmd("void", { ...pin, reason: "" }), 400);
   await write(cmd("void", pin));
   assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "10.0000");

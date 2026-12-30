@@ -11,10 +11,15 @@ vi.mock("../../src/features/admin/shared/forms/unsaved-guard", () => ({
 }));
 const request = vi.fn();
 let revision = 1;
+let fullAccess = false;
 const grants = ["sales.view"];
 vi.mock("../../src/features/admin/services/context", () => ({
   useAdmin: () => ({
-    session: { kind: "http", userId: "seller", principal: { revision, permissions: [...grants] } },
+    session: {
+      kind: "http",
+      userId: "seller",
+      principal: { fullAccess, revision, permissions: [...grants] },
+    },
     http: { request },
   }),
 }));
@@ -23,6 +28,7 @@ afterEach(() => {
   sessionStorage.clear();
   request.mockReset();
   revision = 1;
+  fullAccess = false;
   grants.splice(0, grants.length, "sales.view");
   vi.restoreAllMocks();
 });
@@ -240,7 +246,8 @@ test("confirm rechecks stale quote and requires stock consent without a separate
             name: "Bút",
             demand: "1",
             before: "0",
-            after: "-1",
+            after: "0.0000",
+            shortage: "1.0000",
             short: true,
             requiresOverride: true,
           },
@@ -261,11 +268,13 @@ test("confirm rechecks stale quote and requires stock consent without a separate
   await user.click(await screen.findByRole("button", { name: "Xác nhận bán" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("19 ₫ → 25 ₫");
   await user.click(screen.getByText("Giữ giá đã chụp"));
-  await screen.findByLabelText(/Cho phép tồn âm/);
+  await screen.findByLabelText(/Vẫn bán đủ số lượng, chỉ trừ tối đa tồn hiện có/);
+  expect(screen.getByText(/Thiếu 1/)).toHaveTextContent("Tồn kho 0 → 0");
+  expect(screen.queryByText(/tồn âm/)).toBeNull();
   expect(screen.queryByLabelText("Lý do")).toBeNull();
   const submit = screen.getByRole("button", { name: "Xác nhận bán" });
   expect(submit).toBeDisabled();
-  await user.click(screen.getByLabelText(/Cho phép tồn âm/));
+  await user.click(screen.getByLabelText(/Vẫn bán đủ số lượng, chỉ trừ tối đa tồn hiện có/));
   await user.click(submit);
   expect(await screen.findByText("Đã lưu · Lần 3")).toBeTruthy();
   expect(posts).toEqual([
@@ -273,7 +282,7 @@ test("confirm rechecks stale quote and requires stock consent without a separate
       action: "confirm",
       allowNegative: true,
       negativeReview: "reviewed-shortage",
-      reason: "Xác nhận bán · Đã xác nhận tồn âm",
+      reason: "Xác nhận bán · Đã xác nhận số lượng thiếu",
       keepPrices: true,
       id: slip.id,
       revision: 2,
@@ -490,7 +499,8 @@ test("stock conflict shows affected item and refreshes preview without resubmitt
       name: "Bút đỏ",
       itemId: "sku",
       before: "1",
-      after: "-1",
+      after: "0.0000",
+      shortage: "1.0000",
       demand: "2",
       requiresOverride: true,
       short: true,
@@ -510,7 +520,9 @@ test("stock conflict shows affected item and refreshes preview without resubmitt
   fireEvent.click(await screen.findByText("Xác nhận bán"));
   expect(await screen.findByText(/Bút đỏ: tồn/)).toBeTruthy();
   fireEvent.click(screen.getByText("Cập nhật tồn và xem lại"));
-  expect(await screen.findByLabelText(/Cho phép tồn âm/)).not.toBeChecked();
+  expect(
+    await screen.findByLabelText(/Vẫn bán đủ số lượng, chỉ trừ tối đa tồn hiện có/),
+  ).not.toBeChecked();
   expect(writes).toBe(1);
 });
 
@@ -728,3 +740,46 @@ test.each([true, false])(
     else expect(writes[0]).not.toHaveProperty("confirmNow");
   },
 );
+
+test.each(["list", "detail"])("admin reviews confirmed order effects from %s", async (source) => {
+  fullAccess = true;
+  const endpoint = "/api/erp/records/direct";
+  const rows = [{ kind: "orders", id: slip.id, revision: slip.revision }];
+  request.mockImplementation(async (path, opt) => {
+    if (path === endpoint)
+      return opt.body.token
+        ? { saved: true }
+        : {
+            token: "proof",
+            details: [
+              {
+                ...slip,
+                ...rows[0],
+                status: 1,
+                vat: slip.vatAmount,
+              },
+            ],
+          };
+    if (path === root + "/" + slip.id) return slip;
+    return { rows: [slip], total: 1 };
+  });
+  open();
+  await userEvent.click(
+    source === "list"
+      ? await screen.findByLabelText("Chọn trang hiện tại")
+      : await screen.findByText(slip.code),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: source === "list" ? "Xóa (1)" : "Xóa phiếu" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("20,52 ₫");
+  expect(dialog).toHaveTextContent("1,52 ₫");
+  expect(dialog).toHaveTextContent("Số đơn đã bán giảm 1");
+  expect(dialog).toHaveTextContent("Không hoàn hàng vào kho. Tồn kho giữ nguyên.");
+  await userEvent.click(screen.getByRole("button", { name: "Xóa vĩnh viễn" }));
+  expect(
+    request.mock.calls.filter(([path]) => path === endpoint).map(([, opt]) => opt.body),
+  ).toEqual([{ rows }, { rows, token: "proof" }]);
+  expect(await screen.findByText("Đã xóa 1 phiếu.")).toBeVisible();
+});

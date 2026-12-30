@@ -8,7 +8,6 @@ import {
   effects,
   decimal,
   quantity,
-  useInventory,
   useRead,
   type Draft,
   type Sku,
@@ -308,7 +307,10 @@ export function Editor({
             <div key={line.itemId}>
               <span>{adjust ? "Tồn sau điều chỉnh" : line.name}</span>
               <strong>
-                {quantity(before)} → {quantity(after)} {line.unit}
+                {after < 0n
+                  ? "Thiếu " + quantity(-after)
+                  : quantity(before) + " → " + quantity(after)}{" "}
+                {line.unit}
               </strong>
             </div>
           ))}
@@ -348,10 +350,8 @@ export function Review({
 }: {
   draft: Draft;
   back: () => void;
-  submit: (allow: boolean) => void;
+  submit: () => void;
 }) {
-  const { can } = useInventory();
-  const [allow, set] = useState(false);
   const rows = effects(d);
   const negative = rows.some((r) => r.after < 0n && r.after !== r.before);
   const posts = d.action !== "edit" && !(d.action === "void" && d.doc?.status === "draft");
@@ -378,29 +378,27 @@ export function Review({
             {quantity(total)} {line.unit} {total === 0n ? "· Không ghi kho" : ""}
           </span>
           <div>
-            {quantity(before)} → <Balance value={decimal(after)} />
+            {after < 0n ? (
+              "Thiếu " + quantity(-after)
+            ) : (
+              <>
+                {quantity(before)} → <Balance value={decimal(after)} />
+              </>
+            )}
           </div>
         </div>
       ))}
-      {negative &&
-        (can("override") ? (
-          <label className="stock-override">
-            <input type="checkbox" checked={allow} onChange={(e) => set(e.target.checked)} />
-            Cho phép tồn âm với lý do trên
-          </label>
-        ) : (
-          <p role="alert">
-            Tồn sẽ âm. Điều chỉnh số lượng hoặc liên hệ người có quyền cho phép âm kho.
-          </p>
-        ))}
+      {negative && (
+        <p role="alert">Không đủ tồn kho. Giảm số lượng hoặc nhập thêm hàng trước khi ghi sổ.</p>
+      )}
       <div className="erp-tools">
         <Button onClick={back}>Quay lại sửa</Button>
         <Button
           variant={
             negative || d.action === "void" || d.action === "reverse" ? "destructive" : "primary"
           }
-          disabled={negative && !allow}
-          onClick={() => submit(negative && allow)}
+          disabled={negative}
+          onClick={submit}
         >
           {actions[d.action]}
         </Button>

@@ -55,7 +55,7 @@ export async function inventory(c: PoolConnection, raw: unknown) {
     `
  SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}s.id sku,s.public_id id,s.name,s.code,s.barcode,s.unit,s.active,s.archived_at,s.deleted_at,b.on_hand
  FROM sales_items s LEFT JOIN erp_stock_balances b ON b.generation_id=? AND b.sales_item_id=s.id
- WHERE ${active || state === "active" ? "s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL AND " : state === "inactive" ? "(s.active=0 OR s.archived_at IS NOT NULL OR s.deleted_at IS NOT NULL) AND " : ""}
+ WHERE (s.legacy_identity IS NULL OR s.legacy_identity NOT LIKE 'history:%') AND ${active || state === "active" ? "s.active=1 AND s.archived_at IS NULL AND s.deleted_at IS NULL AND " : state === "inactive" ? "(s.active=0 OR s.archived_at IS NOT NULL OR s.deleted_at IS NOT NULL) AND " : ""}
  (CONCAT_WS(' ',s.name,s.code,s.barcode) LIKE ? ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
  OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) AND k.raw_identity LIKE ? ESCAPE '='))
  ORDER BY ${sort ? { name: "s.name_search", code: "s.code", unit: "s.unit", onHand: "COALESCE(b.on_hand,0)" }[sort] : "s.barcode=? DESC,s.name_search"} ${direction ?? "asc"},s.id LIMIT ? OFFSET ?`,
@@ -87,8 +87,9 @@ export async function inventory(c: PoolConnection, raw: unknown) {
     `
  SELECT sales_item_id,SUM(IF(posted_at<?,delta,0)) opening,SUM(delta) closing,
  SUM(IF(receipt_id IS NOT NULL AND posted_at>=?,delta,0)) received,
- SUM(IF(order_id IS NOT NULL AND posted_at>=?,-delta,0)) sold,SUM(IF(adjustment_id IS NOT NULL AND posted_at>=?,delta,0)) adjusted
- FROM stock_movements WHERE sales_item_id IN (?) AND product_id IS NULL AND posted_at<? GROUP BY sales_item_id`,
+ SUM(IF((order_id IS NOT NULL OR a.code=CONCAT('DELETED-',a.public_id)) AND posted_at>=?,-delta,0)) sold,
+ SUM(IF(a.code<>CONCAT('DELETED-',a.public_id) AND posted_at>=?,delta,0)) adjusted
+ FROM stock_movements m LEFT JOIN stock_adjustments a ON a.id=m.adjustment_id WHERE sales_item_id IN (?) AND product_id IS NULL AND posted_at<? GROUP BY sales_item_id`,
     [startTime, startTime, startTime, startTime, ids, endTime],
   );
   return tablePage(
@@ -121,11 +122,14 @@ export async function ledger(c: PoolConnection, raw: unknown) {
   const [rows] = await c.query<RowDataPacket[]>(
     `
  SELECT m.id,m.delta,m.stock_before,m.stock_after,m.actor_name,m.posted_at,m.occurred_at,
- IF(op.action='imports.document','Nhập từ Excel',m.reason) reason,op.target_type,op.to_revision,
- COALESCE(r.code,a.code,o.code) code,COALESCE(r.public_id,a.public_id) documentId
+ IF(op.action='imports.document','Nhập từ Excel',m.reason) reason,
+ IF(op.action='deleted-order.stock',0,op.target_type) target_type,op.to_revision,
+ COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.field_provenance,'$.code')),r.code,a.code,o.code) code,
+ IF(op.action='deleted-order.stock',NULL,COALESCE(r.public_id,a.public_id)) documentId
  FROM sales_items s JOIN stock_movements m ON m.sales_item_id=s.id
  JOIN erp_operations op ON op.id=m.operation_id
  LEFT JOIN stock_receipts r ON r.id=m.receipt_id LEFT JOIN stock_adjustments a ON a.id=m.adjustment_id LEFT JOIN sales_orders o ON o.id=m.order_id
+ LEFT JOIN adjustment_versions v ON op.action='deleted-order.stock' AND v.id=op.to_adjustment_version_id
  WHERE s.public_id=? AND m.product_id IS NULL ORDER BY op.data_revision DESC,m.id DESC LIMIT 26 OFFSET ?`,
     [itemId, start],
   );
@@ -188,7 +192,7 @@ export async function documents(c: PoolConnection, raw: unknown, kind: Kind, his
   const [rows] = await c.query<RowDataPacket[]>(
     `
  SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON ${history ? "v." + kind + "_id=h.id" : "v.id=h.current_version_id"}
- LEFT JOIN users u ON u.id=v.actor_id WHERE ${history ? "h.public_id=?" : "(h.code LIKE ? ESCAPE '=' OR v.notes LIKE ? ESCAPE '=' OR v.reason LIKE ? ESCAPE '=')"}
+ LEFT JOIN users u ON u.id=v.actor_id WHERE ${kind === "adjustment" ? "h.code<>CONCAT('DELETED-',h.public_id) AND " : ""}${history ? "h.public_id=?" : "(h.code LIKE ? ESCAPE '=' OR v.notes LIKE ? ESCAPE '=' OR v.reason LIKE ? ESCAPE '=')"}
  ${state ? " AND v.status=?" : ""} ORDER BY ${sort ? { code: "h.code", day: "v.occurred_at", status: "v.status", revision: "v.revision" }[sort] : history ? "v.revision" : "v.occurred_at"} ${direction ?? "desc"},v.id DESC LIMIT ? OFFSET ?`,
     [
       ...(history ? [history] : [like(q), like(q), like(q)]),
@@ -213,7 +217,7 @@ export async function detail(c: PoolConnection, raw: unknown, kind: Kind, docume
   const [[row]] = await c.execute<RowDataPacket[]>(
     `
  SELECT ${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON v.${kind}_id=h.id
- LEFT JOIN users u ON u.id=v.actor_id WHERE h.public_id=? AND v.revision=${revision ? "?" : "h.revision"}`,
+ LEFT JOIN users u ON u.id=v.actor_id WHERE h.public_id=? AND ${kind === "adjustment" ? "h.code<>CONCAT('DELETED-',h.public_id) AND " : ""}v.revision=${revision ? "?" : "h.revision"}`,
     revision ? [documentId, revision] : [documentId],
   );
   if (!row) throw new ApiError(404, "NOT_FOUND", "Không tìm thấy phiếu.");

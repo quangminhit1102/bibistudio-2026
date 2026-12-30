@@ -107,7 +107,7 @@ test("sale4 hide edit7 hidden unhide void posts exactly once", async (t) => {
   assert.equal(await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'erp.%'"), "6");
 });
 
-test("two lines share SKU and enforce net stock", async (t) => {
+test("duplicate sale lines issue only available stock and edits return only the issued quantity", async (t) => {
   const f = await fixture(t);
   const next = {
     ...f.next,
@@ -135,13 +135,47 @@ test("two lines share SKU and enforce net stock", async (t) => {
   await assert.rejects(f.run(f.request, { ...f.next, visible: false }, actor), { status: 403 });
   await assert.rejects(f.run(f.request, next, actor), { code: "STOCK_CONFLICT" });
   assert.deepEqual(await f.counts(), before);
-  const override = await f.run(f.request, next);
-  assert.deepEqual(override.movements, [{ salesItemId: "1", qty: "-12" }]);
+  const approved = { ...next, allowNegative: true };
+  const override = await f.run(f.request, approved);
+  assert.deepEqual(override.movements, [{ salesItemId: "1", qty: "-10" }]);
+  assert.deepEqual((await f.run(f.request, approved)).movements, override.movements);
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "0.0000");
+  assert.equal(await f.scalar("SELECT SUM(qty) FROM sales_line_versions"), "12.0000");
   assert.equal(await f.scalar("SELECT COUNT(*) FROM stock_movements"), "1");
   assert.equal(
     await f.scalar("SELECT SUM(allocated_delta) FROM sale_movement_allocations"),
-    "-12.0000",
+    "-10.0000",
   );
+  const edited = await f.run(
+    { ...f.request, key: randomUUID(), action: "edit", expectedRevision: 1 },
+    f.next,
+  );
+  assert.deepEqual(edited.movements, [{ salesItemId: "1", qty: "6" }]);
+  const voided = await f.run(
+    { ...f.request, key: randomUUID(), action: "void", expectedRevision: 2 },
+    { ...f.next, status: "void" },
+  );
+  assert.deepEqual(voided.movements, [{ salesItemId: "1", qty: "4" }]);
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "10.0000");
+  assert.equal(
+    await f.scalar("SELECT SUM(allocated_delta) FROM sale_movement_allocations"),
+    "0.0000",
+  );
+});
+
+test("a sale confirmed at zero stock cannot return stock on void", async (t) => {
+  const f = await fixture(t);
+  await f.pool.query("UPDATE erp_stock_balances SET on_hand=0");
+  const posted = await f.run(f.request, { ...f.next, allowNegative: true });
+  assert.deepEqual(posted.movements, []);
+  assert.equal(await f.scalar("SELECT SUM(qty) FROM erp_product_month"), "4.0000");
+  const voided = await f.run(
+    { ...f.request, key: randomUUID(), action: "void", expectedRevision: 1 },
+    { ...f.next, status: "void" },
+  );
+  assert.deepEqual(voided.movements, []);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM stock_movements"), "0");
+  assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "0.0000");
 });
 
 test("SKU replacement allocates both versions and preserves posting-time balances", async (t) => {
@@ -153,6 +187,9 @@ test("SKU replacement allocates both versions and preserves posting-time balance
   await f.pool.execute(
     "INSERT INTO erp_report_keys(public_id,raw_identity,sales_item_id) VALUES(?,'second',2)",
     [randomUUID()],
+  );
+  await f.pool.execute(
+    "INSERT INTO erp_stock_balances(generation_id,sales_item_id,on_hand,data_revision) VALUES(1,2,3,0)",
   );
   const report = await f.scalar("SELECT id FROM erp_report_keys WHERE sales_item_id=2");
   const first = await f.run();
@@ -743,7 +780,7 @@ for (const extra of ["sales.hide", "stock.override"]) {
     const n =
       extra === "sales.hide"
         ? { ...f.next, visible: false }
-        : { ...f.next, lines: [{ ...f.next.lines[0], qty: "12" }] };
+        : { ...f.next, allowNegative: true, lines: [{ ...f.next.lines[0], qty: "12" }] };
     await f.run(f.request, n, actor);
     await f.pool.execute("DELETE FROM role_permissions WHERE role_id=? AND permission_id=?", [
       role,
@@ -775,7 +812,7 @@ for (const extra of ["sales.hide", "stock.override"]) {
     const n =
       extra === "sales.hide"
         ? { ...f.next, visible: false }
-        : { ...f.next, lines: [{ ...f.next.lines[0], qty: "12" }] };
+        : { ...f.next, allowNegative: true, lines: [{ ...f.next.lines[0], qty: "12" }] };
     await assert.rejects(f.run(f.request, n, actor), { status: 403 });
     assert.equal(removed, true);
     assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_operations"), "0");

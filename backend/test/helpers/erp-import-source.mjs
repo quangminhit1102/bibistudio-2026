@@ -210,10 +210,22 @@ export function source({
     }))
       put(S.skus, col + row, value, col === "E" ? "n" : "inlineStr");
     approval.businessRows[S.skus + "!" + row] = randomUUID();
+    const receipt = 5 + zeroReceipts + n;
+    for (const [col, v] of Object.entries({
+      A: String(2 + n),
+      B: "2026-07-01T00:00:00",
+      C: code,
+      D: name,
+      E: "cái",
+      F: "1",
+    }))
+      put(S.receipts, col + receipt, v, col === "B" ? "d" : col === "F" ? "n" : "inlineStr");
+    approval.businessRows[S.receipts + "!" + receipt] = randomUUID();
+    approval.businessRows[S.receipts + "!" + receipt + ":6"] = randomUUID();
     approval.businessRows[S.orders + "!2:4:" + (extraLines + n + 2)] = randomUUID();
     for (const [col, value] of Object.entries({ G: code, H: name, I: "1", J: "2" }))
       put(S.orders, col + (39 + n), value, ["I", "J"].includes(col) ? "n" : "inlineStr");
-    for (const [col, value] of Object.entries({ B: code, C: name, E: "0", F: "1", G: "-1" }))
+    for (const [col, value] of Object.entries({ B: code, C: name, E: "1", F: "1", G: "0" }))
       put(S.stock, col + (6 + n), value, ["E", "F", "G"].includes(col) ? "n" : "inlineStr");
   }
   replace(

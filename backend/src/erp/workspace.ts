@@ -78,7 +78,7 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
   }[sort];
   const customerFilter = `WHERE ${erpCustomerScope("customers", false)} AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ${stateSql("active=1")} ${kind ? "AND kind=?" : ""}`;
   const customerArgs = [pattern(customer), ...(kind ? [kind] : [])];
-  let itemFilter = `WHERE (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")}`;
+  let itemFilter = `WHERE (legacy_identity IS NULL OR legacy_identity NOT LIKE 'history:%') AND (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")}`;
   const itemArgs = [pattern(q), pattern(normalizeSearchName(q))];
   const customerLimit = 10;
   const customers = await rows(

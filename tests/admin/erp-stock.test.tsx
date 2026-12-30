@@ -135,7 +135,7 @@ test("keyboard receipt entry, validation and same-key recovery even after reauth
   expect(attempts[0]).toMatchObject({ lines: [{ itemId: sku.id, qty: "0.5" }] });
   expect(attempts[2]).toEqual(attempts[0]);
 });
-test("filter survives drill-down; changing direction clears reason, conflict refreshes the right SKU, override requires fresh consent", async () => {
+test("filter survives drill-down; changing direction clears reason, conflict refreshes the right SKU, an override grant cannot bypass insufficient stock", async () => {
   grants.push("stock.adjust", "stock.override");
   const user = userEvent.setup(),
     attempts: { key: string; expectedNegatives?: unknown }[] = [];
@@ -173,22 +173,20 @@ test("filter survives drill-down; changing direction clears reason, conflict ref
   await user.type(screen.getByLabelText("Lý do"), "Kiểm kê");
   await user.type(screen.getByLabelText("Số lượng dòng 1"), "1");
   await user.click(await button("Ghi điều chỉnh"));
-  expect(await screen.findByRole("alert")).toHaveTextContent("ST1 · Tồn 0,5 → -0,5");
+  expect(await screen.findByRole("alert")).toHaveTextContent("ST1 · Tồn hiện có 0,5");
   await user.click(await button("Xem lại"));
   expect(await button("Ghi điều chỉnh")).toBeDisabled();
-  await user.click(screen.getByRole("checkbox"));
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByText(/Không đủ tồn kho/)).toBeVisible();
+  expect(attempts).toHaveLength(1);
   await user.click(await button("Quay lại sửa"));
-  await user.click(await button("Xem lại"));
-  expect(await button("Ghi điều chỉnh")).toBeDisabled();
-  await user.click(screen.getByRole("checkbox"));
+  await user.clear(screen.getByLabelText("Số lượng dòng 1"));
+  await user.type(screen.getByLabelText("Số lượng dòng 1"), "0.5");
   await user.click(await button("Ghi điều chỉnh"));
   await screen.findByText(/Đã lưu/);
-  expect(attempts[1].expectedNegatives).toEqual([
-    { itemId: sku.id, before: "0.5000", after: "-0.5000" },
-  ]);
   expect(attempts).toMatchObject([
-    { delta: "-1", allowNegative: false },
-    { delta: "-1", allowNegative: true },
+    { delta: "-1", allowNegative: false, expectedNegatives: [] },
+    { delta: "-0.5", allowNegative: false, expectedNegatives: [] },
   ]);
 });
 test("opening another action discards its predecessor's reason only on explicit discard", async () => {

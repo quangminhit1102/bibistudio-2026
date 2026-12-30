@@ -1,10 +1,11 @@
-import { useDeletion } from "../Deletion";
+import { useDeletion } from "../useDeletion";
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, CirclePause, CirclePlay, Trash2, Undo2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { AdminHttpError } from "@/lib/admin-http";
 import { ActionMenu, Button, ConfirmDialog, ErrorState, Field } from "../../shared/ui/primitives";
 import {
+  transitions,
   allowRefresh,
   type LifecycleOption,
   lifecycleVersion,
@@ -20,11 +21,6 @@ import {
 } from "./api";
 
 type Action = LifecycleIntent["action"];
-const transitions: Record<Detail["state"], Action[]> = {
-  active: ["deactivate"],
-  inactive: ["activate", "delete"],
-  deleted: ["restore"],
-};
 const targets = {
   deactivate: "inactive",
   activate: "active",

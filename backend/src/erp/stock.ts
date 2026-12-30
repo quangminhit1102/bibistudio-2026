@@ -1,3 +1,4 @@
+import { issuedBySku, saleDelta } from "./stock-floor";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { resolvePrincipal, type UserRow } from "../auth/repository";
@@ -26,14 +27,14 @@ type Allocation = {
   name: string;
 };
 
-export type ExpectedNegative = { itemId: string; before: string; after: string };
+export type ExpectedNegative = { itemId: string; before: string; after: string; shortage?: string };
 export async function applyStockDelta(
   c: PoolConnection,
   operationId: BusinessId,
   deltas: Effect[],
   allowNegative = true,
   expectedNegatives?: readonly ExpectedNegative[],
-): Promise<void> {
+): Promise<Effect[]> {
   const { actorId, now, principal: authorizedPrincipal } = await requireErpTransaction(c);
   const [op] = await projectionRows(c, "erp_operations", operationId, true);
   if (!op || op.actor_identity !== actorId || !op.data_revision) throw fail();
@@ -143,6 +144,24 @@ export async function applyStockDelta(
     const [users] = await c.execute<UserRow[]>("SELECT * FROM users WHERE id=?", [actorId]);
     principal = await resolvePrincipal(c, users[0]);
   }
+  // A historical reference is not a destination for returned inventory.
+  if (op[t.from] != null && expected.size) {
+    const [[archived]] = await c.query<RowDataPacket[]>(
+      "SELECT id FROM sales_items WHERE id IN (?) AND deleted_at IS NOT NULL AND legacy_identity LIKE 'history:%' LIMIT 1 FOR UPDATE",
+      [[...expected.keys()]],
+    );
+    if (archived)
+      throw new ApiError(
+        409,
+        "STOCK_HISTORY_ONLY",
+        "Sản phẩm đã xóa. Không thể thay đổi tồn kho của sản phẩm này.",
+      );
+  }
+  const issued =
+    t.source === "sale" && op[t.from] != null
+      ? await issuedBySku(c, op.order_id)
+      : new Map<string, bigint>();
+  const posted: Effect[] = [];
   const reviewed = new Map(expectedNegatives?.map((row) => [row.itemId, row]));
   if (expectedNegatives && reviewed.size !== expectedNegatives.length) throw fail();
   for (const sku of [...expected.keys()].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))) {
@@ -173,46 +192,64 @@ export async function applyStockDelta(
         );
       }
     }
-    const before = parseDecimal(balance.on_hand, stockSpec),
-      delta = expected.get(sku)!;
+    const before = parseDecimal(balance.on_hand, stockSpec);
+    const requested = expected.get(sku)!;
+    const sale = t.source === "sale";
+    const perSku = allocations.filter((a) => a.sku === sku);
+    const previous = perSku.reduce((q, a) => (a.role === 0 ? q + a.qty : q), 0n);
+    const used = issued.get(sku) ?? 0n;
+    const { delta, shortage } = sale
+      ? saleDelta(before, previous, previous - requested, used)
+      : { delta: requested, shortage: 0n };
     const after = before + delta;
     const afterText = formatDecimal(after, 4);
     parseDecimal(afterText, stockSpec);
-    const reviewedSale = t.source === "sale" && !!expectedNegatives?.length;
-    const denied =
-      after < 0n &&
-      (!allowNegative ||
-        (!reviewedSale && !hasPermission(principal, "stock.override")) ||
-        !op.reason?.trim());
-    if (denied || (expectedNegatives && (after < 0n || reviewed.size))) {
+    const needsApproval = sale && requested < 0n && requested + before < 0n;
+    if (after < 0n || needsApproval || reviewed.size) {
       const [[item]] = await c.execute<RowDataPacket[]>(
         "SELECT public_id itemId,name,barcode,code FROM sales_items WHERE id=?",
         [sku],
       );
       const approval = reviewed.get(item.itemId);
-      const matched =
-        after < 0n
-          ? approval &&
+      const allowed =
+        needsApproval &&
+        allowNegative &&
+        op.reason?.trim() &&
+        (expectedNegatives === undefined
+          ? hasPermission(principal, "stock.override")
+          : approval &&
+            approval.shortage === formatDecimal(shortage, 4) &&
             parseDecimal(approval.before, stockSpec) === before &&
-            parseDecimal(approval.after, stockSpec) === after
-          : !approval;
-      if (denied || !matched)
-        throw new ApiError(
-          409,
-          "STOCK_CONFLICT",
-          "Số dư không khớp xác nhận âm kho. Vui lòng kiểm tra lại.",
-          {
-            ...item,
-            before: formatDecimal(before, 4),
-            delta: formatDecimal(delta, 4),
-            after: afterText,
-          },
-        );
+            parseDecimal(approval.after, stockSpec) === after);
+      if (
+        after < 0n ||
+        (needsApproval && op.action === "imports.document") ||
+        (needsApproval ? !allowed : !!approval)
+      )
+        throw new ApiError(409, "STOCK_CONFLICT", "Không đủ tồn kho. Kiểm tra lại số lượng.", {
+          ...item,
+          before: formatDecimal(before, 4),
+          delta: formatDecimal(requested, 4),
+          after: formatDecimal(before + requested, 4),
+        });
+      if (needsApproval && expectedNegatives === undefined)
+        await requireErpPermission(c, "stock.override");
       reviewed.delete(item.itemId);
     }
-    if (after < 0n && !reviewedSale) await requireErpPermission(c, "stock.override");
+    if (!delta) continue;
+    if (sale) {
+      // Allocate only physical quantities. Missing units have no movement.
+      const remaining = [used, used - delta];
+      for (const a of perSku) {
+        const q = a.qty < 0n ? -a.qty : a.qty;
+        const n = q < remaining[a.role] ? q : remaining[a.role];
+        remaining[a.role] -= n;
+        a.qty = a.role === 0 ? n : -n;
+      }
+      if (remaining.some((n) => n !== 0n)) throw fail();
+    }
+    posted.push({ salesItemId: sku as InternalId, qty: formatDecimal(delta, 4) });
     const movement = randomUUID();
-    const perSku = allocations.filter((a) => a.sku === sku);
     const movementKeys = [
       "id",
       "product_name",
@@ -288,6 +325,7 @@ export async function applyStockDelta(
     ];
     const pending: ProjectionValue[][] = [];
     for (const a of perSku) {
+      if (!a.qty) continue;
       const values = [
         movement,
         a.id,
@@ -326,4 +364,5 @@ export async function applyStockDelta(
   }
   if (reviewed.size)
     throw new ApiError(409, "STOCK_CONFLICT", "Tác động kho đã thay đổi. Vui lòng xem lại.");
+  return posted;
 }

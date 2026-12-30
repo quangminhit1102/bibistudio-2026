@@ -1,4 +1,6 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 export const Route = createFileRoute("/admin/erp/trash")({
-  component: lazyRouteComponent(() => import("@/features/admin/erp/Deletion"), "TrashPage"),
+  beforeLoad() {
+    throw redirect({ to: "/admin/erp/items", replace: true });
+  },
 });

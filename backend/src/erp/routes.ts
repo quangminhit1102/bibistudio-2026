@@ -1,3 +1,4 @@
+import { directDelete } from "./direct-delete";
 import { changeRecords, trashList } from "./deletion";
 import type { RowDataPacket } from "mysql2/promise";
 import { withErpWrite, requireErpTransaction } from "./transaction";
@@ -29,6 +30,17 @@ const customerEditorLimit = "64kb";
 
 export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig, company = "") {
   const r = Router();
+  r.post(
+    "/erp/records/direct",
+    authenticate(auth),
+    requireBrowserOrigin(config),
+    json({ limit: "16kb", strict: true }),
+    async (req, res) => {
+      res
+        .set("Cache-Control", "no-store")
+        .json(await directDelete(ctx, req.auth!, config.jwtSecret, req.body));
+    },
+  );
   r.post(
     "/erp/records/change",
     authenticate(auth),

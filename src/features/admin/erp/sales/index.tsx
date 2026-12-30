@@ -1,3 +1,5 @@
+import { Impact } from "./Impact";
+import { DeleteButton, DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
 import { ServerTable } from "../ServerTable";
@@ -77,6 +79,14 @@ function Orders({
     queryFn: ({ signal }) => api<Page<Order>>(path, undefined, signal),
     ...reads,
   });
+  useEffect(() => {
+    if (active && paging.offset > 0 && result.isSuccess && !result.data.rows.length) {
+      setPaging((previous) => ({
+        ...previous,
+        offset: Math.max(0, previous.offset - (previous.limit ?? 25)),
+      }));
+    }
+  }, [active, paging.offset, result.isSuccess, result.data]);
   return (
     <div className="sale-card erp-compact-list">
       {history ? (
@@ -177,6 +187,7 @@ function Orders({
             />
           )}
           <ServerTable<Order>
+            orderRevision={history ? undefined : (s) => s.revision}
             filter={paging}
             change={setPaging}
             data={result.data}
@@ -251,35 +262,6 @@ function Orders({
     </div>
   );
 }
-function Impact({ data: s }: { data: Preview }) {
-  return (
-    <div className="sale-card">
-      <h2>Ảnh hưởng sau khi lưu</h2>
-      <p>
-        {s.status === "draft"
-          ? "Phiếu nháp chưa ghi doanh thu hoặc trừ kho."
-          : s.status === "void" || !s.visible
-            ? "Không tính vào doanh thu và hàng đã bán."
-            : "Tính vào doanh thu và hàng đã bán."}
-      </p>
-      {s.changeBasis && (
-        <p className="sale-warning">
-          Chuyển từ số gốc Excel sang tổng dòng.
-          <br />
-          Doanh thu khách: {money(s.previousCustomer!)} → {money(s.customerSubtotal)}
-          <br />
-          Doanh thu sản phẩm: {money(s.previousLines!)} → {money(s.subtotal)}
-        </p>
-      )}
-      {s.stock.map((row) => (
-        <div key={row.itemId} className={row.short ? "sale-warning" : ""}>
-          <b>{row.name}</b> · SL {num(row.demand)} · Tồn kho {num(row.before)} → {num(row.after)}{" "}
-          {row.short && " · Thiếu hàng"}
-        </div>
-      ))}
-    </div>
-  );
-}
 export function Sales() {
   const { workspaceKey } = useSales();
   return <SalesWorkspace key={workspaceKey} />;
@@ -318,7 +300,7 @@ function SalesWorkspace() {
   const mode = editor?.mode;
   const [review, show] = useState<Review>(),
     [reason, note] = useState(""),
-    [negative, allow] = useState(false),
+    [acknowledged, acknowledge] = useState(false),
     [basis, accept] = useState(false);
   const [busy, wait] = useState(false),
     [error, fail] = useState<unknown>(),
@@ -364,7 +346,7 @@ function SalesWorkspace() {
     show(undefined);
     fail(undefined);
     retain(undefined);
-    allow(false);
+    acknowledge(false);
     accept(false);
     failed(false);
     notify("");
@@ -561,7 +543,7 @@ function SalesWorkspace() {
       {printFailed ? "Thử in lại" : review ? "In nháp" : "In A4"}
     </Button>
   );
-  return (
+  const workspace = (
     <section className="erp-panel sales" aria-busy={busy || pending?.busy}>
       <div className="erp-tools">
         <h1 ref={title} tabIndex={-1}>
@@ -834,6 +816,9 @@ function SalesWorkspace() {
                   Lịch sử
                 </Button>
               )}
+              {current && (
+                <DeleteButton target={{ kind: "orders", id: order.id, revision: order.revision }} />
+              )}
               {printButton}
             </div>
             {history && (
@@ -895,10 +880,10 @@ function SalesWorkspace() {
                 <label>
                   <input
                     type="checkbox"
-                    checked={negative}
-                    onChange={(e) => allow(e.target.checked)}
+                    checked={acknowledged}
+                    onChange={(e) => acknowledge(e.target.checked)}
                   />{" "}
-                  Cho phép tồn âm · Tôi đã kiểm tra số lượng thiếu và vẫn muốn tiếp tục.
+                  Vẫn bán đủ số lượng, chỉ trừ tối đa tồn hiện có.
                 </label>
               )}
               {action === "void" && (
@@ -922,7 +907,7 @@ function SalesWorkspace() {
                   variant={action === "void" ? "destructive" : "primary"}
                   disabled={
                     (action === "void" && !reason.trim()) ||
-                    (shortage && !negative) ||
+                    (shortage && !acknowledged) ||
                     (review.data.changeBasis && !basis)
                   }
                   onClick={() =>
@@ -930,9 +915,10 @@ function SalesWorkspace() {
                       ...review.command,
                       reason:
                         reason.trim() ||
-                        review.command.reason + (negative ? " · Đã xác nhận tồn âm" : ""),
-                      allowNegative: negative,
-                      negativeReview: negative ? review.data.negativeReview : undefined,
+                        review.command.reason +
+                          (acknowledged ? " · Đã xác nhận số lượng thiếu" : ""),
+                      allowNegative: acknowledged,
+                      negativeReview: acknowledged ? review.data.negativeReview : undefined,
                       ...(review.command.form ? { acceptBasis: basis } : {}),
                     })
                   }
@@ -945,5 +931,10 @@ function SalesWorkspace() {
         )}
       </fieldset>
     </section>
+  );
+  return (
+    <DeletionProvider disabled={unresolved || blocked} onRemoved={() => go()}>
+      {workspace}
+    </DeletionProvider>
   );
 }

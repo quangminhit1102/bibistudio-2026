@@ -483,6 +483,12 @@ export async function rebuildErp(
               );
               for (const row of rows) {
                 if (kind === 0) {
+                  if (parseDecimal(row.qty, stockQuantity) < 0n)
+                    throw new ApiError(
+                      409,
+                      "STOCK_CONFLICT",
+                      "Sổ kho có số dư âm. Cần đối soát trước khi kích hoạt.",
+                    );
                   const last = await lastLedgerOperation(c, row.sales_item_id, candidate);
                   await c.execute(
                     "INSERT INTO erp_stock_balances(generation_id,sales_item_id,on_hand,last_operation_id,data_revision) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE on_hand=VALUES(on_hand),last_operation_id=VALUES(last_operation_id),data_revision=VALUES(data_revision)",

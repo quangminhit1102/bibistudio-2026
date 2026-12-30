@@ -573,6 +573,36 @@ export async function publishBatch(
         a.kind.localeCompare(b.kind) ||
         a.value.businessId.localeCompare(b.value.businessId),
     );
+    // Q7 workbooks reconcile closing quantities. Preserve business dates but
+    // post receipts first if the historical order would overdraw a SKU.
+    const running = new Map<string, bigint>();
+    const ids = prior ? [...new Set(skuIds.values())] : [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const part = ids.slice(i, i + 500);
+      const [balances] = await c.execute<RowDataPacket[]>(
+        `SELECT sales_item_id,on_hand FROM erp_stock_balances WHERE generation_id=? AND sales_item_id IN (${part.map(() => "?").join(",")}) ORDER BY sales_item_id FOR UPDATE`,
+        [control.active_generation_id, ...part],
+      );
+      for (const b of balances)
+        running.set(String(b.sales_item_id), parseDecimal(b.on_hand, { precision: 38, scale: 4 }));
+    }
+    let reorder = false;
+    for (const doc of documents) {
+      if (doc.kind === "sale" && !doc.value.visible) continue;
+      for (const line of doc.value.lines) {
+        if (line.stockPolicy !== "mapped") continue;
+        const id = String(requireSku(line.salesItemId));
+        const qty = parseDecimal(line.qty, QUANTITY_PRICE);
+        const after = (running.get(id) ?? 0n) + (doc.kind === "sale" ? -qty : qty);
+        running.set(id, after);
+        if (after < 0n) reorder = true;
+      }
+    }
+    if (reorder) {
+      if ([...running.values()].some((q) => q < 0n)) throw conflict();
+      await requireErpPermission(c, "stock.override");
+      documents.sort((a, b) => a.kind.localeCompare(b.kind));
+    }
     const prepared = [];
     for (const document of documents) {
       const targetId = document.value.businessId,
