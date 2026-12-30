@@ -256,6 +256,11 @@ test("preview reconciles every ERP and Excel SKU including untouched, missing an
       "INSERT INTO sales_items(public_id,name,name_search,default_price,active) VALUES(?,?,?,1,1)",
       [randomUUID(), name, name],
     );
+  // A deleted duplicate must not make the current product ambiguous.
+  await f.pool.execute(
+    "INSERT INTO sales_items(public_id,name,name_search,default_price,active,deleted_at) VALUES(?, 'P','P',1,0,NOW(3))",
+    [randomUUID()],
+  );
   const data = await upload(["P", "X", "D", "R", "R"]);
   const rows = (name) => data.stock.filter((r) => r.name === name);
   assert.deepEqual(

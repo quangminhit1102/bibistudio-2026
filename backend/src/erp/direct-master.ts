@@ -15,10 +15,12 @@ const tooMany = "Sản phẩm có quá nhiều liên kết kho để xóa trong 
 
 async function lockMaster(c: DB, r: DirectTarget) {
   if (r.kind === "orders") throw changed();
+  // Recheck the requested lifecycle state under lock at preview and confirmation.
+  const lifecycle = r.deletedOnly ? "deleted_at IS NOT NULL" : "deleted_at IS NULL";
   const [[row]] = await c.execute<RowDataPacket[]>(
     r.kind === "customers"
-      ? "SELECT id,code,name,revision FROM customers WHERE id=? AND code_provenance='erp_native' AND deleted_at IS NULL FOR UPDATE"
-      : "SELECT CAST(id AS CHAR) id,code,name,revision FROM sales_items WHERE public_id=? AND legacy_identity IS NULL AND deleted_at IS NULL FOR UPDATE",
+      ? `SELECT id,code,name,revision FROM customers WHERE id=? AND code_provenance='erp_native' AND ${lifecycle} FOR UPDATE`
+      : `SELECT CAST(id AS CHAR) id,code,name,revision FROM sales_items WHERE public_id=? AND legacy_identity IS NULL AND ${lifecycle} FOR UPDATE`,
     [r.id],
   );
   if (!row)
@@ -108,6 +110,18 @@ export async function inspectMaster(c: DB, r: DirectTarget): Promise<DirectDetai
       [id],
     );
     detail.stock = balance?.stock ?? "0";
+    if (r.deletedOnly && !detail.block) {
+      const [[ledger]] = await c.execute<RowDataPacket[]>(
+        "SELECT COUNT(*) entries, COALESCE(SUM(delta),0)=0 balanced FROM stock_movements WHERE sales_item_id=?",
+        [id],
+      );
+      if (
+        Number(detail.stock) !== 0 ||
+        !Number(ledger.balanced) ||
+        (!balance && Number(ledger.entries))
+      )
+        detail.block = "Cần đối soát số dư và sổ kho về 0 trước khi dọn sản phẩm đã xóa.";
+    }
   }
   return detail;
 }

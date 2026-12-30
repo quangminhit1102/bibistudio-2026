@@ -1,3 +1,4 @@
+import { inventoryScope } from "../inventory/scope";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
 import { parseDecimal, SUBTOTAL, QUANTITY_PRICE } from "../decimal";
@@ -216,6 +217,7 @@ async function compareStock(c: PoolConnection, stock: Balance[], generation: str
    ) missing_balance
  FROM sales_items s
  LEFT JOIN erp_stock_balances b ON b.sales_item_id=s.id AND b.generation_id=?
+ WHERE ${inventoryScope}
  ORDER BY s.name_search,s.id`,
     [generation],
   );

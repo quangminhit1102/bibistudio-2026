@@ -261,3 +261,28 @@ test("immediate receipt checks both grants, posts one revision and void restores
   await user(receipts, { body: cmd("void", pin) });
   assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "10.0000");
 });
+
+test("stock omits deleted SKUs before counting, searching and exporting, but keeps inactive items", async (t) => {
+  const { f, admin, itemId } = await setup(t);
+  await f.pool.query("UPDATE sales_items SET active=0");
+  assert.equal((await admin(stock + "?state=inactive")).rows[0].id, itemId);
+  assert.equal((await admin(stock)).rows[0].active, false);
+  await f.pool.query("UPDATE erp_stock_balances SET on_hand=0");
+  await f.pool.query("UPDATE sales_items SET deleted_at=NOW(3)");
+  for (const code of ["DEMO-SP01", "DEMO-SP02"])
+    await f.pool.execute(
+      "INSERT INTO sales_items(public_id,code,name,name_search,default_price,active,deleted_at) VALUES(?,?,?,?,1,0,NOW(3))",
+      [randomUUID(), code, code, code],
+    );
+  for (const query of ["", "state=inactive", "state=active", "q=DEMO", "q=fixture-sku", "export=1"])
+    assert.deepEqual(await admin(stock + "?limit=25&" + query), {
+      rows: [],
+      more: false,
+      total: 0,
+    });
+  await f.pool.query("UPDATE sales_items SET deleted_at=NULL,active=1 WHERE id=1");
+  const visible = await admin(stock + "?limit=25");
+  assert.equal(visible.total, 1);
+  assert.equal(visible.rows[0].id, itemId);
+  assert.equal(visible.rows[0].onHand, "0");
+});
