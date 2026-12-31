@@ -3463,3 +3463,20 @@
 .a-factor-input .a-otp {
   margin-bottom: 6px;
 }
+
+.a-release-version {
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  margin: 10px 12px 0;
+  color: var(--a-muted);
+  font-size: 12px;
+}
+.a-release-version code {
+  font-size: 11px;
+  background: var(--a-hover);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
