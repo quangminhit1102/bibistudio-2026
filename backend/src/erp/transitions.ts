@@ -244,9 +244,47 @@ export async function applyTransition(
   next: NextDocument,
   deletionTransaction?: AuthorizedErpTransaction,
 ): Promise<TransitionResult> {
-  request = structuredClone(request);
-  next = structuredClone(next);
   actor = structuredClone(actor);
+  request = structuredClone(request);
+  const { permission, permissions, work } = prepareTransition(request, next, !!deletionTransaction);
+  // A deletion posts compensating entries and removes the record in the same transaction.
+  if (deletionTransaction) {
+    const tx = await requireErpTransaction(deletionTransaction, actor.principal.id);
+    if (
+      !tx.principal?.fullAccess ||
+      !(
+        (request.kind === "sale" && request.action === "void") ||
+        (request.kind === "adjustment" &&
+          request.action === "adjust" &&
+          request.expectedRevision === 0)
+      )
+    )
+      throw invalid();
+    for (const grant of [permission, ...permissions])
+      await requireErpPermission(deletionTransaction, grant);
+    return work(deletionTransaction);
+  }
+  return withErpWrite(ctx, actor, permission, work, { shared: true, permissions });
+}
+
+export async function applyReceiptInTransaction(
+  c: AuthorizedErpTransaction,
+  request: OperationRequest,
+  next: NextDocument,
+) {
+  if (request.kind !== "receipt" || !["receipt_create", "receipt_edit"].includes(request.action))
+    throw invalid();
+  const { permission, permissions, work } = prepareTransition(
+    structuredClone(request),
+    next,
+    false,
+  );
+  for (const grant of [permission, ...permissions]) await requireErpPermission(c, grant);
+  return work(c);
+}
+
+function prepareTransition(request: OperationRequest, next: NextDocument, deleting: boolean) {
+  next = structuredClone(next);
   if (
     !request ||
     !Object.hasOwn(configs, request.kind) ||
@@ -480,10 +518,7 @@ export async function applyTransition(
       let direction: number | undefined;
       for (const [i, input] of next.lines.entries()) {
         const master = masters.get(input.salesItemId)!;
-        if (
-          !deletionTransaction &&
-          (String(master.active) !== "1" || master.deleted_at || master.archived_at)
-        )
+        if (!deleting && (String(master.active) !== "1" || master.deleted_at || master.archived_at))
           throw missing();
         let qty: string;
         if (request.kind === "adjustment") {
@@ -633,7 +668,7 @@ export async function applyTransition(
         version,
         lines,
         date,
-        deleteSale: !!deletionTransaction && request.kind === "sale",
+        deleteSale: deleting && request.kind === "sale",
         expectedNegatives:
           request.kind === "sale" ? next.expectedNegatives : (next.expectedNegatives ?? []),
         allowNegative:
@@ -642,24 +677,7 @@ export async function applyTransition(
       replay,
     );
   };
-  // A deletion posts compensating entries and removes the record in the same transaction.
-  if (deletionTransaction) {
-    const tx = await requireErpTransaction(deletionTransaction, actor.principal.id);
-    if (
-      !tx.principal?.fullAccess ||
-      !(
-        (request.kind === "sale" && request.action === "void") ||
-        (request.kind === "adjustment" &&
-          request.action === "adjust" &&
-          request.expectedRevision === 0)
-      )
-    )
-      throw invalid();
-    for (const grant of [permission, ...permissions])
-      await requireErpPermission(deletionTransaction, grant);
-    return work(deletionTransaction);
-  }
-  return withErpWrite(ctx, actor, permission, work, { shared: true, permissions });
+  return { permission, permissions, work };
 }
 
 type Posting = {
