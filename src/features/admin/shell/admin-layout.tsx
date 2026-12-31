@@ -271,6 +271,8 @@ export function AdminLayout() {
     !ownPreferences &&
     !canAccessAdminPath(runtime.session, pathname, role.data, ready || paused, cutover);
   if (pathname.replace(/\/$/, "") === "/admin/homepage/preview") return <Outlet />;
+  const release = import.meta.env.VITE_BIBI_RELEASE_ID;
+  const version = import.meta.env.VITE_BIBI_SOURCE_SHA?.slice(0, 8) || "local";
   const nav = (
     <>
       <Link to={home as "/admin"} className="a-wordmark">
@@ -309,6 +311,11 @@ export function AdminLayout() {
       <div className="a-sidebar-footer">
         {account.data && <AccountMenu user={account.data} compact={compact} />}
       </div>
+      {!compact && (
+        <div className="a-release-version" title={release || version}>
+          Phiên bản <code>{version}</code>
+        </div>
+      )}
     </>
   );
   return (
