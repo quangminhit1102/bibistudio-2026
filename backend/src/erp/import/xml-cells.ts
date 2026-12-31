@@ -173,7 +173,7 @@ export function readWorksheet(
         maxColumn = Math.max(maxColumn, position.column);
         if (position.row !== row) throw invalidFile();
         seen.add(attrs.r);
-        if (seen.size > (template ? 5000 : IMPORT_LIMITS.cells)) throw fileLimit();
+        if (seen.size > (template ? 16008 : IMPORT_LIMITS.cells)) throw fileLimit();
         const type = attrs.t ?? "n";
         if (!["n", "s", "str", "inlineStr", "b", "e", "d"].includes(type)) throw invalidFile();
         cell = { sheet, address: attrs.r, type, value: null, formula: null, rawPartHash: hash };
