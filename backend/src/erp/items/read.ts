@@ -51,7 +51,7 @@ export async function listItems(c: PoolConnection, raw: unknown) {
   if (q) {
     const normalized = normalizeSearchName(q);
     where.push(
-      "(CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '='" +
+      "(LOWER(CONCAT_WS(' ',code,name,barcode)) LIKE LOWER(?) ESCAPE '='" +
         (normalized ? " OR name_search LIKE ? ESCAPE '='" : "") +
         ")",
     );
