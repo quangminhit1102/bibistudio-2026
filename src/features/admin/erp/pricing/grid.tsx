@@ -125,7 +125,7 @@ export function Grid({
         changes.push({ ...cell, price });
       }
     }
-    if (!draft.batch(changes)) {
+    if (changes.length > 50 || !draft.batch(changes)) {
       fail("Không thể thêm cả khối. Tối đa 50 ô thay đổi.");
       return false;
     }

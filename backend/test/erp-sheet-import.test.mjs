@@ -49,7 +49,7 @@ test("reject macros and never import cached formula values", async () => {
   assert.equal(uncached.errors[0].row, 2);
 });
 test("bound rows and expanded archive, reject decoded control characters", async () => {
-  await assert.rejects(parseSheet("items", file("items", ...Array(201).fill(sku))), {
+  await assert.rejects(parseSheet("items", file("items", ...Array(501).fill(sku))), {
     status: 413,
   });
   const parts = unzipSync(file("items", sku));
@@ -333,4 +333,24 @@ test("hard deleting active template items releases both identifiers without a cl
     old.map((i) => i.barcode),
   );
   assert.ok(next.every((i) => old.every((o) => o.id !== i.id)));
+});
+
+test("Excel limits count data rows independently of the header", async () => {
+  for (const [kind, row, max] of [
+    ["customers", customer, 500],
+    ["items", sku, 500],
+    ["sales", sale, 2000],
+  ]) {
+    const rows = Array.from({ length: max }, (_, i) =>
+      kind === "sales"
+        ? ["P" + Math.floor(i / 10), ...row.slice(1)]
+        : kind === "items"
+          ? ["S" + i, ...row.slice(1, 4), "00" + i]
+          : ["C" + i, ...row.slice(1)],
+    );
+    const parsed = await parseSheet(kind, file(kind, ...rows));
+    assert.equal(parsed.rows.length, max);
+    assert.equal(parsed.errors.length, 0);
+    await assert.rejects(parseSheet(kind, file(kind, ...rows, row)), { status: 413 });
+  }
 });

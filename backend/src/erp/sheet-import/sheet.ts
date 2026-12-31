@@ -115,7 +115,7 @@ export async function parseSheet(kind: Kind, bytes: Uint8Array) {
     const index = column - 1;
     let value = (cell.displayValue ?? cell.value ?? "").trim();
     if (!value && cell.formula === null) continue;
-    if (row > 201) throw fileLimit();
+    if (row > (kind === "sales" ? 2001 : 501)) throw fileLimit();
     if (column > headers.length) throw invalidFile();
     const record = grid.get(row) ?? { row, values: Array(headers.length).fill("") };
     grid.set(row, record);
