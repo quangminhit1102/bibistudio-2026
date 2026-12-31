@@ -87,7 +87,7 @@ export function usePriceDraft(enabled: boolean) {
       const next = changes.filter(
         (d) => money(d.price) !== money(d.customer ? (d.cell?.price ?? "0") : d.item.defaultPrice),
       );
-      if (next.length > 50) return false;
+      if (next.length > 1000) return false;
       if (next.length) {
         notify(0);
         void save({ rows: next, key: crypto.randomUUID(), reason: "Cập nhật bảng giá" });
