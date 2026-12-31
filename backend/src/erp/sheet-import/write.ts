@@ -22,7 +22,7 @@ type Draft = { id: BusinessId; group: string; cmd: Command };
 
 // Excel identifiers remain usable in subsequent files. A hard delete moves
 // snapshots to a history parent with a different GUID, releasing the alias.
-async function sheetAliases(c: PoolConnection, customer: boolean, codes: string[]) {
+export async function sheetAliases(c: PoolConnection, customer: boolean, codes: string[]) {
   const field = customer ? "customer_id" : "sales_item_id";
   const id = customer ? "m.id" : "m.public_id";
   const alias = "JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.sheetCode'))";
@@ -113,7 +113,7 @@ async function checkSales(
     [...keys.map(groupId), ...keys, ...keys],
   );
   async function resolveCodes(customer: boolean, index: number) {
-    const codes = rows.map((r) => r.values[index]);
+    const codes = [...new Set(rows.map((r) => r.values[index]))];
     const aliases = await sheetAliases(c, customer, codes);
     const map = new Map<string, string>();
     for (const a of aliases) map.set(a.aliasCode, a.code);
@@ -121,28 +121,29 @@ async function checkSales(
   }
   const customerCode = await resolveCodes(true, 2);
   const productCode = await resolveCodes(false, 4);
+  const customerCodes = [...new Set(rows.map((r) => customerCode(r.values[2])))];
+  const productCodes = [...new Set(rows.map((r) => productCode(r.values[4])))];
   const [customers] = await c.execute<RowDataPacket[]>(
-    `SELECT id,code,address,revision,vat_enabled FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND code IN (${marks(rows)})`,
-    rows.map((r) => customerCode(r.values[2])),
+    `SELECT id,code,address,revision,vat_enabled FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND code IN (${marks(customerCodes)})`,
+    customerCodes,
   );
   const [items] = await c.execute<RowDataPacket[]>(
-    `SELECT * FROM sales_items WHERE active=1 AND archived_at IS NULL AND deleted_at IS NULL AND code IN (${marks(rows)})`,
-    rows.map((r) => productCode(r.values[4])),
+    `SELECT * FROM sales_items WHERE active=1 AND archived_at IS NULL AND deleted_at IS NULL AND code IN (${marks(productCodes)})`,
+    productCodes,
   );
   const catalog = new Map(items.map((i) => [i.code, i]));
   const drafts: Draft[] = [],
     errors = [];
+  const byCode = new Map(customers.map((r) => [r.code, r]));
+  const priorGroups = new Set(existing.flatMap((r) => [r.sheetGroup, r.code, r.public_id]));
+  const cache = new Map<string, Awaited<ReturnType<typeof quotes>>[number]>();
   for (const [group, entries] of groups) {
     const first = entries[0];
     const [, day, code, vat, , , , notes] = first.values;
     const id = randomUUID() as BusinessId;
-    const customer = customers.find((r) => r.code === customerCode(code));
+    const customer = byCode.get(customerCode(code));
     const prior = errors.length;
-    if (
-      existing.some(
-        (r) => r.public_id === groupId(group) || r.code === group || r.sheetGroup === group,
-      )
-    )
+    if (priorGroups.has(group) || priorGroups.has(groupId(group)))
       errors.push(issue("sales", first, 0, "Mã nhóm đã dùng. Không nhập lại phiếu."));
     if (!customer) errors.push(issue("sales", first, 2, "Kiểm tra mã khách ERP đang hoạt động."));
     else if (
@@ -155,7 +156,16 @@ async function checkSales(
         errors.push(issue("sales", entry, 4, "Kiểm tra mã SKU đang hoạt động."));
     if (!customer || prior !== errors.length) continue;
     const products = entries.map((r) => catalog.get(productCode(r.values[4]))!);
-    const prices = await quotes(c, customer, products);
+    // A check is scoped to one preview or one commit. Never reuse quotes across requests.
+    const keyFor = (item: RowDataPacket) => customer.id + ":" + item.public_id;
+    const missing = [
+      ...new Map(products.filter((p) => !cache.has(keyFor(p))).map((p) => [keyFor(p), p])).values(),
+    ];
+    if (missing.length) {
+      const fresh = await quotes(c, customer, missing);
+      missing.forEach((p, i) => cache.set(keyFor(p), fresh[i]));
+    }
+    const prices = products.map((p) => cache.get(keyFor(p))!);
     const lines = entries.map((r, i) => {
       const qty = r.values[5],
         price = r.values[6],
