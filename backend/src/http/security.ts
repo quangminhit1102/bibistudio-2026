@@ -48,7 +48,7 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
     // Large envelopes are bounded and parsed only after authentication/preflight.
     if (
       (req.method === "POST" &&
-        /^\/api\/erp\/sheet-import\/(?:customers|items|sales)\/(?:preview|commit)\/?$/i.test(
+        /^\/api\/erp\/sheet-import\/(?:(?:customers|items|sales)\/(?:preview|commit)|prices\/preview)\/?$/i.test(
           req.path,
         )) ||
       (req.method === "PUT" &&

@@ -388,7 +388,20 @@ test("price preview resolves ERP and original sheet codes, collects row issues a
   );
   assert.match(bad.errors[0].message, /dòng 2/);
   assert.equal(Number(await f.scalar("SELECT COUNT(*) FROM customer_prices")), 0);
-  await admin(url, { body: body(...Array(1001).fill(["S", "", "1"])), status: 413 });
+  // Use a real workbook large enough to exercise the global 16 KiB parser boundary.
+  const large = body(...Array.from({ length: 734 }, (_, i) => ["SKU-" + i, "", String(10000 + i)]));
+  assert.ok(Buffer.byteLength(JSON.stringify(large)) > 16 * 1024);
+  await anonymous(url, { body: large, status: 401 });
+  await user(url, { body: large, status: 403 });
+  await admin(url, { body: large, origin: "https://invalid.example", status: 403 });
+  const preview = await admin(url, { body: large });
+  assert.equal(preview.count, 734);
+  assert.equal(preview.errors.length, 734);
+  assert.equal(preview.errors.at(-1).row, 735);
+  await admin(path("prices", "commit"), { body: large, status: 413 });
+  const over = await admin(url, { body: body(...Array(1001).fill(["S", "", "1"])), status: 413 });
+  assert.equal(over.error.code, "IMPORT_FILE_LIMIT");
+  await admin(url, { body: { file: "A".repeat(1400 * 1024) }, status: 413 });
   const parts = unzipSync(Buffer.from(body([item.code, "", 10]).file, "base64"));
   const key = "xl/worksheets/sheet1.xml";
   parts[key] = strToU8(strFromU8(parts[key]).replace("<v>10", "<f>5+5</f><v>10"));
