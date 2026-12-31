@@ -1,3 +1,4 @@
+import { excelRoutes } from "./excel-jobs/routes";
 import { directDelete } from "./direct-delete";
 import { changeRecords, trashList } from "./deletion";
 import type { RowDataPacket } from "mysql2/promise";
@@ -94,6 +95,7 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
       },
     );
   }
+  r.use("/erp/excel-jobs", excelRoutes(ctx, auth, config, company));
   r.use("/erp/sheet-import", sheetRoutes(ctx, auth, config, company));
   r.use("/erp", reportRoutes(ctx, auth, config));
   r.use("/erp", inventoryRoutes(ctx, auth, config));

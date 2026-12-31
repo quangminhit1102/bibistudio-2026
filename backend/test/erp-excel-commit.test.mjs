@@ -1,0 +1,131 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { createErpFixture } from "./helpers/erp.mjs";
+import { xlsx } from "../dist/erp/reports/excel.js";
+import { templates } from "../dist/erp/sheet-import/sheet.js";
+import { migrateExcel } from "../dist/erp/excel-jobs/schema.js";
+const base = "/api/erp/excel-jobs";
+const sha = (b) => createHash("sha256").update(b).digest("hex");
+async function fixture(t) {
+  process.env.ERP_EXCEL_LIMITS = JSON.stringify({
+    customers: 5000,
+    items: 5000,
+    prices: 5000,
+    sales: 5000,
+    stock: 5000,
+  });
+  const f = await createErpFixture(t);
+  const c = await f.pool.getConnection();
+  try {
+    await migrateExcel(c);
+  } finally {
+    c.release();
+  }
+  const { admin, user } = await f.http();
+  async function preview(kind, rows, target = null) {
+    const { sheet, headers } =
+      templates[kind] ??
+      (kind === "prices"
+        ? { sheet: "Bảng giá", headers: ["Mã SKU", "Mã khách", "Giá"] }
+        : { sheet: "Nhập kho", headers: ["Mã SKU", "Số lượng"] });
+    const bytes = xlsx({ [sheet]: [headers, ...rows] });
+    const body = { key: randomUUID(), size: bytes.length, sha256: sha(bytes), kind, target };
+    let job = await admin(base, { body });
+    const url = base + "/" + job.id;
+    await user(url, { status: 404 });
+    for (const i of job.missingParts) {
+      const rawBody = bytes.subarray(i * 524288, (i + 1) * 524288);
+      await admin(url + "/parts/" + i + "?sha256=" + sha(rawBody), {
+        method: "PUT",
+        contentType: "application/octet-stream",
+        rawBody,
+      });
+    }
+    do {
+      job = await admin(url + "/validate", { body: {} });
+    } while (job.state === "validating");
+    const confirm = { key: randomUUID(), previewVersion: job.previewVersion };
+    return {
+      url,
+      job,
+      commit: (status = 200) => admin(url + "/commit", { status, body: confirm }),
+    };
+  }
+  return { admin, preview, f };
+}
+test("one receipt across two tabs, stable replay, revoked preview and late failure rollback", async (t) => {
+  const { admin, preview, f } = await fixture(t);
+  const first = await preview("customers", [["K1", "Lan", "Cá nhân", "Có"]]);
+  assert.equal(first.job.state, "ready");
+  const stale = await preview("customers", [["K2", "Hoa", "Cá nhân", "Có"]]);
+  const [a, b] = await Promise.all([first.commit(), first.commit()]);
+  assert.deepEqual(a, b);
+  assert.equal(a.count, 1);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM excel_receipts"), "1");
+  await stale.commit(409);
+  const before = await f.scalar("SELECT COUNT(*) FROM customers");
+  const later = await preview("customers", [
+    ["K3", "C", "Cá nhân", "Có"],
+    ["K4", "D", "Cá nhân", "Có"],
+  ]);
+  await f.pool.query(
+    "CREATE TRIGGER excel_test_fail BEFORE INSERT ON excel_receipts FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test failure'",
+  );
+  await later.commit(503);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers"), before);
+  assert.equal((await admin(later.url)).state, "ready");
+  await f.pool.query("DROP TRIGGER excel_test_fail");
+  assert.equal((await later.commit()).count, 2);
+});
+test("cross-batch duplicate blocks the whole upload and preserves Excel coordinates", async (t) => {
+  const { admin, preview, f } = await fixture(t);
+  const before = await f.scalar("SELECT COUNT(*) FROM sales_items");
+  const rows = Array.from({ length: 501 }, (_, i) => ["SP" + i, "Sổ", "Cuốn", "1000", "00" + i]);
+  rows[500][0] = rows[0][0];
+  const { job, url } = await preview("items", rows);
+  assert.equal(job.state, "invalid");
+  assert.equal(job.previewVersion, null);
+  const result = await admin(url + "/errors");
+  assert.deepEqual([...new Set(result.rows.map((r) => r.row))], [2, 502]);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), before);
+  assert.ok((await admin(url + "/errors.xlsx", { binary: true })).length > 100);
+});
+test("imports a full catalogue, customer price, draft sale and posted receipt without duplicate effects", async (t) => {
+  const { f, preview, admin } = await fixture(t);
+  async function save(kind, rows, target) {
+    const { job, commit, url } = await preview(kind, rows, target);
+    if (job.state !== "ready")
+      assert.fail(JSON.stringify((await admin(url + "/errors")).rows.slice(0, 2)));
+    const result = await commit();
+    assert.deepEqual(await commit(), result);
+    return result;
+  }
+  await save("customers", [["K1", "Lan", "Cá nhân", "Có"]]);
+  await save("items", [
+    ["S1", "Sổ", "Cuốn", "12345", "0001"],
+    ["S2", "Thiệp", "Tờ", "6789", "0002"],
+  ]);
+  await save("prices", [
+    ["S1", "K1", "11000"],
+    ["S2", "K1", "X"],
+  ]);
+  const blocked = await preview("sales", [["A", "2026-12-31", "K1", "Có", "S2", "1", "6789", ""]]);
+  assert.equal(blocked.job.state, "invalid");
+  const sale = await save("sales", [["B", "2026-12-31", "K1", "Có", "S1", "2", "11000", ""]]);
+  assert.equal(sale.ids.length, 1);
+  const code = await f.scalar("SELECT code FROM sales_items WHERE barcode='0001'");
+  const sum = () => f.scalar("SELECT COALESCE(SUM(on_hand),0) FROM erp_stock_balances");
+  assert.equal(Number(await sum()), 0);
+  const stock = await save("stock", [[code, "7"]], {
+    action: "create",
+    day: "2026-12-31",
+    formId: randomUUID(),
+    notes: "",
+    reason: "Nhập kho",
+    lines: [],
+  });
+  assert.equal(stock.ids.length, 1);
+  assert.equal(Number(await sum()), 7);
+  assert.equal(Number(await f.scalar("SELECT COUNT(*) FROM excel_receipts")), 5);
+});
