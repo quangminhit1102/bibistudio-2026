@@ -76,9 +76,9 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
     defaultPrice: "default_price",
     barcode: "barcode",
   }[sort];
-  const customerFilter = `WHERE ${erpCustomerScope("customers", false)} AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ${stateSql("active=1")} ${kind ? "AND kind=?" : ""}`;
+  const customerFilter = `WHERE ${erpCustomerScope("customers", false)} AND LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ${stateSql("active=1")} ${kind ? "AND kind=?" : ""}`;
   const customerArgs = [pattern(customer), ...(kind ? [kind] : [])];
-  let itemFilter = `WHERE (legacy_identity IS NULL OR legacy_identity NOT LIKE 'history:%') AND (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")}`;
+  let itemFilter = `WHERE (legacy_identity IS NULL OR legacy_identity NOT LIKE 'history:%') AND (LOWER(CONCAT_WS(' ',code,name,barcode)) LIKE LOWER(?) ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")}`;
   const itemArgs = [pattern(q), pattern(normalizeSearchName(q))];
   const customerLimit = 10;
   const customers = await rows(
@@ -172,7 +172,7 @@ export async function priceHistory(c: PoolConnection, raw: unknown) {
   const sql = customerId ? custom : itemId ? defaults : custom + " UNION ALL " + defaults;
   const [rows] = await c.execute<RowDataPacket[]>(
     `SELECT name,barcode,skuCode,code,customerName,beforePrice,afterPrice,reason,created,actor,CAST(batch AS CHAR) batch
- FROM (${sql}) changes WHERE CONCAT_WS(' ',name,barcode,skuCode,code,customerName,reason) LIKE ? ESCAPE '=' AND COALESCE(actor,'') LIKE ? ESCAPE '='
+ FROM (${sql}) changes WHERE LOWER(CONCAT_WS(' ',name,barcode,skuCode,code,customerName,reason)) LIKE LOWER(?) ESCAPE '=' AND LOWER(COALESCE(actor,'')) LIKE LOWER(?) ESCAPE '='
  ${day ? "AND DATE(created + INTERVAL 7 HOUR)=?" : ""}
  ORDER BY created DESC,seq DESC,skuId,clientId LIMIT 51 OFFSET ${start}`,
     [
