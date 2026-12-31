@@ -1,3 +1,4 @@
+import { BatchStatus } from "./BatchStatus";
 import { Impact } from "./Impact";
 import { DeleteButton, DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
@@ -82,7 +83,9 @@ function Orders({
   history?: string;
   select: (s: Order) => void;
 }) {
-  const { key, api } = useSales();
+  const { key, api, can } = useSales();
+  const [message, report] = useState("");
+  const batch = !history && active && run && ["confirm", "void", "unhide"].some(can);
   const [q, search] = useState(""),
     [status, filter] = useState("all"),
     [paging, setPaging] = useState<Paging>({ offset: 0 }),
@@ -215,7 +218,13 @@ function Orders({
               }}
             />
           )}
+          {message && <p role="status">{message}</p>}
           <ServerTable<Order>
+            selectionActions={
+              batch
+                ? (rows, clear) => <BatchStatus rows={rows} clear={clear} report={report} />
+                : undefined
+            }
             orderRevision={history ? undefined : (s) => s.revision}
             filter={paging}
             change={setPaging}
@@ -840,7 +849,7 @@ function SalesWorkspace() {
       <fieldset disabled={blocked} hidden={!!pending?.busy}>
         <div hidden={!!pin || !!mode}>
           <Orders
-            run={unresolved ? undefined : quickAction}
+            run={unresolved || blocked ? undefined : quickAction}
             active={!pin && !mode}
             select={(s) => go({ id: s.id })}
           />

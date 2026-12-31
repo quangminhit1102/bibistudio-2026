@@ -98,3 +98,18 @@ export const filters = search
   })
   .refine((x) => !x.from || !x.to || x.from <= x.to);
 export const versionQuery = z.strictObject({ revision: z.coerce.number().int().positive() });
+
+export const statusBatch = z
+  .strictObject({
+    action: z.enum(["confirm", "void", "unhide"]),
+    reason: z.string().trim().min(1).max(500),
+    rows: z
+      .array(z.strictObject({ id, revision, key: retryKey, negativeReview: common.negativeReview }))
+      .min(1)
+      .max(25),
+  })
+  .refine(
+    ({ rows }) =>
+      new Set(rows.map((r) => r.id)).size === rows.length &&
+      new Set(rows.map((r) => r.key)).size === rows.length,
+  );

@@ -455,3 +455,73 @@ test("quick sale requires both grants, posts once, and leaves no draft on shorta
   await write(cmd("void", pin));
   assert.equal(await f.scalar("SELECT on_hand FROM erp_stock_balances"), "10.0000");
 });
+
+test("batch sale status checks cumulative shortage, rolls back stale rows, replays once and reverses issued stock", async (t) => {
+  const { admin, user, write, form, line, f } = await setup(t);
+  const create = () => write(cmd("create", { form: { ...form, lines: [{ ...line, qty: "6" }] } }));
+  const a = await create(),
+    b = await create();
+  const rows = [a, b].map(({ id, revision }) => ({ id, revision, key: randomUUID() }));
+  const batch = { action: "confirm", reason: "Xác nhận bán", rows };
+  const stock = () => f.scalar("SELECT on_hand FROM erp_stock_balances");
+  const get = ({ id }) => admin(path + "/" + id);
+  const checkSales = async (count) => {
+    assert.equal(
+      Number(await f.scalar("SELECT COALESCE(SUM(order_count),0) FROM erp_customer_month")),
+      count,
+    );
+    assert.equal(
+      Number(await f.scalar("SELECT COALESCE(SUM(customer_subtotal),0) FROM erp_customer_month")),
+      114 * count,
+    );
+  };
+  await checkSales(0);
+  await post(user, "/batch", batch, 403);
+  await post(
+    admin,
+    "/batch",
+    {
+      ...batch,
+      rows: Array.from({ length: 26 }, () => ({
+        id: randomUUID(),
+        revision: 1,
+        key: randomUUID(),
+      })),
+    },
+    400,
+  );
+  await post(admin, "/batch", { ...batch, rows: [rows[0], rows[0]] }, 400);
+  await post(admin, "/batch", { ...batch, action: "hide" }, 400);
+  const review = await post(admin, "/batch/preview", batch);
+  assert.deepEqual(review.rows[0].stock, []);
+  assert.equal(review.rows[1].stock[0].shortage, "2");
+  assert.equal(await stock(), "10.0000");
+  await post(admin, "/batch", batch, 409);
+  assert.equal((await get(a)).status, "draft");
+  assert.equal(await stock(), "10.0000");
+  rows[1].negativeReview = review.rows[1].negativeReview;
+  assert.equal((await post(admin, "/batch", batch)).count, 2);
+  assert.equal((await post(admin, "/batch", batch)).count, 2);
+  assert.equal(await stock(), "0.0000");
+  await checkSales(2);
+  assert.equal((await get(b)).revision, 2);
+  const cancel = {
+    action: "void",
+    reason: "Khách hủy",
+    rows: [a, b].map(({ id }) => ({ id, revision: 2, key: randomUUID() })),
+  };
+  await post(admin, "/batch", { ...cancel, reason: "  " }, 400);
+  await post(
+    admin,
+    "/batch",
+    { ...cancel, rows: [cancel.rows[0], { ...cancel.rows[1], revision: 1 }] },
+    409,
+  );
+  assert.equal((await get(a)).status, "confirmed");
+  assert.equal(await stock(), "0.0000");
+  await checkSales(2);
+  await post(admin, "/batch", cancel);
+  await checkSales(0);
+  assert.equal(await stock(), "10.0000");
+  for (const row of [a, b]) assert.equal((await get(row)).status, "void");
+});

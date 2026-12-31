@@ -7,8 +7,11 @@ import { requireBrowserOrigin } from "../../http/security";
 import { validate } from "../../http/validation";
 import type { EngineContext } from "../contracts";
 import { readScope, withErpRead } from "../read/context";
-import { reconcileSale } from "../transitions";
-import { command, id, recoveryRequest, quoteRequest, versionQuery } from "./contracts";
+import { withErpWrite } from "../transaction";
+import { filterDigest } from "../read/context";
+import type { BusinessId } from "../contracts";
+import { reconcileSale, applySaleInTransaction } from "../transitions";
+import { statusBatch, command, id, recoveryRequest, quoteRequest, versionQuery } from "./contracts";
 import { customers, items, quotes, sign, marks } from "./quotes";
 import { list, detail } from "./read";
 import { prepare, save } from "./prepare";
@@ -85,6 +88,69 @@ export function salesRoutes(
       }),
     );
   });
+  for (const preview of [true, false]) {
+    r.post(preview ? "/batch/preview" : "/batch", ...body, async (req, res) => {
+      const batch = validate(statusBatch, req.body);
+      const settings = { secret: config.jwtSecret, actor: req.auth!.principal.id, company };
+      const commands = batch.rows.map((row) =>
+        validate(command, {
+          ...row,
+          action: batch.action,
+          reason: batch.reason,
+          allowNegative: !!row.negativeReview,
+        }),
+      );
+      if (preview) {
+        res.json(
+          await withErpRead(ctx, req.auth!, config.jwtSecret, async (c) => {
+            // Later orders must see the remaining stock after earlier orders in this selection.
+            const projected = new Map<string, bigint>();
+            const rows = [];
+            for (const cmd of commands) {
+              const { preview: data } = await prepare(c, cmd, settings, false, projected);
+              rows.push({
+                negativeReview: data.negativeReview,
+                stock: data.stock
+                  .filter((s) => s.requiresOverride)
+                  .map(({ name, shortage }) => ({ name, shortage })),
+              });
+            }
+            return { rows };
+          }),
+        );
+        return;
+      }
+      // Bind every replay key to the entire ordered batch. One failed transition rolls back all.
+      const payloadHash = filterDigest(["sale-status/v1", batch]);
+      res.json(
+        await withErpWrite(
+          ctx,
+          req.auth!,
+          "sales." + batch.action,
+          async (c) => {
+            for (const [index, cmd] of commands.entries()) {
+              const row = batch.rows[index];
+              await applySaleInTransaction(
+                c,
+                {
+                  kind: "sale",
+                  action: batch.action,
+                  key: row.key,
+                  documentId: row.id as BusinessId,
+                  expectedRevision: row.revision,
+                  payloadHash,
+                  reason: batch.reason,
+                },
+                (tx) => prepare(tx, cmd, settings, true),
+              );
+            }
+            return { count: commands.length };
+          },
+          { shared: true, permissions: ["sales.view"] },
+        ),
+      );
+    });
+  }
   for (const preview of [false, true])
     r.post(preview ? "/preview" : "/", ...body, async (req, res) => {
       const cmd = validate(command, req.body);

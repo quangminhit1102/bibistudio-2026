@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DeleteTable } from "./Deletion";
 
@@ -8,10 +9,12 @@ export function ServerTable<T extends { id: string }>({
   change,
   columns,
   orderRevision,
+  selectionActions,
 }: {
   data: { rows: T[]; total?: number; more: boolean };
   filter: Paging;
   change: (next: Paging) => void;
+  selectionActions?: (rows: T[], clear: () => void) => ReactNode;
   orderRevision?: (row: T) => number;
   columns: ColumnDef<T, unknown>[];
 }) {
@@ -21,6 +24,7 @@ export function ServerTable<T extends { id: string }>({
     <DeleteTable<T>
       kind={orderRevision ? "orders" : undefined}
       revision={orderRevision}
+      selectionActions={selectionActions}
       hideSearch
       columns={columns}
       pageSizes={[10, 20, 25, 50, 100]}

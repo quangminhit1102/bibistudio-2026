@@ -74,6 +74,7 @@ async function impact(
   after: RecordData,
   lines: RecordData[],
   write: boolean,
+  projected?: Map<string, bigint>,
 ) {
   if (!products.length) return [];
   const [balances] = await c.execute<RowDataPacket[]>(
@@ -85,15 +86,15 @@ async function impact(
   return products.map((p) => {
     const sum = (rows: RecordData[]) =>
       rows.reduce((s, l) => (l.sales_item_id === p.id ? s + units(l.qty) : s), 0n);
-    const current = parseDecimal(
-      balances.find((b) => b.sales_item_id === p.id)?.on_hand ?? "0",
-      stockSpec,
-    );
+    const current =
+      projected?.get(p.id) ??
+      parseDecimal(balances.find((b) => b.sales_item_id === p.id)?.on_hand ?? "0", stockSpec);
     const demand = sum(lines);
     const previous = effective(before) ? sum(oldLines) : 0n;
     const next = effective(after) ? demand : 0n;
     const { delta, shortage } = saleDelta(current, previous, next, issued.get(String(p.id)) ?? 0n);
     const remaining = current + delta;
+    projected?.set(p.id, remaining);
     const missing = Number(after.status) === 0 && demand > current ? demand - current : shortage;
     return {
       itemId: p.public_id,
@@ -114,6 +115,7 @@ export async function prepare(
   command: Command,
   settings: Settings,
   write: boolean,
+  projected?: Map<string, bigint>,
 ) {
   const { action } = command;
   const grant = async (code: string) => {
@@ -433,7 +435,7 @@ export async function prepare(
     );
   const before = clone ? undefined : old,
     oldLines = clone ? [] : previous;
-  const stock = await impact(c, products, before, oldLines, version, lines, write);
+  const stock = await impact(c, products, before, oldLines, version, lines, write, projected);
   const deficits = stock.filter((s) => s.requiresOverride);
   const expectedNegatives = deficits
     .map(({ itemId, before, after, shortage }) => ({ itemId, before, after, shortage }))

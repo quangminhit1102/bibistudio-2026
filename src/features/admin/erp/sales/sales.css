@@ -58,7 +58,8 @@
   outline-offset: 2px;
 }
 .sales [role="alert"],
-.sales .sale-warning {
+.sales .sale-warning,
+.erp-panel:has(> .sale-batch-list) .sale-warning {
   font-weight: 500;
   border-radius: 10px;
   background: color-mix(in srgb, var(--a-amber) 9%, var(--a-surface));
@@ -404,5 +405,44 @@
   }
   .sale-date {
     font-size: 11px;
+  }
+}
+.sale-batch-list {
+  max-height: 32svh;
+  overflow: auto;
+  border: 1px solid var(--a-border);
+  border-radius: 10px;
+}
+.sale-batch-list > div {
+  padding: 10px 14px;
+}
+.sale-batch-list > div + div {
+  border-top: 1px solid var(--a-border);
+}
+.erp-panel label:has(+ .sale-batch-list) select,
+.sale-batch-list ~ label input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+@media (max-width: 767px) {
+  .sales .erp-compact-list .a-table thead th.a-select-cell {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    gap: 10px;
+  }
+  .sales .erp-compact-list .a-table thead th.a-select-cell::after {
+    content: "Chọn trang hiện tại";
+  }
+  .sales .erp-compact-list .a-table .a-select-cell input {
+    width: 20px;
+    height: 20px;
+  }
+  .sales .erp-compact-list .a-table tbody td.a-select-cell {
+    width: 100%;
+  }
+  .sales .erp-compact-list .a-table tbody td.a-select-cell::before {
+    content: "Chọn phiếu";
   }
 }
