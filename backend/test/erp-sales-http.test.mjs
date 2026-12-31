@@ -585,3 +585,37 @@ test("unvoid restores the same order, reporting period, sales totals and stock e
   await check(1);
   assert.equal((await admin(path + "/" + another.id)).status, "draft");
 });
+
+test("ERP search ignores mixed case in lists, options, stock, prices and saved snapshots", async (t) => {
+  const { f, admin, form, write } = await setup(t);
+  await f.pool.query("UPDATE customers SET name='Ánh Dương'");
+  await f.pool.query("UPDATE sales_items SET barcode='AbC00123'");
+  const draft = await write(cmd("create", { form }));
+  const cases = [
+    ["customers", "customers", "Ánh Dương"],
+    ["sales-orders/customers", "rows", "Ánh Dương"],
+    ["sales-orders/customer-options", "rows", "Ánh Dương"],
+    ["sales-orders", "rows", "Ánh Dương"],
+    ["prices", "customers", "Ánh Dương", "customer"],
+    ["items", "items", "AbC00123"],
+    ["stock", "rows", "AbC00123"],
+    ["sales-orders/items", "rows", "AbC00123"],
+    ["prices", "items", "AbC00123"],
+  ];
+  for (const [route, field, term, key = "q"] of cases) {
+    const read = async (q) =>
+      (await admin("/api/erp/" + route + "?" + key + "=" + encodeURIComponent(q)))[field].map(
+        (r) => r.id,
+      );
+    const expected = await read(term);
+    assert.equal(expected.length, 1, route);
+    if (route === "sales-orders") assert.equal(expected[0], draft.id);
+    for (const q of [
+      term.toLowerCase(),
+      term.toUpperCase(),
+      term.toUpperCase().slice(0, 2) + term.slice(2).toLowerCase(),
+    ])
+      assert.deepEqual(await read(q), expected, route + " " + q);
+    assert.deepEqual(await read("ZZ%_"), [], route);
+  }
+});
