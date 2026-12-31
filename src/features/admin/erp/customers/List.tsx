@@ -26,6 +26,7 @@ import {
   removeListRow,
   customerKeys,
   states,
+  customerVat,
   useCustomerApi,
   useCustomerActions,
   type Filter,
@@ -325,7 +326,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
                   "Điện thoại": (r) => r.phone,
                   "Địa chỉ": (r) => r.address,
                   Email: (r) => r.email,
-                  VAT: (r) => (r.vat ? (r.vatRate ?? 8) + "%" : "Không"),
+                  VAT: (r) => customerVat(r),
                   "Trạng thái": (r) =>
                     ({ active: "Hoạt động", inactive: "Ngừng", deleted: "Đã xóa" })[r.state],
                 }}
@@ -452,7 +453,7 @@ const customerColumns: ColumnDef<Summary, unknown>[] = [
     cell: ({ row }) => (
       <>
         <span className="erp-mobile-label">VAT: </span>
-        {row.original.vat ? (row.original.vatRate ?? 8) + "%" : "Không"}
+        {customerVat(row.original)}
       </>
     ),
   },

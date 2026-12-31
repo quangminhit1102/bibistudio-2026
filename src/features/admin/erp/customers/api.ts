@@ -43,6 +43,10 @@ export type Position = {
   windowY: number;
 };
 
+export function customerVat(c: { vat: number | boolean; vatRate?: number }) {
+  return Number(c.vat) === 1 ? `Có (${c.vatRate ?? 10}%)` : "Không";
+}
+
 export const states = {
   active: ["Đang hoạt động", "success"],
   inactive: ["Đã ngừng", "warning"],

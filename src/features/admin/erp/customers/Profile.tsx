@@ -1,3 +1,4 @@
+import { SaleBadge } from "../sales/SaleBadge";
 import { ArrowLeft } from "lucide-react";
 import { DeletionProvider } from "../Deletion";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import {
   customerKeys,
   failure,
   states,
+  customerVat,
   useCustomerApi,
   useCustomerActions,
   type Detail,
@@ -89,8 +91,8 @@ function Information({ customer: c }: { customer: Detail }) {
           {fields[key]} {c.lockedFields.includes(key) && <small>Đã khóa</small>}
         </dt>
         <dd>
-          {key === "vat" && c.vat
-            ? (c.vatRate ?? 8) + "%"
+          {key === "vat"
+            ? customerVat(c)
             : key === "code"
               ? readableCode(c.code)
               : display(key, c[key])}
@@ -551,8 +553,11 @@ function Records({ page }: { page: Page }) {
             <li key={item.code}>
               <strong>{item.code}</strong> · {date(item.occurredAt)}
               <div className="erp-tools">
-                <Badge>{["Nháp", "Đã xác nhận", "Đã hủy"][item.status]}</Badge>
-                <Badge>{item.visible ? "Hiện" : "Ẩn"}</Badge>
+                <SaleBadge
+                  status={(["draft", "confirmed", "void"] as const)[item.status]}
+                  visible={item.visible}
+                />
+                {item.status !== 1 && !item.visible && <Badge tone="neutral">Ẩn</Badge>}
                 <strong>Tổng in: {money(item.grandTotal)}</strong>
                 {item.customerSubtotal !== item.lineSubtotal && (
                   <span>
