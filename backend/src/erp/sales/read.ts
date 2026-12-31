@@ -129,7 +129,7 @@ export async function list(
          FROM ranked WHERE position_in_customer=1
        )
        SELECT id, code, name FROM options_by_id
-       WHERE CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ORDER BY name,code,id LIMIT 26 OFFSET ?`,
+       WHERE LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ORDER BY name,code,id LIMIT 26 OFFSET ?`,
       [like(q), offset],
     );
     return page(rows);
@@ -139,11 +139,11 @@ export async function list(
     const [rows] =
       kind === "customers"
         ? await c.query<RowDataPacket[]>(
-            `SELECT id,name,code,address,revision,vat_enabled vat,(vat_rate+0e0) vatRate FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND CONCAT_WS(' ',code,name) LIKE ? ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
+            `SELECT id,name,code,address,revision,vat_enabled vat,(vat_rate+0e0) vatRate FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
             [like(q), offset],
           )
         : await c.query<RowDataPacket[]>(
-            `SELECT public_id id,code,name,barcode,unit FROM sales_items WHERE active=1 AND deleted_at IS NULL AND archived_at IS NULL AND (CONCAT_WS(' ',code,name,barcode) LIKE ? ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ORDER BY barcode=? DESC,name_search,id LIMIT 26 OFFSET ?`,
+            `SELECT public_id id,code,name,barcode,unit FROM sales_items WHERE active=1 AND deleted_at IS NULL AND archived_at IS NULL AND (LOWER(CONCAT_WS(' ',code,name,barcode)) LIKE LOWER(?) ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ORDER BY barcode=? DESC,name_search,id LIMIT 26 OFFSET ?`,
             [like(q), like(normalizeSearchName(q)), q, offset],
           );
     return page(rows);
@@ -185,7 +185,7 @@ export async function list(
     `SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}o.public_id orderPublicId,o.code,v.revision,v.created_at,v.grand_total,v.vat_rate,v.field_provenance,v.vat_amount,v.words_rule_version,v.status,v.visible,v.customer_id,v.customer_snapshot,v.occurred_at,v.vat_enabled,v.line_subtotal,v.customer_subtotal,v.legacy_stored_subtotal,
  IF(o.source=1 AND v.revision=1,'Nhập từ Excel',v.reason) reason,u.display_name actor
  FROM sales_orders o JOIN sales_order_versions v ON ${history ? "v.order_id=o.id" : "v.id=o.current_version_id"} LEFT JOIN users u ON u.id=v.actor_id
- WHERE ${history ? "o.public_id=?" : "(o.public_id=? OR EXISTS(SELECT 1 FROM sales_order_versions firstVersion WHERE firstVersion.order_id=o.id AND firstVersion.revision=1 AND JSON_UNQUOTE(JSON_EXTRACT(firstVersion.field_provenance,'$.sheetGroup'))=?) OR o.code LIKE ? ESCAPE '=' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value'))) LIKE ? ESCAPE '=')"} AND ${state}
+ WHERE ${history ? "o.public_id=?" : "(o.public_id=? OR EXISTS(SELECT 1 FROM sales_order_versions firstVersion WHERE firstVersion.order_id=o.id AND firstVersion.revision=1 AND LOWER(JSON_UNQUOTE(JSON_EXTRACT(firstVersion.field_provenance,'$.sheetGroup')))=LOWER(?)) OR LOWER(o.code) LIKE LOWER(?) ESCAPE '=' OR LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value')))) LIKE LOWER(?) ESCAPE '=')"} AND ${state}
  ${selectedCustomer ? "AND v.customer_id=?" : ""}
  ${vat ? "AND v.vat_enabled=?" : ""}
  ${from ? "AND v.occurred_at>=DATE_SUB(?,INTERVAL 7 HOUR)" : ""}
