@@ -68,7 +68,7 @@ export const command = z.discriminatedUnion("action", [
     revision,
     keepPrices: z.boolean().default(false),
   }),
-  z.strictObject({ ...common, action: z.enum(["hide", "unhide", "void"]), id, revision }),
+  z.strictObject({ ...common, action: z.enum(["hide", "unhide", "void", "unvoid"]), id, revision }),
 ]);
 export type Command = z.infer<typeof command>;
 export type SaleForm = z.infer<typeof form>;
@@ -101,7 +101,7 @@ export const versionQuery = z.strictObject({ revision: z.coerce.number().int().p
 
 export const statusBatch = z
   .strictObject({
-    action: z.enum(["confirm", "void", "unhide"]),
+    action: z.enum(["confirm", "void", "unhide", "unvoid"]),
     reason: z.string().trim().min(1).max(500),
     rows: z
       .array(z.strictObject({ id, revision, key: retryKey, negativeReview: common.negativeReview }))

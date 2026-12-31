@@ -10,7 +10,7 @@ import { readScope, withErpRead } from "../read/context";
 import { withErpWrite } from "../transaction";
 import { filterDigest } from "../read/context";
 import type { BusinessId } from "../contracts";
-import { reconcileSale, applySaleInTransaction } from "../transitions";
+import { reconcileSale, applySaleInTransaction, salePermission } from "../transitions";
 import { statusBatch, command, id, recoveryRequest, quoteRequest, versionQuery } from "./contracts";
 import { customers, items, quotes, sign, marks } from "./quotes";
 import { list, detail } from "./read";
@@ -110,6 +110,8 @@ export function salesRoutes(
               const { preview: data } = await prepare(c, cmd, settings, false, projected);
               rows.push({
                 negativeReview: data.negativeReview,
+                status: data.status,
+                visible: data.visible,
                 stock: data.stock
                   .filter((s) => s.requiresOverride)
                   .map(({ name, shortage }) => ({ name, shortage })),
@@ -126,7 +128,7 @@ export function salesRoutes(
         await withErpWrite(
           ctx,
           req.auth!,
-          "sales." + batch.action,
+          salePermission(batch.action),
           async (c) => {
             for (const [index, cmd] of commands.entries()) {
               const row = batch.rows[index];

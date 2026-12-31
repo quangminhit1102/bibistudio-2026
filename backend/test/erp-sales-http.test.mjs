@@ -525,3 +525,63 @@ test("batch sale status checks cumulative shortage, rolls back stale rows, repla
   assert.equal(await stock(), "10.0000");
   for (const row of [a, b]) assert.equal((await get(row)).status, "void");
 });
+
+test("unvoid restores the same order, reporting period, sales totals and stock exactly once", async (t) => {
+  const { admin, user, form, write, f, itemId, customerId } = await setup(t);
+  const report = () => admin("/api/erp/reports?from=2026-01-01&to=2026-12-31");
+  const check = async (count) => {
+    const r = await report();
+    assert.equal(r.orders.length, count);
+    assert.equal(r.c, String(count * 19));
+    assert.equal(r.d, String(count * 19));
+    assert.equal(r.overview.revenue, String(count * 19));
+    assert.equal(Number(await f.scalar("SELECT on_hand FROM erp_stock_balances")), 10 - count);
+  };
+  const draft = await write(cmd("create", { form }));
+  const back = await write(cmd("unvoid", await write(cmd("void", draft))));
+  assert.equal((await admin(path + "/" + draft.id)).status, "draft");
+  await check(0);
+  const confirmed = await write(cmd("confirm", back));
+  const code = (await admin(path + "/" + draft.id)).code;
+  await check(1);
+  const canceled = await write(cmd("void", confirmed));
+  await check(0);
+  const another = await write(cmd("void", await write(cmd("create", { form }))));
+  const undo = cmd("unvoid", canceled);
+  for (const permission of ["sales.view", "sales.void"])
+    await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [permission]);
+  await post(user, "", undo, 403);
+  const price = { itemId, customerId, defaultRevision: 1, reason: "Kiểm tra" };
+  await admin("/api/erp/prices", {
+    body: { ...price, price: "X", key: randomUUID(), generation: 0 },
+  });
+  assert.equal((await write(undo, 409)).error.code, "ITEM_NOT_FOR_SALE");
+  await check(0);
+  await admin("/api/erp/prices", {
+    body: { ...price, price: "0", key: randomUUID(), generation: 1 },
+  });
+  const preview = await post(admin, "/preview", undo);
+  assert.equal(preview.status, "confirmed");
+  const restored = await write(undo);
+  assert.equal(restored.id, draft.id);
+  assert.equal((await admin(path + "/" + draft.id)).code, code);
+  assert.deepEqual(await write(undo), restored);
+  assert.deepEqual((await post(admin, "/reconcile", { key: undo.key })).saved, restored);
+  await write(cmd("unvoid", restored), 409);
+  await check(1);
+  const canceled2 = await write(cmd("void", restored));
+  await check(0);
+  const group = {
+    action: "unvoid",
+    reason: "Bỏ hủy",
+    rows: [canceled2, another].map((row) => ({ ...row, key: randomUUID() })),
+  };
+  const data = await post(admin, "/batch/preview", group);
+  assert.deepEqual(
+    data.rows.map((r) => r.status),
+    ["confirmed", "draft"],
+  );
+  await post(admin, "/batch", group);
+  await check(1);
+  assert.equal((await admin(path + "/" + another.id)).status, "draft");
+});

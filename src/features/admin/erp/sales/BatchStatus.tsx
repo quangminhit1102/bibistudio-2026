@@ -5,11 +5,22 @@ import { Button, Modal } from "../../shared/ui/primitives";
 import { AdminHttpError } from "@/lib/admin-http";
 import { actions, errorText, num, state, useSales, type Order } from "./model";
 
-type Action = "confirm" | "void" | "unhide";
-type Review = { negativeReview?: string; stock: { name: string; shortage: string }[] };
+type Action = "confirm" | "void" | "unhide" | "unvoid";
+type Review = {
+  status: Order["status"];
+  visible: boolean;
+  negativeReview?: string;
+  stock: { name: string; shortage: string }[];
+};
 type Row = { id: string; revision: number; key: string; negativeReview?: string };
-const labels = { confirm: "Đã xác nhận", void: "Đã hủy", unhide: "Hiện lại phiếu đã ẩn" };
+const labels = {
+  unvoid: "Bỏ hủy",
+  confirm: "Đã xác nhận",
+  void: "Đã hủy",
+  unhide: "Hiện lại phiếu đã ẩn",
+};
 const eligible = {
+  unvoid: (s: Order) => s.status === "void",
   confirm: (s: Order) => s.status === "draft",
   void: (s: Order) => s.status !== "void",
   unhide: (s: Order) => s.status === "confirmed" && !s.visible,
@@ -25,7 +36,7 @@ export function BatchStatus({
 }) {
   const { api, can } = useSales();
   const cache = useQueryClient();
-  const choices = (["confirm", "unhide", "void"] as const).filter(
+  const choices = (["confirm", "unhide", "void", "unvoid"] as const).filter(
     (a) => can(a) && rows.every(eligible[a]),
   );
   const [open, setOpen] = useState(false),
@@ -157,14 +168,14 @@ export function BatchStatus({
             </label>
           ) : (
             <p role="alert">
-              Không có trạng thái chung phù hợp. Bỏ chọn phiếu đã hủy hoặc chọn các phiếu cùng trạng
-              thái.
+              Không có trạng thái chung phù hợp. Hãy chọn các phiếu cùng trạng thái.
             </p>
           )}
           <div className="sale-batch-list">
             {rows.map((r, i) => (
               <div key={r.id}>
                 <strong>{r.code}</strong> · {state(r)}
+                {action === "unvoid" && review && <> → {state({ ...r, ...review.details[i] })}</>}
                 <p>{r.name}</p>
                 {review?.details[i].stock.map((s, j) => (
                   <div key={j} className="sale-warning">
@@ -177,8 +188,8 @@ export function BatchStatus({
           {action === "void" ? (
             <>
               <p className="sale-warning">
-                Hủy không thể khôi phục. Phiếu đã bán sẽ được trừ khỏi doanh thu và hoàn số lượng
-                thực xuất. Phiếu nháp không ảnh hưởng tồn kho.
+                Có thể bỏ hủy trên phiếu gốc. Phiếu đã bán sẽ được trừ khỏi doanh thu và hoàn số
+                lượng thực xuất. Phiếu nháp không ảnh hưởng tồn kho.
               </p>
               <label>
                 Lý do hủy chung
@@ -191,6 +202,11 @@ export function BatchStatus({
                 />
               </label>
             </>
+          ) : action === "unvoid" ? (
+            <p>
+              Chỉ phiếu trở lại trạng thái đã xác nhận mới được tính lại vào báo cáo và trừ kho.
+              Phiếu nháp vẫn là nháp.
+            </p>
           ) : (
             action && <p>Ghi nhận doanh thu và trừ kho theo thứ tự trên.</p>
           )}
@@ -222,11 +238,13 @@ export function BatchStatus({
               >
                 {uncertain
                   ? "Thử lại cùng yêu cầu"
-                  : (action === "void"
-                      ? "Hủy"
-                      : action === "confirm"
-                        ? "Xác nhận bán"
-                        : "Hiện lại") +
+                  : (action === "unvoid"
+                      ? "Bỏ hủy"
+                      : action === "void"
+                        ? "Hủy"
+                        : action === "confirm"
+                          ? "Xác nhận bán"
+                          : "Hiện lại") +
                     " " +
                     rows.length +
                     " phiếu"}

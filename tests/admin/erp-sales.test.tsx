@@ -884,3 +884,31 @@ test("batch void keeps delete separate and sends one mandatory reason", async ()
     }),
   );
 });
+
+test("order detail can undo cancellation on the original order without a reason or clone", async () => {
+  grants.push("sales.void", "sales.confirm");
+  const canceled = { ...slip, status: "void" };
+  request.mockImplementation(async (path) =>
+    path === root + "/preview"
+      ? slip
+      : path === root
+        ? { id: slip.id, revision: 3 }
+        : path.includes("?")
+          ? { rows: [canceled] }
+          : canceled,
+  );
+  open();
+  fireEvent.click(await screen.findByText(slip.code));
+  fireEvent.click(await screen.findByRole("button", { name: "Bỏ hủy" }));
+  await screen.findByText(/Giữ mã phiếu và lịch sử/);
+  expect(screen.queryByLabelText("Lý do")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Bỏ hủy" }));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      root,
+      expect.objectContaining({
+        body: expect.objectContaining({ action: "unvoid", id: slip.id, revision: slip.revision }),
+      }),
+    ),
+  );
+});

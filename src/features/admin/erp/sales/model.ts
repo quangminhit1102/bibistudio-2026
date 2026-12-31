@@ -76,7 +76,7 @@ export type Preview = Slip & {
 };
 export type Page<T> = { rows: T[]; total?: number; more: boolean };
 export type Mode = "create" | "edit" | "clone";
-export type Action = Mode | "confirm" | "unhide" | "void";
+export type Action = Mode | "confirm" | "unhide" | "void" | "unvoid";
 export type Command = {
   key: string;
   action: Action;
@@ -97,6 +97,7 @@ export const actions = {
   confirm: "Xác nhận bán",
   unhide: "Hiện lại",
   void: "Hủy phiếu",
+  unvoid: "Bỏ hủy",
 };
 export const source = {
   custom: "Giá riêng",
@@ -179,7 +180,7 @@ export function useSales() {
       permissions,
       principal?.fullAccess,
     ],
-    can: (action: string) => canCode(session, "sales." + action),
+    can: (action: string) => canCode(session, "sales." + (action === "unvoid" ? "void" : action)),
 
     api: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
       http!.request<T>("/api/erp/sales-orders" + path, {
