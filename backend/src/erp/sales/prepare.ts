@@ -252,8 +252,8 @@ export async function prepare(
     old && !clone && (!form || form.customerId === old.customer_id)
       ? previousRate
       : Number(customer?.vat_enabled) === 1
-        ? Number(customer?.vat_rate ?? 8)
-        : 8;
+        ? Number(customer?.vat_rate ?? 10)
+        : 10;
   const rate = form?.vatRate ?? baselineRate;
   if (form && rate !== baselineRate) await grant("sales.vat_toggle");
   const retainCustomer = same && legacy && form?.customerRevision == null;
