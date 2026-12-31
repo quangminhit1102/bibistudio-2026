@@ -1,4 +1,6 @@
-import { examples } from "./sheet";
+import { views } from "../workspace";
+import { previewPrices, readPrices } from "./prices";
+import { priceTemplate, examples } from "./sheet";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { Router, json } from "express";
 import type { RowDataPacket } from "mysql2/promise";
@@ -69,6 +71,41 @@ export function sheetRoutes(
     res.set("Cache-Control", "private, no-store");
     next();
   }, authenticate(auth));
+  const priceRights = [...views.prices, "pricing.update"];
+  r.use("/prices", ...priceRights.map((p) => requirePermission(p)));
+  r.get("/prices/template", async (req, res) => {
+    await withErpRead(ctx, req.auth!, config.jwtSecret, async (c) => {
+      for (const p of priceRights) readScope(c, p);
+    });
+    res
+      .type(excelMime)
+      .attachment("prices.xlsx")
+      .send(
+        xlsx({
+          [priceTemplate.sheet]: [
+            priceTemplate.headers,
+            ["DEMO-SP01", "", "25000"],
+            ["DEMO-SP01", "DEMO-KH01", "X"],
+          ],
+        }),
+      );
+  });
+  // Price writes continue through the versioned pricing endpoint, including conflict checks.
+  r.post(
+    "/prices/preview",
+    requireBrowserOrigin(config),
+    json({ limit: "1400kb", strict: true }),
+    async (req, res) => {
+      const { file } = validate(upload, req.body);
+      const grid = await readPrices(Buffer.from(file, "base64"));
+      res.json(
+        await withErpRead(ctx, req.auth!, config.jwtSecret, async (c) => {
+          for (const p of priceRights) readScope(c, p);
+          return previewPrices(c, grid);
+        }),
+      );
+    },
+  );
   for (const kind of Object.keys(templates) as Kind[]) {
     const resource = kind === "items" ? "sales_items" : kind;
     const permission = resource + ".import";

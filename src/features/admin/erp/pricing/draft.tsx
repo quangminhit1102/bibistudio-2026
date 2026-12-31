@@ -4,7 +4,7 @@ import { useQuery, skipToken, useQueryClient } from "@tanstack/react-query";
 import { useAdmin } from "../../services/context";
 import { Button } from "../../shared/ui/primitives";
 import { AdminHttpError, allowRefresh, lookupError } from "../../../../lib/admin-http";
-import { money, type Draft } from "./model";
+import { priceChanged, type Draft } from "./model";
 type Review = { rows: Draft[]; key: string; reason: string };
 type Pending = Review & { busy: boolean };
 function body({ rows, key, reason }: Review) {
@@ -84,9 +84,7 @@ export function usePriceDraft(enabled: boolean) {
     locked: !!pending || marker.blocked,
     batch(changes: Draft[]) {
       if (!enabled || pending || marker.blocked || cache.getQueryData(queryKey)) return false;
-      const next = changes.filter(
-        (d) => money(d.price) !== money(d.customer ? (d.cell?.price ?? "0") : d.item.defaultPrice),
-      );
+      const next = changes.filter(priceChanged);
       if (next.length > 50) return false;
       if (next.length) {
         notify(0);

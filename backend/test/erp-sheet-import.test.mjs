@@ -334,3 +334,67 @@ test("hard deleting active template items releases both identifiers without a cl
   );
   assert.ok(next.every((i) => old.every((o) => o.id !== i.id)));
 });
+
+test("price preview resolves ERP and original sheet codes, collects row issues and never writes", async (t) => {
+  const { admin, user, anonymous, batch, f } = await setup(t);
+  const url = path("prices", "preview");
+  const headers = ["Mã SKU", "Mã khách", "Giá"];
+  const body = (...rows) => ({ file: xlsx({ Sheet1: [headers, ...rows] }).toString("base64") });
+  const inspect = (...rows) => admin(url, { body: body(...rows) });
+  await anonymous(url, { body: {}, status: 401 });
+  await user(url, { body: {}, status: 403 });
+  await user(path("prices", "template"), { status: 403 });
+  const sample = await admin(path("prices", "template"), { binary: true });
+  await (await batch("customers", ...examples.customers)).commit();
+  await (await batch("items", ...examples.items)).commit();
+  const valid = await admin(url, { body: { file: sample.toString("base64") } });
+  assert.deepEqual(valid.errors, []);
+  assert.deepEqual(
+    valid.drafts.map((d) => d.price),
+    ["25000", "X"],
+  );
+  const { item, customer: buyer } = valid.drafts[1];
+  assert.match(item.code, /^SP-/);
+  assert.match(buyer.code, /^KH-/);
+  const ok = await inspect([item.code, buyer.code, "0"], [], ["DEMO-SP02", "", "1,25"]);
+  assert.deepEqual(
+    ok.rows.map((r) => r.row),
+    [2, 4],
+  );
+  assert.deepEqual(
+    ok.drafts.map((d) => d.price),
+    ["0", "1.25"],
+  );
+  const bad = await inspect(
+    [item.code, buyer.code, "x"],
+    [],
+    ["DEMO-SP01", "DEMO-KH01", 12],
+    ["missing", "absent", -1],
+    ["DEMO-SP02", "", "X"],
+    ["DEMO-SP02", "DEMO-KH01", ""],
+  );
+  assert.equal(bad.count, 5);
+  assert.equal(bad.drafts, undefined);
+  assert.deepEqual(
+    bad.errors.map((e) => [e.sheet, e.row, e.column]),
+    [
+      [4, "Mã SKU"],
+      [5, "Mã SKU"],
+      [5, "Mã khách"],
+      [5, "Giá"],
+      [6, "Giá"],
+      [7, "Giá"],
+    ].map((r) => ["Sheet1", ...r]),
+  );
+  assert.match(bad.errors[0].message, /dòng 2/);
+  assert.equal(Number(await f.scalar("SELECT COUNT(*) FROM customer_prices")), 0);
+  await admin(url, { body: body(...Array(51).fill(["S", "", "1"])), status: 400 });
+  const parts = unzipSync(Buffer.from(body([item.code, "", 10]).file, "base64"));
+  const key = "xl/worksheets/sheet1.xml";
+  parts[key] = strToU8(strFromU8(parts[key]).replace("<v>10", "<f>5+5</f><v>10"));
+  const formulas = await admin(url, {
+    body: { file: Buffer.from(zipSync(parts)).toString("base64") },
+  });
+  assert.equal(formulas.errors[0].value, "=5+5");
+  assert.equal(formulas.errors[0].row, 2);
+});

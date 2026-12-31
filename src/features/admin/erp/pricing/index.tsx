@@ -1,4 +1,4 @@
-import { Workbook } from "../Workbook";
+import { SheetImport } from "../sheet-import";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -180,7 +180,7 @@ function Workspace() {
       <header className="erp-tools">
         <h1>Bảng giá theo khách hàng</h1>
 
-        {draft.enabled && !data.error && <Workbook prices={draft.batch} />}
+        {draft.enabled && !data.error && <SheetImport kind="prices" onPrices={draft.batch} />}
         {canHistory && !data.error && (
           <>
             <Button variant="outline" onClick={() => show("all")}>

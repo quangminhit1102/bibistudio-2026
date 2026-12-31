@@ -60,7 +60,7 @@ export async function readWorkbook(
     extension: ".xlsm" | ".xlsx";
     contentType: string;
     signal?: AbortSignal;
-    templateSheet?: string;
+    templateSheet?: string | true; // true accepts any single worksheet name for legacy price templates.
   },
 ): Promise<Workbook> {
   try {
@@ -255,7 +255,11 @@ export async function readWorkbook(
         }
       },
     });
-    if (options.templateSheet && (sheets.length !== 1 || sheets[0].name !== options.templateSheet))
+    if (
+      options.templateSheet &&
+      (sheets.length !== 1 ||
+        (options.templateSheet !== true && sheets[0].name !== options.templateSheet))
+    )
       throw invalidFile();
     const cells: Workbook["cells"] = [],
       worksheets: typeof sheets = [];

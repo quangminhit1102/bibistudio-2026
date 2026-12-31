@@ -22,7 +22,7 @@ type Draft = { id: BusinessId; group: string; cmd: Command };
 
 // Excel identifiers remain usable in subsequent files. A hard delete moves
 // snapshots to a history parent with a different GUID, releasing the alias.
-async function sheetAliases(c: PoolConnection, customer: boolean, codes: string[]) {
+export async function sheetAliases(c: PoolConnection, customer: boolean, codes: string[]) {
   const field = customer ? "customer_id" : "sales_item_id";
   const id = customer ? "m.id" : "m.public_id";
   const alias = "JSON_UNQUOTE(JSON_EXTRACT(v.after_snapshot,'$.sheetCode'))";

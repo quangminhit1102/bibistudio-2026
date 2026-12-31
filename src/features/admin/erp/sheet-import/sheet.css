@@ -12,3 +12,43 @@
     border-radius: 0;
   }
 }
+.erp-price-sheet .erp-scroll thead th {
+  min-width: 76px;
+}
+.erp-price-sheet .erp-scroll td:last-child {
+  min-width: 155px;
+}
+@media (max-width: 600px) {
+  .erp-price-sheet .erp-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .erp-price-sheet .erp-scroll thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .erp-price-sheet .erp-scroll tbody tr {
+    display: grid;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--a-border);
+  }
+  .erp-price-sheet .erp-scroll tbody :is(th, td) {
+    position: static;
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    max-width: none;
+    padding: 4px 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .erp-price-sheet .erp-scroll tbody :is(th, td)::before {
+    content: attr(data-label);
+    color: var(--a-muted);
+  }
+  .erp-price-sheet .erp-scroll tbody td[data-label="Dòng"] {
+    font-weight: 700;
+  }
+}

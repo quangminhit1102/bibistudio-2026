@@ -67,3 +67,7 @@ export function normalize(raw: string, customer: boolean) {
 }
 export const source = (value?: string | null) =>
   value === "X" ? "Không bán" : value && value !== "0" ? "Giá riêng" : "Mặc định";
+
+export function priceChanged(d: Draft) {
+  return money(d.price) !== money(d.customer ? (d.cell?.price ?? "0") : d.item.defaultPrice);
+}

@@ -109,13 +109,7 @@ ${itemFilter} ORDER BY ${order} ${desc ? "DESC" : "ASC"},id LIMIT ${limit + 1} O
   if (!matrix) return result;
   const ids = result.customers.map((x) => x.id),
     skus = result.items.map((x) => x.id);
-  const cells =
-    ids.length && skus.length
-      ? await rows(
-          `SELECT c.id customerId,s.public_id itemId,CAST(pc.generation AS CHAR) generation,CASE WHEN manual.id IS NOT NULL THEN 'X' ELSE CAST(v.price AS CHAR) END price FROM price_cells pc JOIN customers c ON c.id=pc.customer_id JOIN sales_items s ON s.id=pc.sales_item_id ${manualJoin} LEFT JOIN customer_prices v ON v.customer_id=pc.customer_id AND v.sales_item_id=pc.sales_item_id WHERE pc.customer_id IN (${ids.map(() => "?")}) AND s.public_id IN (${skus.map(() => "?")})`,
-          [...ids, ...skus],
-        )
-      : [];
+  const cells = await priceCells(c, ids, skus);
   const [counts] = await rows(
     `SELECT (SELECT COUNT(*) FROM sales_items ${itemFilter}) itemCount,(SELECT COUNT(*) FROM customers ${customerFilter}) customerCount`,
     [...itemArgs, ...customerArgs],
@@ -129,6 +123,16 @@ ${itemFilter} ORDER BY ${order} ${desc ? "DESC" : "ASC"},id LIMIT ${limit + 1} O
   };
 }
 
+export async function priceCells(c: PoolConnection, ids: string[], skus: string[]) {
+  return ids.length && skus.length
+    ? (
+        await c.execute<RowDataPacket[]>(
+          `SELECT c.id customerId,s.public_id itemId,CAST(pc.generation AS CHAR) generation,CASE WHEN manual.id IS NOT NULL THEN 'X' ELSE CAST(v.price AS CHAR) END price FROM price_cells pc JOIN customers c ON c.id=pc.customer_id JOIN sales_items s ON s.id=pc.sales_item_id ${manualJoin} LEFT JOIN customer_prices v ON v.customer_id=pc.customer_id AND v.sales_item_id=pc.sales_item_id WHERE pc.customer_id IN (${ids.map(() => "?")}) AND s.public_id IN (${skus.map(() => "?")})`,
+          [...ids, ...skus],
+        )
+      )[0]
+    : [];
+}
 const historyQuery = z.strictObject({
   itemId: z.guid().optional(),
   customerId: z.guid().optional(),
