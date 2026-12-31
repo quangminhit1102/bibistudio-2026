@@ -195,7 +195,8 @@ function initial(mode: Mode, canToggleVat: boolean, s?: Slip): Form {
     customerRevision: s?.customerRevision ?? null,
     address: s?.address ?? "",
     vat: (mode === "clone" && !canToggleVat ? s?.customerVat : s?.vat) ?? false,
-    vatRate: mode === "clone" && !canToggleVat ? (s?.customerVatRate ?? 8) : (s?.vatRate ?? 8),
+    vatRate:
+      mode === "clone" && !canToggleVat ? (s?.customerVatRate ?? 10) : (s?.vatRate ?? (s ? 8 : 10)),
     notes: s?.notes ?? "",
     lines: s?.lines ?? [],
   };
@@ -336,8 +337,8 @@ export function Editor({
                     : mode === "edit" && c.id === order?.customerId
                       ? (order.vatRate ?? 8)
                       : Number(c.vat) === 1
-                        ? Number(c.vatRate ?? 8)
-                        : 8,
+                        ? Number(c.vatRate ?? 10)
+                        : 10,
                 vat:
                   mode === "edit" && order?.customerId === c.id
                     ? form.customerId === c.id
@@ -397,11 +398,11 @@ export function Editor({
                     vatRate:
                       Number.isInteger(form.vatRate) && form.vatRate! >= 0 && form.vatRate! <= 100
                         ? form.vatRate
-                        : 8,
+                        : 10,
                   })
                 }
               />{" "}
-              Tính VAT {form.vatRate ?? 8}%
+              Tính VAT {form.vatRate ?? 10}%
             </label>
             {form.vat && (
               <label>
@@ -411,7 +412,7 @@ export function Editor({
                   min={0}
                   max={100}
                   step={1}
-                  value={Number.isNaN(form.vatRate) ? "" : (form.vatRate ?? 8)}
+                  value={Number.isNaN(form.vatRate) ? "" : (form.vatRate ?? 10)}
                   disabled={!can("vat_toggle")}
                   aria-invalid={
                     !Number.isInteger(form.vatRate) || form.vatRate! < 0 || form.vatRate! > 100

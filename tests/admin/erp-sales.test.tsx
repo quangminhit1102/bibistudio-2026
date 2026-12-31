@@ -1,3 +1,4 @@
+import { SaleBadge } from "../../src/features/admin/erp/sales/SaleBadge";
 import { test, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -911,4 +912,14 @@ test("order detail can undo cancellation on the original order without a reason 
       }),
     ),
   );
+});
+
+test.each([
+  ["draft", true, "Nháp", "warning"],
+  ["confirmed", true, "Đã xác nhận", "success"],
+  ["confirmed", false, "Đã ẩn", "neutral"],
+  ["void", false, "Đã hủy", "error"],
+] as const)("sale badge %s visible=%s", (status, visible, label, tone) => {
+  render(<SaleBadge status={status} visible={visible} />);
+  expect(screen.getByText(label)).toHaveClass("a-badge-" + tone);
 });

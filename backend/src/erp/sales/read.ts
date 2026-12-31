@@ -241,7 +241,7 @@ export async function detail(c: PoolConnection, id: string, revision?: number, p
   return {
     ...sale,
     currentRevision: Number(header.revision),
-    customerVatRate: Number(customer?.vat_enabled) === 1 ? Number(customer?.vat_rate ?? 8) : 8,
+    customerVatRate: Number(customer?.vat_enabled) === 1 ? Number(customer?.vat_rate ?? 10) : 10,
     customerVat: customer ? Number(customer.vat_enabled) === 1 : null,
   };
 }
