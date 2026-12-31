@@ -209,7 +209,7 @@ const key = z.uuid(),
 const change = z.union([
   z.strictObject({ key, ...fields, reason }).refine(validCell),
   z
-    .strictObject({ key, reason, changes: z.array(rawCell.refine(validCell)).min(1).max(50) })
+    .strictObject({ key, reason, changes: z.array(rawCell.refine(validCell)).min(1).max(1000) })
     .refine(
       ({ changes }) =>
         new Set(changes.map((x) => (x.itemId + ":" + x.customerId).toLowerCase())).size ===
@@ -260,6 +260,8 @@ export async function applyPrices(
   const result =
     "changes" in input ? { count: entries.length } : { revision: entries[0].op.toRevision };
   await c.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
+  // Reuse only within this transaction while the shared lock is held.
+  const lockedCustomers = new Map<string, RowDataPacket>();
   for (const [
     index,
     { itemId, customerId, price, generation, defaultRevision, op },
@@ -270,11 +272,16 @@ export async function applyPrices(
     if (!sku) throw conflict();
     const stale = sku.defaultRevision !== String(defaultRevision);
     if (customerId) {
-      const [[customer]] = await c.execute<RowDataPacket[]>(
-        `SELECT id,code_provenance,active,deleted_at FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
-        [customerId],
-      );
-      if (!customer || !isSelectableCustomer(customer)) throw conflict();
+      let customer = lockedCustomers.get(customerId);
+      if (!customer) {
+        const [[record]] = await c.execute<RowDataPacket[]>(
+          `SELECT id,code_provenance,active,deleted_at FROM customers WHERE id=? AND ${erpCustomerScope("customers", false)} LOCK IN SHARE MODE`,
+          [customerId],
+        );
+        if (!record || !isSelectableCustomer(record)) throw conflict();
+        customer = record;
+        lockedCustomers.set(customerId, record);
+      }
       const [[current]] = await c.execute<RowDataPacket[]>(
         `SELECT pc.generation,v.price,manual.id manualId FROM price_cells pc ${manualJoin}
  LEFT JOIN customer_prices v ON v.customer_id=pc.customer_id AND v.sales_item_id=pc.sales_item_id WHERE pc.customer_id=? AND pc.sales_item_id=? FOR UPDATE`,
