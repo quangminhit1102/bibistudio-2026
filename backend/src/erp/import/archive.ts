@@ -15,7 +15,7 @@ type Entry = {
 };
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
-function directory(bytes: Uint8Array, maxInflated: number): Entry[] {
+export function directory(bytes: Uint8Array, maxInflated: number): Entry[] {
   if (bytes.length > IMPORT_LIMITS.compressed) throw fileLimit();
   if (bytes.length < 22) throw invalidFile();
   const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -135,6 +135,7 @@ export async function inspectArchive(
   bytes: Uint8Array,
   signal?: AbortSignal,
   maxInflated: number = IMPORT_LIMITS.inflated,
+  deferred?: Set<string>,
 ): Promise<Map<string, Uint8Array>> {
   try {
     checkCancelled(signal);
@@ -142,6 +143,14 @@ export async function inspectArchive(
       byName = new Map(entries.map((e) => [e.name, e])),
       seen = new Set<string>(),
       parts = new Map<string, Uint8Array>();
+    if (deferred) {
+      let metadata = 0;
+      for (const entry of entries) {
+        if (/^xl\/worksheets\/[^/]+\.xml$/i.test(entry.name)) deferred.add(entry.name);
+        else metadata += entry.inflated;
+      }
+      if (metadata > 16 * 1024 * 1024) throw fileLimit();
+    }
     let inflated = 0;
     const unzip = new Unzip((file) => {
       const expected = byName.get(file.name);
@@ -164,10 +173,10 @@ export async function inspectArchive(
           throw fileLimit();
         }
         crc = crc32(data, crc);
-        chunks.push(new Uint8Array(data));
+        if (!deferred?.has(file.name)) chunks.push(new Uint8Array(data));
         if (final) {
           if (size !== expected.inflated || crc !== expected.crc) throw invalidFile();
-          const value = new Uint8Array(size);
+          const value = new Uint8Array(deferred?.has(file.name) ? 0 : size);
           let offset = 0;
           for (const chunk of chunks) {
             value.set(chunk, offset);

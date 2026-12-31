@@ -105,13 +105,16 @@ export function walkXml(xml: string, root: string, hooks: Hooks): void {
   if (error || stack.length || roots !== 1) throw invalidFile();
 }
 
-export function cellCoordinates(address: string): { row: number; column: number } {
+export function cellCoordinates(
+  address: string,
+  maxRow: number = IMPORT_LIMITS.rows,
+): { row: number; column: number } {
   const match = /^([A-Z]{1,3})([1-9]\d{0,6})$/.exec(address);
   if (!match) throw invalidFile();
   const row = Number(match[2]);
   let column = 0;
   for (const c of match[1]) column = column * 26 + c.charCodeAt(0) - 64;
-  if (row > IMPORT_LIMITS.rows || column > 16384) throw fileLimit();
+  if (row > maxRow || column > 16384) throw fileLimit();
   return { row, column };
 }
 
@@ -121,9 +124,28 @@ export function readWorksheet(
   sharedStrings: string[],
   template = false,
 ): { cells: Cell[]; rowCount: number; maxRow: number; maxColumn: number } {
-  const cells: Cell[] = [],
-    seen = new Set<string>(),
-    hash = createHash("sha256").update(xml).digest("hex");
+  const cells: Cell[] = [];
+  const handler = worksheetHandler(
+    sheet,
+    sharedStrings,
+    template,
+    createHash("sha256").update(xml).digest("hex"),
+    (cell) => cells.push(cell),
+  );
+  walkXml(xml, "s:worksheet", handler.hooks);
+  return { cells, ...handler.stats() };
+}
+export function worksheetHandler(
+  sheet: string,
+  sharedStrings: string[],
+  template: boolean,
+  hash: string,
+  consume: (cell: Cell) => void,
+  job = false,
+) {
+  const seen = new Set<string>();
+  const limit = job ? 1048576 : IMPORT_LIMITS.rows;
+  let count = 0;
   let row = 0,
     rowCount = 0,
     previousRow = 0,
@@ -135,7 +157,7 @@ export function readWorksheet(
     seenValue = false,
     seenFormula = false;
   let expanded = 0;
-  walkXml(xml, "s:worksheet", {
+  const hooks: Hooks = {
     open(name, attrs, path) {
       const local = name.split(":").at(-1);
       if (local === "sheetData" && (name !== "s:sheetData" || path.length !== 2))
@@ -158,9 +180,10 @@ export function readWorksheet(
       if (name === "s:row" && path.length === 3 && path.at(-2) === "s:sheetData") {
         if (!/^[1-9]\d*$/.test(attrs.r ?? "")) throw invalidFile();
         row = Number(attrs.r);
-        if (row > IMPORT_LIMITS.rows || ++rowCount > IMPORT_LIMITS.rows) throw fileLimit();
+        if (row > limit || ++rowCount > (job ? 100000 : IMPORT_LIMITS.rows)) throw fileLimit();
         if (row <= previousRow) throw invalidFile();
         previousRow = row;
+        seen.clear();
       }
       if (
         name === "s:c" &&
@@ -169,11 +192,11 @@ export function readWorksheet(
         path.at(-3) === "s:sheetData"
       ) {
         if (cell || seen.has(attrs.r)) throw invalidFile();
-        const position = cellCoordinates(attrs.r ?? "");
+        const position = cellCoordinates(attrs.r ?? "", limit);
         maxColumn = Math.max(maxColumn, position.column);
         if (position.row !== row) throw invalidFile();
         seen.add(attrs.r);
-        if (seen.size > (template ? 16008 : IMPORT_LIMITS.cells)) throw fileLimit();
+        if (++count > (job ? 500000 : template ? 16008 : IMPORT_LIMITS.cells)) throw fileLimit();
         const type = attrs.t ?? "n";
         if (!["n", "s", "str", "inlineStr", "b", "e", "d"].includes(type)) throw invalidFile();
         cell = { sheet, address: attrs.r, type, value: null, formula: null, rawPartHash: hash };
@@ -237,18 +260,21 @@ export function readWorksheet(
         IMPORT_LIMITS.cellBytes
       )
         throw fileLimit();
-      if (template && (expanded += (cell.value?.length ?? 0) + formula.length) > 300000)
+      if (
+        template &&
+        (expanded += (cell.value?.length ?? 0) + formula.length) > (job ? 16000000 : 300000)
+      )
         throw fileLimit();
       if (cell.value !== null) {
         let tokens = 0;
         for (const character of cell.value)
           if (character === "|" && ++tokens > IMPORT_LIMITS.documentTokens) throw fileLimit();
       }
-      cells.push(cell);
+      consume(cell);
       cell = undefined;
     },
-  });
-  return { cells, rowCount, maxRow: previousRow, maxColumn };
+  };
+  return { hooks, stats: () => ({ rowCount, maxRow: previousRow, maxColumn }) };
 }
 
 export function readRawCells(xml: string, sheet: string, sharedStrings: string[]): Cell[] {
