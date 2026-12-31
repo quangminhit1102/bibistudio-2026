@@ -6,7 +6,8 @@ import { SheetImport } from "../sheet-import";
 import { ServerTable } from "../ServerTable";
 import { pagingParams, type Paging } from "../paging";
 import { useDeletion } from "../useDeletion";
-import { ActionMenu, Badge } from "../../shared/ui/primitives";
+import { SaleBadge } from "./SaleBadge";
+import { ActionMenu } from "../../shared/ui/primitives";
 import { Undo2, Plus, Pencil, Copy, Printer, Ban, FileText, RefreshCw } from "lucide-react";
 import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -281,9 +282,7 @@ function Orders({
                 header: "Trạng thái",
                 enableSorting: !history,
                 cell: ({ row: { original: s } }) => (
-                  <span className="sale-state" data-active={s.status === "confirmed" && s.visible}>
-                    {state(s)}
-                  </span>
+                  <SaleBadge status={s.status} visible={s.visible} />
                 ),
               },
               {
@@ -640,19 +639,7 @@ function SalesWorkspace() {
             {heading}
           </h1>
           {order && !mode && !review && !detail.error && (
-            <Badge
-              tone={
-                order.status === "void"
-                  ? "error"
-                  : order.status === "draft"
-                    ? "warning"
-                    : order.visible
-                      ? "success"
-                      : "neutral"
-              }
-            >
-              {state(order)}
-            </Badge>
+            <SaleBadge status={order.status} visible={order.visible} />
           )}
         </div>
         {!pin && !mode && !unresolved && !busy && !paused && (

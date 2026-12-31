@@ -88,21 +88,9 @@
 .sale-order b:last-child {
   text-align: right;
 }
-.sale-state,
 .sale-date {
   display: inline-flex;
   white-space: nowrap;
-}
-.sale-state {
-  border-radius: 20px;
-  background: var(--a-hover);
-  padding: 5px 10px;
-  font-size: 12px;
-  justify-self: start;
-}
-.sale-state[data-active="true"] {
-  background: color-mix(in srgb, var(--a-green) 10%, var(--a-surface));
-  color: var(--a-green);
 }
 .sale-picker {
   position: relative;
@@ -399,9 +387,6 @@
   }
   .sales .sale-card .a-table th button {
     padding: 0;
-  }
-  .sale-state {
-    padding-inline: 6px;
   }
   .sale-date {
     font-size: 11px;

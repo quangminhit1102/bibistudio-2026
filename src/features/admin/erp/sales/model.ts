@@ -105,7 +105,7 @@ export const source = {
   excel: "Excel",
   manual: "Nhập tay",
 };
-export const state = (s: Order) =>
+export const state = (s: Pick<Order, "status" | "visible">) =>
   s.status === "void"
     ? "Đã hủy"
     : s.status === "draft"
@@ -135,7 +135,7 @@ export function cart(form: Form) {
   const rate =
     Number.isInteger(form.vatRate) && form.vatRate! >= 0 && form.vatRate! <= 100
       ? form.vatRate!
-      : 8;
+      : 10;
   const amounts = form.lines.map((l) => units(l.qty) * units(l.price));
   const sub = amounts.reduce((v, n) => v + n, 0n);
   return {
