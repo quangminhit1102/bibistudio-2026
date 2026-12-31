@@ -262,7 +262,8 @@ function Importer({
             <>
               <p>{help[kind]}</p>
               <p>
-                Mẫu .xlsx tối đa 1 MiB, {pricing ? 50 : 200} dòng. Dùng văn bản cho mã
+                Mẫu .xlsx tối đa 1 MiB, {pricing ? 1000 : kind === "sales" ? 2000 : 500} dòng. Dùng
+                văn bản cho mã
                 {pricing ? "" : " và điện thoại"}. Không dùng công thức.
               </p>
               <div className="erp-tools">

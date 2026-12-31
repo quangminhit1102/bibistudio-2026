@@ -1,5 +1,4 @@
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
-import { ApiError } from "../../http/errors";
 import { erpCustomerScope } from "../customers/scope";
 import { positive } from "../sales/contracts";
 import { marks } from "../sales/quotes";
@@ -32,10 +31,7 @@ async function masters(c: PoolConnection, customer: boolean, values: string[]) {
 }
 
 export async function readPrices(bytes: Uint8Array) {
-  const grid = await readGrid("prices", bytes);
-  if (grid.rows.length > 50)
-    throw new ApiError(400, "PRICE_ROW_LIMIT", "Mỗi lần chỉ nhập tối đa 50 dòng giá.");
-  return grid;
+  return readGrid("prices", bytes);
 }
 export async function previewPrices(
   c: PoolConnection,
@@ -90,11 +86,18 @@ export async function previewPrices(
   errors.sort((a, b) => a.row - b.row);
   if (errors.length)
     return { rows, errors: errors.map((e) => ({ ...e, sheet })), count: rows.length };
-  const cells = await priceCells(
-    c,
-    [...new Set(drafts.flatMap((d) => (d.customer ? [d.customer.id] : [])))],
-    [...new Set(drafts.map((d) => d.item.id))],
-  );
+  // Bound the customer × SKU lookup even when all 1,000 rows use distinct pairs.
+  const cells: RowDataPacket[] = [];
+  for (let start = 0; start < drafts.length; start += 50) {
+    const chunk = drafts.slice(start, start + 50);
+    const pairs = new Set(chunk.map((d) => d.item.id + ":" + d.customer?.id));
+    const found = await priceCells(
+      c,
+      [...new Set(chunk.flatMap((d) => (d.customer ? [d.customer.id] : [])))],
+      [...new Set(chunk.map((d) => d.item.id))],
+    );
+    cells.push(...found.filter((cell) => pairs.has(cell.itemId + ":" + cell.customerId)));
+  }
   return {
     count: rows.length,
     errors,

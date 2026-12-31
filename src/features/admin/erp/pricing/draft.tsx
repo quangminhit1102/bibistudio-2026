@@ -85,7 +85,7 @@ export function usePriceDraft(enabled: boolean) {
     batch(changes: Draft[]) {
       if (!enabled || pending || marker.blocked || cache.getQueryData(queryKey)) return false;
       const next = changes.filter(priceChanged);
-      if (next.length > 50) return false;
+      if (next.length > 1000) return false;
       if (next.length) {
         notify(0);
         void save({ rows: next, key: crypto.randomUUID(), reason: "Cập nhật bảng giá" });

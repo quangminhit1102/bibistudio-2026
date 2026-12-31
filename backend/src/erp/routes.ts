@@ -21,6 +21,7 @@ import { saveItem } from "./items/write";
 import { customerTab, tabGrants, type Tab } from "./customers/tabs";
 import type { BusinessId, EngineContext } from "./contracts";
 import { readScope, withErpRead } from "./read/context";
+import { priceLookup } from "./price-lookup";
 import { views, workspace, changePrice, priceHistory } from "./workspace";
 import { erpReady } from "../content/capability";
 import { hasPermission } from "../authorization/permissions";
@@ -227,12 +228,26 @@ export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthCon
     },
   );
   r.post(
+    "/erp/prices/lookup",
+    authenticate(auth),
+    requirePermission("pricing.update"),
+    ...views.prices.map((p) => requirePermission(p)),
+    requireBrowserOrigin(config),
+    json({ limit: "256kb" }),
+    async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      res.json(
+        await withErpRead(ctx, req.auth!, config.jwtSecret, (c) => priceLookup(c, req.body)),
+      );
+    },
+  );
+  r.post(
     "/erp/prices",
     authenticate(auth),
     requirePermission("pricing.update"),
     ...views.prices.map((p) => requirePermission(p)),
     requireBrowserOrigin(config),
-    json({ limit: "32kb" }),
+    json({ limit: "256kb" }),
     async (req, res) => {
       res.json(await changePrice(ctx, req.auth!, req.body));
     },

@@ -49,7 +49,7 @@ test("reject macros and never import cached formula values", async () => {
   assert.equal(uncached.errors[0].row, 2);
 });
 test("bound rows and expanded archive, reject decoded control characters", async () => {
-  await assert.rejects(parseSheet("items", file("items", ...Array(201).fill(sku))), {
+  await assert.rejects(parseSheet("items", file("items", ...Array(501).fill(sku))), {
     status: 413,
   });
   const parts = unzipSync(file("items", sku));
@@ -388,7 +388,7 @@ test("price preview resolves ERP and original sheet codes, collects row issues a
   );
   assert.match(bad.errors[0].message, /dòng 2/);
   assert.equal(Number(await f.scalar("SELECT COUNT(*) FROM customer_prices")), 0);
-  await admin(url, { body: body(...Array(51).fill(["S", "", "1"])), status: 400 });
+  await admin(url, { body: body(...Array(1001).fill(["S", "", "1"])), status: 413 });
   const parts = unzipSync(Buffer.from(body([item.code, "", 10]).file, "base64"));
   const key = "xl/worksheets/sheet1.xml";
   parts[key] = strToU8(strFromU8(parts[key]).replace("<v>10", "<f>5+5</f><v>10"));
@@ -397,4 +397,24 @@ test("price preview resolves ERP and original sheet codes, collects row issues a
   });
   assert.equal(formulas.errors[0].value, "=5+5");
   assert.equal(formulas.errors[0].row, 2);
+});
+
+test("Excel limits count data rows independently of the header", async () => {
+  for (const [kind, row, max] of [
+    ["customers", customer, 500],
+    ["items", sku, 500],
+    ["sales", sale, 2000],
+  ]) {
+    const rows = Array.from({ length: max }, (_, i) =>
+      kind === "sales"
+        ? ["P" + Math.floor(i / 10), ...row.slice(1)]
+        : kind === "items"
+          ? ["S" + i, ...row.slice(1, 4), "00" + i]
+          : ["C" + i, ...row.slice(1)],
+    );
+    const parsed = await parseSheet(kind, file(kind, ...rows));
+    assert.equal(parsed.rows.length, max);
+    assert.equal(parsed.errors.length, 0);
+    await assert.rejects(parseSheet(kind, file(kind, ...rows, row)), { status: 413 });
+  }
 });

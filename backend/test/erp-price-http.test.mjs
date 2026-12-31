@@ -245,14 +245,14 @@ test("price history pages are stable for ties and preserve manual reasons", asyn
   );
   assert.equal((await admin(history(base))).history.length, 1);
 });
-test("price POST accepts up to 32 KiB only", async (t) => {
+test("price POST accepts up to 256 KiB only", async (t) => {
   const { admin, cell, command } = await setup(t);
   const body = { ...command, ...cell, reason: "ASCII" };
-  for (const size of [17408, 32768, 32769])
+  for (const size of [32768, 262144, 262145])
     await admin(path, {
       body,
       rawBody: JSON.stringify(body).padEnd(size, " "),
-      status: size > 32768 ? 413 : 200,
+      status: size > 262144 ? 413 : 200,
     });
 });
 test("concurrent retries commit once", async (t) => {
