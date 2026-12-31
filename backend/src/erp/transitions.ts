@@ -805,7 +805,7 @@ export function reconcileSale(ctx: EngineContext, actor: AuthPrincipal, key: str
   return withErpWrite(ctx, actor, "sales.view", async (c) => {
     const { actorId } = await requireErpTransaction(c);
     const [[op]] = await c.execute<RowDataPacket[]>(
-      "SELECT action,target_identity,payload_hash FROM erp_operations WHERE actor_identity=? AND client_key=? AND target_type=0 AND action IN ('create','edit','clone','confirm','hide','unhide','void') FOR UPDATE",
+      "SELECT action,target_identity,payload_hash FROM erp_operations WHERE actor_identity=? AND client_key=? AND target_type=0 AND action IN ('create','edit','clone','confirm','hide','unhide','void','unvoid') FOR UPDATE",
       [actorId, key],
     );
     if (!op) return { saved: null };
@@ -820,6 +820,10 @@ export function reconcileSale(ctx: EngineContext, actor: AuthPrincipal, key: str
   });
 }
 
+// Undo uses the cancellation grant. Restoring a posted sale also requires sales.confirm in prepare.
+export const salePermission = (action: string) =>
+  "sales." + (action === "unvoid" ? "void" : action);
+
 export async function applySaleCommand(
   ctx: EngineContext,
   actor: AuthPrincipal,
@@ -829,7 +833,7 @@ export async function applySaleCommand(
   return withErpWrite(
     ctx,
     actor,
-    "sales." + request.action,
+    salePermission(request.action),
     (c) => applySaleInTransaction(c, request, prepare),
     { shared: true, permissions: ["sales.view"] },
   );
@@ -841,7 +845,7 @@ export async function applySaleInTransaction(
   prepare: (c: PoolConnection) => Promise<Posting>,
 ) {
   await requireErpPermission(c, "sales.view");
-  await requireErpPermission(c, "sales." + request.action);
+  await requireErpPermission(c, salePermission(request.action));
   const { actorId } = await requireErpTransaction(c);
   const replay = transitionReplay(c, actorId, request, {
     action: request.action,

@@ -68,7 +68,7 @@ export const command = z.discriminatedUnion("action", [
     revision,
     keepPrices: z.boolean().default(false),
   }),
-  z.strictObject({ ...common, action: z.enum(["hide", "unhide", "void"]), id, revision }),
+  z.strictObject({ ...common, action: z.enum(["hide", "unhide", "void", "unvoid"]), id, revision }),
 ]);
 export type Command = z.infer<typeof command>;
 export type SaleForm = z.infer<typeof form>;
@@ -98,3 +98,18 @@ export const filters = search
   })
   .refine((x) => !x.from || !x.to || x.from <= x.to);
 export const versionQuery = z.strictObject({ revision: z.coerce.number().int().positive() });
+
+export const statusBatch = z
+  .strictObject({
+    action: z.enum(["confirm", "void", "unhide", "unvoid"]),
+    reason: z.string().trim().min(1).max(500),
+    rows: z
+      .array(z.strictObject({ id, revision, key: retryKey, negativeReview: common.negativeReview }))
+      .min(1)
+      .max(25),
+  })
+  .refine(
+    ({ rows }) =>
+      new Set(rows.map((r) => r.id)).size === rows.length &&
+      new Set(rows.map((r) => r.key)).size === rows.length,
+  );

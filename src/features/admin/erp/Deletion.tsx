@@ -176,38 +176,53 @@ export function DeleteButton({ target }: { target: Target }) {
 export function DeleteTable<T extends { id: string }>({
   kind,
   revision,
+  selectionActions,
   ...props
-}: ComponentProps<typeof DataTable<T>> & { kind?: Kind; revision?: (row: T) => number }) {
+}: ComponentProps<typeof DataTable<T>> & {
+  kind?: Kind;
+  revision?: (row: T) => number;
+  selectionActions?: (rows: T[], clear: () => void) => ReactNode;
+}) {
   const start = useContext(context);
   const items = props.result.items;
   const [picked, setPicked] = useState<{ items: T[]; selection: Record<string, boolean> }>();
   const selection = picked?.items === items ? picked.selection : {};
   const selected = items.filter((row) => selection[row.id]);
-  const allowed = !!(start && kind && revision && !props.error && !props.loading);
+  const allowed = !!(
+    (start || selectionActions) &&
+    kind &&
+    revision &&
+    !props.error &&
+    !props.loading
+  );
   return (
     <>
       {allowed && !!selected.length && (
         <div className="a-actions erp-delete-selection">
           <span role="status">
             {selected.length > 25
-              ? "Chỉ được xóa tối đa 25 dòng mỗi lần."
+              ? "Chỉ chọn tối đa 25 dòng mỗi lần."
               : "Đã chọn " + selected.length + " " + labels[kind]}
           </span>
           <Button onClick={() => setPicked(undefined)}>Bỏ chọn</Button>
-          <Button
-            variant="destructive"
-            disabled={selected.length > 25}
-            onClick={() =>
-              start(selected.map((row) => ({ kind, id: row.id, revision: revision(row) })))
-            }
-          >
-            <Trash2 size={16} aria-hidden /> Xóa ({selected.length})
-          </Button>
+          {selected.length <= 25 && selectionActions?.(selected, () => setPicked(undefined))}
+          {start && (
+            <Button
+              variant="destructive"
+              disabled={selected.length > 25}
+              onClick={() =>
+                start(selected.map((row) => ({ kind, id: row.id, revision: revision(row) })))
+              }
+            >
+              <Trash2 size={16} aria-hidden /> Xóa ({selected.length})
+            </Button>
+          )}
         </div>
       )}
       <DataTable<T>
         {...props}
         selectable={allowed}
+        hideSelectionSummary={!!selectionActions}
         selection={allowed ? selection : {}}
         onSelectionChange={(selection) => setPicked({ items, selection })}
       />

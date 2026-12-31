@@ -41,11 +41,12 @@ export const templates = {
     ],
   },
 };
+export const priceTemplate = { sheet: "Bảng giá", headers: ["Mã SKU", "Mã khách", "Giá"] };
 export type Kind = keyof typeof templates;
 export type Row = { row: number; values: string[] };
 export type Issue = { sheet: string; row: number; column: string; value: string; message: string };
-export function issue(kind: Kind, r: Row, index: number, message: string): Issue {
-  const { sheet, headers } = templates[kind];
+export function issue(kind: Kind | "prices", r: Row, index: number, message: string): Issue {
+  const { sheet, headers } = kind === "prices" ? priceTemplate : templates[kind];
   return { sheet, row: r.row, column: headers[index], value: r.values[index], message };
 }
 const types = new Map([
@@ -100,13 +101,13 @@ function excelDay(value: string, date1904: boolean) {
   const day = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, serial < 60 ? 31 : 30);
   return new Date(day + serial * 86400000).toISOString().slice(0, 10);
 }
-export async function parseSheet(kind: Kind, bytes: Uint8Array) {
+export async function readGrid(kind: Kind | "prices", bytes: Uint8Array) {
   if (bytes.length > 1024 * 1024) throw fileLimit();
-  const { headers, sheet } = templates[kind];
+  const { headers, sheet } = kind === "prices" ? priceTemplate : templates[kind];
   const book = await readWorkbook(Readable.from([bytes]), {
     extension: ".xlsx",
     contentType: excelMime,
-    templateSheet: sheet,
+    templateSheet: kind === "prices" ? true : sheet,
   });
   const grid = new Map<number, Row>();
   const errors: Issue[] = [];
@@ -115,12 +116,17 @@ export async function parseSheet(kind: Kind, bytes: Uint8Array) {
     const index = column - 1;
     let value = (cell.displayValue ?? cell.value ?? "").trim();
     if (!value && cell.formula === null) continue;
-    if (row > (kind === "sales" ? 2001 : 501)) throw fileLimit();
+    if (row > (kind === "sales" ? 2001 : kind === "prices" ? 1001 : 501)) throw fileLimit();
     if (column > headers.length) throw invalidFile();
     const record = grid.get(row) ?? { row, values: Array(headers.length).fill("") };
     grid.set(row, record);
     const date = kind === "sales" && index === 1;
-    const numeric = kind === "items" ? index === 3 : kind === "sales" && [5, 6].includes(index);
+    const numeric =
+      kind === "prices"
+        ? index === 2
+        : kind === "items"
+          ? index === 3
+          : kind === "sales" && [5, 6].includes(index);
     if (date && cell.type === "n") value = excelDay(value, book.date1904) || value;
     record.values[index] = cell.formula === null ? value : "=" + cell.formula;
     if (cell.formula !== null)
@@ -141,6 +147,10 @@ export async function parseSheet(kind: Kind, bytes: Uint8Array) {
   grid.delete(1);
   const rows = [...grid.values()];
   if (!rows.length) throw new ApiError(400, "EMPTY_SHEET", "Mẫu chưa có dòng dữ liệu.");
+  return { headers, rows, errors, hash: book.sha256, sheet: book.cells[0].sheet };
+}
+export async function parseSheet(kind: Kind, bytes: Uint8Array) {
+  const { headers, rows, errors, hash } = await readGrid(kind, bytes);
   const codes = new Map<string, Row>(),
     barcodes = new Set<string>();
   for (const r of rows) {
@@ -191,7 +201,7 @@ export async function parseSheet(kind: Kind, bytes: Uint8Array) {
             add(i, "Thông tin phải giống nhau trong cùng mã nhóm phiếu.");
     }
   }
-  return { kind, headers, rows, errors, hash: book.sha256, count: codes.size };
+  return { kind, headers, rows, errors, hash, count: codes.size };
 }
 export type Sheet = Awaited<ReturnType<typeof parseSheet>>;
 

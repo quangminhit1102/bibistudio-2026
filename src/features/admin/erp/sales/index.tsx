@@ -1,3 +1,4 @@
+import { BatchStatus } from "./BatchStatus";
 import { Impact } from "./Impact";
 import { DeleteButton, DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
@@ -6,7 +7,7 @@ import { ServerTable } from "../ServerTable";
 import { pagingParams, type Paging } from "../paging";
 import { useDeletion } from "../useDeletion";
 import { ActionMenu, Badge } from "../../shared/ui/primitives";
-import { Plus, Pencil, Copy, Printer, Ban, FileText, RefreshCw } from "lucide-react";
+import { Undo2, Plus, Pencil, Copy, Printer, Ban, FileText, RefreshCw } from "lucide-react";
 import { CustomerEditorPaused } from "../../shell/editor-gate";
 import { useContext, useEffect, useRef, useState } from "react";
 import { PrintEditor } from "../../sales/components/slip-print";
@@ -47,7 +48,7 @@ const reads = {
   refetchOnReconnect: false,
   gcTime: 0,
 } as const;
-type QuickAction = "edit" | "clone" | "void" | "print";
+type QuickAction = "edit" | "clone" | "void" | "unvoid" | "print";
 type QuickSelect = (row: Order, action: QuickAction) => void;
 function OrderMenu({ row, run }: { row: Order; run: QuickSelect }) {
   const { can } = useSales();
@@ -55,13 +56,17 @@ function OrderMenu({ row, run }: { row: Order; run: QuickSelect }) {
   const options = [
     { action: "edit", label: "Chỉnh sửa", icon: <Pencil size={16} /> },
     { action: "void", label: "Hủy phiếu", icon: <Ban size={16} /> },
+    { action: "unvoid", label: "Bỏ hủy", icon: <Undo2 size={16} /> },
     { action: "clone", label: "Nhân bản", icon: <Copy size={16} /> },
     { action: "print", label: "In A4", icon: <Printer size={16} /> },
   ] as const;
   const items = options
     .filter(
       ({ action }) =>
-        can(action) && (row.status !== "void" || action === "clone" || action === "print"),
+        can(action) &&
+        (action === "unvoid"
+          ? row.status === "void"
+          : row.status !== "void" || action === "clone" || action === "print"),
     )
     .map(({ action, label, icon }) => ({ label, icon, onSelect: () => run(row, action) }));
   return items.length || deletion.length ? (
@@ -82,7 +87,9 @@ function Orders({
   history?: string;
   select: (s: Order) => void;
 }) {
-  const { key, api } = useSales();
+  const { key, api, can } = useSales();
+  const [message, report] = useState("");
+  const batch = !history && active && run && ["confirm", "void", "unhide"].some(can);
   const [q, search] = useState(""),
     [status, filter] = useState("all"),
     [paging, setPaging] = useState<Paging>({ offset: 0 }),
@@ -215,7 +222,13 @@ function Orders({
               }}
             />
           )}
+          {message && <p role="status">{message}</p>}
           <ServerTable<Order>
+            selectionActions={
+              batch
+                ? (rows, clear) => <BatchStatus rows={rows} clear={clear} report={report} />
+                : undefined
+            }
             orderRevision={history ? undefined : (s) => s.revision}
             filter={paging}
             change={setPaging}
@@ -526,13 +539,13 @@ function SalesWorkspace() {
         throw new Error("Phiếu đã thay đổi. Hãy kiểm tra lại.");
       }
       if (action === "print") render({ slip, preview: false });
-      else if (action === "void") {
+      else if (action === "void" || action === "unvoid") {
         open({ id: row.id });
         await preview({
           action,
           id: row.id,
           revision: row.revision,
-          reason: actions.void,
+          reason: actions[action],
           key: crypto.randomUUID(),
         });
       } else edit({ mode: action, base: slip });
@@ -840,7 +853,7 @@ function SalesWorkspace() {
       <fieldset disabled={blocked} hidden={!!pending?.busy}>
         <div hidden={!!pin || !!mode}>
           <Orders
-            run={unresolved ? undefined : quickAction}
+            run={unresolved || blocked ? undefined : quickAction}
             active={!pin && !mode}
             select={(s) => go({ id: s.id })}
           />
@@ -889,6 +902,12 @@ function SalesWorkspace() {
                     </Button>
                   )}
                 </>
+              )}
+              {!unresolved && current && order.status === "void" && can("unvoid") && (
+                <Button variant="primary" onClick={() => preview(command("unvoid"))}>
+                  <Undo2 size={16} />
+                  Bỏ hủy
+                </Button>
               )}
               {!unresolved && can("clone") && (
                 <Button
@@ -949,14 +968,18 @@ function SalesWorkspace() {
           <>
             <Document slip={review.data} preview />
             <Impact data={review.data} />
-            {action === "void" && (
-              <p>Phiếu đã hủy không thể hiện lại. Bạn có thể nhân bản để lập phiếu mới.</p>
+            {action === "unvoid" && (
+              <p>
+                Giữ mã phiếu và lịch sử. Trạng thái sau khi bỏ hủy là{" "}
+                <strong>{state(review.data)}</strong>.
+              </p>
             )}
             <div className="sale-card">
               <h2>{actionLabel}</h2>
               {action === "void" && (
                 <p className="sale-warning">
-                  Phiếu đã hủy không thể khôi phục. Lịch sử vẫn được giữ lại.
+                  Phiếu đã bán sẽ được loại khỏi báo cáo và hoàn số lượng thực xuất. Có thể bỏ hủy
+                  trên phiếu gốc.
                 </p>
               )}
               {review.command.keepPrices && (

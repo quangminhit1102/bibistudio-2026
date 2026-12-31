@@ -12,7 +12,7 @@ import {
   LINE_AMOUNT,
   QUANTITY_PRICE,
 } from "../decimal";
-import { applySaleCommand, checkLineage } from "../transitions";
+import { applySaleCommand, checkLineage, salePermission } from "../transitions";
 import { requireErpPermission } from "../transaction";
 import { readScope, filterDigest } from "../read/context";
 import {
@@ -74,6 +74,7 @@ async function impact(
   after: RecordData,
   lines: RecordData[],
   write: boolean,
+  projected?: Map<string, bigint>,
 ) {
   if (!products.length) return [];
   const [balances] = await c.execute<RowDataPacket[]>(
@@ -85,15 +86,15 @@ async function impact(
   return products.map((p) => {
     const sum = (rows: RecordData[]) =>
       rows.reduce((s, l) => (l.sales_item_id === p.id ? s + units(l.qty) : s), 0n);
-    const current = parseDecimal(
-      balances.find((b) => b.sales_item_id === p.id)?.on_hand ?? "0",
-      stockSpec,
-    );
+    const current =
+      projected?.get(p.id) ??
+      parseDecimal(balances.find((b) => b.sales_item_id === p.id)?.on_hand ?? "0", stockSpec);
     const demand = sum(lines);
     const previous = effective(before) ? sum(oldLines) : 0n;
     const next = effective(after) ? demand : 0n;
     const { delta, shortage } = saleDelta(current, previous, next, issued.get(String(p.id)) ?? 0n);
     const remaining = current + delta;
+    projected?.set(p.id, remaining);
     const missing = Number(after.status) === 0 && demand > current ? demand - current : shortage;
     return {
       itemId: p.public_id,
@@ -114,6 +115,7 @@ export async function prepare(
   command: Command,
   settings: Settings,
   write: boolean,
+  projected?: Map<string, bigint>,
 ) {
   const { action } = command;
   const grant = async (code: string) => {
@@ -121,7 +123,7 @@ export async function prepare(
     else readScope(c, code);
   };
   await grant("sales.view");
-  await grant("sales." + action);
+  await grant(salePermission(action));
   const confirmNow = action === "create" && command.confirmNow;
   if (confirmNow) await grant("sales.confirm");
   const clone = action === "clone";
@@ -130,12 +132,30 @@ export async function prepare(
       ? undefined
       : await load(c, command.id, clone ? command.revision : undefined, write);
   const { old, header, lines: previous = [] } = existing ?? {};
+  let restoredStatus: number | undefined;
   if (existing && "revision" in command) {
     if (String(header!.revision) !== String(command.revision)) {
       if (!clone) throw conflict();
       await grant("sales.history");
     }
-    if (!clone && Number(old!.status) === 2) throw conflict();
+    if (action === "unvoid") {
+      if (Number(old!.status) !== 2) throw conflict();
+      // Trust only the exact previous version linked by this cancellation, never a client-supplied status.
+      const [[prior]] = await c.execute<RowDataPacket[]>(
+        `SELECT v.status FROM erp_operations op JOIN sales_order_versions v ON v.id=op.from_order_version_id
+        WHERE op.id=? AND op.action='void' AND op.state=1 AND op.to_order_version_id=?
+        AND v.order_id=? AND v.revision=? AND v.status IN (0,1)`,
+        [old!.operation_id, old!.id, header!.id, command.revision - 1],
+      );
+      if (!prior)
+        throw new ApiError(
+          409,
+          "NO_PREVIOUS_STATUS",
+          "Không có phiên bản trước khi hủy để khôi phục phiếu này.",
+        );
+      restoredStatus = Number(prior.status);
+      if (restoredStatus === 1) await grant("sales.confirm");
+    } else if (!clone && Number(old!.status) === 2) throw conflict();
     if (action === "confirm" && Number(old!.status) !== 0) throw conflict();
     if (
       (action === "hide" || action === "unhide") &&
@@ -159,13 +179,14 @@ export async function prepare(
   const products = [...catalog.values()];
   const sourceById = new Map(previous.map((l) => [l.public_id, l]));
   const status =
-    action === "void"
+    restoredStatus ??
+    (action === "void"
       ? 2
       : action === "confirm" || confirmNow
         ? 1
         : clone
           ? 0
-          : Number(old?.status ?? 0);
+          : Number(old?.status ?? 0));
   const visible =
     clone || action === "unhide" ? 1 : action === "hide" ? 0 : Number(old?.visible ?? 1);
   const original = old && json(old.customer_snapshot);
@@ -219,6 +240,14 @@ export async function prepare(
   }
   const people = await customers(c, uniq([customerId, ...checked.map((q) => q.customerId)]), write);
   const customer = people.get(customerId);
+  // Restore the original amounts and VAT, but never bypass a current X or reactivate deleted masters.
+  if (restoredStatus === 1) {
+    if (!customer) throw missing();
+    for (const l of previous) {
+      if (!l.itemId) throw missing();
+      active(catalog.get(l.itemId)!);
+    }
+  }
   const baselineRate =
     old && !clone && (!form || form.customerId === old.customer_id)
       ? previousRate
@@ -249,7 +278,7 @@ export async function prepare(
     await grant("sales.vat_toggle");
   if (inputs?.some(({ l }) => "price" in l)) await grant("sales.price_override");
   // Recheck the destination pair even for retained quotes, clones and changed customers.
-  if (customerId && (action === "confirm" || inputs)) {
+  if (customerId && (action === "confirm" || restoredStatus === 1 || inputs)) {
     const ids = uniq(inputs?.map(({ l }) => l.itemId) ?? previous.map((l) => l.itemId));
     if (ids.length) {
       const [blocked] = await c.execute<RowDataPacket[]>(
@@ -433,7 +462,7 @@ export async function prepare(
     );
   const before = clone ? undefined : old,
     oldLines = clone ? [] : previous;
-  const stock = await impact(c, products, before, oldLines, version, lines, write);
+  const stock = await impact(c, products, before, oldLines, version, lines, write, projected);
   const deficits = stock.filter((s) => s.requiresOverride);
   const expectedNegatives = deficits
     .map(({ itemId, before, after, shortage }) => ({ itemId, before, after, shortage }))

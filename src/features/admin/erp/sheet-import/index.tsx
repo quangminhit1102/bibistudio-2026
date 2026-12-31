@@ -1,3 +1,4 @@
+import { priceChanged, type Draft } from "../pricing/model";
 import { DeletionProvider } from "../Deletion";
 import { deletionContext, type Target } from "../useDeletion";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -10,8 +11,11 @@ import "../workspace.css";
 import "./sheet.css";
 
 type Kind = "customers" | "items" | "sales";
-type Props = { kind: Kind; onSuccess: () => void };
+type Props =
+  | { kind: Kind; onSuccess: () => void; onPrices?: never }
+  | { kind: "prices"; onPrices: (rows: Draft[]) => boolean; onSuccess?: never };
 type Preview = {
+  drafts?: Draft[];
   cleanup?: Target[];
   headers: string[];
   rows: { row: number; values: string[] }[];
@@ -20,8 +24,15 @@ type Preview = {
   token: string | null;
   errors: { sheet: string; row: number; column: string; value: string; message: string }[];
 };
-const titles = { customers: "khách hàng", items: "sản phẩm", sales: "phiếu nháp" };
+const titles = {
+  prices: "dòng giá",
+  customers: "khách hàng",
+  items: "sản phẩm",
+  sales: "phiếu nháp",
+};
 const help = {
+  prices:
+    "Nhập mã ERP hoặc mã trong tệp Excel gốc. Để trống mã khách để sửa giá mặc định. Với khách cụ thể, nhập X để ngừng bán hoặc 0 để dùng lại giá mặc định.",
   customers:
     "ERP cấp mã KH tự động. Mã Excel vẫn dùng để nhập phiếu. Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên.",
   items:
@@ -62,9 +73,13 @@ function Grid({ headers, rows }: { headers: string[]; rows: string[][] }) {
         <tbody>
           {rows.map(([first, ...values], i) => (
             <tr key={i}>
-              <th scope="row">{first}</th>
+              <th scope="row" data-label={headers[0]}>
+                {first}
+              </th>
               {values.map((v, j) => (
-                <td key={j}>{v || "-"}</td>
+                <td key={j} data-label={headers[j + 1]}>
+                  {v || "-"}
+                </td>
               ))}
             </tr>
           ))}
@@ -74,17 +89,22 @@ function Grid({ headers, rows }: { headers: string[]; rows: string[][] }) {
   );
 }
 
-export function SheetImport({ kind, onSuccess }: Props) {
+export function SheetImport(props: Props) {
+  const { kind } = props;
   const { session, http } = useAdmin();
   const resource = kind === "items" ? "sales_items" : kind;
   if (
     !http ||
     session?.kind !== "http" ||
-    !["view", "create", "import"].every((p) => canCode(session, resource + "." + p))
+    !(
+      kind === "prices"
+        ? ["pricing.update", "pricing.view", "customers.view", "sales_items.view"]
+        : ["view", "create", "import"].map((p) => resource + "." + p)
+    ).every((p) => canCode(session, p))
   )
     return null;
   const storageKey = "erp-sheet:" + session.userId + ":" + kind;
-  return <Importer key={storageKey} {...{ storageKey, http, kind, onSuccess }} />;
+  return <Importer key={storageKey} {...props} storageKey={storageKey} http={http} />;
 }
 
 function Importer({
@@ -92,12 +112,16 @@ function Importer({
   http,
   kind,
   onSuccess,
+  onPrices,
 }: Props & { storageKey: string; http: AdminHttpClient }) {
+  const pricing = kind === "prices";
   const path = "/api/erp/sheet-import/" + kind + "/";
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState<Preview>();
-  const [pending, setPending] = useState(() => sessionStorage.getItem(storageKey));
+  const [pending, setPending] = useState(() =>
+    pricing ? null : sessionStorage.getItem(storageKey),
+  );
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -106,6 +130,22 @@ function Importer({
   useEffect(() => () => running.current?.abort(), []);
   const errors =
     preview?.errors.map((e) => [e.sheet, String(e.row), e.column, e.value, e.message]) ?? [];
+  const invalidRows = new Set(preview?.errors.map((e) => e.row)).size;
+  const changes = preview?.drafts?.filter(priceChanged) ?? [];
+  function confirm() {
+    if (!pricing) {
+      void run("commit");
+      return;
+    }
+    if (!changes.length || errors.length) return;
+    if (!onPrices(changes)) {
+      setError("Chưa thể lưu. Hãy kiểm tra yêu cầu đang xử lý.");
+      return;
+    }
+    setFile(undefined);
+    setPreview(undefined);
+    setOpen(false);
+  }
   function clearPending() {
     sessionStorage.removeItem(storageKey);
     setPending(null);
@@ -118,7 +158,7 @@ function Importer({
     setFile(undefined);
     setPreview(undefined);
     setDone("Đã nhập " + count + " " + titles[kind] + ".");
-    onSuccess();
+    onSuccess?.();
   }
   async function run(action: "preview" | "commit" | "template" | "errors" | "reconcile") {
     if (running.current) return;
@@ -199,9 +239,12 @@ function Importer({
         }}
         returnFocus={trigger}
         wide
-        className="erp-sheet-modal"
-        title={"Import Excel · " + titles[kind]}
-        description="Chỉ tạo mới, không ghi đè. Nếu có lỗi, toàn bộ tệp sẽ không được nhập."
+        className={pricing ? "erp-sheet-modal erp-price-sheet" : "erp-sheet-modal"}
+        title={"Import Excel · " + (pricing ? "Bảng giá theo khách hàng" : titles[kind])}
+        description={
+          (pricing ? "Chỉ cập nhật các giá thay đổi." : "Chỉ tạo mới, không ghi đè.") +
+          " Nếu có lỗi, toàn bộ tệp sẽ không được nhập."
+        }
       >
         <div className="a-dialog-body erp-panel">
           {done ? (
@@ -219,8 +262,9 @@ function Importer({
             <>
               <p>{help[kind]}</p>
               <p>
-                Mẫu .xlsx tối đa 1 MiB, {kind === "sales" ? 2000 : 500} dòng. Dùng văn bản cho mã và
-                điện thoại. Không dùng công thức.
+                Mẫu .xlsx tối đa 1 MiB, {pricing ? 1000 : kind === "sales" ? 2000 : 500} dòng. Dùng
+                văn bản cho mã
+                {pricing ? "" : " và điện thoại"}. Không dùng công thức.
               </p>
               <div className="erp-tools">
                 <Button
@@ -233,7 +277,7 @@ function Importer({
                 </Button>
                 <small>
                   Mẫu có dữ liệu DEMO. Xóa các dòng mẫu trước khi nhập thật. Khi thử trên môi trường
-                  kiểm thử, nhập khách hàng và sản phẩm trước phiếu.
+                  kiểm thử, nhập khách hàng và sản phẩm trước{pricing ? " bảng giá" : " phiếu"}.
                 </small>
                 <input
                   type="file"
@@ -259,6 +303,12 @@ function Importer({
                 </Button>
               </div>
               {file && <p>{file.name}</p>}
+              {preview && (
+                <strong role="status">
+                  {preview.rows.length} dòng dữ liệu · {preview.rows.length - invalidRows} hợp lệ ·{" "}
+                  {invalidRows} dòng lỗi
+                </strong>
+              )}
               {preview &&
                 (errors.length ? (
                   <>
@@ -288,16 +338,20 @@ function Importer({
                       headers={["Dòng", ...preview.headers]}
                       rows={preview.rows.map((r) => [String(r.row), ...r.values])}
                     />
-                    <div className="erp-tools">
-                      <Button
-                        variant="primary"
-                        disabled={!!busy || !preview.token}
-                        loading={busy === "commit"}
-                        onClick={() => run("commit")}
-                      >
-                        Xác nhận nhập {preview.count} {titles[kind]}
-                      </Button>
-                    </div>
+                    {pricing && !changes.length ? (
+                      <p>Giá trong tệp trùng với bảng giá hiện tại. Không có thay đổi cần lưu.</p>
+                    ) : (
+                      <div className="erp-tools">
+                        <Button
+                          variant="primary"
+                          disabled={!!busy || (!pricing && !preview.token)}
+                          loading={busy === "commit"}
+                          onClick={confirm}
+                        >
+                          Xác nhận nhập {pricing ? changes.length : preview.count} {titles[kind]}
+                        </Button>
+                      </div>
+                    )}
                   </>
                 ))}
             </>

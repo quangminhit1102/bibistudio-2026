@@ -333,7 +333,10 @@ export function createAdminHttp(options: Options = {}) {
             : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ),
       }),
-    downloadSheetTemplate: (kind: "customers" | "items" | "sales", signal: AbortSignal) =>
+    downloadSheetTemplate: (
+      kind: "customers" | "items" | "sales" | "prices",
+      signal: AbortSignal,
+    ) =>
       authorizedRequest<Blob>("/api/erp/sheet-import/" + kind + "/template", {
         signal,
         readBlob: "xlsx",

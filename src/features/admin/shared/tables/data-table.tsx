@@ -44,6 +44,7 @@ export function DataTable<T extends { id: string }>({
   selection,
   onSelectionChange,
   selectable = true,
+  hideSelectionSummary = false,
   mobileRow,
   pageSizes = [10, 20, 50, 100],
   rowProps,
@@ -64,6 +65,7 @@ export function DataTable<T extends { id: string }>({
   selection?: RowSelectionState;
   onSelectionChange?: (s: RowSelectionState) => void;
   selectable?: boolean;
+  hideSelectionSummary?: boolean;
   mobileRow?: (row: T) => ReactNode;
   pageSizes?: number[];
   tableLabel?: string;
@@ -178,7 +180,7 @@ export function DataTable<T extends { id: string }>({
             ))}
         </div>
       )}
-      {Object.values(rowsSelected).filter(Boolean).length > 0 && (
+      {!hideSelectionSummary && Object.values(rowsSelected).some(Boolean) && (
         <p style={{ fontSize: 11, marginBottom: 10 }}>
           Đã chọn {Object.values(rowsSelected).filter(Boolean).length} bản ghi{" "}
           <Button

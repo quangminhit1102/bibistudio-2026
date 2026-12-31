@@ -817,3 +817,98 @@ test("list menu opens a pinned print without writes or edit permission", async (
   await screen.findByTitle("Phiếu giao hàng xem trước");
   expect(request.mock.calls.every(([, o]) => !o.body)).toBe(true);
 });
+
+test("batch confirm without delete rights requires shortage acknowledgement and retries the same keys", async () => {
+  grants.push("sales.confirm");
+  const rows = [slip, { ...slip, id: "second", code: "PGH-02" }].map((s) => ({
+    ...s,
+    status: "draft",
+  }));
+  const writes: unknown[] = [];
+  request.mockImplementation(async (path, options) => {
+    if (path === root + "/batch/preview")
+      return {
+        rows: [{ stock: [] }, { stock: [{ name: "Sổ", shortage: "2" }], negativeReview: "proof" }],
+      };
+    if (path === root + "/batch") {
+      writes.push(options.body);
+      if (writes.length === 1) throw new Error("network");
+      return { count: 2 };
+    }
+    return { rows };
+  });
+  open();
+  fireEvent.click(await screen.findByLabelText("Chọn trang hiện tại"));
+  expect(screen.queryByText("Xóa (2)")).toBeNull();
+  fireEvent.click(screen.getByText("Đổi trạng thái (2)"));
+  const save = await screen.findByText("Xác nhận bán 2 phiếu");
+  expect(save).toBeDisabled();
+  fireEvent.click(screen.getByLabelText(/Vẫn bán đủ/));
+  fireEvent.click(save);
+  fireEvent.click(await screen.findByText("Thử lại cùng yêu cầu"));
+  expect(await screen.findByText(/Đã cập nhật 2 phiếu/)).toBeVisible();
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toEqual(writes[1]);
+  expect(writes[0]).toMatchObject({
+    action: "confirm",
+    rows: [
+      { id: slip.id, revision: 2 },
+      { id: "second", negativeReview: "proof" },
+    ],
+  });
+});
+test("batch void keeps delete separate and sends one mandatory reason", async () => {
+  fullAccess = true;
+  const rows = [slip, { ...slip, id: "second", code: "PGH-02", status: "draft" }];
+  request.mockImplementation(async (path) =>
+    path === root + "/batch/preview"
+      ? { rows: [{ stock: [] }, { stock: [] }] }
+      : path === root + "/batch"
+        ? { count: 2 }
+        : { rows },
+  );
+  open();
+  fireEvent.click(await screen.findByLabelText("Chọn trang hiện tại"));
+  expect(screen.getByText("Xóa (2)")).toBeVisible();
+  expect(screen.getAllByText("Bỏ chọn")).toHaveLength(1);
+  fireEvent.click(screen.getByText("Đổi trạng thái (2)"));
+  const save = await screen.findByText("Hủy 2 phiếu");
+  expect(save).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Lý do hủy chung"), { target: { value: "Khách đổi ý" } });
+  fireEvent.click(save);
+  await screen.findByText(/Đã cập nhật 2 phiếu/);
+  expect(request).toHaveBeenCalledWith(
+    root + "/batch",
+    expect.objectContaining({
+      body: expect.objectContaining({ action: "void", reason: "Khách đổi ý" }),
+    }),
+  );
+});
+
+test("order detail can undo cancellation on the original order without a reason or clone", async () => {
+  grants.push("sales.void", "sales.confirm");
+  const canceled = { ...slip, status: "void" };
+  request.mockImplementation(async (path) =>
+    path === root + "/preview"
+      ? slip
+      : path === root
+        ? { id: slip.id, revision: 3 }
+        : path.includes("?")
+          ? { rows: [canceled] }
+          : canceled,
+  );
+  open();
+  fireEvent.click(await screen.findByText(slip.code));
+  fireEvent.click(await screen.findByRole("button", { name: "Bỏ hủy" }));
+  await screen.findByText(/Giữ mã phiếu và lịch sử/);
+  expect(screen.queryByLabelText("Lý do")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Bỏ hủy" }));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      root,
+      expect.objectContaining({
+        body: expect.objectContaining({ action: "unvoid", id: slip.id, revision: slip.revision }),
+      }),
+    ),
+  );
+});
