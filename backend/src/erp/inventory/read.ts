@@ -58,8 +58,8 @@ export async function inventory(c: PoolConnection, raw: unknown) {
  SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}s.id sku,s.public_id id,s.name,s.code,s.barcode,s.unit,s.active,s.archived_at,s.deleted_at,b.on_hand
  FROM sales_items s LEFT JOIN erp_stock_balances b ON b.generation_id=? AND b.sales_item_id=s.id
  WHERE ${inventoryScope} AND ${active || state === "active" ? "s.active=1 AND s.archived_at IS NULL AND " : state === "inactive" ? "(s.active=0 OR s.archived_at IS NOT NULL) AND " : ""}
- (CONCAT_WS(' ',s.name,s.code,s.barcode) LIKE ? ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
- OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) AND k.raw_identity LIKE ? ESCAPE '='))
+ (LOWER(CONCAT_WS(' ',s.name,s.code,s.barcode)) LIKE LOWER(?) ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
+ OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) AND LOWER(k.raw_identity) LIKE LOWER(?) ESCAPE '='))
  ORDER BY ${sort ? { name: "s.name_search", code: "s.code", unit: "s.unit", onHand: "COALESCE(b.on_hand,0)" }[sort] : "s.barcode=? DESC,s.name_search"} ${direction ?? "asc"},s.id LIMIT ? OFFSET ?`,
     [
       scope.generation,
@@ -194,7 +194,7 @@ export async function documents(c: PoolConnection, raw: unknown, kind: Kind, his
   const [rows] = await c.query<RowDataPacket[]>(
     `
  SELECT ${limit ? "COUNT(*) OVER() resultCount," : ""}${fields} FROM stock_${kind}s h JOIN ${kind}_versions v ON ${history ? "v." + kind + "_id=h.id" : "v.id=h.current_version_id"}
- LEFT JOIN users u ON u.id=v.actor_id WHERE ${inStockHistory("h.public_id")} AND ${kind === "adjustment" ? "h.code<>CONCAT('DELETED-',h.public_id) AND " : ""}${history ? "h.public_id=?" : "(h.code LIKE ? ESCAPE '=' OR v.notes LIKE ? ESCAPE '=' OR v.reason LIKE ? ESCAPE '=')"}
+ LEFT JOIN users u ON u.id=v.actor_id WHERE ${inStockHistory("h.public_id")} AND ${kind === "adjustment" ? "h.code<>CONCAT('DELETED-',h.public_id) AND " : ""}${history ? "h.public_id=?" : "(LOWER(h.code) LIKE LOWER(?) ESCAPE '=' OR LOWER(v.notes) LIKE LOWER(?) ESCAPE '=' OR LOWER(v.reason) LIKE LOWER(?) ESCAPE '=')"}
  ${state ? " AND v.status=?" : ""} ORDER BY ${sort ? { code: "h.code", day: "v.occurred_at", status: "v.status", revision: "v.revision" }[sort] : history ? "v.revision" : "v.occurred_at"} ${direction ?? "desc"},v.id DESC LIMIT ? OFFSET ?`,
     [
       ...(history ? [history] : [like(q), like(q), like(q)]),
