@@ -39,38 +39,35 @@ export function Workbook(props: Props) {
       const wanted = validateRows(sheets[0].data, price);
       const result: (Draft | Line)[] = [];
       if (price) {
-        for (const { sku, customer, value, bad } of wanted) {
-          let found: Draft | undefined;
-          for (let row = 0; ; row += 50) {
-            let more = false;
-            for (let column = 0; ; column += 10) {
-              const page = await http!.request<Result>(
-                "/api/erp/prices?" +
-                  new URLSearchParams({
-                    q: sku,
-                    customer,
-                    row: String(row),
-                    column: String(column),
-                    size: "50",
-                  }),
-              );
-              more = page.moreItems;
-              const item = page.items.find((i) => i.code === sku),
-                buyer = customer ? page.customers.find((c) => c.code === customer) : undefined;
-              if (item && (!customer || buyer)) {
-                found = {
-                  item,
-                  customer: buyer,
-                  price: value,
-                  cell: page.cells?.find((c) => c.customerId === buyer?.id && c.itemId === item.id),
-                };
-                break;
-              }
-              if (!item || !customer || !page.moreCustomers) break;
-            }
-            if (found || !more) break;
+        const seen = new Set<string>();
+        for (let offset = 0; offset < wanted.length; offset += 250) {
+          const batch = wanted.slice(offset, offset + 250);
+          const data = await http!.request<{
+            items: (Result["items"][number] & { source: string })[];
+            customers: (Result["customers"][number] & { source: string })[];
+            cells: NonNullable<Result["cells"]>;
+          }>("/api/erp/prices/lookup", {
+            method: "POST",
+            body: { rows: batch.map(({ sku, customer }) => ({ sku, customer })) },
+          });
+          for (const { sku, customer, value, bad } of batch) {
+            const item =
+              data.items.find((i) => i.source === sku) ??
+              bad("Mã sản phẩm không có, trùng hoặc đã ngừng.");
+            const buyer = customer
+              ? (data.customers.find((i) => i.source === customer) ??
+                bad("Mã khách không có, trùng hoặc đã ngừng."))
+              : undefined;
+            const key = JSON.stringify([item.id, buyer?.id]);
+            if (seen.has(key)) bad("Trùng sản phẩm và khách hàng sau khi đối chiếu mã.");
+            seen.add(key);
+            result.push({
+              item,
+              customer: buyer,
+              price: value,
+              cell: data.cells.find((c) => c.customerId === buyer?.id && c.itemId === item.id),
+            });
           }
-          result.push(found ?? bad("Không tìm thấy SKU hoặc mã khách đang hoạt động."));
         }
       } else {
         const products = new Map<string, Sku>();
