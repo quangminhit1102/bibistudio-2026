@@ -163,7 +163,7 @@ test("PATCH rolls back failed audit, preserves snapshots and replays before revi
   assert.deepEqual(after.extra, before.extra);
   assert.equal(after.notes, "hello");
   assert.equal(after.vat_enabled, 1);
-  assert.equal(Number(after.vat_rate), 8);
+  assert.equal(Number(after.vat_rate), 10);
   const [version] = await f.rows(
     "SELECT CAST(before_snapshot AS CHAR) b,CAST(after_snapshot AS CHAR) a,reason FROM erp_master_versions WHERE entity_type=0 AND revision=2",
   );

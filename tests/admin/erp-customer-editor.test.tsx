@@ -793,3 +793,12 @@ test("edit commit invalidates other ERP reads and opens the returned profile wit
   expect(query.getQueryState(key)?.isInvalidated).toBe(true);
   expect(writes()).toHaveLength(1);
 });
+
+test("VAT defaults to 10 and remains editable", async () => {
+  setup();
+  await screen.findByLabelText(/Tên khách/);
+  fill(/VAT/, "true");
+  expect(field(/Thuế suất/)).toHaveValue(10);
+  fill(/Thuế suất/, "8");
+  expect(field(/Thuế suất/)).toHaveValue(8);
+});

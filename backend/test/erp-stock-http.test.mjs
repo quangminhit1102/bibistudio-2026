@@ -36,6 +36,7 @@ test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledge
   assert.equal((await user(stock + "?q=excluded")).rows.length, 0);
   const [sku] = (await user(stock + "?q=fixture-sku")).rows;
   assert.deepEqual(sku.aliases, ["fixture-sku"]);
+  assert.equal((await user(stock + "?q=FIXTURE-SKU")).rows[0].id, itemId);
   assert.equal(sku.id, itemId);
   const create = cmd("create", { day, lines: [line, line] });
   await write(create, 403);
@@ -83,6 +84,11 @@ test("stock-only HTTP: drafts, net duplicate posting, immutable snapshots, ledge
   await adjust(move, 403);
   await grant("adjust");
   const change = await adjust(move);
+  assert.equal(
+    (await user(adjustments + "?q=" + encodeURIComponent("KIỂM KÊ"))).rows[0].id,
+    change.id,
+  );
+  assert.equal((await user(receipts + "?q=" + encodeURIComponent("kiỂm kê"))).rows[0].id, pin.id);
   assert.equal((await user(adjustments + "/" + change.id)).direction, -1);
   assert.equal((await user(adjustments)).rows[0].id, change.id);
   assert.equal((await user(receipts + "?status=confirmed")).rows[0].id, pin.id);

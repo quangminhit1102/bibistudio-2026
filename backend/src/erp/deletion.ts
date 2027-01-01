@@ -419,11 +419,11 @@ export async function trashList(ctx: EngineContext, actor: AuthPrincipal, raw: u
           : "stock_receipts h JOIN receipt_versions v ON v.id=h.current_version_id AND v.receipt_id=h.id";
         const where = [
           sale ? "(v.status IN (0,2) OR (v.status=1 AND v.visible=0))" : "v.status IN (0,2)",
-          "LOCATE(?,h.code)>0",
+          "LOCATE(LOWER(?),LOWER(h.code))>0",
         ];
         const args = [q];
         if (deletedBy) {
-          where.push("LOCATE(?,u.display_name)>0");
+          where.push("LOCATE(LOWER(?),LOWER(u.display_name))>0");
           args.push(deletedBy);
         }
         if (from) {
@@ -459,7 +459,7 @@ export async function trashList(ctx: EngineContext, actor: AuthPrincipal, raw: u
       if (deletedBy) {
         if (live) throw stale();
         extra +=
-          " AND EXISTS(SELECT 1 FROM erp_operations o JOIN users u ON u.id=o.actor_id WHERE o.target_identity=d.id AND o.state=1 AND o.to_revision=d.revision AND o.action=IF(d.kind='customers','customers.trash','sales_items.trash') AND LOCATE(?,u.display_name)>0)";
+          " AND EXISTS(SELECT 1 FROM erp_operations o JOIN users u ON u.id=o.actor_id WHERE o.target_identity=d.id AND o.state=1 AND o.to_revision=d.revision AND o.action=IF(d.kind='customers','customers.trash','sales_items.trash') AND LOCATE(LOWER(?),LOWER(u.display_name))>0)";
         values.push(deletedBy);
       }
       if (from) {
@@ -486,7 +486,7 @@ export async function trashList(ctx: EngineContext, actor: AuthPrincipal, raw: u
         `SELECT kind,id,code,name,revision,DATE_FORMAT(stamp,'%d/%m/%Y %H:%i') deleted FROM (
 SELECT 'customers' kind,CONVERT(id USING utf8mb4) COLLATE utf8mb4_bin id,code,CONVERT(name USING utf8mb4) COLLATE utf8mb4_unicode_ci name,revision,${when} stamp FROM customers WHERE deleted_at ${condition} AND code_provenance='erp_native'
 UNION ALL SELECT 'items',public_id,code,name,revision,${when} FROM sales_items WHERE deleted_at ${condition} AND legacy_identity IS NULL AND archived_at IS NULL
-) d WHERE LOCATE(?,CONCAT_WS(' ',name,code))>0 ${extra} ORDER BY stamp DESC,kind,id LIMIT 26 OFFSET ${page * 25}`,
+) d WHERE LOCATE(LOWER(?),LOWER(CONCAT_WS(' ',name,code)))>0 ${extra} ORDER BY stamp DESC,kind,id LIMIT 26 OFFSET ${page * 25}`,
         values,
       );
       return {

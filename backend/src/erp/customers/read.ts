@@ -68,14 +68,17 @@ function scope(c: PoolConnection) {
 }
 
 export async function listCustomers(c: PoolConnection, raw: unknown) {
-  const where = [scope(c), "CONCAT_WS(' ',code,name,address,phone) LIKE ? ESCAPE '='"];
+  const where = [
+    scope(c),
+    "LOWER(CONCAT_WS(' ',code,name,address,phone)) LIKE LOWER(?) ESCAPE '='",
+  ];
   const parsed = query.safeParse(raw);
   if (!parsed.success) throw invalidFilter(String(parsed.error.issues[0].path[0] ?? "query"));
   if (parsed.data.export) readScope(c, "customers.export");
   const { row, q, status, source, limit, sort, direction, vat } = parsed.data;
   const values = ["%" + q.replace(/[=%_]/g, "=$&") + "%"];
   if (/^KH-[a-f0-9]{1,8}$/i.test(q)) {
-    where[1] = "(" + where[1] + " OR code LIKE ?)";
+    where[1] = "(" + where[1] + " OR LOWER(code) LIKE LOWER(?))";
     values.push("ERP-" + q.slice(3).toLowerCase() + "%");
   }
   if (vat !== "all") where.push(vat === "yes" ? "vat_enabled=1" : "vat_enabled=0");

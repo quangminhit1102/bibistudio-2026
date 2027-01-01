@@ -24,6 +24,7 @@ const customer = {
   address: "Địa chỉ thử",
   representative: null,
   vat: 1,
+  vatRate: 10,
   revision: 1,
   source: "excel_import",
   active: 1,
@@ -225,7 +226,14 @@ test("mobile filters expand on demand and each card keeps code, contact, VAT and
   request.mockResolvedValueOnce({
     customers: [
       customer,
-      { ...customer, id: "2", name: "Khách khác", state: "inactive", source: "erp_native" },
+      {
+        ...customer,
+        id: "2",
+        name: "Khách khác",
+        vatRate: 8,
+        state: "inactive",
+        source: "erp_native",
+      },
     ],
     moreCustomers: false,
   });
@@ -235,8 +243,9 @@ test("mobile filters expand on demand and each card keeps code, contact, VAT and
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   const cards = await screen.findAllByRole("row", { name: /Khách thử|Khách khác/ });
   expect(cards).toHaveLength(2);
-  for (const text of ["001", "0123456", "8%", "Đang hoạt động"])
+  for (const text of ["001", "0123456", "Có (10%)", "Đang hoạt động"])
     expect(cards[0]).toHaveTextContent(text);
+  expect(cards[1]).toHaveTextContent("Có (8%)");
   expect(cards[1]).toHaveTextContent("Đã ngừng");
   expect(cards[1]).not.toHaveTextContent("ERP");
   expect(cards[0]).not.toHaveTextContent("Excel");

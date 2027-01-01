@@ -47,7 +47,7 @@ function initial(c?: Detail): Draft {
   return {
     name: c?.name ?? "",
     kind: c?.kind ?? "",
-    vatRate: String(c?.vat ? (c.vatRate ?? 8) : 8),
+    vatRate: String(c?.vat ? (c.vatRate ?? 10) : 10),
     vat: c ? String(c.vat) : "",
     representative: c?.representative ?? "",
     email: c?.email ?? "",
@@ -71,8 +71,10 @@ function patch(draft: Draft, c?: Detail) {
       }
       continue;
     }
-    if (k === "vat") changes.vat = value === "true";
-    else if (k === "kind") changes.kind = value as Detail["kind"];
+    if (k === "vat") {
+      changes.vat = value === "true";
+      if (changes.vat) changes.vatRate = Number(draft.vatRate);
+    } else if (k === "kind") changes.kind = value as Detail["kind"];
     else if (k === "name") changes.name = value;
     else changes[k] = value || null;
   }

@@ -57,7 +57,7 @@ export function customerValues(id: BusinessId, intent: Extract<Intent, { action:
     fields.name,
     fields.kind,
     Number(fields.vat),
-    fields.vat ? (fields.vatRate ?? 8) : 0,
+    fields.vat ? (fields.vatRate ?? 10) : 0,
     fields.phone ?? null,
     fields.email ?? null,
     fields.address ?? null,
@@ -110,7 +110,7 @@ async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorI
     }
     if (fields.vat !== undefined) {
       assignments.push("vat_enabled=?", "vat_rate=?");
-      values.push(Number(fields.vat), fields.vat ? (fields.vatRate ?? 8) : 0);
+      values.push(Number(fields.vat), fields.vat ? (fields.vatRate ?? 10) : 0);
     }
   } else {
     assignments.push("active=?");

@@ -654,7 +654,7 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.erp-panel .erp-detail-heading .a-badge {
+.erp-panel .a-badge {
   white-space: nowrap;
   font-size: 12px;
   line-height: 1.4;
@@ -717,7 +717,7 @@
   .erp-panel .erp-detail-heading h1 {
     font-size: 20px;
   }
-  .erp-panel .erp-detail-heading .a-badge {
+  .erp-panel .a-badge {
     font-size: 11px;
     padding: 3px 7px;
   }

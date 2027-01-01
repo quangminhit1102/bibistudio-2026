@@ -40,6 +40,10 @@ test("matrix export rights, save groups, history search and cell conflict eviden
     saved: false,
   });
   const log = await admin(path + "/history?q=" + encodeURIComponent(command.reason));
+  assert.deepEqual(
+    (await admin(path + "/history?q=" + encodeURIComponent(command.reason.toUpperCase()))).history,
+    log.history,
+  );
   assert.equal(log.history.length, 2);
   assert.ok(log.history[0].batch);
   assert.equal(log.history[0].batch, log.history[1].batch);
