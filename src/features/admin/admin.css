@@ -3491,8 +3491,8 @@
 .invoice-tags button {
   border: 0;
   border-radius: 5px;
-  background: #e3f0eb;
-  color: #235443;
+  background: #e5e7eb;
+  color: #374151;
   padding: 4px 8px;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -3535,7 +3535,7 @@
   min-height: 40px;
 }
 .billing-emails .invoice-tags:focus-within {
-  border-color: #73978c;
+  border-color: #6b7280;
 }
 .billing-emails .invoice-tags button {
   min-height: 0;
@@ -3547,8 +3547,6 @@
   line-height: 17px;
   font-size: 12px;
   font-weight: 500;
-  background: #e1f1ec;
-  color: #205b4b;
 }
 .billing-emails .invoice-tags button.bad {
   background: #fee4e2;
