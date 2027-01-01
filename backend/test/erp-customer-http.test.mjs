@@ -502,6 +502,7 @@ test("Separate store and invoice fields validate every email, update and keep hi
   const { admin } = await f.http();
   const changes = {
     ...create.changes,
+    email:"contact@example.org",representative:"Người đại diện cũ",
     address: "Cửa hàng",
     companyName: "Công ty A",
     billingAddress: "Trụ sở",
@@ -527,6 +528,7 @@ test("Separate store and invoice fields validate every email, update and keep hi
   });
   const after = await admin(path);
   assert.equal(after.companyName, "B");
+  for(const k of ["phone","email","representative","address","billingAddress"])assert.equal(after[k],changes[k]);
   assert.equal(after.invoiceEmails, null);
   assert.equal(after.taxCode, "001234");
   assert.equal(Number((await admin(base)).customers[0].invoiceComplete), 0);

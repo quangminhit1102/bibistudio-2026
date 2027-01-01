@@ -4,7 +4,14 @@ import { useAdmin, useRecord, useRole } from "../../services/context";
 import { can } from "../../accounts/permissions";
 import { Card, ErrorState, PageTitle, Skeleton, useNotice } from "../../shared/ui/primitives";
 import { saveSetting } from "../service";
-export default function Preferences() {
+import {GeneralVat} from "../../erp/GeneralVat";
+import {site} from "@/platform/site";
+export default function Preferences(){
+ const {session}=useAdmin();
+ if(session?.kind!=="http")return <DemoSettings/>
+ return <section className="erp-panel"><PageTitle title="Cài đặt chung"/><Card><h2>BiBi Studio</h2><p>Email liên hệ</p><strong>{site.contact.email}</strong><p>Địa chỉ công ty</p><strong>{site.company?.address ?? "Chưa nhập"}</strong></Card><Card><h2>Thuế giá trị gia tăng</h2><GeneralVat/></Card></section>
+}
+function DemoSettings() {
   const runtime = useAdmin(),
     role = useRole(),
     query = useRecord("settings", "general"),

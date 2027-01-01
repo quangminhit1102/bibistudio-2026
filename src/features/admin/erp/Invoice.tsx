@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState,useId } from "react";
 import { z } from "zod/v4";
 export type Invoice = {
   companyName: string;
@@ -14,32 +14,32 @@ export const blankInvoice: Invoice = {
 };
 export const invoiceRows = (i: Invoice) => [
   ["Tên công ty", i.companyName],
-  ["Địa chỉ xuất hóa đơn", i.billingAddress],
+  ["Địa chỉ công ty", i.billingAddress],
   ["Mã số thuế", i.taxCode],
   ["Email nhận hóa đơn", i.invoiceEmails],
 ];
 export const validEmails = (s: string) =>
-  !s || s.split(",").every((e) => z.email().safeParse(e.trim()).success);
+  !s || s.length<=2000 && s.split(",").every((e) => z.email().safeParse(e.trim()).success);
 export function EmailTags({
   value,
   change,
-  disabled = false,
+  disabled = false,id,error,
 }: {
   value: string;
   change: (s: string) => void;
-  disabled?: boolean;
+  disabled?: boolean;id?:string;error?:string;
 }) {
-  const [editing, set] = useState(false);
+  const msg=useId();const [editing, set] = useState(false);
   const parts = value.split(",").map((x) => x.trim());
   const pending = editing ? (parts.pop() ?? "") : "";
-  const tags = parts.filter(Boolean);
+  const tags = parts.filter(Boolean);const warning=error|| (value.length>2000?"Tối đa 2.000 ký tự.":(!validEmails(value)&&(!editing||tags.some(x=>!validEmails(x)))?"Kiểm tra email nhận hóa đơn.":""));
   function save(v: string) {
     const next = [...tags, ...v.split(/[,;\n]/)].map((s) => s.trim()).filter(Boolean);
     set(false);
     change([...new Set(next)].join(", "));
   }
   return (
-    <div className="invoice-tags">
+    <div className="billing-emails"><div className="invoice-tags">
       {tags.map((v, i) => (
         <button
           key={i}
@@ -55,7 +55,7 @@ export function EmailTags({
         </button>
       ))}
       <input
-        aria-label="Email nhận hóa đơn"
+        id={id} aria-invalid={!!warning} aria-describedby={warning?msg:undefined} aria-label="Email nhận hóa đơn"
         disabled={disabled}
         value={pending}
         placeholder="Nhập email rồi Enter"
@@ -63,21 +63,21 @@ export function EmailTags({
           const v = e.target.value;
           if (/[,;\n]/.test(v)) save(v);
           else {
-            set(true);
-            change([...tags, v].join(", "));
+            set(!!v);
+            change([...tags, v].filter(Boolean).join(", "));
           }
         }}
         onBlur={() => {
           if (editing) save(pending);
         }}
         onKeyDown={(e) => {
-          if (["Enter", ",", ";"].includes(e.key)) {
+          if (e.nativeEvent.isComposing)return;if (["Enter", ",", ";"].includes(e.key)) {
             e.preventDefault();
             save(pending);
           }
         }}
       />
-      {!validEmails(value) && <small role="alert">Kiểm tra địa chỉ email.</small>}
+      </div>{warning&&<small id={msg} role="alert">{warning}</small>}
     </div>
   );
 }

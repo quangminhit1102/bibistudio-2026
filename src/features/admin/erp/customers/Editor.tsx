@@ -43,7 +43,7 @@ type Key = keyof Editable | "reason";
 import { EmailTags, validEmails } from "../Invoice";
 type Draft = Record<Key, string>;
 type Errors = Partial<Draft>;
-const keys: Key[] = [...fields, "reason"];
+const editableFields=fields.filter(k=>!["phone","email","representative"].includes(k));const keys: Key[] = [...editableFields, "reason"];
 function initial(c?: Detail): Draft {
   return {
     name: c?.name ?? "",
@@ -65,7 +65,7 @@ function initial(c?: Detail): Draft {
 function patch(draft: Draft, c?: Detail) {
   const changes: Partial<Editable> = {};
   const original = initial(c);
-  for (const k of fields) {
+  for (const k of editableFields) {
     const value = draft[k].trim();
     if (c?.lockedFields.includes(k) || value === original[k].trim()) continue;
     if (k === "vatRate") {
@@ -530,11 +530,11 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         key={k}
         label={labels[k]}
         required={required}
-        error={errors[k]}
+        error={k==="invoiceEmails"?undefined:errors[k]}
         description={locked ? "Trường đã khóa, không thể chỉnh sửa trực tiếp." : undefined}
       >
         {k === "invoiceEmails" ? (
-          <EmailTags
+          <EmailTags id={props.id} error={errors[k]}
             disabled={props.disabled}
             value={draft[k]}
             change={(value) => {
@@ -594,10 +594,10 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         />
         {current.error && <ErrorState error={current.error} />}
         {requireChange && <ErrorState error={tooLarge.error} />}
-        {submitted && !!invalid.length && (
+        {submitted && invalid.some(k=>k!=="invoiceEmails") && (
           <Card>
             <h2>Kiểm tra thông tin</h2>
-            {invalid.map((k) => (
+            {invalid.filter(k=>k!=="invoiceEmails").map((k) => (
               <a
                 className="a-error"
                 key={k}
@@ -614,7 +614,7 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         )}
         <Card>
           <h2>Thông tin chính</h2>
-          <div className="a-form-grid">
+          <div className="a-form-grid customer-primary">
             {fields.slice(0, 3).map(field)}
             {field("address")}
             {field("notes")}
@@ -627,14 +627,6 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
             {field("billingAddress")}
             {field("taxCode")}
             {field("invoiceEmails")}
-          </div>
-        </Card>
-        <Card>
-          <h2>Liên hệ</h2>
-          <div className="a-form-grid">
-            {field("representative")}
-            {field("phone")}
-            {field("email")}
           </div>
         </Card>
         {base && (

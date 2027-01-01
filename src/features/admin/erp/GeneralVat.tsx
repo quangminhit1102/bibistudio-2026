@@ -36,10 +36,10 @@ function VatButton() {
           void refetch();
         }}
       >
-        Cấu hình chung
+        Cấu hình VAT
       </Button>
       {open && (
-        <Modal title="Cấu hình chung" open={open} onOpenChange={setOpen}>
+        <Modal title="Cấu hình VAT" open={open} onOpenChange={setOpen}>
           {isError || data?.unavailable ? (
             <p role="alert">Chưa thể tải cấu hình thuế.</p>
           ) : data ? (

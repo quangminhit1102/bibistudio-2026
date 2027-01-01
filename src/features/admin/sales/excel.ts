@@ -1,3 +1,4 @@
+import {saveExcel} from "../shared/lib/save-excel";
 import type { SheetData, CellObject } from "write-excel-file/browser";
 import type { PrintDraft } from "./print-draft";
 import type { OrderAmounts } from "./print-document";
@@ -103,13 +104,14 @@ export function deliverySheet(d: PrintDraft, a: OrderAmounts) {
 }
 import { invoiceRows } from "../erp/Invoice";
 export async function exportDelivery(d: PrintDraft, a: OrderAmounts) {
-  const write = (await import("write-excel-file/browser")).default;
+
   const name =
     d.customer
       .replace(/[\\/:*?"<>|]/g, "-")
       .trim()
       .slice(0, 90) || "khach-hang";
-  await write(deliverySheet(d, a), {
+return saveExcel("phieu-giao-hang-" + name + "-" + d.date.split("-").reverse().join("") + ".xlsx",async()=>{
+ const write = (await import("write-excel-file/browser")).default;
+ return write(deliverySheet(d, a), {
     columns: [6, 20, 35, 10, 11, 16, 18].map((width) => ({ width })),
-  }).toFile("phieu-giao-hang-" + name + "-" + d.date.split("-").reverse().join("") + ".xlsx");
-}
+  }).toBlob()})}

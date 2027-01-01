@@ -1,4 +1,4 @@
-import { GeneralVat } from "../GeneralVat";
+import { BillingPeek } from "./BillingPeek";
 import { DeleteTable, DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
@@ -231,7 +231,7 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
           title="Khách hàng"
           actions={
             <div className="a-actions">
-              <GeneralVat />
+
               <SheetImport
                 kind="customers"
                 onSuccess={() => void client.invalidateQueries({ queryKey: keys })}
@@ -463,14 +463,7 @@ const customerColumns: ColumnDef<Summary, unknown>[] = [
     id: "billing",
     header: "Hóa đơn",
     enableSorting: false,
-    cell: ({ row }) =>
-      row.original.invoiceComplete ? (
-        <Badge tone="success">Đủ 4 mục</Badge>
-      ) : row.original.vat ? (
-        <Badge tone="warning">Thiếu thông tin</Badge>
-      ) : (
-        "—"
-      ),
+    cell:({row})=><BillingPeek key={row.original.id} customer={row.original}/>,
   },
   {
     accessorKey: "state",

@@ -25,7 +25,7 @@ const customer = {
   source: "erp_native",
   kind: "company",
   vat: true,
-  phone: "0123",
+  phone: "0900999000",companyName:"0123",
   revision: 4,
   state: "active",
   lockedFields: ["code", "source"],
@@ -136,7 +136,7 @@ test("review changes before any write and preserve failed edits", async () => {
   expect(field(/Loại khách/)).toHaveValue("");
   expect(field(/VAT/)).toHaveValue("");
   await start();
-  fill(/Điện thoại/, " 012.34 ");
+  fill(/Tên công ty/, " 012.34 ");
   fill(/Mã số thuế/, " 001-02 ");
   request.mockResolvedValueOnce({
     ...reviewed,
@@ -156,14 +156,14 @@ test("review changes before any write and preserve failed edits", async () => {
           name: "Tên mới",
           kind: "company",
           vat: false,
-          phone: "012.34",
+          companyName: "012.34",
           taxCode: "001-02",
         },
       },
     }),
   );
   click("Quay lại");
-  expect(field(/Điện thoại/)).toHaveValue(" 012.34 ");
+  expect(field(/Tên công ty/)).toHaveValue(" 012.34 ");
   await review();
   request.mockRejectedValueOnce(new Error("SQL"));
   click("Lưu khách hàng");
@@ -200,7 +200,7 @@ test("revision conflict requires selecting edits against fresh data", async () =
   await screen.findByLabelText(/Tên khách/);
   expect(button("Xem lại")).toBeDisabled();
   fill(/Tên khách/, "Tên mới");
-  fill(/Điện thoại/, "");
+  fill(/Tên công ty/, "");
   fill(/Lý do/, " Sửa ");
   await review();
   request.mockRejectedValueOnce(
@@ -217,7 +217,7 @@ test("revision conflict requires selecting edits against fresh data", async () =
   expect(await screen.findByRole("checkbox", { name: /Tên khách/ })).toBeChecked();
   click("Áp dụng lựa chọn");
   expect(field(/Tên khách/)).toHaveValue("Tên mới");
-  expect(field(/Điện thoại/)).toHaveValue("0123");
+  expect(field(/Tên công ty/)).toHaveValue("0123");
   await review();
   expect(request).toHaveBeenLastCalledWith(
     preview,
@@ -254,35 +254,32 @@ test("inline validation, linked summary, Unicode limits and server fields", asyn
   fireEvent.blur(name);
   expect(screen.getByText("Nhập tên khách hàng.")).toBeVisible();
   fill(/Tên khách/, "🌿".repeat(256));
-  fill(/Điện thoại/, "+...");
-  fill(/Email(?! nhận)/, "bad");
-  fill(/Địa chỉ(?! xuất)/, "a".repeat(1001));
+  fill(/Tên công ty/, "a".repeat(256));
+  fill(/Email nhận hóa đơn/, "bad");
+  fill(/Địa chỉ cửa hàng/, "a".repeat(1001));
   fill(/Ghi chú/, "a".repeat(2001));
-  fill(/Người đại diện/, "a".repeat(256));
+  fill(/Địa chỉ công ty/, "a".repeat(1001));
   click("Xem lại");
   expect(name).toHaveFocus();
-  expect(screen.getAllByRole("link")).toHaveLength(8);
+  expect(screen.getAllByRole("link")).toHaveLength(7);
   expect(request).not.toHaveBeenCalled();
   await start();
   fill(/Tên khách/, "🌿".repeat(255));
-  fill(/Điện thoại/, "+84 (0) 123-4");
-  fill(/Email(?! nhận)/, "test@example.org");
-  fill(/Địa chỉ(?! xuất)/, "a".repeat(1000));
+  fill(/Tên công ty/, "+84 (0) 123-4");
+  fill(/Email nhận hóa đơn/, "test@example.org");
+  fill(/Địa chỉ cửa hàng/, "a".repeat(1000));
   fill(/Ghi chú/, "a".repeat(2000));
-  fill(/Người đại diện/, "a".repeat(255));
+  fill(/Địa chỉ công ty/, "a".repeat(255));
   request.mockRejectedValueOnce(
     new AdminHttpError(400, "INVALID_CUSTOMER_INTENT", "invalid", {
-      fields: [{ field: "email", code: "invalid", message: "Email không hợp lệ." }],
+      fields: [{ field: "invoiceEmails", code: "invalid", message: "Email không hợp lệ." }],
     }),
   );
   click("Xem lại");
-  expect(await screen.findByRole("link", { name: /Email không hợp lệ/ })).toHaveAttribute(
-    "href",
-    "#customer-email",
-  );
-  expect(field(/Email(?! nhận)/)).toHaveFocus();
+  expect(await screen.findByText("Email không hợp lệ.")).toBeVisible();
+  expect(field(/Email nhận hóa đơn/)).toHaveFocus();
   expect(button("Xem lại")).toBeDisabled();
-  fill(/Email(?! nhận)/, "");
+  fill(/Email nhận hóa đơn/, "");
   await review();
 });
 test("duplicate acknowledgement requires reason and second preview; stale tokens require another review", async () => {
@@ -316,10 +313,10 @@ test("Excel locks, only changed fields, one PATCH while busy", async () => {
   request.mockResolvedValueOnce({
     ...customer,
     source: "excel_import",
-    lockedFields: ["name", "kind", "vat", "address", "phone"],
+    lockedFields: ["name", "kind", "vat", "address", "companyName"],
   });
   expect(await screen.findByLabelText(/Tên khách/)).toBeDisabled();
-  for (const key of [/Loại khách/, /VAT/, /Địa chỉ(?! xuất)/, /Điện thoại/])
+  for (const key of [/Loại khách/, /VAT/, /Địa chỉ cửa hàng/, /Tên công ty/])
     expect(field(key)).toBeDisabled();
   fill(/Ghi chú/, "n");
   fill(/Lý do/, "r");
@@ -407,7 +404,7 @@ test("field feedback received during outage focuses the invalid control after re
         fail = () =>
           reject(
             new AdminHttpError(400, "INVALID_CUSTOMER_INTENT", "invalid", {
-              fields: [{ field: "email", code: "invalid", message: "Email không hợp lệ." }],
+              fields: [{ field: "invoiceEmails", code: "invalid", message: "Email không hợp lệ." }],
             }),
           );
       }),
@@ -415,10 +412,10 @@ test("field feedback received during outage focuses the invalid control after re
   click("Xem lại");
   await loseGate(request);
   await act(async () => fail());
-  expect(screen.queryByLabelText(/Email(?! nhận)/)).toBeNull();
+  expect(screen.queryByLabelText(/Email nhận hóa đơn/)).toBeNull();
   click("Thử lại");
-  await screen.findByRole("link", { name: /Email không hợp lệ/ });
-  expect(field(/Email(?! nhận)/)).toHaveFocus();
+  await screen.findByText("Email không hợp lệ.");
+  expect(field(/Email nhận hóa đơn/)).toHaveFocus();
 });
 test("offline editor refocus pauses before expired-token refresh and resumes on reconnect", async () => {
   const { request } = setup(edit, undefined, true);
@@ -705,14 +702,14 @@ test("deleted profile cannot be edited directly", async () => {
   await screen.findByText(/Không thể chỉnh sửa/);
   expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
 });
-test("blank contact clears to null without a reason on edit", async () => {
+test("blank company clears to null without a reason on edit", async () => {
   const { request } = setup(edit);
   await screen.findByLabelText(/Tên khách/);
-  fill(/Điện thoại/, "   ");
+  fill(/Tên công ty/, "   ");
   await review();
   expect(request).toHaveBeenLastCalledWith(
     preview,
-    expect.objectContaining({ body: expect.objectContaining({ changes: { phone: null } }) }),
+    expect.objectContaining({ body: expect.objectContaining({ changes: { companyName: null } }) }),
   );
 });
 test.each([

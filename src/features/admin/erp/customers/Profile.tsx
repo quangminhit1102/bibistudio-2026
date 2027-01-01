@@ -40,9 +40,9 @@ const fields = {
   representative: "Người đại diện",
   phone: "Điện thoại",
   email: "Email",
-  address: "Địa chỉ",
+  address: "Địa chỉ cửa hàng",
   companyName: "Tên công ty",
-  billingAddress: "Địa chỉ xuất hóa đơn",
+  billingAddress: "Địa chỉ công ty",
   invoiceEmails: "Email nhận hóa đơn",
   taxCode: "Mã số thuế",
   notes: "Ghi chú",
@@ -108,18 +108,10 @@ function Information({ customer: c }: { customer: Detail }) {
     <div className="erp-profile-grid">
       <div className="erp-panel">
         <Card>
-          <h2>Nhận diện</h2>
+          <h2>Thông tin chính</h2>
           <dl>
             {row("name")}
             {row("kind")}
-            {row("representative")}
-          </dl>
-        </Card>
-        <Card>
-          <h2>Liên hệ</h2>
-          <dl>
-            {row("phone")}
-            {row("email")}
             {row("address")}
 
             {row("notes")}

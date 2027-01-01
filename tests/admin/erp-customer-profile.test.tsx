@@ -123,7 +123,7 @@ test("tab access prevents network calls and counts", async () => {
   expect(screen.getByText("Mã số thuế").nextElementSibling).toHaveTextContent("-");
   expect(screen.getAllByText("-").length).toBeGreaterThan(0);
   expect(screen.getByText(/chưa xác minh/i)).toBeVisible();
-  expect(screen.getByText("012345")).toBeVisible();
+  expect(screen.queryByText("012345")).toBeNull();expect(screen.queryByText("Liên hệ")).toBeNull();
   expect(canAccessAdminPath(admin().session, path)).toBe(true);
   expect(canAccessAdminPath(admin().session, path, undefined, false)).toBe(false);
   expect(canAccessAdminPath(admin().session, path + "/unknown")).toBe(false);

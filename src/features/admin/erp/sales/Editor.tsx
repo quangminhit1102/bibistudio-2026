@@ -308,7 +308,7 @@ export function Editor({
   }
   function check(intent: "save" | "issue" | "review" | "print") {
     if (form.invoice && !validEmails(form.invoice.invoiceEmails))
-      return fail("Kiểm tra email nhận hóa đơn.");
+      {const el=root.current?.querySelector<HTMLInputElement>(".invoice-tags input");const panel=el?.closest("details");if(panel)panel.open=true;el?.focus();return;}
     if (!customerId && !(mode === "edit" && order?.legacy))
       return fail("Chọn khách hàng cho phiếu.");
     if (!lines.length) return fail("Thêm ít nhất một sản phẩm.");

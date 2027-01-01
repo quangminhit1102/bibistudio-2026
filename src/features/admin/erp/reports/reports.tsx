@@ -1,3 +1,4 @@
+import {saveExcel} from "../../shared/lib/save-excel";
 import { Insights } from "./Insights";
 import { useEffect, useState } from "react";
 import { useAdmin } from "../../services/context";
@@ -79,7 +80,7 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
     if (!r) return;
     const { from, to, revision } = r;
     void download.run(async (signal) => {
-      const file = await http.downloadReport(
+const saved=await saveExcel("bao-cao-"+from+"-"+to+".xlsx",async()=>{      const file = await http.downloadReport(
         new URLSearchParams({
           from,
           to,
@@ -88,13 +89,7 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
         }),
         signal,
       );
-      signal.throwIfAborted();
-      const link = document.createElement("a");
-      link.download = "bao-cao-" + from + "-" + to + ".xlsx";
-      link.href = URL.createObjectURL(file);
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-      return "Đã tạo tệp Excel cho kỳ đang xem.";
+return file},signal);if(!saved)return "Đã hủy xuất Excel.";return "Đã tạo tệp Excel cho kỳ đang xem.";
     });
   }
   return (

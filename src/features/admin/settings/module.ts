@@ -5,13 +5,13 @@ import type { AdminModule } from "../modules";
 export const settingsModule: AdminModule = {
   id: "settings",
   paths: ["/admin/settings/general"],
-  browserOnly: true,
+  browserOnly: false,
   items: [
     {
       group: "management",
       label: "Cài đặt chung",
       path: "/admin/settings/general",
-      resource: "settings",
+      resource: "settings",permissionCodes:["settings.view","settings.update"],
       icon: Settings,
     },
   ],

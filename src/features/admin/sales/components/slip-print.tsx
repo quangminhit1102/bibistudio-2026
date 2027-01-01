@@ -1,3 +1,4 @@
+import {exportDelivery} from "../excel";
 import { blankInvoice, InvoiceFields, validEmails } from "../../erp/Invoice";
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -199,10 +200,8 @@ export function PrintEditor({
                 disabled={!result.html}
                 onClick={async () => {
                   try {
-                    if (result.amounts)
-                      await (
-                        await import("../excel")
-                      ).exportDelivery(
+                    setPrintError("");if (result.amounts)
+                      await exportDelivery(
                         showNumber ? draft : { ...draft, number: "" },
                         result.amounts,
                       );
@@ -309,11 +308,11 @@ export function PrintEditor({
                         value={draft.vat ? "yes" : "no"}
                         onChange={(e) => field("vat", e.target.value === "yes")}
                       >
-                        <option value="yes">Có VAT</option>
+                        <option value="yes">Có VAT ({draft.vatRate}%)</option>
                         <option value="no">Không VAT</option>
                       </select>
                     </Field>
-                    <span>{draft.vat ? draft.vatRate + "%" : ""}</span>{" "}
+
                   </div>
                 </fieldset>
                 <small>
@@ -441,7 +440,7 @@ export function PrintEditor({
           <p className="a-print-note">
             A4 dọc · Chọn tỷ lệ 100%, tắt đầu/chân trang khi in. Bật đồ họa nền để giữ màu bảng.
           </p>
-          {(result.error || printError) && (
+          {(result.error || printError) && result.error!=="Kiểm tra email nhận hóa đơn." && (
             <p className="a-banner a-error" role="alert">
               {result.error || printError}
             </p>

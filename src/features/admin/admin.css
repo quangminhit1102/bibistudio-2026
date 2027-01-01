@@ -3484,3 +3484,17 @@
 .invoice-tags button{border:0;border-radius:5px;background:#e3f0eb;color:#235443;padding:4px 8px;overflow-wrap:anywhere;cursor:pointer}
 .invoice-tags button.bad,.invoice-tags small{color:#b42318;background:#ffeded}
 .invoice-tags input{flex:1 1 165px;min-width:0;border:none!important}
+@media(min-width:760px){
+.a-form-grid.customer-primary{grid-template-columns:repeat(6,minmax(0,1fr))}
+.customer-primary>*{grid-column:span 3}
+.customer-primary>:nth-child(1){grid-column:span 3}
+.customer-primary>:nth-child(2){grid-column:span 2}
+.customer-primary>:nth-child(3){grid-column:span 1}
+}
+.billing-emails{min-width:0;width:100%}
+.billing-emails .invoice-tags{gap:4px;align-items:center;padding:5px 7px;min-height:40px}
+.billing-emails .invoice-tags:focus-within{border-color:#73978c}
+.billing-emails .invoice-tags button{min-height:0;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;padding:3px 7px;line-height:17px;font-size:12px;font-weight:500;background:#e1f1ec;color:#205b4b}
+.billing-emails .invoice-tags button.bad{background:#fee4e2;color:#9a2018}
+.billing-emails .invoice-tags input{flex:1 1 142px;width:142px;min-width:0;min-height:0!important;height:26px!important;box-shadow:none!important;outline:none!important;padding:2px 4px!important;font-size:13px}
+.billing-emails small[role=alert]{display:block;margin-top:4px;font-size:12px;color:#b42318}
