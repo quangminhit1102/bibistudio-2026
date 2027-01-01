@@ -434,10 +434,7 @@ test("sale code uses a global sequence and BIGINT document identities stay exact
   const result = await f.run();
   assert.equal(result.dataRevision, "9007199254740994");
   assert.equal(await f.scalar("SELECT id FROM sales_orders"), "9007199254740993");
-  assert.equal(
-    await f.scalar("SELECT code FROM sales_orders"),
-    "PMH-1",
-  );
+  assert.equal(await f.scalar("SELECT code FROM sales_orders"), "PMH-1");
   assert.equal(await f.scalar("SELECT order_id FROM stock_movements"), "9007199254740993");
 });
 

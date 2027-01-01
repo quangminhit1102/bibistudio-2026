@@ -1,3 +1,4 @@
+import { businessSettings } from "../settings";
 import { businessCode } from "../business-code";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
@@ -63,10 +64,26 @@ export function customerValues(id: BusinessId, intent: Extract<Intent, { action:
     fields.address ?? null,
     fields.representative ?? null,
     fields.notes ?? null,
-    fields.taxCode||fields.companyName||fields.billingAddress||fields.invoiceEmails?JSON.stringify(Object.fromEntries(Object.entries({taxCode:fields.taxCode,companyName:fields.companyName,billingAddress:fields.billingAddress,invoiceEmails:fields.invoiceEmails}).filter(([,v])=>v))):null,
+    fields.taxCode || fields.companyName || fields.billingAddress || fields.invoiceEmails
+      ? JSON.stringify(
+          Object.fromEntries(
+            Object.entries({
+              taxCode: fields.taxCode,
+              companyName: fields.companyName,
+              billingAddress: fields.billingAddress,
+              invoiceEmails: fields.invoiceEmails,
+            }).filter(([, v]) => v),
+          ),
+        )
+      : null,
   ];
 }
 async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorId: BusinessId) {
+  if ("changes" in intent && intent.changes.vat && intent.changes.vatRate === undefined)
+    intent = {
+      ...intent,
+      changes: { ...intent.changes, vatRate: (await businessSettings(c)).rate },
+    } as Intent;
   if (intent.action === "create") {
     try {
       await c.execute(
@@ -100,13 +117,17 @@ async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorI
         values.push(value);
       }
     }
-let expr="extra";
-for(const key of ["taxCode","companyName","billingAddress","invoiceEmails"] as const){
- const value=fields[key];if(value===undefined)continue;
- if(value===null)expr="JSON_REMOVE("+expr+",'$."+key+"')";
- else {expr="JSON_SET(COALESCE("+expr+",JSON_OBJECT()),'$."+key+"',?)";values.push(value)}
-}
-if(expr!=="extra")assignments.push("extra="+expr);
+    let expr = "extra";
+    for (const key of ["taxCode", "companyName", "billingAddress", "invoiceEmails"] as const) {
+      const value = fields[key];
+      if (value === undefined) continue;
+      if (value === null) expr = "JSON_REMOVE(" + expr + ",'$." + key + "')";
+      else {
+        expr = "JSON_SET(COALESCE(" + expr + ",JSON_OBJECT()),'$." + key + "',?)";
+        values.push(value);
+      }
+    }
+    if (expr !== "extra") assignments.push("extra=" + expr);
     if (fields.vat !== undefined) {
       assignments.push("vat_enabled=?", "vat_rate=?");
       values.push(Number(fields.vat), fields.vat ? (fields.vatRate ?? 10) : 0);

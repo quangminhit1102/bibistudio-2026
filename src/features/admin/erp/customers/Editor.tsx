@@ -40,7 +40,8 @@ import "../workspace.css";
 
 type Api = ReturnType<typeof useCustomerApi>;
 type Key = keyof Editable | "reason";
-import {EmailTags,validEmails} from "../Invoice";type Draft = Record<Key, string>;
+import { EmailTags, validEmails } from "../Invoice";
+type Draft = Record<Key, string>;
 type Errors = Partial<Draft>;
 const keys: Key[] = [...fields, "reason"];
 function initial(c?: Detail): Draft {
@@ -53,7 +54,10 @@ function initial(c?: Detail): Draft {
     email: c?.email ?? "",
     phone: c?.phone ?? "",
     address: c?.address ?? "",
-companyName:c?.companyName??"", billingAddress:c?.billingAddress??"", invoiceEmails:c?.invoiceEmails??"", taxCode: c?.taxCode ?? "",
+    companyName: c?.companyName ?? "",
+    billingAddress: c?.billingAddress ?? "",
+    invoiceEmails: c?.invoiceEmails ?? "",
+    taxCode: c?.taxCode ?? "",
     notes: c?.notes ?? "",
     reason: "",
   };
@@ -73,7 +77,6 @@ function patch(draft: Draft, c?: Detail) {
     }
     if (k === "vat") {
       changes.vat = value === "true";
-      if (changes.vat) changes.vatRate = Number(draft.vatRate);
     } else if (k === "kind") changes.kind = value as Detail["kind"];
     else if (k === "name") changes.name = value;
     else changes[k] = value || null;
@@ -110,10 +113,13 @@ function validate(key: Key, raw: string) {
     case "address":
       if (n > 1000) return "Địa chỉ không quá 1.000 ký tự.";
       break;
-    case "companyName":return n>255?"Tên công ty quá dài.":undefined;
-case "billingAddress":return n>1000?"Địa chỉ quá dài.":undefined;
-case "invoiceEmails":return n>2000||!validEmails(v)?"Kiểm tra email nhận hóa đơn.":undefined;
-case "taxCode":
+    case "companyName":
+      return n > 255 ? "Tên công ty quá dài." : undefined;
+    case "billingAddress":
+      return n > 1000 ? "Địa chỉ quá dài." : undefined;
+    case "invoiceEmails":
+      return n > 2000 || !validEmails(v) ? "Kiểm tra email nhận hóa đơn." : undefined;
+    case "taxCode":
       if (/\p{Cc}/u.test(raw)) return "Mã số thuế chứa ký tự điều khiển.";
       if (n > 50) return "Mã số thuế không quá 50 ký tự.";
       break;
@@ -527,7 +533,16 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         error={errors[k]}
         description={locked ? "Trường đã khóa, không thể chỉnh sửa trực tiếp." : undefined}
       >
-        {k==="invoiceEmails"?<EmailTags disabled={props.disabled} value={draft[k]} change={value=>{setDraft(prev=>({...prev,invoiceEmails:value}));setErrors(prev=>({...prev,invoiceEmails:problem(k,value)}))}}/>:k === "kind" ? (
+        {k === "invoiceEmails" ? (
+          <EmailTags
+            disabled={props.disabled}
+            value={draft[k]}
+            change={(value) => {
+              setDraft((prev) => ({ ...prev, invoiceEmails: value }));
+              setErrors((prev) => ({ ...prev, invoiceEmails: problem(k, value) }));
+            }}
+          />
+        ) : k === "kind" ? (
           <select {...props}>
             <option value="">Chọn loại</option>
             {customerKinds.map((o) => (
@@ -600,11 +615,27 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         <Card>
           <h2>Thông tin chính</h2>
           <div className="a-form-grid">
-            {fields.slice(0,3).map(field)}{field("address")}{field("notes")}
+            {fields.slice(0, 3).map(field)}
+            {field("address")}
+            {field("notes")}
           </div>
         </Card>
         <Card>
-          <h2>Thông tin xuất hóa đơn</h2><div className="a-form-grid">{field("companyName")}{field("billingAddress")}{field("taxCode")}{field("invoiceEmails")}</div></Card><Card><h2>Liên hệ</h2><div className="a-form-grid">{field("representative")}{field("phone")}{field("email")}</div>
+          <h2>Thông tin xuất hóa đơn</h2>
+          <div className="a-form-grid">
+            {field("companyName")}
+            {field("billingAddress")}
+            {field("taxCode")}
+            {field("invoiceEmails")}
+          </div>
+        </Card>
+        <Card>
+          <h2>Liên hệ</h2>
+          <div className="a-form-grid">
+            {field("representative")}
+            {field("phone")}
+            {field("email")}
+          </div>
         </Card>
         {base && (
           <details>

@@ -96,7 +96,14 @@ test("one receipt across two tabs, stable replay, revoked preview and late failu
 test("cross-batch duplicate blocks the whole upload and preserves Excel coordinates", async (t) => {
   const { admin, preview, f } = await fixture(t);
   const before = await f.scalar("SELECT COUNT(*) FROM sales_items");
-  const rows = Array.from({ length: 501 }, (_, i) => ["SP" + i, "Sổ", "Cuốn", "1000", "00" + i]);
+  const rows = Array.from({ length: 501 }, (_, i) => [
+    "SP" + i,
+    "Sổ",
+    "Cuốn",
+    "1000",
+    "00" + i,
+    "Sổ tay",
+  ]);
   rows[500][0] = rows[0][0];
   const { job, url } = await preview("items", rows);
   assert.equal(job.state, "invalid");
@@ -118,8 +125,8 @@ test("imports a full catalogue, customer price, draft sale and posted receipt wi
   }
   await save("customers", [["K1", "Lan", "Cá nhân", "Có"]]);
   await save("items", [
-    ["S1", "Sổ", "Cuốn", "12345", "0001"],
-    ["S2", "Thiệp", "Tờ", "6789", "0002"],
+    ["S1", "Sổ", "Cuốn", "12345", "0001", "Sổ tay"],
+    ["S2", "Thiệp", "Tờ", "6789", "0002", "Thiệp"],
   ]);
   await save("prices", [
     ["S1", "K1", "11000"],
@@ -211,8 +218,8 @@ test("batch writes keep per-cell history, rollback late failures and leave draft
   };
   await save("customers", [["K1", "Lan", "Cá nhân", "Có"]]);
   await save("items", [
-    ["S1", "Sổ", "Cuốn", "5000", "001"],
-    ["S2", "Thiệp", "Tờ", "3000", "002"],
+    ["S1", "Sổ", "Cuốn", "5000", "001", "Sổ tay"],
+    ["S2", "Thiệp", "Tờ", "3000", "002", "Thiệp"],
   ]);
   await save("prices", [
     ["S1", "K1", "4500"],

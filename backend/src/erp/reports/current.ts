@@ -8,6 +8,7 @@ export const units = (value: string, scale = 8) => parseDecimal(value, { precisi
 export const money = (v: bigint) => formatDecimal(v, 8);
 export const quantity = (v: bigint) => formatDecimal(v, 4);
 export type ReportLine = {
+  itemType?: string;
   price?: string;
   key: string;
   name: string;
@@ -184,7 +185,7 @@ export async function currentReport(
     );
   if (headers.length > 10000) throw tooLarge();
   const [lines] = await c.execute<RowDataPacket[]>(
-    `SELECT o.order_id,k.raw_identity,s.public_id sku_public_id,l.raw_key,l.name_snapshot,l.sales_item_id,l.stock_policy,l.qty,l.unit_price,l.line_total
+    `SELECT o.order_id,k.raw_identity,s.public_id sku_public_id,JSON_UNQUOTE(JSON_EXTRACT(l.field_provenance,'$.itemType')) itemType,l.raw_key,l.name_snapshot,l.sales_item_id,l.stock_policy,l.qty,l.unit_price,l.line_total
  FROM erp_order_current o JOIN sales_line_versions l ON l.order_version_id=o.current_version_id
  JOIN erp_report_keys k ON k.id=l.report_key_id LEFT JOIN sales_items s ON s.id=l.sales_item_id WHERE ${range} ORDER BY o.order_id,l.line_no LIMIT 50001`,
     bounds,
@@ -216,6 +217,7 @@ export async function currentReport(
       skuLabels.set(l.sales_item_id, "SKU " + (skuLabels.size + 1));
     group.push({
       key: labels.get(l.raw_identity) ?? l.raw_identity,
+      itemType: l.itemType ?? undefined,
       name: l.name_snapshot,
       sku: skuLabels.get(l.sales_item_id) ?? null,
       policy: Number(l.stock_policy) === 0 ? "mapped" : "only",
@@ -259,6 +261,7 @@ export async function currentReport(
           : h.legacy_stored_subtotal !== null
             ? "Excel"
             : "Excel → ERP",
+      customerKind: snap?.kind,
       customer: snap?.name ?? snap?.value ?? "Chưa xác định",
       c: money(units(h.customer_subtotal)),
       lines,

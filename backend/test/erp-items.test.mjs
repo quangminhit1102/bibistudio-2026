@@ -5,7 +5,7 @@ import { createErpFixture } from "./helpers/erp.mjs";
 import { withErpWrite } from "../dist/erp/transaction.js";
 
 const path = "/api/erp/items";
-const fields = { name: "Sổ tay", barcode: "00123", unit: "Cuốn" };
+const fields = { itemType: "Sổ tay", name: "Sổ tay", barcode: "00123", unit: "Cuốn" };
 const create = { action: "create", key: randomUUID(), ...fields, defaultPrice: "0.1234" };
 test("SKU HTTP: strict decimals, duplicate keys, revision, lifecycle and replay", async (t) => {
   const f = await createErpFixture(t);
@@ -19,7 +19,9 @@ test("SKU HTTP: strict decimals, duplicate keys, revision, lifecycle and replay"
   await user(path + "?export=1", { status: 403 });
   for (const defaultPrice of ["0", "-1", "1e2", 1, "0.00001", "1000000001"])
     await save({ ...create, defaultPrice }, 400);
+  await save({ ...create, itemType: undefined }, 400);
   const result = await save(create);
+  assert.equal((await admin(path)).items[0].itemType, "Sổ tay");
   const lookup = { body: { key: create.key } };
   assert.deepEqual(await admin(path + "/reconcile", lookup), { saved: true });
   assert.deepEqual(await user(path + "/reconcile", lookup), { saved: false });

@@ -44,7 +44,7 @@ export function verify(proof: Proof, token: string, itemId: string): Quote {
 export async function customers(c: PoolConnection, ids: string[], write: boolean) {
   if (!ids.length) return new Map<string, RowDataPacket>();
   const [rows] = await c.execute<RowDataPacket[]>(
-    `SELECT id,name,code,address,vat_enabled,vat_rate,revision FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND id IN (${marks(ids)}) ORDER BY id ${write ? "LOCK IN SHARE MODE" : ""}`,
+    `SELECT id,name,code,kind,address,vat_enabled,vat_rate,revision FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND id IN (${marks(ids)}) ORDER BY id ${write ? "LOCK IN SHARE MODE" : ""}`,
     ids,
   );
   return new Map(rows.map((r) => [r.id, r]));
@@ -52,7 +52,7 @@ export async function customers(c: PoolConnection, ids: string[], write: boolean
 export async function items(c: PoolConnection, ids: string[], write: boolean) {
   if (!ids.length) return new Map<string, RowDataPacket>();
   const [rows] = await c.execute<RowDataPacket[]>(
-    `SELECT * FROM sales_items WHERE public_id IN (${marks(ids)}) ORDER BY id ${write ? "FOR UPDATE" : ""}`,
+    `SELECT *,(SELECT JSON_UNQUOTE(JSON_EXTRACT(m.after_snapshot,'$.itemType')) FROM erp_master_versions m WHERE m.sales_item_id=sales_items.id AND JSON_EXTRACT(m.after_snapshot,'$.itemType') IS NOT NULL ORDER BY m.revision DESC LIMIT 1) itemType FROM sales_items WHERE public_id IN (${marks(ids)}) ORDER BY id ${write ? "FOR UPDATE" : ""}`,
     ids,
   );
   if (rows.length !== ids.length) throw missing();

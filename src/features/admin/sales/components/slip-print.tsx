@@ -1,4 +1,4 @@
-import {blankInvoice,InvoiceFields,validEmails} from "../../erp/Invoice";
+import { blankInvoice, InvoiceFields, validEmails } from "../../erp/Invoice";
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAdmin } from "../../services/context";
@@ -54,7 +54,8 @@ export function PrintEditor({
   warnings,
   onClose,
 }: {
-  initial: PrintDraft; billing?:import("../../erp/Invoice").Invoice;
+  initial: PrintDraft;
+  billing?: import("../../erp/Invoice").Invoice;
   order?: import("../print-document").OrderAmounts;
   locked?: boolean;
   warnings: string[];
@@ -83,7 +84,9 @@ export function PrintEditor({
   const result = useMemo(() => {
     try {
       const paper = showNumber ? draft : { ...draft, number: "" };
-      if(paper.invoice&&!validEmails(paper.invoice.invoiceEmails))throw Error("Kiểm tra email nhận hóa đơn."); const unchanged =
+      if (paper.invoice && !validEmails(paper.invoice.invoiceEmails))
+        throw Error("Kiểm tra email nhận hóa đơn.");
+      const unchanged =
         draft.vat === initial.vat &&
         draft.vatRate === initial.vatRate &&
         draft.items.length === initial.items.length &&
@@ -93,14 +96,16 @@ export function PrintEditor({
         );
       if (order && unchanged)
         return {
-          amounts:order,totals: { total: Number(order.total) },
+          amounts: order,
+          totals: { total: Number(order.total) },
           html: printDocument(paper, order),
           error: "",
         };
       if (order) {
         const recalculated = printAmounts(paper);
         return {
-          amounts:recalculated,totals: { total: Number(recalculated.total) },
+          amounts: recalculated,
+          totals: { total: Number(recalculated.total) },
           html: printDocument(paper, recalculated),
           error: "",
         };
@@ -140,7 +145,11 @@ export function PrintEditor({
       items: d.items.map((item) => (item.id === id ? { ...item, [key]: value } : item)),
     }));
   }
-  function text(label: string, key: keyof Omit<PrintDraft, "items" | "vat" | "invoice">, multiline = false) {
+  function text(
+    label: string,
+    key: keyof Omit<PrintDraft, "items" | "vat" | "invoice">,
+    multiline = false,
+  ) {
     return (
       <Field label={label}>
         {multiline ? (
@@ -190,7 +199,13 @@ export function PrintEditor({
                 disabled={!result.html}
                 onClick={async () => {
                   try {
-                    if(result.amounts) await (await import("../excel")).exportDelivery(showNumber?draft:{...draft,number:""},result.amounts);
+                    if (result.amounts)
+                      await (
+                        await import("../excel")
+                      ).exportDelivery(
+                        showNumber ? draft : { ...draft, number: "" },
+                        result.amounts,
+                      );
                   } catch {
                     setPrintError("Không xuất được Excel.");
                   }
@@ -251,9 +266,26 @@ export function PrintEditor({
                 {text("Tên khách hàng", "customer")}
                 {text("Địa chỉ nhận hàng", "customerAddress", true)}
                 <fieldset style={{ display: "contents" }}>
-<label><input type="checkbox" checked={!!draft.invoice} onChange={e=>setDraft({...draft,invoice:e.target.checked?billing??blankInvoice:undefined})}/> Hiển thị thông tin xuất hóa đơn</label>
-{draft.invoice&&<InvoiceFields value={draft.invoice} change={invoice=>setDraft({...draft,invoice})}/>}
-<Field label="Ngày trên phiếu">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!draft.invoice}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          invoice: e.target.checked ? (billing ?? blankInvoice) : undefined,
+                        })
+                      }
+                    />{" "}
+                    Hiển thị thông tin xuất hóa đơn
+                  </label>
+                  {draft.invoice && (
+                    <InvoiceFields
+                      value={draft.invoice}
+                      change={(invoice) => setDraft({ ...draft, invoice })}
+                    />
+                  )}
+                  <Field label="Ngày trên phiếu">
                     <input
                       aria-label="Ngày trên phiếu"
                       type="date"
@@ -281,10 +313,11 @@ export function PrintEditor({
                         <option value="no">Không VAT</option>
                       </select>
                     </Field>
-<span>{draft.vat?draft.vatRate+"%":""}</span>                  </div>
+                    <span>{draft.vat ? draft.vatRate + "%" : ""}</span>{" "}
+                  </div>
                 </fieldset>
                 <small>
-                  Đơn giá chưa VAT. Tiền thuế được cộng thêm và làm tròn đến đồng. Kiểm tra thuế
+                  Đơn giá chưa VAT. Tiền thuế được cộng vào thành tiền. Kiểm tra thuế
                   suất trước khi in.
                 </small>
               </div>

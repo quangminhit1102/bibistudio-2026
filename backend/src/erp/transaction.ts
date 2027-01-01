@@ -37,6 +37,7 @@ type ErpAuditIdentity = {
 const scopes = new WeakMap<PoolConnection, Scope>();
 const jobs = new WeakMap<AuthorizedErpJob, Scope>();
 const resources = new Set([
+  "settings",
   "sales",
   "stock",
   "pricing",

@@ -77,7 +77,10 @@ export async function loadProfile(
   const { extraType, ...profile } = row;
   if (
     intent.action === "update" &&
-    (intent.changes.taxCode !== undefined || intent.changes.companyName!==undefined||intent.changes.billingAddress!==undefined||intent.changes.invoiceEmails!==undefined) &&
+    (intent.changes.taxCode !== undefined ||
+      intent.changes.companyName !== undefined ||
+      intent.changes.billingAddress !== undefined ||
+      intent.changes.invoiceEmails !== undefined) &&
     extraType !== null &&
     extraType !== "OBJECT"
   )

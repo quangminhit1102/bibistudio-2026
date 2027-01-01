@@ -1,0 +1,6 @@
+CREATE TABLE erp_business_settings (
+ revision INT UNSIGNED PRIMARY KEY,
+ vat_rate TINYINT UNSIGNED NOT NULL CHECK (vat_rate<=100),
+ actor_id VARCHAR(64) NOT NULL,
+ changed_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB;

@@ -27,6 +27,7 @@ import "./items.css";
 const labels = {
   code: "Mã SKU",
   name: "Tên sản phẩm",
+  itemType: "Loại sản phẩm",
   unit: "Đơn vị",
   barcode: "Mã vạch",
   defaultPrice: "Giá mặc định",
@@ -45,6 +46,7 @@ type Item = {
   code: string | null;
   name: string;
   barcode: string | null;
+  itemType?: string;
   unit: string | null;
   defaultPrice: string;
   defaultRevision: string;
@@ -60,6 +62,7 @@ type Command = {
   expectedRevision?: number;
   code?: string;
   name?: string;
+  itemType?: string;
   unit?: string | null;
   barcode?: string | null;
   defaultPrice?: string;
@@ -224,6 +227,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
     if (editing) {
       body.name = value("name");
 
+      body.itemType = value("itemType");
       body.unit = value("unit") || null;
       body.barcode = value("barcode") || null;
       if (!item || priceEditable) {
@@ -278,6 +282,7 @@ function ItemTable({ identity }: { identity: unknown[] }) {
     const columns: ColumnDef<Item, unknown>[] = fields.map((key) => ({
       accessorKey: key,
       header: labels[key],
+      sortable: key !== "itemType",
       enableHiding: key !== "code",
       cell: ({ row }) =>
         key === "state" ? (
@@ -447,7 +452,14 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                       <option key={unit} value={unit} />
                     ))}
                   </datalist>
-                  {(["name", "unit", "barcode"] as const).map((key) => (
+                  <datalist id="erp-kinds">
+                    {["Sổ tay", "Thiệp", "Bưu thiếp", "Nhãn dán", "Phong bì", "Giấy", "Khác"].map(
+                      (k) => (
+                        <option key={k} value={k} />
+                      ),
+                    )}
+                  </datalist>
+                  {(["name", "itemType", "unit", "barcode"] as const).map((key) => (
                     <Field
                       key={key}
                       label={labels[key]}
@@ -456,10 +468,16 @@ function ItemTable({ identity }: { identity: unknown[] }) {
                       <input
                         aria-label={labels[key]}
                         name={key}
-                        list={key === "unit" ? "erp-units" : undefined}
+                        list={
+                          key === "itemType"
+                            ? "erp-kinds"
+                            : key === "unit"
+                              ? "erp-units"
+                              : undefined
+                        }
                         pattern={key === "barcode" ? ".*[^ ].*" : undefined}
                         required={!(key === "unit" && item?.unit === null)}
-                        maxLength={{ name: 255, unit: 64, barcode: 128 }[key]}
+                        maxLength={{ name: 255, itemType: 80, unit: 64, barcode: 128 }[key]}
                         defaultValue={pending?.body[key] ?? item?.[key] ?? ""}
                         disabled={!!pending || discard}
                       />

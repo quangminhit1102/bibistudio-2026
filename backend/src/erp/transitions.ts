@@ -917,7 +917,10 @@ async function persistTransition(
     ),
   ].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
   if (!header) {
-    const sequence = request.kind === "sale" ? {code:(await reserveSaleCodes(c,1))[0],advance:async()=>{}} : await documentSequence(c, request.kind, date);
+    const sequence =
+      request.kind === "sale"
+        ? await reserveSaleCodes(c, 1)
+        : await documentSequence(c, request.kind, date);
     const committed = await replay();
     if (committed) return committed;
     const [[existing]] = await c.execute<RowDataPacket[]>(

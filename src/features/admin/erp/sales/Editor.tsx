@@ -1,4 +1,4 @@
-import {InvoiceFields,blankInvoice,validEmails,type Invoice} from "../Invoice";
+import { InvoiceFields, blankInvoice, validEmails, type Invoice } from "../Invoice";
 import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -191,7 +191,8 @@ function initial(mode: Mode, canToggleVat: boolean, s?: Slip): Form {
   );
   return {
     day: mode === "edit" ? s!.day : today,
-    name: s?.name ?? "",invoice:s?.invoice,
+    name: s?.name ?? "",
+    invoice: s?.invoice,
     customerId: s?.customerId ?? null,
     customerRevision: s?.customerRevision ?? null,
     address: s?.address ?? "",
@@ -306,7 +307,9 @@ export function Editor({
     }
   }
   function check(intent: "save" | "issue" | "review" | "print") {
-    if(form.invoice&&!validEmails(form.invoice.invoiceEmails))return fail("Kiểm tra email nhận hóa đơn.");if (!customerId && !(mode === "edit" && order?.legacy))
+    if (form.invoice && !validEmails(form.invoice.invoiceEmails))
+      return fail("Kiểm tra email nhận hóa đơn.");
+    if (!customerId && !(mode === "edit" && order?.legacy))
       return fail("Chọn khách hàng cho phiếu.");
     if (!lines.length) return fail("Thêm ít nhất một sản phẩm.");
     if (selected) return fail("Thêm hoặc bỏ sản phẩm đang chọn trước khi tiếp tục.");
@@ -330,16 +333,23 @@ export function Editor({
             choose={(c) => {
               update({
                 name: c.name,
-                customerId:c.id,invoice:c.id===form.customerId&&form.invoice?form.invoice:{companyName:c.companyName??"",billingAddress:c.billingAddress??"",taxCode:c.taxCode??"",invoiceEmails:c.invoiceEmails??""},
+                customerId: c.id,
+                invoice:
+                  c.id === form.customerId && form.invoice
+                    ? form.invoice
+                    : {
+                        companyName: c.companyName ?? "",
+                        billingAddress: c.billingAddress ?? "",
+                        taxCode: c.taxCode ?? "",
+                        invoiceEmails: c.invoiceEmails ?? "",
+                      },
                 customerRevision: Number(c.revision),
                 vatRate:
                   c.id === form.customerId
                     ? form.vatRate
                     : mode === "edit" && c.id === order?.customerId
                       ? (order.vatRate ?? 8)
-                      : Number(c.vat) === 1
-                        ? Number(c.vatRate ?? 10)
-                        : 10,
+                      : Number(c.vatRate ?? 10),
                 vat:
                   mode === "edit" && order?.customerId === c.id
                     ? form.customerId === c.id
@@ -352,7 +362,19 @@ export function Editor({
             }}
           />
 
-{customerId&&<details key={customerId} open={form.vat}><summary>Thông tin xuất hóa đơn · {form.invoice?.companyName||"Chưa có tên công ty"} {form.invoice?.taxCode}</summary><small>Chỉnh sửa chỉ áp dụng cho phiếu này.</small><InvoiceFields value={form.invoice??blankInvoice} change={invoice=>update({invoice})}/></details>}
+          {customerId && (
+            <details key={customerId} open>
+              <summary>
+                Thông tin xuất hóa đơn · {form.invoice?.companyName || "Chưa có tên công ty"}{" "}
+                {form.invoice?.taxCode}
+              </summary>
+              <small>Chỉnh sửa chỉ áp dụng cho phiếu này.</small>
+              <InvoiceFields
+                value={form.invoice ?? blankInvoice}
+                change={(invoice) => update({ invoice })}
+              />
+            </details>
+          )}
           {order?.legacy && (
             <p className="sale-warning">
               Phiếu Excel tái dựng. Đổi khách, số lượng hoặc giá sẽ dùng tổng dòng cho cả hai báo
@@ -541,14 +563,30 @@ export function Editor({
       <div className="sale-card">
         {totals && <Totals data={totals} vat={form.vat} />}
         <div className="sale-commands">
-<Button variant="outline" onClick={back}>Quay lại</Button>
-{mode==="create" && can("confirm") ? <>
-{can("print") && <Button variant="outline" onClick={()=>check("print")}>In nháp</Button>}
-<Button variant="primary" onClick={()=>check("issue")}>Tạo phiếu</Button>
-</> : <>
-<Button variant="ghost" onClick={()=>check("review")}>Xem lại phiếu</Button>
-<Button variant="primary" onClick={()=>check("save")}>{mode==="edit"?"Lưu thay đổi":mode==="clone"?"Lưu bản sao":"Lưu nháp"}</Button>
-</>}
+          <Button variant="outline" onClick={back}>
+            Quay lại
+          </Button>
+          {mode === "create" && can("confirm") ? (
+            <>
+              {can("print") && (
+                <Button variant="outline" onClick={() => check("print")}>
+                  In nháp
+                </Button>
+              )}
+              <Button variant="primary" onClick={() => check("issue")}>
+                Tạo phiếu
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => check("review")}>
+                Xem lại phiếu
+              </Button>
+              <Button variant="primary" onClick={() => check("save")}>
+                {mode === "edit" ? "Lưu thay đổi" : mode === "clone" ? "Lưu bản sao" : "Lưu nháp"}
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </fieldset>

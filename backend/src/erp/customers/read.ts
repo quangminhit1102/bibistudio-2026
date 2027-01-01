@@ -112,7 +112,11 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
 export const taxCodeColumn = `CASE WHEN JSON_TYPE(JSON_EXTRACT(extra, '$.taxCode')) = 'STRING'
   THEN JSON_UNQUOTE(JSON_EXTRACT(extra, '$.taxCode')) END AS taxCode,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.companyName'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.companyName')) END companyName,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.billingAddress'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.billingAddress')) END billingAddress,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.invoiceEmails'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.invoiceEmails')) END invoiceEmails`;
 
-type ProfileRow = Summary & Pick<Detail, "kind" | "notes" | "taxCode" | "companyName" | "billingAddress" | "invoiceEmails" | "updatedAt">;
+type ProfileRow = Summary &
+  Pick<
+    Detail,
+    "kind" | "notes" | "taxCode" | "companyName" | "billingAddress" | "invoiceEmails" | "updatedAt"
+  >;
 export async function visibleCustomer(c: PoolConnection, id: BusinessId) {
   const where = scope(c);
   if (!validId(id)) throw invalidFilter("id");

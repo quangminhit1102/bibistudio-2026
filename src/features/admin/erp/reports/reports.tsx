@@ -246,6 +246,44 @@ function Charts({ r }: { r: Report }) {
     </section>
   );
 }
+function Groups({ r }: { r: Report }) {
+  const buyers = new Map<string, bigint>(),
+    items = new Map<string, bigint>();
+  function add(map: Map<string, bigint>, kind: string | undefined, n: string) {
+    const k = kind || "Chưa phân loại";
+    map.set(k, (map.get(k) ?? 0n) + reportUnits(n));
+  }
+  for (const o of r.orders) {
+    add(
+      buyers,
+      (
+        { bookstore: "Nhà sách", company: "Công ty", individual: "Cá nhân" } as Record<
+          string,
+          string
+        >
+      )[o.customerKind ?? ""],
+      o.c,
+    );
+    for (const l of o.lines) add(items, l.itemType, l.amount);
+  }
+  return r.orders.length ? (
+    <details>
+      <summary>Doanh thu theo loại trong kỳ</summary>
+      <div className="a-form-grid">
+        {[buyers, items].map((map, i) => (
+          <section key={i}>
+            <h3>{i ? "Loại sản phẩm · theo dòng hàng" : "Loại khách hàng · trước VAT"}</h3>
+            {[...map].map(([k, n]) => (
+              <p key={k}>
+                {k} · <strong>{money(reportDecimal(n))}</strong>
+              </p>
+            ))}
+          </section>
+        ))}
+      </div>
+    </details>
+  ) : null;
+}
 function Overview({ r }: { r: Report }) {
   const year = r.overview?.year ?? Number(vnDay().slice(0, 4));
   const revenue =
@@ -299,6 +337,7 @@ function Results({ r }: { r: Report }) {
   return (
     <>
       <Overview r={r} />
+      <Groups r={r} />
       <details className={r.difference !== "0" ? "rp-alert" : "rp-note"}>
         <summary>
           Doanh thu trong kỳ · {date(r.from)} – {date(r.to)} · {money(r.c)}{" "}

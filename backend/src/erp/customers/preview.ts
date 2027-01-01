@@ -73,7 +73,9 @@ async function checkExcelFields(
   const fields = Object.keys(changes)
     .filter(
       (field) =>
-        !["companyName","billingAddress","invoiceEmails"].includes(field) && (!["phone", "email", "representative", "notes"].includes(field) || original?.[field] !== null),
+        !["companyName", "billingAddress", "invoiceEmails"].includes(field) &&
+        (!["phone", "email", "representative", "notes"].includes(field) ||
+          original?.[field] !== null),
     )
     .map((field) => ({ field, code, message }));
   if (fields.length) throw new ApiError(409, code, message, { fields });

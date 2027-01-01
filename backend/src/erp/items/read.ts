@@ -65,7 +65,7 @@ export async function listItems(c: PoolConnection, raw: unknown) {
     throw new ApiError(400, "ITEM_EXPORT_LIMIT", "Lọc còn tối đa 10.000 sản phẩm để xuất CSV.");
   const start = input.export ? 0 : (input.row ?? (page - 1) * pageSize);
   const [items] = await c.execute<RowDataPacket[]>(
-    `SELECT public_id id,code,name,barcode,unit,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,active,archived_at archived,deleted_at deleted,CAST(revision AS CHAR) revision,${state} state
+    `SELECT public_id id,code,name,barcode,unit,(SELECT JSON_UNQUOTE(JSON_EXTRACT(m.after_snapshot,'$.itemType')) FROM erp_master_versions m WHERE m.sales_item_id=sales_items.id AND JSON_EXTRACT(m.after_snapshot,'$.itemType') IS NOT NULL ORDER BY m.revision DESC LIMIT 1) itemType,default_price defaultPrice,CAST(default_revision AS CHAR) defaultRevision,active,archived_at archived,deleted_at deleted,CAST(revision AS CHAR) revision,${state} state
  ${from} ORDER BY ${columns[sort]} ${direction},id LIMIT ${input.export ? 10000 : pageSize} OFFSET ${start}`,
     params,
   );

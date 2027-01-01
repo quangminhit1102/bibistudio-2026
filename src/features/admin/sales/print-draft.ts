@@ -18,7 +18,7 @@ export interface PrintLine {
   price: number | string;
 }
 export interface PrintDraft {
- invoice?: import("../erp/Invoice").Invoice;
+  invoice?: import("../erp/Invoice").Invoice;
   company: string;
   companyAddress: string;
   phone: string;

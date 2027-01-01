@@ -21,7 +21,22 @@ const line = {
   unit: z.string().trim().max(64).optional(),
 };
 const form = z.strictObject({
-invoice:z.strictObject({companyName:z.string().trim().max(255),billingAddress:z.string().trim().max(1000),taxCode:z.string().trim().max(50).regex(/^[^\p{Cc}]*$/u),invoiceEmails:z.string().trim().max(2000).refine(v=>!v||v.split(",").every(x=>z.email().safeParse(x.trim()).success))}).optional(),
+  invoice: z
+    .strictObject({
+      companyName: z.string().trim().max(255),
+      billingAddress: z.string().trim().max(1000),
+      taxCode: z
+        .string()
+        .trim()
+        .max(50)
+        .regex(/^[^\p{Cc}]*$/u),
+      invoiceEmails: z
+        .string()
+        .trim()
+        .max(2000)
+        .refine((v) => !v || v.split(",").every((x) => z.email().safeParse(x.trim()).success)),
+    })
+    .optional(),
   customerId: id.nullable(),
   customerRevision: revision.nullable(),
   day: z.iso.date().refine((d) => d >= "1000-01-02"),

@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { businessSettings, setVat } from "./settings";
 import { excelRoutes } from "./excel-jobs/routes";
 import { directDelete } from "./direct-delete";
 import { changeRecords, trashList } from "./deletion";
@@ -32,6 +34,34 @@ const customerEditorLimit = "64kb";
 
 export function erpRoutes(ctx: EngineContext, auth: AuthService, config: AuthConfig, company = "") {
   const r = Router();
+  r.get(
+    "/erp/settings",
+    authenticate(auth),
+    requirePermission("settings.view"),
+    async (req, res) => {
+      res
+        .set("Cache-Control", "no-store")
+        .json(await withErpRead(ctx, req.auth!, config.jwtSecret, businessSettings));
+    },
+  );
+  r.post(
+    "/erp/settings",
+    authenticate(auth),
+    requirePermission("settings.update"),
+    requireBrowserOrigin(config),
+    json({ limit: "2kb", strict: true }),
+    async (req, res) => {
+      const v = validate(
+        z.strictObject({ rate: z.int().min(0).max(100), revision: z.int().nonnegative() }),
+        req.body,
+      );
+      res.json(
+        await withErpWrite(ctx, req.auth!, "settings.update", (c) => setVat(c, v), {
+          permissions: ["settings.view"],
+        }),
+      );
+    },
+  );
   r.post(
     "/erp/records/direct",
     authenticate(auth),

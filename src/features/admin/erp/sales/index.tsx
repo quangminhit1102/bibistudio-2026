@@ -418,9 +418,15 @@ function SalesWorkspace() {
     wait(true);
     try {
       const data = await api<Preview>("/preview", command);
-      if (quick && command.confirmNow && !data.changeBasis && data.negativeReview && data.stock.some(row=>row.requiresOverride)){
-await submit({...command,allowNegative:true,negativeReview:data.negativeReview});
-} else if (quick && !data.changeBasis && !data.stock.some((row) => row.requiresOverride)) {
+      if (
+        quick &&
+        command.confirmNow &&
+        !data.changeBasis &&
+        data.negativeReview &&
+        data.stock.some((row) => row.requiresOverride)
+      ) {
+        await submit({ ...command, allowNegative: true, negativeReview: data.negativeReview });
+      } else if (quick && !data.changeBasis && !data.stock.some((row) => row.requiresOverride)) {
         await submit(command);
       } else show({ data, command });
     } catch (e) {
@@ -556,12 +562,13 @@ await submit({...command,allowNegative:true,negativeReview:data.negativeReview})
       wait(false);
     }
   }
-  async function print(draftCommand?:Command) {
+  async function print(draftCommand?: Command) {
     wait(true);
     failed(false);
     fail(undefined);
     try {
-      const previewCommand = draftCommand ?? review?.command; const slip = previewCommand
+      const previewCommand = draftCommand ?? review?.command;
+      const slip = previewCommand
         ? await api<Slip>("/preview?print=1", previewCommand)
         : await api<Slip>("/" + order!.id + "/print?revision=" + order!.revision);
       render({ slip, preview: !!previewCommand });
@@ -585,10 +592,12 @@ await submit({...command,allowNegative:true,negativeReview:data.negativeReview})
       : order
         ? order.code
         : "Phiếu mua hàng";
-  let printPanel=null; if (paper && can("print")) {
+  let printPanel = null;
+  if (paper && can("print")) {
     const s = paper.slip;
     printPanel = (
-      <PrintEditor billing={s.invoice}
+      <PrintEditor
+        billing={s.invoice}
         initial={{
           company: s.company || site.company?.legalName || site.name,
           companyAddress: site.company?.address ?? "",
@@ -629,7 +638,7 @@ await submit({...command,allowNegative:true,negativeReview:data.negativeReview})
     );
   }
   const printButton = can("print") && (
-    <Button variant="outline" onClick={()=>print()}>
+    <Button variant="outline" onClick={() => print()}>
       {printFailed ? "Thử in lại" : review ? "In nháp" : "In A4"}
     </Button>
   );
@@ -940,14 +949,19 @@ await submit({...command,allowNegative:true,negativeReview:data.negativeReview})
               }}
               order={order}
               back={() => (dirty ? askDiscard(true) : leaveEditor())}
-              review={(form, intent) => intent==="print" ? print({...command(mode),form:payload(form)}) : preview(
-                  {
-                    ...command(mode),
-                    form: payload(form),
-                    ...(intent === "issue" ? { confirmNow: true, reason: "Tạo phiếu bán" } : {}),
-                  },
-                  intent !== "review",
-                )
+              review={(form, intent) =>
+                intent === "print"
+                  ? print({ ...command(mode), form: payload(form) })
+                  : preview(
+                      {
+                        ...command(mode),
+                        form: payload(form),
+                        ...(intent === "issue"
+                          ? { confirmNow: true, reason: "Tạo phiếu bán" }
+                          : {}),
+                      },
+                      intent !== "review",
+                    )
               }
             />
           </div>

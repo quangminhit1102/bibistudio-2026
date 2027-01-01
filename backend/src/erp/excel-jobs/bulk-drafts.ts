@@ -55,12 +55,13 @@ async function writeGroup(
     const dataRevision: string = String(BigInt(control.revision) + BigInt(prepared.length + 1));
     prepared.push({ cmd, id: id as BusinessId, group, posting, permissions, dataRevision });
   }
-  const codes=await reserveSaleCodes(c,prepared.length);
+  const { codes, advance } = await reserveSaleCodes(c, prepared.length);
+  await advance();
   try {
     await insertBatch(
       c,
       "sales_orders",
-      prepared.map((r,i) => ({
+      prepared.map((r, i) => ({
         public_id: r.id,
         code: codes[i],
         source: 0,
