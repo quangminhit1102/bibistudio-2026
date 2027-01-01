@@ -180,7 +180,9 @@ function Workspace() {
       <header className="erp-tools">
         <h1>Bảng giá theo khách hàng</h1>
 
-        {draft.enabled && !data.error && <SheetImport kind="prices" onPrices={draft.batch} />}
+        {draft.enabled && !draft.locked && !data.error && (
+          <SheetImport kind="prices" onPrices={draft.batch} onSuccess={() => void data.refetch()} />
+        )}
         {canHistory && !data.error && (
           <>
             <Button variant="outline" onClick={() => show("all")}>

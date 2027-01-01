@@ -1,11 +1,52 @@
+import { ExcelDialog } from "./excel-jobs/Dialog";
+import { useLimits } from "./excel-jobs/useExcelJob";
+import { download } from "./excel-jobs/client";
 import { FileDown, X } from "lucide-react";
 import { useState, useRef } from "react";
 import { Button } from "../shared/ui/primitives";
 import { useAdmin } from "../services/context";
-import type { Page, Sku, Line } from "./inventory/model";
-type Props = { stock: (rows: Line[]) => boolean };
+import type { Page, Sku, Line, Draft } from "./inventory/model";
+type Props = {
+  draft: Draft;
+  imported: (preserveForm: boolean) => void;
+  stock: (rows: Line[]) => boolean;
+};
 import { headings, validateRows } from "./validate-rows";
+async function template() {
+  const write = (await import("write-excel-file/browser")).default;
+  return write(
+    [headings, ["DEMO01", "10"]].map((r) => r.map((value) => ({ value, type: String }))),
+  ).toBlob();
+}
 export function Workbook(props: Props) {
+  const { http } = useAdmin();
+  const { config, failed, reload } = useLimits(http);
+  const [formId] = useState(() => crypto.randomUUID());
+  if (failed) return <Button onClick={reload}>Thử tải lại giới hạn Excel</Button>;
+  if (config === undefined) return <Button disabled>Nhập Excel</Button>;
+  if (!http || !config?.limits.stock) return <LegacyWorkbook {...props} />;
+  const { action, doc, lines, day, reason, notes } = props.draft;
+  return (
+    <ExcelDialog
+      kind="stock"
+      config={config}
+      http={http}
+      onSuccess={props.imported}
+      template={template}
+      help="Dòng nhập tay đứng trước dòng Excel. Mỗi phiếu tối đa 1.000 dòng. Kiểm tra ngày, lý do và ghi chú trước khi xác nhận."
+      target={{
+        day,
+        notes,
+        reason,
+        lines: lines.map(({ itemId, qty }) => ({ itemId, qty })),
+        ...(action === "edit" && doc
+          ? { action: "edit", id: doc.id, revision: doc.revision }
+          : { action: "create", formId }),
+      }}
+    />
+  );
+}
+function LegacyWorkbook(props: Props) {
   const { http } = useAdmin();
   const [busy, set] = useState(false),
     [error, fail] = useState(""),
@@ -67,14 +108,7 @@ export function Workbook(props: Props) {
       <Button disabled={busy} onClick={() => input.current?.click()}>
         {busy ? "Đang kiểm tra…" : "Nhập Excel"}
       </Button>
-      <Button
-        onClick={async () => {
-          const write = (await import("write-excel-file/browser")).default;
-          await write(
-            [headings, ["DEMO01", "10"]].map((r) => r.map((value) => ({ value, type: String }))),
-          ).toFile("nhap-kho.xlsx");
-        }}
-      >
+      <Button onClick={async () => download(await template(), "nhap-kho")}>
         <FileDown size={16} aria-hidden /> Tải mẫu
       </Button>
       {error && <p role="alert">{error}</p>}

@@ -258,6 +258,11 @@ function Workspace({ actor, receipts }: { actor: string; receipts: boolean }) {
             />
           ) : (
             <Editor
+              imported={(preserveForm) => {
+                void cache.invalidateQueries({ queryKey: ["bibi-admin", "erp"] });
+                if (!preserveForm) change();
+                notify("Đã lưu phiếu nhập từ Excel.");
+              }}
               draft={draft}
               change={change}
               review={(ready) => {

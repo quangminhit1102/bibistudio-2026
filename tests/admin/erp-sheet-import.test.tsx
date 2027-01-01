@@ -3,15 +3,17 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { SheetImport } from "../../src/features/admin/erp/sheet-import";
 const request = vi.fn(),
   onSuccess = vi.fn();
+let excelLimits: (() => Promise<unknown>) | undefined;
 const grants = ["sales.view", "sales.create", "sales.import"];
 vi.mock("../../src/features/admin/services/context", () => ({
   useAdmin: () => ({
     session: { kind: "http", userId: "staff", principal: { permissions: grants } },
-    http: { request },
+    http: { request, excelLimits },
   }),
 }));
 afterEach(() => {
   cleanup();
+  excelLimits = undefined;
   sessionStorage.clear();
   vi.clearAllMocks();
 });
@@ -142,4 +144,15 @@ test("prices count distinct errors by source row, reset on replacement and only 
   } finally {
     grants.splice(-4);
   }
+});
+test("reconciling a legacy import keeps the result until dismissal even after jobs are enabled", async () => {
+  excelLimits = async () => ({ limits: { sales: 500 }, maxBytes: 20000000, partSize: 524288 });
+  sessionStorage.setItem("erp-sheet:staff:sales", preview.hash + ":1");
+  request.mockResolvedValueOnce({ saved: { count: 1 } }).mockResolvedValueOnce([]);
+  open();
+  fireEvent.click(screen.getByText("Tra cứu kết quả"));
+  expect(await screen.findByRole("status")).toHaveTextContent("1 phiếu nháp");
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  fireEvent.click(screen.getByText("Import Excel"));
+  expect(await screen.findByText(/20.000.000 byte/)).toBeVisible();
 });
