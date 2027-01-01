@@ -159,3 +159,27 @@ test("namesake column buttons distinguish codes only on demand", async () => {
   fireEvent.keyDown(headers[1], { key: "Escape" });
   expect(screen.queryByRole("tooltip")).toBeNull();
 });
+
+test("only the matrix pages customers and a focused selection requests its own prices", async () => {
+  const extra = { id: "other", name: "Lan", code: "KH2" };
+  request.mockImplementation(async (url: string) => {
+    const params = new URL(url, "http://localhost").searchParams;
+    return {
+      ...matrix,
+      customerCount: 28,
+      itemCount: 68,
+      choices: params.get("focus") === "customer" ? [...matrix.customers, extra] : matrix.items,
+      customers: params.get("selected") === "other" ? [extra] : matrix.customers,
+    };
+  });
+  open();
+  expect(await screen.findByRole("group", { name: "Phân trang khách hàng" })).toBeVisible();
+  expect(screen.queryByLabelText("Phân trang sản phẩm")).toBeNull();
+  fireEvent.click(screen.getByText("Theo khách hàng"));
+  fireEvent.change(await screen.findByLabelText("Khách hàng"), { target: { value: "other" } });
+  await waitFor(() => expect(screen.getByLabelText("Khách hàng")).toHaveValue("other"));
+  expect(screen.queryByLabelText("Phân trang khách hàng")).toBeNull();
+  fireEvent.click(screen.getByText("Theo sản phẩm"));
+  expect(await screen.findByRole("combobox", { name: "Sản phẩm" })).toBeVisible();
+  expect(screen.queryByLabelText("Phân trang khách hàng")).toBeNull();
+});

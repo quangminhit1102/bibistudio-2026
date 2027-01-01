@@ -262,6 +262,7 @@ export async function currentReport(
             ? "Excel"
             : "Excel → ERP",
       customerKind: snap?.kind,
+      customerKey: h.customer_id,
       customer: snap?.name ?? snap?.value ?? "Chưa xác định",
       c: money(units(h.customer_subtotal)),
       lines,

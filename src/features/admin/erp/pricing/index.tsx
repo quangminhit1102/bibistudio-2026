@@ -1,6 +1,6 @@
 import { SheetImport } from "../sheet-import";
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect, useRef } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   Search,
   Table2,
@@ -59,7 +59,7 @@ function Workspace() {
     q: "",
     customer: "",
     kind: "",
-    size: "20",
+    size: "50",
     sort: "name",
     desc: false,
   });
@@ -77,11 +77,16 @@ function Workspace() {
   const params = new URLSearchParams({
     ...search,
     ...(only && view === 1 ? { only: client || "first" } : {}),
+    ...(view === 1
+      ? { focus: "customer", ...(client ? { selected: client } : {}) }
+      : view === 2
+        ? { focus: "item", ...(product ? { selected: product } : {}) }
+        : {}),
     row: String(row),
-    column: String(column),
+    column: String(view === 0 ? column : 0),
     ...(desc ? { desc: "1" } : {}),
   });
-  const data = useQuery({
+  const data = useInfiniteQuery({
     queryKey: [
       "bibi-admin",
       "erp",
@@ -90,54 +95,75 @@ function Workspace() {
       "prices",
       params.toString(),
     ],
-    queryFn: ({ signal }) =>
-      http!.request<Result>("/api/erp/prices?" + params, { signal, retryOnUnauthorized: false }),
+    initialPageParam: { offset: 0, id: "" },
+    queryFn: ({ signal, pageParam }) => {
+      const next = new URLSearchParams(params);
+      if (pageParam.offset) {
+        next.set(view === 2 ? "column" : "row", String(pageParam.offset));
+        if (pageParam.id) next.set("selected", pageParam.id);
+      }
+      return http!.request<Result>("/api/erp/prices?" + next, {
+        signal,
+        retryOnUnauthorized: false,
+      });
+    },
+    getNextPageParam: (last, _pages, prev) => {
+      if (view === 2)
+        return last.moreCustomers && last.items.length
+          ? { offset: prev.offset + last.customers.length, id: last.items[0].id }
+          : undefined;
+      return last.moreItems
+        ? {
+            offset: prev.offset + last.items.length,
+            id: view === 1 ? (last.customers[0]?.id ?? "") : "",
+          }
+        : undefined;
+    },
     retry: false,
     gcTime: 0,
   });
   const draft = usePriceDraft(
     !data.isPending && canCode(session, "pricing.update") && allowRefresh(data.error),
   );
-  const {
-    items = [],
-    customers = [],
-    cells = [],
-    itemCount = items.length,
-    customerCount = customers.length,
-  } = data.data ?? {};
-  const activeClient = customers.find((c) => c.id === client) ?? customers[0];
-  const activeItem = items.find((i) => i.id === product) ?? items[0];
-  function pager(field: "row" | "column", count: number, step: number) {
-    const offset = filters[field];
+  const pages = data.data?.pages ?? [];
+  const first = pages[0];
+  const items = view === 2 ? (first?.items ?? []) : pages.flatMap((p) => p.items);
+  const customers = view === 2 ? pages.flatMap((p) => p.customers) : (first?.customers ?? []);
+  const cells = pages.flatMap((p) => p.cells ?? []);
+  const choices = first?.choices;
+  const customerCount = first?.customerCount ?? customers.length;
+  const activeClient = customers[0],
+    activeItem = items[0];
+  const container = useRef<HTMLElement>(null);
+  const { hasNextPage, isFetching, fetchNextPage, isError } = data;
+  useEffect(() => {
+    const root = container.current?.querySelector(".erp-scroll");
+    const last = root?.querySelector("tbody tr:last-child");
+    if (
+      !root ||
+      !last ||
+      !hasNextPage ||
+      isFetching ||
+      isError ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void fetchNextPage();
+      },
+      { root, rootMargin: "300px 0px" },
+    );
+    observer.observe(last);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetching, fetchNextPage, isError, items.length, customers.length]);
+  function pager(count: number, step: number) {
+    const offset = column;
     const last = Math.max(0, Math.ceil(count / step) - 1) * step;
-    const go = (n: number) =>
-      set({
-        ...filters,
-        ...(field === "column" && only && view === 1 ? { row: 0 } : {}),
-        [field]: n,
-      });
+    const go = (column: number) => set({ ...filters, column });
     return (
-      <div
-        className="erp-tools"
-        role="group"
-        aria-label={field === "row" ? "Phân trang sản phẩm" : "Phân trang khách hàng"}
-      >
-        <span>
-          {count} {field === "row" ? "sản phẩm" : "khách hàng"}
-        </span>
-        {field === "row" && (
-          <select
-            aria-label="Số dòng"
-            value={filters.size}
-            onChange={(e) => set({ ...filters, row: 0, size: e.target.value })}
-          >
-            {[10, 20, 50].map((n) => (
-              <option key={n} value={n}>
-                {n} dòng
-              </option>
-            ))}
-          </select>
-        )}
+      <div className="erp-tools price-pager" role="group" aria-label="Phân trang khách hàng">
+        <span>{count} khách hàng</span>
         {(last > 0 || offset > 0) && (
           <>
             <Button disabled={!offset} onClick={() => go(0)}>
@@ -176,7 +202,7 @@ function Workspace() {
     }
   }
   return (
-    <section className="erp-panel erp-prices price-page">
+    <section ref={container} className="erp-panel erp-prices price-page">
       <header className="erp-tools">
         <h1>Bảng giá theo khách hàng</h1>
 
@@ -225,6 +251,8 @@ function Workspace() {
         className="erp-tools"
         onSubmit={(e) => {
           e.preventDefault();
+          choose("");
+          pick("");
           const f = new FormData(e.currentTarget);
           set({
             ...filters,
@@ -251,7 +279,10 @@ function Workspace() {
         <select
           aria-label="Loại khách"
           value={filters.kind}
-          onChange={(e) => set({ ...filters, kind: e.target.value, column: 0, row: 0 })}
+          onChange={(e) => {
+            choose("");
+            set({ ...filters, kind: e.target.value, column: 0, row: 0 });
+          }}
         >
           <option value="">Mọi loại khách</option>
           {Object.entries(kinds).map(([k, v]) => (
@@ -311,7 +342,7 @@ function Workspace() {
                     set({ ...filters, row: 0 });
                   }}
                 >
-                  {customers.map((c) => (
+                  {(choices ?? customers).map((c) => (
                     <option key={c.id} value={c.id}>
                       {customerLabel(c)}
                     </option>
@@ -336,14 +367,17 @@ function Workspace() {
                 value={activeItem?.id ?? ""}
                 onChange={(e) => pick(e.target.value)}
               >
-                {items.map((i) => (
+                {(choices ?? items).map((i) => (
                   <option key={i.id} value={i.id}>
-                    {sku(i)}
+                    {sku({ ...i, barcode: i.barcode ?? null })}
                   </option>
                 ))}
               </select>
             )}
-            {pager("column", customerCount, 10)}
+            {view === 0 && pager(customerCount, 10)}
+            {choices && choices.length > 1000 && (
+              <small>Dùng tìm kiếm để thu hẹp danh sách lựa chọn.</small>
+            )}
           </div>
           {!customers.length && <p>Không có khách hàng phù hợp.</p>}
           <Grid
@@ -361,7 +395,12 @@ function Workspace() {
             order={filters.sort}
             desc={desc}
           />
-          {pager("row", itemCount, Number(filters.size))}
+          <small role="status">
+            {view === 2
+              ? `${customers.length} / ${customerCount} khách hàng`
+              : `${items.length} / ${first?.itemCount ?? items.length} sản phẩm`}
+            {data.isFetchingNextPage ? " · Đang tải…" : ""}
+          </small>
           <p className="price-key">
             <span>Giá mặc định</span>
             <b>Giá riêng</b>

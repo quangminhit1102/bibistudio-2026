@@ -421,3 +421,40 @@
   font-weight: 400;
   text-align: left;
 }
+.price-page > * {
+  min-width: 0;
+}
+.price-page .erp-scroll {
+  /* Contain absolute screen-reader labels inside the scrolling table. */
+  position: relative;
+  max-height: clamp(280px, calc(100dvh - 565px), 62dvh);
+  max-width: 100%;
+  overflow: auto;
+}
+.price-page .price-pager {
+  margin-left: auto;
+  gap: 6px;
+}
+.price-page .price-pager .a-btn {
+  min-height: 34px;
+  padding: 6px 10px;
+}
+@media (max-width: 1050px) {
+  .price-page .erp-scroll {
+    max-height: 52dvh;
+  }
+  .price-page .price-pager {
+    margin-left: 0;
+  }
+}
+@media (max-width: 640px) {
+  .price-page .price-pager .a-btn:first-of-type,
+  .price-page .price-pager .a-btn:last-of-type {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .price-page > form.erp-tools select {
+    width: auto;
+  }
+}

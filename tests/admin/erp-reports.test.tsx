@@ -451,3 +451,34 @@ for (const [utc, y] of [
       vi.useRealTimers();
     }
   });
+
+test("category panels rank independently without a cross table", async () => {
+  const user = userEvent.setup();
+  const order = report.orders[0];
+  request
+    .mockResolvedValueOnce({
+      ...report,
+      orders: [
+        {
+          ...order,
+          customerKind: "bookstore",
+          lines: [{ ...order.lines[0], itemType: "Sổ tay", name: "Sổ A5" }],
+        },
+      ],
+    })
+    .mockResolvedValue({ years: [2026], customers: [] });
+  render(<Reports />);
+  await user.click(await screen.findByText("Doanh thu theo loại trong kỳ"));
+  expect(screen.queryByText("Loại sản phẩm × Loại khách hàng")).toBeNull();
+  const buyers = within(screen.getByRole("region", { name: "Loại khách hàng" }));
+  const items = within(screen.getByRole("region", { name: "Loại sản phẩm" }));
+  await user.click(items.getByRole("button", { name: "Số lượng bán" }));
+  expect(buyers.getByRole("button", { name: "Doanh thu" })).toHaveAttribute("aria-pressed", "true");
+  await user.click(buyers.getByRole("button", { name: "Số phiếu" }));
+  expect(items.getByRole("button", { name: "Số lượng bán" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(buyers.getByRole("table", { name: "Chi tiết Nhà sách" })).toHaveTextContent("Lan");
+  expect(items.getByRole("table", { name: "Chi tiết Sổ tay" })).toHaveTextContent("Sổ A5");
+});
