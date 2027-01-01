@@ -23,6 +23,7 @@ import HomePage from "@/platform/pages/home";
 import AboutPage from "@/platform/pages/about";
 import ContactPage from "@/platform/pages/contact";
 import { approvedHomeOutput } from "./hero-controls-output";
+import { renderVietnameseBaseline } from "./render-vn-baseline";
 
 const splitCalls = vi.hoisted(() => [] as { text: string; delay?: number }[]);
 const heroCalls = vi.hoisted(() => [] as { alt: string; label?: string }[][]);
@@ -560,7 +561,7 @@ describe("page copy extraction", () => {
     heroCalls.length = 0;
     for (const [name, element] of Object.entries(pages)) {
       const expected = name === "home" ? approvedHomeOutput(frozen.pages.home) : frozen.pages[name];
-      const markup = renderToStaticMarkup(
+      const markup = renderVietnameseBaseline(
         <I18nextProvider i18n={instance}>{element}</I18nextProvider>,
       );
       expect(createHash("sha256").update(markup).digest("hex")).toBe(expected.markupSha256);
