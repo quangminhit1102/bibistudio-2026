@@ -18,9 +18,11 @@ test("split mixed orders once by buyer and once per line, keeping legacy differe
   ]);
   expect(reportDecimal(r.customerTotal)).toBe("69.00000000");
   expect(reportDecimal(r.itemTotal)).toBe("68.00000000");
-  expect(reportDecimal(r.items[0][1])).toBe("45.00000000");
-  expect(reportDecimal(r.matrix.get("Sổ")!.get("Công ty")!)).toBe("30.00000000");
-  expect(r.buyers[2][0]).toBe("Chưa phân loại");
+  expect(reportDecimal(r.itemDetails.get("Sổ")!.get("x")!.amount)).toBe("45.00000000");
+  expect(reportDecimal(r.buyerDetails.get("Công ty")!.get("Chưa xác định")!.amount)).toBe(
+    "50.00000000",
+  );
+  expect(r.buyerDetails.has("Chưa phân loại")).toBe(true);
 });
 test("separates namesakes, counts each order once and sums repeat product lines exactly", () => {
   const a = { ...line("Sổ", "10"), name: "Sổ A5", qty: "1.25" };

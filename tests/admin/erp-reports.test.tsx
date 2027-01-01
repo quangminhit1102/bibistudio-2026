@@ -452,7 +452,7 @@ for (const [utc, y] of [
     }
   });
 
-test("category controls expand independent rankings without changing the revenue matrix", async () => {
+test("category panels rank independently without a cross table", async () => {
   const user = userEvent.setup();
   const order = report.orders[0];
   request
@@ -469,12 +469,16 @@ test("category controls expand independent rankings without changing the revenue
     .mockResolvedValue({ years: [2026], customers: [] });
   render(<Reports />);
   await user.click(await screen.findByText("Doanh thu theo loại trong kỳ"));
-  const table = screen.getByRole("table", { name: "Doanh thu theo dòng hàng" });
-  const before = table.textContent;
-  await user.click(screen.getByRole("button", { name: /Nhà sách/ }));
-  await user.click(screen.getByRole("button", { name: /Sổ tay/ }));
-  await user.click(screen.getByRole("button", { name: "Số phiếu / Số lượng bán" }));
-  expect(screen.getByRole("table", { name: "Chi tiết Nhà sách" })).toHaveTextContent("Lan");
-  expect(screen.getByRole("table", { name: "Chi tiết Sổ tay" })).toHaveTextContent("Sổ A5");
-  expect(table.textContent).toBe(before);
+  expect(screen.queryByText("Loại sản phẩm × Loại khách hàng")).toBeNull();
+  const buyers = within(screen.getByRole("region", { name: "Loại khách hàng" }));
+  const items = within(screen.getByRole("region", { name: "Loại sản phẩm" }));
+  await user.click(items.getByRole("button", { name: "Số lượng bán" }));
+  expect(buyers.getByRole("button", { name: "Doanh thu" })).toHaveAttribute("aria-pressed", "true");
+  await user.click(buyers.getByRole("button", { name: "Số phiếu" }));
+  expect(items.getByRole("button", { name: "Số lượng bán" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(buyers.getByRole("table", { name: "Chi tiết Nhà sách" })).toHaveTextContent("Lan");
+  expect(items.getByRole("table", { name: "Chi tiết Sổ tay" })).toHaveTextContent("Sổ A5");
 });
