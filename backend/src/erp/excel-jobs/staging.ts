@@ -134,9 +134,6 @@ export async function validateNext(
         });
       const grid = await loadBatch(c, job, start);
       const pairs: Array<[string, Row]> = [];
-      if (job.kind === "stock")
-        for (const r of grid.rows)
-          if (r.values[0] && r.values[0].length <= 100) pairs.push([r.values[0], r]);
       c.release();
       owned = false;
       const { revision, checked } = await withErpRead(ctx, actor, secret, async (read) => {
@@ -145,7 +142,9 @@ export async function validateNext(
         const { principal, revision } = readScope(read, permissions[0]);
         const checked =
           job.kind === "stock"
-            ? await checkStock(read, grid, validateStockTarget(job.target))
+            ? await checkStock(read, grid, validateStockTarget(job.target), (key, row) =>
+                pairs.push([key, row]),
+              )
             : await checkJob(
                 read,
                 job.kind,

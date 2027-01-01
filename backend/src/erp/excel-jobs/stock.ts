@@ -19,6 +19,8 @@ import {
   type OperationRequest,
 } from "../transitions";
 import { streamJobCells, type Grid } from "./reader";
+import { sheetAliases } from "../sheet-import/write";
+import type { Row } from "../sheet-import/sheet";
 import type { Issue } from "./issues";
 
 const headers = ["Mã SKU", "Số lượng"];
@@ -67,7 +69,12 @@ export async function readStock(bytes: Buffer): Promise<Grid> {
   return { hash, sheet, headers, rows, errors };
 }
 
-export async function checkStock(c: PoolConnection, grid: Grid, raw: unknown) {
+export async function checkStock(
+  c: PoolConnection,
+  grid: Grid,
+  raw: unknown,
+  recordPair?: (key: string, row: Row) => void,
+) {
   const target = validateStockTarget(raw);
   if (target.action === "edit") {
     const [[draft]] = await c.execute<RowDataPacket[]>(
@@ -96,10 +103,25 @@ export async function checkStock(c: PoolConnection, grid: Grid, raw: unknown) {
     "public_id",
     target.lines.map((l) => l.itemId),
   );
-  await resolve(
-    "code",
-    grid.rows.map((r) => r.values[0]).filter((code) => code && code.length <= 100),
-  );
+  // Imported products also have the SKU from their original workbook.
+  const keys = [
+    ...new Set(grid.rows.map((r) => r.values[0]).filter((code) => code && code.length <= 100)),
+  ];
+  await resolve("code", keys);
+  const ambiguous = new Set<string>();
+  for (let i = 0; i < keys.length; i += 500) {
+    const aliases = await sheetAliases(c, false, keys.slice(i, i + 500));
+    await resolve(
+      "public_id",
+      aliases.map((a) => a.id),
+    );
+    for (const a of aliases) {
+      const id = items.get(a.id);
+      if (!id) continue;
+      if (codes.has(a.aliasCode) && codes.get(a.aliasCode) !== id) ambiguous.add(a.aliasCode);
+      else codes.set(a.aliasCode, id);
+    }
+  }
   const lines: { salesItemId: InternalId; qty: string; stockPolicy: "mapped" }[] = [];
   const errors = [...grid.errors];
   const manual = new Set<InternalId>();
@@ -113,25 +135,30 @@ export async function checkStock(c: PoolConnection, grid: Grid, raw: unknown) {
   }
   const seen = new Map<string, number>();
   const flagged = new Set<string>();
-  for (const {
-    row,
-    values: [code, value],
-  } of grid.rows) {
+  for (const entry of grid.rows) {
+    const {
+      row,
+      values: [code, value],
+    } = entry;
     const issue = { sheet: grid.sheet, row, column: headers[0], value: code };
     const salesItemId = codes.get(code);
     if (!code || code.length > 100)
       errors.push({ ...issue, message: "Mã phải là văn bản, tối đa 100 ký tự." });
+    else if (ambiguous.has(code))
+      errors.push({ ...issue, message: "Mã SKU khớp nhiều sản phẩm. Hãy dùng mã ERP." });
     else if (!salesItemId)
       errors.push({ ...issue, message: "SKU không hoạt động hoặc không tồn tại." });
     else if (manual.has(salesItemId))
       errors.push({ ...issue, message: "Trùng mã SKU với dòng nhập tay." });
-    const first = seen.get(code);
+    const identity = salesItemId ? "item:" + salesItemId : "code:" + code;
+    if (code && code.length <= 100) recordPair?.(identity, entry);
+    const first = seen.get(identity);
     if (first) {
       const duplicate = { ...issue, message: "Trùng mã SKU." };
-      if (!flagged.has(code)) errors.push({ ...duplicate, row: first, relatedRow: row });
-      flagged.add(code);
+      if (!flagged.has(identity)) errors.push({ ...duplicate, row: first, relatedRow: row });
+      flagged.add(identity);
       errors.push({ ...duplicate, relatedRow: first });
-    } else if (code) seen.set(code, row);
+    } else if (code) seen.set(identity, row);
     const qty = value.replace(",", ".");
     if (!receiptQuantity.safeParse(qty).success)
       errors.push({

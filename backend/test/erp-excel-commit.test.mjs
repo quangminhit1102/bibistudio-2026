@@ -132,7 +132,24 @@ test("imports a full catalogue, customer price, draft sale and posted receipt wi
   const code = await f.scalar("SELECT code FROM sales_items WHERE barcode='0001'");
   const sum = () => f.scalar("SELECT COALESCE(SUM(on_hand),0) FROM erp_stock_balances");
   assert.equal(Number(await sum()), 0);
-  const stock = await save("stock", [[code, "7"]], {
+  const target = {
+    action: "create",
+    day: "2026-12-31",
+    formId: randomUUID(),
+    notes: "",
+    reason: "Nhập kho",
+    lines: [],
+  };
+  const repeated = await preview(
+    "stock",
+    [["S1", "1"], ...Array.from({ length: 499 }, (_, i) => ["missing" + i, "1"]), [code, "2"]],
+    target,
+  );
+  assert.equal(repeated.job.state, "invalid");
+  const errors = await admin(repeated.url + "/errors");
+  assert.equal(errors.rows[0].row, 2);
+  assert.equal(errors.rows[0].relatedRow, 502);
+  const stock = await save("stock", [["S1", "7"]], {
     action: "create",
     day: "2026-12-31",
     formId: randomUUID(),
