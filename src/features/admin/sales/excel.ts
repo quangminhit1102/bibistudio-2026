@@ -82,7 +82,12 @@ export function deliverySheet(d: PrintDraft, a: OrderAmounts) {
             bottomBorderStyle: e.matches(":last-child") ? "thin" : undefined,
             leftBorderStyle: "thin",
             rightBorderStyle: "thin",
-            borderColor: "#CAD9D0",
+            // A global border color also draws internal horizontal rules.
+            leftBorderColor: "#CAD9D0",
+            rightBorderColor: "#CAD9D0",
+            topBorderColor: e.matches("b") ? "#CAD9D0" : undefined,
+            bottomBorderColor: e.matches(":last-child") ? "#CAD9D0" : undefined,
+            indent: 1,
           } as Partial<CellObject>)
         : {}),
     });
