@@ -1,3 +1,4 @@
+import { installBusinessSettings } from "../erp/settings-schema";
 import { resolve, dirname, basename } from "node:path";
 import { readFile } from "node:fs/promises";
 import { readDbConfig } from "../config";
@@ -70,6 +71,7 @@ async function main() {
         return;
       }
       contentBackup = (await migrateContentForDeployment(pool, directory, options)).contentBackup;
+      if (capability.erpWrites) await installBusinessSettings(pool);
     }
     if (command === "rich-content-preview") {
       console.log(
