@@ -39,11 +39,12 @@ function VatButton() {
         Cấu hình VAT
       </Button>
       {open && (
-        <Modal title="Cấu hình VAT" open={open} onOpenChange={setOpen}>
+        <Modal className="vat-settings" title="Cấu hình VAT" open={open} onOpenChange={setOpen}>
           {isError || data?.unavailable ? (
             <p role="alert">Chưa thể tải cấu hình thuế.</p>
           ) : data ? (
             <form
+              className="a-dialog-body vat-form"
               key={data.revision}
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -84,9 +85,19 @@ function VatButton() {
                 suất.
               </p>
               {error && <p role="alert">{error}</p>}
-              <Button type="submit" disabled={busy}>
-                Lưu cấu hình
-              </Button>
+              <footer>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setOpen(false)}
+                >
+                  Hủy
+                </Button>
+                <Button variant="primary" type="submit" disabled={busy}>
+                  Lưu cấu hình
+                </Button>
+              </footer>
             </form>
           ) : (
             <p>Đang tải…</p>

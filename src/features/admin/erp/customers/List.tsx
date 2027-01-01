@@ -461,7 +461,7 @@ const customerColumns: ColumnDef<Summary, unknown>[] = [
   },
   {
     id: "billing",
-    header: "Hóa đơn",
+    header: "TT xuất hóa đơn",
     enableSorting: false,
     cell:({row})=><BillingPeek key={row.original.id} customer={row.original}/>,
   },
