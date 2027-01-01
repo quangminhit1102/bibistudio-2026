@@ -98,33 +98,10 @@ function Session({
               {config.limits[kind]?.toLocaleString("vi")} dòng. Dùng văn bản cho mã, không dùng công
               thức. Xóa dòng mẫu trước khi nhập.
             </p>
-            <Button
-              disabled={!!busy}
-              onClick={() =>
-                c.run("Đang tải mẫu", async (signal) =>
-                  download(await template(signal), "mau-" + kind),
-                )
-              }
-            >
-              Tải mẫu Excel
-            </Button>
           </>
         )}
         {(!job || job.missingParts.length > 0) && !uncertain && (
-          <label>
-            {job ? "Chọn lại đúng tệp để tiếp tục" : "Chọn tệp để kiểm tra và xem trước"}
-            <input
-              type="file"
-              accept=".xlsx"
-              aria-label="Tệp Excel"
-              disabled={!!busy}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void c.upload(file);
-              }}
-            />
-          </label>
+          <p>{job ? "Chọn lại đúng tệp để tiếp tục" : "Chọn tệp để kiểm tra và xem trước"}</p>
         )}
         <div role="status" aria-live="polite">
           <strong>{busy}</strong>
@@ -199,21 +176,23 @@ function Session({
           <>
             {summary && ["ready", "invalid"].includes(job.state) && (
               <>
-                <strong>
-                  {job.total} dòng Excel · {job.errorRows} dòng lỗi · {job.errorCount} lỗi
-                </strong>
-                {job.errorCount > 0 && (
-                  <Button
-                    disabled={!!busy}
-                    onClick={() =>
-                      c.run("Đang tải lỗi", async (signal) =>
-                        download(await http.downloadExcelErrors(job.id, signal), "loi-" + kind),
-                      )
-                    }
-                  >
-                    Tải danh sách lỗi
-                  </Button>
-                )}
+                <div className="excel-summary">
+                  <strong>
+                    {job.total} dòng Excel · {job.errorRows} dòng lỗi · {job.errorCount} lỗi
+                  </strong>
+                  {job.errorCount > 0 && (
+                    <Button
+                      disabled={!!busy}
+                      onClick={() =>
+                        c.run("Đang tải lỗi", async (signal) =>
+                          download(await http.downloadExcelErrors(job.id, signal), "loi-" + kind),
+                        )
+                      }
+                    >
+                      Tải danh sách lỗi
+                    </Button>
+                  )}
+                </div>
                 <Rows key={job.id + job.previewVersion} http={http} job={job} />
                 {job.state === "ready" && !job.errorCount && (
                   <>
@@ -238,22 +217,9 @@ function Session({
                         {kind === "sales" && " · chưa trừ kho"}
                       </p>
                     )}
-                    {!!summary.changed && job.previewVersion && (
-                      <Button variant="primary" disabled={!!busy} onClick={c.commit}>
-                        Xác nhận nhập {summary.changed} {titles[kind]}
-                      </Button>
-                    )}
                   </>
                 )}
               </>
-            )}
-            {!busy && ["validating", "uploaded", "stale"].includes(job.state) && (
-              <Button onClick={() => c.resume(job.id)}>Kiểm tra lại</Button>
-            )}
-            {!noop && (
-              <Button disabled={busy === "Đang hủy"} onClick={c.cancel}>
-                Hủy phiên nhập
-              </Button>
             )}
           </>
         )}
@@ -272,9 +238,70 @@ function Session({
             ))}
           </>
         )}
-        {!busy && !uncertain && (
-          <Button onClick={leave}>{receipt || noop ? "Hoàn tất" : "Đóng cửa sổ"}</Button>
-        )}
+        <div className="excel-actions">
+          {job && !receipt && !saving && !noop && (
+            <Button className="excel-cancel" disabled={busy === "Đang hủy"} onClick={c.cancel}>
+              Hủy phiên nhập
+            </Button>
+          )}
+          {!busy && !uncertain && (
+            <Button onClick={leave}>{receipt || noop ? "Hoàn tất" : "Đóng"}</Button>
+          )}
+          <div className="excel-pick">
+            {!job && (
+              <Button
+                disabled={!!busy}
+                onClick={() =>
+                  c.run("Đang tải mẫu", async (signal) =>
+                    download(await template(signal), "mau-" + kind),
+                  )
+                }
+              >
+                Tải mẫu Excel
+              </Button>
+            )}
+            {(!job || job.missingParts.length > 0) && !uncertain && (
+              <label className="a-btn a-btn-primary">
+                {job ? "Chọn lại" : "Chọn tệp Excel"}
+                <input
+                  type="file"
+                  accept=".xlsx"
+                  aria-label="Tệp Excel"
+                  disabled={!!busy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void c.upload(file);
+                  }}
+                />
+              </label>
+            )}
+          </div>
+          {job && !receipt && !saving && (
+            <>
+              {!busy && ["validating", "uploaded", "stale"].includes(job.state) && (
+                <Button onClick={() => c.resume(job.id)}>Kiểm tra lại</Button>
+              )}
+              {summary &&
+                job.state === "ready" &&
+                !job.errorCount &&
+                !!summary.changed &&
+                job.previewVersion && (
+                  <Button
+                    variant="primary"
+                    aria-label={`Xác nhận nhập ${summary.changed} ${titles[kind]}`}
+                    disabled={!!busy}
+                    onClick={c.commit}
+                  >
+                    Xác nhận nhập
+                    <span className="excel-detail">
+                      {summary.changed} {titles[kind]}
+                    </span>
+                  </Button>
+                )}
+            </>
+          )}
+        </div>
       </div>
     </Modal>
   );
