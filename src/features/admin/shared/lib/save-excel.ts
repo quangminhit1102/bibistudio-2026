@@ -14,7 +14,7 @@ export async function saveExcel(
     let handle: FileSystemFileHandle;
     try {
       handle = await win.showSaveFilePicker({
-        id: "bibi-excel",
+        id: "erp-excel",
         suggestedName,
         excludeAcceptAllOption: true,
         types: [

@@ -13,7 +13,7 @@ export default function Preferences() {
     <section className="erp-panel">
       <PageTitle title="Cài đặt chung" />
       <Card>
-        <h2>BiBi Studio</h2>
+        <h2>{site.name}</h2>
         <p>Email liên hệ</p>
         <strong>{site.contact.email}</strong>
         <p>Địa chỉ công ty</p>

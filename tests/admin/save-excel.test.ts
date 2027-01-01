@@ -6,7 +6,7 @@ const write=vi.fn(),close=vi.fn(),picker=vi.fn(async()=>({createWritable:async()
 vi.stubGlobal("showSaveFilePicker",picker)
 const blob=new Blob(["data"]),build=vi.fn(async()=>blob)
 for(const name of ["phieu.xlsx","bao-cao.xlsx"]){
-const result=saveExcel(name,build);expect(picker).toHaveBeenLastCalledWith(expect.objectContaining({id:"bibi-excel",suggestedName:name}));await result}
+const result=saveExcel(name,build);expect(picker).toHaveBeenLastCalledWith(expect.objectContaining({id:"erp-excel",suggestedName:name}));await result}
 expect(write).toHaveBeenCalledWith(blob);expect(close).toHaveBeenCalledTimes(2)
 })
 test("cancel skips generation",async()=>{
