@@ -74,7 +74,7 @@ export function deliverySheet(d: PrintDraft, a: OrderAmounts) {
       align: title ? "center" : e.matches(".document-number") ? "right" : "left",
       alignVertical: title ? "bottom" : "center",
       height: e.matches(".customer p")
-        ? 18 + 15.75 * (wrappedLines(text, 532, 94) - 1)
+        ? 18 + 15.75 * (wrappedLines(text, 538, 94) - 1)
         : (title ? 18 : 0) + lines(text, 94) * (billing ? 15 : 18),
       ...(billing
         ? ({
