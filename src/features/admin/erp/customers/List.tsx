@@ -231,7 +231,6 @@ function List({ api, scope }: { scope: string; api: ReturnType<typeof useCustome
           title="Khách hàng"
           actions={
             <div className="a-actions">
-
               <SheetImport
                 kind="customers"
                 onSuccess={() => void client.invalidateQueries({ queryKey: keys })}
@@ -463,7 +462,7 @@ const customerColumns: ColumnDef<Summary, unknown>[] = [
     id: "billing",
     header: "TT xuất hóa đơn",
     enableSorting: false,
-    cell:({row})=><BillingPeek key={row.original.id} customer={row.original}/>,
+    cell: ({ row }) => <BillingPeek key={row.original.id} customer={row.original} />,
   },
   {
     accessorKey: "state",

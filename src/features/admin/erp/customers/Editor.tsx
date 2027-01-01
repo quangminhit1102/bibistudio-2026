@@ -43,7 +43,8 @@ type Key = keyof Editable | "reason";
 import { EmailTags, validEmails } from "../Invoice";
 type Draft = Record<Key, string>;
 type Errors = Partial<Draft>;
-const editableFields=fields.filter(k=>!["phone","email","representative"].includes(k));const keys: Key[] = [...editableFields, "reason"];
+const editableFields = fields.filter((k) => !["phone", "email", "representative"].includes(k));
+const keys: Key[] = [...editableFields, "reason"];
 function initial(c?: Detail): Draft {
   return {
     name: c?.name ?? "",
@@ -530,11 +531,13 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         key={k}
         label={labels[k]}
         required={required}
-        error={k==="invoiceEmails"?undefined:errors[k]}
+        error={k === "invoiceEmails" ? undefined : errors[k]}
         description={locked ? "Trường đã khóa, không thể chỉnh sửa trực tiếp." : undefined}
       >
         {k === "invoiceEmails" ? (
-          <EmailTags id={props.id} error={errors[k]}
+          <EmailTags
+            id={props.id}
+            error={errors[k]}
             disabled={props.disabled}
             value={draft[k]}
             change={(value) => {
@@ -594,22 +597,24 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         />
         {current.error && <ErrorState error={current.error} />}
         {requireChange && <ErrorState error={tooLarge.error} />}
-        {submitted && invalid.some(k=>k!=="invoiceEmails") && (
+        {submitted && invalid.some((k) => k !== "invoiceEmails") && (
           <Card>
             <h2>Kiểm tra thông tin</h2>
-            {invalid.filter(k=>k!=="invoiceEmails").map((k) => (
-              <a
-                className="a-error"
-                key={k}
-                href={"#customer-" + k}
-                onClick={(e) => {
-                  e.preventDefault();
-                  document.getElementById("customer-" + k)?.focus();
-                }}
-              >
-                {labels[k]}: {errors[k]}
-              </a>
-            ))}
+            {invalid
+              .filter((k) => k !== "invoiceEmails")
+              .map((k) => (
+                <a
+                  className="a-error"
+                  key={k}
+                  href={"#customer-" + k}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById("customer-" + k)?.focus();
+                  }}
+                >
+                  {labels[k]}: {errors[k]}
+                </a>
+              ))}
           </Card>
         )}
         <Card>

@@ -82,7 +82,12 @@ function navigationItemAllowed(
   item: NavigationItem,
   role?: Role,
 ): boolean {
-  if(session?.kind==="http"&&item.path==="/admin/settings/general"&&!session.principal.fullAccess)return false;
+  if (
+    session?.kind === "http" &&
+    item.path === "/admin/settings/general" &&
+    !session.principal.fullAccess
+  )
+    return false;
   if (session?.kind === "http" && item.permissionCodes)
     return item.permissionCodes.every((code) => canCode(session, code));
   return (
