@@ -13,7 +13,7 @@ import {
   QUANTITY_PRICE,
 } from "../decimal";
 import { applySaleCommand, checkLineage, salePermission } from "../transitions";
-import { requireErpPermission } from "../transaction";
+import { requireErpTransaction, requireErpPermission } from "../transaction";
 import { readScope, filterDigest } from "../read/context";
 import {
   active,
@@ -117,6 +117,77 @@ export async function prepare(
   write: boolean,
   projected?: Map<string, bigint>,
 ) {
+  return prepareSale(c, command, settings, write, projected);
+}
+
+// The cache is built and consumed by this call only. No quote survives a
+// transaction boundary. All submitted prices, even overrides, are checked for X.
+export async function prepareWorkbookDrafts(
+  c: import("../transaction").AuthorizedErpTransaction,
+  commands: Command[],
+  settings: Settings,
+) {
+  await requireErpPermission(c, "sales.view");
+  await requireErpPermission(c, "sales.create");
+  const pairs = new Map<string, Set<string>>();
+  for (const cmd of commands) {
+    if (cmd.action !== "create" || cmd.confirmNow || !cmd.form.customerId) throw invalid();
+    const ids = pairs.get(cmd.form.customerId) ?? new Set<string>();
+    for (const line of cmd.form.lines) {
+      if (!line.itemId) throw invalid();
+      ids.add(line.itemId);
+    }
+    pairs.set(cmd.form.customerId, ids);
+  }
+  const catalog = await items(c, uniq([...pairs.values()].flatMap((ids) => [...ids])), true);
+  const people = await customers(c, [...pairs.keys()], true);
+  const prices = new Map<string, Quote>();
+  for (const [customerId, ids] of pairs) {
+    const customer = people.get(customerId);
+    if (!customer) throw missing();
+    const resolved = await quotes(
+      c,
+      customer,
+      [...ids].map((id) => catalog.get(id)!),
+    );
+    for (const quote of resolved) {
+      if (quote.source === "manual")
+        throw new ApiError(
+          409,
+          "ITEM_NOT_FOR_SALE",
+          "Không bán cho khách này: " + catalog.get(quote.itemId)!.name,
+        );
+      prices.set(customerId + ":" + quote.itemId, quote);
+    }
+  }
+  const keys = await reportKeys(c, [...catalog.values()], true);
+  const prepared = [];
+  for (const cmd of commands) {
+    const posting = await prepareSale(c, cmd, settings, true, undefined, {
+      catalog,
+      people,
+      prices,
+      keys,
+    });
+    const { permissions } = await requireErpTransaction(c);
+    prepared.push({ posting, permissions });
+  }
+  return prepared;
+}
+
+async function prepareSale(
+  c: PoolConnection,
+  command: Command,
+  settings: Settings,
+  write: boolean,
+  projected?: Map<string, bigint>,
+  batch?: {
+    catalog: Map<string, RowDataPacket>;
+    people: Map<string, RowDataPacket>;
+    prices: Map<string, Quote>;
+    keys: Map<string, string>;
+  },
+) {
   const { action } = command;
   const grant = async (code: string) => {
     if (write) await requireErpPermission(c, code);
@@ -171,12 +242,17 @@ export async function prepare(
     form && (action !== "edit" || businessDay(old!.occurred_at) !== form.day)
       ? new Date(form.day + "T00:00:00+07:00")
       : new Date(old!.occurred_at.replace(" ", "T") + "Z");
-  const catalog = await items(
-    c,
-    uniq([...previous.map((l) => l.itemId), ...(form?.lines.map((l) => l.itemId) ?? [])]),
-    write,
-  );
-  const products = [...catalog.values()];
+  const catalog =
+    batch?.catalog ??
+    (await items(
+      c,
+      uniq([...previous.map((l) => l.itemId), ...(form?.lines.map((l) => l.itemId) ?? [])]),
+      write,
+    ));
+  const products =
+    batch && form
+      ? uniq(form.lines.map((l) => l.itemId)).map((id) => catalog.get(id)!)
+      : [...catalog.values()];
   const sourceById = new Map(previous.map((l) => [l.public_id, l]));
   const status =
     restoredStatus ??
@@ -238,7 +314,9 @@ export async function prepare(
       active(catalog.get(l.itemId)!);
     }
   }
-  const people = await customers(c, uniq([customerId, ...checked.map((q) => q.customerId)]), write);
+  const people =
+    batch?.people ??
+    (await customers(c, uniq([customerId, ...checked.map((q) => q.customerId)]), write));
   const customer = people.get(customerId);
   // Restore the original amounts and VAT, but never bypass a current X or reactivate deleted masters.
   if (restoredStatus === 1) {
@@ -278,7 +356,7 @@ export async function prepare(
     await grant("sales.vat_toggle");
   if (inputs?.some(({ l }) => "price" in l)) await grant("sales.price_override");
   // Recheck the destination pair even for retained quotes, clones and changed customers.
-  if (customerId && (action === "confirm" || restoredStatus === 1 || inputs)) {
+  if (!batch && customerId && (action === "confirm" || restoredStatus === 1 || inputs)) {
     const ids = uniq(inputs?.map(({ l }) => l.itemId) ?? previous.map((l) => l.itemId));
     if (ids.length) {
       const [blocked] = await c.execute<RowDataPacket[]>(
@@ -295,13 +373,15 @@ export async function prepare(
     for (const id of uniq(checked.map((q) => q.customerId))) {
       const group = checked.filter((q) => q.customerId === id);
       const owner = people.get(id);
-      const current = owner
-        ? await quotes(
-            c,
-            owner,
-            group.map((q) => catalog.get(q.itemId)!),
-          )
-        : [];
+      const current = batch
+        ? group.map((q) => batch.prices.get(id + ":" + q.itemId))
+        : owner
+          ? await quotes(
+              c,
+              owner,
+              group.map((q) => catalog.get(q.itemId)!),
+            )
+          : [];
       group.forEach((q, i) => {
         const now = current[i];
         if (
@@ -343,11 +423,13 @@ export async function prepare(
         "POSITIVE_PRICE_REQUIRED",
         "Chọn SKU và giá dương cho tất cả các dòng Excel trước khi tạo phiếu mới.",
       );
-    const keys = await reportKeys(
-      c,
-      uniq(inputs!.map((r) => r.l.itemId)).map((id) => catalog.get(id)!),
-      write,
-    );
+    const keys =
+      batch?.keys ??
+      (await reportKeys(
+        c,
+        uniq(inputs!.map((r) => r.l.itemId)).map((id) => catalog.get(id)!),
+        write,
+      ));
     const money = calculateMoney(
       inputs!.map(({ l, price }) => ({ qty: l.qty, unitPrice: price })),
       form.vat,
@@ -462,7 +544,9 @@ export async function prepare(
     );
   const before = clone ? undefined : old,
     oldLines = clone ? [] : previous;
-  const stock = await impact(c, products, before, oldLines, version, lines, write, projected);
+  const stock = batch
+    ? []
+    : await impact(c, products, before, oldLines, version, lines, write, projected);
   const deficits = stock.filter((s) => s.requiresOverride);
   const expectedNegatives = deficits
     .map(({ itemId, before, after, shortage }) => ({ itemId, before, after, shortage }))

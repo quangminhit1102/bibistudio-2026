@@ -1,3 +1,4 @@
+import { withProjectionBatch } from "./projection-batch";
 import { businessCode } from "./business-code";
 import { inStockHistory } from "./inventory/history";
 import { createHash, randomUUID } from "node:crypto";
@@ -155,7 +156,11 @@ async function insert(
   const [[row]] = await c.query<RowDataPacket[]>("SELECT CAST(LAST_INSERT_ID() AS CHAR) id");
   return row.id as InternalId;
 }
-async function insertBatch(c: PoolConnection, table: string, rows: Record<string, unknown>[]) {
+export async function insertBatch(
+  c: PoolConnection,
+  table: string,
+  rows: Record<string, unknown>[],
+) {
   if (!rows.length) return;
   const keys = Object.keys(rows[0]);
   const json = new Set([
@@ -1000,14 +1005,24 @@ async function persistTransition(
   // still reverses the quantities actually issued by the warehouse.
   if (deleteSale) movements.length = 0;
   else {
-    const actual = await applyStockDelta(
-      c,
-      operationId,
-      movements,
-      allowNegative,
-      expectedNegatives,
-    );
-    movements.splice(0, movements.length, ...actual);
+    const project = async () => {
+      const actual = await applyStockDelta(
+        c,
+        operationId,
+        movements,
+        allowNegative,
+        expectedNegatives,
+      );
+      movements.splice(0, movements.length, ...actual);
+    };
+    if (
+      request.kind === "receipt" &&
+      request.action === "receipt_create" &&
+      request.key.startsWith("excel:") &&
+      !old
+    )
+      await withProjectionBatch(c, [operationId], project, "receipt");
+    else await project();
   }
   await applyRevenueChange(c, {
     operationId,

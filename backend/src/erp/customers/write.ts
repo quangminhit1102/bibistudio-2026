@@ -49,27 +49,30 @@ async function snapshot(c: PoolConnection, id: BusinessId, includeDeleted: boole
   return row;
 }
 
+export function customerValues(id: BusinessId, intent: Extract<Intent, { action: "create" }>) {
+  const fields = intent.changes;
+  return [
+    id,
+    businessCode("KH", id),
+    fields.name,
+    fields.kind,
+    Number(fields.vat),
+    fields.vat ? (fields.vatRate ?? 8) : 0,
+    fields.phone ?? null,
+    fields.email ?? null,
+    fields.address ?? null,
+    fields.representative ?? null,
+    fields.notes ?? null,
+    fields.taxCode ? JSON.stringify({ taxCode: fields.taxCode }) : null,
+  ];
+}
 async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorId: BusinessId) {
   if (intent.action === "create") {
-    const fields = intent.changes;
     try {
       await c.execute(
         `INSERT INTO customers(id,code,code_provenance,name,kind,vat_enabled,vat_rate,phone,email,address,representative,notes,extra,active,revision,created_at,updated_at)
          VALUES(?,?,'erp_native',?,?,?,?,?,?,?,?,?,?,1,1,NOW(3),NOW(3))`,
-        [
-          id,
-          businessCode("KH", id),
-          fields.name,
-          fields.kind,
-          Number(fields.vat),
-          fields.vat ? (fields.vatRate ?? 8) : 0,
-          fields.phone ?? null,
-          fields.email ?? null,
-          fields.address ?? null,
-          fields.representative ?? null,
-          fields.notes ?? null,
-          fields.taxCode ? JSON.stringify({ taxCode: fields.taxCode }) : null,
-        ],
+        customerValues(id, intent),
       );
     } catch (error) {
       if ((error as { code?: string }).code === "ER_DUP_ENTRY")

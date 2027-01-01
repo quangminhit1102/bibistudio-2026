@@ -184,4 +184,87 @@ test("imports a full catalogue, customer price, draft sale and posted receipt wi
   assert.equal(first.rows[0].relatedRow, 502);
   assert.equal(first.rows[0].row, 2);
   assert.equal(Number(await sum()), 7);
+  assert.equal(await f.scalar("SELECT source FROM stock_movements"), "receipt");
+  const confirm = {
+    key: randomUUID(),
+    action: "confirm",
+    id: sale.ids[0],
+    revision: 1,
+    reason: "Kiểm tra phiếu nhập Excel",
+  };
+  const orders = "/api/erp/sales-orders";
+  assert.equal((await admin(orders, { body: confirm })).revision, 2);
+  await admin(orders, { body: confirm });
+  assert.equal(Number(await sum()), 5);
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_customer_month WHERE order_count=1"), "1");
+});
+
+test("batch writes keep per-cell history, rollback late failures and leave drafts unposted", async (t) => {
+  const { f, preview } = await fixture(t);
+  const count = async (table) => Number(await f.scalar("SELECT COUNT(*) FROM " + table));
+  const save = async (kind, rows) => {
+    const attempt = await preview(kind, rows);
+    assert.equal(attempt.job.state, "ready");
+    const result = await attempt.commit();
+    assert.deepEqual(await attempt.commit(), result);
+    return result;
+  };
+  await save("customers", [["K1", "Lan", "Cá nhân", "Có"]]);
+  await save("items", [
+    ["S1", "Sổ", "Cuốn", "5000", "001"],
+    ["S2", "Thiệp", "Tờ", "3000", "002"],
+  ]);
+  await save("prices", [
+    ["S1", "K1", "4500"],
+    ["S2", "K1", "X"],
+  ]);
+  await save("prices", [
+    ["S1", "K1", "X"],
+    ["S2", "K1", "2600"],
+  ]);
+  assert.equal(
+    await f.scalar(
+      "SELECT COUNT(*) FROM customer_price_versions v JOIN erp_operations o ON o.id=v.operation_id WHERE o.actor_id=v.actor_id AND o.to_revision=v.generation",
+    ),
+    "4",
+  );
+  assert.equal(Number(await f.scalar("SELECT price FROM customer_prices")), 2600);
+  const sale = (i) => ["P" + i, "2026-12-20", "K1", "Có", "S1", "2", "5000", ""];
+  assert.equal((await preview("sales", [sale(1)])).job.state, "invalid");
+  await save("prices", [
+    ["S1", "K1", "0"],
+    ["S2", "K1", "0"],
+  ]);
+  assert.equal(await count("customer_prices"), 0);
+  assert.equal(await count("customer_price_versions"), 6);
+  const draft = await preview(
+    "sales",
+    Array.from({ length: 101 }, (_, i) => sale(i)),
+  );
+  assert.equal(draft.job.state, "ready");
+  const operationCount = await count("erp_operations");
+  await f.pool.query(
+    "CREATE TRIGGER fail_second_group BEFORE INSERT ON sales_order_versions FOR EACH ROW BEGIN IF NEW.reason='Nhập nháp Excel: P100' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='late failure'; END IF; END",
+  );
+  await draft.commit(503);
+  assert.equal(await count("sales_orders"), 0);
+  assert.equal(await count("erp_operations"), operationCount);
+  await f.pool.query("DROP TRIGGER fail_second_group");
+  const receipt = await draft.commit();
+  assert.equal(receipt.ids.length, 101);
+  assert.deepEqual(await draft.commit(), receipt);
+  assert.equal(await count("stock_movements"), 0);
+  assert.equal(await count("erp_customer_month"), 0);
+  assert.equal(await count("erp_product_month"), 0);
+  assert.equal(
+    await f.scalar(
+      "SELECT COUNT(DISTINCT o.data_revision) FROM erp_operations o JOIN sales_order_versions v ON v.id=o.to_order_version_id JOIN erp_order_current cur ON cur.current_version_id=v.id WHERE o.order_id=v.order_id AND v.status=0",
+    ),
+    "101",
+  );
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE action='erp.create'"), "101");
+  assert.equal(
+    await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'erp.pricing.%'"),
+    "6",
+  );
 });

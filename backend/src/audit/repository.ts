@@ -6,7 +6,7 @@ export interface AuditInput {
   targetId?: string;
   metadata?: Record<string, unknown>;
 }
-export async function writeAudit(connection: PoolConnection, event: AuditInput): Promise<void> {
+export function auditValues(event: AuditInput) {
   const metadata: Record<string, unknown> = {};
   for (const key of [
     "visitorIds",
@@ -38,14 +38,17 @@ export async function writeAudit(connection: PoolConnection, event: AuditInput):
     )
       metadata[key] = value;
   }
+  return [
+    event.actorId ?? null,
+    event.action,
+    event.targetType ?? null,
+    event.targetId ?? null,
+    JSON.stringify(metadata),
+  ];
+}
+export async function writeAudit(connection: PoolConnection, event: AuditInput): Promise<void> {
   await connection.execute(
     "INSERT INTO audit_logs(actor_id,action,target_type,target_id,metadata) VALUES (?,?,?,?,?)",
-    [
-      event.actorId ?? null,
-      event.action,
-      event.targetType ?? null,
-      event.targetId ?? null,
-      JSON.stringify(metadata),
-    ],
+    auditValues(event),
   );
 }

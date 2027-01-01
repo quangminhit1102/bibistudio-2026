@@ -1,3 +1,4 @@
+import { writeCustomerPrices } from "./excel-jobs/bulk-prices";
 import { ApiError } from "../http/errors";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -230,6 +231,7 @@ export async function changePrice(ctx: EngineContext, actor: AuthPrincipal, raw:
 export async function applyPrices(
   c: import("./transaction").AuthorizedErpTransaction,
   input: z.infer<typeof change>,
+  workbook = false,
 ) {
   const { key, reason } = input;
   const payloadHash = filterDigest(input);
@@ -264,6 +266,10 @@ export async function applyPrices(
   const result =
     "changes" in input ? { count: entries.length } : { revision: entries[0].op.toRevision };
   await c.query("UPDATE erp_aggregate_control SET data_revision=data_revision+1 WHERE id=1");
+  if (workbook && entries.every((e) => e.customerId)) {
+    await writeCustomerPrices(c, entries, skus, reason);
+    return result;
+  }
   // Reuse only within this transaction while the shared lock is held.
   const lockedCustomers = new Map<string, RowDataPacket>();
   for (const [
