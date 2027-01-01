@@ -15,6 +15,7 @@ type Line = {
 };
 export type Order = {
   customerKind?: string;
+  customerKey?: string;
   vat?: boolean;
   total?: string;
   code: string;

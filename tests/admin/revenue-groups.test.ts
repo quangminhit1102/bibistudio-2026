@@ -22,3 +22,17 @@ test("split mixed orders once by buyer and once per line, keeping legacy differe
   expect(reportDecimal(r.matrix.get("Sổ")!.get("Công ty")!)).toBe("30.00000000");
   expect(r.buyers[2][0]).toBe("Chưa phân loại");
 });
+test("separates namesakes, counts each order once and sums repeat product lines exactly", () => {
+  const a = { ...line("Sổ", "10"), name: "Sổ A5", qty: "1.25" };
+  const b = { ...a, key: "b", name: "Sổ A6", qty: "3" };
+  const buyer = { customer: "Lan", customerKind: "bookstore", customerKey: "1", c: "20" };
+  const data = groupSales([
+    { ...buyer, lines: [a, b] },
+    { ...buyer, lines: [a, a] },
+    { ...buyer, customerKey: "2", lines: [b, b] },
+  ]);
+  expect(data.buyerDetails.get("Nhà sách")?.size).toBe(2);
+  expect(data.buyerDetails.get("Nhà sách")?.get("1")?.count).toBe(2n);
+  expect(reportDecimal(data.itemDetails.get("Sổ")!.get("x")!.count)).toBe("3.75000000");
+  expect(reportDecimal(data.itemDetails.get("Sổ")!.get("b")!.amount)).toBe("30.00000000");
+});

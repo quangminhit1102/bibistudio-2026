@@ -451,3 +451,30 @@ for (const [utc, y] of [
       vi.useRealTimers();
     }
   });
+
+test("category controls expand independent rankings without changing the revenue matrix", async () => {
+  const user = userEvent.setup();
+  const order = report.orders[0];
+  request
+    .mockResolvedValueOnce({
+      ...report,
+      orders: [
+        {
+          ...order,
+          customerKind: "bookstore",
+          lines: [{ ...order.lines[0], itemType: "Sổ tay", name: "Sổ A5" }],
+        },
+      ],
+    })
+    .mockResolvedValue({ years: [2026], customers: [] });
+  render(<Reports />);
+  await user.click(await screen.findByText("Doanh thu theo loại trong kỳ"));
+  const table = screen.getByRole("table", { name: "Doanh thu theo dòng hàng" });
+  const before = table.textContent;
+  await user.click(screen.getByRole("button", { name: /Nhà sách/ }));
+  await user.click(screen.getByRole("button", { name: /Sổ tay/ }));
+  await user.click(screen.getByRole("button", { name: "Số phiếu / Số lượng bán" }));
+  expect(screen.getByRole("table", { name: "Chi tiết Nhà sách" })).toHaveTextContent("Lan");
+  expect(screen.getByRole("table", { name: "Chi tiết Sổ tay" })).toHaveTextContent("Sổ A5");
+  expect(table.textContent).toBe(before);
+});

@@ -251,26 +251,85 @@ function Charts({ r }: { r: Report }) {
   );
 }
 function Groups({ r }: { r: Report }) {
+  const [byCount, setByCount] = useState(false);
+  const [expanded, expand] = useState({ buyer: "", item: "" });
   if (!r.orders.length) return null;
-  const { buyers, items, customerTotal, itemTotal, matrix } = groupSales(r.orders);
+  const { buyers, items, customerTotal, itemTotal, matrix, buyerDetails, itemDetails } = groupSales(
+    r.orders,
+  );
   const fmt = (n: bigint) => money(reportDecimal(n));
-  function ranking(title: string, rows: [string, bigint][], total: bigint) {
+  function ranking(title: string, rows: [string, bigint][], total: bigint, axis: "buyer" | "item") {
+    const buyer = axis === "buyer";
+    const details = buyer ? buyerDetails : itemDetails;
+    const label = buyer ? "Số phiếu" : "Số lượng";
+    const formatCount = (count: bigint) =>
+      buyer ? count.toLocaleString("vi") : num(reportDecimal(count));
+    const groups = rows.map(([name, amount]) => {
+      const members = [...details.get(name)!];
+      const count = members.reduce((sum, [, m]) => sum + m.count, 0n);
+      return { name, amount, count, members };
+    });
+    const metric = byCount ? "count" : "amount";
+    const base = byCount ? groups.reduce((sum, g) => sum + g.count, 0n) : total;
+    const compare = (a: bigint, b: bigint) => (a === b ? 0 : a > b ? -1 : 1);
     return (
       <section>
         <h3>{title}</h3>
-        {rows.map(([k, n]) => {
-          const pct = total > 0n ? Number((n * 1000n + total / 2n) / total) / 10 : null;
-          return (
-            <div key={k} className="rp-group-row">
-              <span>{k}</span>
-              <strong>{fmt(n)}</strong>
-              <small>{pct === null ? "—" : pct.toLocaleString("vi") + "%"}</small>
-              <div aria-hidden>
-                <i style={{ width: Math.max(0, Math.min(100, pct ?? 0)) + "%" }} />
+        {groups
+          .sort((a, b) => compare(a[metric], b[metric]))
+          .map((group) => {
+            const { name, amount, count, members } = group;
+            const open = expanded[axis] === name;
+            const pct = base > 0n ? Number((group[metric] * 1000n + base / 2n) / base) / 10 : 0;
+            return (
+              <div key={name}>
+                <button
+                  className="rp-group-row"
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => expand({ ...expanded, [axis]: open ? "" : name })}
+                >
+                  <span>
+                    {open ? "▾" : "▸"} {name}
+                  </span>
+                  <strong>
+                    {byCount ? formatCount(count) + (buyer ? " phiếu" : " SP") : fmt(amount)}
+                  </strong>
+                  <small>{base > 0n ? pct.toLocaleString("vi") + "%" : "—"}</small>
+                  <div aria-hidden>
+                    <i style={{ width: Math.max(0, Math.min(100, pct)) + "%" }} />
+                  </div>
+                </button>
+                {open && (
+                  <div className="rp-members">
+                    <table aria-label={"Chi tiết " + name}>
+                      <thead>
+                        <tr>
+                          <th>{buyer ? "Khách hàng" : "Sản phẩm"}</th>
+                          <th>
+                            {label}
+                            {byCount ? " ↓" : ""}
+                          </th>
+                          <th>Doanh thu{!byCount ? " ↓" : ""}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {members
+                          .sort(([, a], [, b]) => compare(a[metric], b[metric]))
+                          .map(([id, m]) => (
+                            <tr key={id}>
+                              <th scope="row">{m.name}</th>
+                              <td>{formatCount(m.count)}</td>
+                              <td>{fmt(m.amount)}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
       </section>
     );
   }
@@ -286,9 +345,26 @@ function Groups({ r }: { r: Report }) {
           dòng hàng.
         </p>
       )}
+      <div className="rp-group-controls">
+        <Button
+          variant={byCount ? "outline" : "primary"}
+          aria-pressed={!byCount}
+          onClick={() => setByCount(false)}
+        >
+          Doanh thu
+        </Button>
+        <Button
+          variant={byCount ? "primary" : "outline"}
+          aria-pressed={byCount}
+          onClick={() => setByCount(true)}
+        >
+          Số phiếu / Số lượng bán
+        </Button>
+        <small>Chọn từng loại để xem chi tiết.</small>
+      </div>
       <div className="a-form-grid">
-        {ranking("Loại khách hàng", buyers, customerTotal)}
-        {ranking("Loại sản phẩm", items, itemTotal)}
+        {ranking("Loại khách hàng", buyers, customerTotal, "buyer")}
+        {ranking("Loại sản phẩm", items, itemTotal, "item")}
       </div>
       <h3>Loại sản phẩm × Loại khách hàng</h3>
       <div style={{ overflowX: "auto" }}>

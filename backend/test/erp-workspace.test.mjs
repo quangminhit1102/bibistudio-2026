@@ -129,3 +129,38 @@ test("customer filters retain legacy parameters and escape search metacharacters
   ])
     await assert.rejects(read(raw), { status: 400 });
 });
+
+test("single-axis pricing selects beyond the first grid page and keeps prices scoped", async (t) => {
+  const f = await createErpFixture(t);
+  await f.seed("masters");
+  for (let i = 0; i < 11; i++) {
+    await f.pool.execute(
+      "INSERT INTO customers(id,code,code_provenance,name,kind,vat_enabled,created_at,updated_at) VALUES(?,?,'erp_native',?,'individual',0,NOW(3),NOW(3))",
+      [randomUUID(), "KH-" + i, "Customer " + i],
+    );
+    await f.pool.execute(
+      "INSERT INTO sales_items(public_id,name,name_search,default_price,active) VALUES(?,?,?,1,1)",
+      [randomUUID(), "Test " + i, "test " + i],
+    );
+  }
+  const read = (query) =>
+    withErpRead(f, f.actor, f.config.jwtSecret, (c) => workspace(c, "prices", query));
+  const grid = await read({ size: "10" });
+  assert.equal(grid.customers.length, 10);
+  const next = await read({ row: 10, column: 10 });
+  const selected = next.customers[0].id;
+  const buyer = await read({ focus: "customer", selected });
+  assert.equal(buyer.choices.length, 12);
+  assert.deepEqual(
+    buyer.customers.map((c) => c.id),
+    [selected],
+  );
+  assert.equal(buyer.items.length, 12);
+  const item = await read({ focus: "item", selected: next.items[0].id });
+  assert.equal(item.customers.length, 12);
+  assert.equal(item.choices.length, 12);
+  assert.deepEqual(
+    item.items.map((i) => i.id),
+    [next.items[0].id],
+  );
+});

@@ -414,3 +414,54 @@
     font-size: 11px;
   }
 }
+.rp-group-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rp-groups .a-form-grid {
+  align-items: start;
+}
+.rp-groups section {
+  min-width: 0;
+}
+.rp-groups button.rp-group-row {
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  cursor: pointer;
+  padding: 6px 0;
+  margin-bottom: 6px;
+}
+.rp-groups button.rp-group-row:hover {
+  background: var(--a-hover);
+}
+.rp-group-row[aria-expanded="true"] span {
+  font-weight: 650;
+}
+.rp-members {
+  overflow: auto;
+  max-height: 310px;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.rp-members table {
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rp-members thead th {
+  background: var(--a-hover);
+  position: sticky;
+  top: 0;
+}
+.rp-members tbody th:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.rp-members tbody tr:last-child > * {
+  border-bottom: 0;
+}

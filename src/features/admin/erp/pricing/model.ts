@@ -28,6 +28,7 @@ export type Entry = Pick<Item, "name" | "barcode" | "code"> & {
   afterPrice: string | null;
 };
 export type Result = {
+  choices?: { id: string; code: string | null; name: string; barcode?: string | null }[];
   revision?: string;
   itemCount: number;
   customerCount: number;
@@ -46,9 +47,9 @@ export function money(value: string | null) {
   const fraction = part?.replace(/0+$/, "");
   return BigInt(whole).toLocaleString("vi-VN") + (fraction ? "," + fraction : "") + " ₫";
 }
-export const sku = (item: Item) =>
+export const sku = (item: Pick<Item, "name" | "barcode" | "code">) =>
   [item.name, item.barcode ?? item.code].filter(Boolean).join(" · ");
-export const customerLabel = (customer?: Customer) =>
+export const customerLabel = (customer?: Pick<Customer, "name" | "code">) =>
   customer ? [customer.code, customer.name].filter(Boolean).join(" · ") : "Giá mặc định";
 export const same = (a: Edit, b: Edit) =>
   a.item.id === b.item.id && a.customer?.id === b.customer?.id;

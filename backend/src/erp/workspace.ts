@@ -32,6 +32,8 @@ const query = z.strictObject({
   sort: z.enum(["name", "code", "defaultPrice", "barcode"]).default("name"),
   desc: z.literal("1").optional(),
   export: z.literal("1").optional(),
+  focus: z.enum(["customer", "item"]).optional(),
+  selected: z.guid().optional(),
   only: z.union([z.literal("first"), z.guid()]).optional(),
   row: offset,
   column: offset,
@@ -57,6 +59,8 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
     sort,
     desc,
     export: csv,
+    focus,
+    selected,
     only,
   } = validate(query, raw);
   const matrix = page === "prices";
@@ -70,18 +74,36 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
   const rows = async (sql: string, args: string[] = []) =>
     (await c.execute<RowDataPacket[]>(sql, args))[0];
   const revision = matrix && csv ? readScope(c, "pricing.export").revision : undefined;
-  const limit = Number(size);
+  const limit = focus === "item" ? 1 : Number(size);
   const order = {
     name: "name_search",
     code: "code",
     defaultPrice: "default_price",
     barcode: "barcode",
   }[sort];
-  const customerFilter = `WHERE ${erpCustomerScope("customers", false)} AND LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ${stateSql("active=1")} ${kind ? "AND kind=?" : ""}`;
+  let customerFilter = `WHERE ${erpCustomerScope("customers", false)} AND LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ${stateSql("active=1")} ${kind ? "AND kind=?" : ""}`;
   const customerArgs = [pattern(customer), ...(kind ? [kind] : [])];
   let itemFilter = `WHERE (legacy_identity IS NULL OR legacy_identity NOT LIKE 'history:%') AND (LOWER(CONCAT_WS(' ',code,name,barcode)) LIKE LOWER(?) ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ${stateSql("active=1 AND archived_at IS NULL AND deleted_at IS NULL")}`;
   const itemArgs = [pattern(q), pattern(normalizeSearchName(q))];
-  const customerLimit = 10;
+  // Selectors need labels only. Never fetch the entire price matrix for a single axis.
+  const choices =
+    focus && !row && !column
+      ? await rows(
+          focus === "customer"
+            ? `SELECT id,code,name FROM customers ${customerFilter} ORDER BY code,id LIMIT 1001`
+            : `SELECT public_id id,code,name,barcode FROM sales_items ${itemFilter} ORDER BY ${order} ${desc ? "DESC" : "ASC"},id LIMIT 1001`,
+          focus === "customer" ? customerArgs : itemArgs,
+        )
+      : undefined;
+  if (focus === "customer" && selected) {
+    customerFilter += " AND id=?";
+    customerArgs.push(selected);
+  }
+  if (focus === "item" && selected) {
+    itemFilter += " AND public_id=?";
+    itemArgs.push(selected);
+  }
+  const customerLimit = focus === "customer" ? 1 : focus === "item" ? 50 : 10;
   const customers = await rows(
     `SELECT id,code,name,kind,IF(vat_enabled,vat_rate+0e0,0e0) vat FROM customers ${customerFilter} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${column}`,
     customerArgs,
@@ -117,6 +139,7 @@ ${itemFilter} ORDER BY ${order} ${desc ? "DESC" : "ASC"},id LIMIT ${limit + 1} O
   );
   return {
     ...result,
+    choices,
     cells,
     revision,
     itemCount: Number(counts.itemCount),
