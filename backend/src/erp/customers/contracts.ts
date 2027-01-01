@@ -39,6 +39,9 @@ const fields = z.strictObject({
   ),
   address: optionalText(1000, "Địa chỉ không quá 1.000 ký tự."),
   representative: optionalText(255, "Tên người đại diện không quá 255 ký tự."),
+  companyName:optionalText(255,"Tên công ty quá dài."),
+  billingAddress:optionalText(1000,"Địa chỉ xuất hóa đơn quá dài."),
+  invoiceEmails:optionalText(2000,"Kiểm tra email nhận hóa đơn.",v=>v.split(",").every(x=>email.safeParse(x.trim()).success)),
   taxCode: z
     .string()
     .refine((value) => !/\p{Cc}/u.test(value), "Mã số thuế chứa ký tự điều khiển.")
@@ -85,7 +88,7 @@ const create = z
         email: true,
         address: true,
         representative: true,
-        taxCode: true,
+        taxCode: true,companyName:true,billingAddress:true,invoiceEmails:true,
         notes: true,
         extra: true,
       })

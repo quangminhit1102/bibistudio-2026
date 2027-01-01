@@ -1,3 +1,4 @@
+import {InvoiceFields,blankInvoice,validEmails,type Invoice} from "../Invoice";
 import { VndInput } from "@/features/admin/shared/forms/VndInput";
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -18,7 +19,7 @@ import {
 } from "./model";
 import { Totals } from "./Paper";
 
-type Option = {
+type Option = Partial<Invoice> & {
   id: string;
   name: string;
   code?: string;
@@ -190,7 +191,7 @@ function initial(mode: Mode, canToggleVat: boolean, s?: Slip): Form {
   );
   return {
     day: mode === "edit" ? s!.day : today,
-    name: s?.name ?? "",
+    name: s?.name ?? "",invoice:s?.invoice,
     customerId: s?.customerId ?? null,
     customerRevision: s?.customerRevision ?? null,
     address: s?.address ?? "",
@@ -211,7 +212,7 @@ export function Editor({
 }: {
   mode: Mode;
   order?: Slip;
-  review: (form: Form, intent: "save" | "issue" | "review") => void;
+  review: (form: Form, intent: "save" | "issue" | "review" | "print") => void;
   onChange: () => void;
   back: () => void;
 }) {
@@ -304,8 +305,8 @@ export function Editor({
       wait(false);
     }
   }
-  function check(intent: "save" | "issue" | "review") {
-    if (!customerId && !(mode === "edit" && order?.legacy))
+  function check(intent: "save" | "issue" | "review" | "print") {
+    if(form.invoice&&!validEmails(form.invoice.invoiceEmails))return fail("Kiểm tra email nhận hóa đơn.");if (!customerId && !(mode === "edit" && order?.legacy))
       return fail("Chọn khách hàng cho phiếu.");
     if (!lines.length) return fail("Thêm ít nhất một sản phẩm.");
     if (selected) return fail("Thêm hoặc bỏ sản phẩm đang chọn trước khi tiếp tục.");
@@ -329,7 +330,7 @@ export function Editor({
             choose={(c) => {
               update({
                 name: c.name,
-                customerId: c.id,
+                customerId:c.id,invoice:c.id===form.customerId&&form.invoice?form.invoice:{companyName:c.companyName??"",billingAddress:c.billingAddress??"",taxCode:c.taxCode??"",invoiceEmails:c.invoiceEmails??""},
                 customerRevision: Number(c.revision),
                 vatRate:
                   c.id === form.customerId
@@ -351,6 +352,7 @@ export function Editor({
             }}
           />
 
+{customerId&&<details key={customerId} open={form.vat}><summary>Thông tin xuất hóa đơn · {form.invoice?.companyName||"Chưa có tên công ty"} {form.invoice?.taxCode}</summary><small>Chỉnh sửa chỉ áp dụng cho phiếu này.</small><InvoiceFields value={form.invoice??blankInvoice} change={invoice=>update({invoice})}/></details>}
           {order?.legacy && (
             <p className="sale-warning">
               Phiếu Excel tái dựng. Đổi khách, số lượng hoặc giá sẽ dùng tổng dòng cho cả hai báo
@@ -404,23 +406,6 @@ export function Editor({
               />{" "}
               Tính VAT {form.vatRate ?? 10}%
             </label>
-            {form.vat && (
-              <label>
-                Thuế suất (%)
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={Number.isNaN(form.vatRate) ? "" : (form.vatRate ?? 10)}
-                  disabled={!can("vat_toggle")}
-                  aria-invalid={
-                    !Number.isInteger(form.vatRate) || form.vatRate! < 0 || form.vatRate! > 100
-                  }
-                  onChange={(e) => update({ vatRate: e.target.valueAsNumber })}
-                />
-              </label>
-            )}
           </div>
           <label>
             Ghi chú
@@ -556,25 +541,14 @@ export function Editor({
       <div className="sale-card">
         {totals && <Totals data={totals} vat={form.vat} />}
         <div className="sale-commands">
-          {mode === "create" && can("confirm") && (
-            <Button variant="primary" onClick={() => check("issue")}>
-              Tạo phiếu
-            </Button>
-          )}
-          <Button
-            variant={mode === "create" && can("confirm") ? "outline" : "primary"}
-            onClick={() => check("save")}
-          >
-            {mode === "edit" ? "Lưu thay đổi" : mode === "clone" ? "Lưu bản sao" : "Lưu nháp"}
-          </Button>
-          <div>
-            <Button variant="ghost" onClick={back}>
-              Quay lại
-            </Button>
-            <Button variant="ghost" onClick={() => check("review")}>
-              Xem lại phiếu
-            </Button>
-          </div>
+<Button variant="outline" onClick={back}>Quay lại</Button>
+{mode==="create" && can("confirm") ? <>
+{can("print") && <Button variant="outline" onClick={()=>check("print")}>In nháp</Button>}
+<Button variant="primary" onClick={()=>check("issue")}>Tạo phiếu</Button>
+</> : <>
+<Button variant="ghost" onClick={()=>check("review")}>Xem lại phiếu</Button>
+<Button variant="primary" onClick={()=>check("save")}>{mode==="edit"?"Lưu thay đổi":mode==="clone"?"Lưu bản sao":"Lưu nháp"}</Button>
+</>}
         </div>
       </div>
     </fieldset>

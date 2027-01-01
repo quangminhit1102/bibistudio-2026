@@ -3480,3 +3480,7 @@
   padding: 2px 6px;
   border-radius: 5px;
 }
+.invoice-tags{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--a-border);border-radius:8px;padding:6px}
+.invoice-tags button{border:0;border-radius:5px;background:#e3f0eb;color:#235443;padding:4px 8px;overflow-wrap:anywhere;cursor:pointer}
+.invoice-tags button.bad,.invoice-tags small{color:#b42318;background:#ffeded}
+.invoice-tags input{flex:1 1 165px;min-width:0;border:none!important}

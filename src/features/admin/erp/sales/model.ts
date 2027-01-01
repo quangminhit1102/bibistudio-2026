@@ -19,7 +19,7 @@ export type Line = {
   reportOnly?: boolean;
   inferred?: string[];
 };
-export type Form = {
+export type Form = {invoice?:import("../Invoice").Invoice;
   name: string;
   customerId: string | null;
   customerRevision: number | null;
@@ -31,7 +31,7 @@ export type Form = {
   lines: Line[];
 };
 export type Pin = { id: string; revision: number };
-export type Order = Pin & {
+export type Order = Pin & {invoice?:import("../Invoice").Invoice;
   vat: boolean;
   vatRate?: number;
   code: string;

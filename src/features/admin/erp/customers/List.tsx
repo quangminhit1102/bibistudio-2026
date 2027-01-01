@@ -458,7 +458,7 @@ const customerColumns: ColumnDef<Summary, unknown>[] = [
     ),
   },
   {
-    accessorKey: "state",
+id:"billing",header:"Hóa đơn",enableSorting:false,cell:({row})=>row.original.invoiceComplete?<Badge tone="success">Đủ 4 mục</Badge>:row.original.vat?<Badge tone="warning">Thiếu thông tin</Badge>:"—"},{accessorKey:"state",
     header: "Trạng thái",
     cell: ({ row }) => {
       const [label, tone] = states[row.original.state];

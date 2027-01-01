@@ -18,7 +18,7 @@ export type Summary = {
   email: string | null;
   representative: string | null;
   revision: number;
-  vat: number;
+invoiceComplete?:number;vat: number;
   vatRate: number;
   active: number;
   deleted: string | null;
@@ -56,7 +56,7 @@ export const states = {
 export type Detail = Omit<Summary, "vat"> & {
   kind: "individual" | "company" | "bookstore";
   vat: boolean;
-  taxCode?: string | null;
+companyName?:string|null;billingAddress?:string|null;invoiceEmails?:string|null;taxCode?: string | null;
   notes: string | null;
   extra: Record<string, string | number | boolean | null> | null;
   updatedAt: string;
@@ -118,7 +118,7 @@ export type Editable = Pick<
   | "email"
   | "address"
   | "representative"
-  | "taxCode"
+| "companyName" | "billingAddress" | "invoiceEmails" | "taxCode"
   | "notes"
 >;
 export type Intent = { keepSeparate?: boolean } & (
@@ -160,7 +160,7 @@ export const labels = {
   phone: "Điện thoại",
   email: "Email",
   address: "Địa chỉ",
-  taxCode: "Mã số thuế",
+companyName:"Tên công ty",billingAddress:"Địa chỉ xuất hóa đơn",invoiceEmails:"Email nhận hóa đơn",taxCode: "Mã số thuế",
   notes: "Ghi chú",
   reason: "Lý do thay đổi",
   state: "Trạng thái",
@@ -174,8 +174,7 @@ export const fields = [
   "phone",
   "email",
   "address",
-  "taxCode",
-  "notes",
+"companyName","billingAddress","invoiceEmails","taxCode","notes",
 ] as const;
 
 export function reasonError(reason: string) {

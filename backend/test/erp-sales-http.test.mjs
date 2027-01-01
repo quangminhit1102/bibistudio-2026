@@ -619,3 +619,15 @@ test("ERP search ignores mixed case in lists, options, stock, prices and saved s
     assert.deepEqual(await read("ZZ%_"), [], route);
   }
 });
+
+test("invoice overrides stay on the order and survive printing",async t=>{
+const {admin,write,form,customerId}=await setup(t);
+const invoice={companyName:"Công ty A",billingAddress:"Trụ sở",invoiceEmails:"a@example.org, b@example.org",taxCode:"001234"};
+const before=await admin("/api/erp/customers/"+customerId);
+await write(cmd("create",{form:{...form,invoice:{...invoice,invoiceEmails:"bad"}}}),400);
+const draft=await write(cmd("create",{form:{...form,invoice}}));
+const url=path+"/"+draft.id;
+assert.deepEqual((await admin(url)).invoice,invoice);
+assert.deepEqual((await admin(url+"/print?revision=1")).invoice,invoice);
+assert.deepEqual(await admin("/api/erp/customers/"+customerId),before);
+});

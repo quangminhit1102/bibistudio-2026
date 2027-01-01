@@ -255,8 +255,8 @@ test("inline validation, linked summary, Unicode limits and server fields", asyn
   expect(screen.getByText("Nhập tên khách hàng.")).toBeVisible();
   fill(/Tên khách/, "🌿".repeat(256));
   fill(/Điện thoại/, "+...");
-  fill(/Email/, "bad");
-  fill(/Địa chỉ/, "a".repeat(1001));
+  fill(/Email(?! nhận)/, "bad");
+  fill(/Địa chỉ(?! xuất)/, "a".repeat(1001));
   fill(/Ghi chú/, "a".repeat(2001));
   fill(/Người đại diện/, "a".repeat(256));
   click("Xem lại");
@@ -266,8 +266,8 @@ test("inline validation, linked summary, Unicode limits and server fields", asyn
   await start();
   fill(/Tên khách/, "🌿".repeat(255));
   fill(/Điện thoại/, "+84 (0) 123-4");
-  fill(/Email/, "test@example.org");
-  fill(/Địa chỉ/, "a".repeat(1000));
+  fill(/Email(?! nhận)/, "test@example.org");
+  fill(/Địa chỉ(?! xuất)/, "a".repeat(1000));
   fill(/Ghi chú/, "a".repeat(2000));
   fill(/Người đại diện/, "a".repeat(255));
   request.mockRejectedValueOnce(
@@ -280,9 +280,9 @@ test("inline validation, linked summary, Unicode limits and server fields", asyn
     "href",
     "#customer-email",
   );
-  expect(field(/Email/)).toHaveFocus();
+  expect(field(/Email(?! nhận)/)).toHaveFocus();
   expect(button("Xem lại")).toBeDisabled();
-  fill(/Email/, "");
+  fill(/Email(?! nhận)/, "");
   await review();
 });
 test("duplicate acknowledgement requires reason and second preview; stale tokens require another review", async () => {
@@ -319,7 +319,7 @@ test("Excel locks, only changed fields, one PATCH while busy", async () => {
     lockedFields: ["name", "kind", "vat", "address", "phone"],
   });
   expect(await screen.findByLabelText(/Tên khách/)).toBeDisabled();
-  for (const key of [/Loại khách/, /VAT/, /Địa chỉ/, /Điện thoại/])
+  for (const key of [/Loại khách/, /VAT/, /Địa chỉ(?! xuất)/, /Điện thoại/])
     expect(field(key)).toBeDisabled();
   fill(/Ghi chú/, "n");
   fill(/Lý do/, "r");
@@ -415,10 +415,10 @@ test("field feedback received during outage focuses the invalid control after re
   click("Xem lại");
   await loseGate(request);
   await act(async () => fail());
-  expect(screen.queryByLabelText(/Email/)).toBeNull();
+  expect(screen.queryByLabelText(/Email(?! nhận)/)).toBeNull();
   click("Thử lại");
   await screen.findByRole("link", { name: /Email không hợp lệ/ });
-  expect(field(/Email/)).toHaveFocus();
+  expect(field(/Email(?! nhận)/)).toHaveFocus();
 });
 test("offline editor refocus pauses before expired-token refresh and resumes on reconnect", async () => {
   const { request } = setup(edit, undefined, true);
@@ -794,11 +794,10 @@ test("edit commit invalidates other ERP reads and opens the returned profile wit
   expect(writes()).toHaveLength(1);
 });
 
-test("VAT defaults to 10 and remains editable", async () => {
+test("VAT is a yes or no choice", async () => {
   setup();
   await screen.findByLabelText(/Tên khách/);
   fill(/VAT/, "true");
-  expect(field(/Thuế suất/)).toHaveValue(10);
-  fill(/Thuế suất/, "8");
-  expect(field(/Thuế suất/)).toHaveValue(8);
+  expect(screen.queryByLabelText(/Thuế suất/)).toBeNull();
+  expect(field(/VAT/)).toHaveValue("true");
 });

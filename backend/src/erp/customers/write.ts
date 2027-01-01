@@ -63,7 +63,7 @@ export function customerValues(id: BusinessId, intent: Extract<Intent, { action:
     fields.address ?? null,
     fields.representative ?? null,
     fields.notes ?? null,
-    fields.taxCode ? JSON.stringify({ taxCode: fields.taxCode }) : null,
+    fields.taxCode||fields.companyName||fields.billingAddress||fields.invoiceEmails?JSON.stringify(Object.fromEntries(Object.entries({taxCode:fields.taxCode,companyName:fields.companyName,billingAddress:fields.billingAddress,invoiceEmails:fields.invoiceEmails}).filter(([,v])=>v))):null,
   ];
 }
 async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorId: BusinessId) {
@@ -100,14 +100,13 @@ async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorI
         values.push(value);
       }
     }
-    if (fields.taxCode !== undefined) {
-      if (fields.taxCode === null) {
-        assignments.push("extra=JSON_REMOVE(extra,'$.taxCode')");
-      } else {
-        assignments.push("extra=JSON_SET(COALESCE(extra,JSON_OBJECT()),'$.taxCode',?)");
-        values.push(fields.taxCode);
-      }
-    }
+let expr="extra";
+for(const key of ["taxCode","companyName","billingAddress","invoiceEmails"] as const){
+ const value=fields[key];if(value===undefined)continue;
+ if(value===null)expr="JSON_REMOVE("+expr+",'$."+key+"')";
+ else {expr="JSON_SET(COALESCE("+expr+",JSON_OBJECT()),'$."+key+"',?)";values.push(value)}
+}
+if(expr!=="extra")assignments.push("extra="+expr);
     if (fields.vat !== undefined) {
       assignments.push("vat_enabled=?", "vat_rate=?");
       values.push(Number(fields.vat), fields.vat ? (fields.vatRate ?? 10) : 0);

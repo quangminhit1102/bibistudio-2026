@@ -511,7 +511,7 @@ async function prepareSale(
       if (fields.customerName) fields.customerName = { value: customer.name, inferred: false };
     }
     // Schema 009 fixes vat_rate at 8%. Keep the effective percentage in the immutable version snapshot.
-    fields.orderVatPercent = rate;
+    if (form.invoice) fields.billing=form.invoice; else if(switched)delete fields.billing;fields.orderVatPercent = rate;
     version.field_provenance = fields;
     Object.assign(version, {
       address_snapshot: form.address,

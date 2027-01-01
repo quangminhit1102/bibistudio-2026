@@ -274,7 +274,7 @@ test("delete native imports, release soft-deleted codes by confirmation and reim
     await admin(endpoint, { body: { rows, token } });
   };
   const order = (await admin("/api/erp/sales-orders?q=P1")).rows[0];
-  assert.equal(order.code, "PMH-" + order.id.slice(0, 8).toUpperCase());
+  assert.equal(order.code, "PMH-1");
   const [[item]] = await f.pool.query(
     "SELECT public_id,code FROM sales_items WHERE barcode='0012'",
   );

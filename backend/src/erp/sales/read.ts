@@ -69,7 +69,7 @@ export function snapshot(v: RecordData, lines: RecordData[]) {
     v.amount_in_words && v.words_rule_version ? v : totals(base.subtotal, base.vat, base.vatRate);
   const company = json(v.company_header);
   return {
-    ...base,
+    ...base,invoice:json(v.field_provenance)?.billing,
     inferred: inferred(v, {
       customerName: "Khách hàng",
       address: "Địa chỉ",
@@ -139,7 +139,7 @@ export async function list(
     const [rows] =
       kind === "customers"
         ? await c.query<RowDataPacket[]>(
-            `SELECT id,name,code,address,revision,vat_enabled vat,(vat_rate+0e0) vatRate FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
+            `SELECT id,name,code,address,revision,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.companyName'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.companyName')) END companyName,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.billingAddress'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.billingAddress')) END billingAddress,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.invoiceEmails'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.invoiceEmails')) END invoiceEmails,JSON_UNQUOTE(JSON_EXTRACT(extra,'$.taxCode')) taxCode,vat_enabled vat,(vat_rate+0e0) vatRate FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
             [like(q), offset],
           )
         : await c.query<RowDataPacket[]>(
