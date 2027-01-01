@@ -120,7 +120,9 @@ export function Editor({
   draft: d,
   change,
   review,
+  imported,
 }: {
+  imported: (preserveForm: boolean) => void;
   draft: Draft;
   change: (d: Draft) => void;
   review: (ready: Draft) => void;
@@ -218,6 +220,11 @@ export function Editor({
       )}
       {editing && (
         <Workbook
+          draft={{
+            ...d,
+            reason: d.reason.trim() || (d.action === "create" ? "Nhập kho từ Excel" : reason),
+          }}
+          imported={imported}
           stock={(rows) => {
             if (
               rows.length + d.lines.length > 1000 ||

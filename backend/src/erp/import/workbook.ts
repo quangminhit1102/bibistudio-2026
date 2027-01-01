@@ -3,7 +3,7 @@ import path from "node:path";
 import { setImmediate as yieldTurn } from "node:timers/promises";
 import readXlsxFile from "read-excel-file/node";
 import { zipSync } from "fflate";
-import { inspectArchive } from "./archive";
+import { directory, inspectArchive } from "./archive";
 import {
   boundedText,
   checkCancelled,
@@ -18,6 +18,8 @@ import {
   OFFICE_NS,
   readWorksheet,
   walkXml,
+  worksheetHandler,
+  SHEET_NS,
 } from "./xml-cells";
 
 type Relationship = { id: string; type: string; target: string; external: boolean };
@@ -60,6 +62,7 @@ export async function readWorkbook(
     extension: ".xlsm" | ".xlsx";
     contentType: string;
     signal?: AbortSignal;
+    jobCell?: (cell: Workbook["cells"][number], date1904: boolean) => void;
     templateSheet?: string | true; // true accepts any single worksheet name for legacy price templates.
   },
 ): Promise<Workbook> {
@@ -98,10 +101,12 @@ export async function readWorkbook(
     if (used) chunks.push(pending.subarray(0, used));
     const bytes = Buffer.concat(chunks, size);
     chunks.length = 0;
+    const deferred = options.jobCell ? new Set<string>() : undefined;
     const rawParts = await inspectArchive(
       bytes,
       options.signal,
-      options.templateSheet ? 4 * 1024 * 1024 : undefined,
+      deferred ? 64 * 1024 * 1024 : options.templateSheet ? 4 * 1024 * 1024 : undefined,
+      deferred,
     );
     const parsedParts = new Set<string>();
     const required = (part: string) => {
@@ -174,7 +179,7 @@ export async function readWorkbook(
       walkXml(required(sharedPart), "s:sst", {
         open(n, a, p) {
           if (n === "s:si" && p.length === 2) {
-            if (strings.length >= IMPORT_LIMITS.cells) throw fileLimit();
+            if (strings.length >= (deferred ? 500000 : IMPORT_LIMITS.cells)) throw fileLimit();
             value = "";
           }
         },
@@ -274,6 +279,26 @@ export async function readWorkbook(
       const part = targetPart(workbookPart, rs[0].target),
         raw = rawParts.get(part);
       if (!raw) throw invalidFile();
+      if (options.jobCell) {
+        if (!deferred?.has(part) || sheet.name.length > 31) throw invalidFile();
+        const consume = options.jobCell;
+        const handler = worksheetHandler(
+          sheet.name,
+          strings,
+          true,
+          "",
+          (cell) => {
+            if (cell.styleIndex !== undefined && cell.styleIndex >= styles.length)
+              throw invalidFile();
+            if (["s", "inlineStr", "str"].includes(cell.type))
+              cell.displayValue = displayEquivalent(cell.value);
+            consume(cell, date1904);
+          },
+          true,
+        );
+        await streamWorksheet(bytes, part, handler.hooks, options.signal);
+        continue;
+      }
       const parsed = readWorksheet(required(part), sheet.name, strings, !!options.templateSheet),
         partHash = digest(raw);
       sourceRows += parsed.rowCount;
@@ -358,4 +383,52 @@ export async function readWorkbook(
     if (error && typeof error === "object" && "status" in error) throw error;
     throw invalidFile();
   }
+}
+
+import { Readable } from "node:stream";
+import { createInflateRaw } from "node:zlib";
+import { SaxesParser } from "saxes";
+
+// inspectArchive already verified CRC, offsets and inflated sizes. Reopen just
+// the worksheet now that the relationships, styles and shared strings are known.
+async function streamWorksheet(
+  bytes: Uint8Array,
+  part: string,
+  hooks: Parameters<typeof walkXml>[2],
+  signal?: AbortSignal,
+) {
+  const entry = directory(bytes, 64 * 1024 * 1024).find((e) => e.name === part)!;
+  const chunk = bytes.subarray(entry.end - entry.size, entry.end);
+  const input = Readable.from(
+    (function* () {
+      for (let i = 0; i < chunk.length; i += 32768) yield chunk.subarray(i, i + 32768);
+    })(),
+  );
+  const parser = new SaxesParser({ xmlns: true });
+  const path: string[] = [];
+  parser.on("doctype", () => {
+    throw invalidFile();
+  });
+  parser.on("opentag", (tag) => {
+    if (path.length >= 64 || Object.keys(tag.attributes).length > 512) throw fileLimit();
+    const name = tag.uri === SHEET_NS ? "s:" + tag.local : "?:" + tag.local;
+    if (!path.length && name !== "s:worksheet") throw invalidFile();
+    path.push(name);
+    const attrs: Record<string, string> = Object.create(null);
+    for (const a of Object.values(tag.attributes)) attrs[a.name] = boundedText(a.value);
+    hooks.open?.(name, attrs, path);
+  });
+  parser.on("text", (v) => hooks.text?.(v, path));
+  parser.on("cdata", (v) => hooks.text?.(v, path));
+  parser.on("closetag", () => {
+    hooks.close?.(path.at(-1)!, path);
+    path.pop();
+  });
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  for await (const data of entry.method ? input.pipe(createInflateRaw()) : input) {
+    checkCancelled(signal);
+    parser.write(decoder.decode(data, { stream: true }));
+    await yieldTurn();
+  }
+  parser.write(decoder.decode()).close();
 }

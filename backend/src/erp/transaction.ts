@@ -3,7 +3,8 @@ import { isDeepStrictEqual } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../auth/service";
-import { writeAudit } from "../audit/repository";
+import { insertRows } from "./batch-rows";
+import { writeAudit, auditValues } from "../audit/repository";
 import { lockAuthorizedUsers, withRbacWrite } from "../authorization/transaction";
 import { permissionDefinitions } from "../authorization/registry";
 import { assertPermission } from "../authorization/permissions";
@@ -412,4 +413,113 @@ export async function writeErpAudit(
     },
   });
   complete();
+}
+
+// Only for new operations inside a verified workbook transaction. A collision
+// aborts the file. Receipt replay is resolved before this point.
+export async function insertWorkbookOperations(
+  c: AuthorizedErpTransaction,
+  entries: (OperationInput & {
+    reason: string;
+    dataRevision: string;
+    result: (id: Id) => unknown;
+  })[],
+) {
+  const { actorId, now } = await requireErpTransaction(c);
+  const ops = entries.map((input) => {
+    validateKey(input.key, input.payloadHash);
+    validateOperationIdentity(input);
+    validateRevision(input.fromRevision);
+    validateRevision(input.toRevision);
+    const operationId = randomUUID() as Id;
+    return {
+      ...input,
+      operationId,
+      actorId,
+      serialized: serializeResult(input.result(operationId)),
+    };
+  });
+  try {
+    await insertRows(
+      c,
+      "INSERT INTO erp_operations(public_id,actor_id,actor_identity,client_key,action,target_type,target_identity,payload_hash,state,from_revision,to_revision,reason,result,result_expires_at,data_revision)",
+      ops.map((o) => [
+        o.operationId,
+        actorId,
+        actorId,
+        o.key,
+        o.action,
+        o.targetType ?? 0,
+        o.targetId,
+        o.payloadHash,
+        1,
+        o.fromRevision,
+        o.toRevision,
+        o.reason,
+        o.serialized,
+        new Date(+now + 90 * 86400000),
+        o.dataRevision,
+      ]),
+    );
+  } catch (e) {
+    if ((e as { code?: string }).code === "ER_DUP_ENTRY") throw conflict();
+    throw e;
+  }
+  const [rows] = await c.query<RowDataPacket[]>(
+    "SELECT * FROM erp_operations WHERE public_id IN (?) FOR UPDATE",
+    [ops.map((o) => o.operationId)],
+  );
+  const byId = new Map(rows.map((r) => [r.public_id, r]));
+  return ops.map((o) => {
+    const row = byId.get(o.operationId);
+    if (
+      !row ||
+      String(row.state) !== "1" ||
+      row.actor_identity !== actorId ||
+      row.target_identity !== o.targetId ||
+      row.action !== o.action ||
+      String(row.from_revision) !== String(o.fromRevision) ||
+      String(row.to_revision) !== String(o.toRevision)
+    )
+      throw conflict();
+    const identity = {
+      actorId,
+      operationId: o.operationId,
+      targetId: o.targetId,
+      action: o.action,
+      fromRevision: o.fromRevision,
+      toRevision: o.toRevision,
+    };
+    registerErpOperation(c, identity);
+    return { ...identity, id: String(row.id) };
+  });
+}
+
+export async function auditWorkbookOperations(
+  c: AuthorizedErpTransaction,
+  ops: ErpAuditIdentity[],
+) {
+  const { actorId } = await requireErpTransaction(c);
+  const done = ops.map((o) => {
+    if (o.actorId !== actorId) throw conflict();
+    return beginErpAudit(c, o);
+  });
+  await insertRows(
+    c,
+    "INSERT INTO audit_logs(actor_id,action,target_type,target_id,metadata)",
+    ops.map((o) =>
+      auditValues({
+        actorId,
+        action: "erp." + o.action,
+        targetType: "erp",
+        targetId: o.targetId,
+        metadata: {
+          operationId: o.operationId,
+          fromRevision: o.fromRevision,
+          toRevision: o.toRevision,
+        },
+      }),
+    ),
+  );
+  for (const finish of done) finish();
 }

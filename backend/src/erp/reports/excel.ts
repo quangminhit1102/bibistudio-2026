@@ -5,7 +5,7 @@ export const excelMime = "application/vnd.openxmlformats-officedocument.spreadsh
 const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const pack = "http://schemas.openxmlformats.org/package/2006";
-const escape = (s: string) =>
+export const escapeExcelText = (s: string) =>
   s
     .replace(/_x[\da-f]{4}_/gi, (v) => "_x005F_" + v.slice(1))
     .replace(
@@ -29,7 +29,8 @@ export function xlsx(sheets: Record<string, Cell[][]>) {
   for (const [i, [name, rows]] of Object.entries(sheets).entries()) {
     const id = i + 1,
       path = "worksheets/sheet" + id + ".xml";
-    tabs += '<sheet name="' + escape(name) + '" sheetId="' + id + '" r:id="rId' + id + '"/>';
+    tabs +=
+      '<sheet name="' + escapeExcelText(name) + '" sheetId="' + id + '" r:id="rId' + id + '"/>';
     links +=
       '<Relationship Id="rId' + id + '" Type="' + office + '/worksheet" Target="' + path + '"/>';
     overrides +=
@@ -43,7 +44,7 @@ export function xlsx(sheets: Record<string, Cell[][]>) {
             const ref = String.fromCharCode(65 + c) + (r + 1);
             return typeof v === "number"
               ? `<c r="${ref}"><v>${v}</v></c>`
-              : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escape(v)}</t></is></c>`;
+              : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeExcelText(v)}</t></is></c>`;
           })
           .join("");
         size += Buffer.byteLength(cells);

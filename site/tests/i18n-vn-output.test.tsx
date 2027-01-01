@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { loadLocaleResources } from "@/platform/site";
 import type { Messages } from "@/platform/site-contract";
@@ -13,6 +12,7 @@ import ContactPage from "@/platform/pages/contact";
 import { I18nextProvider } from "react-i18next";
 import { createLocaleCache } from "@/lib/i18n";
 import { approvedHomeOutput } from "./hero-controls-output";
+import { renderVietnameseBaseline } from "./render-vn-baseline";
 
 const instance = await createLocaleCache().get("vi");
 
@@ -46,7 +46,9 @@ vi.mock("@tanstack/react-router", () => ({
 
 function pageRecord(element: ReactNode) {
   const template = document.createElement("template");
-  const markup = renderToStaticMarkup(<I18nextProvider i18n={instance}>{element}</I18nextProvider>);
+  const markup = renderVietnameseBaseline(
+    <I18nextProvider i18n={instance}>{element}</I18nextProvider>,
+  );
   template.innerHTML = markup;
   const root = template.content;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

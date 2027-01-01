@@ -1,3 +1,6 @@
+import { ExcelDialog } from "../excel-jobs/Dialog";
+import { useLimits } from "../excel-jobs/useExcelJob";
+import { download } from "../excel-jobs/client";
 import { priceChanged, type Draft } from "../pricing/model";
 import { DeletionProvider } from "../Deletion";
 import { deletionContext, type Target } from "../useDeletion";
@@ -13,7 +16,7 @@ import "./sheet.css";
 type Kind = "customers" | "items" | "sales";
 type Props =
   | { kind: Kind; onSuccess: () => void; onPrices?: never }
-  | { kind: "prices"; onPrices: (rows: Draft[]) => boolean; onSuccess?: never };
+  | { kind: "prices"; onPrices: (rows: Draft[]) => boolean; onSuccess?: () => void };
 type Preview = {
   drafts?: Draft[];
   cleanup?: Target[];
@@ -41,14 +44,6 @@ const help = {
     "ERP cấp mã PMH tự động. Các dòng cùng mã nhóm phải cùng ngày (năm-tháng-ngày), mã khách, VAT (Có hoặc Không) và ghi chú. Nhập SKU, số lượng và đơn giá dương. Phiếu nháp chưa trừ kho. Không nhập lại giao dịch từ sổ Excel gốc.",
 };
 const errorHeaders = ["Trang tính", "Dòng", "Cột", "Giá trị", "Cách sửa"];
-function download(file: Blob, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = name + ".xlsx";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
 function Cleanup({ rows }: { rows: Target[] }) {
   const start = useContext(deletionContext);
   return start && rows.length ? (
@@ -114,6 +109,7 @@ function Importer({
   onSuccess,
   onPrices,
 }: Props & { storageKey: string; http: AdminHttpClient }) {
+  const { config, failed, reload } = useLimits(http);
   const pricing = kind === "prices";
   const path = "/api/erp/sheet-import/" + kind + "/";
   const [open, setOpen] = useState(false);
@@ -128,6 +124,21 @@ function Importer({
   const trigger = useRef<HTMLButtonElement>(null);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
+  if (!pending && !open) {
+    if (failed) return <Button onClick={reload}>Thử tải lại giới hạn Excel</Button>;
+    if (config === undefined) return <Button disabled>Import Excel</Button>;
+    if (config?.limits[kind])
+      return (
+        <ExcelDialog
+          kind={kind}
+          help={help[kind]}
+          config={config}
+          http={http}
+          onSuccess={() => onSuccess?.()}
+          template={(signal) => http.downloadSheetTemplate(kind, signal)}
+        />
+      );
+  }
   const errors =
     preview?.errors.map((e) => [e.sheet, String(e.row), e.column, e.value, e.message]) ?? [];
   const invalidRows = new Set(preview?.errors.map((e) => e.row)).size;

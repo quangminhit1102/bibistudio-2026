@@ -104,6 +104,25 @@ async function snapshot(c: AuthorizedErpTransaction, id: BusinessId) {
   return item;
 }
 
+export function importedItem(fields: z.infer<typeof create>, key: string) {
+  const input = validate(command, { ...fields, action: "create", key });
+  if (input.action !== "create") throw staleRead();
+  parseNativePrice(input.defaultPrice);
+  return { input, reason: reasons.create, payloadHash: filterDigest(input) };
+}
+
+export function itemValues({
+  name,
+  barcode,
+  unit,
+}: {
+  name: string;
+  barcode: string;
+  unit: string | null;
+}) {
+  return [name, Array.from(normalizeSearchName(name)).slice(0, 191).join(""), barcode, unit];
+}
+
 async function persist(
   c: AuthorizedErpTransaction,
   id: BusinessId,
@@ -111,13 +130,7 @@ async function persist(
   before: RowDataPacket | null,
 ) {
   if (input.action === "create" || input.action === "update") {
-    const { name, barcode, unit } = input;
-    const values = [
-      name,
-      Array.from(normalizeSearchName(name)).slice(0, 191).join(""),
-      barcode,
-      unit,
-    ];
+    const values = itemValues(input);
     try {
       if (input.action === "create") {
         parseNativePrice(input.defaultPrice);

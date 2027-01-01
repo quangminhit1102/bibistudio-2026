@@ -19,6 +19,7 @@ const fields = {
 type Table = keyof typeof fields;
 export type ProjectionValue = string | number | boolean | Date | null;
 type Batch = {
+  nativeReceipt: boolean;
   reads: Map<Table, Map<string, RowDataPacket[]>>;
   monthly: Map<string, RowDataPacket>;
   balances: Map<string, RowDataPacket>;
@@ -42,7 +43,19 @@ export function projectionBalance(
   return batch.balances.get(`${generation}:${sku}`) ?? ({ on_hand: "0" } as RowDataPacket);
 }
 export function queueImportMovement(c: PoolConnection, row: Record<string, ProjectionValue>) {
-  if (!batches.has(c)) return false;
+  const batch = batches.get(c);
+  if (!batch) return false;
+  if (batch.nativeReceipt) {
+    if (row.source !== "receipt" || !row.receipt_id) throw invalid();
+    return queueProjection(
+      c,
+      "stock_movements",
+      Object.keys(row),
+      Object.values(row),
+      String(row.id),
+      false,
+    );
+  }
   const keys = [
     "id",
     "product_name",
@@ -156,9 +169,12 @@ export async function withProjectionBatch<T>(
   c: PoolConnection,
   operationIds: string[],
   work: () => Promise<T>,
+  mode: "import" | "drafts" | "receipt" = "import",
 ): Promise<T> {
   if (batches.has(c) || operationIds.length > 1000) throw invalid();
+  const draftsOnly = mode === "drafts";
   const batch: Batch = {
+    nativeReceipt: mode === "receipt",
     reads: new Map(),
     monthly: new Map(),
     writes: new Map(),
@@ -190,7 +206,11 @@ export async function withProjectionBatch<T>(
   for (const op of ops) {
     const key = op.order_id != null ? `sale:${op.order_id}` : `receipt:${op.receipt_id}`;
     if (
-      op.action !== "imports.document" ||
+      (draftsOnly
+        ? op.action !== "create" || op.order_id == null || op.receipt_id != null
+        : mode === "receipt"
+          ? op.action !== "receipt_create" || op.receipt_id == null || op.order_id != null
+          : op.action !== "imports.document") ||
       String(op.state) !== "1" ||
       String(op.from_revision) !== "0" ||
       String(op.to_revision) !== "1" ||
@@ -236,9 +256,15 @@ export async function withProjectionBatch<T>(
       versions = selected.flatMap((o) => [o[from], o[to]].filter((v) => v != null).map(String));
     await load(header, ids);
     const headers = await load(version, versions);
-    const children = await load(lines, versions);
+    if (draftsOnly && headers.some((v) => String(v.status) !== "0")) throw invalid();
+    const children = draftsOnly ? [] : await load(lines, versions);
     if (current) await load(current, ids);
     if (doc === "order_id") {
+      if (draftsOnly) {
+        // New draft orders have no movements or monthly revenue.
+        await load("erp_aggregate_control", ["1"]);
+        continue;
+      }
       const customerKeys = new Map<string, [string, string]>(),
         productKeys = new Map<string, [string, string]>(),
         byVersion = new Map(headers.map((h) => [String(h.id), h]));

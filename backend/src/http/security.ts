@@ -45,10 +45,11 @@ export function installSecurity(app: Express, config: SecurityConfig): void {
     },
   });
   app.use((req, res, next) => {
+    if (req.method === "POST" && /^\/api\/erp\/excel-jobs\/?$/i.test(req.path)) return next();
     // Large envelopes are bounded and parsed only after authentication/preflight.
     if (
       (req.method === "POST" &&
-        /^\/api\/erp\/sheet-import\/(?:customers|items|sales|prices)\/(?:preview|commit)\/?$/i.test(
+        /^\/api\/erp\/sheet-import\/(?:(?:customers|items|sales)\/(?:preview|commit)|prices\/preview)\/?$/i.test(
           req.path,
         )) ||
       (req.method === "PUT" &&

@@ -17,8 +17,8 @@ import { applySaleInTransaction } from "../transitions";
 import type { AuthorizedErpTransaction } from "../transaction";
 import { customerIntent, issue, type Row, type Sheet } from "./sheet";
 
-type Settings = Proof & { company: string };
-type Draft = { id: BusinessId; group: string; cmd: Command };
+export type Settings = Proof & { company: string };
+export type Draft = { id: BusinessId; group: string; cmd: Command };
 
 // Excel identifiers remain usable in subsequent files. A hard delete moves
 // snapshots to a history parent with a different GUID, releasing the alias.
@@ -100,6 +100,7 @@ async function checkSales(
   rows: Row[],
   principal: PrincipalDto,
   settings: Settings,
+  job: boolean,
 ) {
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
@@ -171,6 +172,10 @@ async function checkSales(
         price = r.values[6],
         q = prices[i],
         itemId = products[i].public_id;
+      if (job && q.source === "manual") {
+        errors.push(issue("sales", r, 4, "Không bán sản phẩm này cho khách đã chọn."));
+        return { qty, itemId, price };
+      }
       if (q.source === "manual")
         throw new ApiError(409, "ITEM_NOT_FOR_SALE", "Không bán sản phẩm này cho khách đã chọn.");
       if (
@@ -207,10 +212,11 @@ export async function checkSheet(
   sheet: Sheet,
   principal: PrincipalDto,
   settings: Settings,
+  job = false,
 ) {
   if (sheet.errors.length) return { cleanup: [], errors: sheet.errors, drafts: [] };
   if (sheet.kind === "sales")
-    return { cleanup: [], ...(await checkSales(c, sheet.rows, principal, settings)) };
+    return { cleanup: [], ...(await checkSales(c, sheet.rows, principal, settings, job)) };
   return { ...(await checkMasters(c, sheet)), drafts: [] };
 }
 

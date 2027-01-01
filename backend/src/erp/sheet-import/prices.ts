@@ -36,6 +36,7 @@ export async function readPrices(bytes: Uint8Array) {
 export async function previewPrices(
   c: PoolConnection,
   grid: Awaited<ReturnType<typeof readPrices>>,
+  onPair?: (key: string, row: (typeof grid.rows)[number]) => void,
 ) {
   const { rows, errors, sheet } = grid;
   const items = await masters(
@@ -79,7 +80,8 @@ export async function previewPrices(
     if (!item || (code && !customer)) continue;
     const key = item.id + ":" + (customer?.id ?? "");
     const first = seen.get(key);
-    if (first) add(0, "Trùng sản phẩm và khách hàng với dòng " + first + ".");
+    if (onPair) onPair(key, r);
+    else if (first) add(0, "Trùng sản phẩm và khách hàng với dòng " + first + ".");
     else seen.set(key, r.row);
     drafts.push({ item, customer: customer ?? undefined, price });
   }

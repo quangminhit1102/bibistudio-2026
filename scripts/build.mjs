@@ -202,6 +202,7 @@ export async function buildRelease({
     "visitor-context-migrations",
     "visitor-controls-migrations",
     "content-migrations",
+    "excel-migrations",
   ])
     await cp(join(root, "backend", name), join(bundleDir, "backend", name), { recursive: true });
   for (const file of ["manifest.json", "frontend/version.json"])

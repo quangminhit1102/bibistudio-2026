@@ -40,15 +40,18 @@ const common = { key: retryKey, reason: z.string().trim().min(1).max(500) };
 const posting = { ...common, expectedNegatives, allowNegative: z.boolean().default(false) };
 const pin = { id, revision: z.number().int().positive() };
 const day = z.iso.date().refine((v) => v >= "1000-01-02");
-const form = {
-  ...common,
+export const receiptQuantity = quantity();
+export const receiptFields = {
+  reason: common.reason,
   day,
   notes: z.string().max(2000).default(""),
-  lines: z
-    .array(z.strictObject({ itemId: id, qty: quantity() }))
-    .min(1)
-    .max(1000),
+  lines: z.array(z.strictObject({ itemId: id, qty: receiptQuantity })).max(1000),
 };
+const form = { key: retryKey, ...receiptFields, lines: receiptFields.lines.min(1) };
+export const stockTarget = z.discriminatedUnion("action", [
+  z.strictObject({ ...receiptFields, action: z.literal("create"), formId: retryKey }),
+  z.strictObject({ ...receiptFields, action: z.literal("edit"), ...pin }),
+]);
 const receipt = z.discriminatedUnion("action", [
   z.strictObject({
     ...form,
@@ -85,18 +88,7 @@ export async function save(
     throw new ApiError(400, "INVALID_INPUT", "Phiếu nháp không ghi kho.");
   if ("allowNegative" in cmd && cmd.allowNegative !== !!cmd.expectedNegatives.length)
     throw new ApiError(400, "INVALID_INPUT", "Cần xác nhận từng số dư âm.");
-  const digest = filterDigest(["inventory/v1", actor.principal.id, cmd.key]);
-  const documentId = (
-    "id" in cmd
-      ? cmd.id
-      : [
-          digest.slice(0, 8),
-          digest.slice(8, 12),
-          "4" + digest.slice(13, 16),
-          "8" + digest.slice(17, 20),
-          digest.slice(20, 32),
-        ].join("-")
-  ) as BusinessId;
+  const documentId = "id" in cmd ? (cmd.id as BusinessId) : receiptId(actor.principal.id, cmd.key);
   const request: OperationRequest = {
     key: cmd.key,
     documentId,
@@ -151,4 +143,15 @@ export async function save(
   request.payloadHash = transitionPayloadHash(request, next);
   const result = await applyTransition(ctx, actor, request, next);
   return { id: documentId, revision: result.revision };
+}
+
+export function receiptId(actorId: string, key: string): BusinessId {
+  const digest = filterDigest(["inventory/v1", actorId, key]);
+  return [
+    digest.slice(0, 8),
+    digest.slice(8, 12),
+    "4" + digest.slice(13, 16),
+    "8" + digest.slice(17, 20),
+    digest.slice(20, 32),
+  ].join("-") as BusinessId;
 }

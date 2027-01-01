@@ -35,6 +35,7 @@ interface Options {
   onUnauthorized?: (error: Error) => void;
 }
 interface RequestOptions {
+  rawBody?: Blob;
   retryOnUnauthorized?: boolean;
   method?: string;
   body?: unknown;
@@ -42,7 +43,6 @@ interface RequestOptions {
   ifMatch?: number;
 }
 interface WireOptions extends RequestOptions {
-  rawBody?: Blob;
   readBlob?: boolean | "xlsx";
 }
 interface Grant {
@@ -332,6 +332,17 @@ export function createAdminHttp(options: Options = {}) {
             ? "application/vnd.ms-excel.sheet.macroEnabled.12"
             : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ),
+      }),
+    excelLimits: (signal: AbortSignal) =>
+      authorizedRequest<{
+        limits: Partial<Record<string, number>>;
+        partSize: number;
+        maxBytes: number;
+      }>("/api/erp/excel-jobs/limits", { signal }),
+    downloadExcelErrors: (id: string, signal: AbortSignal) =>
+      authorizedRequest<Blob>("/api/erp/excel-jobs/" + encodeURIComponent(id) + "/errors.xlsx", {
+        signal,
+        readBlob: "xlsx",
       }),
     downloadSheetTemplate: (
       kind: "customers" | "items" | "sales" | "prices",
