@@ -25,8 +25,25 @@ export function allow(kind: Kind, count = 0) {
       "Tệp vượt giới hạn " + max + " dòng cho loại dữ liệu này.",
     );
 }
-export function rights({ kind, target, total }: Pick<Job, "kind" | "target" | "total">): string[] {
-  if (kind === "stock") return stockPermissions(target, total);
+export function rights({
+  kind,
+  target,
+  total,
+  receipt,
+}: Pick<Job, "kind" | "target" | "total"> & Partial<Pick<Job, "receipt">>): string[] {
+  if (
+    receipt &&
+    typeof receipt === "object" &&
+    "permissions" in receipt &&
+    Array.isArray(receipt.permissions) &&
+    receipt.permissions.length
+  )
+    return receipt.permissions;
+  if (kind === "stock") {
+    if (target === null)
+      return ["stock.view", "stock.receive", "stock.confirm", "stock.update_receipt"];
+    return stockPermissions(target, total);
+  }
   if (kind === "prices") return ["pricing.update", ...views.prices];
   const resource = kind === "items" ? "sales_items" : kind;
   return [resource + ".import", resource + ".view", resource + ".create"];

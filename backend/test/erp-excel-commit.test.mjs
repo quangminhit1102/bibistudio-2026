@@ -1,3 +1,4 @@
+import { cleanupJobs } from "../dist/erp/excel-jobs/cleanup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -64,6 +65,20 @@ test("one receipt across two tabs, stable replay, revoked preview and late failu
   assert.equal(a.count, 1);
   assert.equal(await f.scalar("SELECT COUNT(*) FROM excel_receipts"), "1");
   await stale.commit(409);
+  assert.equal((await admin(stale.url)).state, "stale");
+  // The reconciliation handler waits for the writing connection, even if the ERP response was lost.
+  const writer = await f.pool.getConnection();
+  try {
+    await writer.beginTransaction();
+    await writer.execute("SELECT id FROM excel_jobs WHERE id=? FOR UPDATE", [stale.job.id]);
+    const pending = admin(stale.url);
+    await writer.execute("UPDATE excel_jobs SET state='cancelled' WHERE id=?", [stale.job.id]);
+    await writer.commit();
+    assert.equal((await pending).state, "cancelled");
+  } finally {
+    await writer.rollback();
+    writer.release();
+  }
   const before = await f.scalar("SELECT COUNT(*) FROM customers");
   const later = await preview("customers", [
     ["K3", "C", "Cá nhân", "Có"],
@@ -128,4 +143,28 @@ test("imports a full catalogue, customer price, draft sale and posted receipt wi
   assert.equal(stock.ids.length, 1);
   assert.equal(Number(await sum()), 7);
   assert.equal(Number(await f.scalar("SELECT COUNT(*) FROM excel_receipts")), 5);
+  await f.pool.execute(
+    "UPDATE excel_jobs SET expires_at=UTC_TIMESTAMP(3)-INTERVAL 1 DAY WHERE id=?",
+    [stock.jobId],
+  );
+  const c = await f.pool.getConnection();
+  try {
+    await cleanupJobs(c);
+  } finally {
+    c.release();
+  }
+  const after = await admin(base + "/" + stock.jobId);
+  assert.equal(after.target, null);
+  assert.deepEqual(after.receipt, stock);
+  const aliases = [
+    ["S1", "K1", "123"],
+    ...Array.from({ length: 499 }, (_, i) => ["missing" + i, "", "5"]),
+    [code, "K1", "100"],
+  ];
+  const dup = await preview("prices", aliases);
+  assert.equal(dup.job.state, "invalid");
+  const first = await admin(dup.url + "/errors");
+  assert.equal(first.rows[0].relatedRow, 502);
+  assert.equal(first.rows[0].row, 2);
+  assert.equal(Number(await sum()), 7);
 });

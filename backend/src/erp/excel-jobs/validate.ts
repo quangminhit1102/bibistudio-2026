@@ -36,11 +36,12 @@ export async function checkJob(
   grid: Grid,
   principal: PrincipalDto,
   settings: Settings,
+  recordPair?: (key: string, row: Row) => void,
 ) {
   const errors = [...grid.errors];
   const drafts: Draft[] = [],
     changes: Change[] = [];
-  const onPair = duplicates(kind, 0, errors);
+  const onPair = recordPair ?? duplicates(kind, 0, errors);
   for (const rows of batches(kind, grid)) {
     const batch = { ...grid, rows, errors: [], count: rows.length };
     if (kind === "prices") {

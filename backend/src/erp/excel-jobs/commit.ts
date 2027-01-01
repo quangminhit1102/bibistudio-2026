@@ -5,6 +5,7 @@ import type { EngineContext, BusinessId } from "../contracts";
 import {
   withErpWrite,
   requireErpTransaction,
+  requireErpPermission,
   commitOperation,
   writeErpAudit,
 } from "../transaction";
@@ -33,7 +34,10 @@ export async function commitJob(ctx: EngineContext, actor: AuthPrincipal, comman
     async (c) => {
       const { actorId, principal } = await requireErpTransaction(c);
       const job = await getJob(c, command.job.id, actorId, true);
-      if (job.state === "committed" && job.receipt) return job.receipt;
+      if (job.state === "committed" && job.receipt) {
+        for (const p of rights(job)) await requireErpPermission(c, p);
+        return job.receipt;
+      }
       allow(job.kind, job.total);
       if (
         !principal ||
@@ -82,7 +86,13 @@ export async function commitJob(ctx: EngineContext, actor: AuthPrincipal, comman
         result: { count: result.count },
       });
       await writeErpAudit(c, { ...operation, operationId });
-      const receipt = { jobId: job.id, operationId, total: job.total, ...result };
+      const receipt = {
+        permissions: (await requireErpTransaction(c)).permissions,
+        jobId: job.id,
+        operationId,
+        total: job.total,
+        ...result,
+      };
       await c.execute("INSERT INTO excel_receipts(job_id,commit_key,payload) VALUES (?,?,?)", [
         job.id,
         command.key,

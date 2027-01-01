@@ -11,7 +11,7 @@ import { validate } from "../../http/validation";
 import { ApiError } from "../../http/errors";
 import { assertErpReady } from "../../content/capability";
 import type { EngineContext } from "../contracts";
-import { openJob, getJob, listJobs, cancelJob, partSize, type Job } from "./store";
+import { transaction, openJob, getJob, listJobs, cancelJob, partSize, type Job } from "./store";
 import { assertExcelSchema } from "./schema";
 import { kinds, limits, rights, allow, maxBytes } from "./policy";
 import { savePart } from "./parts";
@@ -32,7 +32,8 @@ const confirm = z.strictObject({ key: z.uuid(), previewVersion: hex });
 const offset = z.coerce.number().int().min(0).max(1000000).default(0);
 const principal = (req: Request) => req.auth!.principal;
 function verify(req: Request, job: Job) {
-  for (const p of rights(job)) assertPermission(principal(req), p);
+  for (const p of rights(job.receipt ? job : { ...job, total: 0 }))
+    assertPermission(principal(req), p);
   return job;
 }
 export function excelRoutes(
@@ -73,7 +74,11 @@ export function excelRoutes(
     const actor = principal(req);
     const jobs = await use((c) => listJobs(c, actor.id));
     res.json(
-      jobs.filter((j) => limits()[j.kind] && rights(j).every((p) => hasPermission(actor, p))),
+      jobs.filter(
+        (j) =>
+          limits()[j.kind] &&
+          rights(j.receipt ? j : { ...j, total: 0 }).every((p) => hasPermission(actor, p)),
+      ),
     );
   });
   r.post("/", origin, json({ limit: "256kb", strict: true }), async (req, res) => {
@@ -88,7 +93,11 @@ export function excelRoutes(
   });
   r.use("/:id", async (req, res, next) => {
     const id = validate(z.uuid(), req.params.id);
-    const job = verify(req, await use((c) => getJob(c, id, principal(req).id)));
+    // A reconciliation read must wait for an in-flight commit to release the job lock.
+    const job = verify(
+      req,
+      await use((c) => transaction(c, () => getJob(c, id, principal(req).id, true))),
+    );
     if (!job.receipt) allow(job.kind);
     res.locals.excel = job;
     next();
@@ -118,20 +127,30 @@ export function excelRoutes(
   });
   r.post("/:id/commit", origin, async (req, res) => {
     const input = validate(confirm, req.body);
-    res.json(
-      await commitJob(ctx, req.auth!, {
-        ...input,
-        job: res.locals.excel,
-        secret: config.jwtSecret,
-        company,
-      }),
-    );
+    try {
+      res.json(
+        await commitJob(ctx, req.auth!, {
+          ...input,
+          job: res.locals.excel,
+          secret: config.jwtSecret,
+          company,
+        }),
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "STALE_SHEET") {
+        await pool.execute(
+          "UPDATE excel_jobs SET state='stale',preview_version=NULL,version=version+1 WHERE id=? AND state='ready' AND preview_version=?",
+          [res.locals.excel.id, input.previewVersion],
+        );
+      }
+      throw e;
+    }
   });
   r.get("/:id/rows", async (req, res) => {
     const job: Job = res.locals.excel;
     const start = validate(offset, req.query.offset);
-    const [rows] = await pool.execute<RowDataPacket[]>(
-      "SELECT payload FROM excel_rows WHERE job_id=? AND seq>=? ORDER BY seq LIMIT 50",
+    const [rows] = await pool.query<RowDataPacket[]>(
+      "SELECT payload FROM excel_rows WHERE job_id=? AND row_num>0 ORDER BY row_num LIMIT 50 OFFSET ?",
       [job.id, start],
     );
     res.json({

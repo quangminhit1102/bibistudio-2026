@@ -24,7 +24,11 @@ export function scheduleCleanup(pool: Pool) {
       } finally {
         c.release();
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "Pool is closed.") {
+        clearInterval(timer);
+        return;
+      }
       console.warn("Excel cleanup could not complete");
     } finally {
       busy = false;
