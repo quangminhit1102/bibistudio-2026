@@ -40,8 +40,10 @@ function snapshot(value: unknown) {
   const row = typeof value === "string" ? JSON.parse(value) : value;
   // MariaDB stores nested JSON as text in historical snapshots.
   let taxCode: unknown;
+  let billing: Record<string, unknown> = {};
   try {
-    taxCode = readSnapshot(row?.extra)?.taxCode;
+    billing = readSnapshot(row?.extra) ?? {};
+    taxCode = billing.taxCode;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
   }
@@ -55,6 +57,9 @@ function snapshot(value: unknown) {
     representative: text("representative"),
     address: text("address"),
     notes: text("notes"),
+    companyName: typeof billing.companyName === "string" ? billing.companyName : null,
+    billingAddress: typeof billing.billingAddress === "string" ? billing.billingAddress : null,
+    invoiceEmails: typeof billing.invoiceEmails === "string" ? billing.invoiceEmails : null,
     taxCode: typeof taxCode === "string" ? taxCode : null,
     vat: row?.vat_enabled == null ? null : Boolean(Number(row.vat_enabled)),
     vatRate: row?.vat_rate == null ? null : Number(row.vat_rate),

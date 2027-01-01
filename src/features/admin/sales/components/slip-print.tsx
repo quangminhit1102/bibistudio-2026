@@ -1,3 +1,5 @@
+import { exportDelivery } from "../excel";
+import { blankInvoice, InvoiceFields, validEmails } from "../../erp/Invoice";
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAdmin } from "../../services/context";
@@ -47,12 +49,14 @@ export default function SlipPrint({ slip, onClose }: { slip: PurchaseSlip; onClo
 
 export function PrintEditor({
   initial,
+  billing,
   order,
   locked = false,
   warnings,
   onClose,
 }: {
   initial: PrintDraft;
+  billing?: import("../../erp/Invoice").Invoice;
   order?: import("../print-document").OrderAmounts;
   locked?: boolean;
   warnings: string[];
@@ -81,6 +85,8 @@ export function PrintEditor({
   const result = useMemo(() => {
     try {
       const paper = showNumber ? draft : { ...draft, number: "" };
+      if (paper.invoice && !validEmails(paper.invoice.invoiceEmails))
+        throw Error("Kiểm tra email nhận hóa đơn.");
       const unchanged =
         draft.vat === initial.vat &&
         draft.vatRate === initial.vatRate &&
@@ -91,6 +97,7 @@ export function PrintEditor({
         );
       if (order && unchanged)
         return {
+          amounts: order,
           totals: { total: Number(order.total) },
           html: printDocument(paper, order),
           error: "",
@@ -98,6 +105,7 @@ export function PrintEditor({
       if (order) {
         const recalculated = printAmounts(paper);
         return {
+          amounts: recalculated,
           totals: { total: Number(recalculated.total) },
           html: printDocument(paper, recalculated),
           error: "",
@@ -138,7 +146,11 @@ export function PrintEditor({
       items: d.items.map((item) => (item.id === id ? { ...item, [key]: value } : item)),
     }));
   }
-  function text(label: string, key: keyof Omit<PrintDraft, "items" | "vat">, multiline = false) {
+  function text(
+    label: string,
+    key: keyof Omit<PrintDraft, "items" | "vat" | "invoice">,
+    multiline = false,
+  ) {
     return (
       <Field label={label}>
         {multiline ? (
@@ -188,13 +200,18 @@ export function PrintEditor({
                 disabled={!result.html}
                 onClick={async () => {
                   try {
-                    (await import("../word")).word(result.html);
+                    setPrintError("");
+                    if (result.amounts)
+                      await exportDelivery(
+                        showNumber ? draft : { ...draft, number: "" },
+                        result.amounts,
+                      );
                   } catch {
-                    setPrintError("Không xuất được Word.");
+                    setPrintError("Không xuất được Excel.");
                   }
                 }}
               >
-                Xuất Word
+                Xuất Excel
               </Button>
             </>
           )}
@@ -249,6 +266,25 @@ export function PrintEditor({
                 {text("Tên khách hàng", "customer")}
                 {text("Địa chỉ nhận hàng", "customerAddress", true)}
                 <fieldset style={{ display: "contents" }}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!draft.invoice}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          invoice: e.target.checked ? (billing ?? blankInvoice) : undefined,
+                        })
+                      }
+                    />{" "}
+                    Hiển thị thông tin xuất hóa đơn
+                  </label>
+                  {draft.invoice && (
+                    <InvoiceFields
+                      value={draft.invoice}
+                      change={(invoice) => setDraft({ ...draft, invoice })}
+                    />
+                  )}
                   <Field label="Ngày trên phiếu">
                     <input
                       aria-label="Ngày trên phiếu"
@@ -273,27 +309,15 @@ export function PrintEditor({
                         value={draft.vat ? "yes" : "no"}
                         onChange={(e) => field("vat", e.target.value === "yes")}
                       >
-                        <option value="yes">Có VAT</option>
+                        <option value="yes">Có VAT ({draft.vatRate}%)</option>
                         <option value="no">Không VAT</option>
                       </select>
-                    </Field>
-                    <Field label="Thuế suất (%)">
-                      <input
-                        aria-label="Thuế suất VAT"
-                        type="number"
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        disabled={!draft.vat}
-                        value={draft.vatRate}
-                        onChange={(e) => field("vatRate", e.target.value)}
-                      />
                     </Field>
                   </div>
                 </fieldset>
                 <small>
-                  Đơn giá chưa VAT. Tiền thuế được cộng thêm và làm tròn đến đồng. Kiểm tra thuế
-                  suất trước khi in.
+                  Đơn giá chưa VAT. Tiền thuế được cộng vào thành tiền. Kiểm tra thuế suất trước khi
+                  in.
                 </small>
               </div>
             </details>
@@ -416,7 +440,7 @@ export function PrintEditor({
           <p className="a-print-note">
             A4 dọc · Chọn tỷ lệ 100%, tắt đầu/chân trang khi in. Bật đồ họa nền để giữ màu bảng.
           </p>
-          {(result.error || printError) && (
+          {(result.error || printError) && result.error !== "Kiểm tra email nhận hóa đơn." && (
             <p className="a-banner a-error" role="alert">
               {result.error || printError}
             </p>

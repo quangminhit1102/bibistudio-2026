@@ -11,7 +11,8 @@ const file = (kind, rows) => {
   const { sheet, headers } = kind === "prices" ? priceTemplate : templates[kind];
   return xlsx({ [sheet]: [headers, ...rows] });
 };
-const items = () => Array.from({ length: 734 }, (_, i) => ["S" + i, "Sổ", "cuốn", 10, "00" + i]);
+const items = () =>
+  Array.from({ length: 734 }, (_, i) => ["S" + i, "Sổ", "cuốn", 10, "00" + i, "Sổ tay"]);
 test("cross-batch conflicts preserve coordinates, text and late errors", async (t) => {
   const f = await createErpFixture(t);
   const rows = items();

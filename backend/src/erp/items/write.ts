@@ -31,6 +31,7 @@ const text = (length: number) =>
 const fields = {
   name: text(255),
   barcode: text(128),
+  itemType: text(80).optional(),
   unit: text(64),
 };
 const create = z.strictObject({
@@ -232,9 +233,11 @@ async function writeItem(c: AuthorizedErpTransaction, input: Input): Promise<Res
       after.id,
       after.revision,
       before ? JSON.stringify(before) : null,
-      JSON.stringify(
-        input.action === "create" && input.code ? { ...after, sheetCode: input.code } : after,
-      ),
+      JSON.stringify({
+        ...after,
+        ...("itemType" in input && input.itemType ? { itemType: input.itemType } : {}),
+        ...(input.action === "create" && input.code ? { sheetCode: input.code } : {}),
+      }),
       actorId,
       reason,
     ],
@@ -277,6 +280,8 @@ export async function saveItem(ctx: EngineContext, actor: AuthPrincipal, raw: un
   if (raw && typeof raw === "object" && "code" in raw)
     throw new ApiError(400, "INVALID_INPUT", "Mã SKU do hệ thống cấp và không thể sửa.");
   const input = validate(command, raw);
+  if ((input.action === "create" || input.action === "update") && !input.itemType?.trim())
+    throw new ApiError(400, "INVALID_INPUT", "Vui lòng chọn loại sản phẩm.");
   return withErpWrite(ctx, actor, "sales_items." + input.action, (c) => writeItem(c, input), {
     permissions:
       input.action === "update" && input.priceChange

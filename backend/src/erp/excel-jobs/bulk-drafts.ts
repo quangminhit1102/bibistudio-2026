@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { BusinessId, InternalId } from "../contracts";
 import { ApiError } from "../../http/errors";
-import { businessCode } from "../business-code";
+import { reserveSaleCodes } from "../sale-number";
 import { digest } from "../import/identity";
 import { insertBatch } from "../transitions";
 import { prepareWorkbookDrafts } from "../sales/prepare";
@@ -38,7 +38,7 @@ async function writeGroup(
   )
     throw conflict();
   const prepared = [];
-  const periods = new Map<string, number>();
+
   const postings = await prepareWorkbookDrafts(
     c,
     drafts.map((d) => d.cmd),
@@ -52,25 +52,18 @@ async function writeGroup(
       sheetGroup: group,
       sheetHash: hash,
     });
-    const period = new Date(+posting.date + 7 * 3600000).toISOString().slice(0, 7).replace("-", "");
-    periods.set(period, (periods.get(period) ?? 0) + 1);
-
     const dataRevision: string = String(BigInt(control.revision) + BigInt(prepared.length + 1));
     prepared.push({ cmd, id: id as BusinessId, group, posting, permissions, dataRevision });
   }
-  for (const [period, count] of [...periods].sort()) {
-    await c.execute(
-      "INSERT INTO erp_sequences(document_type,period,next_value) VALUES(0,?,?) ON DUPLICATE KEY UPDATE next_value=next_value+?",
-      [period, 1 + count, count],
-    );
-  }
+  const { codes, advance } = await reserveSaleCodes(c, prepared.length);
+  await advance();
   try {
     await insertBatch(
       c,
       "sales_orders",
-      prepared.map((r) => ({
+      prepared.map((r, i) => ({
         public_id: r.id,
-        code: businessCode("PMH", r.id),
+        code: codes[i],
         source: 0,
         created_by: actorId,
         created_at: now,

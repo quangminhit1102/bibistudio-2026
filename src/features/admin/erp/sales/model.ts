@@ -20,6 +20,7 @@ export type Line = {
   inferred?: string[];
 };
 export type Form = {
+  invoice?: import("../Invoice").Invoice;
   name: string;
   customerId: string | null;
   customerRevision: number | null;
@@ -32,6 +33,7 @@ export type Form = {
 };
 export type Pin = { id: string; revision: number };
 export type Order = Pin & {
+  invoice?: import("../Invoice").Invoice;
   vat: boolean;
   vatRate?: number;
   code: string;

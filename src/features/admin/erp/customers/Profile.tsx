@@ -40,7 +40,10 @@ const fields = {
   representative: "Người đại diện",
   phone: "Điện thoại",
   email: "Email",
-  address: "Địa chỉ",
+  address: "Địa chỉ cửa hàng",
+  companyName: "Tên công ty",
+  billingAddress: "Địa chỉ công ty",
+  invoiceEmails: "Email nhận hóa đơn",
   taxCode: "Mã số thuế",
   notes: "Ghi chú",
   code: "Mã",
@@ -105,20 +108,12 @@ function Information({ customer: c }: { customer: Detail }) {
     <div className="erp-profile-grid">
       <div className="erp-panel">
         <Card>
-          <h2>Nhận diện</h2>
+          <h2>Thông tin chính</h2>
           <dl>
             {row("name")}
             {row("kind")}
-            {row("representative")}
-          </dl>
-        </Card>
-        <Card>
-          <h2>Liên hệ</h2>
-          <dl>
-            {row("phone")}
-            {row("email")}
             {row("address")}
-            {row("taxCode")}
+
             {row("notes")}
             {customers.extraFields.map((f) => (
               <div key={f.key}>
@@ -130,6 +125,13 @@ function Information({ customer: c }: { customer: Detail }) {
         </Card>
       </div>
       <Card>
+        <h2>Thông tin xuất hóa đơn</h2>
+        <dl>
+          {row("companyName")}
+          {row("billingAddress")}
+          {row("taxCode")}
+          {row("invoiceEmails")}
+        </dl>
         <h2>Hồ sơ</h2>
         <dl>
           {row("code")}
@@ -330,7 +332,6 @@ function Profile({
               Chỉnh sửa
             </Link>
           )}
-          <CustomerActions customer={c} {...actionsMenu.menu} />
         </div>
         <div role="tablist" aria-label="Hồ sơ khách hàng" className="customer-profile-tabs">
           {tabs.map((t, i) => (
@@ -365,6 +366,7 @@ function Profile({
             </Button>
           ))}
         </div>
+        <CustomerActions customer={c} {...actionsMenu.menu} />
       </div>
       {actionsMenu.dialog && <CustomerConfirmation {...actionsMenu.dialog} />}
       {tabs.map((t) => (

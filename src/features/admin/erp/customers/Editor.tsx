@@ -40,9 +40,11 @@ import "../workspace.css";
 
 type Api = ReturnType<typeof useCustomerApi>;
 type Key = keyof Editable | "reason";
+import { EmailTags, validEmails } from "../Invoice";
 type Draft = Record<Key, string>;
 type Errors = Partial<Draft>;
-const keys: Key[] = [...fields, "reason"];
+const editableFields = fields.filter((k) => !["phone", "email", "representative"].includes(k));
+const keys: Key[] = [...editableFields, "reason"];
 function initial(c?: Detail): Draft {
   return {
     name: c?.name ?? "",
@@ -53,6 +55,9 @@ function initial(c?: Detail): Draft {
     email: c?.email ?? "",
     phone: c?.phone ?? "",
     address: c?.address ?? "",
+    companyName: c?.companyName ?? "",
+    billingAddress: c?.billingAddress ?? "",
+    invoiceEmails: c?.invoiceEmails ?? "",
     taxCode: c?.taxCode ?? "",
     notes: c?.notes ?? "",
     reason: "",
@@ -61,7 +66,7 @@ function initial(c?: Detail): Draft {
 function patch(draft: Draft, c?: Detail) {
   const changes: Partial<Editable> = {};
   const original = initial(c);
-  for (const k of fields) {
+  for (const k of editableFields) {
     const value = draft[k].trim();
     if (c?.lockedFields.includes(k) || value === original[k].trim()) continue;
     if (k === "vatRate") {
@@ -73,7 +78,6 @@ function patch(draft: Draft, c?: Detail) {
     }
     if (k === "vat") {
       changes.vat = value === "true";
-      if (changes.vat) changes.vatRate = Number(draft.vatRate);
     } else if (k === "kind") changes.kind = value as Detail["kind"];
     else if (k === "name") changes.name = value;
     else changes[k] = value || null;
@@ -110,6 +114,12 @@ function validate(key: Key, raw: string) {
     case "address":
       if (n > 1000) return "Địa chỉ không quá 1.000 ký tự.";
       break;
+    case "companyName":
+      return n > 255 ? "Tên công ty quá dài." : undefined;
+    case "billingAddress":
+      return n > 1000 ? "Địa chỉ quá dài." : undefined;
+    case "invoiceEmails":
+      return n > 2000 || !validEmails(v) ? "Kiểm tra email nhận hóa đơn." : undefined;
     case "taxCode":
       if (/\p{Cc}/u.test(raw)) return "Mã số thuế chứa ký tự điều khiển.";
       if (n > 50) return "Mã số thuế không quá 50 ký tự.";
@@ -521,10 +531,21 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         key={k}
         label={labels[k]}
         required={required}
-        error={errors[k]}
+        error={k === "invoiceEmails" ? undefined : errors[k]}
         description={locked ? "Trường đã khóa, không thể chỉnh sửa trực tiếp." : undefined}
       >
-        {k === "kind" ? (
+        {k === "invoiceEmails" ? (
+          <EmailTags
+            id={props.id}
+            error={errors[k]}
+            disabled={props.disabled}
+            value={draft[k]}
+            change={(value) => {
+              setDraft((prev) => ({ ...prev, invoiceEmails: value }));
+              setErrors((prev) => ({ ...prev, invoiceEmails: problem(k, value) }));
+            }}
+          />
+        ) : k === "kind" ? (
           <select {...props}>
             <option value="">Chọn loại</option>
             {customerKinds.map((o) => (
@@ -576,33 +597,42 @@ function Editor({ api, customer }: { api: Api; customer?: Detail }) {
         />
         {current.error && <ErrorState error={current.error} />}
         {requireChange && <ErrorState error={tooLarge.error} />}
-        {submitted && !!invalid.length && (
+        {submitted && invalid.some((k) => k !== "invoiceEmails") && (
           <Card>
             <h2>Kiểm tra thông tin</h2>
-            {invalid.map((k) => (
-              <a
-                className="a-error"
-                key={k}
-                href={"#customer-" + k}
-                onClick={(e) => {
-                  e.preventDefault();
-                  document.getElementById("customer-" + k)?.focus();
-                }}
-              >
-                {labels[k]}: {errors[k]}
-              </a>
-            ))}
+            {invalid
+              .filter((k) => k !== "invoiceEmails")
+              .map((k) => (
+                <a
+                  className="a-error"
+                  key={k}
+                  href={"#customer-" + k}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById("customer-" + k)?.focus();
+                  }}
+                >
+                  {labels[k]}: {errors[k]}
+                </a>
+              ))}
           </Card>
         )}
         <Card>
           <h2>Thông tin chính</h2>
-          <div className="a-form-grid">
-            {fields.slice(0, draft.vat === "true" ? 4 : 3).map(field)}
+          <div className="a-form-grid customer-primary">
+            {fields.slice(0, 3).map(field)}
+            {field("address")}
+            {field("notes")}
           </div>
         </Card>
         <Card>
-          <h2>Liên hệ</h2>
-          <div className="a-form-grid">{fields.slice(4).map(field)}</div>
+          <h2>Thông tin xuất hóa đơn</h2>
+          <div className="a-form-grid">
+            {field("companyName")}
+            {field("billingAddress")}
+            {field("taxCode")}
+            {field("invoiceEmails")}
+          </div>
         </Card>
         {base && (
           <details>

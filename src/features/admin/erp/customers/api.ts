@@ -18,6 +18,7 @@ export type Summary = {
   email: string | null;
   representative: string | null;
   revision: number;
+  invoiceComplete?: number;
   vat: number;
   vatRate: number;
   active: number;
@@ -56,6 +57,9 @@ export const states = {
 export type Detail = Omit<Summary, "vat"> & {
   kind: "individual" | "company" | "bookstore";
   vat: boolean;
+  companyName?: string | null;
+  billingAddress?: string | null;
+  invoiceEmails?: string | null;
   taxCode?: string | null;
   notes: string | null;
   extra: Record<string, string | number | boolean | null> | null;
@@ -118,6 +122,9 @@ export type Editable = Pick<
   | "email"
   | "address"
   | "representative"
+  | "companyName"
+  | "billingAddress"
+  | "invoiceEmails"
   | "taxCode"
   | "notes"
 >;
@@ -159,7 +166,10 @@ export const labels = {
   representative: "Người đại diện",
   phone: "Điện thoại",
   email: "Email",
-  address: "Địa chỉ",
+  address: "Địa chỉ cửa hàng",
+  companyName: "Tên công ty",
+  billingAddress: "Địa chỉ công ty",
+  invoiceEmails: "Email nhận hóa đơn",
   taxCode: "Mã số thuế",
   notes: "Ghi chú",
   reason: "Lý do thay đổi",
@@ -174,6 +184,9 @@ export const fields = [
   "phone",
   "email",
   "address",
+  "companyName",
+  "billingAddress",
+  "invoiceEmails",
   "taxCode",
   "notes",
 ] as const;

@@ -10,12 +10,12 @@ const file = (kind, ...rows) => {
   const { sheet, headers } = templates[kind];
   return xlsx({ [sheet]: [headers, ...rows] });
 };
-const sku = ["S1", "Sổ", "Cuốn", "12.3456", "0012"];
+const sku = ["S1", "Sổ", "Cuốn", "12.3456", "0012", "Sổ tay"];
 const customer = ["K1", "Lan", "Cá nhân", "Có", "0123456789"];
 const sale = ["P1", "2026-12-20", "K1", "Có", "S1", "1.5", "12.3456", "Giao sáng"];
 
 test("strict separate templates, text barcodes, original coordinates and exact decimals", async () => {
-  const bytes = file("items", sku, [], ["S1", "B", "C", 0, 12]);
+  const bytes = file("items", sku, [], ["S1", "B", "C", 0, 12, "Thiệp"]);
   const { rows, errors } = await parseSheet("items", bytes);
   assert.deepEqual(rows[0].values, sku);
   assert.deepEqual(
@@ -113,6 +113,7 @@ test("native masters and grouped draft only, replay, reconciliation and cross-fi
     assert.ok((await preview(kind, row)).errors.length);
   }
   assert.equal(await f.scalar("SELECT barcode FROM sales_items"), "0012");
+  assert.equal((await admin("/api/erp/items")).items[0].itemType, "Sổ tay");
   assert.equal(
     await f.scalar("SELECT phone FROM customers WHERE code_provenance='erp_native'"),
     "0123456789",
@@ -236,6 +237,7 @@ test("authenticated sheet bodies larger than the global JSON limit reach validat
       "A",
       1,
       "BAR" + i,
+      "Sổ tay",
     ]),
   );
   assert.ok(body.file.length > 16384);
@@ -274,7 +276,7 @@ test("delete native imports, release soft-deleted codes by confirmation and reim
     await admin(endpoint, { body: { rows, token } });
   };
   const order = (await admin("/api/erp/sales-orders?q=P1")).rows[0];
-  assert.equal(order.code, "PMH-" + order.id.slice(0, 8).toUpperCase());
+  assert.equal(order.code, "PMH-1");
   const [[item]] = await f.pool.query(
     "SELECT public_id,code FROM sales_items WHERE barcode='0012'",
   );
@@ -301,6 +303,7 @@ test("delete native imports, release soft-deleted codes by confirmation and reim
     assert.equal((await (await batch(kind, row)).commit()).replayed, false);
   for (const job of jobs) assert.ok((await job.commit()).replayed);
   assert.notEqual((await admin("/api/erp/sales-orders?q=P1")).rows[0].id, order.id);
+  assert.equal((await admin("/api/erp/sales-orders?q=P1")).rows[0].code, "PMH-2");
 });
 test("hard deleting active template items releases both identifiers without a cleanup step", async (t) => {
   const { admin, f } = await setup(t);
@@ -422,7 +425,7 @@ test("Excel limits count data rows independently of the header", async () => {
       kind === "sales"
         ? ["P" + Math.floor(i / 10), ...row.slice(1)]
         : kind === "items"
-          ? ["S" + i, ...row.slice(1, 4), "00" + i]
+          ? ["S" + i, ...row.slice(1, 4), "00" + i, "Sổ tay"]
           : ["C" + i, ...row.slice(1)],
     );
     const parsed = await parseSheet(kind, file(kind, ...rows));
@@ -430,4 +433,8 @@ test("Excel limits count data rows independently of the header", async () => {
     assert.equal(parsed.errors.length, 0);
     await assert.rejects(parseSheet(kind, file(kind, ...rows, row)), { status: 413 });
   }
+});
+test("item import requires category in F and preserves the barcode", async () => {
+  const { errors } = await parseSheet("items", file("items", sku.slice(0, 5)));
+  assert.ok(errors.some((e) => e.column === "Loại sản phẩm"));
 });

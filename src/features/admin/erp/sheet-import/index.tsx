@@ -39,7 +39,7 @@ const help = {
   customers:
     "ERP cấp mã KH tự động. Mã Excel vẫn dùng để nhập phiếu. Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên.",
   items:
-    "ERP cấp mã SP tự động. SKU từ Excel vẫn dùng để nhập phiếu. Định dạng cột mã là văn bản. Nhập mã SKU, tên, đơn vị và giá mặc định dương. Định dạng mã vạch là văn bản để giữ số 0 đầu.",
+    "ERP tự cấp mã sản phẩm. Giữ mã nguồn và mã vạch ở dạng văn bản để không mất số 0 đầu. Cột F bắt buộc nhập Loại sản phẩm. Dùng mã nguồn để nhập phiếu.",
   sales:
     "ERP cấp mã PMH tự động. Các dòng cùng mã nhóm phải cùng ngày (năm-tháng-ngày), mã khách, VAT (Có hoặc Không) và ghi chú. Nhập SKU, số lượng và đơn giá dương. Phiếu nháp chưa trừ kho. Không nhập lại giao dịch từ sổ Excel gốc.",
 };

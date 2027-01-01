@@ -41,7 +41,7 @@ describe("print editor", () => {
     expect(screen.getByTestId("print-total")).toHaveTextContent("28.080.000");
     fireEvent.change(screen.getByLabelText("Tính VAT"), { target: { value: "no" } });
     expect(screen.getByTestId("print-total")).toHaveTextContent("26.000.000");
-    expect(screen.getByLabelText("Thuế suất VAT")).toBeDisabled();
+    expect(screen.queryByLabelText("Thuế suất VAT")).toBeNull();
     fireEvent.change(screen.getByLabelText("Số lượng dòng 1"), { target: { value: "" } });
     expect(screen.getByRole("button", { name: "In / Lưu PDF" })).toBeDisabled();
     expect(screen.getByRole("alert")).toHaveTextContent("Số lượng");

@@ -186,6 +186,7 @@ test("whole-workbook reimport only publishes additions and blocks edits or missi
       expectedRevision: 1,
       key: randomUUID(),
       ...sku,
+      itemType: "Sổ tay",
       ...changes,
     });
   await assert.rejects(editSku({ code: "NEW-CODE" }), { code: "INVALID_INPUT" });

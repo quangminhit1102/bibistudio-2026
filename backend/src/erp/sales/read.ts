@@ -1,3 +1,4 @@
+import { businessSettings } from "../settings";
 import { tablePage } from "../read/table";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
@@ -70,6 +71,7 @@ export function snapshot(v: RecordData, lines: RecordData[]) {
   const company = json(v.company_header);
   return {
     ...base,
+    invoice: json(v.field_provenance)?.billing,
     inferred: inferred(v, {
       customerName: "Khách hàng",
       address: "Địa chỉ",
@@ -139,8 +141,8 @@ export async function list(
     const [rows] =
       kind === "customers"
         ? await c.query<RowDataPacket[]>(
-            `SELECT id,name,code,address,revision,vat_enabled vat,(vat_rate+0e0) vatRate FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
-            [like(q), offset],
+            `SELECT id,name,code,address,revision,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.companyName'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.companyName')) END companyName,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.billingAddress'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.billingAddress')) END billingAddress,CASE WHEN JSON_TYPE(JSON_EXTRACT(extra,'$.invoiceEmails'))='STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(extra,'$.invoiceEmails')) END invoiceEmails,JSON_UNQUOTE(JSON_EXTRACT(extra,'$.taxCode')) taxCode,vat_enabled vat,? vatRate FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1 AND LOWER(CONCAT_WS(' ',code,name)) LIKE LOWER(?) ESCAPE '=' ORDER BY name,id LIMIT 26 OFFSET ?`,
+            [(await businessSettings(c)).rate, like(q), offset],
           )
         : await c.query<RowDataPacket[]>(
             `SELECT public_id id,code,name,barcode,unit FROM sales_items WHERE active=1 AND deleted_at IS NULL AND archived_at IS NULL AND (LOWER(CONCAT_WS(' ',code,name,barcode)) LIKE LOWER(?) ESCAPE '=' OR name_search LIKE ? ESCAPE '=') ORDER BY barcode=? DESC,name_search,id LIMIT 26 OFFSET ?`,

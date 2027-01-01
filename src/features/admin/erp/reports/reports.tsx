@@ -1,3 +1,5 @@
+import { groupSales } from "./groups";
+import { saveExcel } from "../../shared/lib/save-excel";
 import { Insights } from "./Insights";
 import { useEffect, useState } from "react";
 import { useAdmin } from "../../services/context";
@@ -79,21 +81,23 @@ function Dashboard({ http }: { http: AdminHttpClient }) {
     if (!r) return;
     const { from, to, revision } = r;
     void download.run(async (signal) => {
-      const file = await http.downloadReport(
-        new URLSearchParams({
-          from,
-          to,
-          revision,
-          ...(r.customerId ? { customerId: r.customerId } : {}),
-        }),
+      const saved = await saveExcel(
+        "bao-cao-" + from + "-" + to + ".xlsx",
+        async () => {
+          const file = await http.downloadReport(
+            new URLSearchParams({
+              from,
+              to,
+              revision,
+              ...(r.customerId ? { customerId: r.customerId } : {}),
+            }),
+            signal,
+          );
+          return file;
+        },
         signal,
       );
-      signal.throwIfAborted();
-      const link = document.createElement("a");
-      link.download = "bao-cao-" + from + "-" + to + ".xlsx";
-      link.href = URL.createObjectURL(file);
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      if (!saved) return "Đã hủy xuất Excel.";
       return "Đã tạo tệp Excel cho kỳ đang xem.";
     });
   }
@@ -246,6 +250,89 @@ function Charts({ r }: { r: Report }) {
     </section>
   );
 }
+function Groups({ r }: { r: Report }) {
+  if (!r.orders.length) return null;
+  const { buyers, items, customerTotal, itemTotal, matrix } = groupSales(r.orders);
+  const fmt = (n: bigint) => money(reportDecimal(n));
+  function ranking(title: string, rows: [string, bigint][], total: bigint) {
+    return (
+      <section>
+        <h3>{title}</h3>
+        {rows.map(([k, n]) => {
+          const pct = total > 0n ? Number((n * 1000n + total / 2n) / total) / 10 : null;
+          return (
+            <div key={k} className="rp-group-row">
+              <span>{k}</span>
+              <strong>{fmt(n)}</strong>
+              <small>{pct === null ? "—" : pct.toLocaleString("vi") + "%"}</small>
+              <div aria-hidden>
+                <i style={{ width: Math.max(0, Math.min(100, pct ?? 0)) + "%" }} />
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    );
+  }
+  return (
+    <details className="rp-groups">
+      <summary>Doanh thu theo loại trong kỳ</summary>
+      <p>
+        Trước VAT · {date(r.from)} – {date(r.to)} · Tỷ trọng trong từng nhóm
+      </p>
+      {customerTotal !== itemTotal && (
+        <p role="status">
+          Tổng phiếu và tổng dòng hàng chênh {fmt(customerTotal - itemTotal)}. Bảng chéo tính theo
+          dòng hàng.
+        </p>
+      )}
+      <div className="a-form-grid">
+        {ranking("Loại khách hàng", buyers, customerTotal)}
+        {ranking("Loại sản phẩm", items, itemTotal)}
+      </div>
+      <h3>Loại sản phẩm × Loại khách hàng</h3>
+      <div style={{ overflowX: "auto" }}>
+        <table aria-label="Doanh thu theo dòng hàng">
+          <thead>
+            <tr>
+              <th>Loại sản phẩm</th>
+              {buyers.map(([b]) => (
+                <th key={b}>{b}</th>
+              ))}
+              <th>Tổng dòng hàng</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map(([k, n]) => (
+              <tr key={k}>
+                <th scope="row">{k}</th>
+                {buyers.map(([b]) => (
+                  <td key={b}>{fmt(matrix.get(k)?.get(b) ?? 0n)}</td>
+                ))}
+                <td>{fmt(n)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Tổng</th>
+              {buyers.map(([b]) => (
+                <td key={b}>
+                  {fmt(items.reduce((sum, [k]) => sum + (matrix.get(k)?.get(b) ?? 0n), 0n))}
+                </td>
+              ))}
+              <td>{fmt(itemTotal)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <small>
+        Phân loại theo thông tin lưu trên phiếu. Dữ liệu cũ thiếu loại được giữ trong nhóm “Chưa
+        phân loại”.
+      </small>
+    </details>
+  );
+}
 function Overview({ r }: { r: Report }) {
   const year = r.overview?.year ?? Number(vnDay().slice(0, 4));
   const revenue =
@@ -299,6 +386,7 @@ function Results({ r }: { r: Report }) {
   return (
     <>
       <Overview r={r} />
+      <Groups r={r} />
       <details className={r.difference !== "0" ? "rp-alert" : "rp-note"}>
         <summary>
           Doanh thu trong kỳ · {date(r.from)} – {date(r.to)} · {money(r.c)}{" "}

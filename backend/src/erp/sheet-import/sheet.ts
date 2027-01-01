@@ -25,7 +25,7 @@ export const templates = {
   },
   items: {
     sheet: "Sản phẩm",
-    headers: ["Mã SKU", "Tên sản phẩm", "Đơn vị", "Giá mặc định", "Mã vạch"],
+    headers: ["Mã SKU", "Tên sản phẩm", "Đơn vị", "Giá mặc định", "Mã vạch", "Loại sản phẩm"],
   },
   sales: {
     sheet: "Phiếu mua hàng",
@@ -158,6 +158,12 @@ export function gridBuilder(kind: Kind | "prices", job = false) {
       errors.push(issue(kind, record, index, "Định dạng ô là văn bản để giữ nguyên giá trị."));
   }
   function finish(hash: string, sheet: string) {
+    if (kind === "items" && grid.get(1)?.values[4] === "Mã vạch" && !grid.get(1)?.values[5])
+      throw new ApiError(
+        400,
+        "ITEM_TYPE_REQUIRED",
+        "Thêm cột Loại sản phẩm ở cột F và điền cho từng sản phẩm.",
+      );
     if (headers.some((h, i) => grid.get(1)?.values[i] !== h)) throw invalidFile();
     grid.delete(1);
     const rows = [...grid.values()];
@@ -206,6 +212,7 @@ export function validateGrid(
       required(2, 64);
       decimal(3);
       required(4, 128);
+      required(5, 80);
       if (v[4]) {
         if (!job && barcodes.has(v[4])) add(4, "Mã vạch bị trùng trong tệp.");
         barcodes.add(v[4]);
@@ -234,8 +241,8 @@ export const examples: Record<Kind, string[][]> = {
     ["DEMO-KH02", "Công ty Mẫu", "Công ty", "Không", "", "", "", "", "Dữ liệu mẫu"],
   ],
   items: [
-    ["DEMO-SP01", "Sổ mẫu", "Quyển", "25000", "0000000000017"],
-    ["DEMO-SP02", "Thiệp mẫu", "Tờ", "5000", "0000000000024"],
+    ["DEMO-SP01", "Sổ mẫu", "Quyển", "25000", "0000000000017", "Sổ tay"],
+    ["DEMO-SP02", "Thiệp mẫu", "Tờ", "5000", "0000000000024", "Thiệp"],
   ],
   sales: [
     ["DEMO-P01", "2026-12-01", "DEMO-KH01", "Có", "DEMO-SP01", "2", "25000", "Phiếu mẫu"],

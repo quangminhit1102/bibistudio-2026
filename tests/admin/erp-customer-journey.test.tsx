@@ -119,7 +119,7 @@ function setup(ready: boolean, entry = path, erpEnabled = true) {
             createdAt: customer.updatedAt,
             actor: "Admin",
             reason: "Bổ sung liên hệ",
-            changes: [{ field: "phone", before: null, after: "00123" }],
+            changes: [{ field: "taxCode", before: null, after: "00123" }],
           },
         ],
         nextCursor: null,
@@ -132,7 +132,7 @@ function setup(ready: boolean, entry = path, erpEnabled = true) {
           intent.action === "create"
             ? [{ field: "name", before: null, after: customer.name }]
             : intent.action === "update"
-              ? [{ field: "phone", before: null, after: "00123" }]
+              ? [{ field: "taxCode", before: null, after: "00123" }]
               : [{ field: "state", before: customer.state, after: targets[intent.action] }],
         token: "preview-" + customer.revision,
         blockers: [],
@@ -202,7 +202,7 @@ test("customer lifecycle from HTTP to immutable history", async () => {
   await user.selectOptions(screen.getByLabelText(/VAT/), "true");
   await click("Tạo khách hàng");
   await link("Chỉnh sửa");
-  await user.type(await screen.findByLabelText(/Điện thoại/), "00123");
+  await user.type(await screen.findByLabelText(/Mã số thuế/), "00123");
   await user.type(screen.getByLabelText(/Lý do/), "Bổ sung liên hệ");
   await click("Xem lại");
   await click("Lưu thay đổi");
@@ -255,7 +255,7 @@ test("customer lifecycle from HTTP to immutable history", async () => {
     base + "/" + id,
     {
       method: "PATCH",
-      body: { intent: { action: "update", expectedRevision: 1, changes: { phone: "00123" } } },
+      body: { intent: { action: "update", expectedRevision: 1, changes: { taxCode: "00123" } } },
     },
   ]);
 });

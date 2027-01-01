@@ -1,5 +1,5 @@
 import { withProjectionBatch } from "./projection-batch";
-import { businessCode } from "./business-code";
+import { reserveSaleCodes } from "./sale-number";
 import { inStockHistory } from "./inventory/history";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
@@ -917,7 +917,10 @@ async function persistTransition(
     ),
   ].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
   if (!header) {
-    const sequence = await documentSequence(c, request.kind, date);
+    const sequence =
+      request.kind === "sale"
+        ? await reserveSaleCodes(c, 1)
+        : await documentSequence(c, request.kind, date);
     const committed = await replay();
     if (committed) return committed;
     const [[existing]] = await c.execute<RowDataPacket[]>(
@@ -929,10 +932,7 @@ async function persistTransition(
     try {
       const id = await insert(c, t.header, {
         public_id: request.documentId,
-        code:
-          request.kind === "sale"
-            ? businessCode(configs.sale.prefix, request.documentId)
-            : sequence.code,
+        code: sequence.code,
         source: 0,
         ...(cloneFrom ? { clone_from_id: cloneFrom } : {}),
         created_by: actorId,

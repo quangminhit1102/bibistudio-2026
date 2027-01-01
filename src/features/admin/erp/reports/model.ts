@@ -9,10 +9,12 @@ type Line = {
   name: string;
   qty: string;
   amount: string;
+  itemType?: string;
   sku: string | null;
   policy: "only" | "mapped" | "unknown";
 };
 export type Order = {
+  customerKind?: string;
   vat?: boolean;
   total?: string;
   code: string;

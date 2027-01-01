@@ -928,3 +928,14 @@ restore use R0/ERP9 as appropriate. Keep the stable nine-aware tools installed.
 Failed bootstrap itself uses the installer backups described above, without
 switching application pointers. No live-host engine/grants/quota/native-tool or
 restore acceptance is claimed by this documentation.
+
+### ERP9 business settings
+
+The ERP9 bundle includes `backend/erp-extensions/001_business_settings.sql`.
+The private content migration command checks its checksum and installs the
+VAT settings table only for the ERP writer after the deployment's paired
+backup and schema verification. Existing settings survive retries. Stop on
+incompatible columns and investigate before promotion. The prior ERP9 app
+ignores this additive table. Leave it intact during application rollback.
+Do not grant DDL to the runtime user. Verify the settings read with a
+permitted admin account without changing VAT on production.

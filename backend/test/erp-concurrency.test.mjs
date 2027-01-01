@@ -598,7 +598,7 @@ test("simultaneous creates of one UUID in different sequence periods return a re
   const writers = createDbPool({ ...f.dbConfig, connectionLimit: 2 });
   t.after(() => writers.end());
   const arrivals = synchronizeStatements(writers, (sql) =>
-    sql.startsWith("UPDATE erp_sequences SET next_value"),
+    sql.startsWith("INSERT IGNORE INTO erp_sequences"),
   );
   const documentId = randomUUID();
   const before = await f.counts();

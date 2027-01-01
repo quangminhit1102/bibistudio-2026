@@ -26,6 +26,7 @@ const item = {
   code: "ABC",
   name: "Sổ",
   barcode: "00123",
+  itemType: "Sổ tay",
   unit: "Cái",
   defaultPrice: "0.1234",
   state: "active",
@@ -69,6 +70,7 @@ test("lost SKU response retains exactly the submitted barcode, price and key acr
   expect(screen.getByLabelText("Mã vạch")).toBeRequired();
   for (const [label, value] of [
     ["Tên sản phẩm", "Sổ"],
+    ["Loại sản phẩm", "Sổ tay"],
     ["Đơn vị", "Cái"],
     ["Mã vạch", "00123"],
     ["Giá mặc định", "0.1234"],

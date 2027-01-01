@@ -418,7 +418,15 @@ function SalesWorkspace() {
     wait(true);
     try {
       const data = await api<Preview>("/preview", command);
-      if (quick && !data.changeBasis && !data.stock.some((row) => row.requiresOverride)) {
+      if (
+        quick &&
+        command.confirmNow &&
+        !data.changeBasis &&
+        data.negativeReview &&
+        data.stock.some((row) => row.requiresOverride)
+      ) {
+        await submit({ ...command, allowNegative: true, negativeReview: data.negativeReview });
+      } else if (quick && !data.changeBasis && !data.stock.some((row) => row.requiresOverride)) {
         await submit(command);
       } else show({ data, command });
     } catch (e) {
@@ -554,15 +562,16 @@ function SalesWorkspace() {
       wait(false);
     }
   }
-  async function print() {
+  async function print(draftCommand?: Command) {
     wait(true);
     failed(false);
     fail(undefined);
     try {
-      const slip = review
-        ? await api<Slip>("/preview?print=1", review.command)
+      const previewCommand = draftCommand ?? review?.command;
+      const slip = previewCommand
+        ? await api<Slip>("/preview?print=1", previewCommand)
         : await api<Slip>("/" + order!.id + "/print?revision=" + order!.revision);
-      render({ slip, preview: !!review });
+      render({ slip, preview: !!previewCommand });
     } catch (e) {
       render(undefined);
       failed(true);
@@ -583,10 +592,12 @@ function SalesWorkspace() {
       : order
         ? order.code
         : "Phiếu mua hàng";
+  let printPanel = null;
   if (paper && can("print")) {
     const s = paper.slip;
-    return (
+    printPanel = (
       <PrintEditor
+        billing={s.invoice}
         initial={{
           company: s.company || site.company?.legalName || site.name,
           companyAddress: site.company?.address ?? "",
@@ -627,12 +638,12 @@ function SalesWorkspace() {
     );
   }
   const printButton = can("print") && (
-    <Button variant="outline" onClick={print}>
+    <Button variant="outline" onClick={() => print()}>
       {printFailed ? "Thử in lại" : review ? "In nháp" : "In A4"}
     </Button>
   );
   const workspace = (
-    <section className="erp-panel sales" aria-busy={busy || pending?.busy}>
+    <section hidden={!!printPanel} className="erp-panel sales" aria-busy={busy || pending?.busy}>
       <div className="erp-tools">
         <div className="erp-detail-heading">
           <h1 ref={title} tabIndex={-1}>
@@ -939,14 +950,18 @@ function SalesWorkspace() {
               order={order}
               back={() => (dirty ? askDiscard(true) : leaveEditor())}
               review={(form, intent) =>
-                preview(
-                  {
-                    ...command(mode),
-                    form: payload(form),
-                    ...(intent === "issue" ? { confirmNow: true, reason: "Tạo phiếu bán" } : {}),
-                  },
-                  intent !== "review",
-                )
+                intent === "print"
+                  ? print({ ...command(mode), form: payload(form) })
+                  : preview(
+                      {
+                        ...command(mode),
+                        form: payload(form),
+                        ...(intent === "issue"
+                          ? { confirmNow: true, reason: "Tạo phiếu bán" }
+                          : {}),
+                      },
+                      intent !== "review",
+                    )
               }
             />
           </div>
@@ -1041,6 +1056,7 @@ function SalesWorkspace() {
   return (
     <DeletionProvider disabled={unresolved || blocked} onRemoved={() => go()}>
       {workspace}
+      {printPanel}
     </DeletionProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { businessSettings } from "../settings";
 import { randomUUID } from "node:crypto";
 import type { RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
@@ -24,6 +25,7 @@ export async function writeMasters(
   rows: Row[],
 ) {
   const customers = kind === "customers";
+  const defaultVat = customers ? (await businessSettings(c)).rate : 10;
   for (const grant of customers
     ? ["customers.view", "customers.create", "customers.import"]
     : ["sales_items.view", "sales_items.create"])
@@ -37,11 +39,12 @@ export async function writeMasters(
     const entries = rows.slice(start, start + 200).map(({ values }, i) => {
       const targetId = randomUUID() as BusinessId,
         key = randomUUID();
-      const [code, name, unit, defaultPrice, barcode] = values;
+      const [code, name, unit, defaultPrice, barcode, itemType] = values;
       const dataRevision = String(BigInt(control.revision) + BigInt(i + 1));
-      const base = { targetId, key, code, dataRevision, fromRevision: 0, toRevision: 1 };
+      const base = { itemType, targetId, key, code, dataRevision, fromRevision: 0, toRevision: 1 };
       if (customers) {
         const intent = customerIntent(values);
+        if (intent.changes.vat) intent.changes.vatRate = defaultVat;
         return {
           ...base,
           action: "customers.create",
@@ -58,7 +61,7 @@ export async function writeMasters(
         };
       }
       const { input, reason, payloadHash } = importedItem(
-        { code, name, unit, defaultPrice, barcode },
+        { code, name, unit, defaultPrice, barcode, itemType },
         key,
       );
       return {
@@ -115,7 +118,11 @@ export async function writeMasters(
           row.id,
           row.revision,
           null,
-          JSON.stringify({ ...row, sheetCode: e.code }),
+          JSON.stringify({
+            ...row,
+            sheetCode: e.code,
+            ...(!customers ? { itemType: e.itemType } : {}),
+          }),
           actorId,
           e.reason,
         ];

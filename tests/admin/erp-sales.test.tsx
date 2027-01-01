@@ -733,6 +733,8 @@ test.each([true, false])(
             { itemId: "sku", customerId: "b", source: "default", token: "quote", price: "19" },
           ],
         };
+      if (path === root + "/preview" && confirm)
+        return { ...slip, stock: [{ requiresOverride: true }], negativeReview: "review-proof" };
       if (path.startsWith(root + "?")) return { rows: [] };
       if (path === root) {
         writes.push(options.body);
@@ -757,7 +759,12 @@ test.each([true, false])(
       action: "create",
       reason: confirm ? "Tạo phiếu bán" : "Lưu nháp",
     });
-    if (confirm) expect(writes[0]).toHaveProperty("confirmNow", true);
+    if (confirm)
+      expect(writes[0]).toMatchObject({
+        confirmNow: true,
+        allowNegative: true,
+        negativeReview: "review-proof",
+      });
     else expect(writes[0]).not.toHaveProperty("confirmNow");
   },
 );

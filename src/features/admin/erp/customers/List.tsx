@@ -1,3 +1,4 @@
+import { BillingPeek } from "./BillingPeek";
 import { DeleteTable, DeletionProvider } from "../Deletion";
 import { PageCsv } from "../PageCsv";
 import { SheetImport } from "../sheet-import";
@@ -456,6 +457,12 @@ const customerColumns: ColumnDef<Summary, unknown>[] = [
         {customerVat(row.original)}
       </>
     ),
+  },
+  {
+    id: "billing",
+    header: "TT xuất hóa đơn",
+    enableSorting: false,
+    cell: ({ row }) => <BillingPeek key={row.original.id} customer={row.original} />,
   },
   {
     accessorKey: "state",

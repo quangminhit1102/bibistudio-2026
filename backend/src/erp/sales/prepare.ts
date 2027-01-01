@@ -1,3 +1,4 @@
+import { businessSettings } from "../settings";
 import { issuedBySku, saleDelta } from "../stock-floor";
 import { manualJoin } from "../pricing";
 import { totals } from "./words";
@@ -326,12 +327,17 @@ async function prepareSale(
       active(catalog.get(l.itemId)!);
     }
   }
+  const configRate = !old && !batch && form ? await businessSettings(c) : undefined;
+  if (configRate?.revision && form?.vatRate != null && form.vatRate !== configRate.rate)
+    throw new ApiError(409, "VAT_CHANGED", "Thuế suất đã thay đổi. Hãy chọn lại khách hàng.");
   const baselineRate =
     old && !clone && (!form || form.customerId === old.customer_id)
       ? previousRate
-      : Number(customer?.vat_enabled) === 1
-        ? Number(customer?.vat_rate ?? 10)
-        : 10;
+      : configRate?.revision
+        ? configRate.rate
+        : Number(customer?.vat_enabled) === 1
+          ? Number(customer?.vat_rate ?? 10)
+          : 10;
   const rate = form?.vatRate ?? baselineRate;
   if (form && rate !== baselineRate) await grant("sales.vat_toggle");
   const retainCustomer = same && legacy && form?.customerRevision == null;
@@ -452,6 +458,7 @@ async function prepareSale(
         unit_snapshot: copied ? copied.unit_snapshot : item.unit,
         field_provenance: {
           source: copied ? "snapshot" : "native",
+          itemType: copied ? evidence?.itemType : (item.itemType ?? undefined),
           revision: item.revision,
           sourceLine: copied?.public_id ?? null,
           name: evidence?.name,
@@ -504,6 +511,7 @@ async function prepareSale(
       fields.vatEnabled = { value: form.vat, inferred: false };
     if (!retainCustomer && customer) {
       version.customer_snapshot = {
+        kind: customer.kind,
         name: customer.name,
         code: customer.code,
         revision: customer.revision,
@@ -511,6 +519,8 @@ async function prepareSale(
       if (fields.customerName) fields.customerName = { value: customer.name, inferred: false };
     }
     // Schema 009 fixes vat_rate at 8%. Keep the effective percentage in the immutable version snapshot.
+    if (form.invoice) fields.billing = form.invoice;
+    else if (switched) delete fields.billing;
     fields.orderVatPercent = rate;
     version.field_provenance = fields;
     Object.assign(version, {

@@ -190,7 +190,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
   };
   const { kind, ...row } = summary;
   assert.deepEqual(await admin(base + "?q=00123"), {
-    customers: [row],
+    customers: [{ ...row, invoiceComplete: 0 }],
     total: 1,
     moreCustomers: false,
     items: [],
@@ -204,6 +204,9 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
     vat: false,
     notes: null,
     taxCode: null,
+    companyName: null,
+    billingAddress: null,
+    invoiceEmails: null,
     extra: null,
     updatedAt: detail.updatedAt,
     lockedFields: ["code", "source"],
@@ -492,4 +495,44 @@ test("append-only reimport preserves HTTP contacts, stop state and immutable ord
     body: await command(admin, change(stopped, "activate")),
   });
   assert.equal(result.state, "active");
+});
+
+test("Separate store and invoice fields validate every email, update and keep history", async (t) => {
+  const f = await createErpFixture(t);
+  const { admin } = await f.http();
+  const changes = {
+    ...create.changes,
+    email:"contact@example.org",representative:"Người đại diện cũ",
+    address: "Cửa hàng",
+    companyName: "Công ty A",
+    billingAddress: "Trụ sở",
+    invoiceEmails: "a@example.org, b@example.org",
+    taxCode: "001234",
+  };
+  await admin(base + "/preview", {
+    body: { action: "create", changes: { ...changes, invoiceEmails: "a@example.org, bad" } },
+    status: 400,
+  });
+  const first = await admin(base, {
+    body: await command(admin, { action: "create", changes }),
+    status: 201,
+  });
+  const path = base + "/" + first.id;
+  const detail = await admin(path);
+  for (const k of ["address", "companyName", "billingAddress", "invoiceEmails", "taxCode"])
+    assert.equal(detail[k], changes[k]);
+  assert.equal(Number((await admin(base)).customers[0].invoiceComplete), 1);
+  await admin(path, {
+    method: "PATCH",
+    body: await command(admin, change(first, "update", { companyName: "B", invoiceEmails: null })),
+  });
+  const after = await admin(path);
+  assert.equal(after.companyName, "B");
+  for(const k of ["phone","email","representative","address","billingAddress"])assert.equal(after[k],changes[k]);
+  assert.equal(after.invoiceEmails, null);
+  assert.equal(after.taxCode, "001234");
+  assert.equal(Number((await admin(base)).customers[0].invoiceComplete), 0);
+  assert.ok(
+    (await admin(path + "/history")).items[0].changes.some((r) => r.field === "companyName"),
+  );
 });
