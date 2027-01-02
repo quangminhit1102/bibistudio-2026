@@ -300,3 +300,13 @@ export async function saveItem(ctx: EngineContext, actor: AuthPrincipal, raw: un
         : ["sales_items.view"],
   });
 }
+
+export async function updateExcelItem(c: AuthorizedErpTransaction, raw: unknown) {
+  await requireErpPermission(c, "sales_items.update");
+  const input = validate(command, raw);
+  if (input.action !== "update" || !input.itemType?.trim())
+    throw new ApiError(400, "INVALID_INPUT", "Cần loại sản phẩm.");
+  if (input.priceChange)
+    for (const grant of [...views.prices, "pricing.update"]) await requireErpPermission(c, grant);
+  return writeItem(c, input);
+}
