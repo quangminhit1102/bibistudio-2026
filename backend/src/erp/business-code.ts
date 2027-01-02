@@ -7,6 +7,7 @@ export async function reserveMasterCodes(
   c: PoolConnection,
   prefix: "KH" | "SP",
   sourceCodes: readonly string[] = [""],
+  excluded: readonly string[] = [],
 ) {
   const count = sourceCodes.length;
   if (!count) return [];
@@ -32,7 +33,7 @@ export async function reserveMasterCodes(
   }
   // Existing aliases belong to other records. Current sheet keys can own
   // their matching number, but must never redirect another row's lookup.
-  const blocked = new Set<string>();
+  const blocked = new Set(excluded.map((code) => code.toUpperCase()));
   const owners = new Map<string, number>();
   sourceCodes.forEach((raw, index) => {
     const key = raw.toUpperCase();

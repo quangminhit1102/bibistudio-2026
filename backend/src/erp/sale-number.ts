@@ -2,7 +2,11 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 
 // 000000 is outside all calendar months. This row survives document deletion.
 // Caller holds an ERP transaction. The counter and inserts commit together.
-export async function reserveSaleCodes(c: PoolConnection, count: number) {
+export async function reserveSaleCodes(
+  c: PoolConnection,
+  count: number,
+  excluded: ReadonlySet<string> = new Set(),
+) {
   if (!Number.isSafeInteger(count) || count < 1) throw new RangeError("Invalid sale count");
   // Take an exclusive lock immediately. INSERT IGNORE can deadlock when competing readers upgrade to FOR UPDATE.
   await c.execute(
@@ -23,7 +27,7 @@ export async function reserveSaleCodes(c: PoolConnection, count: number) {
       [candidates],
     );
     const used = new Set(taken.map((r) => r.code.toUpperCase()));
-    codes.push(...candidates.filter((code) => !used.has(code)));
+    codes.push(...candidates.filter((code) => !used.has(code) && !excluded.has(code)));
   }
   const advance = () =>
     c.execute("UPDATE erp_sequences SET next_value=? WHERE document_type=0 AND period='000000'", [
@@ -38,9 +42,10 @@ export async function reserveSaleCodes(c: PoolConnection, count: number) {
 export async function orderSaleDrafts<T extends { group: string }>(
   c: PoolConnection,
   drafts: readonly T[],
+  excluded?: ReadonlySet<string>,
 ): Promise<readonly T[]> {
   if (drafts.length < 2 || !drafts.some((d) => /^PMH-[1-9][0-9]*$/.test(d.group))) return drafts;
-  const { codes } = await reserveSaleCodes(c, drafts.length);
+  const { codes } = await reserveSaleCodes(c, drafts.length, excluded);
   const available = new Set(codes);
   const owners = new Map<string, T>();
   const unmatched: T[] = [];
