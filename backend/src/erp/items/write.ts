@@ -1,4 +1,4 @@
-import { businessCode } from "../business-code";
+import { reserveMasterCodes } from "../business-code";
 import { applyPrices, views } from "../workspace";
 import { randomUUID } from "node:crypto";
 import type { RowDataPacket } from "mysql2/promise";
@@ -129,6 +129,7 @@ async function persist(
   id: BusinessId,
   input: Input,
   before: RowDataPacket | null,
+  assignedCode?: string,
 ) {
   if (input.action === "create" || input.action === "update") {
     const values = itemValues(input);
@@ -137,7 +138,12 @@ async function persist(
         parseNativePrice(input.defaultPrice);
         await c.execute(
           "INSERT INTO sales_items(code,name,name_search,barcode,unit,public_id,default_price,active) VALUES(?,?,?,?,?,?,?,1)",
-          [businessCode("SP", id), ...values, id, input.defaultPrice],
+          [
+            assignedCode ?? (await reserveMasterCodes(c, "SP"))[0],
+            ...values,
+            id,
+            input.defaultPrice,
+          ],
         );
       } else {
         await c.execute(
@@ -176,7 +182,11 @@ async function persist(
   );
 }
 
-async function writeItem(c: AuthorizedErpTransaction, input: Input): Promise<Result> {
+async function writeItem(
+  c: AuthorizedErpTransaction,
+  input: Input,
+  assignedCode?: string,
+): Promise<Result> {
   const { actorId } = await requireErpTransaction(c);
   const { key, action } = input;
   const fromRevision = action === "create" ? 0 : input.expectedRevision;
@@ -222,7 +232,7 @@ async function writeItem(c: AuthorizedErpTransaction, input: Input): Promise<Res
         "Sản phẩm đang đối soát với Excel. Chỉ có thể cập nhật giá ở Bảng giá.",
       );
   }
-  await persist(c, targetId, input, before);
+  await persist(c, targetId, input, before, assignedCode);
   const after = await snapshot(c, targetId);
   const reason = reasons[action];
   await c.execute(
@@ -269,10 +279,11 @@ export async function createItem(
   c: AuthorizedErpTransaction,
   fields: z.infer<typeof create>,
   key: string,
+  assignedCode: string,
 ) {
   await requireErpPermission(c, "sales_items.view");
   await requireErpPermission(c, "sales_items.create");
-  return writeItem(c, validate(command, { ...fields, action: "create", key }));
+  return writeItem(c, validate(command, { ...fields, action: "create", key }), assignedCode);
 }
 
 export async function saveItem(ctx: EngineContext, actor: AuthPrincipal, raw: unknown) {

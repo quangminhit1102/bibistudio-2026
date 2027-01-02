@@ -43,7 +43,7 @@ test("SKU HTTP: strict decimals, duplicate keys, revision, lifecycle and replay"
   await save(edit);
   await save({ ...edit, key: randomUUID() }, 409);
   const [item] = (await admin(path)).items;
-  assert.equal(item.code, "SP-" + id.slice(0, 8).toUpperCase());
+  assert.equal(item.code, "SP-1");
   assert.equal(item.name, "Bìa");
   assert.equal(item.defaultPrice, "0.1234");
   assert.equal(item.barcode, "00123");
@@ -165,7 +165,7 @@ test("Immutable SKU edits preserve a missing unit but cannot erase an existing o
   await admin(path, { body: { ...body, code: "NEW" }, status: 400 });
   await admin(path, { body });
   const [row] = (await admin(path)).items;
-  assert.equal(row.code, "SP-" + id.slice(0, 8).toUpperCase());
+  assert.equal(row.code, "SP-1");
   assert.equal(row.unit, null);
 });
 test("price from item modal is permissioned, atomic and replayable", async (t) => {

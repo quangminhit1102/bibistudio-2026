@@ -1,3 +1,4 @@
+import { codeSort } from "../code-sort";
 import { businessSettings } from "../settings";
 import { tablePage } from "../read/table";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -177,7 +178,7 @@ export async function list(
   const orderBy = history
     ? "v.revision"
     : {
-        code: "o.code",
+        code: codeSort("PMH", "o.code"),
         day: "v.occurred_at",
         vat: "v.vat_enabled",
         name: "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.name')),JSON_UNQUOTE(JSON_EXTRACT(v.customer_snapshot,'$.value')))",

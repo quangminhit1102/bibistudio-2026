@@ -4,8 +4,9 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 // Caller holds an ERP transaction. The counter and inserts commit together.
 export async function reserveSaleCodes(c: PoolConnection, count: number) {
   if (!Number.isSafeInteger(count) || count < 1) throw new RangeError("Invalid sale count");
+  // Take an exclusive lock immediately. INSERT IGNORE can deadlock when competing readers upgrade to FOR UPDATE.
   await c.execute(
-    "INSERT IGNORE INTO erp_sequences(document_type,period,next_value) VALUES(0,'000000',1)",
+    "INSERT INTO erp_sequences(document_type,period,next_value) VALUES(0,'000000',1) ON DUPLICATE KEY UPDATE next_value=next_value",
   );
   const [[row]] = await c.execute<RowDataPacket[]>(
     "SELECT CAST(next_value AS CHAR) n FROM erp_sequences WHERE document_type=0 AND period='000000' FOR UPDATE",

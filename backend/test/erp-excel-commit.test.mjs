@@ -92,6 +92,10 @@ test("one receipt across two tabs, stable replay, revoked preview and late failu
   assert.equal((await admin(later.url)).state, "ready");
   await f.pool.query("DROP TRIGGER excel_test_fail");
   assert.equal((await later.commit()).count, 2);
+  assert.deepEqual(
+    (await f.rows("SELECT code FROM customers ORDER BY code")).map((r) => r.code),
+    ["KH-1", "KH-2", "KH-3"],
+  );
 });
 test("cross-batch duplicate blocks the whole upload and preserves Excel coordinates", async (t) => {
   const { admin, preview, f } = await fixture(t);
@@ -274,4 +278,42 @@ test("batch writes keep per-cell history, rollback late failures and leave draft
     await f.scalar("SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'erp.pricing.%'"),
     "6",
   );
+});
+
+test("billing import validates before commit and replays without duplicating customers", async (t) => {
+  const { f, preview } = await fixture(t);
+  const row = [
+    "K1",
+    "Lan",
+    "Cá nhân",
+    "Có",
+    "",
+    "shop@example.com",
+    "Cửa hàng",
+    "",
+    "",
+    "Công ty Mây",
+    "Trụ sở",
+    "0012345678",
+  ];
+  const bad = await preview("customers", [
+    [...row, "valid@example.com; bad"],
+    ["K2", "Nam", "Cá nhân", "Không"],
+  ]);
+  assert.ok(bad.job.errorCount > 0);
+  assert.equal(Number(await f.scalar("SELECT COUNT(*) FROM customers")), 0);
+  const valid = await preview("customers", [
+    [...row, "a@example.com; b@example.com, A@example.com"],
+  ]);
+  assert.equal(valid.job.state, "ready");
+  const receipt = await valid.commit();
+  assert.deepEqual(await valid.commit(), receipt);
+  assert.equal(Number(await f.scalar("SELECT COUNT(*) FROM customers")), 1);
+  const [[record]] = await f.pool.query("SELECT extra FROM customers WHERE name='Lan'");
+  assert.deepEqual(typeof record.extra === "string" ? JSON.parse(record.extra) : record.extra, {
+    companyName: "Công ty Mây",
+    billingAddress: "Trụ sở",
+    taxCode: "0012345678",
+    invoiceEmails: "a@example.com, b@example.com",
+  });
 });

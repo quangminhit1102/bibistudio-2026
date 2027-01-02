@@ -1,3 +1,4 @@
+import { codeSort } from "../code-sort";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
 import { hasPermission } from "../../authorization/permissions";
@@ -99,7 +100,7 @@ export async function listCustomers(c: PoolConnection, raw: unknown) {
     values,
   );
   const [rows] = await c.execute<(RowDataPacket & Summary)[]>(
-    `SELECT ${columns},CASE WHEN COALESCE(TRIM(JSON_UNQUOTE(JSON_EXTRACT(extra,'$.companyName'))),'')<>'' AND COALESCE(TRIM(JSON_UNQUOTE(JSON_EXTRACT(extra,'$.billingAddress'))),'')<>'' AND COALESCE(TRIM(JSON_UNQUOTE(JSON_EXTRACT(extra,'$.invoiceEmails'))),'')<>'' AND COALESCE(TRIM(JSON_UNQUOTE(JSON_EXTRACT(extra,'$.taxCode'))),'')<>'' THEN 1 ELSE 0 END invoiceComplete FROM customers WHERE ${where.join(" AND ")} ORDER BY ${sort} ${direction},id LIMIT ${limit} OFFSET ${row}`,
+    `SELECT ${columns},CASE WHEN COALESCE(TRIM(JSON_UNQUOTE(JSON_EXTRACT(extra,'$.companyName'))),'')<>'' AND COALESCE(TRIM(JSON_UNQUOTE(JSON_EXTRACT(extra,'$.billingAddress'))),'')<>'' AND COALESCE(TRIM(JSON_UNQUOTE(JSON_EXTRACT(extra,'$.invoiceEmails'))),'')<>'' AND COALESCE(TRIM(JSON_UNQUOTE(JSON_EXTRACT(extra,'$.taxCode'))),'')<>'' THEN 1 ELSE 0 END invoiceComplete FROM customers WHERE ${where.join(" AND ")} ORDER BY ${sort === "code" ? codeSort("KH") : sort} ${direction},id LIMIT ${limit} OFFSET ${row}`,
     values,
   );
   return {

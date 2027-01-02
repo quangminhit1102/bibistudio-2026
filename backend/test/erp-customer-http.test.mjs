@@ -164,7 +164,7 @@ test("customer lifecycle from HTTP to immutable history", async (t) => {
   const { id, code } = first;
   assert.deepEqual(first, {
     id,
-    code: "KH-" + id.slice(0, 8).toUpperCase(),
+    code: "KH-1",
     revision: 1,
     state: "active",
   });
@@ -502,7 +502,8 @@ test("Separate store and invoice fields validate every email, update and keep hi
   const { admin } = await f.http();
   const changes = {
     ...create.changes,
-    email:"contact@example.org",representative:"Người đại diện cũ",
+    email: "contact@example.org",
+    representative: "Người đại diện cũ",
     address: "Cửa hàng",
     companyName: "Công ty A",
     billingAddress: "Trụ sở",
@@ -528,7 +529,8 @@ test("Separate store and invoice fields validate every email, update and keep hi
   });
   const after = await admin(path);
   assert.equal(after.companyName, "B");
-  for(const k of ["phone","email","representative","address","billingAddress"])assert.equal(after[k],changes[k]);
+  for (const k of ["phone", "email", "representative", "address", "billingAddress"])
+    assert.equal(after[k], changes[k]);
   assert.equal(after.invoiceEmails, null);
   assert.equal(after.taxCode, "001234");
   assert.equal(Number((await admin(base)).customers[0].invoiceComplete), 0);

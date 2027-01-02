@@ -1,3 +1,4 @@
+import { reserveMasterCodes } from "../business-code";
 import { ApiError } from "../../http/errors";
 import { groupId } from "./identity";
 import { randomUUID } from "node:crypto";
@@ -252,12 +253,22 @@ export async function writeSheet(
     return;
   }
   const ids: string[] = [];
-  for (const { values } of sheet.rows) {
+  const assigned = await reserveMasterCodes(
+    c,
+    sheet.kind === "customers" ? "KH" : "SP",
+    sheet.rows.map((r) => r.values[0]),
+  );
+  for (const [i, { values }] of sheet.rows.entries()) {
     const [code, name, unit, defaultPrice, barcode, itemType] = values;
     const created =
       sheet.kind === "customers"
-        ? await createImportedCustomer(c, code, customerIntent(values), randomUUID())
-        : await createItem(c, { code, name, unit, defaultPrice, barcode, itemType }, randomUUID());
+        ? await createImportedCustomer(c, code, customerIntent(values), randomUUID(), assigned[i])
+        : await createItem(
+            c,
+            { code, name, unit, defaultPrice, barcode, itemType },
+            randomUUID(),
+            assigned[i],
+          );
     ids.push(created.id);
   }
   return ids;

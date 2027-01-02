@@ -281,8 +281,8 @@ test("delete native imports, release soft-deleted codes by confirmation and reim
     "SELECT public_id,code FROM sales_items WHERE barcode='0012'",
   );
   const [[client]] = await f.pool.query("SELECT id,code FROM customers WHERE name='Lan'");
-  assert.equal(item.code, "SP-" + item.public_id.slice(0, 8).toUpperCase());
-  assert.equal(client.code, "KH-" + client.id.slice(0, 8).toUpperCase());
+  assert.equal(item.code, "SP-1");
+  assert.equal(client.code, "KH-1");
   assert.deepEqual(
     (await preview("sales", ["P2", sale[1], client.code, "Có", item.code, ...sale.slice(5)]))
       .errors,
@@ -301,6 +301,14 @@ test("delete native imports, release soft-deleted codes by confirmation and reim
   await remove([{ kind: "customers", ...k }]);
   for (const [kind, row] of data)
     assert.equal((await (await batch(kind, row)).commit()).replayed, false);
+  const [clients] = await f.pool.query(
+    "SELECT code,code_provenance FROM customers WHERE name='Lan' ORDER BY deleted_at IS NOT NULL",
+  );
+  assert.equal(clients.length, 2);
+  assert.equal(clients[0].code, "KH-2");
+  assert.equal(clients[1].code_provenance, "erp_history");
+  assert.match(clients[1].code, /^history:/);
+  assert.equal(await f.scalar("SELECT code FROM sales_items WHERE barcode='0012'"), "SP-2");
   for (const job of jobs) assert.ok((await job.commit()).replayed);
   assert.notEqual((await admin("/api/erp/sales-orders?q=P1")).rows[0].id, order.id);
   assert.equal((await admin("/api/erp/sales-orders?q=P1")).rows[0].code, "PMH-2");
@@ -437,4 +445,30 @@ test("Excel limits count data rows independently of the header", async () => {
 test("item import requires category in F and preserves the barcode", async () => {
   const { errors } = await parseSheet("items", file("items", sku.slice(0, 5)));
   assert.ok(errors.some((e) => e.column === "Loại sản phẩm"));
+});
+
+test("customer import persists invoice details separately from contact data", async (t) => {
+  const { f, batch } = await setup(t);
+  const job = await batch("customers", [
+    ...customer,
+    "store@example.com",
+    "Điểm bán",
+    "",
+    "",
+    "Công ty Mây",
+    "Trụ sở",
+    "0012345678",
+    "a@example.com; B@example.com, A@example.com",
+  ]);
+  assert.equal(Number(await f.scalar("SELECT COUNT(*) FROM customers")), 0);
+  await job.commit();
+  const [[row]] = await f.pool.query("SELECT email,address,extra FROM customers WHERE name='Lan'");
+  assert.equal(row.email, "store@example.com");
+  assert.equal(row.address, "Điểm bán");
+  assert.deepEqual(typeof row.extra === "string" ? JSON.parse(row.extra) : row.extra, {
+    companyName: "Công ty Mây",
+    billingAddress: "Trụ sở",
+    taxCode: "0012345678",
+    invoiceEmails: "a@example.com, B@example.com",
+  });
 });

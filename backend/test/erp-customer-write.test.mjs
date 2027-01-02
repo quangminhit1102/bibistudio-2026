@@ -75,7 +75,7 @@ test("two concurrent creates and a late replay commit once", async (t) => {
   assert.deepEqual(first, second);
   assert.deepEqual(first, {
     id: first.id,
-    code: "KH-" + first.id.slice(0, 8).toUpperCase(),
+    code: "KH-1",
     revision: 1,
     state: "active",
   });

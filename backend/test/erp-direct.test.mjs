@@ -86,6 +86,8 @@ test("direct delete without backup enforces guards and preserves stock on retry"
     ledger,
   );
   await checkRebuild(f);
+  await f.run({ ...f.request, key: randomUUID(), documentId: randomUUID() });
+  assert.equal(await f.scalar("SELECT code FROM sales_orders"), "PMH-2");
 });
 async function checkRebuild(f) {
   assert.equal(await f.scalar("SELECT COUNT(*) FROM erp_backup_receipts"), "0");

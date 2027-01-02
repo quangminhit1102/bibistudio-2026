@@ -1,3 +1,4 @@
+import { codeSort } from "../code-sort";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { z } from "zod/v4";
 import { validate } from "../../http/validation";
@@ -8,7 +9,7 @@ import { normalizeSearchName } from "../pricing";
 const state =
   "CASE WHEN deleted_at IS NOT NULL THEN 'deleted' WHEN active=1 AND archived_at IS NULL THEN 'active' ELSE 'inactive' END";
 const columns = {
-  code: "code",
+  code: codeSort("SP"),
   name: "name_search",
   unit: "unit",
   barcode: "barcode",
