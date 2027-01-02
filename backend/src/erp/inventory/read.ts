@@ -1,3 +1,4 @@
+import { codeSort } from "../code-sort";
 import { inStockHistory } from "./history";
 import { inventoryScope } from "./scope";
 import { tableOptions, tablePage } from "../read/table";
@@ -60,7 +61,7 @@ export async function inventory(c: PoolConnection, raw: unknown) {
  WHERE ${inventoryScope} AND ${active || state === "active" ? "s.active=1 AND s.archived_at IS NULL AND " : state === "inactive" ? "(s.active=0 OR s.archived_at IS NOT NULL) AND " : ""}
  (LOWER(CONCAT_WS(' ',s.name,s.code,s.barcode)) LIKE LOWER(?) ESCAPE '=' OR s.name_search LIKE ? ESCAPE '='
  OR EXISTS(SELECT 1 FROM erp_report_keys k WHERE k.sales_item_id=s.id AND (k.approval_ref IS NOT NULL OR k.raw_identity<>CONCAT('native:',s.public_id)) AND LOWER(k.raw_identity) LIKE LOWER(?) ESCAPE '='))
- ORDER BY ${sort ? { name: "s.name_search", code: "s.code", unit: "s.unit", onHand: "COALESCE(b.on_hand,0)" }[sort] : "s.barcode=? DESC,s.name_search"} ${direction ?? "asc"},s.id LIMIT ? OFFSET ?`,
+ ORDER BY ${sort ? { name: "s.name_search", code: codeSort("SP", "s.code"), unit: "s.unit", onHand: "COALESCE(b.on_hand,0)" }[sort] : "s.barcode=? DESC,s.name_search"} ${direction ?? "asc"},s.id LIMIT ? OFFSET ?`,
     [
       scope.generation,
       like(q),
