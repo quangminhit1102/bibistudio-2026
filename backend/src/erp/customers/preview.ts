@@ -36,6 +36,41 @@ function normalized(row: Partial<Match>) {
   };
 }
 
+// Build once after inserts, under the ERP write lock. Never reuse across requests.
+export async function batchCustomerMatches(c: PoolConnection) {
+  const [rows] = await c.query<(RowDataPacket & Duplicate & Match)[]>(
+    `SELECT ${identity} FROM customers WHERE ${erpCustomerScope("customers", false)} AND active=1`,
+  );
+  const buckets = new Map<string, Map<BusinessId, Duplicate>>();
+  const keys = (r: Partial<Match>) =>
+    Object.entries(normalized(r))
+      .filter(([, v]) => v)
+      .map(([k, v]) => k + ":" + v);
+  function add(r: Duplicate & Match) {
+    for (const k of keys(r)) {
+      let b = buckets.get(k);
+      if (!b) {
+        b = new Map();
+        buckets.set(k, b);
+      }
+      b.set(r.id, r);
+    }
+  }
+  for (const r of rows) add(r);
+  return (row: Profile, target: Match) => {
+    for (const k of keys(target)) {
+      const b = buckets.get(k);
+      if (b) for (const [id, r] of b) if (id !== row.id) return [r];
+    }
+    // A failed write aborts the entire batch and discards this index.
+    if (row.state === "active") {
+      for (const k of keys(row)) buckets.get(k)?.delete(row.id);
+      add({ ...row, ...target });
+    }
+    return [];
+  };
+}
+
 async function duplicates(
   c: PoolConnection,
   scope: string,
@@ -85,6 +120,7 @@ export async function evaluateCustomer(
   c: PoolConnection,
   actor: AuthPrincipal,
   intent: Intent,
+  batch?: Awaited<ReturnType<typeof batchCustomerMatches>>,
 ): Promise<Omit<Preview, "token" | "expiresAt">> {
   const { principal } = actor;
   assertPermission(principal, "customers.view");
@@ -109,7 +145,10 @@ export async function evaluateCustomer(
     }
     if (!changes.length)
       blockers.push({ code: "CUSTOMER_UNCHANGED", message: "Nhập thông tin cần thay đổi." });
-    matches = await duplicates(c, scope, { ...row, ...intent.changes }, row?.id);
+    matches =
+      batch && row
+        ? batch(row, { ...row, ...intent.changes })
+        : await duplicates(c, scope, { ...row, ...intent.changes }, row?.id);
   } else if (row && lifecycle) {
     changes.push({ field: "state", before: row.state, after: lifecycle.state });
   }
