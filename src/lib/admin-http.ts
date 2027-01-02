@@ -335,6 +335,7 @@ export function createAdminHttp(options: Options = {}) {
       }),
     excelLimits: (signal: AbortSignal) =>
       authorizedRequest<{
+        rowSelection?: boolean;
         limits: Partial<Record<string, number>>;
         partSize: number;
         maxBytes: number;
