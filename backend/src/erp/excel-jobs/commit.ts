@@ -1,3 +1,9 @@
+import { batchCustomerMatches } from "../customers/preview";
+import { randomUUID } from "node:crypto";
+import { review, selectedRows } from "./review";
+import { updateExcelCustomer } from "../customers/write";
+import { updateExcelItem } from "../items/write";
+import { writeMasters } from "./bulk-masters";
 import type { RowDataPacket } from "mysql2/promise";
 import type { AuthPrincipal } from "../../auth/service";
 import { ApiError } from "../../http/errors";
@@ -19,6 +25,7 @@ import { allow, rights } from "./policy";
 export type CommitJob = {
   job: Job;
   key: string;
+  selection?: string;
   previewVersion: string;
   company: string;
   secret: string;
@@ -36,15 +43,23 @@ export async function commitJob(ctx: EngineContext, actor: AuthPrincipal, comman
       const job = await getJob(c, command.job.id, actorId, true);
       if (job.state === "committed" && job.receipt) {
         for (const p of rights(job)) await requireErpPermission(c, p);
+        const saved = job.receipt as { selection?: string; reviewToken?: string };
+        if (
+          saved.selection !== command.selection ||
+          (saved.selection && saved.reviewToken !== command.previewVersion)
+        )
+          throw stale();
         return job.receipt;
       }
       allow(job.kind, job.total);
       if (
         !principal ||
-        job.state !== "ready" ||
-        job.errorCount ||
-        !job.total ||
-        job.previewVersion !== command.previewVersion
+        (command.selection
+          ? !["ready", "invalid"].includes(job.state)
+          : job.state !== "ready" ||
+            job.errorCount ||
+            !job.total ||
+            job.previewVersion !== command.previewVersion)
       )
         throw stale();
       const [[control]] = await c.query<RowDataPacket[]>(
@@ -56,10 +71,66 @@ export async function commitJob(ctx: EngineContext, actor: AuthPrincipal, comman
         String(job.revision) !== control.revision
       )
         throw stale();
-      const grid = await loadGrid(c, job);
+      let grid = await loadGrid(c, job);
+      let selectedResult: { count: number } | undefined;
+      let stats = {};
+      let skipped: Set<string> | undefined;
+      if (command.selection) {
+        const plan = await review(c, job, grid, principal);
+        if (plan.token !== command.previewVersion) throw stale();
+        const selected = selectedRows(plan.rows, command.selection, job.kind === "sales");
+        const chosen = new Set(selected.map((e) => e.row));
+        const excluded = grid.rows.filter((r) => !chosen.has(r.row)).map((r) => r.values[0]);
+        if (job.kind === "sales") skipped = new Set(excluded.map((x) => x.toUpperCase()));
+        grid = { ...grid, rows: grid.rows.filter((r) => chosen.has(r.row)), errors: [] };
+        const edits = selected.filter((e) => e.action === "update");
+        stats = {
+          selection: command.selection,
+          reviewToken: plan.token,
+          selected: selected.length,
+          updated: edits.length,
+        };
+        if (job.kind === "customers" || job.kind === "items") {
+          const adds = grid.rows.filter((r) => !plan.updates.has(r.row));
+          if (adds.length) {
+            const checked = await checkJob(c, job.kind, { ...grid, rows: adds }, principal, {
+              actor: actorId,
+              secret: command.secret,
+              company: command.company,
+            });
+            if (checked.errors.length) throw stale();
+            await writeMasters(c, job.kind, adds, excluded);
+          }
+          const matches =
+            job.kind === "customers" && edits.length > 1
+              ? await batchCustomerMatches(c)
+              : undefined;
+          for (const e of edits) {
+            const data = plan.updates.get(e.row);
+            if (!data) throw stale();
+            if (job.kind === "customers")
+              await updateExcelCustomer(
+                c,
+                { ...actor, principal },
+                { action: "update", ...data, reason: "Nhập Excel dòng " + e.row },
+                matches,
+              );
+            else
+              await updateExcelItem(c, {
+                action: "update",
+                key: randomUUID(),
+                id: data.id,
+                expectedRevision: data.expectedRevision,
+                ...data.changes,
+              });
+          }
+          selectedResult = { count: selected.length };
+        }
+      }
       const settings = { actor: actorId, secret: command.secret, company: command.company };
       let result: { count: number; ids?: string[] };
-      if (job.kind === "stock") {
+      if (selectedResult) result = selectedResult;
+      else if (job.kind === "stock") {
         const target = validateStockTarget(job.target);
         const checked = await checkStock(c, grid, target);
         if (checked.errors.length) throw stale();
@@ -67,9 +138,13 @@ export async function commitJob(ctx: EngineContext, actor: AuthPrincipal, comman
         result = { count: checked.changed, ids };
       } else {
         const checked = await checkJob(c, job.kind, grid, principal, settings);
-        if (checked.errors.length || checked.changed !== job.summary?.changed || !checked.changed)
+        if (
+          checked.errors.length ||
+          (!command.selection && checked.changed !== job.summary?.changed) ||
+          !checked.changed
+        )
           throw stale();
-        result = await applyJob(c, job.kind, grid, checked, settings, job.id);
+        result = await applyJob(c, job.kind, grid, checked, settings, job.id, skipped);
       }
       // Keep the operation small. The job receipt carries every created document id.
       const operation = {
@@ -91,6 +166,7 @@ export async function commitJob(ctx: EngineContext, actor: AuthPrincipal, comman
         jobId: job.id,
         operationId,
         total: job.total,
+        ...stats,
         ...result,
       };
       await c.execute("INSERT INTO excel_receipts(job_id,commit_key,payload) VALUES (?,?,?)", [

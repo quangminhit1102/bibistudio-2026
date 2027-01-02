@@ -11,6 +11,9 @@ export type StockTarget = {
 export type Receipt = {
   jobId: string;
   operationId: string;
+  selected?: number;
+  updated?: number;
+  selection?: string;
   count: number;
   total: number;
   ids?: string[];
@@ -48,7 +51,9 @@ export function receiptOf(job: Job) {
     Number.isSafeInteger(r.count) &&
     r.count > 0 &&
     r.total === job.total &&
-    (!job.summary || job.summary.changed === r.count)
+    (r.selection
+      ? !!r.selected && r.selected <= job.total
+      : !job.summary || job.summary.changed === r.count)
   )
     return r;
 }

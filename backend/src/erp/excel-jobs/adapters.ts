@@ -16,6 +16,7 @@ export async function applyJob(
   checked: Checked,
   settings: Settings,
   key: string,
+  excluded?: ReadonlySet<string>,
 ): Promise<{ count: number; ids?: string[] }> {
   const { changed: count, changes, drafts, errors } = checked;
   if (errors.length || !count) throw new ApiError(409, "INVALID_SHEET", "Hãy kiểm tra lại tệp.");
@@ -36,7 +37,7 @@ export async function applyJob(
     }
     return { count };
   }
-  if (kind === "sales") await writeDrafts(c, drafts, grid.hash, settings);
+  if (kind === "sales") await writeDrafts(c, drafts, grid.hash, settings, excluded);
   else await writeMasters(c, kind, grid.rows);
   return kind === "sales" ? { count, ids: drafts.map((d) => d.id) } : { count };
 }

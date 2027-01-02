@@ -19,7 +19,7 @@ import {
   writeErpAudit,
 } from "../transaction";
 import { parseIntent, type Intent, type State } from "./contracts";
-import { previewCustomer, verifyPreview } from "./preview";
+import { evaluateCustomer, previewCustomer, verifyPreview } from "./preview";
 import { erpCustomerScope } from "./scope";
 
 type Result = { id: BusinessId; code: string; revision: number; state: State };
@@ -279,4 +279,39 @@ async function recordCustomer(
   );
   await writeErpAudit(c, { ...op, operationId });
   return result;
+}
+
+export async function updateExcelCustomer(
+  c: AuthorizedErpTransaction,
+  actor: AuthPrincipal,
+  raw: unknown,
+  batch: Parameters<typeof evaluateCustomer>[3],
+) {
+  await requireErpPermission(c, "customers.update");
+  const intent = parseIntent(raw);
+  if (intent.action !== "update") throw new ApiError(400, "INVALID_INPUT", "Cần lệnh cập nhật.");
+  const before = await snapshot(c, intent.id, false);
+  const current = await evaluateCustomer(c, actor, intent, batch);
+  const problem = current.blockers[0];
+  if (problem) throw new ApiError(409, problem.code, problem.message);
+  if (current.duplicates.length)
+    throw new ApiError(
+      409,
+      "CUSTOMER_DUPLICATE",
+      "Khách hàng trùng thông tin. Hãy kiểm tra riêng hồ sơ " + before.code + ".",
+    );
+  return recordCustomer(
+    c,
+    {
+      actorId: (await requireErpTransaction(c)).actorId,
+      key: randomUUID(),
+      action: "customers.update",
+      targetId: intent.id,
+      payloadHash: digest(intent),
+      fromRevision: intent.expectedRevision,
+      toRevision: intent.expectedRevision + 1,
+    },
+    intent,
+    before,
+  );
 }

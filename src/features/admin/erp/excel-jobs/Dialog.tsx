@@ -1,3 +1,4 @@
+import { Review } from "./Review";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { FileSpreadsheet } from "lucide-react";
 import { Button, Modal } from "../../shared/ui/primitives";
@@ -67,7 +68,11 @@ function Session({
   const c = useExcelJob(http, kind, config, target);
   const { job, busy, uncertain } = c;
   const receipt = job && receiptOf(job);
-  const saving = busy === "Đang lưu toàn bộ" || busy === "Đang kiểm tra kết quả" || uncertain;
+  const saving =
+    busy === "Đang lưu lựa chọn" ||
+    busy === "Đang lưu toàn bộ" ||
+    busy === "Đang kiểm tra kết quả" ||
+    uncertain;
   const summary = job?.summary;
   const noop = kind === "prices" && job?.state === "ready" && summary?.changed === 0;
   const snapshot = job?.target;
@@ -86,7 +91,11 @@ function Session({
       }}
       returnFocus={trigger}
       title={"Import Excel · " + titles[kind]}
-      description="Chỉ ghi sau khi xác nhận. Một dòng lỗi sẽ chặn cả tệp. Đóng cửa sổ sẽ tạm dừng tải và kiểm tra."
+      description={
+        config.rowSelection
+          ? "Chỉ ghi các dòng đã chọn sau khi xác nhận. Ô trống ở trường tùy chọn giữ nguyên dữ liệu cũ."
+          : "Chỉ ghi sau khi xác nhận. Một dòng lỗi sẽ chặn cả tệp."
+      }
       className="erp-sheet-modal erp-price-sheet"
     >
       <div className="a-dialog-body erp-panel excel-job">
@@ -120,6 +129,13 @@ function Session({
             <p>
               {c.saved ? "Đã nhập" : "Tệp đã nhập"} {receipt.count} {titles[kind]} · Biên nhận{" "}
               {receipt.operationId}
+              {receipt.selected != null && (
+                <>
+                  <br />
+                  Đã chọn {receipt.selected}/{receipt.total} dòng Excel · Cập nhật {receipt.updated}{" "}
+                  · Bỏ qua {receipt.total - receipt.selected}
+                </>
+              )}
             </p>
           )}
         </div>
@@ -178,23 +194,40 @@ function Session({
               <>
                 <div className="excel-summary">
                   <strong>
-                    {job.total} dòng Excel · {job.errorRows} dòng lỗi · {job.errorCount} lỗi
+                    {job.total} dòng Excel{" "}
+                    {!config.rowSelection && (
+                      <>
+                        · {job.errorRows} dòng lỗi · {job.errorCount} lỗi
+                      </>
+                    )}
                   </strong>
-                  {job.errorCount > 0 && (
-                    <Button
-                      disabled={!!busy}
-                      onClick={() =>
-                        c.run("Đang tải lỗi", async (signal) =>
-                          download(await http.downloadExcelErrors(job.id, signal), "loi-" + kind),
-                        )
-                      }
-                    >
-                      Tải danh sách lỗi
-                    </Button>
-                  )}
+                  {job.errorCount > 0 &&
+                    !(config.rowSelection && ["customers", "items"].includes(kind)) && (
+                      <Button
+                        disabled={!!busy}
+                        onClick={() =>
+                          c.run("Đang tải lỗi", async (signal) =>
+                            download(await http.downloadExcelErrors(job.id, signal), "loi-" + kind),
+                          )
+                        }
+                      >
+                        Tải danh sách lỗi
+                      </Button>
+                    )}
                 </div>
-                <Rows key={job.id + job.previewVersion} http={http} job={job} />
-                {job.state === "ready" && !job.errorCount && (
+                {config.rowSelection ? (
+                  <Review
+                    key={job.id + job.previewVersion}
+                    http={http}
+                    job={job}
+                    busy={!!busy}
+                    commit={c.commit}
+                    refresh={c.revalidate}
+                  />
+                ) : (
+                  <Rows key={job.id + job.previewVersion} http={http} job={job} />
+                )}
+                {!config.rowSelection && job.state === "ready" && !job.errorCount && (
                   <>
                     {kind === "prices" ? (
                       <p>
@@ -282,7 +315,8 @@ function Session({
               {!busy && ["validating", "uploaded", "stale"].includes(job.state) && (
                 <Button onClick={() => c.resume(job.id)}>Kiểm tra lại</Button>
               )}
-              {summary &&
+              {!config.rowSelection &&
+                summary &&
                 job.state === "ready" &&
                 !job.errorCount &&
                 !!summary.changed &&
@@ -291,7 +325,7 @@ function Session({
                     variant="primary"
                     aria-label={`Xác nhận nhập ${summary.changed} ${titles[kind]}`}
                     disabled={!!busy}
-                    onClick={c.commit}
+                    onClick={() => c.commit()}
                   >
                     Xác nhận nhập
                     <span className="excel-detail">

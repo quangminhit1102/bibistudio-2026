@@ -53,7 +53,7 @@ async function fixture(t) {
       commit: (status = 200) => admin(url + "/commit", { status, body: confirm }),
     };
   }
-  return { admin, preview, f };
+  return { admin, user, preview, f };
 }
 test("one receipt across two tabs, stable replay, revoked preview and late failure rollback", async (t) => {
   const { admin, preview, f } = await fixture(t);
@@ -364,4 +364,169 @@ test("PMH groups own matching numbers across chunks and both import paths", asyn
     ),
     106,
   );
+});
+
+test("review selected rows, update by code, preserve blanks and replay", async (t) => {
+  const { admin, preview, f } = await fixture(t);
+  const rows = [
+    ["A", "Alpha", "Nhà sách", "Có", "0912345678"],
+    ["B", "Beta", "Nhà sách", "Không"],
+  ];
+  const one = await preview("customers", rows);
+  const review = await admin(one.url + "/review");
+  assert.deepEqual(
+    review.rows.map((r) => r.action),
+    ["create", "create"],
+  );
+  const body = { key: randomUUID(), previewVersion: review.token, selection: "1" };
+  const receipt = await admin(one.url + "/commit", { body });
+  assert.equal(receipt.count, 1);
+  assert.deepEqual(await admin(one.url + "/commit", { body }), receipt);
+  await admin(one.url + "/commit", { body: { ...body, selection: "2" }, status: 409 });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers"), "1");
+  const two = await preview("customers", [["KH-1", "Alpha II", "Nhà sách", "Có"], rows[1]]);
+  const rev = await admin(two.url + "/review");
+  assert.deepEqual(
+    rev.rows.map((r) => r.action),
+    ["update", "create"],
+  );
+  assert.deepEqual(
+    rev.rows[0].diff.map((d) => [d.before, d.after]),
+    [["Alpha", "Alpha II"]],
+  );
+  await admin(two.url + "/commit", {
+    body: { key: randomUUID(), previewVersion: rev.token, selection: "3" },
+  });
+  assert.equal(await f.scalar("SELECT phone FROM customers WHERE name='Alpha II'"), "0912345678");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers"), "2");
+});
+
+test("select items, price overrides, complete draft groups and receipt lines", async (t) => {
+  const { admin, preview, f } = await fixture(t);
+  const plan = async (kind, rows, target) => {
+    const { url } = await preview(kind, rows, target);
+    const { token, rows: review } = await admin(url + "/review");
+    return {
+      review,
+      save: (selection, status = 200) =>
+        admin(url + "/commit", {
+          status,
+          body: { key: randomUUID(), selection, previewVersion: token },
+        }),
+    };
+  };
+  await (await preview("customers", [["K1", "Lan", "Cá nhân", "Có"]])).commit();
+  const item = (key, price, barcode) => [key, "Sổ " + key, "Cuốn", price, barcode, "Sổ tay"];
+  const create = await plan("items", [
+    item("SP-1", "100", "001"),
+    item("SP-2", "200", "002"),
+    item("SP-3", "300", "003"),
+  ]);
+  await create.save("6");
+  assert.equal(await f.scalar("SELECT code FROM sales_items WHERE barcode='002'"), "SP-2");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items WHERE code='SP-1'"), "0");
+  const edit = await plan("items", [
+    item("SP-2", "250", "002"),
+    item("SP-3", "300", "003"),
+    item("B", "400", "0034"),
+    item("C", "500", "002"),
+  ]);
+  assert.deepEqual(
+    edit.review.map((e) => e.action),
+    ["error", "same", "create", "error"],
+  );
+  const missing = await plan("items", [item("SP-2", "250", "")]);
+  assert.equal(missing.review[0].action, "error");
+  const valid = await plan("items", [
+    item("SP-2", "250", "002"),
+    item("SP-3", "300", "003"),
+    item("B", "400", "0034"),
+  ]);
+  assert.deepEqual(
+    valid.review.map((e) => e.action),
+    ["update", "same", "create"],
+  );
+  await valid.save("1");
+  assert.equal(await f.scalar("SELECT barcode FROM sales_items WHERE code='SP-2'"), "002");
+  assert.equal(
+    Number(await f.scalar("SELECT default_price FROM sales_items WHERE code='SP-2'")),
+    250,
+  );
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_items"), "2");
+  const price = await plan("prices", [
+    ["SP-2", "K1", "150"],
+    ["SP-3", "K1", "X"],
+  ]);
+  await price.save("1");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customer_prices"), "1");
+  const line = (group, id) => [group, "2026-12-31", "K1", "Có", id, "1", "150", ""];
+  const orders = await plan("sales", [line("A", "SP-2"), line("A", "SP-3"), line("B", "SP-2")]);
+  await orders.save("1", 409);
+  const ok = await plan("sales", [
+    line("PMH-2", "SP-2"),
+    line("PMH-2", "SP-3"),
+    line("PMH-1", "SP-2"),
+  ]);
+  assert.equal((await ok.save("3")).count, 1);
+  assert.equal(await f.scalar("SELECT code FROM sales_orders"), "PMH-2");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM sales_line_versions"), "2");
+  const stock = await plan(
+    "stock",
+    [
+      ["SP-2", "11"],
+      ["SP-3", "33"],
+    ],
+    {
+      action: "create",
+      day: "2026-12-31",
+      formId: randomUUID(),
+      notes: "",
+      reason: "Nhập kho",
+      lines: [],
+    },
+  );
+  await stock.save("2");
+  assert.equal(Number(await f.scalar("SELECT SUM(on_hand) FROM erp_stock_balances")), 33);
+});
+
+test("selection cannot use another actor's preview or write across revisions", async (t) => {
+  const { admin, user, preview, f } = await fixture(t);
+  const first = await preview("customers", [["X1", "An", "Cá nhân", "Có"]]);
+  await user(first.url + "/review", { status: 404 });
+  const { token } = await admin(first.url + "/review");
+  await (await preview("customers", [["X2", "Bình", "Cá nhân", "Không"]])).commit();
+  await admin(first.url + "/review", { status: 409 });
+  await admin(first.url + "/commit", {
+    status: 409,
+    body: { key: randomUUID(), selection: "1", previewVersion: token },
+  });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers"), "1");
+});
+
+test("batch detects duplicate introduced by earlier edit, rolls back inserts and edits", async (t) => {
+  const { admin, preview, f } = await fixture(t);
+  const row = (k, n) => [k, n, "Nhà sách", "Có"];
+  await (await preview("customers", [row("A", "An"), row("B", "Bình")])).commit();
+  const { url } = await preview("customers", [row("A", "Mây"), row("B", "Mây"), row("C", "Cúc")]);
+  const { token } = await admin(url + "/review");
+  await admin(url + "/commit", {
+    body: { key: randomUUID(), previewVersion: token, selection: "7" },
+    status: 409,
+  });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers"), "2");
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers WHERE name IN ('An','Bình')"), "2");
+});
+test("reject corrupt, empty, padded and ineligible masks without writing", async (t) => {
+  const { admin, preview, f } = await fixture(t);
+  const { url } = await preview("customers", [
+    ["A", "Mây", "Nhà sách", "Có"],
+    ["B", "", "Nhà sách", "Có"],
+  ]);
+  const { token } = await admin(url + "/review");
+  for (const selection of ["0", "3", "5", "11"])
+    await admin(url + "/commit", {
+      body: { key: randomUUID(), previewVersion: token, selection },
+      status: 409,
+    });
+  assert.equal(await f.scalar("SELECT COUNT(*) FROM customers"), "0");
 });

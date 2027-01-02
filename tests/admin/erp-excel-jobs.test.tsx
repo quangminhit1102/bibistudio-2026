@@ -1,3 +1,4 @@
+import { Review } from "@/features/admin/erp/excel-jobs/Review";
 import { webcrypto, createHash } from "node:crypto";
 import { test, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
@@ -26,7 +27,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 type Options = { rawBody?: Blob; retryOnUnauthorized?: boolean };
-function open(job: object, respond: (path: string, options: Options) => unknown, target?: object) {
+function open(
+  job: object,
+  respond: (path: string, options: Options) => unknown,
+  target?: object,
+  rowSelection = false,
+) {
   vi.stubGlobal("crypto", webcrypto);
   const http = {
     request: async (url: string, options: Options) =>
@@ -36,7 +42,12 @@ function open(job: object, respond: (path: string, options: Options) => unknown,
   render(
     <ExcelDialog
       http={http as never}
-      config={{ partSize: 1, maxBytes: 100, limits: { sales: 500, stock: 500, prices: 500 } }}
+      config={{
+        rowSelection,
+        partSize: 1,
+        maxBytes: 100,
+        limits: { sales: 500, stock: 500, prices: 500 },
+      }}
       kind={{ ...ready, ...job }.kind as never}
       target={target as never}
       template={async () => new Blob()}
@@ -312,4 +323,101 @@ test("lost stock response locks dismissal until lookup and clears the matching d
   fireEvent.click(screen.getByText(/Tra cứu kết quả/));
   fireEvent.click(await screen.findByText("Hoàn tất"));
   expect(saved).toHaveBeenCalledWith(false);
+});
+
+test("review selects only new rows, scoped updates span pages and preserve unrelated selections", async () => {
+  const j = { ...ready, kind: "items", total: 53, checked: 53 };
+  const rows = Array.from({ length: 53 }, (_, i) => ({
+    row: i + 2,
+    action: i === 0 ? "create" : i === 52 ? "error" : "update",
+    values: ["SP-" + i, "Vở"],
+    diff: [],
+  }));
+  open(j, (path) => (path === "/one/review" ? { rows, token: "test" } : j), undefined, true);
+  fireEvent.click(await screen.findByText(/Tiếp tục/));
+  expect(((await screen.findByLabelText("Dòng 2")) as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByLabelText("Dòng 3") as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(screen.getByText(/Cập nhật · 51/));
+  fireEvent.click(screen.getByLabelText(/Chọn tất cả 51/));
+  fireEvent.click(screen.getByText("Sau"));
+  expect((screen.getByLabelText("Dòng 53") as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByText(/Đã chọn 52\/53/)).toBeTruthy();
+  fireEvent.click(screen.getByText(/Lỗi · 1/));
+  expect((screen.getByLabelText("Dòng 54") as HTMLInputElement).disabled).toBe(true);
+});
+
+test("accentless filter warns about hidden picks and never drops them implicitly", async () => {
+  const j = { ...ready, kind: "customers", total: 2, checked: 2 };
+  const rows = ["Đặng Yến", "Hà"].map((name, i) => ({
+    row: i + 2,
+    values: ["KH-" + i, name],
+    action: "create",
+    diff: [],
+  }));
+  open(j, (path) => (path === "/one/review" ? { rows, token: "test" } : j), undefined, true);
+  fireEvent.click(await screen.findByText(/Tiếp tục/));
+  const input = await screen.findByLabelText("Tìm trong tệp");
+  fireEvent.change(input, { target: { value: "DANG YEN" } });
+  expect(screen.getByText("1 dòng đã chọn")).toBeTruthy();
+  expect(screen.getByLabelText("Dòng 2")).toBeTruthy();
+  expect(screen.queryByLabelText("Dòng 3")).toBeNull();
+  fireEvent.click(screen.getByLabelText(/Chọn tất cả 1/));
+  fireEvent.click(screen.getByText("Xóa bộ lọc"));
+  expect((screen.getByLabelText("Dòng 3") as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByText("Bỏ chọn tất cả"));
+  expect((screen.getByText("Xác nhận nhập 0 dòng") as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("50k review renders one page, toggles across 1000 pages and sends exact first and last bits", async () => {
+  const rows = Array.from({ length: 50000 }, (_, i) => ({
+    row: i + 2,
+    action: "update",
+    values: ["KH-" + (i + 1), "Sách"],
+    diff: [],
+  }));
+  const commit = vi.fn();
+  render(
+    <Review
+      job={{ ...ready, kind: "customers", total: rows.length } as never}
+      busy={false}
+      refresh={() => undefined}
+      commit={commit}
+      http={{ request: async () => ({ rows, token: "v2" }) } as never}
+    />,
+  );
+  await screen.findByLabelText("Dòng 2");
+  expect(screen.queryByLabelText("Dòng 52")).toBeNull();
+  fireEvent.click(screen.getByLabelText(/Chọn tất cả 50000/));
+  fireEvent.click(screen.getByLabelText("Dòng 2"));
+  fireEvent.change(screen.getByLabelText("Tìm trong tệp"), { target: { value: "KH-50000" } });
+  fireEvent.click(screen.getByLabelText("Dòng 50001"));
+  fireEvent.click(screen.getByText("Xác nhận nhập 49998 dòng"));
+  expect(commit).toHaveBeenCalledWith({
+    selection: "e" + "f".repeat(12498) + "7",
+    previewVersion: "v2",
+  });
+}, 15000);
+test("filter never splits a multi-line draft", async () => {
+  const rows = ["A", "B", "A"].map((k, i) => ({
+    row: i + 2,
+    action: "create",
+    values: [k, "Dòng " + i],
+    diff: [],
+  }));
+  const commit = vi.fn();
+  render(
+    <Review
+      job={ready as never}
+      busy={false}
+      refresh={() => undefined}
+      commit={commit}
+      http={{ request: async () => ({ rows, token: "v2" }) } as never}
+    />,
+  );
+  fireEvent.click(await screen.findByText("Bỏ chọn tất cả"));
+  fireEvent.change(screen.getByLabelText("Tìm trong tệp"), { target: { value: "Dòng 0" } });
+  fireEvent.click(screen.getByLabelText("Dòng 2"));
+  expect(screen.getByText("1 dòng đã chọn")).toBeTruthy();
+  fireEvent.click(screen.getByText("Xác nhận nhập 2 dòng"));
+  expect(commit).toHaveBeenCalledWith({ selection: "5", previewVersion: "v2" });
 });

@@ -26,6 +26,7 @@ async function writeGroup(
   drafts: Draft[],
   hash: string,
   settings: Settings,
+  excluded?: ReadonlySet<string>,
 ) {
   const { actorId, now } = await requireErpTransaction(c);
   const [[control]] = await c.query<RowDataPacket[]>(
@@ -55,7 +56,7 @@ async function writeGroup(
     const dataRevision: string = String(BigInt(control.revision) + BigInt(prepared.length + 1));
     prepared.push({ cmd, id: id as BusinessId, group, posting, permissions, dataRevision });
   }
-  const { codes, advance } = await reserveSaleCodes(c, prepared.length);
+  const { codes, advance } = await reserveSaleCodes(c, prepared.length, excluded);
   await advance();
   try {
     await insertBatch(
@@ -173,19 +174,20 @@ export async function writeDrafts(
   drafts: Draft[],
   hash: string,
   settings: Settings,
+  excluded?: ReadonlySet<string>,
 ) {
   let group: Draft[] = [],
     lines = 0;
-  for (const draft of await orderSaleDrafts(c, drafts)) {
+  for (const draft of await orderSaleDrafts(c, drafts, excluded)) {
     if (draft.cmd.action !== "create") throw conflict();
     const size = draft.cmd.form.lines.length;
     if (group.length && (group.length >= 100 || lines + size > 1000)) {
-      await writeGroup(c, group, hash, settings);
+      await writeGroup(c, group, hash, settings, excluded);
       group = [];
       lines = 0;
     }
     group.push(draft);
     lines += size;
   }
-  if (group.length) await writeGroup(c, group, hash, settings);
+  if (group.length) await writeGroup(c, group, hash, settings, excluded);
 }

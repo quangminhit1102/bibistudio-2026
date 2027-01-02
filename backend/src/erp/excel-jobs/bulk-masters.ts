@@ -23,6 +23,7 @@ export async function writeMasters(
   c: AuthorizedErpTransaction,
   kind: "customers" | "items",
   rows: Row[],
+  excluded: string[] = [],
 ) {
   const customers = kind === "customers";
   const defaultVat = customers ? (await businessSettings(c)).rate : 10;
@@ -35,6 +36,7 @@ export async function writeMasters(
     c,
     customers ? "KH" : "SP",
     rows.map((r) => r.values[0]),
+    excluded,
   );
   for (let start = 0; start < rows.length; start += 200) {
     const [[control]] = await c.query<RowDataPacket[]>(
