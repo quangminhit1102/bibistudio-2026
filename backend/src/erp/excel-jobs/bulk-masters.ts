@@ -2,7 +2,7 @@ import { businessSettings } from "../settings";
 import { randomUUID } from "node:crypto";
 import type { RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { ApiError } from "../../http/errors";
-import { businessCode } from "../business-code";
+import { reserveMasterCodes } from "../business-code";
 import { insertRows } from "../batch-rows";
 import type { BusinessId } from "../contracts";
 import { customerValues } from "../customers/write";
@@ -31,6 +31,11 @@ export async function writeMasters(
     : ["sales_items.view", "sales_items.create"])
     await requireErpPermission(c, grant);
   const { actorId } = await requireErpTransaction(c);
+  const assigned = await reserveMasterCodes(
+    c,
+    customers ? "KH" : "SP",
+    rows.map((r) => r.values[0]),
+  );
   for (let start = 0; start < rows.length; start += 200) {
     const [[control]] = await c.query<RowDataPacket[]>(
       "SELECT CAST(data_revision AS CHAR) revision,maintenance_job_id,NOW(3) stamp FROM erp_aggregate_control WHERE id=1 FOR UPDATE",
@@ -51,7 +56,7 @@ export async function writeMasters(
           reason: intent.reason,
           payloadHash: digest({ code, intent }),
           fields: [
-            ...customerValues(targetId, intent),
+            ...customerValues(targetId, assigned[start + i], intent),
             "erp_native",
             1,
             1,
@@ -69,13 +74,7 @@ export async function writeMasters(
         action: "sales_items.create",
         reason,
         payloadHash,
-        fields: [
-          businessCode("SP", targetId),
-          ...itemValues(input),
-          targetId,
-          input.defaultPrice,
-          1,
-        ],
+        fields: [assigned[start + i], ...itemValues(input), targetId, input.defaultPrice, 1],
       };
     });
     try {
