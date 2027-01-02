@@ -30,9 +30,16 @@ export async function reserveMasterCodes(
     );
     if (legacy.lastCode) n = BigInt(legacy.lastCode) + 1n;
   }
-  // An external workbook key may itself look like an ERP code. Reserve it
-  // for lookups even if its row is later in this batch.
-  const blocked = new Set(sourceCodes.map((s) => s.toUpperCase()));
+  // Existing aliases belong to other records. Current sheet keys can own
+  // their matching number, but must never redirect another row's lookup.
+  const blocked = new Set<string>();
+  const owners = new Map<string, number>();
+  sourceCodes.forEach((raw, index) => {
+    const key = raw.toUpperCase();
+    if (!key.startsWith(prefix + "-")) return;
+    if (owners.has(key)) blocked.add(key);
+    else owners.set(key, index);
+  });
   const foreign = customer ? "customer_id" : "sales_item_id";
   const identity = customer ? "id" : "public_id";
   const [aliases] = await c.execute<RowDataPacket[]>(
@@ -63,5 +70,15 @@ export async function reserveMasterCodes(
     "UPDATE erp_sequences SET next_value=? WHERE document_type=? AND period='000000'",
     [n.toString(), type],
   );
-  return codes;
+  // Match across the whole batch before filling unmatched rows in input
+  // order. Never advance to a high source number outside the allocated range.
+  const assigned = new Array<string>(count);
+  const remaining: string[] = [];
+  for (const code of codes) {
+    const owner = owners.get(code);
+    if (owner === undefined) remaining.push(code);
+    else assigned[owner] = code;
+  }
+  let next = 0;
+  return sourceCodes.map((_, i) => assigned[i] ?? remaining[next++]);
 }
