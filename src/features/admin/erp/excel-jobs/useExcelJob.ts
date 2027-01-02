@@ -176,23 +176,25 @@ export function useExcelJob(
     const latest = await read(j.id, signal);
     check(false);
     if (receiptOf(latest)) finish(true);
-    else if (latest.state === "ready" || latest.state === "stale") {
+    else if (latest.state === "ready" || latest.state === "invalid" || latest.state === "stale") {
       select({ ...latest, state: "stale", previewVersion: null });
       await validate(latest, signal);
       fail("Hãy xem lại kết quả kiểm tra trước khi xác nhận.");
     }
   }
-  function commit() {
-    if (
-      !job?.previewVersion ||
+  function commit(choice?: { selection: string; previewVersion: string }) {
+    if (!job || uncertain) return;
+    if (config.rowSelection) {
+      if (!choice || !["ready", "invalid"].includes(job.state)) return;
+    } else if (
+      !job.previewVersion ||
       job.state !== "ready" ||
       job.errorCount ||
-      !job.summary?.changed ||
-      uncertain
+      !job.summary?.changed
     )
       return;
-    return run("Đang lưu toàn bộ", async (signal) => {
-      const body = { key: crypto.randomUUID(), previewVersion: job.previewVersion };
+    return run(config.rowSelection ? "Đang lưu lựa chọn" : "Đang lưu toàn bộ", async (signal) => {
+      const body = { key: crypto.randomUUID(), previewVersion: job.previewVersion, ...choice };
       try {
         const receipt = await http.request<Receipt>(api + "/" + job.id + "/commit", {
           method: "POST",
@@ -206,6 +208,10 @@ export function useExcelJob(
         finish(true);
       } catch (e) {
         signal.throwIfAborted();
+        if (choice && e instanceof AdminHttpError && e.status >= 400 && e.status < 500) {
+          if (e.code === "STALE_SHEET") select({ ...job, state: "stale", previewVersion: null });
+          throw e;
+        }
         if (e instanceof AdminHttpError && [401, 403, 410].includes(e.status)) {
           select({ ...job, previewVersion: null });
           throw e;
@@ -231,6 +237,7 @@ export function useExcelJob(
     error,
     run,
     resume,
+    revalidate: () => job && run("Đang kiểm tra lại", (signal) => validate(job, signal)),
     upload,
     commit,
     cancel,
