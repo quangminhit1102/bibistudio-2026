@@ -1,3 +1,4 @@
+import { codeSort } from "./code-sort";
 import { writeCustomerPrices } from "./excel-jobs/bulk-prices";
 import { ApiError } from "../http/errors";
 import { randomUUID } from "node:crypto";
@@ -77,7 +78,7 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
   const limit = focus === "item" ? 1 : Number(size);
   const order = {
     name: "name_search",
-    code: "code",
+    code: codeSort("SP"),
     defaultPrice: "default_price",
     barcode: "barcode",
   }[sort];
@@ -90,7 +91,7 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
     focus && !row && !column
       ? await rows(
           focus === "customer"
-            ? `SELECT id,code,name FROM customers ${customerFilter} ORDER BY code,id LIMIT 1001`
+            ? `SELECT id,code,name FROM customers ${customerFilter} ORDER BY ${codeSort("KH")},id LIMIT 1001`
             : `SELECT public_id id,code,name,barcode FROM sales_items ${itemFilter} ORDER BY ${order} ${desc ? "DESC" : "ASC"},id LIMIT 1001`,
           focus === "customer" ? customerArgs : itemArgs,
         )
@@ -105,7 +106,7 @@ export async function workspace(c: PoolConnection, page: keyof typeof views, raw
   }
   const customerLimit = focus === "customer" ? 1 : focus === "item" ? 50 : 10;
   const customers = await rows(
-    `SELECT id,code,name,kind,IF(vat_enabled,vat_rate+0e0,0e0) vat FROM customers ${customerFilter} ORDER BY code,id LIMIT ${customerLimit + 1} OFFSET ${column}`,
+    `SELECT id,code,name,kind,IF(vat_enabled,vat_rate+0e0,0e0) vat FROM customers ${customerFilter} ORDER BY ${codeSort("KH")},id LIMIT ${customerLimit + 1} OFFSET ${column}`,
     customerArgs,
   );
   if (matrix && only) {
