@@ -31,3 +31,23 @@ export async function reserveSaleCodes(c: PoolConnection, count: number) {
     ]);
   return { codes, code: codes[0], advance };
 }
+
+// Both workbook writers hold the ERP write lock. Look ahead under the same
+// sequence lock before chunking, but let each existing writer advance the
+// counter only when it actually inserts. External group IDs never set the counter.
+export async function orderSaleDrafts<T extends { group: string }>(
+  c: PoolConnection,
+  drafts: readonly T[],
+): Promise<readonly T[]> {
+  if (drafts.length < 2 || !drafts.some((d) => /^PMH-[1-9][0-9]*$/.test(d.group))) return drafts;
+  const { codes } = await reserveSaleCodes(c, drafts.length);
+  const available = new Set(codes);
+  const owners = new Map<string, T>();
+  const unmatched: T[] = [];
+  for (const draft of drafts) {
+    if (available.has(draft.group) && !owners.has(draft.group)) owners.set(draft.group, draft);
+    else unmatched.push(draft);
+  }
+  let index = 0;
+  return codes.map((code) => owners.get(code) ?? unmatched[index++]);
+}
