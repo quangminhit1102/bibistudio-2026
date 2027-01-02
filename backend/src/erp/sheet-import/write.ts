@@ -1,3 +1,4 @@
+import { orderSaleDrafts } from "../sale-number";
 import { reserveMasterCodes } from "../business-code";
 import { ApiError } from "../../http/errors";
 import { groupId } from "./identity";
@@ -228,7 +229,7 @@ export async function writeSheet(
   settings: Settings,
 ) {
   if (sheet.kind === "sales") {
-    for (const { cmd, group, id } of drafts) {
+    for (const { cmd, group, id } of await orderSaleDrafts(c, drafts)) {
       await applySaleInTransaction(
         c,
         {

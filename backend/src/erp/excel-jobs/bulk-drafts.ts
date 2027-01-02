@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { BusinessId, InternalId } from "../contracts";
 import { ApiError } from "../../http/errors";
-import { reserveSaleCodes } from "../sale-number";
+import { orderSaleDrafts, reserveSaleCodes } from "../sale-number";
 import { digest } from "../import/identity";
 import { insertBatch } from "../transitions";
 import { prepareWorkbookDrafts } from "../sales/prepare";
@@ -176,7 +176,7 @@ export async function writeDrafts(
 ) {
   let group: Draft[] = [],
     lines = 0;
-  for (const draft of drafts) {
+  for (const draft of await orderSaleDrafts(c, drafts)) {
     if (draft.cmd.action !== "create") throw conflict();
     const size = draft.cmd.form.lines.length;
     if (group.length && (group.length >= 100 || lines + size > 1000)) {

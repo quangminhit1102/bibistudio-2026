@@ -317,3 +317,51 @@ test("billing import validates before commit and replays without duplicating cus
     invoiceEmails: "a@example.com, b@example.com",
   });
 });
+
+test("PMH groups own matching numbers across chunks and both import paths", async (t) => {
+  const { admin, preview, f } = await fixture(t);
+  await (await preview("customers", [["KH-1", "Lan", "Cá nhân", "Có"]])).commit();
+  await (await preview("items", [["SP-1", "Sổ", "Cuốn", "1000", "0001", "Sổ"]])).commit();
+  const sale = (group, qty) => [group, "2026-12-30", "KH-1", "Có", "SP-1", String(qty), "1000", ""];
+  const rows = Array.from({ length: 102 }, (_, i) => sale("PMH-" + (102 - i), 102 - i));
+  const batch = await preview("sales", rows);
+  assert.equal(batch.job.state, "ready");
+  const receipt = await batch.commit();
+  assert.deepEqual(await batch.commit(), receipt);
+  const read = () =>
+    f.rows(`SELECT o.code, JSON_UNQUOTE(JSON_EXTRACT(v.field_provenance,'$.sheetGroup')) reference, l.qty
+    FROM sales_orders o JOIN sales_order_versions v ON v.id=o.current_version_id
+    JOIN sales_line_versions l ON v.id=l.order_version_id ORDER BY o.id`);
+  const imported = await read();
+  assert.equal(imported.length, 102);
+  for (const r of imported) {
+    assert.equal(r.code, r.reference);
+    assert.equal(r.code, "PMH-" + Number(r.qty));
+  }
+  const { sheet, headers } = templates.sales;
+  const path = "/api/erp/sheet-import/sales/";
+  async function legacy(lines) {
+    const file = xlsx({ [sheet]: [headers, ...lines] }).toString("base64");
+    const { errors, token } = await admin(path + "preview", { body: { file } });
+    return { errors, commit: () => admin(path + "commit", { body: { file, token } }) };
+  }
+  const next = await legacy([sale("external", 103), sale("PMH-105", 105), sale("PMH-104", 104)]);
+  assert.deepEqual(next.errors, []);
+  await next.commit();
+  assert.ok((await next.commit()).replayed);
+  const after = await read();
+  assert.equal(after.length, 105);
+  for (const r of after.slice(102)) assert.equal(r.code, "PMH-" + Number(r.qty));
+  const collision = [sale("PMH-103", 1)];
+  assert.ok((await legacy(collision)).errors.length);
+  assert.equal((await preview("sales", collision)).job.state, "invalid");
+  assert.deepEqual(await read(), after);
+  assert.equal(
+    Number(
+      await f.scalar(
+        "SELECT next_value FROM erp_sequences WHERE document_type=0 AND period='000000'",
+      ),
+    ),
+    106,
+  );
+});
