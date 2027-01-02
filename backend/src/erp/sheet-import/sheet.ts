@@ -21,6 +21,10 @@ export const templates = {
       "Địa chỉ",
       "Người đại diện",
       "Ghi chú",
+      "Tên công ty",
+      "Địa chỉ công ty",
+      "Mã số thuế",
+      "Email nhận hóa đơn",
     ],
   },
   items: {
@@ -71,7 +75,25 @@ const fields = [
   "address",
   "representative",
   "notes",
+  "companyName",
+  "billingAddress",
+  "taxCode",
+  "invoiceEmails",
 ];
+function invoiceList(raw: string) {
+  const seen = new Set<string>();
+  return raw
+    .split(/[,;\r\n]+/)
+    .map((x) => x.trim())
+    .filter((x) => {
+      const key = x.toLowerCase();
+      if (!x || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(", ");
+}
+
 export function customerIntent([
   ,
   name,
@@ -82,6 +104,10 @@ export function customerIntent([
   address,
   representative,
   notes,
+  companyName,
+  billingAddress,
+  taxCode,
+  emails,
 ]: string[]) {
   const intent = parseIntent({
     action: "create",
@@ -94,6 +120,10 @@ export function customerIntent([
       address,
       representative,
       notes,
+      ...(companyName && { companyName }),
+      ...(billingAddress && { billingAddress }),
+      ...(taxCode && { taxCode }),
+      ...(emails && { invoiceEmails: invoiceList(emails) || emails }),
     },
     keepSeparate: true,
     reason: "Nhập Excel theo mã khách riêng",
@@ -123,6 +153,7 @@ export async function readGrid(kind: Kind | "prices", bytes: Uint8Array) {
 export function gridBuilder(kind: Kind | "prices", job = false) {
   const { headers } = kind === "prices" ? priceTemplate : templates[kind];
   const grid = new Map<number, Row>();
+  let maxColumn = 0;
   const errors: Issue[] = [];
   function consume(cell: import("../import/contracts").Cell, date1904: boolean) {
     const { row, column } = cellCoordinates(cell.address, job ? 1048576 : undefined);
@@ -130,6 +161,7 @@ export function gridBuilder(kind: Kind | "prices", job = false) {
     let value = (cell.displayValue ?? cell.value ?? "").trim();
     if (!value && cell.formula === null) return;
     if (!job && row > (kind === "sales" ? 2001 : kind === "prices" ? 1001 : 501)) throw fileLimit();
+    maxColumn = Math.max(maxColumn, column);
     if (column > headers.length) throw invalidFile();
     const record = grid.get(row) ?? { row, values: Array(headers.length).fill("") };
     grid.set(row, record);
@@ -164,11 +196,14 @@ export function gridBuilder(kind: Kind | "prices", job = false) {
         "ITEM_TYPE_REQUIRED",
         "Thêm cột Loại sản phẩm ở cột F và điền cho từng sản phẩm.",
       );
-    if (headers.some((h, i) => grid.get(1)?.values[i] !== h)) throw invalidFile();
+    // Legacy sheets must not contain unlabelled billing data.
+    const actualHeaders = kind === "customers" && maxColumn <= 9 ? headers.slice(0, 9) : headers;
+    if (actualHeaders.some((h, i) => grid.get(1)?.values[i] !== h)) throw invalidFile();
     grid.delete(1);
     const rows = [...grid.values()];
     if (!rows.length) throw new ApiError(400, "EMPTY_SHEET", "Mẫu chưa có dòng dữ liệu.");
-    return { headers, rows, errors, hash, sheet };
+    if (actualHeaders !== headers) for (const r of rows) r.values.length = actualHeaders.length;
+    return { headers: actualHeaders, rows, errors, hash, sheet };
   }
   return { consume, finish };
 }
@@ -237,8 +272,22 @@ export type Sheet = Awaited<ReturnType<typeof parseSheet>>;
 
 export const examples: Record<Kind, string[][]> = {
   customers: [
-    ["DEMO-KH01", "Nhà sách Mẫu", "Nhà sách", "Có", "", "", "", "", "Dữ liệu mẫu"],
-    ["DEMO-KH02", "Công ty Mẫu", "Công ty", "Không", "", "", "", "", "Dữ liệu mẫu"],
+    ["DEMO-KH01", "Nhà sách Mẫu", "Nhà sách", "Có", "", "", "", "", "Dữ liệu mẫu", "", "", "", ""],
+    [
+      "DEMO-KH02",
+      "Công ty Mẫu",
+      "Công ty",
+      "Không",
+      "",
+      "",
+      "Cửa hàng mẫu",
+      "",
+      "Dữ liệu mẫu",
+      "Công ty Mẫu",
+      "Trụ sở mẫu",
+      "0012345678",
+      "invoice@example.com, accounts@example.com",
+    ],
   ],
   items: [
     ["DEMO-SP01", "Sổ mẫu", "Quyển", "25000", "0000000000017", "Sổ tay"],
