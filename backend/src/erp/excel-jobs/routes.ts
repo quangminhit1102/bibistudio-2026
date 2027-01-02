@@ -16,7 +16,9 @@ import { assertExcelSchema } from "./schema";
 import { kinds, limits, rights, allow, maxBytes } from "./policy";
 import { savePart } from "./parts";
 import { validateStockTarget } from "./stock";
-import { validateNext } from "./staging";
+import { review, staleReview } from "./review";
+import { withErpRead, readScope } from "../read/context";
+import { validateNext, loadGrid } from "./staging";
 import { commitJob } from "./commit";
 import { exportIssues, issues } from "./export";
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
@@ -28,7 +30,14 @@ const create = z.strictObject({
   target: z.record(z.string(), z.unknown()).nullish(),
   repeat: z.boolean().optional(),
 });
-const confirm = z.strictObject({ key: z.uuid(), previewVersion: hex });
+const confirm = z.strictObject({
+  key: z.uuid(),
+  previewVersion: hex,
+  selection: z
+    .string()
+    .regex(/^[0-9a-f]{1,12500}$/)
+    .optional(),
+});
 const offset = z.coerce.number().int().min(0).max(1000000).default(0);
 const principal = (req: Request) => req.auth!.principal;
 function verify(req: Request, job: Job) {
@@ -63,7 +72,7 @@ export function excelRoutes(
     next();
   });
   r.get("/limits", (_req, res) => {
-    res.json({ limits: limits(), partSize, maxBytes });
+    res.json({ limits: limits(), partSize, maxBytes, rowSelection: true });
   });
   r.use((_req, _res, next) => {
     if (!Object.keys(limits()).length)
@@ -124,6 +133,28 @@ export function excelRoutes(
   });
   r.post("/:id/validate", origin, async (req, res) => {
     res.json(await validateNext(ctx, req.auth!, res.locals.excel, config.jwtSecret, company));
+  });
+  r.get("/:id/review", async (req, res) => {
+    const job: Job = res.locals.excel;
+    allow(job.kind, job.total);
+    res.json(
+      await withErpRead(ctx, req.auth!, config.jwtSecret, async (c) => {
+        const permissions = rights(job);
+        for (const grant of permissions) readScope(c, grant);
+        const { revision, principal } = readScope(c, permissions[0]);
+        if (revision !== String(job.revision)) throw staleReview();
+        const current = await getJob(c, job.id, job.actor);
+        if (current.version !== job.version || !["ready", "invalid"].includes(current.state))
+          throw staleReview();
+        const { rows, token, vat } = await review(
+          c,
+          current,
+          await loadGrid(c, current),
+          principal,
+        );
+        return { rows, token, vat };
+      }),
+    );
   });
   r.post("/:id/commit", origin, async (req, res) => {
     const input = validate(confirm, req.body);
