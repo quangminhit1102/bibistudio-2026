@@ -70,12 +70,14 @@ test("legacy codes, Excel aliases in later rows, deletion of highest and replay 
   );
   const a = await load("customers", [kh("KH-5"), kh("KH-1"), kh("A")]);
   const b = await load("items", [sp("SP-5"), sp("SP-1"), sp("A")]);
+  assert.equal(await f.scalar("SELECT name FROM customers WHERE code='KH-1'"), "Nhà sách KH-1");
+  assert.equal(await f.scalar("SELECT name FROM sales_items WHERE code='SP-1'"), "Sổ SP-1");
   const c = await load("sales", [pm("A"), pm("B")]);
   const latest = async () =>
     [
-      ...(await run("SELECT 'customers' kind,id,revision FROM customers WHERE code='KH-4'")),
+      ...(await run("SELECT 'customers' kind,id,revision FROM customers WHERE code='KH-3'")),
       ...(await run(
-        "SELECT 'items' kind,public_id id,revision FROM sales_items WHERE code='SP-4'",
+        "SELECT 'items' kind,public_id id,revision FROM sales_items WHERE code='SP-3'",
       )),
     ].map((x) => ({ ...x, revision: Number(x.revision) }));
   const targets = await latest();
@@ -87,19 +89,21 @@ test("legacy codes, Excel aliases in later rows, deletion of highest and replay 
   assert.deepEqual(await latest(), []);
   await load("customers", [kh("C")]);
   await load("items", [sp("C")]);
+  await load("customers", [kh("D")]);
+  await load("items", [sp("D")]);
   await load("sales", [pm("C")]);
   for (const fn of [a, b, c]) assert.ok((await fn()).replayed);
   assert.deepEqual(
     (await run("SELECT code FROM customers WHERE deleted_at IS NULL ORDER BY code")).map(
       (r) => r.code,
     ),
-    ["KH-2", "KH-3", "KH-6"],
+    ["KH-1", "KH-2", "KH-4", "KH-6"],
   );
   assert.deepEqual(
     (await run("SELECT code FROM sales_items WHERE deleted_at IS NULL ORDER BY code")).map(
       (r) => r.code,
     ),
-    ["SP-000004", "SP-12345678", "SP-2", "SP-3", "SP-6"],
+    ["SP-000004", "SP-1", "SP-12345678", "SP-2", "SP-4", "SP-6"],
   );
   assert.deepEqual(
     (await run("SELECT code FROM sales_orders ORDER BY code")).map((r) => r.code),
@@ -163,6 +167,20 @@ test("exact integers beyond JavaScript safe integer and batches larger than 500"
       assert.equal(codes[500], prefix + "-9007199254741493");
       assert.equal(new Set(codes).size, 501);
     }
+  } finally {
+    await c.rollback();
+    c.release();
+  }
+});
+
+test("a reversed 102-product sheet assigns SP-1 through SP-102 to their own rows", async (t) => {
+  const f = await createErpFixture(t);
+  const c = await f.pool.getConnection();
+  try {
+    await c.beginTransaction();
+    const keys = Array.from({ length: 102 }, (_, i) => "SP-" + (102 - i));
+    assert.deepEqual(await reserveMasterCodes(c, "SP", keys), keys);
+    assert.deepEqual(await reserveMasterCodes(c, "SP"), ["SP-103"]);
   } finally {
     await c.rollback();
     c.release();
