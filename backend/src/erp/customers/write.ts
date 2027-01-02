@@ -1,5 +1,5 @@
 import { businessSettings } from "../settings";
-import { businessCode } from "../business-code";
+import { reserveMasterCodes } from "../business-code";
 import { randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { z } from "zod";
@@ -50,11 +50,15 @@ async function snapshot(c: PoolConnection, id: BusinessId, includeDeleted: boole
   return row;
 }
 
-export function customerValues(id: BusinessId, intent: Extract<Intent, { action: "create" }>) {
+export function customerValues(
+  id: BusinessId,
+  code: string,
+  intent: Extract<Intent, { action: "create" }>,
+) {
   const fields = intent.changes;
   return [
     id,
-    businessCode("KH", id),
+    code,
     fields.name,
     fields.kind,
     Number(fields.vat),
@@ -78,7 +82,13 @@ export function customerValues(id: BusinessId, intent: Extract<Intent, { action:
       : null,
   ];
 }
-async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorId: BusinessId) {
+async function persist(
+  c: PoolConnection,
+  id: BusinessId,
+  intent: Intent,
+  actorId: BusinessId,
+  assignedCode?: string,
+) {
   if ("changes" in intent && intent.changes.vat && intent.changes.vatRate === undefined)
     intent = {
       ...intent,
@@ -89,7 +99,7 @@ async function persist(c: PoolConnection, id: BusinessId, intent: Intent, actorI
       await c.execute(
         `INSERT INTO customers(id,code,code_provenance,name,kind,vat_enabled,vat_rate,phone,email,address,representative,notes,extra,active,revision,created_at,updated_at)
          VALUES(?,?,'erp_native',?,?,?,?,?,?,?,?,?,?,1,1,NOW(3),NOW(3))`,
-        customerValues(id, intent),
+        customerValues(id, assignedCode ?? (await reserveMasterCodes(c, "KH"))[0], intent),
       );
     } catch (error) {
       if ((error as { code?: string }).code === "ER_DUP_ENTRY")
@@ -207,6 +217,7 @@ export async function createImportedCustomer(
   code: string,
   intent: Extract<Intent, { action: "create" }>,
   key: string,
+  assignedCode: string,
 ) {
   for (const p of ["customers.view", "customers.create", "customers.import"])
     await requireErpPermission(c, p);
@@ -225,6 +236,7 @@ export async function createImportedCustomer(
     intent,
     null,
     code,
+    assignedCode,
   );
 }
 
@@ -234,9 +246,10 @@ async function recordCustomer(
   intent: Intent,
   before: RowDataPacket | null,
   code?: string,
+  assignedCode?: string,
 ) {
   const { actorId, targetId } = op;
-  await persist(c, targetId, intent, actorId);
+  await persist(c, targetId, intent, actorId, assignedCode);
   const after = await snapshot(c, targetId, intent.action === "delete");
   const result: Result = {
     id: targetId,
