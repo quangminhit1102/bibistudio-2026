@@ -547,6 +547,8 @@ test("unvoid restores the same order, reporting period, sales totals and stock e
   const canceled = await write(cmd("void", confirmed));
   await check(0);
   const another = await write(cmd("void", await write(cmd("create", { form }))));
+  assert.equal(code, "PMH-1");
+  assert.equal((await admin(path + "/" + another.id)).code, "PMH-2");
   const undo = cmd("unvoid", canceled);
   for (const permission of ["sales.view", "sales.void"])
     await f.pool.execute("INSERT INTO role_permissions VALUES('system-user',?)", [permission]);
