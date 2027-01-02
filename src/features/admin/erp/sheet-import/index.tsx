@@ -37,7 +37,7 @@ const help = {
   prices:
     "Nhập mã ERP hoặc mã trong tệp Excel gốc. Để trống mã khách để sửa giá mặc định. Với khách cụ thể, nhập X để ngừng bán hoặc 0 để dùng lại giá mặc định.",
   customers:
-    "ERP cấp mã KH tự động. Mã Excel vẫn dùng để nhập phiếu. Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên.",
+    "ERP cấp mã KH tự động. Mã Excel vẫn dùng để nhập phiếu. Nhập mã, tên, loại (Cá nhân, Công ty hoặc Nhà sách) và VAT (Có hoặc Không). Khác mã sẽ tạo khách riêng, kể cả khi trùng tên. Mẫu 9 cột cũ vẫn dùng được. Mẫu mới có 4 cột tùy chọn (J–M) cho tên công ty, địa chỉ công ty, mã số thuế dạng văn bản và email nhận hóa đơn. Ngăn cách nhiều email bằng dấu phẩy hoặc chấm phẩy.",
   items:
     "ERP tự cấp mã sản phẩm. Giữ mã nguồn và mã vạch ở dạng văn bản để không mất số 0 đầu. Cột F bắt buộc nhập Loại sản phẩm. Dùng mã nguồn để nhập phiếu.",
   sales:
